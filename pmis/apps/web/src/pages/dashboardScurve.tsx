@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { Fig } from "@/components/AnimatedNumber";
 import { na } from "@/lib/dashFormat";
 import { Link } from "react-router-dom";
 import type { ProjectStatusSnapshot } from "@/api/dashboard";
@@ -134,13 +135,13 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
         <>
           <div className="mb-3 flex flex-wrap gap-2">
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-actual">
-              {t("dash.scurve.actual")} <b className="tnum">{pct(last?.actual ?? null)}</b>
+              {t("dash.scurve.actual")} <b className="tnum"><Fig v={pct(last?.actual ?? null)} k="dash-scurve-1" /></b>
             </span>
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-planned">
-              {t("dash.scurve.planned")} <b className="tnum">{pct(last?.planned ?? null)}</b>
+              {t("dash.scurve.planned")} <b className="tnum"><Fig v={pct(last?.planned ?? null)} k="dash-scurve-2" /></b>
             </span>
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-spi">
-              {t("dash.scurve.spi")} <b className="tnum">{lastSnap?.spi === null || lastSnap?.spi === undefined ? na() : lastSnap.spi.toFixed(3)}</b>
+              {t("dash.scurve.spi")} <b className="tnum"><Fig v={lastSnap?.spi === null || lastSnap?.spi === undefined ? na() : lastSnap.spi.toFixed(3)} k="dash-scurve-3" /></b>
             </span>
             <span className={`card px-3 py-1.5 text-sm ${velTone ? RAG_CLASS[velTone] : ""}`} data-testid="dash-scurve-velocity" data-rag={velTone ?? undefined}>
               {t("dash.scurve.velocity")}{" "}
@@ -149,7 +150,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
               </b>
             </span>
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-forecast">
-              {t("dash.scurve.forecast")} <b className="tnum">{fmtDate(forecast)}</b>
+              {t("dash.scurve.forecast")} <b className="tnum"><Fig v={fmtDate(forecast)} k="dash-scurve-4" /></b>
             </span>
           </div>
           <EChart

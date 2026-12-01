@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { fmtNum } from '@/lib/dashFormat';
 import { COUNTED, countUpAllowed, easeOut, tweenMs, userActionActive } from '@/lib/countUp';
 
 interface Anim { v: number | null; raf: number; prev: number | null }
@@ -116,4 +117,14 @@ export function AnimatedMsg({ i18nKey, values, k, money, boldTestid }: { i18nKey
     else out.push(...piece(seg, n));
   });
   return <>{out}</>;
+}
+
+/**
+ * A headline figure on a dashboard card: a number goes through fmtNum (the digit and grouping setting), a text keeps its own format, both count up.
+ * Anything else (a node, a dash, nothing) shows as it is.
+ */
+export function Fig({ v, k, money }: { v: ReactNode; k?: string; money?: boolean }) {
+  if (typeof v === 'number') return <AnimatedText text={fmtNum(v)} k={k} money={money} />;
+  if (typeof v === 'string') return <AnimatedText text={v} k={k} money={money} />;
+  return <>{v}</>;
 }

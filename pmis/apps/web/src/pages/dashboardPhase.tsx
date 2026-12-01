@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
+import { Fig } from "@/components/AnimatedNumber";
 import { Bar, Card, pct } from "./dashboardBits";
 
 type Ops = DashboardOps | undefined;
@@ -27,14 +28,14 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
         <>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
             <span className="chip border border-line" data-testid="dash-phase-total" title={t("dash.phase.total_hint")}>
-              {t("dash.phase.total")} <b className="ms-1 tnum">{p.total.sites}</b>
+              {t("dash.phase.total")} <b className="ms-1 tnum"><Fig v={p.total.sites} k="dash-phase-1" /></b>
             </span>
             <span className="chip border border-line" data-testid="dash-phase-onair" title={t("dash.phase.onair_hint")}>
-              {t("dash.phase.on_air")} <b className="ms-1 tnum">{p.total.on_air}</b> ({pct(p.total.progress_pct)})
+              {t("dash.phase.on_air")} <b className="ms-1 tnum"><Fig v={p.total.on_air} k="dash-phase-2" /></b> ({pct(p.total.progress_pct)})
             </span>
             <span className="chip border border-line" data-testid="dash-phase-monthly" title={t("dash.phase.monthly_hint")}>
               {t("dash.phase.monthly")}{" "}
-              <b className="ms-1 tnum">{p.monthly_on_air_auto?.value ?? t("dash.phase.no_target")}</b>
+              <b className="ms-1 tnum"><Fig v={p.monthly_on_air_auto?.value ?? t("dash.phase.no_target")} k="dash-phase-3" /></b>
               {p.monthly_on_air_auto?.source === "manual" && (
                 <span className="chip ms-1 border border-line text-xs" data-testid="dash-phase-manual">{t("dash.phase.manual")}</span>
               )}
@@ -65,7 +66,7 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
                     <td className="w-40 px-2">
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1"><Bar value={r.progress_pct ?? 0} tone="bg-open" /></span>
-                        <b className="tnum w-14 text-end">{pct(r.progress_pct)}</b>
+                        <b className="tnum w-14 text-end"><Fig v={pct(r.progress_pct)} k="dash-phase-4" /></b>
                       </div>
                     </td>
                     <td className="ps-2 text-end tnum">{r.target_sites}</td>

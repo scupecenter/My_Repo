@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Fig } from "@/components/AnimatedNumber";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
@@ -33,18 +34,18 @@ function UtilityPart({
     <div data-testid={testid}>
       <div className="mb-3 flex flex-wrap gap-2 text-sm">
         <span className="chip border border-line" data-testid={`${testid}-in-scope`}>
-          {t("dash.ops.in_scope")} <b className="ms-1 tnum">{part.in_scope ?? 0}</b>
+          {t("dash.ops.in_scope")} <b className="ms-1 tnum"><Fig v={part.in_scope ?? 0} k="dash-readiness-1" /></b>
         </span>
         <span className="chip border border-line" data-testid={`${testid}-done`}>
           {t(kind === "gecol" ? "dash.ops.powered" : "dash.ops.in_service")}{" "}
           <b className="ms-1 tnum">
-            {(kind === "gecol" ? part.powered : part.in_service) ?? 0}
+            <Fig v={(kind === "gecol" ? part.powered : part.in_service) ?? 0} k="dash-readiness-2" />
           </b>
         </span>
         <span className="chip border border-line" data-testid={`${testid}-no-record`}>
           {t("dash.ops.no_record")}{" "}
           <b className={`ms-1 tnum ${(part.no_record ?? 0) > 0 ? "text-waitInk" : ""}`}>
-            {part.no_record ?? 0}
+            <Fig v={part.no_record ?? 0} k="dash-readiness-101" />
           </b>
         </span>
         <span className="chip border border-line" data-testid={`${testid}-headline`}>
