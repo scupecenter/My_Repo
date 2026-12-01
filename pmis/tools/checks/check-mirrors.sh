@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mirror rule check (decision of 2026-11-30): a migration numbered FIRST_STRICT or higher that carries SQL has a mirror in pmis/db/sql with the SAME number
 # and the same name, byte for byte identical. Older migrations keep their numbers (the first 1290 are not checked).
-# Run from the repository root:  bash pmis/tools/check-mirrors.sh
+# Run from the repository root:  bash pmis/tools/checks/check-mirrors.sh
 set -euo pipefail
 FIRST_STRICT=1291
 fail=0
