@@ -8991,7 +8991,22 @@
     "too_large": "Too large (over 25 MB)",
     "failed": "Could not be read (retried daily)",
     "last": "Last indexed: {{at}}",
-    "never": "Nothing indexed yet."
+    "never": "Nothing indexed yet.",
+    "ocr": "Read by OCR",
+    "ocr_pending": "Waiting for OCR",
+    "ocr_none": "OCR found no text",
+    "ocr_title": "OCR for scanned documents",
+    "ocr_note": "When on, scanned PDFs and images without a text layer are read in the background so their text can be found in search. Files are only read, never changed. Needs the OCR programs and the Arabic language data on the server.",
+    "ocr_on": "OCR is ON.",
+    "ocr_off": "OCR is OFF.",
+    "ocr_limits": "Languages {{langs}}, up to {{pages}} pages, files up to {{mb}} MB, {{batch}} files per run.",
+    "ocr_turn_on": "Turn on",
+    "ocr_turn_off": "Turn off",
+    "ocr_edit": "Edit limits",
+    "ocr_langs": "Languages (for example ara+eng)",
+    "ocr_pages": "Pages read per file",
+    "ocr_mb": "Largest file (MB)",
+    "ocr_batch": "Files per run"
   },
   "npp": {
     "title": "My notifications",

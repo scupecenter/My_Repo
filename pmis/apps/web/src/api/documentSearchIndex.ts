@@ -1,8 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
-import { api } from './client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type ApiError } from './client';
 import type { components } from './schema';
 
 export type DocumentSearchIndex = components['schemas']['DocumentSearchIndex'];
+export type DocumentOcrSettings = components['schemas']['DocumentOcrSettings'];
+export type DocumentOcrPatch = { enabled?: boolean; langs?: string; max_pages?: number; max_mb?: number; batch?: number };
 
-/** 0.15.104: counts of the files whose text is searchable (System Admin only). */
+/** 0.15.104: counts of the files whose text is searchable (System Admin only). 0.15.1445 adds the OCR counts and settings. */
 export const useDocumentSearchIndex = () => useQuery({ queryKey: ['documentSearchIndex'], queryFn: () => api.get<DocumentSearchIndex>('/admin/document-search-index') });
+
+/** 0.15.1445 (ENG-14): save the OCR settings (reason and the version read). */
+export function useSaveDocumentOcr() {
+  const qc = useQueryClient();
+  return useMutation<DocumentOcrSettings, ApiError, { version: number; body: DocumentOcrPatch & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/admin/document-search-index/ocr', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['documentSearchIndex'] }); },
+  });
+}
