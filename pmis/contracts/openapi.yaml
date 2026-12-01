@@ -434,6 +434,7 @@ info:
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
+    - 0.15.1444 (2026-12-01): ENG-10, locks for sites and documents (migration 1444; owner approval relayed by the project lead 2026-12-01 17:15). Additive, OFF by default. The `entity-locks` routes take the kinds `site` (a site, and a column of the site identity or custom fields for every site) and `document` (one document slot, record lock only). The right is the existing administer right: on sites in the site's region, or on the slot's task region or register region (a slot of no region needs administer in all regions); a reason, step-up and an audit entry as before. When on, a locked site or document refuses the site writers (custom fields, change proposals, identity proposals, admin edits) and the document writers (upload, withdraw, signed/stamped mark, move) with 403 `register_locked` for everyone except a System Admin. `GET /settings/entity-locks` and `PUT /settings/entity-locks/{kind}` (System Admin, a reason, If-Match) switch each kind on or off; while a kind is off nothing is enforced and no new lock is taken, and locks already recorded apply again when it is switched on. No new table, no grant or role change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -9372,6 +9373,57 @@ paths:
       summary: Set partial credit for in-progress tasks
       description: '0.15.269 (migration 0543, `admin_save_progress_partial_credit`): System Admin only, a reason and If-Match (the setting version). Audited.'
       x-db-path: admin_save_progress_partial_credit
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartialCreditSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/entity-locks:
+    get:
+      tags: [settings]
+      operationId: getEntityLockSettings
+      summary: Whether sites and documents can be locked (0.15.1444)
+      description: '0.15.1444 (migration 1444): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.'
+      x-db-path: ent_lock_settings_json
+      responses:
+        '200':
+          description: The two settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EntityLockSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/entity-locks/{kind}:
+    parameters:
+      - { name: kind, in: path, required: true, schema: { type: string, enum: [site, document] } }
+    put:
+      tags: [settings]
+      operationId: putEntityLockSetting
+      summary: Switch locks of sites or documents on or off (0.15.1444)
+      description: '0.15.1444 (migration 1444, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.'
+      x-db-path: admin_save_entity_lock_setting
       parameters:
         - { $ref: '#/components/parameters/IfMatch' }
       requestBody:
@@ -20154,7 +20206,7 @@ paths:
       operationId: listEntityLocks
       summary: Open locks of the Warehouse and the Daily Plan (0.15.408)
       parameters:
-      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, document]}}
       responses:
         '200':
           description: The open record locks and column locks.
@@ -20164,6 +20216,12 @@ paths:
                 type: object
                 required: [records, columns]
                 properties:
+                  enabled:
+                    type: object
+                    description: '0.15.1444: whether locks of sites and documents are switched on in Settings.'
+                    properties:
+                      site: {type: boolean}
+                      document: {type: boolean}
                   records:
                     type: array
                     items:
@@ -20193,7 +20251,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /entity-locks/columns/{kind}/{field}:
     parameters:
-    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan_row]}}
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan_row, site]}}
     - {name: field, in: path, required: true, schema: {type: string}}
     post:
       tags: [warehouse]
@@ -20252,7 +20310,7 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /entity-locks/{kind}/{target_id}:
     parameters:
-    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, document]}}
     - {name: target_id, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       tags: [warehouse]
@@ -37070,6 +37128,12 @@ components:
         version: { type: integer }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    EntityLockSettings:
+      type: object
+      required: [site, document]
+      properties:
+        site: { $ref: '#/components/schemas/PartialCreditSettings' }
+        document: { $ref: '#/components/schemas/PartialCreditSettings' }
     PartialPlanIndex:
       description: '0.12.7 (Q177): Actual / Planned over the items that have a plan, with the share of the weight they cover.'
       type: object

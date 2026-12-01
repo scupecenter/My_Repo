@@ -1627,6 +1627,7 @@
     "section_my-work_daily-plan": "Daily Plan",
     "section_documents_types": "Document types",
     "section_documents_forms": "Form templates",
+    "section_documents_locks": "Locks",
     "section_documents_search": "Search index",
     "section_documents_archive": "Archive",
     "section_documents_numbering": "Numbering",
@@ -3130,7 +3131,12 @@
     "setting_document_label": "Lock documents",
     "setting_document_hint": "Lets a document be locked read-only with a reason. Off by default.",
     "kind_site": "site",
-    "kind_document": "document"
+    "kind_document": "document",
+    "setting_note": "Locks of sites and documents are off by default. While a kind is off, nothing is enforced and nobody can take a new lock; locks already taken apply again when it is switched on.",
+    "setting_on": "Locks are ON.",
+    "setting_off": "Locks are OFF.",
+    "setting_turn_on": "Turn on",
+    "setting_turn_off": "Turn off"
   },
   "wh": {
     "tab_gate": "Gate log",

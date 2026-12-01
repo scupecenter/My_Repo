@@ -1628,6 +1628,7 @@
     "section_my-work_daily-plan": "الخطة اليومية",
     "section_documents_types": "أنواع المستندات",
     "section_documents_forms": "قوالب النماذج",
+    "section_documents_locks": "الأقفال",
     "section_documents_search": "فهرس البحث",
     "section_documents_archive": "الأرشيف",
     "section_documents_numbering": "الترقيم",
@@ -3134,7 +3135,12 @@
     "setting_document_label": "قفل المستندات",
     "setting_document_hint": "يتيح قفل المستند للقراءة فقط مع ذكر السبب. معطّل افتراضياً.",
     "kind_site": "الموقع",
-    "kind_document": "المستند"
+    "kind_document": "المستند",
+    "setting_note": "قفل المواقع والمستندات معطّل افتراضياً. أثناء التعطيل لا يُطبَّق أي قفل ولا يمكن إنشاء قفل جديد، وتعود الأقفال المسجلة إلى العمل عند التفعيل.",
+    "setting_on": "الأقفال مفعّلة.",
+    "setting_off": "الأقفال معطّلة.",
+    "setting_turn_on": "تفعيل",
+    "setting_turn_off": "تعطيل"
   },
   "wh": {
     "tab_gate": "سجل البوابة",
