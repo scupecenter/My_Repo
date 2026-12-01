@@ -188,7 +188,7 @@ jobs:
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
-        run: bash pmis/tools/check-mirrors.sh
+        run: bash pmis/tools/checks/check-mirrors.sh
 
   installer:
     name: Installer scripts (syntax and shellcheck)
@@ -214,7 +214,7 @@ jobs:
 
       - name: Neutral names in live docs
         working-directory: pmis
-        run: bash tools/check-neutral-docs.sh
+        run: bash tools/checks/check-neutral-docs.sh
 
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
