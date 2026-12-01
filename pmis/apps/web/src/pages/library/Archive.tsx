@@ -220,7 +220,7 @@ export function ArchiveList() {
       children: c.doc_code === docCode && regionNodes.length ? regionNodes : undefined,
     }));
   }, [treeRows.data, cards.data, ar, docCode]);
-  const treeSelected = siteParam ? `s:${siteParam}` : regionCond ? `r:${String(regionCond.value)}` : null;
+  const treeSelected = siteParam ? `s:${siteParam}` : regionCond && 'value' in regionCond ? `r:${String(regionCond.value)}` : null;
   const onTreeSelect = (id: string | null) => {
     const others = (advTree?.items ?? []).filter((c) => !('field' in c) || c.field !== 'region_id');
     if (id === null) { setParams({ site: '', adv: encodeFilter(others.length ? ({ op: advTree?.op ?? 'and', items: others } as FilterTree) : null) }); return; }
