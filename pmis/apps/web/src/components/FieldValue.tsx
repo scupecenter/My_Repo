@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { RegisterField } from '@/api/types';
 import { showValue } from './RegisterFields';
+import { fmtNum } from '@/lib/dashFormat';
 
 /**
  * Cell display of a field value (item 15 of the 2026-11-27 research: coloured dropdowns and status/progress columns):
@@ -75,5 +76,8 @@ export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; 
       return <span className={`block truncate ${tone}`} title={v} data-testid={testid} data-rel-days={d}>{rel}<span className="text-mute"> · {v}</span></span>;
     }
   }
+  // 0.15.1375 (grid Excel b3, survey item 8): a number shows in the one number format (grouping, Arabic digits)
+  if (f.type === 'number' && typeof v === 'number' && Number.isFinite(v))
+    return <span className="tabular-nums" data-testid={testid}>{fmtNum(v)}</span>;
   return <span data-testid={testid}>{showValue(f, v, lang, t)}</span>;
 }

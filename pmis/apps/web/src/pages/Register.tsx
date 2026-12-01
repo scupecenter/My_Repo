@@ -40,6 +40,7 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
+  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
@@ -47,6 +48,8 @@ import {
 import { decodeFilter, encodeFilter, useFilterFields, type FilterTree } from "@/api/views";
 import { checklistSelOf, withChecklist, withoutField } from "@/lib/registerChecklist";
 import { ColumnChecklist } from "@/components/ColumnChecklist";
+import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
+import { fmtNum, setDashFormat } from "@/lib/dashFormat";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
@@ -218,6 +221,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const sortParam = sp.get("sort") ?? "";
   const sortKeys = parseSort(sortParam);
   const menus = useUiFeatures().grid_menus;
+  // 0.15.1375 (grid Excel b3, survey item 8): the one number format (grouping, Arabic digits) also holds on this page's cells and totals.
+  const numFmt = useDashNumberFormatSettings();
+  setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits });
   // 0.15.1374 (batch 2): the filter whitelist gates which columns offer the value checklist (a condition on a field the
   // caller may not filter would 422).
   const filterFields = useFilterFields(`register-${key}`);
@@ -418,6 +424,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       />
     );
   };
+
+  // 0.15.1375 (grid Excel b3): the opt-in totals row (per device, Layout panel Display). The visible number fields of the
+  // table are totaled on the server over the permitted + filtered rows; the first cell carries the filtered row count.
+  const totalsOn = menus?.totals !== false && tbl.display.totals;
+  const totalCols = tbl.cols
+    .filter((c) => c.id.startsWith("f:"))
+    .map((c) => c.id.slice(2))
+    .filter((code) => fieldCols.some((x) => x.code === code && ["number", "currency", "percentage"].includes(x.type)));
+  const totalsQ = useRegisterTotals(key, totalCols, { ...f, filter: encodeFilter(advTree) }, totalsOn);
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
   const tpl = templates.data?.find((x) => x.register_key === key);
@@ -985,6 +1000,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
              table layouts (list and wide table) */
           <LayoutPanel
             testid="register-view"
+            totals={menus?.totals !== false}
             views={{ value: view === "grid" ? "grid" : layout, options: viewOptions, onChange: pickView }}
             options={view === "vertical" && layout === "chart" ? (
               <>
@@ -1488,6 +1504,41 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     </div>
                   );
                 })}
+                {totalsOn && (
+                  <div
+                    role="row"
+                    data-testid="reg-totals-row"
+                    aria-label={t("registers.totals_row")}
+                    className={`grid w-full items-center border-t-2 border-line text-start text-sm font-semibold ${rowPad(tbl.density)}`}
+                    style={{ gridTemplateColumns: tracks(tbl.cols, true) }}
+                  >
+                    <div className="sticky start-0 z-10 bg-inherit" />
+                    {tbl.cols.map((c) => {
+                      const p = pin(c, true, tbl.cols);
+                      const code = c.id.startsWith("f:") ? c.id.slice(2) : "";
+                      const tot = code ? totalsQ.data?.cols[code] : undefined;
+                      return (
+                        <div key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>
+                          {c.id === "rowno" ? (
+                            <span className="tabular-nums" data-testid="reg-totals-count" title={t("registers.totals_row")}>{fmtNum(total)}</span>
+                          ) : tot ? (
+                            <span
+                              className="tabular-nums"
+                              data-testid={`reg-totals-${code}`}
+                              title={t("registers.totals_tip", {
+                                count: tot.count,
+                                sum: tot.sum === null ? "—" : fmtNum(tot.sum),
+                                avg: tot.avg === null ? "—" : fmtNum(tot.avg),
+                              })}
+                            >
+                              {tot.sum === null ? <Empty /> : fmtNum(tot.sum)}
+                            </span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 {list.isLoading && <LoadingSkeleton />}
                 {list.isSuccess &&
                   !items.length &&

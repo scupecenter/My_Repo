@@ -583,6 +583,39 @@ export class RegistersService {
     return { values: top, more: rows.length > 50 };
   }
 
+  // 0.15.1375 (grid Excel b3): per numeric column { count, sum, avg } over the permitted + filtered rows (spec S3).
+  async recordTotals(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ cols: Record<string, { count: number; sum: number | null; avg: number | null }> }> {
+    const def = await this.definition(key);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const colsParam = oneParam(q, 'cols') ?? '';
+    const cols = colsParam.split(',').map((x) => x.trim()).filter(Boolean);
+    if (!cols.length || cols.length > 20 || cols.some((c) => !/^[a-z0-9_]{1,60}$/.test(c)))
+      throw problems.validation([{ path: '/cols', code: 'invalid', message: 'cols is a comma list of up to 20 number fields of the register.' }]);
+    const fields = await this.db.tx.$queryRaw<{ code: string; field_type: string; options: unknown }[]>`
+      SELECT code, field_type, options FROM register_fields WHERE register_key = ${key} AND is_active`;
+    const numeric = new Set(fields.filter((f) => f.field_type === 'number').map((f) => f.code));
+    const bad = cols.filter((c) => !numeric.has(c));
+    if (bad.length)
+      throw problems.validation([{ path: '/cols', code: 'invalid', message: `The totals cover the number fields of the register only: ${bad.join(', ')}.` }]);
+    const { conds } = await this.listConds(key, regs, q);
+    const sel = cols.flatMap((c) => {
+      const expr = columnValueSql(c, fields, '/cols');
+      return [
+        Prisma.sql`count(${expr}) AS ${Prisma.raw(`"n_${c}"`)}`,
+        Prisma.sql`sum(${expr}) AS ${Prisma.raw(`"s_${c}"`)}`,
+        Prisma.sql`avg(${expr}) AS ${Prisma.raw(`"a_${c}"`)}`,
+      ];
+    });
+    const [row] = await this.db.tx.$queryRaw<Record<string, string | null>[]>(Prisma.sql`
+      SELECT ${Prisma.join(sel, ', ')}
+      FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id
+      WHERE ${Prisma.join(conds, ' AND ')}`);
+    const num = (v: string | null | undefined): number | null => (v === null || v === undefined ? null : Number(v));
+    const out: Record<string, { count: number; sum: number | null; avg: number | null }> = {};
+    for (const c of cols) out[c] = { count: Number(row?.[`n_${c}`] ?? 0), sum: num(row?.[`s_${c}`]), avg: num(row?.[`a_${c}`]) };
+    return { cols: out };
+  }
+
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
     const { row } = await this.rowFor(auth, key, id);
     const [dto] = await this.dtos(auth, [row]);

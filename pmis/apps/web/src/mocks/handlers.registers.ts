@@ -343,6 +343,25 @@ export const registerHandlers = [
     const rows = [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
     return HttpResponse.json({ values: rows.slice(0, 50).map((x) => ({ value: x.value === 'null' ? null : x.value, count: x.count })), more: rows.length > 50 });
   }),
+  // 0.15.1375 (grid Excel b3): the totals of the numeric columns over the filtered rows
+  http.get(`${B}/registers/:key/records/totals`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = defOf(params.key as string);
+    if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
+    const u = new URL(request.url).searchParams;
+    const cols = (u.get('cols') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (!cols.length || cols.length > 20 || cols.some((c) => !def.fields.some((x: { code: string; type: string }) => x.code === c && ['number', 'currency', 'percentage'].includes(x.type))))
+      return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/cols', code: 'invalid' }] });
+    const res = filteredRecords(def, u);
+    if ('err' in res) return res.err as never;
+    const out: Record<string, { count: number; sum: number | null; avg: number | null }> = {};
+    for (const c of cols) {
+      const nums = res.all.map((r) => (r.data as Record<string, unknown>)[c]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      const sum = nums.length ? nums.reduce((a2, b2) => a2 + b2, 0) : null;
+      out[c] = { count: nums.length, sum, avg: sum === null ? null : sum / nums.length };
+    }
+    return HttpResponse.json({ cols: out });
+  }),
   http.post(`${B}/registers/:key/records`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
