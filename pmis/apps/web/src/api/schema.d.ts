@@ -21990,6 +21990,11 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
+        UiDashPrint: {
+            filter_header?: boolean;
+            card_csv?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -22039,6 +22044,7 @@ export interface components {
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
+            dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -22060,6 +22066,7 @@ export interface components {
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
+            dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -26233,6 +26240,11 @@ export interface components {
             contract_qty?: number | null;
             /** Format: date */
             planned_delivery_date?: string | null;
+            /**
+             * Format: date
+             * @description Optional expiry date of the item (1367). The expiry radar notices the Warehouse Matrix holders 30, 14 and 7 days before it.
+             */
+            expiry_date?: string | null;
             /** @description The Project Status item code the received quantity feeds (D65). */
             progress_item_code?: string | null;
             need_rules?: components["schemas"]["NeedRule"][];
