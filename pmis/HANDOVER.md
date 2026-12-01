@@ -45,6 +45,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Display extras | `apps/web/src/lib/uiExtras.ts`, `components/DisplayExtrasCard.tsx` | Per-device switches for small display features; plan `docs/plans/2026-11-28-display-extras.md`, customer text `docs/customer/display-extras.md`. |
 | Login card display | `docs/plans/2026-11-28-login-card.md` | Render-only admin settings; authentication untouched. |
 | Login screen | `docs/plans/2026-11-29-login-screen.md` | Layout, panel, background images, frozen notice, preview; authentication untouched. |
+| Field forms | `apps/api/src/field-forms/`, setting `field.forms` | Offline forms with a signature pad (migration 1506); on field mode; customer text `docs/customer/05-field-mode.md`. |
+| Visit checklists | `docs/plans/2026-11-29-visit-checklists.md` | A tick-list item with a photo per item in the field forms (migration 1507, contract 0.15.1507) |
 | Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | Map pin clustering | `apps/web/src/lib/tileMapCluster.ts`, `docs/spec/dashboard-map-clusters.md` | Pins group into counted clusters below zoom 12 on the tile map, with a colour legend. Browser only, no migration. |
 | Treemap and funnel cards | `db/sql/801_dash_treemap_funnel.sql`, `apps/web/src/pages/dashboardCharts.tsx`, `docs/spec/dashboard-treemap-funnel.md` | Two dashboard cards (sites by region and status; pipeline funnel) from the numbers the dashboard already returns. Built with migration 0802. |

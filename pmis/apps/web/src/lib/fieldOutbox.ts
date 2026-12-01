@@ -36,6 +36,8 @@ export interface FieldAction {
   answers?: Record<string, unknown>;
   signature?: string | null;
   signerName?: string | null;
+  /** Visit checklist photos (0.15.1507): check item key to a small JPEG data URL, taken on the device. */
+  photos?: Record<string, string>;
 }
 
 /** Client side reasons of an action that needs attention. */

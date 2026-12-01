@@ -8385,6 +8385,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/field-forms/{id}/photos/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photo of one check item of a filled field form (0.15.1507)
+         * @description Needs the view right on `sites` in the region of the form (404 otherwise).
+         */
+        get: operations["getFieldFormPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/field-forms/{id}/signature": {
         parameters: {
             query?: never;
@@ -24496,8 +24516,13 @@ export interface components {
             label_en: string;
             label_ar: string;
             /** @enum {string} */
-            type: "text" | "longtext" | "number" | "yesno" | "choice";
+            type: "text" | "longtext" | "number" | "yesno" | "choice" | "check";
             required: boolean;
+            /**
+             * @description A `check` item only (0.15.1507): whether the item takes a photo. Absent means none.
+             * @enum {string}
+             */
+            photo?: "none" | "optional" | "required";
             /** @description The choices of a `choice` field (2 to 20); empty for the other types. */
             options: string[];
         };
@@ -24538,6 +24563,10 @@ export interface components {
              * @description The moment the form was signed or filled on the device.
              */
             captured_at: string;
+            /** @description Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507). */
+            photos?: {
+                [key: string]: string;
+            };
         };
         FieldFormSubmission: {
             /** Format: uuid */
@@ -24547,6 +24576,8 @@ export interface components {
                 [key: string]: unknown;
             };
             signed: boolean;
+            /** @description The check items that have a photo (0.15.1507); GET /field-forms/{id}/photos/{key} reads one. */
+            photo_keys?: string[];
             signer_name?: string | null;
             /** Format: date-time */
             captured_at: string;
@@ -45034,6 +45065,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFieldFormPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image as a JPEG data URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        photo: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getFieldFormSignature: {

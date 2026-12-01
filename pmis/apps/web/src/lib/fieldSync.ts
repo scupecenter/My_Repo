@@ -74,7 +74,7 @@ export const apiSender: Sender = async (a) => {
   try {
     if (a.kind === 'form_submit') {
       if (!a.siteId || !a.formCode) return { kind: 'skip', note: 'no form' };
-      await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt }, idempotencyKey: a.id });
+      await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt, ...(a.photos && Object.keys(a.photos).length ? { photos: a.photos } : {}) }, idempotencyKey: a.id });
       return { kind: 'ok' };
     }
     if (a.kind === 'snag_photo') {
