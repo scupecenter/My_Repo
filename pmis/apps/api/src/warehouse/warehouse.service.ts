@@ -959,7 +959,7 @@ export class WarehouseService {
   }
 
   /**
-   * 1595: GET /warehouse/movements/{id}/pick-list - read-only. The lines of an issue (or an adjustment that takes stock out) in walking order: by the bin text of the item
+   * 1595: GET /warehouse/movements/{id}/pick-list - read-only. The lines of an issue (or an adjustment that takes stock out) in walking order: by the bin text of the item (the bin of the document's store first, then the site bin)
    * (bins on, warehouse_item_bins, the stores the caller may see), items without a bin last. Writes nothing.
    */
   async pickList(auth: AuthContext, rawId: string): Promise<Record<string, unknown>> {
@@ -972,9 +972,14 @@ export class WarehouseService {
         public.wh_bins_enabled() AS bins_enabled,
         coalesce((SELECT jsonb_agg(x ORDER BY x.sort_bin NULLS LAST, x.item_code) FROM (
           SELECT w.item_code, w.name AS description, w.unit AS uom, l.qty::float8 AS qty, l.item_id::text AS item_id,
-            (SELECT min(b.bin_location) FROM public.warehouse_item_bins b WHERE b.item_id = l.item_id AND public.wh_bins_enabled()) AS sort_bin,
-            CASE WHEN public.wh_bins_enabled() THEN coalesce((SELECT jsonb_agg(jsonb_build_object('site_code', bs.site_code, 'bin_location', b.bin_location) ORDER BY bs.site_code)
-              FROM public.warehouse_item_bins b JOIN public.sites bs ON bs.id = b.site_id WHERE b.item_id = l.item_id), '[]'::jsonb) ELSE '[]'::jsonb END AS bins
+            coalesce((SELECT sb.bin_location FROM public.warehouse_item_store_bins sb WHERE sb.item_id = l.item_id AND sb.store_id = m.store_id AND public.wh_bins_enabled()),
+              (SELECT min(b.bin_location) FROM public.warehouse_item_bins b WHERE b.item_id = l.item_id AND public.wh_bins_enabled())) AS sort_bin,
+            CASE WHEN public.wh_bins_enabled() THEN coalesce((SELECT jsonb_agg(y.j ORDER BY y.o, y.c) FROM (
+              SELECT 0 AS o, st2.code AS c, jsonb_build_object('site_code', st2.code, 'bin_location', sb.bin_location) AS j
+                FROM public.warehouse_item_store_bins sb JOIN public.wh_stores st2 ON st2.id = sb.store_id WHERE sb.item_id = l.item_id AND sb.store_id = m.store_id
+              UNION ALL
+              SELECT 1, bs.site_code, jsonb_build_object('site_code', bs.site_code, 'bin_location', b.bin_location)
+                FROM public.warehouse_item_bins b JOIN public.sites bs ON bs.id = b.site_id WHERE b.item_id = l.item_id) y), '[]'::jsonb) ELSE '[]'::jsonb END AS bins
           FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id
           WHERE l.movement_id = m.id AND (m.kind = 'issue' OR l.qty < 0)) x), '[]'::jsonb) AS lines
       FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id LEFT JOIN wh_stores st ON st.id = m.store_id
