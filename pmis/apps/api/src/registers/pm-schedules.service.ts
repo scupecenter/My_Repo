@@ -1,11 +1,14 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { ProblemException, problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { pmSchedulesPutSchema } from "./pm-schedules.schema";
+import { APP_CONFIG, AppConfig } from "../config/config";
+import { applyContext, jobContext } from "../logs/context";
+import { pmAutoPutSchema, pmSchedulesPutSchema } from "./pm-schedules.schema";
 import { RegistersService } from "./registers.service";
 
 interface Sched {
@@ -16,6 +19,7 @@ interface Sched {
   data: Record<string, unknown>;
   next_due: string;
   active?: boolean;
+  owner_id?: string | null;
   [k: string]: unknown;
 }
 interface PmJson {
@@ -34,12 +38,98 @@ interface PmJson {
  * the schedules of registers the caller may view. The write of the schedules needs admin.settings edit for all regions (admin_save_pm_schedules).
  */
 @Injectable()
-export class PmSchedulesService {
+export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly log = new Logger("PmSchedules");
+  private timer: NodeJS.Timeout | undefined;
+  private inflight: Promise<number> | null = null;
+
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
     private readonly registers: RegistersService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    this.timer = setInterval(() => void this.runTimer(), 60 * 60 * 1000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** GET /settings/pm-schedules/auto: the system switch of the timer (migration 1455). Read by any signed-in person. */
+  async autoGet() {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>`SELECT pm_auto_json() AS j`;
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/pm-schedules/auto: the database checks the System Admin right, the reason and the version, and audits the change. */
+  async autoPut(ifMatch: string | undefined, raw: unknown) {
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    const b = parse(pmAutoPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>`
+      SELECT admin_save_pm_auto(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`;
+    return r[0]!.j;
+  }
+
+  /**
+   * The hourly timer (migration 1455). Only while the system switch is ON. For each due, active schedule that has an owner it opens a transaction as the owner
+   * (via = job, no session): the register's rights, region rules and field rules are derived live for that person, exactly as for their own request, and the
+   * draft is saved through the register's own save function. If that fails (the owner may no longer create there) nothing is created, the schedule records a
+   * skipped run and moves on. One draft per schedule per run. Returns the drafts created. Never throws.
+   */
+  runTimer(): Promise<number> {
+    if (this.inflight) return this.inflight;
+    const p = this.timerStep().catch((e) => { this.log.warn(`pm timer: ${e instanceof Error ? e.message : String(e)}`); return 0; }).finally(() => { this.inflight = null; });
+    this.inflight = p;
+    return p;
+  }
+
+  private async timerStep(): Promise<number> {
+    const due = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext("pm_schedules"));
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.pm_schedules')) AS ok`;
+      if (!lock[0]?.ok) return [] as Sched[];
+      const on = (await tx.$queryRaw<{ j: { enabled: boolean } }[]>`SELECT pm_auto_json() AS j`)[0]?.j.enabled === true;
+      if (!on) return [] as Sched[];
+      const cur = (await tx.$queryRaw<{ j: PmJson }[]>`SELECT pm_schedules_json() AS j`)[0]!.j;
+      return cur.schedules.filter((s) => s.active !== false && !!s.owner_id && s.next_due <= cur.today);
+    }, { maxWait: 10_000, timeout: 30_000 });
+    let made = 0;
+    for (const s of due) {
+      try {
+        const ok = await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, { ...jobContext("pm_schedules"), userId: s.owner_id as string });
+          return this.db.runIn(tx, async () => {
+            // no session: the register save reads only the user id of the actor
+            const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
+            let recId: string | null = null;
+            await this.db.tx.$executeRaw`SAVEPOINT pm_timer`;
+            try {
+              recId = await this.registers.call<string>(
+                auth,
+                Prisma.sql`SELECT reg_save_record(${s.register_key}::text, NULL::uuid, NULL::int, ${s.site_id ?? null}::uuid, ${s.record_type ?? null}::text, ${JSON.stringify(s.data ?? {})}::jsonb,
+                  NULL::jsonb, NULL::uuid, false)::text AS r`,
+              );
+              await this.db.tx.$executeRaw`RELEASE SAVEPOINT pm_timer`;
+            } catch {
+              await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pm_timer`;
+              recId = null;
+            }
+            await this.db.tx.$queryRaw`SELECT pm_schedule_mark_generated(${s.id}::text, ${recId}::uuid)`;
+            return recId !== null;
+          });
+        }, { maxWait: 10_000, timeout: 60_000 });
+        if (ok) made += 1;
+      } catch (e) {
+        this.log.warn(`pm timer ${s.id}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    return made;
+  }
 
   private async dto(j: PmJson, visible: Set<string> | null) {
     let updated_by: { id: string; display_name: string } | null = null;
@@ -47,7 +137,14 @@ export class PmSchedulesService {
       const u = await this.db.tx.$queryRaw<{ display_name: string }[]>`SELECT display_name FROM users WHERE id = ${j.updated_by}::uuid`;
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "" };
     }
-    const schedules = visible ? j.schedules.filter((s) => visible.has(s.register_key)) : j.schedules;
+    const shown = visible ? j.schedules.filter((s) => visible.has(s.register_key)) : j.schedules;
+    const owners = [...new Set(shown.map((s) => s.owner_id).filter((x): x is string => !!x))];
+    const names = new Map<string, string>();
+    for (const o of owners) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string }[]>`SELECT display_name FROM users WHERE id = ${o}::uuid`;
+      names.set(o, u[0]?.display_name ?? "");
+    }
+    const schedules = shown.map((s) => (s.owner_id ? { ...s, owner_name: names.get(s.owner_id) ?? "" } : s));
     return { version: j.version, schedules, today: j.today, catalogue: j.catalogue, updated_at: j.updated_at, updated_by };
   }
 

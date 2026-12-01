@@ -7876,6 +7876,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pm-schedules/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The system switch of the hourly timer for recurring schedules (0.15.1455)
+         * @description 0.15.1455. The setting `pm.auto` (default off). Any signed-in person may read it. `version` is 0 until the first save (the ETag).
+         */
+        get: operations["getPmAuto"];
+        /**
+         * Switch the timer on or off (reason, If-Match, audited)
+         * @description 0.15.1455. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). While ON, an hourly job creates one draft for each due, active schedule that has an owner, as that owner (the register's own rights, region rules and field rules apply to the owner; when the owner may not create there, nothing is created and the schedule records `last_skipped_at`). Drafts only; one audit row `pm_auto_update`.
+         */
+        put: operations["setPmAuto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pm-schedules": {
         parameters: {
             query?: never;
@@ -16337,6 +16361,15 @@ export interface components {
             email: string;
             via: string | string[];
         };
+        /** @description 0.15.1455. The setting pm.auto (default off). */
+        PmAuto: {
+            version: number;
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
         PmScheduleInput: {
             id: string;
             name_en: string;
@@ -16358,6 +16391,11 @@ export interface components {
             /** Format: date */
             next_due: string;
             active?: boolean;
+            /**
+             * Format: uuid
+             * @description 0.15.1455. The person the optional hourly timer creates the draft as (an active person). Empty: the timer never runs this schedule.
+             */
+            owner_id?: string | null;
         };
         PmSchedulesInput: {
             schedules: components["schemas"]["PmScheduleInput"][];
@@ -16367,6 +16405,13 @@ export interface components {
             last_generated_at?: string;
             /** Format: uuid */
             last_record_id?: string;
+            /**
+             * Format: date-time
+             * @description 0.15.1455. The last timer run that created nothing because the owner may not create in the register.
+             */
+            last_skipped_at?: string;
+            /** @description 0.15.1455. Display name of owner_id. */
+            owner_name?: string | null;
         };
         PmSchedules: {
             version: number;
@@ -43990,6 +44035,57 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmAuto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmAuto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmAuto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DailyPlanCopyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmAuto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getPmSchedules: {

@@ -2,6 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
+import { PmSchedulesService } from "../src/registers/pm-schedules.service";
 import { GECOL, team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
@@ -90,5 +91,34 @@ describe("pm schedules (contract 0.15.161)", () => {
     // a person without the register's view cannot see or generate it
     const other = await team(app, db, "procurement", "procurement", 1);
     expect((await other.entry.api.call("post", "/pm-schedules/gecol-monthly/generate")).status).toBe(404);
+
+    // migration 1455: the optional timer. Off by default; an owner must be an active person; ON creates one draft as the owner, or skips when the owner may not create
+    const sw = await admin.api.call("get", "/settings/pm-schedules/auto");
+    expect(sw.status).toBe(200);
+    expect(sw.body.enabled).toBe(false);
+    const cur2 = await admin.api.call("get", "/settings/pm-schedules");
+    const keep = (cur2.body.schedules as Record<string, unknown>[]).map((x) => ({ id: x.id, name_en: x.name_en, name_ar: x.name_ar, register_key: x.register_key, site_id: x.site_id, data: x.data, every: x.every, unit: x.unit, next_due: x.next_due, active: x.active }));
+    const stranger = "00000000-0000-4000-8000-000000000001";
+    expect((await admin.api.call("put", "/settings/pm-schedules", body([...keep, sched({ id: "auto-x", owner_id: stranger })]), { "If-Match": cur2.headers.etag as string })).status).toBe(422);
+    const set = await admin.api.call("put", "/settings/pm-schedules", body([...keep, sched({ id: "auto-ok", owner_id: g.entry.user.id }), sched({ id: "auto-no", owner_id: other.entry.user.id })]), { "If-Match": cur2.headers.etag as string });
+    expect(set.status).toBe(200);
+    const timer = app.get(PmSchedulesService);
+    await timer.runTimer();
+    const offState = await admin.api.call("get", "/settings/pm-schedules");
+    expect((offState.body.schedules as { id: string; last_record_id?: string }[]).find((x) => x.id === "auto-ok")?.last_record_id).toBeUndefined();
+    expect((await g.entry.api.call("put", "/settings/pm-schedules/auto", { reason: "x", enabled: true }, { "If-Match": '"0"' })).status).toBe(403);
+    const on = await admin.api.call("put", "/settings/pm-schedules/auto", { reason: "pm timer test", enabled: true }, { "If-Match": sw.headers.etag as string });
+    expect(on.status).toBe(200);
+    await timer.runTimer();
+    const ranState = await admin.api.call("get", "/settings/pm-schedules");
+    const rows = ranState.body.schedules as { id: string; last_record_id?: string; last_skipped_at?: string; owner_name?: string }[];
+    const okRow = rows.find((x) => x.id === "auto-ok");
+    expect(okRow?.last_record_id).toBeTruthy();
+    expect(okRow?.owner_name).toBeTruthy();
+    const made = await db.query("SELECT created_by FROM register_records WHERE id = $1", [okRow?.last_record_id]);
+    expect(made.rows[0]?.created_by).toBe(g.entry.user.id);
+    expect(rows.find((x) => x.id === "auto-no")?.last_record_id).toBeUndefined();
+    expect(rows.find((x) => x.id === "auto-no")?.last_skipped_at).toBeTruthy();
+    await admin.api.call("put", "/settings/pm-schedules/auto", { reason: "pm timer test off", enabled: false }, { "If-Match": on.headers.etag as string });
   });
 });

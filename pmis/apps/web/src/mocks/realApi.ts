@@ -805,6 +805,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/goals'],
   ['get', '/goals/progress'],
   ['get', '/settings/pm-schedules'],
+  ['get', '/settings/pm-schedules/auto'],
+  ['put', '/settings/pm-schedules/auto'],
   ['put', '/settings/pm-schedules'],
   ['post', '/pm-schedules/:id/generate'],
   ['get', '/dashboard/extras'],

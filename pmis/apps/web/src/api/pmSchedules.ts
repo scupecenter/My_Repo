@@ -8,6 +8,17 @@ export type PmSchedules = S["PmSchedules"];
 export type PmSchedule = S["PmSchedule"];
 export type PmScheduleInput = S["PmScheduleInput"];
 
+/** 0.15.1455 (ENG-4): the system switch of the optional hourly timer. Kept in the setting pm.auto, off by default. */
+export type PmAuto = S["PmAuto"];
+export const usePmAuto = () => useQuery({ queryKey: ["pmAuto"], queryFn: () => api.get<PmAuto>("/settings/pm-schedules/auto") });
+export function useSetPmAuto() {
+  const qc = useQueryClient();
+  return useMutation<PmAuto, ApiError, { version: number; body: { enabled: boolean; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put("/settings/pm-schedules/auto", { version, body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["pmAuto"] }),
+  });
+}
+
 export const usePmSchedules = () =>
   useQuery({ queryKey: ["pmSchedules"], queryFn: () => api.get<PmSchedules>("/settings/pm-schedules") });
 

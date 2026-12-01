@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1455 (2026-12-01): ENG-4, optional hourly timer for recurring schedules (migration 1455, mirror `db/sql/1455_pm_auto_generate.sql`). Additive, off by default. Setting `pm.auto`; `GET` and `PUT /settings/pm-schedules/auto` (`getPmAuto`, `setPmAuto`, db function `admin_save_pm_auto`). A schedule gains an optional `owner_id`; the timer creates its draft as that person through the register's own save path, or skips and records `last_skipped_at`. Drafts only. No change to roles, grants or row level security.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -12344,6 +12345,48 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pm-schedules/auto:
+    get:
+      tags: [settings]
+      operationId: getPmAuto
+      summary: The system switch of the hourly timer for recurring schedules (0.15.1455)
+      description: |
+        0.15.1455. The setting `pm.auto` (default off). Any signed-in person may read it. `version` is 0 until the first save (the ETag).
+      responses:
+        '200':
+          description: The switch.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmAuto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setPmAuto
+      summary: Switch the timer on or off (reason, If-Match, audited)
+      description: |
+        0.15.1455. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). While ON, an hourly job creates one draft for each due, active schedule that has an owner, as that owner (the register's own rights, region rules and field rules apply to the owner; when the owner may not create there, nothing is created and the schedule records `last_skipped_at`). Drafts only; one audit row `pm_auto_update`.
+      x-db-path: admin_save_pm_auto
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DailyPlanCopyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmAuto'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/pm-schedules:
     get:
       tags: [settings]
@@ -25102,6 +25145,15 @@ components:
         name: { type: string }
         email: { type: string }
         via: { oneOf: [{ type: string }, { type: array, items: { type: string } }] }
+    PmAuto:
+      description: '0.15.1455. The setting pm.auto (default off).'
+      type: object
+      required: [version, enabled]
+      properties:
+        version: { type: integer, minimum: 0 }
+        enabled: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     PmScheduleInput:
       type: object
       required: [id, name_en, register_key, data, every, unit, next_due]
@@ -25118,6 +25170,7 @@ components:
         unit: { type: string, enum: [week, month] }
         next_due: { type: string, format: date }
         active: { type: boolean }
+        owner_id: { type: [string, 'null'], format: uuid, description: '0.15.1455. The person the optional hourly timer creates the draft as (an active person). Empty: the timer never runs this schedule.' }
     PmSchedulesInput:
       type: object
       required: [schedules]
@@ -25134,6 +25187,8 @@ components:
         properties:
           last_generated_at: { type: string, format: date-time }
           last_record_id: { type: string, format: uuid }
+          last_skipped_at: { type: string, format: date-time, description: '0.15.1455. The last timer run that created nothing because the owner may not create in the register.' }
+          owner_name: { type: [string, 'null'], description: '0.15.1455. Display name of owner_id.' }
     PmSchedules:
       type: object
       required: [version, schedules, today, catalogue, updated_at, updated_by]
