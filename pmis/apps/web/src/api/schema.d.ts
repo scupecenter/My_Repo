@@ -8044,6 +8044,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The AI configuration (0.15.1661)
+         * @description Off by default. Every signed-in user reads the public part (the master switch and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state. */
+                200: {
+                    headers: {
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        /**
+         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
+         * @description A System Admin or an all-regions delegate of `ai` edit. The master switch `enabled` is the instant kill switch. An external provider needs an https URL on a public address; a local endpoint must resolve to loopback or private addresses.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiConfig"] & {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                412: components["responses"]["PreconditionFailed"];
+                422: components["responses"]["Unprocessable"];
+                428: components["responses"]["PreconditionRequired"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace the provider key (write-only, encrypted at rest) (0.15.1661)
+         * @description The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        key: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The per-use audit of AI calls of one day (admin) (0.15.1661)
+         * @description Who, the feature, the model, the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The day (default today). */
+                    day?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The calls. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["AiCallRow"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/identity": {
         parameters: {
             query?: never;
@@ -18023,6 +18195,59 @@ export interface components {
             }[];
             nav: components["schemas"]["ModuleKey"][];
         };
+        AiConfig: {
+            /** @description The master switch; off stops every call at once (kill switch). */
+            enabled: boolean;
+            /** @enum {string} */
+            mode: "local" | "external";
+            /** @description OpenAI-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
+            endpoint_url: string;
+            model: string;
+            features: {
+                draft_text?: boolean;
+                summarize?: boolean;
+                nl_search?: boolean;
+                data_quality?: boolean;
+                doc_reading?: boolean;
+            };
+            per_user_daily: number;
+            global_daily: number;
+            /** @description On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts. */
+            keep_text: boolean;
+            /** @description Literal texts never sent to the model. */
+            redact: string[];
+        };
+        /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
+        AiState: components["schemas"]["AiConfig"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"];
+            version?: number;
+            can_edit?: boolean;
+            has_key?: boolean;
+            usage?: {
+                today?: number;
+                mine_today?: number;
+            };
+        };
+        AiCallRow: {
+            /** Format: uuid */
+            id?: string;
+            feature?: string;
+            model?: string;
+            /** @enum {string} */
+            status?: "running" | "ok" | "error" | "refused";
+            error_code?: string | null;
+            request_bytes?: number;
+            response_bytes?: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            user?: components["schemas"]["UserRef"];
+            prompt_text?: string | null;
+            response_text?: string | null;
+        };
         UserRef: {
             /** Format: uuid */
             id: string;
@@ -23158,7 +23383,6 @@ export interface components {
         };
         /** @enum {string} */
         RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
         /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
         RegisterColumnAutoNumber: {
             /** @default  */

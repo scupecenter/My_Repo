@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1661 (2026-12-02): AI integration foundation (migration 1661, mirror `db/sql/1661_ai_foundation.sql`). Off by default; admin-only; a local model server or an external provider; the provider key is write-only and stored encrypted; per-feature switches, daily limits and a per-use audit. Additive: `GET`/`PUT /settings/ai`, `PUT /settings/ai/key`, `GET /settings/ai/calls`.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
@@ -12592,6 +12593,52 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/ai:
+    get:
+      summary: The AI configuration (0.15.1661)
+      description: Off by default. Every signed-in user reads the public part (the master switch and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
+      tags: [Settings]
+      responses:
+        '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
+      description: A System Admin or an all-regions delegate of `ai` edit. The master switch `enabled` is the instant kill switch. An external provider needs an https URL on a public address; a local endpoint must resolve to loopback or private addresses.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiConfig' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }] } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/ai/key:
+    put:
+      summary: Set or replace the provider key (write-only, encrypted at rest) (0.15.1661)
+      description: The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [key, reason], properties: { key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/calls:
+    get:
+      summary: The per-use audit of AI calls of one day (admin) (0.15.1661)
+      description: Who, the feature, the model, the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+      tags: [Settings]
+      parameters:
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+          description: The day (default today).
+      responses:
+        '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/identity:
     get:
       tags: [settings]
@@ -26949,6 +26996,53 @@ components:
         nav: { type: array, items: { $ref: '#/components/schemas/ModuleKey' } }
 
     # ---------------------------------------------------------- users, roles, permissions
+    AiConfig:
+      type: object
+      required: [enabled, mode, endpoint_url, model, features, per_user_daily, global_daily, keep_text, redact]
+      properties:
+        enabled: { type: boolean, description: 'The master switch; off stops every call at once (kill switch).' }
+        mode: { type: string, enum: [local, external] }
+        endpoint_url: { type: string, maxLength: 200, description: 'OpenAI-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address.' }
+        model: { type: string, maxLength: 120 }
+        features:
+          type: object
+          properties:
+            draft_text: { type: boolean }
+            summarize: { type: boolean }
+            nl_search: { type: boolean }
+            data_quality: { type: boolean }
+            doc_reading: { type: boolean }
+        per_user_daily: { type: integer, minimum: 1, maximum: 1000 }
+        global_daily: { type: integer, minimum: 1, maximum: 100000 }
+        keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
+        redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
+    AiState:
+      allOf:
+        - $ref: '#/components/schemas/AiConfig'
+        - type: object
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { $ref: '#/components/schemas/UserRef' }
+            version: { type: integer }
+            can_edit: { type: boolean }
+            has_key: { type: boolean }
+            usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
+      description: '0.15.1661. Setting `ai.config` (migration 1661).'
+    AiCallRow:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        feature: { type: string }
+        model: { type: string }
+        status: { type: string, enum: [running, ok, error, refused] }
+        error_code: { type: [string, 'null'] }
+        request_bytes: { type: integer }
+        response_bytes: { type: integer }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        user: { $ref: '#/components/schemas/UserRef' }
+        prompt_text: { type: [string, 'null'] }
+        response_text: { type: [string, 'null'] }
     UserRef:
       type: object
       required: [id, display_name]

@@ -547,6 +547,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
+  // Contract 0.15.1661 (migration 1661; apps/api: ai): the AI connection, provider key and per-use audit.
+  ['get', '/settings/ai'],
+  ['put', '/settings/ai'],
+  ['put', '/settings/ai/key'],
+  ['get', '/settings/ai/calls'],
   ['get', '/settings/login-page/public'],
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],

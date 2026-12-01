@@ -305,3 +305,30 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+
+/** 0.15.1661 (migration 1661): the AI configuration of Settings > AI. Off by default; the key itself is never returned. */
+export interface AiConfig {
+  enabled: boolean;
+  mode: 'local' | 'external';
+  endpoint_url: string;
+  model: string;
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean };
+  per_user_daily: number;
+  global_daily: number;
+  keep_text: boolean;
+  redact: string[];
+}
+export interface AiState extends AiConfig {
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  version: number;
+  can_edit: boolean;
+  has_key: boolean;
+  usage: { today: number; mine_today: number };
+}
+export interface AiCallRow {
+  id: string; feature: string; model: string; status: string; error_code: string | null;
+  request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null;
+  user: { id: string; display_name: string; employee_id: string | null } | null;
+  prompt_text: string | null; response_text: string | null;
+}

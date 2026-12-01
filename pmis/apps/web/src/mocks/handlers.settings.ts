@@ -8,7 +8,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import {accountKeyOf, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls} from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -1255,6 +1255,59 @@ export const settingsHandlers = [
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
     const j = identityView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.1661: the AI connection (Settings > AI), off by default; the key is write-only; the calls page is the per-use audit
+  http.get(`${B}/settings/ai`, () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (!isAdmin()) return HttpResponse.json({ enabled: c.enabled, features: c.features, can_edit: false });
+    const j = { ...c, can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(c.version));
+  }),
+  http.put(`${B}/settings/ai`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown> }>(request);
+    const known = ['enabled', 'mode', 'endpoint_url', 'model', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'reason'];
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading'];
+    if (typeof b.enabled !== 'boolean' || !['local', 'external'].includes(String(b.mode)) || typeof b.endpoint_url !== 'string' || String(b.endpoint_url).length > 200
+      || (String(b.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(b.endpoint_url))) || (b.mode === 'external' && !String(b.endpoint_url).startsWith('https://'))
+      || typeof b.model !== 'string' || String(b.model).length > 120
+      || !b.features || typeof b.features !== 'object' || Object.keys(b.features).some((k) => !FEATS.includes(k)) || Object.values(b.features).some((v) => typeof v !== 'boolean')
+      || typeof b.per_user_daily !== 'number' || b.per_user_daily < 1 || b.per_user_daily > 1000
+      || typeof b.global_daily !== 'number' || b.global_daily < 1 || b.global_daily > 100000
+      || typeof b.keep_text !== 'boolean'
+      || !Array.isArray(b.redact) || b.redact.length > 50 || b.redact.some((r) => typeof r !== 'string' || (r as string).length < 1 || (r as string).length > 100)) errs.push({ path: '/config', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, aiConfig().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    const next = { enabled: b.enabled, mode: b.mode, endpoint_url: b.endpoint_url, model: b.model, features: b.features, per_user_daily: b.per_user_daily, global_daily: b.global_daily, keep_text: b.keep_text, redact: b.redact };
+    if (JSON.stringify(next) === JSON.stringify({ enabled: cur.enabled, mode: cur.mode, endpoint_url: cur.endpoint_url, model: cur.model, features: cur.features, per_user_daily: cur.per_user_daily, global_daily: cur.global_daily, keep_text: cur.keep_text, redact: cur.redact })) return problem(409, 'invalid_transition', 'This is already the AI configuration.');
+    const v = viewer()!;
+    Object.assign(cur, next, { version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
+    save();
+    const j = { ...cur, can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.put(`${B}/settings/ai/key`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ key?: string; reason?: string }>(request);
+    if (typeof b.key !== 'string' || b.key.length < 8 || b.key.length > 500) return fields({ path: '/key', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    Object.assign(cur, { has_key: true, updated_at: new Date().toISOString() });
+    save();
+    const j = { ...cur, can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/ai/calls`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });
   }),
 
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
