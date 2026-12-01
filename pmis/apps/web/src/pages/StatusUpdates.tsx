@@ -1,5 +1,6 @@
 import { Pencil, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
@@ -101,6 +102,9 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
 
 /** X7: the weekly status per region or team. Everyone who can read Sites reads; a lead (the reassign right) writes, and the author edits until the week ends. */
 export function StatusUpdates() {
+  const [sp] = useSearchParams();
+  const highlight = sp.get('update');
+  useEffect(() => { if (highlight) document.querySelector(`[data-testid="status-update-${highlight}"]`)?.scrollIntoView({ block: 'center' }); }, [highlight]);
   const { t, i18n } = useTranslation();
   const me = useMe(true);
   const regions = useRegions();
@@ -134,7 +138,7 @@ export function StatusUpdates() {
             <h2 className="mb-1 text-sm font-semibold text-mute"><span className="mono">{w}</span> → <span className="mono">{items.find((i) => i.week_start === w)?.week_end}</span></h2>
             <ul className="space-y-2">
               {items.filter((i) => i.week_start === w).map((u) => (
-                <li key={u.id} className="card p-3" data-testid={`status-update-${u.id}`} data-health={u.health}>
+                <li key={u.id} className={`card p-3${highlight === u.id ? ' ring-2 ring-accent' : ''}`} data-testid={`status-update-${u.id}`} data-health={u.health}>
                   <div className="flex flex-wrap items-center gap-2">
                     <b>{u.scope === 'region' ? rname(u.region_id) : `${t(`weekly.team_${u.team ?? 'cw'}`)} · ${u.region_id ? rname(u.region_id) : t('sites.all_regions')}`}</b>
                     <span className={`chip ${TONE[u.health]}`} data-testid={`status-health-chip-${u.id}`}>{t(`weekly.health_${u.health}`)}</span>

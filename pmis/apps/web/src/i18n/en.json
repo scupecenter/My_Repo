@@ -609,7 +609,8 @@
       "risks": "Risks",
       "issues": "Issues",
       "invoices": "Invoices",
-      "linked": "Linked records"
+      "linked": "Linked records",
+      "status_updates": "Status updates"
     },
     "site_list": "Site ID in list",
     "site_list_found": "{{count}} found",

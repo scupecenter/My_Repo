@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1516 (2026-12-01): WH-29, comment-search widening (no migration). `SearchType` gains `status_updates`: the weekly status updates found by their summary text (reads follow the Sites regions of the caller, as X7); the hit opens `/status-updates?update={id}` which highlights the update. The `meetings` group also matches the meetings register records by their stored text (decisions, actions, minutes reference) and deep-links to the record (`/registers/meetings?record={id}`, opens the record drawer). Read only; a group the caller may not read is left out as before.
     - 0.15.1515 (2026-12-01): WH-29, the read-only "Recently removed" index (no migration, no table). New `GET /settings/recently-removed` (`getRecentlyRemoved`, `RecentlyRemoved`): retired matrix cells, deleted users, inactive register (custom) fields, retired library templates, disabled alert rules and deactivated saved views, newest first with the remover when the row records one. System Admin or `admin.settings` view. Nothing is restorable from here.
     - 0.15.1514 (2026-12-01): WH-29, skipped-export notices and the Automation overview (migration 1514, mirror `db/sql/1514_export_skip_notify.sql`). Additive, off by default. Setting `export.skip_notify`; `PUT /exports/skip-notify` (`setExportSkipNotify`, db function `admin_save_export_skip_notify`); `ExportUnattended` gains `notify` and `notify_version`. While ON, a scheduled export whose run is skipped (the `disable_export` lock, or a failed or empty start) notifies the schedule owner and the System Admins (notification kind `export_skipped`). New `GET /settings/automation-overview` (`getAutomationOverview`): the read-only, derived list of every automatic switch with its state, last run and the link to the owning screen. No new table.
     - 0.15.1472 (2026-12-01): ENG-4 follow-up, timer notices (migration 1472, mirror `db/sql/1472_pm_auto_notify.sql`). Additive, off by default. Setting `pm.auto_notify`; `PUT /settings/pm-schedules/auto-notify` (`setPmAutoNotify`, db function `admin_save_pm_auto_notify`); `PmAuto` gains `notify` and `notify_version`. When on, a skipped timer run notifies the owner and the System Admins and a created draft notifies the owner (notifications, kinds `pm_skipped`, `pm_draft`). No new table.
@@ -26071,7 +26072,7 @@ components:
                         expired: { type: integer, minimum: 0 }
     SearchType:
       type: string
-      enum: [sites, registers, documents, meetings, people, contractors, tasks, warehouse_items, snags, risks, issues, invoices, linked]
+      enum: [sites, registers, documents, meetings, people, contractors, tasks, warehouse_items, snags, risks, issues, invoices, linked, status_updates]
     SearchHit:
       type: object
       additionalProperties: false

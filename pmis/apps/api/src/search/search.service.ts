@@ -9,7 +9,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { matchRanges } from './search-text';
 
-export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked'] as const;
+export const SEARCH_TYPES = ['sites', 'registers', 'documents', 'meetings', 'people', 'contractors', 'tasks', 'warehouse_items', 'snags', 'risks', 'issues', 'invoices', 'linked', 'status_updates'] as const;
 /** Registers that get their own group (so their hits are not crowded out by the others); the generic `registers` group leaves them out. */
 const OWN_GROUP_REGISTERS = ['risks', 'issues', 'invoices'] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
@@ -219,10 +219,33 @@ export class SearchService {
       const regions = await this.access.regions('meetings', 'view');
       if (regions !== null && regions.length === 0) return null;
       const reach = regions === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regions}::int[]))`;
-      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
-          m.region_id, '/registers/meetings' AS href, (COUNT(*) OVER())::int AS total
-        FROM meetings m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
-        ORDER BY m.meeting_date DESC LIMIT ${limit}`);
+      // 0.15.1516 (WH-29): meetings are register records now; the old table is kept for its remaining rows. A hit on the record's
+      // stored text (decisions, actions, minutes reference) deep-links to the record itself, which opens its drawer on the meetings page.
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT *, (COUNT(*) OVER())::int AS total FROM (
+          SELECT m.id::text AS id, m.title, to_char(m.meeting_date, 'YYYY-MM-DD') AS subtitle,
+            m.region_id, '/registers/meetings' AS href, NULL::text AS snippet
+          FROM meetings m WHERE search_meeting_text(m.title) LIKE ${pattern} ${reach}
+          UNION ALL
+          SELECT r.id::text AS id, coalesce(nullif(r.data ->> 'title', ''), nullif(r.data ->> 'meeting_title', ''), rd.name_en) AS title,
+            coalesce(nullif(r.data ->> 'meeting_date', ''), to_char(r.created_at, 'YYYY-MM-DD')) AS subtitle, r.region_id,
+            '/registers/meetings?record=' || r.id::text AS href,
+            CASE WHEN r.data ->> 'decisions' IS NULL THEN NULL ELSE '...' || substr(search_norm(r.data ->> 'decisions'), 1, 120) || '...' END AS snippet
+          FROM register_records r JOIN register_definitions rd ON rd.register_key = r.register_key
+          WHERE r.register_key = 'meetings' AND r.is_current AND r.voided_at IS NULL AND search_register_text(r.register_key, r.record_type, r.data) LIKE ${pattern}
+            ${regions === null ? Prisma.empty : Prisma.sql`AND (r.region_id IS NULL OR r.region_id = ANY(${regions}::int[]))`}
+        ) mm ORDER BY mm.subtitle DESC NULLS LAST, mm.title LIMIT ${limit}`);
+    }
+    if (type === 'status_updates') {
+      // 0.15.1516 (WH-29): the weekly status updates by their summary text. Reads follow the Sites regions of the caller (X7), row-level
+      // security applies beneath; the hit deep-links to the update, which the page highlights.
+      const regions = await this.access.regions('sites', 'view');
+      if (regions !== null && regions.length === 0) return null;
+      const reach = regions === null ? Prisma.empty : Prisma.sql`AND (u.region_id IS NULL OR u.region_id = ANY(${regions}::int[]))`;
+      return tx.$queryRaw<Row[]>(Prisma.sql`SELECT u.id::text AS id, left(u.summary, 80) AS title,
+          (CASE WHEN u.scope = 'team' THEN u.team ELSE (SELECT r.code FROM regions r WHERE r.id = u.region_id) END) || ' - ' || to_char(u.week_start, 'YYYY-MM-DD') AS subtitle,
+          u.region_id, '/status-updates?update=' || u.id::text AS href, NULL::text AS snippet, (COUNT(*) OVER())::int AS total
+        FROM status_updates u WHERE search_norm(u.summary) LIKE ${pattern} ${reach}
+        ORDER BY u.week_start DESC LIMIT ${limit}`);
     }
     if (type === 'people') {
       if (!(await this.access.hasGrant(auth, 'admin.users', 'view'))) return null;

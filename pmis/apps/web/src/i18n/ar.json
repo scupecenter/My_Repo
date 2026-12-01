@@ -609,7 +609,8 @@
       "risks": "المخاطر",
       "issues": "المشكلات",
       "invoices": "الفواتير",
-      "linked": "سجلات مرتبطة"
+      "linked": "سجلات مرتبطة",
+      "status_updates": "تحديثات الحالة"
     },
     "site_list": "أرقام المواقع في القائمة",
     "site_list_found": "عُثر على {{count}}",

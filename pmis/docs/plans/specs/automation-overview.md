@@ -27,3 +27,9 @@ Per-schedule pause/resume, a notifications history screen, and recurrence-of/car
 ## Recently removed (contract 0.15.1515, no migration)
 - `GET /settings/recently-removed` (admin.settings view): the read-only index of retired/inactive admin objects: retired matrix cells (their task definition is inactive), deleted users (tombstones of 0088), inactive register (custom) fields (0018), retired library templates (0150), disabled alert rules (0341) and deactivated saved views (0064). Times and actors come from the row itself; register fields carry no timestamps and report null.
 - Nothing is restorable from here: restores stay on the screens that own each kind. Web: a second table on Settings > Registers > Recycle bin.
+
+## Comment-search widening (contract 0.15.1516, no migration)
+- `SearchType` gains `status_updates`: weekly status updates found by their summary text (the Sites regions of the caller, as X7); the hit opens `/status-updates?update={id}`, which highlights and scrolls to the update.
+- The `meetings` group also matches meetings register records by their stored text (decisions, actions, minutes reference) and deep-links to the record (`/registers/meetings?record={id}` opens the record drawer). The old meetings table title match is kept for its remaining rows.
+- Read only; a group the caller may not read is left out as before. No trigram index is added: both tables are small and the search is a bounded substring match like the other groups.
+- NOT built (proposal, needs owner scope): comments on status updates do not exist in the data model (comments live on tasks and register records only), so a literal "comments on status updates" group would first need comment support there.
