@@ -27,7 +27,7 @@ export const outboundEnabledPutSchema = z.object({ reason, enabled: z.boolean() 
 export const outboundDestinationSchema = z
   .object({
     reason,
-    kind: z.enum(["webhook", "email"]),
+    kind: z.enum(["webhook", "email", "whatsapp", "sms", "telegram", "mock"]),
     label: z.string().trim().min(1).max(120),
     target: z.string().trim().min(5).max(500),
     secret: z.string().min(16).max(200).optional(),
@@ -39,3 +39,22 @@ export const outboundDestinationSchema = z
   .strict();
 
 export const outboundArchiveSchema = z.object({ reason, archived: z.boolean().default(true) }).strict();
+
+/** PUT /settings/integrations/outbound/channels/{key} (contract 0.15.1007). The key is write-only: optional on update, kept when absent, removed with clear_key. */
+export const outboundChannelSchema = z
+  .object({
+    reason,
+    enabled: z.boolean(),
+    provider: z.literal("default").default("default"),
+    sender: z.string().trim().max(100).default(""),
+    secret: z.string().min(8).max(500).optional(),
+    clear_key: z.boolean().default(false),
+    templates: z.record(z.string().max(60), z.string().min(1).max(500)).default({}),
+    max_attempts: z.number().int().min(1).max(8),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(8),
+    version: z.number().int().min(0).optional(),
+  })
+  .strict();
+
+export const outboundChannelKeySchema = z.enum(["whatsapp", "sms", "telegram", "mock"]);
+export const outboundReasonSchema = z.object({ reason }).strict();

@@ -39,6 +39,26 @@ export class OutboundController {
     return this.svc.archive(auth, id, body);
   }
 
+  @Get("channels")
+  channels(@Auth() auth: AuthContext) {
+    return this.svc.channels(auth);
+  }
+
+  @Put("channels/:key")
+  saveChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
+    return this.svc.saveChannel(auth, key, body);
+  }
+
+  @Post("destinations/:id/test")
+  test(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.test(auth, id, body);
+  }
+
+  @Post("deliveries/:id/requeue")
+  requeue(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.requeue(auth, id, body);
+  }
+
   @Get("deliveries")
   deliveries(@Auth() auth: AuthContext) {
     return this.svc.deliveries(auth);
