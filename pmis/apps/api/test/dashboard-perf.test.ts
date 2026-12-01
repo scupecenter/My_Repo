@@ -93,7 +93,7 @@ describe('1000 sites', () => {
     expect(two.body.items.every((x: { region_id: number }) => x.region_id === 1 || x.region_id === 2)).toBe(true);
     expect(two.ms).toBeLessThan(2000);
   }, 120_000);
-  // Diagnostic only (no assertion, no budget): where the time of GET /dashboard/export goes. It logs the parts, per-function self time and the inner plans of dash_overview.
+  // Diagnostic only (no assertion, no budget, logs only): where the time of GET /dashboard/export goes. It logs the parts, per-function self time and the inner plans of dash_overview.
   // Every step is wrapped, so a failure here only logs. Remove it once the export time is understood.
   it('diagnostic: the parts of the export, per-function time and the plans inside dash_overview (logs only)', async () => {
     const log = (m: string): void => { console.info(`[dashboard-perf-diag] ${m}`); };
