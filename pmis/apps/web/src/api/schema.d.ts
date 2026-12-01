@@ -11295,6 +11295,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/columns/{col}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Distinct values of one register column (0.15.1374)
+         * @description Grid Excel b2: the values of the column header checklist, within the rows the register list would show the caller (same filters and visibility), top 50 by count. The column whitelist is the sort whitelist: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register.
+         */
+        get: operations["registerColumnValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totals of the numeric columns of a register (0.15.1376)
+         * @description Grid Excel b3: for each requested number field the count, sum and average of its numeric cells, over the rows the register list would show the caller (same filters and visibility). Non-numeric cells are skipped; sum and avg are null when no row qualifies.
+         */
+        get: operations["registerRecordTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records": {
         parameters: {
             query?: never;
@@ -17474,6 +17514,15 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1373 (migration 1373): the register grid menus (Settings > Screens > Tables); default on. Display only. */
+        UiGridMenus: {
+            /** @description The column header menu with the multi-column sort. */
+            sort: boolean;
+            /** @description The value checklist of the column header menu (with its batch). */
+            filter: boolean;
+            /** @description The opt-in totals row (with its batch). */
+            totals: boolean;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -22468,6 +22517,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            grid_menus?: components["schemas"]["UiGridMenus"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -22490,6 +22540,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            grid_menus?: components["schemas"]["UiGridMenus"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -28382,11 +28433,16 @@ export interface components {
                 /** @description A column id of the screen (`f:<code>` for a register field). */
                 col: string;
                 /** @enum {string} */
-                op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead";
+                op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead" | "scale" | "databar";
                 /** @description Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`. */
                 value?: string | number;
                 /** @enum {string} */
                 tone: "red" | "amber" | "green" | "blue" | "grey";
+                /**
+                 * @description 0.15.1380: the high tone of a `scale` rule (the rule`s `tone` is the low one); required with `scale`, absent otherwise. Scale and databar are column visuals, not conditions: they take no `value` and their `scope` stays `cell`.
+                 * @enum {string}
+                 */
+                tone2?: "red" | "amber" | "green" | "blue" | "grey";
                 /** @enum {string} */
                 scope: "cell" | "row";
             }[];
@@ -50308,6 +50364,96 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    registerColumnValues: {
+        parameters: {
+            query?: {
+                /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
+                filter?: components["parameters"]["FilterTree"];
+                site_id?: string;
+                region_id?: components["schemas"]["RegionId"];
+                state?: components["schemas"]["RegisterRecordState"];
+                record_type?: string;
+                triage?: components["schemas"]["TriageState"];
+                /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
+                q?: components["parameters"]["SiteSearch"];
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                col: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values, top 50 by count; null is the blanks; `more` says a 51st value exists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        values: {
+                            value: string | null;
+                            count: number;
+                        }[];
+                        more: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    registerRecordTotals: {
+        parameters: {
+            query: {
+                /** @description A comma list of up to 20 active number fields of the register (422 `validation_failed` at `/cols` otherwise). */
+                cols: string;
+                /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
+                filter?: components["parameters"]["FilterTree"];
+                site_id?: string;
+                region_id?: components["schemas"]["RegionId"];
+                state?: components["schemas"]["RegisterRecordState"];
+                record_type?: string;
+                triage?: components["schemas"]["TriageState"];
+                /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
+                q?: components["parameters"]["SiteSearch"];
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals per requested column. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cols: {
+                            [key: string]: {
+                                /** @description The number of numeric (non-blank) cells. */
+                                count: number;
+                                sum: number | null;
+                                avg: number | null;
+                            };
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listRegisterRecords: {
         parameters: {
             query?: {
@@ -50325,6 +50471,8 @@ export interface operations {
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                /** @description 0.15.1373: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination; blanks last; tie-break `created_at DESC, id DESC`. Columns: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register. */
+                sort?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];

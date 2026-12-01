@@ -451,6 +451,10 @@ info:
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
+    - 0.15.1373 (2026-12-01): Grid Excel features, batch 1 (spec `docs/plans/specs/grid-excel-features.md`; migration 1373, mirror `db/sql/1373_grid_menus.sql`). Additive and read-side only. `GET /registers/{register_key}/records` takes `sort`: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination, blanks always last, the final tie-break the previous fixed order (`created_at DESC, id DESC`); a sortable column is `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register (anything else: 422 `validation_failed` at `/sort`). With `sort` the cursor carries an offset instead of the time tuple. `UiFeatures` and `UiFeaturesPatch` gain the section `grid_menus` (`UiGridMenus`: `sort`, `filter`, `totals`; booleans, default on) - the switches of Settings > Screens > Tables; `filter` and `totals` take effect with their batches. No grant, role, permission, visibility or audit change.
+    - 0.15.1374 (2026-12-01): Grid Excel features, batch 2 (spec `docs/plans/specs/grid-excel-features.md`). Additive and read-side only. New `GET /registers/{register_key}/columns/{col}/values` (`registerColumnValues`): the distinct values of one column within the rows the register list would show the caller (the same quick filters, pasted search, filter tree, triage and visibility as the list), top 50 by count with their counts, null for the blanks and a `more` flag. The column whitelist is the sort whitelist of 0.15.1373 (422 `validation_failed` at `/col`). No migration (the `grid_menus` section of 0.15.1373 holds the switch), no grant, role, permission, visibility or audit change.
+    - 0.15.1376 (2026-12-01): Grid Excel features, batch 3 (spec `docs/plans/specs/grid-excel-features.md`). Additive and read-side only. New `GET /registers/{register_key}/records/totals` (`registerRecordTotals`): per requested number field the `{ count, sum, avg }` of its numeric cells over the rows the register list would show the caller (the same quick filters, pasted search, filter tree, triage and visibility as the list; sum and avg are null when no row qualifies). `cols` is a comma list of up to 20 active number fields of the register (422 `validation_failed` at `/cols` otherwise). No migration (the `grid_menus` section of 0.15.1373 holds the switch), no grant, role, permission, visibility or audit change.
+    - 0.15.1380 (2026-12-01): the color scales and data bars of the register grids (batch 4, decision 2026-11-28). `SavedViewColumns.rules` gains two display ops: `scale` (a two-tone gradient across the column's value range; the optional `tone2` carries the high tone and is required with `scale`) and `databar` (an in-cell bar in the rule's tone). Column visuals, not conditions: they take no `value` and their `scope` stays `cell`. Display only. No table, path, permission, role or visibility change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -17366,6 +17370,107 @@ paths:
                   count: {type: integer}
                   sites: {type: array, maxItems: 5, items: {type: string}, description: 'Site IDs of up to five of those records.'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/columns/{col}/values:
+    get:
+      tags: [registers]
+      operationId: registerColumnValues
+      summary: Distinct values of one register column (0.15.1374)
+      description: 'Grid Excel b2: the values of the column header checklist, within the rows the register list would show the caller (same filters and visibility), top 50 by count. The column whitelist is the sort whitelist: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register.'
+      parameters:
+      - {$ref: '#/components/parameters/RegisterKeyPath'}
+      - name: col
+        in: path
+        required: true
+        schema: {type: string}
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - $ref: '#/components/parameters/SiteSearch'
+      responses:
+        '200':
+          description: The values, top 50 by count; null is the blanks; `more` says a 51st value exists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [values, more]
+                properties:
+                  values:
+                    type: array
+                    items:
+                      type: object
+                      required: [value, count]
+                      properties:
+                        value: {type: [string, 'null']}
+                        count: {type: integer}
+                  more: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/{register_key}/records/totals:
+    get:
+      tags: [registers]
+      operationId: registerRecordTotals
+      summary: Totals of the numeric columns of a register (0.15.1376)
+      description: 'Grid Excel b3: for each requested number field the count, sum and average of its numeric cells, over the rows the register list would show the caller (same filters and visibility). Non-numeric cells are skipped; sum and avg are null when no row qualifies.'
+      parameters:
+      - {$ref: '#/components/parameters/RegisterKeyPath'}
+      - name: cols
+        in: query
+        required: true
+        description: A comma list of up to 20 active number fields of the register (422 `validation_failed` at `/cols` otherwise).
+        schema: {type: string}
+      - $ref: '#/components/parameters/FilterTree'
+      - name: site_id
+        in: query
+        schema: {type: string, format: uuid}
+      - name: region_id
+        in: query
+        schema: {$ref: '#/components/schemas/RegionId'}
+      - name: state
+        in: query
+        schema: {$ref: '#/components/schemas/RegisterRecordState'}
+      - name: record_type
+        in: query
+        schema: {type: string}
+      - name: triage
+        in: query
+        schema: {$ref: '#/components/schemas/TriageState'}
+      - $ref: '#/components/parameters/SiteSearch'
+      responses:
+        '200':
+          description: The totals per requested column.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cols]
+                properties:
+                  cols:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      required: [count, sum, avg]
+                      properties:
+                        count: {type: integer, description: The number of numeric (non-blank) cells.}
+                        sum: {type: [number, 'null']}
+                        avg: {type: [number, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /registers/{register_key}/records:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -17401,6 +17506,10 @@ paths:
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - name: sort
+        in: query
+        description: '0.15.1373: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination; blanks last; tie-break `created_at DESC, id DESC`. Columns: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register.'
+        schema: {type: string}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -26412,6 +26521,14 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiGridMenus:
+      type: object
+      description: '0.15.1373 (migration 1373): the register grid menus (Settings > Screens > Tables); default on. Display only.'
+      required: [sort, filter, totals]
+      properties:
+        sort: { type: boolean, description: The column header menu with the multi-column sort. }
+        filter: { type: boolean, description: 'The value checklist of the column header menu (with its batch).' }
+        totals: { type: boolean, description: 'The opt-in totals row (with its batch).' }
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
@@ -31243,6 +31360,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        grid_menus: { $ref: '#/components/schemas/UiGridMenus' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -31267,6 +31385,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        grid_menus: { $ref: '#/components/schemas/UiGridMenus' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
@@ -36978,9 +37097,10 @@ components:
             properties:
               id: { type: string, minLength: 1, maxLength: 40 }
               col: { type: string, minLength: 1, maxLength: 100, description: 'A column id of the screen (`f:<code>` for a register field).' }
-              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead] }
+              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead, scale, databar] }
               value: { oneOf: [{ type: string, maxLength: 120 }, { type: number }], description: 'Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`.' }
               tone: { type: string, enum: [red, amber, green, blue, grey] }
+              tone2: { type: string, enum: [red, amber, green, blue, grey], description: '0.15.1380: the high tone of a `scale` rule (the rule`s `tone` is the low one); required with `scale`, absent otherwise. Scale and databar are column visuals, not conditions: they take no `value` and their `scope` stays `cell`.' }
               scope: { type: string, enum: [cell, row] }
     SavedViewSort:
       type: object
