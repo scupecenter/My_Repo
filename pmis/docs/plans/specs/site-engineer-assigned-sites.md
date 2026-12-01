@@ -1,6 +1,6 @@
 # Site Engineer sees only the sites assigned through the Daily Plan
 
-Status: spec. Built so far: the Settings page, the setting and its seed (migration 1482, ui.features patch only), the Daily Plan hint. Not built: the database rule. Needs a yes on the items listed under "Needs a yes" before the database part is coded.
+Status: built (draft). The Settings page, the setting and its seed, the Daily Plan hint, and the database rule are in migration 1482 (policies, six definer functions, wf_eligible branch, EXECUTE grants in a marked block). The SQL has not been run: there is no Postgres in the build sandbox, so it needs a run on a test database before merge.
 
 ## Goal
 A Site Engineer sees only the sites assigned to them in the Daily Plan. For those sites they can read, follow, and add task data (enter and update). They cannot open any other site, its tasks, snags, issues or documents. The Plan assignment also registers their name in Work, so the task shows them as the holder.
