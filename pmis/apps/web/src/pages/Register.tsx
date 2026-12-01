@@ -907,26 +907,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     e.clipboardData.setData("text/plain", toTsv(rectCells(items, tbl.cols.length, rect, cellText)));
     e.preventDefault();
   };
-  // 0.15.1380 (grid Excel c2): paste writes through the register one-cell save, one save per record with all its pasted
-  // fields in the one patch. A cell the person cannot edit (no edit right, a locked row or column, a read-only, computed or
-  // non-field column, a text that does not parse) is skipped, never written; the footer counts saved and skipped.
-  const pasteRange = async (e: React.ClipboardEvent<HTMLElement>) => {
-    if (!rangeEdit || !rect || editing) return;
-    const grid = parseTsv(e.clipboardData.getData("text/plain"));
-    if (!grid.length) return;
-    e.preventDefault();
+  // 0.15.1380 (grid Excel c2/c3): paste and fill-down write through the register one-cell save, one save per record with
+  // all its pasted fields in the one patch. A cell the person cannot edit (no edit right, a locked row or column, a
+  // read-only, computed or non-field column, a text that does not parse) is skipped, never written; the footer counts
+  // saved and skipped. The shared core writes `nrows` x `ncols` cells from column rect.c0, starting at row startR.
+  const writeCells = async (startR: number, getText: (i: number, j: number) => string, nrows: number, ncols: number) => {
+    if (!rect) return;
     let done = 0, skipped = 0;
-    const single = grid.length === 1 && grid[0]!.length === 1;
-    // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
-    const nrows = single ? rect.r1 - rect.r0 + 1 : grid.length;
-    const ncols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
     const writes = new Map<number, { rec: (typeof items)[number]; data: Record<string, unknown>; cells: number }>();
     for (let i = 0; i < nrows; i++)
       for (let j = 0; j < ncols; j++) {
-        const ri = rect.r0 + i, ci = rect.c0 + j;
+        const ri = startR + i, ci = rect.c0 + j;
         const rec = items[ri], col = tbl.cols[ci];
         const fc = col && col.id.startsWith("f:") ? fieldCols.find((x) => `f:${x.code}` === col.id) : undefined;
-        const text = single ? grid[0]![0]! : (grid[i]?.[j] ?? "");
+        const text = getText(i, j);
         const editable =
           !!fc && INLINE_TYPES.includes(fc.type) && !fc.read_only &&
           (admin || (!fc.locked && !rec?.locked)) && !!rec?.allowed_actions?.includes("edit");
@@ -948,6 +942,23 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       }
     }
     setRangeNote({ done, skipped });
+  };
+  const pasteRange = async (e: React.ClipboardEvent<HTMLElement>) => {
+    if (!rangeEdit || !rect || editing) return;
+    const grid = parseTsv(e.clipboardData.getData("text/plain"));
+    if (!grid.length) return;
+    e.preventDefault();
+    const single = grid.length === 1 && grid[0]!.length === 1;
+    // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
+    const nrows = single ? rect.r1 - rect.r0 + 1 : grid.length;
+    const ncols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
+    await writeCells(rect.r0, (i, j) => (single ? grid[0]![0]! : (grid[i]?.[j] ?? "")), nrows, ncols);
+  };
+  // c3: fill down copies the displayed text of each column's top cell into the rows below, through the same write path.
+  const fillDown = async () => {
+    if (!rangeEdit || !rect || editing || rect.r1 === rect.r0) return;
+    const top = rectCells(items, tbl.cols.length, { r0: rect.r0, r1: rect.r0, c0: rect.c0, c1: rect.c1 }, cellText)[0] ?? [];
+    await writeCells(rect.r0 + 1, (_i, j) => top[j] ?? "", rect.r1 - rect.r0, rect.c1 - rect.c0 + 1);
   };
 
   return (
@@ -1521,7 +1532,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               data-testid="register-scroll"
               onCopy={copyRange}
               onPaste={(e) => { void pasteRange(e); }}
-              onKeyDown={(e) => { if (e.key === "Escape" && sel) { setSel(null); setRangeNote(null); } }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && sel) { setSel(null); setRangeNote(null); }
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && sel && !editing) { e.preventDefault(); void fillDown(); }
+              }}
             >
               <HeaderRow
                 api={tbl}
@@ -1690,6 +1704,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 >
                   {t("registers.range_copy")}
                 </button>
+                {rect.r1 > rect.r0 && (
+                  <button
+                    type="button"
+                    className="btn px-2 py-0 text-xs"
+                    data-testid="reg-range-fill"
+                    title={t("registers.range_fill_tip")}
+                    aria-label={t("registers.range_fill")}
+                    onClick={() => void fillDown()}
+                  >
+                    {t("registers.range_fill")}
+                  </button>
+                )}
                 {rangeNote && (
                   <span data-testid="reg-range-note">{t("registers.range_done", { done: rangeNote.done, skipped: rangeNote.skipped })}</span>
                 )}
