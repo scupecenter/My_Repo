@@ -416,6 +416,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
+| scope_flags | KEEP | Workflow scope flags (Settings > Workflow). |
+| scope_flag_state | KEEP | Scope flags version. |
 | external_party_type_map | KEEP | Company Type to party type map. |
 | team_specializations | KEEP | Team specializations. |
 | team_scope_match | KEEP | Team scope rules. |
