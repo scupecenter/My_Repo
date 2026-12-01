@@ -21857,6 +21857,14 @@ export interface components {
             eac: number | null;
             /** @description 0.15.594. Variance at completion = planned minus EAC. */
             vac: number | null;
+            /** @description 0.15.1369. Planned value: planned x the share of the schedule window passed (straight line). */
+            pv: number | null;
+            /** @description 0.15.1369. Schedule performance index = EV / PV. */
+            spi: number | null;
+            /** Format: date */
+            start: string | null;
+            /** Format: date */
+            finish: string | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -21877,10 +21885,32 @@ export interface components {
             actual: number;
             paid: number;
         };
+        FinanceBudgetRegion: {
+            region_id: number;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            planned: number;
+            actual: number;
+            pv: number;
+            ev: number;
+            cpi: number | null;
+            spi: number | null;
+            lines: number;
+            lines_without_progress: number;
+        };
+        FinanceBudgetTrendPoint: {
+            month: string;
+            pv: number;
+            ev: number;
+            ac: number;
+        };
         FinanceBudgetReport: {
             available: boolean;
             currency: string;
             lines: components["schemas"]["FinanceBudgetReportLine"][];
+            regions?: components["schemas"]["FinanceBudgetRegion"][];
+            trend?: components["schemas"]["FinanceBudgetTrendPoint"][];
             totals: {
                 site: components["schemas"]["FinanceBudgetTotals"];
                 party: components["schemas"]["FinanceBudgetTotals"];

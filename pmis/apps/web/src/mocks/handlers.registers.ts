@@ -510,10 +510,12 @@ export const registerHandlers = [
   http.get(`${B}/finance-hub/budget`, () => HttpResponse.json({
     available: true, currency: 'LYD',
     lines: [
-      { scope: 'site', ref: '00000000-0000-4000-8000-000000000a01', label: 'TRP-001 Tripoli Central', note: null, planned: 100000, actual: 82500, paid: 40000, open: 42500, variance: 17500, used_pct: 82.5, invoices: 4, over: false, progress_pct: 60, ev: 60000, cpi: 0.73, eac: 136986.3, vac: -36986.3 },
-      { scope: 'party', ref: '00000000-0000-4000-8000-000000000b01', label: 'Al Noor Contracting', note: null, planned: 50000, actual: 61000, paid: 61000, open: 0, variance: -11000, used_pct: 122, invoices: 3, over: true, progress_pct: null, ev: null, cpi: null, eac: null, vac: null },
+      { scope: 'site', ref: '00000000-0000-4000-8000-000000000a01', label: 'TRP-001 Tripoli Central', note: null, planned: 100000, actual: 82500, paid: 40000, open: 42500, variance: 17500, used_pct: 82.5, invoices: 4, over: false, progress_pct: 60, ev: 60000, cpi: 0.73, eac: 136986.3, vac: -36986.3, pv: 75000, spi: 0.8, start: '2026-01-01', finish: '2026-12-31' },
+      { scope: 'party', ref: '00000000-0000-4000-8000-000000000b01', label: 'Al Noor Contracting', note: null, planned: 50000, actual: 61000, paid: 61000, open: 0, variance: -11000, used_pct: 122, invoices: 3, over: true, progress_pct: null, ev: null, cpi: null, eac: null, vac: null, pv: null, spi: null, start: null, finish: null },
     ],
     totals: { site: { planned: 100000, actual: 82500, paid: 40000 }, party: { planned: 50000, actual: 61000, paid: 61000 } },
+    regions: [{ region_id: 1, code: 'Tripoli', name_en: 'Tripoli', name_ar: 'طرابلس', planned: 100000, actual: 82500, pv: 75000, ev: 60000, cpi: 0.73, spi: 0.8, lines: 2, lines_without_progress: 1 }],
+    trend: [{ month: '2026-11', pv: 70000, ev: 55000, ac: 80000 }, { month: '2026-12', pv: 75000, ev: 60000, ac: 82500 }],
   })),
   http.get(`${B}/import-batches/limits`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ max_bytes: 5 * 1024 * 1024, max_rows: 2000 }); }),
   http.get(`${B}/import-batches`, ({ request }) => {

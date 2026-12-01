@@ -66,6 +66,7 @@ info:
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
+    - 0.15.1369 (2026-12-02): Earned Value completed on the budget report (s13k; no migration, no new endpoint). Every line gains `pv` (planned x the share of the schedule window passed, a straight line from the earliest task start to the latest task finish), `spi` (EV / PV), `start` and `finish`. Contractor lines now have progress, EV, CPI, EAC, VAC, PV and SPI from the milestone-counting tasks of that contractor (`external_party_id`). New `regions` (roll-up of the site lines by region, lines without progress counted apart) and `trend` (12 month ends, the site lines together: PV, EV, cumulative actual cost). Same visibility as before.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.849 (2026-11-28): hardcoded values move into Settings (review item B-025; migration 0849, mirror `db/sql/849_settings_hardcoded.sql`). Additive. `UiFeatures` and `UiFeaturesPatch` gain `polling` (`UiPolling`: the refresh seconds of the menu counts, presence and the Data hub summary), `records` (`UiRecords`: how many recent records the browser keeps) and `charts` (`UiCharts`: the colour row of the timeline bars); `UiDataHub` gains the optional `change_days` (how far back the Data hub "changed since" window reaches). A stored value without a section takes the seed. New `GET /settings/calendar/reminder-days` and `PUT /settings/calendar/reminder-days` (`CalendarReminderDays`, `CalendarReminderDaysInput`: `reminder_days` 1 to 90 and a `reason`; a System Admin or a delegate of `calendars` edit for all regions; audited as `cal_reminder_days_set`): the days before a tentative holiday that the daily job reminds the System Admins. The site statuses and the absence kinds are seeded as the fixed-code critical lists `SiteStatus` and `AbsenceKind` (Settings > Registers > Lists): codes and the active flag are fixed; labels, order and colour are managed there. No permission change.
@@ -30518,13 +30519,17 @@ components:
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     FinanceBudgetReportLine:
       type: object
-      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, over, progress_pct, ev, cpi, eac, vac]
+      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, over, progress_pct, ev, cpi, eac, vac, pv, spi, start, finish]
       properties:
         progress_pct: { type: [number, 'null'], description: '0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks.' }
         ev: { type: [number, 'null'], description: '0.15.594. Earned value = planned x progress. null when progress is null.' }
         cpi: { type: [number, 'null'], description: '0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown.' }
         eac: { type: [number, 'null'], description: '0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero.' }
         vac: { type: [number, 'null'], description: '0.15.594. Variance at completion = planned minus EAC.' }
+        pv: { type: [number, 'null'], description: '0.15.1369. Planned value = planned x the share of the schedule window passed today (a straight line from the earliest start to the latest finish of the milestone-counting tasks of the line). null without a usable window.' }
+        spi: { type: [number, 'null'], description: '0.15.1369. Schedule performance index = earned value / planned value; null when either is missing or planned value is 0.' }
+        start: { type: [string, 'null'], format: date, description: '0.15.1369. Start of the window PV uses (earliest task start, else actual start).' }
+        finish: { type: [string, 'null'], format: date, description: '0.15.1369. End of the window PV uses (latest task planned date, else due date).' }
         scope: { type: string, enum: [site, party] }
         ref: { type: string, format: uuid }
         label: { type: string }
@@ -30544,6 +30549,32 @@ components:
         planned: { type: number }
         actual: { type: number }
         paid: { type: number }
+    FinanceBudgetRegion:
+      type: object
+      required: [region_id, code, name_en, name_ar, planned, actual, pv, ev, cpi, spi, lines, lines_without_progress]
+      description: '0.15.1369. Roll-up of the site lines of one region. The sums cover only the lines whose progress is known; lines_without_progress counts the others.'
+      properties:
+        region_id: { type: integer }
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        planned: { type: number }
+        actual: { type: number }
+        pv: { type: number }
+        ev: { type: number }
+        cpi: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+        lines: { type: integer }
+        lines_without_progress: { type: integer }
+    FinanceBudgetTrendPoint:
+      type: object
+      required: [month, pv, ev, ac]
+      description: '0.15.1369. The site lines together at the end of a month (the last point is today): planned value, earned value and the cumulative actual cost.'
+      properties:
+        month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        pv: { type: number }
+        ev: { type: number }
+        ac: { type: number }
     FinanceBudgetReport:
       type: object
       required: [available, currency, lines, totals]
@@ -30551,6 +30582,8 @@ components:
         available: { type: boolean }
         currency: { type: string }
         lines: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetReportLine'} }
+        regions: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetRegion'}, description: '0.15.1369. Absent while the caller reads no invoices.' }
+        trend: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetTrendPoint'}, description: '0.15.1369. 12 points, oldest first. Absent while the caller reads no invoices.' }
         totals:
           anyOf:
           - type: object

@@ -112,6 +112,13 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId(`fh-budget-cpi-site-${site}`).className).toContain('text-lateInk');
     expect(screen.getByTestId(`fh-budget-eac-site-${site}`)).toHaveTextContent('136,986.3');
     expect(screen.getByTestId(`fh-budget-cpi-party-${party}`)).toHaveTextContent('—');
+    // Planned value and SPI (red below 1), the region roll-up with its gap note, and the trend
+    expect(screen.getByTestId(`fh-budget-spi-site-${site}`)).toHaveTextContent('0.80');
+    expect(screen.getByTestId(`fh-budget-spi-site-${site}`).className).toContain('text-lateInk');
+    expect(screen.getByTestId(`fh-budget-spi-party-${party}`)).toHaveTextContent('—');
+    expect(screen.getByTestId('fh-ev-region-1')).toHaveTextContent('Tripoli');
+    expect(screen.getByTestId('fh-ev-region-1')).toHaveTextContent('1 without progress');
+    expect(screen.getByTestId('fh-ev-trend-2026-12')).toHaveTextContent('82,500');
   });
 
   it('leaves the budget card out when the report has no lines', async () => {
