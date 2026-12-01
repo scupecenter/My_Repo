@@ -5679,6 +5679,16 @@
     "lock_note": "The register stays readable. New records and changes (screen, upload, workflow step) are refused until it is unlocked; System Admins are exempt.",
     "restore_note": "The register is available again with all its records."
   },
+  "toolLabel": {
+    "site": "Site",
+    "holder": "Holder",
+    "last_move": "Last movement",
+    "header_hint": "Where the tool is, who holds it and the day it last changed hands (from the record)",
+    "serial": "Serial",
+    "calibration_due": "Calibration due",
+    "inspection_due": "Inspection due",
+    "owner": "Owner"
+  },
   "qrl": {
     "title_record": "Label: {{name}}",
     "title_items": "Labels of the items shown",
