@@ -303,7 +303,7 @@ export const warehouseHandlers = [
     return HttpResponse.json({ items: [...rows.values()] });
   }),
   // Contract 0.15.1595: pick list (read-only), lines that take stock out, bins are off in the mock.
-  // Contract 0.15.1602: bin per store (the grant is held for the owner; the mock accepts it).
+  // Contract 0.15.1602: bin per store (the mock accepts it).
   http.put(`${B}/warehouse/store-bins/:item/:store`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = await request.json() as { bin_location: string };
