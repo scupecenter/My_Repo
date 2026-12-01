@@ -4126,6 +4126,7 @@
       "variant_A": "A: rings",
       "variant_B": "B: flat track",
       "variant_list": "List",
+      "flow_hint": "Stage colours match the map. A stage pulses when more than 20% of applicable sites are overdue. Reduce motion in Settings > Appearance.",
       "variant_flow": "Flow",
       "variant_funnel": "Funnel",
       "preview": "Preview the style",
