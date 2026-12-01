@@ -28,7 +28,7 @@ A BI tool (Power BI first; Excel, Tableau, Metabase, Superset, Grafana and Looke
 
 - A refresh that fails: check, in order, the feed switch, that the token is valid and not revoked, that the address opens from the refreshing machine, and the certificate.
 - To stop a report: revoke its token. To stop all BI access: switch the feed off. Each request checks the token (not revoked, not expired, account active, API tokens switched on) and the feed (switched on, the account is a named owner), so both take effect on the next request. Taking the account off the owner list stops its tokens the same way.
-- The audit log has one row per read: the dataset, the number of rows, the page and the time, recorded under the owner account that the token belongs to. The row does not name the token, so with one token per report you can revoke one report, but you cannot tell from the log which report made a read.
+- The audit log has one row per read: the dataset, the number of rows, the page, the id of the token that made the read and the time, recorded under the owner account that the token belongs to. With one token per report, the log shows which report made a read. The token list in Settings > Security > API tokens gives the name behind a token id.
 
 ## Not verified
 
