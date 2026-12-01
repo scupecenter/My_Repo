@@ -8241,15 +8241,12 @@
   "accrev": {
     "title": "Access review",
     "note": "Pick a part of the workspace and see everyone who can use it, with what they can do. System Admin only. It reports; it changes nothing.",
-    "module": "Part of the workspace",
-    "pick_module": "Choose a part",
     "empty": "Nobody can use this part.",
     "col_user": "Person",
     "col_admin": "System Admin",
     "col_actions": "Can",
     "yes": "Yes",
     "no": "No"
-  },
   "viewlog": {
     "title": "Who-viewed log",
     "note": "Record who looks at sensitive data, and see the rows here. Nothing is recorded for a type until you turn it on; every row names the person, what they saw, and when. The rows live in the audit log, so they keep its retention and integrity. System Admin only.",
@@ -8269,7 +8266,6 @@
     "col_when": "When",
     "col_who": "Who",
     "col_what": "What"
-  },
   "secpages": {
     "title": "Pages access",
     "note": "The pages of this Security tab open for a System Admin and for whoever manages the settings. A role that only views does not see them unless it is allowed here. Nothing is allowed yet, so every view-only role is blocked. Only a System Admin changes this list, with a reason; the change is audited.",

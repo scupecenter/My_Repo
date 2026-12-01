@@ -8721,75 +8721,24 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
-    };
     "/settings/access-review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Who can use a module, with which actions (System Admin only) (0.15.899)
          * @description Every active user with at least one action in the module (or System Admin membership), with the actions. Read-only; it reports, it changes nothing.
          *     N-092, read-only part (migration 0899).
-         */
         get: operations["getAccessReview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/view-log-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * Which sensitive reads the who-viewed log records (System Admin only) (0.15.899)
          * @description The `security.view_log` setting (migration 0899). Empty `entity_types` by default: nothing is recorded until a System Admin turns types on.
-         */
         get: operations["getViewLogSettings"];
-        /**
          * Set which sensitive reads are recorded (System Admin, reason, step-up, If-Match, audited) (0.15.899)
          * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
          *     Allowed values: `staff`, `site`, `audit` (422 `invalid` otherwise). Saving the setting already in force is 409 `invalid_transition`.
          *     Audited `security_view_log_update` with before and after.
-         */
         put: operations["setViewLogSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/view-log": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * The who-viewed log rows (System Admin only) (0.15.899)
          * @description The recent `record_view` rows (newest first, at most 500), optionally one entity type. Rows exist only for the types the setting records.
-         *     N-092, read-only part (migration 0899).
-         */
         get: operations["getViewLog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/security-pages-access": {
         parameters: {
             query?: never;
@@ -16661,6 +16610,8 @@ export interface paths {
          * Stop an API token at once (its owner or a System Admin, reason) (0.15.731)
          * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
         post: operations["revokeApiToken"];
+        /**
+         */
         delete?: never;
         options?: never;
         head?: never;
@@ -16755,19 +16706,6 @@ export interface components {
             owner?: components["schemas"]["UserRef"] | null;
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
-        };
-        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
-        ApiTokenSetting: {
-            enabled: boolean;
-            max_days: number;
-            max_per_user: number;
-            scopes: string[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
         };
         LinkFillField: {
             code: string;
@@ -47008,129 +46946,41 @@ export interface operations {
             header?: never;
             path?: never;
             cookie?: never;
-        };
         requestBody?: never;
         responses: {
             /** @description The explanation. */
             200: {
                 headers: {
                     [name: string]: unknown;
-                };
                 content: {
                     "application/json": components["schemas"]["AccessExplanation"];
-                };
-            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
     getAccessReview: {
-        parameters: {
-            query: {
-                module: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The review. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["AccessReview"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getViewLogSettings: {
-        parameters: {
             query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The setting. */
-            200: {
-                headers: {
                     ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ViewLogSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     setViewLogSettings: {
-        parameters: {
-            query?: never;
             header: {
                 /** @description The ETag last read. */
                 "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
         requestBody: {
-            content: {
                 "application/json": components["schemas"]["ViewLogSettingsInput"];
-            };
-        };
-        responses: {
             /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewLogSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getViewLog: {
-        parameters: {
             query?: {
                 entity_type?: "staff" | "site" | "audit";
                 limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The rows. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ViewLog"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getSecurityPagesAccess: {
         parameters: {
             query?: never;
@@ -61149,23 +60999,11 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
     createApiToken: {
-        parameters: {
-            query?: never;
-            header?: never;
             path?: never;
-            cookie?: never;
-        };
         requestBody?: never;
-        responses: {
             /** @description The setting. */
-            200: {
-                headers: {
                     ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["ApiTokenSetting"];
-        requestBody: {
                 "application/json": components["schemas"]["WithReason"] & {
                     name: string;
                     scopes: string[];
@@ -61176,18 +61014,10 @@ export interface operations {
                         token: components["schemas"]["ApiToken"];
                         /** @description Shown once. */
                         secret: string;
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
     listApiTokens: {
-        parameters: {
             query?: {
                 all?: "1";
-            header?: never;
-            path?: never;
-            cookie?: never;
             /** @description Tokens. */
                         enabled: boolean;
                         max_days: number;
@@ -61263,6 +61093,7 @@ export interface operations {
             /** @description The setting. */
                     ETag: components["headers"]["ETag"];
                     "application/json": components["schemas"]["ApiTokenSetting"];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -61282,15 +61113,19 @@ export interface operations {
                     name: string;
                     scopes: string[];
                     days: number;
+                };
         responses: {
             /** @description Created. */
             201: {
                 headers: {
                     [name: string]: unknown;
+                };
+                content: {
                     "application/json": {
                         token: components["schemas"]["ApiToken"];
                         /** @description Shown once. */
                         secret: string;
+                    };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
@@ -61304,4 +61139,18 @@ export interface operations {
             200: {
                     "application/json": components["schemas"]["ApiToken"];
             404: components["responses"]["NotFound"];
+        };
+        parameters: {
+            query?: never;
+            header?: never;
+            cookie?: never;
+        requestBody: {
+            content: {
+        responses: {
+                headers: {
+                    [name: string]: unknown;
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
 }

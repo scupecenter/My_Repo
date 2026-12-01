@@ -1455,10 +1455,8 @@ export const settingsHandlers = [
       { user: { id: '7e7f7c4f-25f2-4c9f-b98a-4cf0f3f1cc7c', display_name: 'Samir Ali', employee_id: '1003' }, system_admin: true, actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer'] },
       { user: { id: '2b6a6a6c-3d2c-4f0e-9b6c-0d2f0c9b0d11', display_name: 'Mona Fathi', employee_id: '1001' }, system_admin: false, actions: ['view', 'edit'] },
     ] });
-  }),
   http.get(`${B}/settings/view-log-settings`, () => { const g = needAdmin(); if (g) return g; const j = viewLogView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/view-log-settings`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
     const b = await body<{ entity_types?: string[]; reason?: string }>(request);
     const errs: { path: string; code: string }[] = [];
     if (!Array.isArray(b.entity_types)) errs.push({ path: '/entity_types', code: 'required' });
@@ -1475,11 +1473,8 @@ export const settingsHandlers = [
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = viewLogView();
     return HttpResponse.json(j, tag(j.version));
-  }),
   http.get(`${B}/settings/view-log`, () => {
-    const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ rows: [], entity_types: viewLog.entity_types });
-  }),
   http.get(`${B}/settings/security-pages-access`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ may_view: true }); }),
   http.get(`${B}/settings/security-role-access`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(secPagesView(), tag(secPages.version)); }),
   http.put(`${B}/settings/security-role-access`, async ({ request }) => {
