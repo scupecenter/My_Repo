@@ -1,4 +1,4 @@
--- Migration 1471 (ENG-14, approved by Ahmed 2026-12-01 17:15 EET: "OCR (tesseract ara+eng child processes with timeout/page/size caps, migration, settings)").
+-- Migration 1471 (ENG-14).
 -- OCR of scanned documents, on the text index of 0255. Additive. OFF by default (setting documents.ocr). No new table, no new RLS policy, no new grant on a table.
 --   1. document_texts.status also takes 'ocr' (text read from a scan; searchable like 'done') and 'ocr_none' (OCR ran and read nothing, or could not run: not retried).
 --      The trigram index follows: it covers 'done' and 'ocr'.
