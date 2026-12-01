@@ -2,7 +2,7 @@
  * Confirmation preferences of the Settings redesign (spec decisions: "Show confirmations" per user, countdown length configurable).
  * `showConfirmations`: a per-user switch in Settings > Screens > Interface (default on). Only success tones are silenced, an error always shows.
  * `countdownSeconds`: the wait before OK is active on a high-risk confirmation (default 5, 0 turns it off).
- * Both are appearance dimensions of the server profile (migration 1621: own choice, else the organization default; show_confirmations, confirm_countdown),
+ * Both are appearance dimensions of the server profile (migration 1623: own choice, else the organization default; show_confirmations, confirm_countdown),
  * cached in this browser with the rest of the appearance (lib/appearance.ts) so a reload does not flash. The older browser-only keys are the fallback
  * before the server value is known and for a browser that never reached the server.
  */
