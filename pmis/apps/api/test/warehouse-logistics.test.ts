@@ -133,4 +133,29 @@ describe("Bin per store (1602)", () => {
     expect([404, 422]).toContain((await admin.api.call("put", `/warehouse/store-bins/${itemId}/00000000-0000-4000-8000-000000000000`, body)).status);
     expect((await admin.api.call("put", `/warehouse/store-bins/${itemId}/${store}`, { bin_location: "A-01" })).status).toBe(422);
   });
+
+  it("saves, changes and clears the bin of an item in a store once the bins setting is on", async () => {
+    const code = `C-${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
+    const store = (await admin.api.call("post", "/warehouse/stores", { code, name_en: "Store for bin save", region_id: 1, reason: "Bin per store" })).body.id as string;
+    const setting = (await admin.api.call("get", "/settings/warehouse-bins")).body as { enabled: boolean; version: number };
+    if (!setting.enabled) {
+      const on = await admin.api.call("put", "/settings/warehouse-bins", { enabled: true, reason: "Bin per store test" }, { "If-Match": `"${setting.version}"` });
+      expect(on.status).toBe(200);
+    }
+    const url = `/warehouse/store-bins/${itemId}/${store}`;
+    const saved = await admin.api.call("put", url, { bin_location: "S-01", reason: "Shelf label" });
+    expect(saved.status).toBe(200);
+    expect(saved.body.bin_location).toBe("S-01");
+    expect(saved.body.version).toBe(1);
+    expect((await admin.api.call("put", url, { bin_location: "S-01", reason: "Same again" })).status).toBe(422);
+    const changed = await admin.api.call("put", url, { bin_location: "S-02", reason: "Shelf moved" });
+    expect(changed.body.version).toBe(2);
+    const cleared = await admin.api.call("put", url, { bin_location: "", reason: "Not shelved" });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.bin_location).toBeNull();
+    if (!setting.enabled) {
+      const now = (await admin.api.call("get", "/settings/warehouse-bins")).body as { version: number };
+      await admin.api.call("put", "/settings/warehouse-bins", { enabled: false, reason: "Restore after the test" }, { "If-Match": `"${now.version}"` });
+    }
+  });
 });
