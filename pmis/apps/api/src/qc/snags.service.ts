@@ -1,7 +1,6 @@
 import { GeoService } from '../media/geo.service';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -15,8 +14,8 @@ import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
-import { sniff } from '../documents/sniff';
-import { StorageService, newObjectKey } from '../documents/storage.service';
+import { StorageService } from '../documents/storage.service';
+import { storeOwnedFile } from '../documents/store-owned-file';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
 
 /**
@@ -498,31 +497,29 @@ export class SnagsService {
     const reject = (reason: string, msg: string, extra: Record<string, unknown> = {}): never => {
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason, ...extra }, errors: [{ path: '/file', code: reason, message: msg }] });
     };
-    if (file.buffer.length > rules.max_size_mb * 1024 * 1024) {
-      throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${rules.max_size_mb} MB at most.`, extra: { max_size_mb: rules.max_size_mb } });
-    }
-    const sn = sniff(file.buffer, file.originalname);
-    if (!sn.ok) return reject(sn.reason, sn.detail);
-    const ext = sn.ext === 'jpeg' ? 'jpg' : sn.ext;
-    if ((!sn.image && !sn.video) || !rules.formats.map((f) => f.toLowerCase()).includes(ext)) reject('format_not_allowed', `Photos of this snag type are ${rules.formats.join(', ')}.`, { allowed: rules.formats });
-    const wall = ['jpg', 'tiff', 'heic'].includes(ext) ? readExifDate(file.buffer) : null;
-    // Q232: the EXIF wall clock is read in Africa/Tripoli; the tolerance is the setting qc.exif_tolerance_hours (the database checks again)
-    const capture = wall ? exifWallToInstant(wall) : null;
-    const tolMs = Number((await this.db.tx.$queryRaw<{ h: number }[]>`SELECT extract(epoch FROM qc_exif_tolerance())::float8 / 3600 AS h`)[0]?.h ?? EXIF_TOLERANCE_HOURS_DEFAULT) * 3600 * 1000;
-    const raised = new Date(snag.raised_at as Date);
-    if (capture && capture.getTime() < raised.getTime() - tolMs) {
-      reject('before_snag_raised', `The photo was taken before the snag was raised (EXIF date, ${Math.round(tolMs / 3600000)} hour(s) of tolerance). Take a fresh photo of the fix.`, {
-        captured_at: capture.toISOString(), raised_at: raised.toISOString(),
-      });
-    }
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
-    const key = newObjectKey('docs');
-    await this.storage.store.put(key, file.buffer);
-    try {
+    let capture: Date | null = null;
+    return storeOwnedFile(this.storage, file, {
+      maxBytes: rules.max_size_mb * 1024 * 1024, maxMessage: `A photo may be ${rules.max_size_mb} MB at most.`,
+      validate: async (sn) => {
+        const ext = sn.ext === 'jpeg' ? 'jpg' : sn.ext;
+        if ((!sn.image && !sn.video) || !rules.formats.map((f) => f.toLowerCase()).includes(ext)) reject('format_not_allowed', `Photos of this snag type are ${rules.formats.join(', ')}.`, { allowed: rules.formats });
+        const wall = ['jpg', 'tiff', 'heic'].includes(ext) ? readExifDate(file.buffer) : null;
+        // Q232: the EXIF wall clock is read in Africa/Tripoli; the tolerance is the setting qc.exif_tolerance_hours (the database checks again)
+        capture = wall ? exifWallToInstant(wall) : null;
+        const tolMs = Number((await this.db.tx.$queryRaw<{ h: number }[]>`SELECT extract(epoch FROM qc_exif_tolerance())::float8 / 3600 AS h`)[0]?.h ?? EXIF_TOLERANCE_HOURS_DEFAULT) * 3600 * 1000;
+        const raised = new Date(snag.raised_at as Date);
+        if (capture && capture.getTime() < raised.getTime() - tolMs) {
+          reject('before_snag_raised', `The photo was taken before the snag was raised (EXIF date, ${Math.round(tolMs / 3600000)} hour(s) of tolerance). Take a fresh photo of the fix.`, {
+            captured_at: capture.toISOString(), raised_at: raised.toISOString(),
+          });
+        }
+      },
+    }, async (stored, sn) => {
       const meta = {
-        storage_key: key, mime_type: sn.mime, ext, size_bytes: file.buffer.length, sha256, shot_type: shot, exif_date: capture ? capture.toISOString() : null,
+        storage_key: stored.storage_key, mime_type: stored.mime_type, ext: sn.ext === 'jpeg' ? 'jpg' : sn.ext, size_bytes: stored.size_bytes, sha256: stored.sha256, shot_type: shot,
+        exif_date: capture ? (capture as Date).toISOString() : null,
         in_app_camera: body?.in_app_camera === 'true' || body?.in_app_camera === true, device_lat: num(body?.device_lat), device_lon: num(body?.device_lon),
       };
       const pid = await this.call<string>(auth, Prisma.sql`SELECT qc_attach_photo(${id}::uuid, ${JSON.stringify(meta)}::jsonb)::text AS r`);
@@ -532,10 +529,7 @@ export class SnagsService {
       const photo = (after.photos as { id: string }[]).find((p) => p.id === pid);
       if (!photo) throw problems.notFound();
       return photo as Record<string, unknown>;
-    } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
-      throw e;
-    }
+    });
   }
 
   async withdrawPhoto(auth: AuthContext, id: string, photoId: string): Promise<Record<string, unknown>> {
