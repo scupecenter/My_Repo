@@ -39,6 +39,16 @@ function filterNodes(nodes: SideTreeNode[], q: string): SideTreeNode[] {
   return go(nodes);
 }
 
+function openIds(ns: SideTreeNode[], out: string[] = []): string[] {
+  for (const n of ns) {
+    if (n.children?.length) {
+      out.push(n.id);
+      openIds(n.children, out);
+    }
+  }
+  return out;
+}
+
 export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolbar, defaultExpanded }: {
   testid: string; nodes: SideTreeNode[]; selected: string | null; onSelect: (id: string | null) => void; storageKey: string; toolbar?: ReactNode; defaultExpanded?: string[];
 }) {
@@ -53,7 +63,7 @@ export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolba
   const searching = !!q.trim();
   const shown = useMemo(() => (searching ? filterNodes(nodes, q.trim().toLowerCase()) : nodes), [nodes, q, searching]);
   // a search opens every branch on a matching path so the matches are visible
-  const openSet = searching ? new Set((function openIds(ns: SideTreeNode[], out: string[] = []): string[] { for (const n of ns) { if (n.children?.length) { out.push(n.id); openIds(n.children, out); } } return out; })(shown)) : expanded;
+  const openSet = useMemo(() => (searching ? new Set(openIds(shown)) : expanded), [searching, shown, expanded]);
   const flat = useMemo(() => flatten(shown, openSet), [shown, openSet]);
 
   const persist = (x: Set<string>) => { setExpanded(x); store.set(`${storageKey}.x`, [...x].join('|')); };
