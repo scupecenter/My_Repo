@@ -11,8 +11,8 @@
 --     R14: the person (the target user of a delegation, else the delegator for a role or group target; the holder of an ending role assignment) if active, not deleted, not
 --          break-glass; plus their manager only when the manager already shares a region with the person (or covers all regions); if neither qualifies, the System Admins.
 --     One in-app notice per recipient, source and lead step; the dedupe is a row of the existing sent-log contractor_alerts_sent (no new table).
--- No new table, no RLS or data-reset change (columns of an existing table), no new permission. Two new functions are definer-only helpers; the one entry function gets the same
--- EXECUTE grant shape as expiry_radar_notify (definer and app) so the daily job can call it.
+-- No new table, no RLS or data-reset change (columns of an existing table), no new permission and no grant to the app role. The three new functions are definer-only; the daily job
+-- reaches the entry function through expiry_radar_notify(), patched in place to call it.
 -- Mirror: db/sql/1460_contract_payment_end_reminders.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
@@ -44,9 +44,6 @@ DECLARE
   val_add text := $blk$    IF nullif(btrim(coalesce(d ->> 'payment_every_months', '')), '') IS NOT NULL AND btrim(d ->> 'payment_every_months') NOT IN ('6', '12') THEN
       errs := errs || public.reg_err_item('/data/payment_every_months', 'not_in_list', '6 or 12 months.');
     END IF;
-    IF nullif(btrim(coalesce(d ->> 'payment_every_months', '')), '') IS NOT NULL AND nullif(btrim(coalesce(d ->> 'next_payment_date', '')), '') IS NULL THEN
-      errs := errs || public.reg_err_item('/data/next_payment_date', 'required', 'A payment schedule needs the next payment date.');
-    END IF;
     IF char_length(coalesce(d ->> 'payment_note', '')) > 500 THEN
       errs := errs || public.reg_err_item('/data/payment_note', 'too_long', 'At most 500 characters.');
     END IF;
@@ -54,7 +51,7 @@ $blk$;
   cols_old text := E'status, origin, source_record_id)\n    VALUES (NEW.entity_id, NEW.external_party_id,';
   cols_new text := E'status, origin, source_record_id, payment_every_months, next_payment_date, payment_note)\n    VALUES (NEW.entity_id, NEW.external_party_id,';
   vals_old text := '''contract'', NEW.id)';
-  vals_new text := '''contract'', NEW.id, nullif(btrim(d ->> ''payment_every_months''), '''')::smallint, nullif(btrim(d ->> ''next_payment_date''), '''')::date, nullif(btrim(d ->> ''payment_note''), ''''))';
+  vals_new text := '''contract'', NEW.id, nullif(btrim(d ->> ''payment_every_months''), '''')::smallint, coalesce(nullif(btrim(d ->> ''next_payment_date''), '''')::date, CASE WHEN nullif(btrim(d ->> ''payment_every_months''), '''') IS NOT NULL AND nullif(btrim(d ->> ''contract_start''), '''') IS NOT NULL THEN ((d ->> ''contract_start'')::date + make_interval(months => (d ->> ''payment_every_months'')::int))::date END), nullif(btrim(d ->> ''payment_note''), ''''))';
   upd_old text := 'end_date = EXCLUDED.end_date, status = EXCLUDED.status, source_record_id = EXCLUDED.source_record_id, updated_at = now();';
   upd_new text := 'end_date = EXCLUDED.end_date, status = EXCLUDED.status, source_record_id = EXCLUDED.source_record_id, payment_every_months = EXCLUDED.payment_every_months, next_payment_date = EXCLUDED.next_payment_date, payment_note = EXCLUDED.payment_note, updated_at = now();';
 BEGIN
@@ -204,15 +201,18 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE f text;
+DECLARE f text; def text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ren_user_ok(uuid)', 'ren_manager_covers(uuid,uuid)', 'contract_and_end_reminders(date)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION contract_and_end_reminders(date) TO pmis_app;
+  -- No grant to pmis_app: the daily job calls expiry_radar_notify(), which already has it and now calls contract_and_end_reminders() itself.
+  def := pg_get_functiondef('public.expiry_radar_notify(date)'::regprocedure);
+  IF position('contract_and_end_reminders' IN def) = 0 THEN
+    IF length(def) - length(replace(def, E'  RETURN n;\nEND', '')) <> length(E'  RETURN n;\nEND') THEN RAISE EXCEPTION 'expiry_radar_notify() final return not found exactly once'; END IF;
+    EXECUTE replace(def, E'  RETURN n;\nEND', E'  RETURN n + public.contract_and_end_reminders(p_day);\nEND');
   END IF;
 END $$;
 
