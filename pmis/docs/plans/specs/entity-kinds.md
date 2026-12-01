@@ -10,3 +10,15 @@ Design (additive, no permission change):
 - The related panel keeps its code list of supported kinds; a test checks every one has `has_related` in the catalogue.
 
 Registers adjusted: none. Reuses: the settings write pattern (If-Match, reason, audit), the data reset plan (KEEP), the existing related panel.
+
+## Rollout (decRC-1)
+
+Every place that keeps its own list of the kinds one record can point at, and its state here:
+
+- `watches.entity_type` CHECK list - APPLIED in this PR: the list becomes a foreign key to `entity_kinds` (same two values accepted today).
+- `user_label_links.kind` CHECK list - APPLIED in this PR: same treatment.
+- The related panel's code switch (`apps/api/src/relations/entity-related.service.ts`, `entity-related.rules.ts`; the web `EntityKind` union in `apps/web/src/api/entityRelated.ts`) - KEPT in code by design: the panel renders server-driven groups and hrefs, and the test added here (`entity-kinds.test.ts`) fails the build when a supported kind lacks `has_related` in the catalogue. The catalogue is the name/active/order source; the switch stays the row-query source.
+- `entity_locks` (locks), approval `levels`, `status_transitions` - NOT APPLIED here: these touch permissions or approvals and follow the spec's own exclusion; a separate go-back needs the owner's go.
+- `audit_log.entity_type` - NOT APPLIED: a free-text history column, not a kind list; rewriting history is out of scope.
+- `x_inbox`/follow helpers read `watches` only, so they follow the watches change with no edit of their own.
+- Web two-kind targets (`FollowButton`, `RecordTools`: site vs record) - NOT kind lists; unchanged.
