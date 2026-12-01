@@ -43,6 +43,10 @@ const runShape = {
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
 
+/** 1820: a notice to the saved contacts of a company. The same run options as a send, the contacts instead of the system users. */
+const sendContactsBody = z.object({ ...runShape, contact_ids: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
+const companySwitchBody = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict();
+
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date'; width?: 'narrow' | 'normal' | 'wide' };
 type Item = Record<string, unknown>;
 export interface ReportRun {
@@ -189,6 +193,60 @@ export class ReportsService {
       }
     }
     return { id, as_of: run.as_of, recipients: recipients.length };
+  }
+
+  /**
+   * 1820: the switch "send to company contacts" (Settings > Data > Reports). OFF by default; while OFF nothing leaves the system for a contact.
+   * Read by everyone signed in (the send form shows why it is disabled); changed only by a System Admin or an all-regions settings delegate (a reason, If-Match; audited).
+   */
+  async getCompanyContactsSwitch() {
+    const r = await this.db.tx.$queryRaw<{ j: { enabled: boolean; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean } }[]>(Prisma.sql`SELECT reports_company_contacts_json() AS j`);
+    return r[0]!.j;
+  }
+
+  async putCompanyContactsSwitch(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const b = parse(companySwitchBody, raw);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_reports_company_contacts(${b.enabled}::boolean, ${b.reason}::text, ${version}::int)`);
+    return this.getCompanyContactsSwitch();
+  }
+
+  /**
+   * 1820: a notice to the saved contacts of a company (text only: the report name, the as-of time and the note; no figures, no file, no link, because a contact has no sign-in).
+   * The gate is the database: while the switch is OFF this refuses (403 action_forbidden) before the report is even run. The caller needs the Companies view; the contacts must
+   * be active, with an address, of an active company. The run is saved as a snapshot like a send to users and each contact is logged with the address used.
+   */
+  async sendToContacts(auth: AuthContext, key: string, raw: unknown) {
+    const b = parse(sendContactsBody, raw ?? {});
+    const { contact_ids, note, ...params } = b;
+    const regs = await this.access.regions('contractors', 'view');
+    if (regs !== null && regs.length === 0) throw problems.forbidden('action_forbidden', 'You need view on Companies to send to company contacts.');
+    await this.requireFormat('email');
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT report_company_prepare(${contact_ids}::uuid[])`); // refuses while the switch is OFF, before anything is run
+    const run = await this.run(auth, key, params);
+    const sent = await this.db.tx.$queryRaw<{ r: { id: string; contacts: { id: string; name: string; email: string; company: string }[] } }[]>(Prisma.sql`
+      SELECT report_company_delivery_send(${key}::text, ${JSON.stringify(run.params)}::jsonb, ${JSON.stringify(run)}::jsonb, ${run.as_of}::timestamptz, ${run.totals.count}::int, ${contact_ids}::uuid[], ${note ?? null}::text) AS r`);
+    const { id, contacts } = sent[0]!.r;
+    const flat = (v: string): string => v.replace(/[\r\n]+/g, ' ');
+    const nm = flat(run.title_en).slice(0, 80);
+    const nmAr = flat(run.title_ar).slice(0, 80);
+    const when = run.as_of.slice(0, 16).replace('T', ' ');
+    for (const c of contacts) {
+      const co = flat(c.company).slice(0, 80);
+      const en = `Telecom Site Delivery Workspace: a report for ${co} is ready: "${nm}", as of ${when} UTC.${note ? ` Note: ${flat(note)}` : ''} This mail is a notice only and holds no figures. Please ask your contact in the project team for the report.`;
+      const ar = `منصة إدارة تسليم مواقع الاتصالات: تقرير ${co} جاهز: "${nmAr}"، كما في ${when} بالتوقيت العالمي.${note ? ` ملاحظة: ${flat(note)}` : ''} هذه الرسالة إشعار فقط ولا تتضمن أي أرقام. يرجى طلب التقرير من جهة الاتصال في فريق المشروع.`;
+      await this.db.tx.$executeRaw`SAVEPOINT pmis_report_company_mail`;
+      try {
+        const mailId = await this.mail.sendToAddress(c.email, { kind: 'report_ready', subject: `Telecom Site Delivery Workspace: report notice, ${nm}`, text: `${en}\n\n${ar}`, dedupKey: `report_company:${id}:${c.id}` });
+        await this.db.tx.$executeRaw`RELEASE SAVEPOINT pmis_report_company_mail`;
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT report_company_delivery_mark(${id}::uuid, ${c.id}::uuid, ${mailId ? 'queued' : 'skipped'}::text, ${mailId}::text, ${mailId ? null : 'The mail was not queued.'}::text)`);
+      } catch (e) {
+        await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT pmis_report_company_mail`;
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT report_company_delivery_mark(${id}::uuid, ${c.id}::uuid, 'failed'::text, NULL::text, ${(e instanceof Error ? e.message : 'failed').slice(0, 200)}::text)`);
+      }
+    }
+    return { id, as_of: run.as_of, contacts: contacts.length };
   }
 
   /** The delivery log: the caller's own sends (all of them for a System Admin with Settings view). */

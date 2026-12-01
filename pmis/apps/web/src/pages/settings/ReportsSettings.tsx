@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReportsSettings, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
+import { useCompanyContactsSwitch, useReportsSettings, useSetCompanyContactsSwitch, useSetReportsSettings, type ReportsSettings as Cfg } from '@/api/reports';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -14,7 +14,39 @@ const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) &
 
 /**
  * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1633): the logo and header of a report, the formats each role may use (a role not
- * listed keeps all), the most rows in a run, the ready reports hidden from the library (hidden, never deleted) and how many days the delivery log shows. Everyone
+ * The switch "send to company contacts" (contract 0.15.1820, migration 1820). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
+ * notice (text only, no figures) go to the saved contacts of a company, by hand or from a schedule. Only a System Admin (or an all-regions Settings delegate) changes it,
+ * with a reason, and the change is audited.
+ */
+function CompanyContactsSwitch() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useCompanyContactsSwitch(), set = useSetCompanyContactsSwitch();
+  const [open, setOpen] = useState(false);
+  if (!q.data) return null;
+  const cur = q.data;
+  return (
+    <fieldset className="space-y-2" data-testid="rs-contacts">
+      <legend className="font-semibold">{t('reportSettings.contacts_title')}</legend>
+      <p className="text-xs text-mute">{t('reportSettings.contacts_note')}</p>
+      <p className="text-sm" data-testid="rs-contacts-state">{cur.enabled ? t('reportSettings.contacts_on') : t('reportSettings.contacts_off')}</p>
+      {cur.can_edit && (
+        <button type="button" className={`btn ${cur.enabled ? '' : 'btn-accent'}`} data-testid="rs-contacts-toggle" onClick={() => setOpen(true)}>
+          {cur.enabled ? t('reportSettings.contacts_turn_off') : t('reportSettings.contacts_turn_on')}
+        </button>
+      )}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="rs-contacts-dialog" title={t('reportSettings.contacts_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, enabled: !cur.enabled, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
+          <p className="text-sm text-mute">{cur.enabled ? t('reportSettings.contacts_confirm_off') : t('reportSettings.contacts_confirm_on')}</p>
+        </FormDialog>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 0897): the logo and header of a report, the formats each role may use (a role not * listed keeps all), the most rows in a run, the ready reports hidden from the library (hidden, never deleted) and how many days the delivery log shows. Everyone
  * signed in sees the values; a System Admin or an all-regions delegate of settings edit changes them with a reason (audited). The defaults are today's behaviour.
  */
 export function ReportsSettingsScreen() {
@@ -74,6 +106,7 @@ export function ReportsSettingsScreen() {
           <label key={r.key} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`rs-hide-${r.key}`} checked={d.hidden.includes(r.key)}
             onChange={(e) => upd({ hidden: e.target.checked ? [...d.hidden, r.key] : d.hidden.filter((k) => k !== r.key) })} />{ar ? r.title_ar : r.title_en}</label>))}
       </fieldset>
+      <CompanyContactsSwitch />
       {!valid && <p role="alert" className="text-sm text-lateInk" data-testid="rs-error">{t('reportSettings.range')}</p>}
       <p className="text-xs text-mute" data-testid="rs-updated">
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
