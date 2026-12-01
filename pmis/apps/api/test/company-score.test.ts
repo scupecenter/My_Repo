@@ -106,7 +106,8 @@ describe('company score API', () => {
       expect((await put(5)).status).toBe(200);
       expect((await api.call('post', `/companies/${id}/score/adjustment`, { points: 8, reason: 'over the cap of 5' })).status).toBe(422);
       expect((await put(100)).status).toBe(200);
-      expect((await api.call('post', `/companies/${id}/score/adjustment`, { points: 60, reason: 'no limit' })).status).toBe(200);
+      const big = await api.call('post', `/companies/${id}/score/adjustment`, { points: 60, reason: 'no limit set' });
+      expect(big.status, JSON.stringify(big.body)).toBe(200);
       expect((await api.call('get', `/companies/${id}/score`)).body.adjustment.points).toBe(60);
     } finally {
       await put(10);
