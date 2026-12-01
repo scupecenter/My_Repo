@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { FinanceBudgetService } from './finance-budget.service';
 
-/** Budget and cost tracking (contract 0.15.593, migration 0673): the planned budgets (Settings) and the planned versus actual report. */
+/** Budget and cost tracking (contract 0.15.673, migration 0673): the planned budgets (Settings) and the planned versus actual report. */
 @Controller()
 export class FinanceBudgetController {
   constructor(private readonly svc: FinanceBudgetService) {}
