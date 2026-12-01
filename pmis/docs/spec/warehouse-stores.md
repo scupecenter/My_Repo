@@ -7,7 +7,7 @@ Migration 1540 (mirror `db/sql/1540_wh_stores.sql`), API 0.15.1540. Additive. De
 - `admin_save_store`: System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited (`wh_store_create`, `wh_store_update`), If-Match optional on change.
 - `GET/POST /warehouse/stores`, `PUT /warehouse/stores/{id}`; Warehouse > Stores tab (EN/AR, hover hints).
 
-## Grant block (for the owner's approval)
+## Grant block
 One new function `admin_save_store(uuid,text,text,text,integer,boolean,text,integer)`, EXECUTE for pmis_app only: the same settings door and role as `admin_save_reorder_limit`. Table: SELECT for pmis_app, write for pmis_definer only. Marked in the migration.
 
 ## Next steps (stacked on this table)
