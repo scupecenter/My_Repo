@@ -1,7 +1,7 @@
 # FR-12 slice 2: raw <table> to shared StandardTable, coverage manifest
 
 Base: 98 files with a raw `<table>` under apps/web/src/{pages,components} at 6214b457 (before batch 4).
-Status as of batch 33 (local), units kept distinct: 74 converted FILES (incl. Reconciliation, partially - 2 of its 3 tables; Dashboard, partially - 4 of its 6 tables), 27 files still with a raw <table> = 22 in scope + 5 excluded; census 73 + 27 - 2 double-counted (Profiles: list converted/matrix raw; Reconciliation: runs+diffs converted/RunOutcome raw) = the 98-file baseline. StandardTable call sites at HEAD: 100 = 90 suppressed (export={false}) + 10 established (Warehouse 4 + 6 #347-era site tabs); batch 32 adds 3 suppressed. Assessments: 11 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 13 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
+Status as of batch 34 (local), units kept distinct: 79 converted FILES (incl. Reconciliation, partially - 2 of its 3 tables; Dashboard, partially - 4 of its 6 tables), 27 files still with a raw <table> = 22 in scope + 5 excluded; census 73 + 27 - 2 double-counted (Profiles: list converted/matrix raw; Reconciliation: runs+diffs converted/RunOutcome raw) = the 98-file baseline. StandardTable call sites at HEAD: 100 = 90 suppressed (export={false}) + 10 established (Warehouse 4 + 6 #347-era site tabs); batch 32 adds 3 suppressed. Assessments: 11 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 13 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
 
 ## Held for review (batch 24, NOT for publication until cleared)
 
@@ -46,10 +46,10 @@ Verdicts; "unsuitable" items stay raw with the reason here, pending review.
 | components/SiteMap.tsx | Convertible (planned) | The map-list fallback table (map-list, shown when tiles/chart are off): a plain list of the visible sites (code button opens the site, name, region, light, stream, milestone, add-to-route) capped at LIST_LIMIT. Maps to StandardTable with existing props. |
 | components/DocumentsGrid.tsx | Convertible (planned) | The documents status matrix (sites x document types): dynamic columns from the chosen types with per-user saved visibility (kit useTablePrefs + ColumnMenu cover this), status chips as cells, not-required marking through the normal dialog. Dynamic columns are supported since b16. |
 
-## Remaining, to convert (12 pages/dashboards) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
+## Remaining, to convert (7 pages) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
 
 
-dashboards (5): pages/dashboardCompare.tsx, pages/dashboardOps.tsx, pages/dashboardPhase.tsx, pages/dashboardPsTable.tsx, pages/dashboardScorecard.tsx
+dashboards (0): all five converted in batch 34
 
 other pages (7): pages/Announcements.tsx, pages/Assignments.tsx, pages/NewSite.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/WarehouseLogistics.tsx
 
@@ -57,7 +57,7 @@ other pages (7): pages/Announcements.tsx, pages/Assignments.tsx, pages/NewSite.t
 
 held (1): pages/Profiles.tsx grant matrix only (the profiles list table in the same file is converted; the module x action grant editor stays raw pending explicit authority - see Held for review)
 
-## Converted (74, batches 4-33)
+## Converted (79, batches 4-34)
 
 components: BatchEditBar, CompanyScoreCard, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
 pages: AnnouncementResults, AsBuiltItems, CompaniesOnboarding, CompanyScoreRanking, ContractorPerformance, ContractorsReports, Departments, OnlineNow
@@ -80,7 +80,7 @@ Rule: a conversion must not add a capability the screen never had. The shared to
 
 Units reconciled (they are different units):
 - Converted FILES: 66 (batches 4-25), each now sets export={false} on every StandardTable it renders (77 call sites in total).
-- Rendered TABLES (StandardTable call sites): 104 across 74 source files (batch 33); 94 suppressed (the converted files other than the ones below), 10 keep the exporter: pages/Warehouse.tsx (4, established pre-FR-12 StandardTable user) and components/SiteDocuments, SiteActivity, SiteDispatch, SiteDismantle, SiteApplicability, SiteMasterSource (1 each, the #347-era site tabs with established exports).
+- Rendered TABLES (StandardTable call sites): 110 across 79 source files (batch 34); 100 suppressed (the converted files other than the ones below), 10 keep the exporter: pages/Warehouse.tsx (4, established pre-FR-12 StandardTable user) and components/SiteDocuments, SiteActivity, SiteDispatch, SiteDismantle, SiteApplicability, SiteMasterSource (1 each, the #347-era site tabs with established exports).
 - Reconciliation catch: 3 call sites use screen={...} template literals instead of screen="..." (settings/DataReset, settings/RegisterColumns, settings/Lists values table) and were missed by the first sweep; fixed in the same corrective. Site counts are now line-counted per opening tag, not pattern-limited.
 - Census: 66 converted + 33 raw = 99 vs the 98-file baseline: the +1 is exactly pages/Profiles.tsx, counted in BOTH sets by design (profiles list converted; the grant matrix stays a raw <table> per the hold). 66 + 33 - 1 = 98; no file added, split or lost. pages/Warehouse.tsx sits in the raw 33 (raw tables remain alongside its established StandardTables).
 - Established exports preserved with their existing gates: logs/ActivityReport keeps its own report-csv (browser CSV gated by the org disable_export lock) and report-xlsx (server route) buttons - its StandardTable renders no duplicate toolbar exporter. AnnouncementResults keeps its ann-export server-route export (server-side enforcement) - its StandardTable renders no browser CSV replacement.
@@ -105,3 +105,5 @@ Distribution note: this corrective is one local tip commit; which of the stacked
 Kit extensions so far (all additive, existing screens unchanged): group rows (b10), ariaLabel + rowClass (b11), custom header cells head/labelNode/tall (b16), rowHandlers for drag/drop (b17), search={false} + ariaSort for screen-owned search and sortable headers (b21).
 
 Batch 33: pages/Dashboard.tsx, 4 tables to StandardTable, all search={false} export={false} (the dashboard keeps its own Export menu and share): the swap/relocation scenarios (dash-swap-table, rows dash-swap-row + data-scenario), the streams table (dash-streams-table, rows dash-stream-CODE, cells dash-stream-CODE-key, link kept), the streams-by-region triple table (dynamic region columns) and the regions table (dash-regions-table, rows dash-region-ID, forecast and sparkline test ids kept). Census at tip: 104 StandardTable call sites = 94 suppressed + 10 established.
+
+Batch 34: the five dashboard card files, all search={false} export={false}: dashboardCompare (regions and contractors, 2 tables; its test counted `tbody tr`, now counts the row test ids), dashboardPhase, dashboardPsTable (expandable heading rows flattened from the same open-set state: toggle buttons, dash-pst-row/item ids, reason title kept), dashboardScorecard (worst parties) and dashboardOps (shortages, with the draft link as an action column). Census at tip: 110 StandardTable call sites = 100 suppressed + 10 established.

@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Dashboard } from "@/api/dashboard";
 import { Card, pct } from "./dashboardBits";
+import { StandardTable } from "@/components/StandardTable";
 
+type PsRow = { kind: "head" | "item"; id: string; code: string; name_en: string; name_ar?: string | null; measured?: boolean; progress_pct?: number | null; weight: number; counts: string; reason?: string | null; a: Activity };
 type Activity = NonNullable<Dashboard["headline"]["project_status"]>["activities"][number];
 
 /**
@@ -25,6 +27,13 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
       return n;
     });
   const itemTotal = rows.reduce((n, a) => n + (a.items ?? []).length, 0);
+  const flat: PsRow[] = rows.flatMap((a) => {
+    const items = a.items ?? [];
+    const sum = (k: "done" | "applicable") => items.reduce((n, i) => n + (i[k] ?? 0), 0);
+    const head: PsRow = { kind: "head", id: `h-${a.code}`, code: a.code, name_en: a.name_en, name_ar: a.name_ar, measured: a.measured, progress_pct: a.progress_pct, weight: a.weight, counts: items.length > 0 ? `${sum("done")} / ${sum("applicable")}` : "–", a };
+    if (!open.has(a.code)) return [head];
+    return [head, ...items.map((i): PsRow => ({ kind: "item", id: `i-${a.code}-${i.code}`, code: i.code, name_en: i.name_en, name_ar: i.name_ar, measured: i.measured, progress_pct: i.progress_pct, weight: i.weight, counts: i.applicable !== undefined ? `${i.done ?? 0} / ${i.applicable}` : "–", reason: i.reason, a }))];
+  });
   return (
     <Card
       title={t("dash.pst.title")}
@@ -40,64 +49,35 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
       }
     >
       <p className="-mt-2 mb-2 text-xs text-mute">{t("dash.pst.hint", { a: rows.length, n: itemTotal })}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="dash-pst-table">
-          <thead>
-            <tr className="text-start text-xs text-mute">
-              <th className="py-1 pe-2 text-start font-medium">{t("dash.pst.col_name")}</th>
-              <th className="px-2 text-end font-medium" title={t("dash.pst.progress_hint")}>{t("dash.pst.col_progress")}</th>
-              <th className="px-2 text-end font-medium" title={t("dash.pst.weight_hint")}>{t("dash.pst.col_weight")}</th>
-              <th className="ps-2 text-end font-medium" title={t("dash.pst.sites_hint")}>{t("dash.pst.col_sites")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((a) => {
-              const items = a.items ?? [];
-              const isOpen = open.has(a.code);
-              const sum = (k: "done" | "applicable") => items.reduce((n, i) => n + (i[k] ?? 0), 0);
-              return (
-                <RowGroup key={a.code}>
-                  <tr className="border-t border-line font-semibold" data-testid={`dash-pst-row-${a.code}`}>
-                    <td className="py-1 pe-2">
-                      {items.length > 0 ? (
-                        <button type="button" className="inline-flex items-start gap-1 text-start" aria-expanded={isOpen}
-                          data-testid={`dash-pst-toggle-${a.code}`}
-                          title={t(isOpen ? "dash.pst.close_row" : "dash.pst.open_row", { n: items.length })}
-                          onClick={() => toggle(a.code)}>
-                          <span aria-hidden="true" className={`inline-block transition-transform rtl:-scale-x-100 ${isOpen ? "rotate-90 rtl:-rotate-90" : ""}`}>▸</span>
-                          <span><span className="tnum text-mute">{a.code}</span> {name(a)}{" "}
-                          <span className="text-xs font-normal text-mute">({items.length})</span></span>
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-start gap-1"><span aria-hidden="true" className="invisible">▸</span><span><span className="tnum text-mute">{a.code}</span> {name(a)}</span></span>
-                      )}
-                    </td>
-                    <td className="px-2 text-end tnum">
-                      {a.measured ? pct(a.progress_pct) : <span className="text-xs font-normal text-mute">{t("dash.ps.no_data")}</span>}
-                    </td>
-                    <td className="px-2 text-end tnum">{a.weight}%</td>
-                    <td className="ps-2 text-end tnum">{items.length > 0 ? <bdi dir="ltr">{`${sum("done")} / ${sum("applicable")}`}</bdi> : "–"}</td>
-                  </tr>
-                  {isOpen &&
-                    items.map((i) => (
-                      <tr key={i.code} className="text-mute" data-testid={`dash-pst-item-${i.code}`}
-                        title={i.reason ? t(`dash.pst.reason_${i.reason}`) : undefined}>
-                        <td className="py-0.5 ps-5 pe-2"><span className="tnum">{i.code}</span> {name(i)}</td>
-                        <td className="px-2 text-end tnum">{i.measured ? pct(i.progress_pct) : "–"}</td>
-                        <td className="px-2 text-end tnum">{i.weight}%</td>
-                        <td className="ps-2 text-end tnum">{i.applicable !== undefined ? <bdi dir="ltr">{`${i.done ?? 0} / ${i.applicable}`}</bdi> : "–"}</td>
-                      </tr>
-                    ))}
-                </RowGroup>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<PsRow> screen="dash-pst" testid="dash-pst-table" ariaLabel={t("dash.pst.title")} search={false} export={false} exportName="dash-pst" noun="items"
+        cols={[
+          { id: "name", label: t("dash.pst.col_name"), w: 320, pinned: true, text: (r) => `${r.code} ${name(r)}`, cell: (r) => {
+            if (r.kind === "item") return <span className="ps-5 text-mute"><span className="tnum">{r.code}</span> {name(r)}</span>;
+            const a = r.a;
+            const items = a.items ?? [];
+            const isOpen = open.has(a.code);
+            return items.length > 0 ? (
+              <button type="button" className="inline-flex items-start gap-1 text-start font-semibold" aria-expanded={isOpen}
+                data-testid={`dash-pst-toggle-${a.code}`}
+                title={t(isOpen ? "dash.pst.close_row" : "dash.pst.open_row", { n: items.length })}
+                onClick={() => toggle(a.code)}>
+                <span aria-hidden="true" className={`inline-block transition-transform rtl:-scale-x-100 ${isOpen ? "rotate-90 rtl:-rotate-90" : ""}`}>▸</span>
+                <span><span className="tnum text-mute">{a.code}</span> {name(a)}{" "}
+                <span className="text-xs font-normal text-mute">({items.length})</span></span>
+              </button>
+            ) : (
+              <span className="inline-flex items-start gap-1 font-semibold"><span aria-hidden="true" className="invisible">▸</span><span><span className="tnum text-mute">{a.code}</span> {name(a)}</span></span>
+            );
+          } },
+          { id: "progress", label: t("dash.pst.col_progress"), w: 110, text: (r) => (r.measured ? String(r.progress_pct) : ""), cell: (r) => (
+            <span className="tnum">{r.kind === "item" ? (r.measured ? pct(r.progress_pct) : "–") : r.measured ? pct(r.progress_pct) : <span className="text-xs font-normal text-mute">{t("dash.ps.no_data")}</span>}</span>
+          ) },
+          { id: "weight", label: t("dash.pst.col_weight"), w: 90, text: (r) => `${r.weight}%`, cell: (r) => <span className="tnum">{r.weight}%</span> },
+          { id: "sites", label: t("dash.pst.col_sites"), w: 120, text: (r) => r.counts, cell: (r) => <span className="tnum">{r.counts === "–" ? "–" : <bdi dir="ltr">{r.counts}</bdi>}</span> },
+        ]}
+        rows={flat} rowId={(r) => r.id} rowTestId={(r) => (r.kind === "item" ? `dash-pst-item-${r.code}` : `dash-pst-row-${r.code}`)}
+        rowClass={(r) => (r.kind === "item" ? "text-mute" : "font-semibold")}
+        rowAttrs={(r) => ({ title: r.kind === "item" && r.reason ? t(`dash.pst.reason_${r.reason}`) : undefined })} />
     </Card>
   );
-}
-
-function RowGroup({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
 }

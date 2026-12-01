@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card, pct } from "./dashboardBits";
+import { StandardTable } from "@/components/StandardTable";
 
 type Ops = DashboardOps | undefined;
+type PhaseRow = NonNullable<NonNullable<NonNullable<Ops>["phase_scope"]>["phases"]>[number];
 
 /**
  * Phase scope (contract 0.15.367; approved by Ahmed 2026-11-27): the registered, not cancelled sites per project phase, how many are on air, and the
@@ -45,35 +47,20 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
               )}
             </span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="dash-phase-table">
-              <thead>
-                <tr className="text-xs text-mute">
-                  <th className="py-1 pe-2 text-start font-medium">{t("dash.phase.col_phase")}</th>
-                  <th className="px-2 text-end font-medium" title={t("dash.phase.total_hint")}>{t("dash.phase.col_sites")}</th>
-                  <th className="px-2 text-end font-medium" title={t("dash.phase.onair_hint")}>{t("dash.phase.col_on_air")}</th>
-                  <th className="px-2 text-end font-medium">{t("dash.phase.col_progress")}</th>
-                  <th className="ps-2 text-end font-medium" title={t("dash.phase.target_hint")}>{t("dash.phase.col_target")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.phases.map((r, i) => (
-                  <tr key={r.phase ?? "none"} className="border-t border-line" data-testid={`dash-phase-row-${i}`}>
-                    <td className="py-1 pe-2 font-semibold">{label(r.phase)}</td>
-                    <td className="px-2 text-end tnum">{r.sites}</td>
-                    <td className="px-2 text-end tnum">{r.on_air}</td>
-                    <td className="w-40 px-2">
-                      <div className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1"><Bar value={r.progress_pct ?? 0} tone="bg-open" /></span>
-                        <b className="tnum w-14 text-end">{pct(r.progress_pct)}</b>
-                      </div>
-                    </td>
-                    <td className="ps-2 text-end tnum">{r.target_sites}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <StandardTable<PhaseRow & { id: string }> screen="dash-phase" testid="dash-phase-table" ariaLabel={t("dash.phase.title")} search={false} export={false} exportName="dash-phase" noun="items"
+            cols={[
+              { id: "phase", label: t("dash.phase.col_phase"), w: 170, pinned: true, text: (r) => label(r.phase), cell: (r) => <span className="font-semibold">{label(r.phase)}</span> },
+              { id: "sites", label: t("dash.phase.col_sites"), w: 90, text: (r) => String(r.sites), cell: (r) => <span className="tnum">{r.sites}</span> },
+              { id: "on_air", label: t("dash.phase.col_on_air"), w: 90, text: (r) => String(r.on_air), cell: (r) => <span className="tnum">{r.on_air}</span> },
+              { id: "progress", label: t("dash.phase.col_progress"), w: 220, text: (r) => String(r.progress_pct ?? ""), cell: (r) => (
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1"><Bar value={r.progress_pct ?? 0} tone="bg-open" /></span>
+                  <b className="tnum w-14 text-end">{pct(r.progress_pct)}</b>
+                </div>
+              ) },
+              { id: "target", label: t("dash.phase.col_target"), w: 110, text: (r) => String(r.target_sites), cell: (r) => <span className="tnum">{r.target_sites}</span> },
+            ]}
+            rows={p.phases.map((r, i) => ({ ...r, id: String(i) }))} rowId={(r) => r.id} rowTestId={(r) => `dash-phase-row-${r.id}`} />
         </>
       )}
     </Card>

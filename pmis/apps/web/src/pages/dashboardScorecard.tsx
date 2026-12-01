@@ -2,9 +2,11 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
+import { StandardTable } from "@/components/StandardTable";
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
+type Worst = NonNullable<Scorecard["worst"]>[number];
 type Level = "ok" | "amber" | "red" | "insufficient";
 
 const TONE: Record<Level, string> = {
@@ -107,36 +109,18 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           {s.worst && s.worst.length > 0 && (
-            <table className="w-full text-sm" data-testid="dash-scorecard-worst">
-              <thead className="text-mute">
-                <tr>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_party")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_type")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_level")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_delay")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_snags")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_quality")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.worst.map((w) => (
-                  <tr key={w.party_id} className="border-t border-line">
-                    <td className="p-1" data-testid={`dash-scorecard-worst-${w.name}`}>
-                      {w.name}
-                    </td>
-                    <td className="p-1">{w.type}</td>
-                    <td className="p-1">
-                      <span className={`chip ${TONE[w.level]}`} data-level={w.level}>
-                        {t(`dash.ops.scorecard_level_${w.level}`)}
-                      </span>
-                    </td>
-                    <td className="p-1 tnum">{w.delay_days}</td>
-                    <td className="p-1 tnum">{w.snags_overdue}</td>
-                    <td className="p-1 tnum">{w.quality_failed}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <StandardTable<Worst> screen="dash-scorecard-worst" testid="dash-scorecard-worst" ariaLabel={t("dash.ops.scorecard_col_party")} search={false} export={false} exportName="dash-scorecard-worst" noun="items"
+              cols={[
+                { id: "party", label: t("dash.ops.scorecard_col_party"), w: 190, pinned: true, text: (w) => w.name, cell: (w) => <span data-testid={`dash-scorecard-worst-${w.name}`}>{w.name}</span> },
+                { id: "type", label: t("dash.ops.scorecard_col_type"), w: 110, text: (w) => String(w.type ?? ""), cell: (w) => w.type },
+                { id: "level", label: t("dash.ops.scorecard_col_level"), w: 120, text: (w) => t(`dash.ops.scorecard_level_${w.level}`), cell: (w) => (
+                  <span className={`chip ${TONE[w.level]}`} data-level={w.level}>{t(`dash.ops.scorecard_level_${w.level}`)}</span>
+                ) },
+                { id: "delay", label: t("dash.ops.scorecard_col_delay"), w: 100, text: (w) => String(w.delay_days), cell: (w) => <span className="tnum">{w.delay_days}</span> },
+                { id: "snags", label: t("dash.ops.scorecard_col_snags"), w: 100, text: (w) => String(w.snags_overdue), cell: (w) => <span className="tnum">{w.snags_overdue}</span> },
+                { id: "quality", label: t("dash.ops.scorecard_col_quality"), w: 100, text: (w) => String(w.quality_failed), cell: (w) => <span className="tnum">{w.quality_failed}</span> },
+              ]}
+              rows={s.worst} rowId={(w) => String(w.party_id)} rowTestId={(w) => `dash-scorecard-worst-row-${w.party_id}`} />
           )}
         </div>
       )}

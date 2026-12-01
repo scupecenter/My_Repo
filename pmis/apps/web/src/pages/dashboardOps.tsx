@@ -4,8 +4,10 @@ import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
 import { Bar, Card, pct } from "./dashboardBits";
+import { StandardTable } from "@/components/StandardTable";
 
 type Ops = DashboardOps | undefined;
+type Shortage = NonNullable<NonNullable<NonNullable<Ops>["procurement"]["materials"]>["top_shortages"]>[number];
 type Aging = NonNullable<
   NonNullable<Ops>["procurement"]["pr_wait"]
 >;
@@ -173,65 +175,17 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
               {t("dash.ops.no_shortage")}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table
-                className="w-full text-sm"
-                data-testid="dash-ops-shortages"
-              >
-                <caption className="sr-only">
-                  {t("dash.ops.top_shortages")}
-                </caption>
-                <thead>
-                  <tr className="text-start text-mute">
-                    <th scope="col" className="text-start font-normal">
-                      {t("dash.ops.col_site")}
-                    </th>
-                    <th scope="col" className="text-start font-normal">
-                      {t("dash.ops.col_item")}
-                    </th>
-                    <th scope="col" className="text-end font-normal">
-                      {t("dash.ops.col_missing")}
-                    </th>
-                    <th scope="col" className="text-start font-normal">
-                      {t("dash.ops.col_contractor")}
-                    </th>
-                    <th scope="col" className="text-end font-normal">
-                      {t("dash.ops.col_draft")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(m.top_shortages ?? []).map((r) => (
-                    <tr
-                      key={`${r.site_id}-${r.item_code}`}
-                      className="border-t border-line"
-                      data-testid={`dash-ops-short-${r.site_code}-${r.item_code}`}
-                    >
-                      <td className="py-1 pe-2">
-                        <Link
-                          className="mono font-bold hover:underline"
-                          to={`/sites/${r.site_id}`}
-                        >
-                          {r.site_code}
-                        </Link>
-                      </td>
-                      <td className="py-1 pe-2">
-                        {r.item_code} · {r.item_name}
-                      </td>
-                      <td className="py-1 pe-2 text-end tnum text-lateInk">
-                        {r.missing}
-                      </td>
-                      <td className="py-1">
-                        {r.contractor ?? t("dash.ops.unattributed")}
-                      </td>
-                      <td className="py-1 text-end">
-                        <ShortageDraftLink r={r} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+              <StandardTable<Shortage> screen="dash-ops-shortages" testid="dash-ops-shortages" ariaLabel={t("dash.ops.top_shortages")} search={false} export={false} exportName="dash-ops-shortages" noun="items"
+                cols={[
+                  { id: "site", label: t("dash.ops.col_site"), w: 130, pinned: true, text: (r) => r.site_code, cell: (r) => (
+                    <Link className="mono font-bold hover:underline" to={`/sites/${r.site_id}`}>{r.site_code}</Link>
+                  ) },
+                  { id: "item", label: t("dash.ops.col_item"), w: 240, multi: true, text: (r) => `${r.item_code} · ${r.item_name}`, cell: (r) => <>{r.item_code} · {r.item_name}</> },
+                  { id: "missing", label: t("dash.ops.col_missing"), w: 100, text: (r) => String(r.missing), cell: (r) => <span className="tnum text-lateInk">{r.missing}</span> },
+                  { id: "contractor", label: t("dash.ops.col_contractor"), w: 170, text: (r) => r.contractor ?? t("dash.ops.unattributed"), cell: (r) => r.contractor ?? t("dash.ops.unattributed") },
+                  { id: "draft", label: "", w: 140, action: true, text: () => "", head: <span className="sr-only">{t("dash.ops.col_draft")}</span>, cell: (r) => <ShortageDraftLink r={r} /> },
+                ]}
+                rows={m.top_shortages ?? []} rowId={(r) => `${r.site_id}-${r.item_code}`} rowTestId={(r) => `dash-ops-short-${r.site_code}-${r.item_code}`} />
           )}
           {(m.by_contractor ?? []).length > 0 && (
             <>
