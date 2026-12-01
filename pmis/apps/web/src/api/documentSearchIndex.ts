@@ -6,10 +6,10 @@ export type DocumentSearchIndex = components['schemas']['DocumentSearchIndex'];
 export type DocumentOcrSettings = components['schemas']['DocumentOcrSettings'];
 export type DocumentOcrPatch = { enabled?: boolean; langs?: string; max_pages?: number; max_mb?: number; batch?: number };
 
-/** 0.15.104: counts of the files whose text is searchable (System Admin only). 0.15.1445 adds the OCR counts and settings. */
+/** 0.15.104: counts of the files whose text is searchable (System Admin only). 0.15.1463 adds the OCR counts and settings. */
 export const useDocumentSearchIndex = () => useQuery({ queryKey: ['documentSearchIndex'], queryFn: () => api.get<DocumentSearchIndex>('/admin/document-search-index') });
 
-/** 0.15.1445 (ENG-14): save the OCR settings (reason and the version read). */
+/** 0.15.1463 (ENG-14): save the OCR settings (reason and the version read). */
 export function useSaveDocumentOcr() {
   const qc = useQueryClient();
   return useMutation<DocumentOcrSettings, ApiError, { version: number; body: DocumentOcrPatch & { reason: string } }>({

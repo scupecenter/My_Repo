@@ -30,7 +30,7 @@ function KindCard({ kind, s }: { kind: 'site' | 'document'; s: EntityLockSetting
   );
 }
 
-/** Settings > Documents > Locks (migration 1444, ENG-10): switch the locks of sites and of document slots on or off (both off by default). System Admin only. */
+/** Settings > Documents > Locks (migration 1462, ENG-10): switch the locks of sites and of document slots on or off (both off by default). System Admin only. */
 export function EntityLockSettings() {
   const { t } = useTranslation();
   const q = useEntityLockSettings();

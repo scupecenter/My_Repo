@@ -274,7 +274,7 @@ export function DocSlots({ task, edit }: { task: TaskDetail; edit: boolean }) {
  * The named slots of a task or of a register record (Q131): drag, click or camera into a slot, versions, withdraw, "this document applies", candidates.
  * `suggestFor`: the task whose multi-file suggestion endpoint is used (records have none: one file per slot).
  */
-/** `lockable`: show the lock button of each slot (migration 1444, ENG-10; the button itself shows only while document locks are switched on in Settings). */
+/** `lockable`: show the lock button of each slot (migration 1462, ENG-10; the button itself shows only while document locks are switched on in Settings). */
 export function SlotList({ slots, target, edit, suggestFor, generate, lockable }: { slots: DocumentSlot[]; target: SlotTarget; edit: boolean; suggestFor?: string; generate?: GenerateContext; lockable?: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();

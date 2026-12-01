@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 const KEYS = ['indexed', 'pending', 'empty', 'unsupported', 'too_large', 'failed'] as const;
 const OCR_KEYS = ['ocr', 'ocr_pending', 'ocr_none'] as const;
 
-/** Settings > Documents > Search index > OCR (ENG-14, contract 0.15.1445): the switch and the limits of the OCR of scanned documents. Off by default. */
+/** Settings > Documents > Search index > OCR (ENG-14, contract 0.15.1463): the switch and the limits of the OCR of scanned documents. Off by default. */
 function OcrCard({ s }: { s: DocumentOcrSettings }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -48,7 +48,7 @@ function OcrCard({ s }: { s: DocumentOcrSettings }) {
 
 /**
  * Settings > Documents > Search index (item 12, contract 0.15.104). System Admin: how many files have searchable text. The text is extracted in the
- * background from clean-scan PDF and DOCX files; nothing here changes a file. ENG-14 (0.15.1445) adds the OCR counts and the OCR settings below.
+ * background from clean-scan PDF and DOCX files; nothing here changes a file. ENG-14 (0.15.1463) adds the OCR counts and the OCR settings below.
  */
 export function DocumentSearchIndex() {
   const { t, i18n } = useTranslation();

@@ -8,7 +8,7 @@ import { ProblemException } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 
-/** Migration 0565: the lock kinds. The Warehouse kinds are used from 0565, the Daily Plan kinds from 0566, the site and document kinds from 1444 (off by default in Settings). */
+/** Migration 0565: the lock kinds. The Warehouse kinds are used from 0565, the Daily Plan kinds from 0566, the site and document kinds from 1462 (off by default in Settings). */
 export const LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan", "daily_plan_row", "site", "document"] as const;
 export const COLUMN_LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan_row", "site"] as const;
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).passthrough();

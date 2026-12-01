@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { EntityLockSettingsService } from './entity-lock-settings.service';
 
-/** Locks of sites and documents, off by default (contract tag `settings`, 0.15.1444, migration 1444). */
+/** Locks of sites and documents, off by default (contract tag `settings`, 0.15.1462, migration 1462). */
 @Controller('settings/entity-locks')
 export class EntityLockSettingsController {
   constructor(private readonly svc: EntityLockSettingsService) {}
