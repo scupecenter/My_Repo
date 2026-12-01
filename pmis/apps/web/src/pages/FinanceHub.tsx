@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -33,7 +33,7 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
 
 const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
 
-/** Planned against actual cost per site and per contractor (0.15.593): the actual is the Invoices register, the planned is the setting finance.budgets. */
+/** Planned against actual cost per site and per contractor (0.15.673): the actual is the Invoices register, the planned is the setting finance.budgets. */
 function BudgetCard() {
   const { t, i18n } = useTranslation();
   const q = useFinanceBudget();
@@ -84,10 +84,11 @@ export function FinanceHubPage() {
   const cfg = useFinanceHubSettings();
   const w = cfg.widgets;
   const summary = useFinanceHubSummary(w.advances || w.invoices);
+  const outstanding = useFinanceHubOutstanding(w.outstanding);
   const s: FinanceHubSummary | undefined = summary.data;
   const [b0, b1] = cfg.aging_days ?? FINANCE_HUB_SEED.aging_days;
-  const anyCard = w.advances || w.invoices || w.quick_links || w.templates;
-  const noAccess = s && s.advances == null && s.invoices == null;
+  const anyCard = w.advances || w.invoices || w.quick_links || w.templates || w.outstanding;
+  const noAccess = s && s.advances == null && s.invoices == null && outstanding.data?.rows == null;
   return (
     <div className="space-y-4" data-testid="page-finance-hub">
       <PageHeader title={t('fhub.title')} subtitle={t('fhub.subtitle')} settings="finance_hub" />
@@ -121,6 +122,23 @@ export function FinanceHubPage() {
           </Card>
         )}
         {w.invoices && s?.invoices && <BudgetCard />}
+        {w.outstanding && outstanding.data?.rows && (
+          <Card id="outstanding" icon="financeHub" title={t('fhub.out_title')} link={{ to: '/registers/financial_advances?record_type=advance', label: t('fhub.open_register') }}>
+            {outstanding.data.rows.length === 0 && <p className="text-sm text-mute" data-testid="fh-out-empty">{t('fhub.out_empty')}</p>}
+            {outstanding.data.rows.map((r, i) => (
+              <div key={r.custodian_user_id ?? `none-${r.site_id ?? i}`} className="flex items-baseline justify-between gap-2 border-t border-line pt-1 first:border-t-0 first:pt-0" data-testid={`fh-out-row-${i}`}>
+                <span className="min-w-0 flex-1 truncate text-sm text-mute">
+                  {r.custodian_name ?? t('fhub.out_no_custodian')}
+                  {r.site_code && <span className="text-xs"> · {r.site_code}{i18n.language === 'ar' && r.site_name_ar ? ` ${r.site_name_ar}` : r.site_name ? ` ${r.site_name}` : ''}</span>}
+                </span>
+                <span className="shrink-0 text-sm font-bold" data-testid={`fh-out-amt-${i}`}>
+                  {r.open_amount != null ? `${fmtAmount(r.open_amount, i18n.language)} ${outstanding.data.currency ?? 'LYD'}` : t('fhub.amounts_hidden')}
+                </span>
+                <span className="shrink-0 text-xs text-mute" data-testid={`fh-out-cnt-${i}`}>{t('fhub.out_count', { count: r.open_count })}</span>
+              </div>
+            ))}
+          </Card>
+        )}
         {w.quick_links && (s?.advances != null || s?.invoices != null) && (
           <Card id="links" icon="link" title={t('fhub.links_title')}>
             <nav className="flex flex-col gap-1" aria-label={t('fhub.links_title')}>

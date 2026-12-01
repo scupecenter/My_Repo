@@ -459,14 +459,14 @@ RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM pmis_admin.migrations"
 HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
 if (( RECORDED == 0 && HAS_USERS == 1 )); then
   echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
-  for d in "$MIGRATIONS_DIR"/0*/; do
+  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
     n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
     psql_su -d "$DB_NAME" -c "INSERT INTO pmis_admin.migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
   done
 fi
 APPLIED=0
 APPLIED_NAMES=()
-for d in "$MIGRATIONS_DIR"/0*/; do
+for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   n=$(basename "$d")
   [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pmis_admin.migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
@@ -859,6 +859,24 @@ server {
   location /assets/ {
     expires 1y;
     add_header Cache-Control "public, immutable";
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    $CSP_DIRECTIVE
+    try_files \$uri =404;
+  }
+  location = /sw.js {
+    add_header Cache-Control "no-cache";
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy same-origin always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    $CSP_DIRECTIVE
+    try_files \$uri =404;
+  }
+  location = /manifest.webmanifest {
+    add_header Cache-Control "no-cache";
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
