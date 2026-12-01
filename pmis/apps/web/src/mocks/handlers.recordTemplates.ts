@@ -25,7 +25,7 @@ const sdto = ({ is_active: _a, ...r }: Shared) => r;
 const needReason = (r: unknown) => (typeof r === 'string' && r.trim().length >= 3 ? null : bad('/reason'));
 
 export const recordTemplateHandlers = [
-  // ENG-9b: shared templates (contract 0.15.1447). Empty while the setting is off; save and hide are for administrators with a reason.
+  // ENG-9b: shared templates (contract 0.15.1457). Empty while the setting is off; save and hide are for administrators with a reason.
   http.get(`${B}/record-templates/shared`, ({ request }) => {
     const g = guard(); if (g) return g;
     const key = new URL(request.url).searchParams.get('register_key') ?? '';

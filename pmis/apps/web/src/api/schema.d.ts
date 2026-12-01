@@ -15310,13 +15310,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The shared templates of one register (0.15.1447)
-         * @description Empty while the setting `ui.features` section `shared_templates` is off (the default). Readable by any signed-in person; a template only fills a form, the normal create still checks every right and rule.
+         * The shared templates of one register (0.15.1457)
+         * @description Empty while the setting `ui.features` section `shared_templates` is off (the default). Readable only by a person who can read that register (its module view right, or System Admin; an empty list otherwise); a template only fills a form, the normal create still checks every right and rule.
          */
         get: operations["listSharedRecordTemplates"];
         put?: never;
         /**
-         * Create or change a shared template (0.15.1447)
+         * Create or change a shared template (0.15.1457)
          * @description System Admin or an all-regions delegate of `admin.settings`, with a reason; audited (`shared_tpl_save`). `id` absent creates, present changes an active one.
          */
         post: operations["saveSharedRecordTemplate"];
@@ -15336,7 +15336,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Hide a shared template (0.15.1447)
+         * Hide a shared template (0.15.1457)
          * @description Stays stored, drops out of the list. Never deleted. Same guard and audit (`shared_tpl_archive`) as saving.
          */
         post: operations["archiveSharedRecordTemplate"];
@@ -16112,7 +16112,7 @@ export interface components {
             };
             reason: string;
         };
-        /** @description 0.15.1447: ENG-9b: shared record templates on or off (Settings > Interface). Off by default. */
+        /** @description 0.15.1457: ENG-9b: shared record templates on or off (Settings > Interface). Off by default. */
         UiSharedTemplates: {
             enabled?: boolean;
         };

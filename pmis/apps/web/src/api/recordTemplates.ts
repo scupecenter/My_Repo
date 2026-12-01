@@ -20,7 +20,7 @@ export function useRecordTemplateOps(registerKey: string) {
   };
 }
 
-/** ENG-9b (contract 0.15.1447): shared templates, managed by an administrator. The list is empty while the setting is off. */
+/** ENG-9b (contract 0.15.1457): shared templates, managed by an administrator. The list is empty while the setting is off. */
 export const useSharedTemplates = (registerKey: string, enabled = true) =>
   useQuery({ queryKey: ['shared-templates', registerKey], enabled, retry: false, staleTime: 30_000, queryFn: () => api.get<{ items: SharedRecordTemplate[] }>('/record-templates/shared', { query: { register_key: registerKey } }).then((r) => r.items) });
 

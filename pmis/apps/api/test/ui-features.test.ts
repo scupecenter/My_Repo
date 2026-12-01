@@ -214,9 +214,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
   });
 });
 
-// ENG-9b (migration 1447): shared record templates live behind the shared_templates switch of this setting, so the test sits here, in the file that owns it.
+// ENG-9b (migration 1457): shared record templates live behind the shared_templates switch of this setting, so the test sits here, in the file that owns it.
 describe('shared record templates', () => {
-  it('are off by default, need admin.settings and a reason to change, and everyone reads them once the switch is on', async () => {
+  it('are off by default, need admin.settings and a reason to change, and only people who can read the register see them once the switch is on', async () => {
+    const mod = (await db.query("SELECT module_key FROM register_definitions WHERE register_key = 'procurement'")).rows[0].module_key as string;
+    const reader = await actor(app, db, { level: 'view', grants: G(mod, 'view'), regions: [4], modules: null });
     const body = { register_key: 'procurement', name: `Std ${Date.now()}`, record_type: 'pr', data: { remark: 'Spare parts', qty: 4 }, reason: 'Standard request' };
     expect((await plain.api.call('post', '/record-templates/shared', body)).status).toBe(403);
     expect((await admin.api.call('post', '/record-templates/shared', { ...body, reason: '' })).status).toBe(422);
@@ -226,12 +228,14 @@ describe('shared record templates', () => {
     expect((await plain.api.call('get', '/record-templates/shared?register_key=procurement')).body.items).toEqual([]);
     try {
       expect((await putUiFeatures(admin, { sections: { shared_templates: { enabled: true } }, reason: 'Turn on shared templates' })).status).toBe(200);
-      const seen = await plain.api.call('get', '/record-templates/shared?register_key=procurement');
+      const seen = await reader.api.call('get', '/record-templates/shared?register_key=procurement');
       expect(seen.body.items.map((t: { id: string }) => t.id)).toContain(made.body.id);
+      // a person who cannot read the register sees none, even with the switch on
+      expect((await plain.api.call('get', '/record-templates/shared?register_key=procurement')).body.items).toEqual([]);
       expect((await admin.api.call('post', '/record-templates/shared', body)).status).toBe(409);
       expect((await plain.api.call('post', `/record-templates/shared/${made.body.id}/archive`, { reason: 'No longer needed' })).status).toBe(403);
       expect((await admin.api.call('post', `/record-templates/shared/${made.body.id}/archive`, { reason: 'No longer needed' })).status).toBe(200);
-      expect((await plain.api.call('get', '/record-templates/shared?register_key=procurement')).body.items.map((t: { id: string }) => t.id)).not.toContain(made.body.id);
+      expect((await reader.api.call('get', '/record-templates/shared?register_key=procurement')).body.items.map((t: { id: string }) => t.id)).not.toContain(made.body.id);
     } finally {
       await putUiFeatures(admin, { sections: { shared_templates: { enabled: false } }, reason: 'Turn off shared templates' });
     }

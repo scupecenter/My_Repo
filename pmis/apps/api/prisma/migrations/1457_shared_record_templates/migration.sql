@@ -1,12 +1,11 @@
--- 1447_shared_record_templates: ENG-9b, shared record templates managed by an administrator (the personal ones of 0741 stay as they are).
--- Mirror: apps/api/prisma/migrations/1447_shared_record_templates/migration.sql (kept byte-identical in db/sql/1447_shared_record_templates.sql).
+-- 1457_shared_record_templates: ENG-9b, shared record templates managed by an administrator (the personal ones of 0741 stay as they are).
+-- Mirror: apps/api/prisma/migrations/1457_shared_record_templates/migration.sql (kept byte-identical in db/sql/1457_shared_record_templates.sql).
 --
 -- OFF by default. An administrator turns it on in Settings > Screens > Interface (ui.features section shared_templates, switch `enabled`).
 --   1. shared_record_templates: name, register, optional record type, plain field values (an object of at most 20 KB), active flag, who saved it. Hidden, never
---      deleted. At most 50 active per register, names unique per register among the active ones. Row security: the rows are readable by a signed-in person,
+--      deleted. At most 50 active per register, names unique per register among the active ones. Row security: a row is readable only by a person who can read that register (the module view right of the register, or System Admin),
 --      written by nobody directly (only the two routines below, which run as the definer).
---   2. shared_tpl_list(register_key): the active templates of one register; an empty list while the switch is off. Readable by any signed-in person, like
---      the personal list. A template only fills a form: the normal create still checks every right, field rule and value, so using one widens nothing.
+--   2. shared_tpl_list(register_key): the active templates of one register; an empty list while the switch is off. An empty list for a person who cannot read the register. A template only fills a form: the normal create still checks every right, field rule and value, so using one widens nothing.
 --   3. shared_tpl_save(id, register_key, name, record_type, data, reason) and shared_tpl_archive(id, reason): guarded by the existing admin.settings check
 --      (all regions, calc_require_admin), a reason of 3 characters, one audit row each (`shared_tpl_save`, `shared_tpl_archive`).
 --   4. ui_features_seed() and ui_features_validate(jsonb) patched in place and idempotently (the 1076 pattern) for the section shared_templates.
@@ -29,7 +28,8 @@ CREATE UNIQUE INDEX shared_record_templates_name_uq ON shared_record_templates (
 
 ALTER TABLE shared_record_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shared_record_templates FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON shared_record_templates FOR SELECT USING (app_is_seeding() OR app_actor() IS NOT NULL);
+-- Select only for people who can read that register: the module right of the register (sv_module_ok, 0138: System Admin, or the view right of its module).
+CREATE POLICY rls_select ON shared_record_templates FOR SELECT USING (app_is_seeding() OR public.sv_module_ok('register-' || register_key, app_actor()));
 CREATE POLICY rls_seed_write ON shared_record_templates FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 CREATE OR REPLACE FUNCTION shared_tpl_on() RETURNS boolean
@@ -46,7 +46,7 @@ $$;
 CREATE OR REPLACE FUNCTION shared_tpl_list(p_register text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF public.sv_actor() IS NULL OR NOT public.shared_tpl_on() THEN RETURN '[]'::jsonb; END IF;
+  IF public.sv_actor() IS NULL OR NOT public.shared_tpl_on() OR NOT public.sv_module_ok('register-' || p_register, public.sv_actor()) THEN RETURN '[]'::jsonb; END IF;
   RETURN coalesce((SELECT jsonb_agg(public.shared_tpl_json(t) ORDER BY lower(t.name)) FROM public.shared_record_templates t WHERE t.is_active AND t.register_key = p_register), '[]'::jsonb);
 END $$;
 
@@ -159,4 +159,4 @@ GRANT SELECT, UPDATE ON public.shared_record_templates TO pmis_reset_owner;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('shared_record_templates_applied', 'workflow', NULL,
         jsonb_build_object('table', 'shared_record_templates', 'routines', jsonb_build_array('shared_tpl_list', 'shared_tpl_save', 'shared_tpl_archive'), 'ui_features', 'section shared_templates added, off by default'),
-        'ENG-9b (migration 1447): shared record templates, administrator-managed, off by default. (migration 1447, contract 0.15.1447).');
+        'ENG-9b (migration 1457): shared record templates, administrator-managed, off by default. (migration 1457, contract 0.15.1457).');
