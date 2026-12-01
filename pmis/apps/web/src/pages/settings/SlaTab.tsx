@@ -115,7 +115,7 @@ export function SlaTab() {
             <input className="input w-40" disabled={!can} aria-label={t('slaAlerts.clock_to')} placeholder={t('slaAlerts.clock_to')} value={c.to_field} onChange={(e) => setClock(i, { to_field: e.target.value })} />
             <input type="number" min={1} max={365} className="input w-20" disabled={!can} aria-label={t('slaAlerts.clock_days')} value={c.days} onChange={(e) => setClock(i, { days: Math.round(Number(e.target.value)) })} />
             <label className="flex items-center gap-1 text-xs"><input type="checkbox" disabled={!can} checked={c.enabled !== false} onChange={(e) => setClock(i, { enabled: e.target.checked })} />{t('slaAlerts.clock_on')}</label>
-            {can && <button type="button" className="btn" data-testid={`sla-clock-del-${i}`} onClick={() => set({ clocks: v.clocks.filter((_, j) => j !== i) })}>{t('common.delete')}</button>}
+            {can && <button type="button" className="btn" data-testid={`sla-clock-del-${i}`} onClick={() => set({ clocks: v.clocks.filter((_, j) => j !== i) })}>{t('common.remove')}</button>}
           </div>
         ))}
         {clockBad && <p role="alert" className="text-sm text-lateInk" data-testid="sla-clock-bad">{t('slaAlerts.clock_bad')}</p>}
