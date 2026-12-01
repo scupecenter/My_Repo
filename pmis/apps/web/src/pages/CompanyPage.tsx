@@ -7,6 +7,7 @@ import { Chip, pctText } from './ContractorPerformance';
 import { CompanyComplianceChip, CompanyContactsDocuments } from '@/components/CompanyContactsDocuments';
 import { CompanyOnboarding } from '@/components/CompanyOnboarding';
 import { EntityRelated } from '@/components/EntityRelated';
+import { CompanyStatusHistory } from '@/components/CompanyStatusHistory';
 
 const TABS = ['overview', 'performance', 'documents', 'record'] as const;
 type Tab = (typeof TABS)[number];
@@ -60,6 +61,7 @@ export function CompanyPage() {
           {perf.error instanceof ApiError && perf.error.status === 403 && <p className="text-sm text-mute">{t('company.perf_forbidden')}</p>}
         </section>
       )}
+      {tab === 'overview' && <CompanyStatusHistory partyId={id} />}
       {tab === 'performance' && (
         <section className="card space-y-2 p-4" data-testid="company-performance">
           {!row ? <p className="text-sm text-mute">{t('company.no_perf')}</p> : (

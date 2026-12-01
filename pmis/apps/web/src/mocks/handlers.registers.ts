@@ -225,6 +225,15 @@ export const MOCK_COMPANIES = [
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
 export const registerHandlers = [
+  http.get(`${B}/registers/contractor-companies/:id/status`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (params.id === '5b0c1d4e-0000-4000-8000-000000000002') {
+      return HttpResponse.json({ status: 'Suspended', reason: 'Late safety report (synthetic)', date: '2026-11-20', history: [
+        { version_no: 3, status: 'Suspended', reason: 'Late safety report (synthetic)', date: '2026-11-20', approved_at: '2026-11-21', approved_by: 'Reviewer (synthetic)' },
+        { version_no: 1, status: 'Active', reason: null, date: null, approved_at: '2026-10-01', approved_by: 'Reviewer (synthetic)' }] });
+    }
+    return HttpResponse.json({ status: 'Active', reason: null, date: null, history: [{ version_no: 1, status: 'Active', reason: null, date: null, approved_at: '2026-10-01', approved_by: 'Reviewer (synthetic)' }] });
+  }),
   http.get(`${B}/registers/contractor-companies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MOCK_COMPANIES }); }),
   http.get(`${B}/registers`, () => {
     const g = guard(); if (g) return g;
