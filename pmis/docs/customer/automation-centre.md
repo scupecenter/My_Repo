@@ -18,9 +18,9 @@ Each rule card has two buttons. "Preview now" shows what the rule would send tod
 
 ## Default rules and the weekly data-completeness reminder
 
-The daily run puts a small set of rules in place the first time it runs, if a System Admin exists. They are created switched off: nothing is sent until you switch a rule on in the Automation centre.
+The daily run puts a small set of rules in place the first time it runs, if a System Admin exists. The idle-record rules are created switched on. The weekly data-completeness rule is created switched off: nothing is sent for it until you switch it on in the Automation centre.
 
 - One "idle record" rule per main register that is enabled (acquisition, procurement, change control, issues, risks, RF design, permits, GECOL, HLC). It tells the people of that module about a record that stayed in its entry state for 14 days.
 - A weekly data-completeness rule. Once a week, for each region with active sites that have missing data (a delivery scenario not set, or a task with no actual date while a later task already has one), the people who work on the sites of that region get one notification with the count and a link to the sites with data gaps.
 
-These are ordinary rules. You can switch them on, edit them or change the days or the audience in the Automation centre; a rule that exists is never changed by the daily run. You can also create your own "Data gaps in sites" rule with a minimum number of sites.
+These are ordinary rules. You can switch them on or off, edit them or change the days or the audience in the Automation centre; a rule that exists is never changed by the daily run. You can also create your own "Data gaps in sites" rule with a minimum number of sites.

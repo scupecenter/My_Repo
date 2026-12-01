@@ -13,3 +13,7 @@ Migration 1612 (mirror `db/sql/1612_alert_defaults.sql`), API 0.15.1612. Additiv
 
 ## Surface
 Settings, alert rules: new kind form field (minimum sites), catalogue entry and template. Automation centre shows the "when" line for the kind. EN and AR.
+
+## Update (migration 1700, mirror `db/sql/1700_alert_idle_default_on.sql`)
+- The `idle-<register>` default rules are now created switched ON (entry state, 14 days). `data-completeness-weekly` stays switched OFF. Both stay ordinary rules: an admin edits or switches either off in Settings > Alert rules, and that choice is kept because an existing code is never touched.
+- Only `alert_rules_seed_defaults()` is replaced. No table, grant, role or permission change. Rules already seeded by 1612 are left as they are.
