@@ -47,7 +47,7 @@ export async function extractText(bytes: Buffer, name: string, mime: string): Pr
 /** Text of one stored HTML document (a generated form or a form template). The HTML is server-rendered and already sanitized, so a plain tag strip is enough. Never throws: a failure is a status. */
 export function extractHtmlText(html: string): ExtractResult {
   try {
-    let text = html
+    const text = html
       .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
       .replace(/<[^>]*>/g, ' ')
       .replace(/&nbsp;/gi, ' ')
