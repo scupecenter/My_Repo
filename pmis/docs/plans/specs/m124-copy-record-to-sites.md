@@ -18,9 +18,9 @@ Status: draft for the owner's review. This PR changes only this doc. Row wording
 ## Not covered
 No sync between copies after creation. No copy of approved state. No change to permissions, RLS, locks or workflow. No cross-register copy.
 
-## Open questions for the owner
-1. Which registers get the action first, or all that have a site?
-2. Should a copy keep the source's non-site dates, or clear all dates?
-3. Maximum number of sites per request.
+## Open questions for the owner - answered 2026-12-01
+1. Which registers get the action first, or all that have a site? **Answer: all registers that have a site**, one rollout.
+2. Should a copy keep the source's non-site dates, or clear all dates? **Answer: keep the source's non-site dates.**
+3. Maximum number of sites per request. **Answer: a cap from Settings, default 25.**
 
 Connections to update when built: openapi, relations map, HANDOVER, EN/AR keys, tests, changelog fragment.
