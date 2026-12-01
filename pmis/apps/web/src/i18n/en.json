@@ -3232,6 +3232,8 @@
     "quarantine_hint": "Faulty or damaged returns: not available for issue.",
     "code_source": "Code source",
     "cs_master": "Master code",
+    "expiry_date": "Expiry date",
+    "expiry_hint": "The Warehouse team is reminded 30, 14 and 7 days before this date. Leave empty when the item does not expire.",
     "cs_internal_provisional": "Internal provisional code",
     "need": "Need",
     "need_pending_n_one": "{{count}} need pending configuration",
