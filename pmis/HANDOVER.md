@@ -244,3 +244,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-01 (REN-1 step 1, migration 1450, contract 0.15.1450): expiry radar per-source options (`enabled`, `recipients`, `repeat_days`, default off or as before), the visibility check `reminder_recipients_checked` (access to the record, else Matrix holders, else System Admins; no right created), and five new sources added off (contractor contract end, vehicle insurance, permit, inspection, lease termination notice). Settings > Alerts > Expiry. Local, not pushed.
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
+
+- 2026-12-01 (REN-1 items 3 and 4, no migration, no contract change): Settings > Alerts > Expiry gains a "Coming up and overdue" list. It reads each enabled source through `GET /registers/{key}/records` (existing view grants and region rules), has personal saved views (screen `expiry-list`, no module) and the standard table CSV of the view. Warehouse and other sources without a register list are named, not listed. Stacked on #624.
