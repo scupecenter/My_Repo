@@ -98,13 +98,20 @@ describe('Idempotency-Key in the database', () => {
   });
 
   it('idem_sweep keeps the newest finished entries up to the maximum', async () => {
-    const base = Date.now();
-    for (let i = 0; i < 5; i++) {
-      await sdb.query(`INSERT INTO idempotency_keys (id, body_hash, at_ms, state, result) VALUES ($1, $2, $3, 'done', '{"v":1}'::jsonb)`, [`${user}|sweep|k${i}-${TAG}-0000`, 'a'.repeat(64), base - i * 1000]);
+    // The solo database: the cap is a global delete of finished rows, and the suites share the main database in parallel.
+    const solo = await superDb(true);
+    try {
+      const base = Date.now();
+      for (let i = 0; i < 5; i++) {
+        await solo.query(`INSERT INTO idempotency_keys (id, body_hash, at_ms, state, result) VALUES ($1, $2, $3, 'done', '{"v":1}'::jsonb)`, [`${user}|sweep|k${i}-${TAG}-0000`, 'a'.repeat(64), base - i * 1000]);
+      }
+      await solo.query(`SELECT idem_sweep($1::bigint, $2::bigint, $3::bigint, 2)`, [base, 24 * 3600_000, 600_000]);
+      const left = await solo.query(`SELECT id FROM idempotency_keys WHERE id LIKE $1 ORDER BY at_ms DESC`, [`${user}|sweep|%`]);
+      expect(left.rows.map((r) => r.id.split('|')[2].slice(0, 2))).toContain('k0');
+      expect(left.rows.length).toBeLessThanOrEqual(2);
+      await solo.query(`DELETE FROM idempotency_keys WHERE id LIKE $1`, [`${user}|sweep|%`]);
+    } finally {
+      await solo.end();
     }
-    await sdb.query(`SELECT idem_sweep($1::bigint, $2::bigint, $3::bigint, 2)`, [base, 24 * 3600_000, 600_000]);
-    const left = await sdb.query(`SELECT id FROM idempotency_keys WHERE id LIKE $1 ORDER BY at_ms DESC`, [`${user}|sweep|%`]);
-    expect(left.rows.map((r) => r.id.split('|')[2].slice(0, 2))).toContain('k0');
-    expect(left.rows.length).toBeLessThanOrEqual(2);
   });
 });
