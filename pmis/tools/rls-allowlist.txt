@@ -76,3 +76,4 @@ company_score_config # factor weights, one row; REVOKE ALL from pmis_app, read a
 company_score_adjustments # append-only manual adjustments; REVOKE ALL from pmis_app, written only by a definer function (0878_company_score)
 register_table_links # table-link picker config; REVOKE ALL from PUBLIC, granted only to definer and reset owner, read by definer functions (1088_table_link_picker)
 alert_rule_runs # automation run log; owned by definer, REVOKE ALL from PUBLIC, no pmis_app grant, read and written only by definer functions (0614_automation_centre)
+company_score_custom # one row of custom factors; REVOKE ALL from pmis_app, read and written only by definer functions (1180_company_score_custom)
