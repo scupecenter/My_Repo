@@ -27,3 +27,4 @@ export const pmSchedulesPutSchema = z
 
 /** PUT /settings/pm-schedules/auto body (migration 1455): the system switch of the hourly timer. */
 export const pmAutoPutSchema = z.object({ enabled: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
+export const pmAutoNotifyPutSchema = z.object({ enabled: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();

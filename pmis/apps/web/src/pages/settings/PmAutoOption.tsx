@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePmAuto, useSetPmAuto } from "@/api/pmSchedules";
+import { usePmAuto, useSetPmAuto, useSetPmAutoNotify } from "@/api/pmSchedules";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
@@ -60,6 +60,56 @@ export function PmAutoOption() {
               { version: s.version, body: { enabled: cur, reason } },
               { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } },
             )
+          }
+        />
+      )}
+      <PmAutoNotifyOption notify={s.notify ?? false} version={s.notify_version ?? 0} />
+    </div>
+  );
+}
+
+/** The notices of the timer (contract 0.15.1472): a skipped run tells the owner and the System Admins, a created draft tells the owner. Off by default, own save, reason and audit row. */
+function PmAutoNotifyOption({ notify, version }: { notify: boolean; version: number }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const set = useSetPmAutoNotify();
+  const [draft, setDraft] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(false);
+  const cur = draft ?? notify;
+  const changed = cur !== notify;
+  return (
+    <div className="space-y-2 pt-2" data-testid="pm-notify">
+      <label className="flex items-start gap-2 text-sm" title={t("pm.notify_hint")}>
+        <input type="checkbox" className="mt-1" data-testid="pm-notify-enabled" checked={cur} onChange={(e) => setDraft(e.target.checked)} />
+        <span>
+          <span className="font-semibold">{t("pm.notify_title")}</span>
+          <span className="block text-xs text-mute">{t("pm.notify_note")}</span>
+        </span>
+      </label>
+      <UnsavedGuard
+        scope="settings"
+        dirty={draft !== null && changed}
+        needsReason
+        label={t("ui.guard_settings")}
+        onSave={(reason) =>
+          new Promise<boolean>((res) =>
+            set.mutate({ version, body: { enabled: cur, reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }),
+          )
+        }
+      />
+      <button className="btn btn-accent" data-testid="pm-notify-save" disabled={!changed} onClick={() => setOpen(true)}>
+        {t("scopeMatch.save")}
+      </button>
+      {open && (
+        <FormDialog
+          open
+          onClose={() => setOpen(false)}
+          testid="pm-notify-dialog"
+          title={t("pm.notify_title")}
+          busy={set.isPending}
+          error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) =>
+            set.mutate({ version, body: { enabled: cur, reason } }, { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } })
           }
         />
       )}

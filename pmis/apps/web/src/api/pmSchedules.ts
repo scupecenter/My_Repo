@@ -19,6 +19,15 @@ export function useSetPmAuto() {
   });
 }
 
+/** 0.15.1472: the notices switch of the timer (setting pm.auto_notify, off by default). Its own version is `notify_version`. */
+export function useSetPmAutoNotify() {
+  const qc = useQueryClient();
+  return useMutation<PmAuto, ApiError, { version: number; body: { enabled: boolean; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put("/settings/pm-schedules/auto-notify", { version, body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["pmAuto"] }),
+  });
+}
+
 export const usePmSchedules = () =>
   useQuery({ queryKey: ["pmSchedules"], queryFn: () => api.get<PmSchedules>("/settings/pm-schedules") });
 

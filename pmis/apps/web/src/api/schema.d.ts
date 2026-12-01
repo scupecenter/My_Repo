@@ -7900,6 +7900,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pm-schedules/auto-notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the timer notices on or off (reason, If-Match on notify_version, audited)
+         * @description 0.15.1472. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). While ON, a skipped run of the hourly timer notifies the schedule owner and the System Admins and a created draft notifies the owner. Default off.
+         */
+        put: operations["setPmAutoNotify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/pm-schedules": {
         parameters: {
             query?: never;
@@ -16365,6 +16385,10 @@ export interface components {
         PmAuto: {
             version: number;
             enabled: boolean;
+            /** @description 0.15.1472. The setting pm.auto_notify (default off). */
+            notify?: boolean;
+            /** @description 0.15.1472. Version of pm.auto_notify (the If-Match of PUT auto-notify). */
+            notify_version?: number;
             /** Format: date-time */
             updated_at?: string | null;
             /** Format: uuid */
@@ -44088,6 +44112,37 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmAutoNotify: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DailyPlanCopyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmAuto"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
         };
     };
     getPmSchedules: {

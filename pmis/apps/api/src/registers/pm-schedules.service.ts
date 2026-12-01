@@ -8,7 +8,7 @@ import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { applyContext, jobContext } from "../logs/context";
-import { pmAutoPutSchema, pmSchedulesPutSchema } from "./pm-schedules.schema";
+import { pmAutoPutSchema, pmAutoNotifyPutSchema, pmSchedulesPutSchema } from "./pm-schedules.schema";
 import { RegistersService } from "./registers.service";
 
 interface Sched {
@@ -85,6 +85,15 @@ export class PmSchedulesService implements OnApplicationBootstrap, OnModuleDestr
     const b = parse(pmAutoPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>`
       SELECT admin_save_pm_auto(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`;
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/pm-schedules/auto-notify: the notices switch (migration 1472). The version is the one of pm.auto_notify (`notify_version`). */
+  async autoNotifyPut(ifMatch: string | undefined, raw: unknown) {
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    const b = parse(pmAutoNotifyPutSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number; notify_version: number } }[]>`
+      SELECT admin_save_pm_auto_notify(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS j`;
     return r[0]!.j;
   }
 
