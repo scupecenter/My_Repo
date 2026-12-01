@@ -1,4 +1,4 @@
--- REN-1c (contract 0.15.1603): the Overdue tasks list and the SLA list run through the existing scheduled export. No table, no new job, no new setting, no grant.
+-- REN-1c (contract 0.15.1604): the Overdue tasks list and the SLA list run through the existing scheduled export. No table, no new job, no new setting, no grant.
 -- The only database change: a schedule spec may now carry `pack` 'overdue' or 'sla' (xlsx only) beside 'weekly' and 'expiry'.
 -- export_schedule_save is an accumulating function (0251, 0659, 0861, 1536): patched in place, once, never redefined from an old base. The function keeps its owner and its grants.
 DO $$

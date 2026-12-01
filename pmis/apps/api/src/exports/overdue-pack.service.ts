@@ -6,7 +6,7 @@ import { DbService } from '../db/db.service';
 import type { ExpiryPackResult, ExtraPack } from './expiry-pack.service';
 
 /**
- * REN-1c (migration 1603): the Overdue tasks list as a file, run by the existing scheduled export (`pack: overdue`). The rule is the one the Sites screen and the `late` filter
+ * REN-1c (migration 1604): the Overdue tasks list as a file, run by the existing scheduled export (`pack: overdue`). The rule is the one the Sites screen and the `late` filter
  * already use: a task that is not approved, na, skipped or locked and whose due date is before today. Read as the caller (row-level security) and limited to the
  * regions where the caller may view Sites, the same rule as the Expiry list. No new right, table or setting.
  */

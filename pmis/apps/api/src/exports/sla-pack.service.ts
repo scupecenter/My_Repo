@@ -6,7 +6,7 @@ import { DbService } from '../db/db.service';
 import type { ExpiryPackResult, ExtraPack } from './expiry-pack.service';
 
 /**
- * REN-1c (migration 1603): the SLA list as a file, run by the existing scheduled export (`pack: sla`). Rows are the tasks with a running or closed SLA clock past their
+ * REN-1c (migration 1604): the SLA list as a file, run by the existing scheduled export (`pack: sla`). Rows are the tasks with a running or closed SLA clock past their
  * maximum: still open after the maximum date (`running past max`), or closed after it (`closed late`). Read as the caller (row-level security) and limited to the regions
  * where the caller may view Sites, the same rule as the Expiry list. No new right, table or setting.
  */
