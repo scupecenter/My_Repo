@@ -1,4 +1,4 @@
--- 1530_calendar_feed_radar: item 13 (feed from radar) (item 13 of the approved list), the personal calendar feed reads the expiry radar list (setting expiry.radar, 0360) instead of one hard-coded kind per register.
+-- 1530_calendar_feed_radar: item 13 (feed from radar), the personal calendar feed reads the expiry radar list (setting expiry.radar, 0360) instead of one hard-coded kind per register.
 -- Mirror: apps/api/prisma/migrations/1530_calendar_feed_radar/migration.sql (kept byte-identical in db/sql/1530_calendar_feed_radar.sql).
 --
 -- Additive, OFF by default. One more switch in ui.features calendar_feed: expiry_radar (false). While it is off the feed is byte-for-byte what 1444 gives.
@@ -27,19 +27,34 @@ DECLARE
     WHERE public.calendar_feed_kind_on('expiry_radar') AND st.key = 'expiry.radar' AND coalesce((st.value->>'enabled')::boolean, true)
       AND jsonb_typeof(e.value) = 'object' AND coalesce(e.value->>'field', '') ~ '^[a-z][a-z0-9_]{0,40}$' AND e.key NOT IN ('warranty_dlp', 'tools_equipment', 'permits_hse')
       AND r.data->>(e.value->>'field') ~ '^\d{4}-\d{2}-\d{2}$'
+    UNION ALL
+    SELECT jsonb_build_object('uid', 'issue-' || r.id::text, 'kind', 'issue_due', 'date', r.data->>'due_date', 'site_code', coalesce(s.site_code, ''), 'title', 'Issue due', 'code', left(coalesce(r.data->>'issue_no', ''), 60))
+    FROM public.register_records r LEFT JOIN public.sites s ON s.id = r.site_id
+    WHERE public.calendar_feed_kind_on('issue_due') AND r.register_key = 'issues' AND r.is_current AND r.created_by = v_user
+      AND r.data->>'due_date' ~ '^\d{4}-\d{2}-\d{2}$' AND coalesce(r.data->>'resolution_date', '') = ''
+    UNION ALL
+    SELECT jsonb_build_object('uid', 'inv-' || r.id::text, 'kind', 'invoice_due', 'date', r.data->>'due_date', 'site_code', coalesce(s.site_code, ''), 'title', 'Invoice due', 'code', left(coalesce(r.data->>'invoice_no', ''), 60))
+    FROM public.register_records r LEFT JOIN public.sites s ON s.id = r.site_id
+    WHERE public.calendar_feed_kind_on('invoice_due') AND r.register_key = 'invoices' AND r.is_current AND r.created_by = v_user
+      AND r.data->>'due_date' ~ '^\d{4}-\d{2}-\d{2}$' AND coalesce(r.data->>'paid_date', '') = ''
+    UNION ALL
+    SELECT jsonb_build_object('uid', 'deliv-' || r.id::text, 'kind', 'deliverable_due', 'date', r.data->>'due_date', 'site_code', coalesce(s.site_code, ''), 'title', 'Deliverable due', 'code', left(coalesce(r.data->>'deliverable_no', ''), 60))
+    FROM public.register_records r LEFT JOIN public.sites s ON s.id = r.site_id
+    WHERE public.calendar_feed_kind_on('deliverable_due') AND r.register_key = 'deliverables' AND r.is_current AND r.created_by = v_user
+      AND r.data->>'due_date' ~ '^\d{4}-\d{2}-\d{2}$' AND coalesce(r.data->>'accepted_date', '') = ''
 $blk$;
   marker text := E'  ) q;\n  RETURN v_out;';
 BEGIN
   def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   IF position('"expiry_radar"' IN def) = 0 THEN
     IF position('"pm_due": false}' IN def) = 0 THEN RAISE EXCEPTION 'ui_features_seed() has no calendar_feed section to patch (apply 1444 first)'; END IF;
-    EXECUTE replace(def, '"pm_due": false}', '"pm_due": false, "expiry_radar": false}');
+    EXECUTE replace(def, '"pm_due": false}', '"pm_due": false, "expiry_radar": false, "issue_due": false, "invoice_due": false, "deliverable_due": false}');
   END IF;
 
   def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
   IF position('''expiry_radar''' IN def) = 0 THEN
     IF position('''pm_due'') THEN' IN def) = 0 THEN RAISE EXCEPTION 'ui_features_validate() has no calendar_feed key list to patch (apply 1444 first)'; END IF;
-    EXECUTE replace(def, '''pm_due'') THEN', '''pm_due'', ''expiry_radar'') THEN');
+    EXECUTE replace(def, '''pm_due'') THEN', '''pm_due'', ''expiry_radar'', ''issue_due'', ''invoice_due'', ''deliverable_due'') THEN');
   END IF;
 
   def := pg_get_functiondef('public.calendar_feed_events(text)'::regprocedure);
@@ -63,4 +78,4 @@ GRANT SELECT ON register_definitions TO pmis_definer;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('calendar_feed_radar_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'calendar_feed.expiry_radar added, off', 'feed', 'radar registers as one generic kind, own rows only'),
-        'item 13 (feed from radar) (migration 1530): the personal calendar feed reads the expiry radar list. Off by default. (migration 1460, contract 0.15.1460).');
+        'item 13 (feed from radar) (migration 1530): the personal calendar feed reads the expiry radar list. Off by default. (migration 1530).');

@@ -22031,6 +22031,9 @@ export interface components {
             vehicle_due?: boolean;
             pm_due?: boolean;
             expiry_radar?: boolean;
+            issue_due?: boolean;
+            invoice_due?: boolean;
+            deliverable_due?: boolean;
         };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
