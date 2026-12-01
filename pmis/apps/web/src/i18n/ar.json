@@ -3749,6 +3749,7 @@
     "t_tomorrow_plan_is_empty": "خطة الغد فارغة",
     "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement": "أنت معفى من شرط المصادقة الثنائية في GSDN Workspace",
     "t_your_mfa_exemption_was_revoked": "أُلغي إعفاؤك من المصادقة الثنائية",
+    "t_new_device_code_not_sent": "لم يُرسَل رمز الجهاز الجديد",
     "t_your_upload_was_approved_by_a_system_admin": "اعتمد مدير النظام ملفك المرفوع",
     "t_your_upload_was_reverted": "تم التراجع عن ملفك المرفوع",
     "t_rows_of_your_upload_were_returned": "أُعيدت صفوف من ملفك المرفوع",
