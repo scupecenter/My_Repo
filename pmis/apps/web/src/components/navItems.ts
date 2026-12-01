@@ -4,6 +4,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'my_work', to: '/my-work', icon: 'home', group: 'work' },
   // 0149 (W7): My Work > Daily Plan
   { key: 'daily_plan', to: '/my-work/daily-plan', icon: 'dailyPlan', group: 'work' },
+  // 0961 (R2-10): My Work > My day
+  { key: 'my_day', to: '/my-work/my-day', icon: 'home', group: 'work' },
   { key: 'inbox', to: '/inbox', icon: 'inbox', group: 'work' },
   { key: 'approvals', to: '/approvals', icon: 'approval', group: 'work' },
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },

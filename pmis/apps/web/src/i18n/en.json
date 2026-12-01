@@ -464,6 +464,7 @@
     "logs.mail": "Mail delivery",
     "logs.integrity": "Integrity checks",
     "contractor_reports": "Contractor reports",
+    "my_day": "My day",
     "daily_plan": "Daily Plan",
     "group_library": "Library",
     "library.forms": "Forms",
@@ -9961,6 +9962,8 @@
     "dd_field_hint": "Worked out from {{from}}",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
+    "my_day_blocks": "Blocks on the My day page",
+    "my_day_blocks_note": "Switch off a block you do not need. Display only: a block still reads with each person's own rights.",
     "my_day_change_days": "Followed sites changed within (days)",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
@@ -11064,10 +11067,29 @@
     "legend": "Solid: completed. Light: in progress. Red: on hold. Grey: not started."
   },
   "myDay": {
+    "block": {
+      "late": "Late",
+      "due_today": "Due today",
+      "awaiting": "Awaiting my approval",
+      "mentions": "Unread mentions",
+      "followups": "Followed items that changed",
+      "plan": "Today's Daily Plan"
+    },
+    "mentions": "Unread mentions",
+    "followups": "Followed items that changed",
     "title": "My day",
     "late": "Late",
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
-    "followed": "Followed sites changed ({{count}}d)"
+    "followed": "Followed sites changed ({{count}}d)",
+    "open_all": "Open",
+    "nothing": "Nothing here today.",
+    "more": "and {{count}} more",
+    "approve": "Approve",
+    "review": "Review",
+    "plan": "Today's Daily Plan (my regions)",
+    "page_note": "What needs you on {{date}}. Each block opens its full screen.",
+    "page_off": "The My day page is switched off (Settings > Screens > Interface).",
+    "page_link": "Open the My day page"
 }
 }

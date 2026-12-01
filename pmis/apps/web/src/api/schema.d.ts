@@ -17473,6 +17473,15 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+            /** @description 0.15.1846 (R2-10): which blocks of the My day page show (Settings > Screens > Interface > My day). A missing block is on. Display only: each block still reads with the caller's own rights. */
+            blocks?: {
+                late?: boolean;
+                due_today?: boolean;
+                awaiting?: boolean;
+                mentions?: boolean;
+                followups?: boolean;
+                plan?: boolean;
+            };
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {

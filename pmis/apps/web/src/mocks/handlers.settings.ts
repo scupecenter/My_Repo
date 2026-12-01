@@ -2210,7 +2210,15 @@ export const settingsHandlers = [
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'my_day') {
-        for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['enabled', 'change_days', 'blocks'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.blocks !== undefined) {
+          const b = o.blocks as Record<string, unknown>;
+          if (!b || typeof b !== 'object' || Array.isArray(b)) errs.push({ path: `${path}/blocks`, code: 'invalid' });
+          else for (const k of Object.keys(b)) {
+            if (!['late', 'due_today', 'awaiting', 'mentions', 'followups', 'plan'].includes(k)) errs.push({ path: `${path}/blocks/${k}`, code: 'unknown_key' });
+            else if (typeof b[k] !== 'boolean') errs.push({ path: `${path}/blocks/${k}`, code: 'invalid' });
+          }
+        }
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
       } else if (name === 'finance_hub') {
