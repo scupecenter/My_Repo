@@ -7,11 +7,15 @@ export interface Clock {
 
 export const systemClock: Clock = { now: () => Date.now() };
 
+/** A day: the longest window in use is an hour, so nothing live is lost. */
+const KEEP_MS = 24 * 60 * 60_000;
+
 /**
- * Sliding windows per key, kept in the PostgreSQL database (table rate_limit_events, migration 1351), so a restart of the API does not forget them and
- * several API processes share them. The writes use the plain client, outside the request transaction, so a failed or rolled-back request still counts.
- * One advisory lock per key keeps the check and the insert atomic. Only the attempts that are in flight right now are kept in this process: they end with
- * the request that made them.
+ * Sliding windows per key, kept in the PostgreSQL database (table rate_limit_events, migrations 1380 and 1459), so a restart of the API does not forget
+ * them and several API processes share them. The table has row security and no right for the application role: it is reached only through the definer
+ * functions rl_hit, rl_fail_wait, rl_fail, rl_sweep and rl_reset, each a single statement outside the request transaction, so a failed or rolled-back
+ * request still counts. One advisory lock per key (inside rl_hit and rl_fail) keeps the check and the insert atomic. Only the attempts that are in
+ * flight right now are kept in this process: they end with the request that made them.
  */
 @Injectable()
 export class RateLimiter {
@@ -33,19 +37,8 @@ export class RateLimiter {
   async hit(key: string, limit: number, windowMs = 60_000): Promise<number> {
     const now = this.clock.now();
     await this.sweep(now);
-    return this.db.client.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'rate:' + key}, 0))`;
-      await tx.$executeRaw`DELETE FROM rate_limit_events WHERE key = ${key} AND kind = 'hit' AND at_ms <= ${now - windowMs}`;
-      const rows = await tx.$queryRaw<{ n: number; oldest: number | null }[]>`
-        SELECT count(*)::int AS n, min(at_ms)::float8 AS oldest FROM rate_limit_events WHERE key = ${key} AND kind = 'hit'`;
-      const n = rows[0]?.n ?? 0;
-      if (n >= limit) {
-        const oldest = rows[0]?.oldest ?? now;
-        return Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
-      }
-      await tx.$executeRaw`INSERT INTO rate_limit_events (key, kind, at_ms) VALUES (${key}, 'hit', ${now})`;
-      return 0;
-    });
+    const rows = await this.db.client.$queryRaw<{ n: number }[]>`SELECT rl_hit(${key}, ${limit}::integer, ${windowMs}::bigint, ${now}::bigint) AS n`;
+    return rows[0]?.n ?? 0;
   }
 
   /**
@@ -56,12 +49,12 @@ export class RateLimiter {
    */
   async progressiveWait(key: string, free: number, windowMs: number, baseSec: number, maxSec: number, own = 0): Promise<number> {
     const now = this.clock.now();
-    const rows = await this.db.client.$queryRaw<{ n: number; last: number | null }[]>`
-      SELECT count(*)::int AS n, max(at_ms)::float8 AS last FROM rate_limit_events WHERE key = ${key} AND kind = 'fail' AND at_ms > ${now - windowMs}`;
+    const rows = await this.db.client.$queryRaw<{ r: { n: number; last: number | null } }[]>`
+      SELECT rl_fail_wait(${key}, ${windowMs}::bigint, ${now}::bigint) AS r`;
     const pending = Math.max(0, (this.inflight.get(key) ?? 0) - own);
-    const n = (rows[0]?.n ?? 0) + pending;
+    const n = (rows[0]?.r.n ?? 0) + pending;
     if (n < free) return 0;
-    const last = pending > 0 ? now : (rows[0]?.last ?? now);
+    const last = pending > 0 ? now : (rows[0]?.r.last ?? now);
     const wait = Math.min(maxSec, baseSec * 2 ** Math.min(30, n - free)) * 1000;
     const left = last + wait - now;
     return left > 0 ? Math.max(1, Math.ceil(left / 1000)) : 0;
@@ -85,24 +78,18 @@ export class RateLimiter {
 
   /** Records a failure for progressiveWait. At most the last 1000 failures of a key are kept. */
   async progressiveFail(key: string, windowMs: number): Promise<void> {
-    const now = this.clock.now();
-    await this.db.client.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'rate:' + key}, 0))`;
-      await tx.$executeRaw`DELETE FROM rate_limit_events WHERE key = ${key} AND kind = 'fail' AND (at_ms <= ${now - windowMs} OR at_ms NOT IN (
-        SELECT at_ms FROM rate_limit_events WHERE key = ${key} AND kind = 'fail' ORDER BY at_ms DESC LIMIT 999))`;
-      await tx.$executeRaw`INSERT INTO rate_limit_events (key, kind, at_ms) VALUES (${key}, 'fail', ${now})`;
-    });
+    await this.db.client.$executeRaw`SELECT rl_fail(${key}, ${windowMs}::bigint, ${this.clock.now()}::bigint)`;
   }
 
   async reset(): Promise<void> {
-    await this.db.client.$executeRaw`DELETE FROM rate_limit_events`;
+    await this.db.client.$executeRaw`SELECT rl_reset()`;
     this.inflight.clear();
   }
 
-  /** Once a minute at most, drops every row older than a day: the longest window in use is an hour, so nothing live is lost. */
+  /** Once a minute at most, drops every row older than a day. */
   private async sweep(now: number): Promise<void> {
     if (now - this.lastSweep < 60_000) return;
     this.lastSweep = now;
-    await this.db.client.$executeRaw`DELETE FROM rate_limit_events WHERE at_ms <= ${now - 24 * 60 * 60_000}`;
+    await this.db.client.$executeRaw`SELECT rl_sweep(${now}::bigint, ${KEEP_MS}::bigint)`;
   }
 }

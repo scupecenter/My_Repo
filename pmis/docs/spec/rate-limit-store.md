@@ -8,3 +8,10 @@ The in-memory sliding windows of `RateLimiter` (`apps/api/src/auth/rate-limiter.
 - Failures are recorded outside the request transaction. If the database cannot be read, the route answers a server error (it does not run unlimited).
 - Cleanup: expired rows of a key on its next check; everything older than 24 hours once a minute.
 - Out of scope: the Idempotency-Key store, and every other security setting and permission.
+
+## Layer 2 (migration 1459, 2026-12-01): the table sits behind definer doors
+
+- Row security on and forced on `rate_limit_events`; the only policy is for `pmis_definer`. `pmis_app` has no right on the table (also revoked in `db/sql/app_grants.sql` for fresh databases).
+- The API reaches the table only through five SECURITY DEFINER functions owned by `pmis_definer`, EXECUTE granted to `pmis_app` (owner decision 2026-12-01): `rl_hit` (one window check and the counted attempt under the per-key advisory lock), `rl_fail_wait` (the failure count and newest failure of a key), `rl_fail` (record a failure, keep only the newest 999), `rl_sweep` (drop every row older than a day) and `rl_reset` (clear; the test suites call it between cases, the runtime never does).
+- Behaviour, limit values and Settings are unchanged: the functions do exactly what the raw statements of migration 1380 did, each call one statement outside the request transaction.
+- Data reset: `rate_limit_events` is KEEP in `data_reset_plan()` (transient attempt state, no site data), with `GRANT SELECT, UPDATE` to `pmis_reset_owner`.
