@@ -9296,7 +9296,7 @@
     "view_timeline": "Timeline",
     "view_network": "Network",
     "view_tasks": "Tasks",
-    "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
+    "critical_stage": "On the critical path", "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
     "dep_conflict": "Dated before the stage it waits for"
   },
   "siteActivity": {

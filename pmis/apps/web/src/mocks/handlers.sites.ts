@@ -107,6 +107,8 @@ export const siteHandlers = [
     if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'Site not found');
     const ts = siteTasks(i);
     const edges = ts.flatMap((t, k) => (k > 0 && ts[k - 1]!.stage_code === t.stage_code ? [{ from: ts[k - 1]!.task_code, to: t.task_code }] : []));
+    // Item 28: a stage's first task also waits for the previous stage's last task, so the roll-up to stages has cross-stage edges
+    for (let k = 1; k < ts.length; k += 1) if (ts[k - 1]!.stage_code !== ts[k]!.stage_code) edges.push({ from: ts[k - 1]!.task_code, to: ts[k]!.task_code });
     return HttpResponse.json({ edges });
   }),
 
