@@ -1,7 +1,7 @@
 # FR-12 slice 2: raw <table> to shared StandardTable, coverage manifest
 
 Base: 98 files with a raw `<table>` under apps/web/src/{pages,components} at 6214b457 (before batch 4).
-Status as of batch 27 (local): 68 converted, 31 still raw = 26 in scope + 5 excluded; assessments complete: 6 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 18 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
+Status as of batch 28 (local): 69 converted, 30 still raw = 25 in scope + 5 excluded; assessments complete: 6 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 18 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
 
 ## Held for review (batch 24, NOT for publication until cleared)
 
@@ -52,10 +52,11 @@ other pages (13): pages/Announcements.tsx, pages/Assignments.tsx, pages/DailyPla
 
 held (1): pages/Profiles.tsx grant matrix only (the profiles list table in the same file is converted; the module x action grant editor stays raw pending explicit authority - see Held for review)
 
-## Converted (68, batches 4-27)
+## Converted (69, batches 4-28)
 
 components: BatchEditBar, CompanyScoreCard, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
 pages: AnnouncementResults, AsBuiltItems, CompaniesOnboarding, CompanyScoreRanking, ContractorPerformance, ContractorsReports, Departments, OnlineNow
+pages (batch 28): WarehouseLogistics (batch 28: both tables - reorder limits keep the below-reorder flag chip and admin-gated edit, supplier returns keep the status transition buttons per row; screen-owned error alerts kept; kit empties reuse the existing wh-rl-empty/wh-rma-empty testids; export={false} on both - neither had an export)
 pages (batch 27): TemplateMapping (batch 27: all three tables - the fields mapping keeps mono task/field/master columns, the line-through inactive row style via rowClass, per-row edit gated on can_edit; the role and region alias tables keep their per-kind screen/testid keys, status chips and data-status row attr; kit empties replace the alias EmptyState; export={false} on all three - none had an export)
 pages (batch 26): Templates (batch 26: both tables - the catalogue keeps its group header rows via the kit group prop (tpl-group-*), the kind/version chips and the download/prefill/upload actions per row, org-lock titles intact; the upload batches keep their screen-owned status/register/stream filter selects above the table, row-open navigation via onOpen with the batch Link stopping propagation inside its cell; the raw tpl-table/batches-table testids become the kit wrappers tpl/batches (3 test refs updated); export={false} on both - neither table had an export)
 pages (batch 25): ManualItems (batch 25: value/history/plan inline panels kept inside their cells, screen-owned loading/error kept, export={false}), library/Forms (batch 25: screen keeps its SavedViews + search + count toolbar via search={false}, row data-kind via rowAttrs, # index column kept, export={false})
