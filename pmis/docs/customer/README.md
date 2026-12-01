@@ -37,9 +37,6 @@
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
-| [register-grid-sort.md](register-grid-sort.md) | ترتيب متعدد الأعمدة في جداول السجلات | Multi-column sort on register grids |
-| [register-grid-totals.md](register-grid-totals.md) | صف الإجماليات في جداول السجلات | Totals row on register grids |
-| [register-range-paste.md](register-range-paste.md) | اللصق من Excel في جداول السجلات | Paste from Excel on register grids |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
 | [system-health.md](system-health.md) | See the health of the system at a glance |
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |

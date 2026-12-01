@@ -47,7 +47,7 @@ const applyBody = z.object({
   historical_load: z.object({
     reason: z.string().trim().min(3).max(2000), approve_directly: z.boolean().optional(), registers: z.boolean().optional(), reapply: z.boolean().optional(),
   }).strict().optional(),
-  // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in GSDN Workspace first (a System Admin, or the holder of both L1 and L2 of
+  // 0155 (owner request 2026-11-25, Q350): create the sites of the file that are not in the workspace first (a System Admin, or the holder of both L1 and L2 of
   // the Matrix row site_creation), then enter their task dates and register rows
   create_sites: z.boolean().optional(),
 }).strict().superRefine((b, ctx) => {
@@ -68,7 +68,7 @@ interface RunRow {
   applied_before_id: string | null; applied_before_at: Date | null;
 }
 
-/** 0155: who may use the option "Create the sites that are not in GSDN Workspace from the Master" (mcs_offer, decided by the database). */
+/** 0155: who may use the option "Create the sites that are not in the workspace from the Master" (mcs_offer, decided by the database). */
 interface CreateSitesOffer { allowed: boolean; admin: boolean; regions: number[]; reason: string | null }
 
 interface DiffRow {
@@ -276,7 +276,7 @@ export class MasterImportService {
       applying: r.applying ?? null,
       // 0122: another run applied the same file (same SHA-256): a plain apply is refused; a System Admin may re-apply it with direct approval
       applied_before: r.applied_before_id ? { run_id: r.applied_before_id, applied_at: r.applied_before_at } : null,
-      // 0155: whether the caller may create the sites of the file that are not in GSDN Workspace (the reason when not)
+      // 0155: whether the caller may create the sites of the file that are not in the workspace (the reason when not)
       create_sites_offer: offer,
     }));
   }

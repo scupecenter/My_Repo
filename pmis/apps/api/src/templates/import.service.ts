@@ -122,7 +122,7 @@ interface ParsedStreamRow {
   pre_errors: { column: string; field: string; code: string; message: string }[];
 }
 
-/** A note about a whole upload (never blocking): a column or sheet GSDN Workspace does not read, a part that was skipped. */
+/** A note about a whole upload (never blocking): a column or sheet the workspace does not read, a part that was skipped. */
 export interface UploadWarning {
   code: 'column_not_owned' | 'extra_column' | 'unknown_sheet' | 'part_skipped';
   sheet?: string;
@@ -438,7 +438,7 @@ export class ImportService {
 
   /**
    * TPL-MASTER: every sheet of the file is a part (the Master sheet, or the sheet of a register). The columns are found by their header, so a column added to the
-   * file does not break the upload: it is ignored with a warning, as is a sheet GSDN Workspace does not know and every value in a column GSDN Workspace does not own. A sheet that
+   * file does not break the upload: it is ignored with a warning, as is a sheet the workspace does not know and every value in a column the workspace does not own. A sheet that
    * lacks an issued header is refused. The database then splits the Master sheet into one batch per stream, stages each register sheet as the register's own
    * template, and answers one batch per part (they share `group_id`).
    */
@@ -550,7 +550,7 @@ export class ImportService {
 
   /**
    * One row of a stream template or of the Master sheet: the Site ID and the cells of the task columns, keyed by column code. A grey task column is sent too (the
-   * database compares it with what GSDN Workspace holds and reports a difference, never reads it); a grey info column is only counted for the warning of the upload.
+   * database compares it with what the workspace holds and reports a difference, never reads it); a grey info column is only counted for the warning of the upload.
    */
   private parseStreamRow(
     row: ExcelJS.Row, n: number, cols: TplColumn[], sheet: string, colAt: (i: number) => number | undefined,
@@ -575,7 +575,7 @@ export class ImportService {
       if (c.derived) {
         if (r.kind === 'value') {
           out.cells[c.code] = this.typed(c, r.val);
-          // a file that was not pre-filled has nothing typed in a grey column that GSDN Workspace put there: the value is the user's, and it is ignored
+          // a file that was not pre-filled has nothing typed in a grey column that the workspace put there: the value is the user's, and it is ignored
           if (notes?.countDerived) notes.ignored.set(c.header, (notes.ignored.get(c.header) ?? 0) + 1);
         }
         return;

@@ -1,5 +1,0 @@
-# ترتيب جداول السجلات | Register grid sort
-
-**عربي:** افتح قائمة رأس أي عمود في قائمة سجلات (أيقونة ⋮ بجانب اسم العمود) واختر «ترتيب تصاعدي» أو «ترتيب تنازلي». مع وجود ترتيب تظهر «ثم تصاعدي/تنازلي» لإضافة عمود ثانٍ وثالث ورابع، و«مسح الترتيب» يلغيها كلها. الخلايا الفارغة تبقى في الأسفل، والترتيب يشمل كل الصفحات لا المعروضة فقط، ويُحفَظ في الرابط. الأعمدة المتاحة: الموقع والنوع والحالة وحقول السجل النصية والرقمية والتاريخية والقوائم أحادية القيمة. المفتاح في الإعدادات > الشاشات > الجداول، مشغَّل افتراضياً.
-
-**English:** Open the header menu of any column of a register list (the ⋮ icon beside the column name) and pick Sort ascending or Sort descending. With a sort active, "Then ascending/descending" adds a second, third and fourth column, and "Clear sort" removes them all. Blank cells stay at the bottom, the sort covers every page (not only the rows on screen), and it is kept in the URL. Sortable columns: site, type, state and the register's single-value text, number, date and list fields. The switch is in Settings > Screens > Tables, on by default.

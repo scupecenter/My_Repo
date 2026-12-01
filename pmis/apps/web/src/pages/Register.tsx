@@ -21,7 +21,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -40,21 +40,13 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
-  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
 } from "@/api/registers";
-import { decodeFilter, encodeFilter, useFilterFields, type FilterTree } from "@/api/views";
-import { checklistSelOf, withChecklist, withoutField } from "@/lib/registerChecklist";
-import { ColumnChecklist } from "@/components/ColumnChecklist";
-import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
-import { fmtNum, setDashFormat } from "@/lib/dashFormat";
-import { parseTsv, rectCells, toTsv, type CellRect } from "@/lib/rangeClip";
-import { pastedValue } from "@/lib/rangePaste";
+import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, colRange, databarColor, rangeShare, rowRule, ruleKindOf, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
-import { numCellText } from "@/lib/registerCellText";
+import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
@@ -132,10 +124,6 @@ import {
   useTablePrefs,
 } from "@/components/TableKit";
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
-import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from "@/lib/registerSort";
-import { totalColCodes } from "@/lib/registerTotals";
-import { useUiFeatures } from "@/api/uiFeatures";
-import type { HeaderMenuItem } from "@/components/TableKit";
 import {
   EmptyState,
   ErrorState,
@@ -221,16 +209,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     triage: sp.get("triage") ?? "",
   };
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
-  // 0.15.1373 (grid Excel features, batch 1): the multi-column sort lives in the URL beside the filters and goes to the server.
-  const sortParam = sp.get("sort") ?? "";
-  const sortKeys = parseSort(sortParam);
-  const menus = useUiFeatures().grid_menus;
-  // 0.15.1376 (grid Excel b3, survey item 8): the one number format (grouping, Arabic digits) also holds on this page's cells and totals.
-  const numFmt = useDashNumberFormatSettings();
-  setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits });
-  // 0.15.1374 (batch 2): the filter whitelist gates which columns offer the value checklist (a condition on a field the
-  // caller may not filter would 422).
-  const filterFields = useFilterFields(`register-${key}`);
   const adv = sp.get("adv") ?? "";
   const advTree = decodeFilter(adv);
   const activeFilters =
@@ -249,7 +227,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     );
   const set = (k: keyof RecordFilters) => (v: string) => setParams({ [k]: v });
   const clearAll = () =>
-    setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "", sort: "" });
+    setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "" });
   // The list ("vertical") is the only visible view (owner request 2026-11-22): the Excel-like Grid has no button any more and opens only when
   // `?view=grid` is in the URL (hidden).
   const view: "vertical" | "grid" = sp.get("view") === "grid" ? "grid" : "vertical";
@@ -305,7 +283,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const list = useRegisterRecords(key, {
     ...f,
     record_type: tab,
-    ...(menus?.sort !== false && sortParam ? { sort: sortParam } : {}),
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
@@ -316,10 +293,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [editing, setEditing] = useState<{ id: string; col: string } | null>(
     null,
   );
-  // 0.15.1380 (grid Excel c1, XL-4): the range selection of the list (click, then shift-click), copied as spreadsheet text.
-  // Paste and fill-down land with c2/c3 on the same save path as the one-cell edit.
-  const [sel, setSel] = useState<{ a: { r: number; c: number }; b: { r: number; c: number } } | null>(null);
-  const [rangeNote, setRangeNote] = useState<{ done: number; skipped: number } | null>(null);
   const templates = useTemplates();
   const [uploading, setUploading] = useState(false);
   const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy HLC requests
@@ -374,70 +347,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
   const grid = useGridColumnMenu(key, tbl); // header menu: hide and personal order for all, add, rename, delete and global order for the admin
-  // 0.15.1373: the sort entries of the header menu, ahead of the column entries (the server sorts; blanks last, the fixed order breaks ties).
-  const sortMenu = (id: string): HeaderMenuItem[] => {
-    if (menus?.sort === false) return [];
-    const fld = id.startsWith("f:") ? def.fields.find((x) => x.code === id.slice(2)) : undefined;
-    const sk = sortKeyOf(id, fld?.type);
-    if (!sk) return [];
-    const rank = sortRankOf(sortKeys, sk);
-    const cur = sortKeys.find((k) => k.col === sk);
-    const mark = (d: "asc" | "desc") => (cur && cur.dir === d ? ` (${rank})` : "");
-    const go = (dir: "asc" | "desc", add: boolean) => () => setParams({ sort: formatSort(applyRegSort(sortKeys, sk, dir, add)) });
-    const items: HeaderMenuItem[] = [
-      { id: "sort-asc", label: t("registers.sort_asc_col") + mark("asc"), testid: `sort-asc-${id}`, onSelect: go("asc", false) },
-      { id: "sort-desc", label: t("registers.sort_desc_col") + mark("desc"), testid: `sort-desc-${id}`, onSelect: go("desc", false) },
-    ];
-    if (sortKeys.length && sortKeys.length < 4) {
-      items.push(
-        { id: "sort-then-asc", label: t("registers.sort_then_asc"), testid: `sort-then-asc-${id}`, onSelect: go("asc", true) },
-        { id: "sort-then-desc", label: t("registers.sort_then_desc"), testid: `sort-then-desc-${id}`, onSelect: go("desc", true) },
-      );
-    }
-    if (sortKeys.length) items.push({ id: "sort-clear", label: t("registers.sort_clear"), testid: `sort-clear-${id}`, onSelect: () => setParams({ sort: "" }) });
-    return items;
-  };
-  const colMenuWithSort = (id: string): HeaderMenuItem[] => [...sortMenu(id), ...grid.colMenu(id)];
-
-  // 0.15.1374 (batch 2): the value checklist of a column, below the menu entries. The grid column id maps onto the sort
-  // whitelist key (the endpoint) and the filter-tree field; the query for the values carries every current filter except
-  // the condition of this column, so the list does not narrow itself away.
-  const colChecklist = (id: string): { col: string; field: string } | null => {
-    if (menus?.filter === false) return null;
-    const fld = id.startsWith("f:") ? def.fields.find((x) => x.code === id.slice(2)) : undefined;
-    const sk = sortKeyOf(id, fld?.type);
-    if (!sk) return null;
-    const field = id.startsWith("f:") ? id : sk;
-    if (!(filterFields.data?.items ?? []).some((x) => x.key === field)) return null;
-    return { col: sk, field };
-  };
-  const colExtra = (id: string, close: () => void): ReactNode => {
-    const cc = colChecklist(id);
-    if (!cc) return undefined;
-    const sel = checklistSelOf(advTree, cc.field);
-    // a condition of another kind on the same field (contains, ...) is the advanced builder's own; applying the checklist
-    // replaces it, like the AutoFilter of Excel replaces another filter of the column.
-    const hasCond = sel.values.length > 0 || sel.blanks;
-    return (
-      <ColumnChecklist
-        id={id}
-        regKey={key}
-        col={cc.col}
-        filters={{ ...f, filter: encodeFilter(withoutField(advTree, cc.field)) }}
-        sel={hasCond ? sel : null}
-        onApply={(next) => {
-          setParams({ adv: encodeFilter(withChecklist(advTree, cc.field, next)) });
-          close();
-        }}
-      />
-    );
-  };
-
-  // 0.15.1376 (grid Excel b3): the opt-in totals row (per device, Layout panel Display). The visible number fields of the
-  // table are totaled on the server over the permitted + filtered rows; the first cell carries the filtered row count.
-  const totalsOn = menus?.totals !== false && tbl.display.totals;
-  const totalCols = totalColCodes(tbl.cols, fieldCols);
-  const totalsQ = useRegisterTotals(key, totalCols, { ...f, filter: encodeFilter(advTree) }, totalsOn);
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
   const tpl = templates.data?.find((x) => x.register_key === key);
@@ -774,7 +683,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   useAutoFit(tbl, label, items, fitText, i18n.language);
   // Conditional formatting rules (decision 2026-11-28): the listed fields a rule can look at, and the rule a cell or a row meets
-  const fmtKind = (ty: string): RuleKind => ruleKindOf(ty);
+  const fmtKind = (ty: string): RuleKind => (ty === "number" || (ty as string) === "percentage" ? "number" : ty === "date" ? "date" : ty === "list" || ty === "yes_no" ? "list" : "text");
   const formatCols: FormatCol[] = fieldCols.map((c) => ({
     id: `f:${c.code}`, label: fieldLabel(c, i18n.language), kind: fmtKind(c.type),
     ...(c.type === "list" && c.options?.length ? { options: c.options.map((o) => ({ value: o.value, label: (i18n.language === "ar" && o.label_ar) || o.label_en })) } : {}),
@@ -791,27 +700,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
-  // 0.15.1380 (grid Excel b4): the color scales and data bars of the person's rules; the range is the loaded rows' (display only, per column)
-  const fmtRanges: Record<string, { min: number; max: number }> = {};
-  for (const rule of liveRules ?? []) {
-    if ((rule.op === "scale" || rule.op === "databar") && !fmtRanges[rule.col]) {
-      const range = colRange(items.map((r) => fmtOf(r, rule.col).v));
-      if (range) fmtRanges[rule.col] = range;
-    }
-  }
-  const cellVisual = (id: string, r: (typeof items)[number], matched: FormatRule | undefined) => {
-    const v = fmtOf(r, id).v;
-    const range = fmtRanges[id];
-    if (!range) return {};
-    const bar = visualRule(liveRules, id, "databar");
-    const barShare = bar ? rangeShare(v, range) : undefined;
-    const scale = !matched ? visualRule(liveRules, id, "scale") : undefined; // an explicit condition wins over the gradient
-    const scaleShare = scale ? rangeShare(v, range) : undefined;
-    return {
-      ...(bar && barShare !== undefined ? { bar, barShare } : {}),
-      ...(scale && scaleShare !== undefined ? { scale, scaleShare } : {}),
-    };
-  };
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
@@ -871,93 +759,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           <Empty />
         );
     }
-  };
-
-  // 0.15.1380 (grid Excel c1): the selected rectangle (rows of the loaded page by the visible columns). The selection lives
-  // on the loaded page only: the list pages at 100, server-sorted, so there are no cross-page ranges.
-  const rangeEdit = tbl.display.rangeedit;
-  const rect: CellRect | null = sel
-    ? { r0: Math.min(sel.a.r, sel.b.r), r1: Math.max(sel.a.r, sel.b.r), c0: Math.min(sel.a.c, sel.b.c), c1: Math.max(sel.a.c, sel.b.c) }
-    : null;
-  const inRect = (r: number, c: number) => rect !== null && r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1;
-  // The display text of a cell, as the grid shows it (the grid number format of b3 included); the clipboard carries this text.
-  const cellText = (ri: number, ci: number): string => {
-    const r = items[ri], col = tbl.cols[ci];
-    if (!r || !col) return "";
-    const id = col.id;
-    if (id === "rowno") return String(ri + 1);
-    if (id === "site") return r.site_code ?? "";
-    if (id === "region") return rname(r.region_id as number | null);
-    if (id === "type") return r.record_type ? r.record_type.toUpperCase() : "";
-    if (id === "state") return t(`regState.${r.state}`);
-    if (id.startsWith("f:")) {
-      const fc = fieldCols.find((x) => `f:${x.code}` === id);
-      if (!fc) return "";
-      const v = r.data[fc.code];
-      const num = numCellText(fc.type, v);
-      if (num !== null) return num;
-      const txt = showValue(fc, v, i18n.language, t);
-      return txt === "-" ? "" : txt;
-    }
-    return "";
-  };
-  const copyRange = (e: React.ClipboardEvent<HTMLElement>) => {
-    if (!rangeEdit || !rect || editing) return;
-    e.clipboardData.setData("text/plain", toTsv(rectCells(items, tbl.cols.length, rect, cellText)));
-    e.preventDefault();
-  };
-  // 0.15.1380 (grid Excel c2/c3): paste and fill-down write through the register one-cell save, one save per record with
-  // all its pasted fields in the one patch. A cell the person cannot edit (no edit right, a locked row or column, a
-  // read-only, computed or non-field column, a text that does not parse) is skipped, never written; the footer counts
-  // saved and skipped. The shared core writes `nrows` x `ncols` cells from column rect.c0, starting at row startR.
-  const writeCells = async (startR: number, getText: (i: number, j: number) => string, nrows: number, ncols: number) => {
-    if (!rect) return;
-    let done = 0, skipped = 0;
-    const writes = new Map<number, { rec: (typeof items)[number]; data: Record<string, unknown>; cells: number }>();
-    for (let i = 0; i < nrows; i++)
-      for (let j = 0; j < ncols; j++) {
-        const ri = startR + i, ci = rect.c0 + j;
-        const rec = items[ri], col = tbl.cols[ci];
-        const fc = col && col.id.startsWith("f:") ? fieldCols.find((x) => `f:${x.code}` === col.id) : undefined;
-        const text = getText(i, j);
-        const editable =
-          !!fc && INLINE_TYPES.includes(fc.type) && !fc.read_only &&
-          (admin || (!fc.locked && !rec?.locked)) && !!rec?.allowed_actions?.includes("edit");
-        if (!rec || !fc || !editable || text === "") { skipped++; continue; }
-        const v = pastedValue(fc, text);
-        if (v === undefined) { skipped++; continue; }
-        if (String(v) === String(rec.data[fc.code] ?? "")) { done++; continue; } // unchanged: counts, no write (N-054 parity)
-        const w = writes.get(ri) ?? { rec, data: {}, cells: 0 };
-        w.data[fc.code] = v;
-        w.cells++;
-        writes.set(ri, w);
-      }
-    for (const w of writes.values()) {
-      try {
-        await save.mutateAsync({ record: w.rec, patch: { data: w.data } });
-        done += w.cells;
-      } catch {
-        skipped += w.cells;
-      }
-    }
-    setRangeNote({ done, skipped });
-  };
-  const pasteRange = async (e: React.ClipboardEvent<HTMLElement>) => {
-    if (!rangeEdit || !rect || editing) return;
-    const grid = parseTsv(e.clipboardData.getData("text/plain"));
-    if (!grid.length) return;
-    e.preventDefault();
-    const single = grid.length === 1 && grid[0]!.length === 1;
-    // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
-    const nrows = single ? rect.r1 - rect.r0 + 1 : grid.length;
-    const ncols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
-    await writeCells(rect.r0, (i, j) => (single ? grid[0]![0]! : (grid[i]?.[j] ?? "")), nrows, ncols);
-  };
-  // c3: fill down copies the displayed text of each column's top cell into the rows below, through the same write path.
-  const fillDown = async () => {
-    if (!rangeEdit || !rect || editing || rect.r1 === rect.r0) return;
-    const top = rectCells(items, tbl.cols.length, { r0: rect.r0, r1: rect.r0, c0: rect.c0, c1: rect.c1 }, cellText)[0] ?? [];
-    await writeCells(rect.r0 + 1, (_i, j) => top[j] ?? "", rect.r1 - rect.r0, rect.c1 - rect.c0 + 1);
   };
 
   return (
@@ -1113,8 +914,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
              table layouts (list and wide table) */
           <LayoutPanel
             testid="register-view"
-            totals={menus?.totals !== false}
-            ranged={layout === "list"}
             views={{ value: view === "grid" ? "grid" : layout, options: viewOptions, onChange: pickView }}
             options={view === "vertical" && layout === "chart" ? (
               <>
@@ -1529,18 +1328,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             <div
               className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
-              onCopy={copyRange}
-              onPaste={(e) => { void pasteRange(e); }}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && sel) { setSel(null); setRangeNote(null); }
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && sel && !editing) { e.preventDefault(); void fillDown(); }
-              }}
             >
               <HeaderRow
                 api={tbl}
                 label={label}
-                colMenu={colMenuWithSort}
-                colExtra={colExtra}
+                colMenu={grid.colMenu}
                 select={{
                   checked: allPicked,
                   indeterminate: picked.size > 0,
@@ -1588,11 +1380,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       data-current={cur || undefined}
                       data-zebra={g["data-zebra"]}
                       data-picked={g["data-picked"]}
-                      onClick={(e) => {
-                        // c1: a shift-click extends the range selection; it does not open the record
-                        if (e.shiftKey && rangeEdit) return;
-                        if (!tmp) setRecord(r.id);
-                      }}
+                      onClick={() => !tmp && setRecord(r.id)}
                       data-fmt-row={rowFmt(r)?.tone}
                       title={rowFmt(r) ? t("fmt.rule_hint", { rule: ruleText(rowFmt(r)!, formatCols, t) }) : undefined}
                       style={{ gridTemplateColumns: tracks(tbl.cols, true), ...(rowFmt(r) ? TONE_STYLE[rowFmt(r)!.tone] : {}) }}
@@ -1610,70 +1398,24 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           />
                         )}
                       </div>
-                      {tbl.cols.map((c, ci) => {
+                      {tbl.cols.map((c) => {
                         const p = pin(c, true, tbl.cols);
-                        const matched = c.id.startsWith("f:") ? cellFmt(c.id, r) : undefined;
-                        const vis = c.id.startsWith("f:") ? cellVisual(c.id, r, matched) : {};
                         return (
                           <div
                             key={c.id}
                             data-col={c.id}
-                            data-selected={rangeEdit && inRect(i, ci) ? "true" : undefined}
-                            onMouseDown={(e) => {
-                              if (!rangeEdit || e.button !== 0) return;
-                              // c1: click anchors the selection, shift-click extends it; the text selection of a shift-click is suppressed
-                              if (e.shiftKey && sel) { e.preventDefault(); setSel({ a: sel.a, b: { r: i, c: ci } }); }
-                              else setSel({ a: { r: i, c: ci }, b: { r: i, c: ci } });
-                            }}
-                            className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""} ${rangeEdit && inRect(i, ci) ? "ring-1 ring-inset ring-accent bg-accent/5" : ""}`}
-                            data-fmt={matched?.tone}
-                            data-scale={vis.scale?.id}
-                            title={matched ? t("fmt.rule_hint", { rule: ruleText(matched, formatCols, t) }) : undefined}
-                            style={{ ...p.style, ...(matched ? { ...TONE_STYLE[matched.tone], borderInlineStart: "3px solid currentColor" } : vis.scale ? { background: scaleBackground(vis.scale, vis.scaleShare!) } : {}) }}
+                            className={`min-w-0 px-2 ${p.className}`}
+                            data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
+                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
+                            style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
                           >
-                            {vis.bar && <span data-databar={vis.bar.id} aria-hidden className="absolute inset-y-1 rounded-sm" style={{ insetInlineStart: 0, width: `${Math.round(vis.barShare! * 100)}%`, background: databarColor(vis.bar) }} />}
-                            <span className="relative">{c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}</span>
+                            {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
                           </div>
                         );
                       })}
                     </div>
                   );
                 })}
-                {totalsOn && (
-                  <div
-                    role="row"
-                    data-testid="reg-totals-row"
-                    aria-label={t("registers.totals_row")}
-                    className={`grid w-full items-center border-t-2 border-line text-start text-sm font-semibold ${rowPad(tbl.density)}`}
-                    style={{ gridTemplateColumns: tracks(tbl.cols, true) }}
-                  >
-                    <div className="sticky start-0 z-10 bg-inherit" />
-                    {tbl.cols.map((c) => {
-                      const p = pin(c, true, tbl.cols);
-                      const code = c.id.startsWith("f:") ? c.id.slice(2) : "";
-                      const tot = code ? totalsQ.data?.cols[code] : undefined;
-                      return (
-                        <div key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>
-                          {c.id === "rowno" ? (
-                            <span className="tabular-nums" data-testid="reg-totals-count" title={t("registers.totals_row")}>{fmtNum(total)}</span>
-                          ) : tot ? (
-                            <span
-                              className="tabular-nums"
-                              data-testid={`reg-totals-${code}`}
-                              title={t("registers.totals_tip", {
-                                count: tot.count,
-                                sum: tot.sum === null ? "—" : fmtNum(tot.sum),
-                                avg: tot.avg === null ? "—" : fmtNum(tot.avg),
-                              })}
-                            >
-                              {tot.sum === null ? <Empty /> : fmtNum(tot.sum)}
-                            </span>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
                 {list.isLoading && <LoadingSkeleton />}
                 {list.isSuccess &&
                   !items.length &&
@@ -1690,36 +1432,6 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 )}
               </div>
             </div>
-            {rangeEdit && rect && (rect.r1 > rect.r0 || rect.c1 > rect.c0 || rangeNote !== null) && (
-              <div className="flex items-center gap-3 border-t border-line px-3 py-1 text-xs text-mute" role="status" data-testid="reg-range-foot">
-                <span data-testid="reg-range-count">{t("registers.range_cells", { count: (rect.r1 - rect.r0 + 1) * (rect.c1 - rect.c0 + 1) })}</span>
-                <button
-                  type="button"
-                  className="btn px-2 py-0 text-xs"
-                  data-testid="reg-range-copy"
-                  title={t("registers.range_copy_tip")}
-                  aria-label={t("registers.range_copy")}
-                  onClick={() => void navigator.clipboard.writeText(toTsv(rectCells(items, tbl.cols.length, rect, cellText)))}
-                >
-                  {t("registers.range_copy")}
-                </button>
-                {rect.r1 > rect.r0 && (
-                  <button
-                    type="button"
-                    className="btn px-2 py-0 text-xs"
-                    data-testid="reg-range-fill"
-                    title={t("registers.range_fill_tip")}
-                    aria-label={t("registers.range_fill")}
-                    onClick={() => void fillDown()}
-                  >
-                    {t("registers.range_fill")}
-                  </button>
-                )}
-                {rangeNote && (
-                  <span data-testid="reg-range-note">{t("registers.range_done", { done: rangeNote.done, skipped: rangeNote.skipped })}</span>
-                )}
-              </div>
-            )}
           </div>
           )}
           {layout !== "list" && list.isError && (

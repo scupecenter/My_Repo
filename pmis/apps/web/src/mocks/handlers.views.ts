@@ -8,7 +8,6 @@ import type { Draft, SavedView, SavedViewAudience } from '@/api/views';
 import { db, viewer, type Db } from './db';
 import { guard, problem } from './handlers';
 import { uid } from './ids';
-import { REGISTER_DEFS } from './registersData';
 
 const B = API_BASE;
 type Row = SavedView & { owner_key: string; audience_in: SavedViewAudience };
@@ -160,24 +159,10 @@ const WH_MOVEMENT_FIELDS: FF[] = [
   { key: 'site_code', label_en: 'Site ID', label_ar: 'رمز الموقع', type: 'text' },
 ];
 
-// 0.15.1374 (grid Excel features, batch 2): a register screen adds the record type and the fields of its definition
-// (single-value filterable types) to the static whitelist, like the catalog of the server.
-const REG_FF_TYPE: Record<string, FF['type']> = { text: 'text', number: 'number', date: 'date', list: 'enum', yes_no: 'bool', computed: 'number' };
-const registerFieldsOf = (screen: string): FF[] => {
-  const def = REGISTER_DEFS.find((d) => `register-${d.register_key}` === screen);
-  const extra: FF[] = !def ? [] : def.fields
-    .filter((f) => f.type in REG_FF_TYPE)
-    .map((f) => ({
-      key: `f:${f.code}`, label_en: f.label_en, label_ar: f.label_ar ?? f.label_en, type: REG_FF_TYPE[f.type]!,
-      ...(f.type === 'list' && f.options ? { options: f.options.map((o) => ({ value: (o as { value?: string }).value ?? o.label_en, label_en: o.label_en, label_ar: o.label_ar ?? null })) } : {}),
-    }));
-  return [...REGISTER_FIELDS, { key: 'record_type', label_en: 'Record type', label_ar: 'نوع السجل', type: 'text' as const }, ...extra];
-};
-
 const fieldsOf = (screen: string) => screen === 'warehouse-movements' ? withGroup(WH_MOVEMENT_FIELDS, 'fields') : screen === 'audit-log' ? withGroup(AUDIT_FILTER_FIELDS, 'fields') : screen === 'security-log' ? withGroup(SECURITY_FILTER_FIELDS, 'fields') : screen === 'users' ? withGroup(USER_FIELDS, 'fields') : screen === 'assignments' ? withGroup(ASSIGNMENT_FIELDS, 'fields') : screen === 'library-archive' ? withGroup(ARCHIVE_FIELDS, 'fields') : screen === 'sites' || screen === 'sites-stream' ? withGroup(SITE_FIELDS, 'columns')
   : screen === 'dashboard' ? withGroup(SITE_FIELDS.filter((f) => f.key !== 'workflow_locks'), 'columns')
   : /^site360-[a-z0-9_]+$/.test(screen) ? withGroup([...SITE_FIELDS, ...MENU_FIELDS], 'columns')
-  : screen === 'site-tasks' || screen === 'tasks-board' ? withGroup(TASK_FIELDS, 'fields') : /^register-/.test(screen) ? withGroup(registerFieldsOf(screen), 'fields') : null;
+  : screen === 'site-tasks' || screen === 'tasks-board' ? withGroup(TASK_FIELDS, 'fields') : /^register-/.test(screen) ? withGroup(REGISTER_FIELDS, 'fields') : null;
 
 export const viewsHandlers = [
   // 0.15.49: the values of an enum field that match q (anywhere in the value or a label), at most `limit`, `truncated` when there are more

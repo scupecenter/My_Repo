@@ -21,7 +21,7 @@ import { FilterCatalogService } from './filter-catalog.service';
 export const normScreen = (s: string): string => s.replace(/^site360-/, 'site-master-');
 const SCREEN = z.string().regex(/^[a-z][a-z0-9_-]{1,80}$/).transform(normScreen);
 const colId = z.string().max(100);
-export const columnsSchema = z.object({
+const columnsSchema = z.object({
   order: z.array(colId).max(200).optional(),
   hidden: z.array(colId).max(200).optional(),
   width: z.record(colId, z.number().int().min(40).max(1000)).optional(),
@@ -39,13 +39,11 @@ export const columnsSchema = z.object({
   rules: z.array(z.object({
     id: z.string().min(1).max(40),
     col: colId.min(1),
-    op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'scale', 'databar']),
+    op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead']),
     value: z.union([z.string().max(120), z.number().finite()]).optional(),
     tone: z.enum(['red', 'amber', 'green', 'blue', 'grey']),
-    // 0.15.1380 (grid Excel b4): the high tone of a scale rule; scale and databar are column visuals, not conditions
-    tone2: z.enum(['red', 'amber', 'green', 'blue', 'grey']).optional(),
     scope: z.enum(['cell', 'row']),
-  }).strict().superRefine((r, ctx) => { if (r.op === 'scale' && !r.tone2) ctx.addIssue({ code: 'custom', path: ['tone2'], message: 'A scale rule needs its high tone.' }); })).max(20).optional(),
+  }).strict()).max(20).optional(),
 }).strict();
 const sortSchema = z.array(z.object({ id: colId, dir: z.enum(['asc', 'desc']) }).strict()).max(5);
 const filtersSchema = z.record(z.string().max(100), z.unknown()).refine((f) => Object.keys(f).length <= 50, { message: 'At most 50 filters.' });

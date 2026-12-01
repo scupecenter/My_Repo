@@ -194,13 +194,13 @@ export function gridOf(i: number, stream?: string, view?: string): SiteTasks {
   };
 }
 
-// ---------------------------------------------------------------- 0.14.5: the site map (synthetic coordinates spread over Libya, fictional tower owners)
+// ---------------------------------------------------------------- 0.14.5: the site map (synthetic coordinates spread over the country, fictional tower owners)
 /** Synthetic centres per region (around the main city of each region) and a fixed scatter, so the map looks like a real spread without any real site. */
 const CENTRE: [number, number][] = [[32.82, 13.15], [31.55, 15.6], [31.95, 11.4], [32.68, 12.45], [32.0, 20.25], [32.6, 21.7], [26.9, 14.4]];
 const SPREAD: [number, number][] = [[0.35, 0.6], [0.9, 1.6], [0.5, 1.0], [0.25, 0.5], [0.45, 0.9], [0.35, 0.9], [1.4, 1.8]];
 const OWNERS = ['TowerCo Alpha (synthetic)', 'TowerCo Beta (synthetic)', 'Own tower'];
 const jit = (i: number, k: number) => (((i * 9301 + k * 49297) % 233280) / 233280) * 2 - 1;
-/** Every 17th site has no coordinates and every 29th a point outside Libya: both are counted as "without valid coordinates". */
+/** Every 17th site has no coordinates and every 29th a point outside the country: both are counted as "without valid coordinates". */
 export function mapGeo(i: number): { latitude: number | null; longitude: number | null; tower_owner: string | null } {
   const r = siteMeta(i).region_id - 1;
   const owner = i % 5 === 4 ? null : OWNERS[i % OWNERS.length]!;

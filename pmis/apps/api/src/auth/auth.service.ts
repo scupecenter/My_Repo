@@ -201,7 +201,7 @@ export class AuthService {
       return this.db.runIn(tx, async () => {
         const tf = ok ? await this.twoFactor.state(row.user_id) : null;
         // Two-factor on: the password alone gives no session. A pending sign-in (5 minutes, single use) waits for the code or the enrolment.
-        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is GSDN Workspace's MFA)
+        // 0143 (ADR 0002 item 3): require_mfa on and no MFA exemption in force: a password alone gives no session (a TOTP code is the workspace's MFA)
         if (ok && !tf?.required && (await this.mfaRequired(row.user_id))) {
           await this.syslog.write('warn', 'local_sign_in_mfa_required', { identifier_hmac: masked, ip }, row.user_id, requestId);
           return { mfaRequired: true as const };
@@ -522,7 +522,7 @@ export class AuthService {
     return { recovery_codes: codes, recovery_codes_remaining: codes.length };
   }
 
-  /** GSDN Workspace's MFA check (0143, auth_mfa_required): the setting require_mfa is on and no MFA exemption is in force for the user. */
+  /** The workspace's MFA check (0143, auth_mfa_required): the setting require_mfa is on and no MFA exemption is in force for the user. */
   private async mfaRequired(userId: string): Promise<boolean> {
     const rows = await this.db.tx.$queryRaw<{ r: boolean }[]>`SELECT auth_mfa_required(${userId}::uuid) AS r`;
     return rows[0]?.r === true;

@@ -271,10 +271,10 @@ export type HeaderMenuItem = {
   disabled?: boolean;
 };
 
-function HeaderMenu({ col, name, items, extra }: { col: string; name: string; items: HeaderMenuItem[]; /** 0.15.1374 (batch 2): a custom panel below the items (the value checklist of a register column); it gets the closer. */ extra?: (close: () => void) => ReactNode }) {
+function HeaderMenu({ col, name, items }: { col: string; name: string; items: HeaderMenuItem[] }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  if (!items.length && !extra) return null;
+  if (!items.length) return null;
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
@@ -311,12 +311,6 @@ function HeaderMenu({ col, name, items, extra }: { col: string; name: string; it
               {i.label}
             </button>
           ))}
-          {extra && (
-            <>
-              {items.length > 0 && <div className="my-1 border-t border-line" />}
-              {extra(() => setOpen(false))}
-            </>
-          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -329,7 +323,6 @@ export function HeaderRow({
   select,
   testid,
   colMenu,
-  colExtra,
   hint,
   colTestId,
 }: {
@@ -343,8 +336,6 @@ export function HeaderRow({
   testid?: string;
   /** Items of the menu in a column header (add before or after, rename, hide); a column with no items has no menu. */
   colMenu?: (id: string) => HeaderMenuItem[];
-  /** 0.15.1374 (batch 2): a custom panel in the menu of a column (the value checklist), below the items; it gets the closer. */
-  colExtra?: (id: string, close: () => void) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [drag, setDrag] = useState<string | null>(null);
@@ -414,12 +405,12 @@ export function HeaderRow({
               setDrag(null);
               setOver(null);
             }}
-            className={`relative truncate py-2 ps-2 ${colMenu || colExtra ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
+            className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
             style={p.style}
           >
             <Trunc text={label(c.id)} />
-            {(colMenu || colExtra) && (
-              <HeaderMenu col={c.id} name={label(c.id)} items={colMenu ? colMenu(c.id) : []} extra={colExtra ? (close) => colExtra(c.id, close) : undefined} />
+            {colMenu && (
+              <HeaderMenu col={c.id} name={label(c.id)} items={colMenu(c.id)} />
             )}
             <span
               role="separator"

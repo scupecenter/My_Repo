@@ -11,8 +11,8 @@ import { day } from './tpl-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0155 (owner request 2026-11-25, Q350): "Create the sites that are not in GSDN Workspace from the Master". The apply of a Master import run creates
- * the sites of its file that GSDN Workspace does not hold (the New sites validation and writer, the audit naming the run), then enters their task dates; an
+ * Migration 0155 (owner request 2026-11-25, Q350): "Create the sites that are not in the workspace from the Master". The apply of a Master import run creates
+ * the sites of its file that the workspace does not hold (the New sites validation and writer, the audit naming the run), then enters their task dates; an
  * existing Site ID is never touched; the option is for a System Admin or the holder of both L1 and L2 of the Matrix row site_creation; a big run creates the
  * sites in chunks in the background. Its own database (TEST_DATABASE_URL_MCS): it replaces the site_creation cells and changes imports.async_rows. Synthetic
  * data only.

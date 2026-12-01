@@ -481,7 +481,7 @@ export class TemplatesService {
           if (c.type === 'multi_site' && Array.isArray(v)) v = v.map((id) => sitesById.find((x) => x.id === id)?.site_code ?? String(id)).join('; ');
           if (c.type === 'multi_list' && Array.isArray(v)) v = v.join('; ');
           if (c.type === 'warehouse_item' && typeof v === 'string') v = itemsById.find((x) => x.id === v)?.item_code ?? v;
-          // a child list is shown, one row per line, and never read back (the rows are entered in GSDN Workspace, so an action is never entered twice)
+          // a child list is shown, one row per line, and never read back (the rows are entered in the workspace, so an action is never entered twice)
           if (c.code === 'members' && Array.isArray(v)) {
             // Q519: the members are typed back as "employee ID:role[:lead]" (read on upload)
             v = (v as Record<string, unknown>[]).map((m) => `${person(m.user_id)}:${String(m.member_role ?? '')}${m.is_lead === true ? ':lead' : ''}`).join('; ');
