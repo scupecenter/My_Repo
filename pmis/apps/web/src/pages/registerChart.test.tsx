@@ -2,8 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { RegisterDefinition } from '@/api/types';
-import { layoutsOf } from '@/components/RegisterViews';
+import type { RegisterDefinition, RegisterRecord } from '@/api/types';
+import { BY_STATE, layoutsOf, RegisterChart, RegisterPivot } from '@/components/RegisterViews';
 import { renderApp, signIn } from '@/test/utils';
 import { RegisterPage } from './Register';
 
@@ -62,6 +62,36 @@ describe('V4 register chart', () => {
     expect(where()).toContain('layout=chart');
     // the chart card redraws on the new measure (empty or not, it never drops the rows silently)
     expect(await screen.findByTestId('register-chart-card')).toBeInTheDocument();
+  }, T);
+
+  it('item 30.1: a summed money column shows through the shared currency formatter in the chart and the pivot, like the list cells', async () => {
+    const def = {
+      register_key: 'x', name_en: 'X', name_ar: 'X', module_key: 'x', site_scoped: false,
+      fields: [{ code: 'amount', label_en: 'Amount', label_ar: 'المبلغ', type: 'number', currency: 'LYD', required: false, read_only: false, in_list: true, is_custom: false }],
+    } as unknown as RegisterDefinition;
+    const rec = (id: string, state: string, amount: number) => ({ id, state, data: { amount }, region_id: null }) as unknown as RegisterRecord;
+    const records = [rec('1', 'entry', 12500), rec('2', 'approved', 500)];
+    renderApp(<>
+      <RegisterChart def={def} records={records} axis={BY_STATE} measure="amount" kind="bar" />
+      <RegisterPivot def={def} records={records} rowAxis={BY_STATE} colAxis="" measure="amount" regionName={() => ''} onDrill={() => undefined} />
+    </>);
+    const slices = await screen.findAllByTestId(/^register-chart-slice-/);
+    expect(slices.map((li) => li.textContent ?? '').join(' ')).toMatch(/LYD\s*12,500/);
+    expect((await screen.findByTestId('register-pivot-grand')).textContent ?? '').toMatch(/LYD\s*13,000/);
+  });
+
+  it('Invoices page: the chart of a money column shows the currency (item 30.1)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<App />, { route: '/registers/invoices' });
+    await screen.findByTestId('register-list-card');
+    await u.click(screen.getByTestId('register-view'));
+    await u.click(await screen.findByTestId('register-layout-chart'));
+    await u.click(screen.getByTestId('register-view'));
+    await u.selectOptions(await screen.findByTestId('register-chart-measure'), 'amount');
+    const slices = await screen.findAllByTestId(/^register-chart-slice-/);
+    expect(slices.length).toBeGreaterThan(0);
+    expect(slices.map((li) => li.textContent ?? '').join(' ')).toMatch(/LYD\s*[\d,]+/);
   }, T);
 
   it('layoutsOf: the chart on every register, the map still only where the records carry a site', () => {

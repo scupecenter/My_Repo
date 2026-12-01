@@ -15,6 +15,7 @@ import { ChartView, type ChartKind } from '@/components/ChartView';
 import { useChartTones } from '@/lib/chartTones';
 import { FieldValue } from '@/components/FieldValue';
 import { buildTimeline, posPct } from '@/lib/timeline';
+import { fmtMoney } from '@/lib/money';
 import { fmtDate } from '@/lib/time';
 import { StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
@@ -330,9 +331,11 @@ export function RegisterChart({ def, records, axis, measure, kind, partial }: {
   );
   const axisLabel = af ? fieldLabel(af, lang) : t('analytics.by_state');
   const measureLabel = mf ? t('chartv.sum_of', { field: fieldLabel(mf, lang) }) : t('chartv.count');
+  // Item 30.1: a summed money column shows through the shared currency formatter, like the list cells (RegisterFields).
+  const fmt = mf?.currency ? (n: number) => fmtMoney(n, lang, mf.currency ?? 'LYD') : undefined;
   return (
     <section className="card p-3" data-testid="register-chart-card" aria-label={t('chartv.title')}>
-      <ChartView testid="register-chart" slices={slices} kind={kind} label={t('chartv.label', { axis: axisLabel, measure: measureLabel })}
+      <ChartView testid="register-chart" slices={slices} kind={kind} label={t('chartv.label', { axis: axisLabel, measure: measureLabel })} fmt={fmt}
         head={partial ? <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-chart-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span> : undefined} />
     </section>
   );
@@ -616,7 +619,7 @@ export function RegisterPivot({ def, records, rowAxis, colAxis, measure, regionN
   const cA = colAxis === PIVOT_NONE ? null : axisOf(colAxis);
   const p = buildPivot(records, rA.of, cA ? cA.of : null, (r) => (mf ? (Number(r.data[mf.code]) || 0) : 1), t('analytics.other'));
   const measureLabel = mf ? t('chartv.sum_of', { field: fieldLabel(mf, lang) }) : t('chartv.count');
-  const fmt = (n: number) => n.toLocaleString(lang);
+  const fmt = mf?.currency ? (n: number) => fmtMoney(n, lang, mf.currency ?? 'LYD') : (n: number) => n.toLocaleString(lang);
   const max = Math.max(1, ...[...p.cells.values()].map(Math.abs));
   const drill = (rk: string | null, ck: string | null) => {
     const conds: { field: string; value: unknown }[] = [];
