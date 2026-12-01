@@ -36,5 +36,5 @@ Boundary tests at 20%, unknown/zero counts, reduced motion, RTL direction, node 
 - Durations show the median, mean, included sample count and excluded pair count. Zero is valid only for a real same-day date pair.
 - Stage cycle time uses the earliest actual start in the stage, not only the subset of tasks listed by a view. The stage and site set still follow the selected view.
 - Settings: show metrics tab, weekly window 2 to 26 (default 12), offer the task-completions series. Pipeline remains the initially selected view. Motion still uses Appearance.
-- SQL routines and adapters are prepared in migration 1379. Execution setup is pending, no new execute grant included at this stage.
+- SQL routines and adapters are prepared in migration 1379. Only dash_flow has application-account execution. Config reader/save routines remain private pending a separate decision.
 - The isolated SQL fixture harness tests calculations only. Full PostgreSQL migration replay and real-role integration remain required in CI.

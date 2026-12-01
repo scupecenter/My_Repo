@@ -99,3 +99,10 @@ ALTER FUNCTION dash_flow(date,integer,text,text,text,boolean,text,integer) OWNER
 ALTER FUNCTION flow_settings_json() OWNER TO pmis_definer;
 ALTER FUNCTION admin_save_flow_settings(boolean,integer,boolean,text,integer) OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION dash_flow(date,integer,text,text,text,boolean,text,integer), flow_settings_json(), admin_save_flow_settings(boolean,integer,boolean,text,integer) FROM PUBLIC;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION dash_flow(date,integer,text,text,text,boolean,text,integer) TO pmis_app;
+  END IF;
+END $$;
