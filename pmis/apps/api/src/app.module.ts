@@ -357,6 +357,8 @@ import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { RegistersCopySettingsController } from './settings/registers-copy-settings.controller';
+import { RegistersCopySettingsService } from './settings/registers-copy-settings.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -379,6 +381,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      RegistersCopySettingsController,
       PartialCreditController, // 0.15.269 progress standards
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
@@ -457,6 +460,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      RegistersCopySettingsService,
       PartialCreditService, // 0.15.269 progress standards
       SigninBlockService, // sign-in block (own line)
       TaskChecklistService, // 0.15.887 (own line)

@@ -102,6 +102,7 @@ info:
     - 0.15.945 (2026-11-29): Inbox triage (UX-2; migration 0945, mirror `db/sql/945_inbox_triage_options.sql`). Additive. `ui.features` gains the section `triage` {keys, later, group} (defaults true, tomorrow, none): the Inbox keys, what Later snoozes to and the default grouping. No endpoint change; Done is the existing mark-read and Later the existing snooze.
     - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
+    - 0.15.1415 (2026-12-01): m124 copy a record to other sites, part 1 (migration 1415, mirror `db/sql/1415_registers_copy_cap.sql`). Additive. `GET` and `PUT /settings/registers/copy` (`getRegistersCopySettings`, `setRegistersCopySettings`): the setting `registers.copy_max_sites`, the most sites one Copy to sites request may name (default 25, 1 to 100); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `registers_copy_cap_update`). Decision by Instinct as tech lead (spec PR 1471). No right, role, RLS, lock or workflow change.
 
     - 0.15.1630 (2026-11-29): data intake DI-4, learned mappings (migration 5061, mirror `db/sql/5061_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
     - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
@@ -12815,6 +12816,49 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TemplateChangeNotice'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/registers/copy:
+    get:
+      tags: [settings]
+      operationId: getRegistersCopySettings
+      summary: The most sites one Copy to sites request may name
+      description: 'm124, migration 1415. Every signed-in user may read it. Default 25, range 1 to 100. Decision by Instinct as tech lead (spec PR 1471).'
+      x-db-path: registers_copy_cap_json
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistersCopySettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setRegistersCopySettings
+      summary: Change the most sites of one Copy to sites request (reason, If-Match, audited)
+      description: 'm124. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `max_sites` 1 to 100 (422 `validation_failed`), a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `registers_copy_cap_update` with before and after.'
+      x-db-path: admin_set_registers_copy_cap
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegistersCopySettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistersCopySettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -35315,6 +35359,19 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }], description: 'Who changed it last (null: the value of the installation).' }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    RegistersCopySettings:
+      type: object
+      description: 'm124. The setting `registers.copy_max_sites`: the most sites one Copy to sites request may name.'
+      required: [max_sites, default_max_sites, min, max, version, can_edit]
+      properties:
+        max_sites: { type: integer, minimum: 1, maximum: 100 }
+        default_max_sites: { type: integer, description: 'The default (25).' }
+        min: { type: integer, description: '1' }
+        max: { type: integer, description: '100' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
     ImportsUploadPolicy:
       type: object
       description: '0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data.'
@@ -36626,6 +36683,13 @@ components:
           required: [async_rows]
           properties:
             async_rows: { type: integer, minimum: 10, maximum: 500 }
+    RegistersCopySettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [max_sites]
+          properties:
+            max_sites: { type: integer, minimum: 1, maximum: 100 }
     CalendarConfirmationInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
