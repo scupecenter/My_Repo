@@ -26,7 +26,6 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_print: { filter_header: false, card_csv: false },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' },
-  map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6 },
   print: { orientation_views: 'landscape', orientation_records: 'portrait', show_printed_by: true, footer_note_en: '', footer_note_ar: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
   my_day: { enabled: true, change_days: 3 },

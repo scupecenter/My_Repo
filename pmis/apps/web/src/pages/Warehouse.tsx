@@ -577,7 +577,6 @@ export function Warehouse() {
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
   const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
-  const [tab, setTab] = useState<Tab>('items');
   const printer = usePrintAction();
   return (
     <div data-testid="page-warehouse">
