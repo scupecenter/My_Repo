@@ -20,3 +20,5 @@ Schedules (Settings > Data > Scheduled export, migration 0251) start when their 
 - Time of the run: the first hourly tick after the due instant (the due instant is the start of the schedule's day in the project time zone).
 - Look at the System Log and the Audit log (`export_schedule_save`, `master_export.start`) to follow a schedule. A failure shows as the schedule's `last_error` and, when `mail` is on, as a mail to the owner.
 - To stop all unattended runs at once: switch it OFF, or use the lock `disable_export`.
+
+- **Expiry list (migration 1517, contract 0.15.1517).** `pack: expiry` in a schedule spec (or `POST /exports/master`) writes one xlsx: the approved current records of the enabled sources of Settings > Alerts > Expiry that are overdue or inside the longest lead time, read as the owner with the owner's regions (the dashboard alerts-strip rule). A register the owner may not view is named on the Info sheet. It runs on the same path as every scheduled export, so the export lock `disable_export`, the system switch for unattended runs and the mail notice apply.

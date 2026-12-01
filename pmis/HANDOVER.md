@@ -246,3 +246,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 
 - 2026-12-01 (REN-1 items 3 and 4, no migration, no contract change): Settings > Alerts > Expiry gains a "Coming up and overdue" list. It reads each enabled source through `GET /registers/{key}/records` (existing view grants and region rules), has personal saved views (screen `expiry-list`, no module) and the standard table CSV of the view. Warehouse and other sources without a register list are named, not listed. Stacked on #624.
+
+- 2026-12-01 (REN-1 item 3, migration 1517, contract 0.15.1517): scheduled export gains `pack: expiry` (the Expiry list, xlsx), read with the owner's own rights and regions. Settings > Data > Scheduled export has an "Expiry list" choice. No table, grant or setting. Stacked on #1585.

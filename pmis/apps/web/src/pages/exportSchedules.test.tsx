@@ -62,6 +62,18 @@ describe('Settings, Scheduled export', () => {
     expect(await screen.findByText('Weekly pack (PDF)')).toBeInTheDocument();
   });
 
+  it('offers the Expiry list as an xlsx schedule and lists it by name (1517)', async () => {
+    await signIn('pm');
+    page();
+    fireEvent.click(await screen.findByTestId('es-new'));
+    fireEvent.change(screen.getByTestId('es-name'), { target: { value: 'Expiry weekly' } });
+    fireEvent.click(screen.getByTestId('es-expiry'));
+    expect(screen.queryByTestId('es-part-tasks')).toBeNull();
+    expect(screen.queryByTestId('es-pack-format')).toBeNull();
+    fireEvent.click(screen.getByTestId('es-save'));
+    expect(await screen.findByText('Expiry list (Excel)')).toBeInTheDocument();
+  });
+
   it('is in Arabic too', async () => {
     await signIn('pm');
     page({ locale: 'ar' });
