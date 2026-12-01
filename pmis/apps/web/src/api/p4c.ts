@@ -144,3 +144,9 @@ export type SiteLinkedItem = { entity_id: string; record_id?: string; record_typ
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
+
+/** L3: GET /registers/links/health: per declared link the rows, the dangling ids and the rows with no value, with example records (System Admin only). */
+export type LinkHealthExample = { record_id: string; entity_id: string; site_id?: string | null; value?: string };
+export type RegisterLinkHealth = { register_key: string; field_code: string; target_register: string; rows: number; with_value: number; orphan_rows: number; empty_rows: number; orphans: LinkHealthExample[]; empties: LinkHealthExample[] };
+export const useRegisterLinkHealth = (enabled = true) =>
+  useQuery({ queryKey: ['register-link-health'], enabled, staleTime: 60_000, retry: false, queryFn: () => api.get<{ items: RegisterLinkHealth[] }>('/registers/links/health').then((r) => r.items) });

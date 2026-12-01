@@ -9438,6 +9438,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/links/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health of the declared links, with example records to fix (0.15.1654)
+         * @description 0.15.1654 (L3, migration 1654). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+         */
+        get: operations["getRegisterLinkHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -23158,7 +23178,6 @@ export interface components {
         };
         /** @enum {string} */
         RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
         /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
         RegisterColumnAutoNumber: {
             /** @default  */
@@ -46974,6 +46993,44 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterLinkHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One item per active link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            register_key: string;
+                            field_code: string;
+                            target_register: string;
+                            rows: number;
+                            with_value: number;
+                            orphan_rows: number;
+                            empty_rows: number;
+                            orphans: {
+                                [key: string]: unknown;
+                            }[];
+                            empties: {
+                                [key: string]: unknown;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listRegisterLinkOrphans: {

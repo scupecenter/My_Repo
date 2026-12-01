@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1654 (2026-11-28): the link health panel (L3; migration 1654, mirror `db/sql/1654_link_health.sql`). Additive, read only. New `GET /registers/links/health` (`getRegisterLinkHealth`, System Admin, the database refuses anyone else with 403): per active declared link the records (`rows`), those with a value (`with_value`), the dangling ids (`orphan_rows`, same rule as 0.15.512), the records with no value (`empty_rows`) and up to 20 example records of each kind (`orphans`, `empties`). Nothing is changed by the call; a record is fixed through its own form. No table, grant, role or permission change.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
@@ -14627,6 +14628,39 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/links/health:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkHealth
+      summary: Health of the declared links, with example records to fix (0.15.1654)
+      description: |
+        0.15.1654 (L3, migration 1654). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+      responses:
+        '200':
+          description: One item per active link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, field_code, target_register, rows, with_value, orphan_rows, empty_rows, orphans, empties]
+                      properties:
+                        register_key: {type: string}
+                        field_code: {type: string}
+                        target_register: {type: string}
+                        rows: {type: integer}
+                        with_value: {type: integer}
+                        orphan_rows: {type: integer}
+                        empty_rows: {type: integer}
+                        orphans: {type: array, items: {type: object, additionalProperties: true}}
+                        empties: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /registers/links/orphans:
     get:
       tags: [registers]

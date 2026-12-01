@@ -107,6 +107,12 @@ export class P4cService {
     return { items: r.items ?? [] };
   }
 
+  /** GET /registers/links/health (L3, 1654): per declared link the rows, the dangling ids and the rows with no value, with example records. System Admin only (the database checks). */
+  async registerLinkHealth(auth: AuthContext): Promise<{ items: unknown[] }> {
+    const r = await this.registers.call<{ items: unknown[] }>(auth, Prisma.sql`SELECT register_link_health(20) AS r`);
+    return { items: r.items ?? [] };
+  }
+
   /** GET /registers/{key}/link-options/{field}?site_id=&q= (D60): the one generic picker of a declared link; needs the view of the target register. */
   async registerLinkOptions(auth: AuthContext, key: string, field: string, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
