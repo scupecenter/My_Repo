@@ -434,6 +434,7 @@ info:
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
+    - 0.15.1420 (2026-12-01): approval limits per register, role, level and amount (FINAL-S5 part 3; migration 1420, mirror `db/sql/1420_approval_limits.sql`). Additive. New `GET/PUT /settings/approvals/limits` (setting `approvals.limits`, empty by default). Approving a record above the limit of the actor's role answers 409 `invalid_transition` with `reason: approval_limit_exceeded`, `limit` and `next_level`. A System Admin is not refused; the override is audited.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -16089,6 +16090,56 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MailPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/approvals/limits:
+    get:
+      tags: [settings]
+      operationId: getApprovalLimits
+      summary: The approval limits (0.15.1420)
+      description: 0.15.1420. Read by every signed-in user. `rows` is empty until a limit is saved. `can_edit` is true for a System Admin.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setApprovalLimits
+      summary: Save the approval limits (System Admin, step-up, reason, If-Match, audited)
+      description: |
+        0.15.1420. Replaces the list. A record approved at `level` of `register_key` by a holder of `role` (code or English name) is refused when the number in
+        `amount_field` of its data is above `max_amount`. Field errors (422 `validation_failed`): `/rows/i/register_key`, `role`, `level`, `max_amount`, `amount_field`, `unknown_key`.
+      x-step-up: true
+      x-db-path: admin_save_approval_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [rows]
+                properties:
+                  rows: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/ApprovalLimitRow'}}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalLimits'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -33285,6 +33336,25 @@ components:
             properties:
               enabled: { type: boolean }
               mode: { type: string, enum: [inherit, internal_only, internal_external] }
+    ApprovalLimitRow:
+      type: object
+      required: [register_key, role, level, max_amount, amount_field]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        role: {type: string, description: Role code or English name.}
+        level: {type: integer, minimum: 1, maximum: 3}
+        max_amount: {type: number, minimum: 0}
+        amount_field: {type: string, description: Key of the amount in the record data.}
+    ApprovalLimits:
+      type: object
+      required: [rows, version, can_edit]
+      properties:
+        rows: {type: array, items: {$ref: '#/components/schemas/ApprovalLimitRow'}}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time, nullable: true}
+        updated_by: {type: object, nullable: true, properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+        can_edit: {type: boolean}
     MailPolicy:
       description: '0.15.261. The setting `mail.policy`.'
       allOf:
