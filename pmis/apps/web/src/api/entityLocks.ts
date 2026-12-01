@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Migration 0565: locks of the Warehouse (item, movement) and the Daily Plan (plan, row), on the model of the register locks (0103). */
-export type EntityLockKind = 'wh_item' | 'wh_movement' | 'daily_plan' | 'daily_plan_row';
-export type EntityColumnKind = 'wh_item' | 'wh_movement' | 'daily_plan_row';
+/** Migration 0565: locks of the Warehouse (item, movement) and the Daily Plan (plan, row); ENG-10 adds site and document (the API and database accept them only after its migration), on the model of the register locks (0103). */
+export type EntityLockKind = 'wh_item' | 'wh_movement' | 'daily_plan' | 'daily_plan_row' | 'site' | 'document';
+export type EntityColumnKind = 'wh_item' | 'wh_movement' | 'daily_plan_row' | 'site';
 export type EntityLock = { id: string; kind: EntityLockKind; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null };
 export type EntityColumnLock = { id: string; kind: EntityColumnKind; field: string; reason: string; locked_at: string; locked_by: string | null };
 
