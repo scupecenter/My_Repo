@@ -1,7 +1,7 @@
--- 0825_report_company_contacts: scheduled reports to the saved contacts of a company, behind a switch that is OFF (Report Center step 7, contract 0.15.1820).
--- Mirror: db/sql/1820_report_company_contacts.sql (kept identical to prisma/migrations/0825_report_company_contacts/migration.sql). Needs 0745 (company contacts), 0895-0897 and 0900.
+-- 1820_report_company_contacts: scheduled reports to the saved contacts of a company, behind a switch that is OFF (Report Center step 7, contract 0.15.1820).
+-- Mirror: db/sql/1820_report_company_contacts.sql (kept identical to prisma/migrations/1820_report_company_contacts/migration.sql). Needs 744 (company contacts) and the re-landed Report Center migrations 1631 (deliveries), 1632 (schedules), 1633 (settings), 1634 (alerts) and 1670 (designs).
 --
--- A report (a manual send or a schedule of step 4b) may also name saved contacts of a company (company_contacts, 0745). The mail to a contact is a NOTICE only: the
+-- A report (a manual send or a schedule of step 4b) may also name saved contacts of a company (company_contacts, 744). The mail to a contact is a NOTICE only: the
 -- report name, the as-of time and the sender's note, with no figures and no file (a contact has no sign-in, so there is nothing to open). Nothing external is sent
 -- unless a System Admin switches it ON in Settings > Data > Reports (setting reports.company_contacts, default OFF, a reason, If-Match, audited). While it is OFF the
 -- send functions refuse (action_forbidden) and a schedule records "skipped" in its last error; the system users of the schedule still get their mail.
