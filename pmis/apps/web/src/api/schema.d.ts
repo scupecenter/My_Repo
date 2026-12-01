@@ -6520,6 +6520,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/company-score/custom-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Custom score factors and the measures they may read
+         * @description K8 (migration 1180). Needs `contractors` view. `factors` is the saved list, `measures` the closed list a factor may read, `can_edit` true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getCompanyScoreCustomFactors"];
+        /**
+         * Save the custom factors (reason, If-Match, audited)
+         * @description K8 (migration 1180). At most 20 factors. Each has a new `code`, EN and AR labels, a `measure` from the closed list, `good` (scores 100) and `bad` (scores 0) limits that differ, a `weight` 1-50,
+         *     the company types it applies to (`party_types`, empty means all) and `enabled`. The enabled weights add up to at most 50 (`weights_over_50`); they are taken from the built-in factors in proportion.
+         *     Nothing is deleted: switch a factor off. Audited as `company_score_custom`. System Admin, or a delegate of `settings` edit for all regions.
+         */
+        put: operations["setCompanyScoreCustomFactors"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/contractor-performance": {
         parameters: {
             query?: never;
@@ -17101,7 +17127,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -21956,6 +21982,7 @@ export interface components {
                 overall_status: string;
                 why: ("open_work" | "open_problem")[];
                 open_problems: number;
+                blockers?: components["schemas"]["FieldTripBlockers"];
                 cw: boolean;
                 te: boolean;
             }[];
@@ -22126,6 +22153,13 @@ export interface components {
             /** @description The CW/TE default view of the Create-plan dialog (0826): a view default, never a permission. */
             discipline_view: {
                 enabled: boolean;
+            };
+            /** @description 1077 (decX10). Optional (absent keeps the stored value): which prerequisites block a field-trip request. Both true by default; false lets the request through for that prerequisite. The site stays visible in the Plan page and the Create-plan list either way. */
+            request_gate?: {
+                /** @description Block while the site has procurement records and none is approved (422 procurement_pending). */
+                procurement?: boolean;
+                /** @description Block while the site has no registered access permit or permit request (422 permit_missing). */
+                access?: boolean;
             };
         };
         DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
@@ -22747,7 +22781,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp";
         RegisterField: {
             code: string;
             label_en: string;
@@ -23232,6 +23266,11 @@ export interface components {
             driver_user_id?: string | null;
             driver_name?: string | null;
         };
+        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
+        FieldTripBlockers: {
+            procurement?: boolean;
+            access?: boolean;
+        };
         FieldTripKindStatus: {
             /** Format: uuid */
             record_id?: string;
@@ -23242,6 +23281,7 @@ export interface components {
             engineer?: string | null;
         };
         FieldTripStatus: {
+            blockers?: components["schemas"]["FieldTripBlockers"];
             vehicle?: components["schemas"]["FieldTripKindStatus"] | null;
             advance?: components["schemas"]["FieldTripKindStatus"] | null;
             letter?: components["schemas"]["FieldTripKindStatus"] | null;
@@ -41076,6 +41116,73 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getCompanyScoreCustomFactors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The custom factors. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanyScoreCustomFactors: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    factors: {
+                        code: string;
+                        label_en: string;
+                        label_ar: string;
+                        /** @enum {string} */
+                        measure: "snags_overdue_pct" | "snags_returned_pct" | "quality_fail_pct" | "orders_open_pct" | "tasks_late_pct" | "late_days" | "issue_delay_days" | "sites_started_in_time_pct" | "avg_days_access_to_start" | "avg_days_assigned_to_access";
+                        good: number;
+                        bad: number;
+                        weight: number;
+                        party_types: string[];
+                        enabled: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getContractorPerformanceThresholds: {

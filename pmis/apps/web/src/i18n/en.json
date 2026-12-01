@@ -161,6 +161,14 @@
     "open_bookings": "Bookings",
     "letter": "Assignment letter",
     "print_letter": "Print letter",
+    "blocked": {
+      "procurement": "Procurement at this site is not approved yet, so a field-trip request is waiting.",
+      "access": "The site has no access request or permit yet, so a field-trip request is waiting."
+    },
+    "blocked_short": {
+      "procurement": "Procurement pending",
+      "access": "No access request"
+    },
     "dot": {
       "kind": {
         "vehicle": "Vehicle",
@@ -444,6 +452,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
     "incidents": "Incidents & Security"
   },
@@ -8718,7 +8727,11 @@
     "reminder_hint": "In-app notice to the L1 holders of the region, once a day.",
     "defaults": "Columns of the owner sheet",
     "discipline_view": "Discipline default view (CW/TE)",
-    "discipline_view_hint": "The Create-plan dialog opens on the caller discipline (a view default, never a permission)."
+    "discipline_view_hint": "The Create-plan dialog opens on the caller discipline (a view default, never a permission).",
+    "request_gate": "Field-trip request prerequisites",
+    "request_gate_hint": "A site that misses a checked prerequisite stays on the plan with a warning; only its field-trip request waits.",
+    "gate_procurement": "Procurement approved",
+    "gate_access": "Access request registered"
   },
   "lib": {
     "from_record": "Filled from this approved record and its site. The copy is unsigned; upload the signed copy in the record documents.",
