@@ -249,7 +249,7 @@ export class SearchService {
         ORDER BY s.site_code, d.sort_order LIMIT ${limit}`);
     }
     if (type === 'comments') {
-      // ENG-3 step 2 (contract 0.15.1453): comment text, only while the Settings option is on (search.include_comments, off by default). A comment is found only when the caller can
+      // ENG-3 step 2 (contract 0.15.1456): comment text, only while the Settings option is on (search.include_comments, off by default). A comment is found only when the caller can
       // already open its parent: a task of a site in the Site Register reach (as the tasks group) or a current register record in the module and region reach (as the registers group).
       // Row-level security on comments applies beneath. No new right.
       const st = await tx.$queryRaw<{ j: { enabled: boolean } }[]>`SELECT search_comments_json() AS j`;

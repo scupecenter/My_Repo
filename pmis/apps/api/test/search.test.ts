@@ -209,7 +209,7 @@ describe('GET /search: risks, issues, invoices and linked records', () => {
   });
 });
 
-describe('GET /search comments (0.15.1453, off by default)', () => {
+describe('GET /search comments (0.15.1456, off by default)', () => {
   const setOption = (on: boolean) =>
     db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('search.include_comments', $1::jsonb, 'test', now())
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify({ enabled: on })]);

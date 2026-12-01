@@ -5,7 +5,7 @@ Owner decision 2026-12-01 16:40 (engine reuse, ENG-3). Warehouse items are alrea
 ## This step
 A Settings option, off by default: `search.include_comments` = `{"enabled": false}`. Edited in Settings > Documents > Search (existing section). Own save with reason, If-Match and one audit row `search_comments_update`. System Admin or an `admin.settings` delegate. Guarded reader `search_comments_json()` and writer `admin_save_search_comments()`.
 
-## Step 2 (contract 0.15.1453, no migration): the search group `comments`
+## Step 2 (contract 0.15.1456, no migration): the search group `comments`
 Owner decision 2026-12-01 17:15 (Ahmed's quote-reply "نعم", relayed by Main): comment search, exposure only to those who can read the parent, off by default.
 - The group `comments` appears in `GET /search` only while the option is on. Title is the first 120 characters of the comment; subtitle is the site and task, or the register name; the hit opens the task on its site page or the register record.
 - Task comments: the task's site must be in the caller's Site Register reach (module `sites` view and region), the same rule as the tasks group.
