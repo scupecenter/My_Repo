@@ -56082,6 +56082,8 @@ export interface operations {
                 view?: string;
                 /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
                 project_phase?: components["parameters"]["DashboardProjectPhase"];
+                /** @description DB-P6 (0.15.1077): comma list of sections to return (headline, pipeline, streams, sla, gates, issues, health, delay, regions). `meta`, `basis` and `filters` always come back. Default: all. */
+                parts?: string;
                 /** @description Leave out tasks closed by an admin override. Default is the setting `dashboard.exclude_overrides` (true). The number left out is `meta.override_flagged_count`. */
                 exclude_overrides?: boolean;
             };

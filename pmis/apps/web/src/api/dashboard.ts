@@ -30,6 +30,8 @@ export interface DashboardQuery {
   project_phase?: string;
   /** 0.15.45: the unified filter tree (JSON of the sites tree, screen `dashboard`), applied by every dashboard endpoint beside the other filters */
   filter?: string;
+  /** DB-P6 (0.15.1077): only these sections of the dashboard (comma list); meta, basis and filters always come back */
+  parts?: string;
 }
 
 export type ExportFormat = 'xlsx' | 'csv';

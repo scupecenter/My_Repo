@@ -33,6 +33,21 @@ export interface DashboardParams {
 type Json = Record<string, unknown>;
 
 /** Parses and checks the query of GET /dashboard and GET /dashboard/export. */
+/** DB-P6: the sections a caller may ask for with `parts`; `meta`, `basis` and `filters` always come back. */
+export const DASHBOARD_PARTS = ['headline', 'pipeline', 'streams', 'sla', 'gates', 'issues', 'health', 'delay', 'regions'] as const;
+export function dashboardParts(q: Query): string[] | undefined {
+  const raw = oneParam(q, 'parts');
+  if (raw === undefined) return undefined;
+  const list = raw.split(',').map((x) => x.trim()).filter(Boolean);
+  const bad = list.find((x) => !(DASHBOARD_PARTS as readonly string[]).includes(x));
+  if (bad || list.length === 0) throw problems.validation([{ path: '/parts', code: 'invalid', message: `parts is a comma list of: ${DASHBOARD_PARTS.join(', ')}.` }]);
+  return list;
+}
+export function pickParts<T extends Record<string, unknown>>(full: T, parts: string[] | undefined): T {
+  if (!parts) return full;
+  const keep = new Set(['meta', 'basis', 'filters', ...parts]);
+  return Object.fromEntries(Object.entries(full).filter(([k]) => keep.has(k))) as T;
+}
 export function dashboardParams(q: Query): DashboardParams {
   const p: DashboardParams = {};
   const ref = oneParam(q, 'ref_date');
@@ -160,6 +175,7 @@ export class DashboardService {
   async get(_auth: AuthContext, q: Query): Promise<Json> {
     const regions = await this.access.requireRegions('dashboard', 'view');
     const p = dashboardParams(q);
+    const parts = dashboardParts(q);
     await this.access.requireDashboardTab(p.view);
     if (p.stream) await this.requireStream(p.stream);
     if (p.view) await this.requireView(p.view);
@@ -190,7 +206,7 @@ export class DashboardService {
     const health = (r.health ?? {}) as Json;
     const source = basis.source as string;
     const variant = await this.db.tx.$queryRaw<{ v: string }[]>`SELECT dash_pipeline_variant() AS v`;
-    return {
+    const full = {
       meta: {
         as_of: computedAt.toISOString(), // when the figures were read (up to 30 s ago when they come from the cache)
         workflow_versions: meta.workflow_versions ?? [],
@@ -249,6 +265,7 @@ export class DashboardService {
       },
       regions: { items: r.regions ?? [] },
     };
+    return pickParts(full, parts);
   }
 
   /** PUT /dashboard/pipeline-variant (Q116): the database checks the right (System Admin or dashboard administer), the value, and audits it. */

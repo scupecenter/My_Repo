@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1077 (2026-12-01): DB-P6, the dashboard in parts (additive, no migration). `GET /dashboard` takes an optional `parts` (comma list of `headline`, `pipeline`, `streams`, `sla`, `gates`, `issues`, `health`, `delay`, `regions`); the answer then holds `meta`, `basis`, `filters` and only the listed sections. An unknown name is 422 `invalid` at `/parts`. Without `parts` the answer is the whole dashboard as before. Same rights, filters and 30 s shared cache.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -22436,6 +22437,10 @@ paths:
         schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,30}$'}
         description: 'A view code from `filters.views` (CW, TE, OM; 0.11.0, Q126). Keeps the sites that have a task of the view that applies, the milestones of the view (its whole stages, or for a view of single tasks such as O&M the stages of those tasks) and the tasks of the view in the SLA and the delay attribution. Combines with `stream`. An unknown one is 422 `unknown_view`.'
       - {$ref: '#/components/parameters/DashboardProjectPhase'}
+      - name: parts
+        in: query
+        schema: {type: string}
+        description: 'DB-P6 (0.15.1077): comma list of sections to return (headline, pipeline, streams, sla, gates, issues, health, delay, regions). `meta`, `basis` and `filters` always come back. Default: all.'
       - name: exclude_overrides
         in: query
         schema: {type: boolean}

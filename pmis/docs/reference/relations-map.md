@@ -311,3 +311,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Dashboard TV mode (DB-P3, web only).** `dashPrefs.tv_zoom`, `tv_rotate`, `tv_rotate_seconds` (browser storage) drive the `?tv=1` zoom in Shell and the tab rotation in Dashboard.tsx. No API, table, setting or permission.
 
 **Dashboard saved view look and layout (DB-P4, web only).** A `dashboard` saved view keeps `filters.tab`, `density`, `number_size` and `layout` (`order`, `hidden`) as free keys of `saved_views.filters`; applying it saves the layout through the reader's own layout write (`useMyDashboardWidgetOps`). No API, table, setting or permission change.
+
+**Dashboard lazy cards and parts (DB-P6).** `LazyBlock` mounts the cards after the first two when near the viewport (`dashPrefs.lazy`); `GET /dashboard?parts=` (`dashboardParts`, `pickParts` in `dashboard.service.ts`) returns `meta`, `basis`, `filters` and the listed sections from the same cached `dash_overview` result. No table, setting or permission change.
