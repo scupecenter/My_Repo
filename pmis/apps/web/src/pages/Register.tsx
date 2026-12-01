@@ -68,7 +68,8 @@ import {
   useGridColumnMenu,
 } from "@/components/GridColumnAdmin";
 import { HlcLegacyDialog } from "@/components/P4cPanels";
-import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
+import { setDuplicateSource, DUPLICATE_EVENT, COPY_SITES_EVENT } from "@/lib/registerDuplicate";
+import { CopyToSitesDialog } from "@/components/CopyToSitesDialog";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
@@ -495,6 +496,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     window.addEventListener(DUPLICATE_EVENT, on);
     return () => window.removeEventListener(DUPLICATE_EVENT, on);
   });
+  // m124: the row menu opens Copy to sites for that row
+  const [copySitesId, setCopySitesId] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setCopySitesId(String((e as CustomEvent<{ id: string }>).detail?.id ?? ""));
+    window.addEventListener(COPY_SITES_EVENT, on);
+    return () => window.removeEventListener(COPY_SITES_EVENT, on);
+  }, []);
   // The 8-second undo of the last saved edit (inline, bulk-free cell edit or board drag): the toast button and Ctrl+Z (outside text fields) run the same function once.
   const lastUndo = useRef<UndoEntry | null>(null);
   // N-080: the last 10 saved edits with their revert (the history panel below the toolbar); the 8-second limit is only for the toast and Ctrl+Z
@@ -1374,6 +1382,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                         }
                       }}
                       data-row-duplicate={tmp ? undefined : r.id}
+                      data-row-copy-sites={tmp || !def.site_scoped ? undefined : r.id}
                       data-testid={`reg-row-${r.id}`}
                       data-state={r.state}
                       data-locked={r.locked || undefined}
@@ -1578,6 +1587,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           <Download size={16} />
           {t("registers.more")}
         </button>
+      )}
+      {copySitesId && real.find((x) => x.id === copySitesId) && (
+        <CopyToSitesDialog def={def} record={real.find((x) => x.id === copySitesId)!} open onClose={() => setCopySitesId(null)} />
       )}
       <RegisterDrawer
         def={def}
