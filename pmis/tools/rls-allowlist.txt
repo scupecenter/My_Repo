@@ -77,3 +77,4 @@ company_score_adjustments # append-only manual adjustments; REVOKE ALL from pmis
 register_table_links # table-link picker config; REVOKE ALL from PUBLIC, granted only to definer and reset owner, read by definer functions (1088_table_link_picker)
 alert_rule_runs # automation run log; owned by definer, REVOKE ALL from PUBLIC, no pmis_app grant, read and written only by definer functions (0614_automation_centre)
 company_score_custom # one row of custom factors; REVOKE ALL from pmis_app, read and written only by definer functions (1180_company_score_custom)
+outbound_channels # messenger channel config with the encrypted key; pmis_app has no INSERT/UPDATE/DELETE and SELECT only on the columns other than secret_enc (db/sql/app_grants.sql:134-136, 1005 migration lines 264-266), written only by definer functions, definer and reset owner hold the table grants (1005 lines 257, 271) (1005_notification_channels)
