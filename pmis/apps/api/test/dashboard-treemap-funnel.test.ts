@@ -19,6 +19,6 @@ describe("dashboard catalogue: treemap and funnel leave as cards (0959, DB-M)", 
     const codes = r.rows[0]!.codes;
     expect(codes).not.toContain("sites_treemap");
     expect(codes).not.toContain("pipeline_funnel");
-    for (const keep of ["goals", "ops_scurve", "ops_phase", "pinned_views", "regions", "pipeline", "region_health"]) expect(codes).toContain(keep);
+    for (const keep of ["goals", "ops_scurve", "ops_phase", "pinned_views", "regions", "pipeline", "region_health", "kpi_disciplines"]) expect(codes).toContain(keep);
   });
 });
