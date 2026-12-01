@@ -53,4 +53,27 @@ describe('expiry radar screen', () => {
     for (const d of [7, 14, 30]) await u.click(within(screen.getByTestId(`radar-lead-permits_hse-${d}`)).getByRole('button'));
     expect(screen.getByTestId('radar-save')).toBeDisabled();
   });
+
+  it('keeps the per-source switch, recipients and repeat days through a save (1450); a new source starts off', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await screen.findByTestId('radar-row-permits_hse');
+    expect(screen.getByTestId('radar-on-permits_hse')).toBeChecked();
+    expect(screen.getByTestId('radar-recipients-permits_hse')).toHaveValue('matrix');
+    expect(screen.getByTestId('radar-repeat-permits_hse')).toHaveValue(0);
+    await u.selectOptions(screen.getByTestId('radar-recipients-permits_hse'), 'both');
+    await u.clear(screen.getByTestId('radar-repeat-permits_hse'));
+    await u.type(screen.getByTestId('radar-repeat-permits_hse'), '5');
+    await u.selectOptions(screen.getByTestId('radar-add'), 'tools_equipment');
+    expect(await screen.findByTestId('radar-on-tools_equipment')).not.toBeChecked();
+    await u.click(screen.getByTestId('radar-save'));
+    await u.type(await screen.findByTestId('radar-dialog-reason'), 'Notice the creator too, repeat weekly');
+    await u.click(screen.getByTestId('radar-dialog-submit'));
+    await screen.findByTestId('radar-row-tools_equipment');
+    const saved = await api.get<ExpiryRadarSetting>('/settings/expiry-radar');
+    const p = saved.registers.find((r) => r.register_key === 'permits_hse');
+    expect([p?.enabled, p?.recipients, p?.repeat_days]).toEqual([true, 'both', 5]);
+    expect(saved.registers.find((r) => r.register_key === 'tools_equipment')?.enabled).toBe(false);
+  });
 });

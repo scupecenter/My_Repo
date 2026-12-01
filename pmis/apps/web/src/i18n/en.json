@@ -5677,6 +5677,15 @@
     "restore_note": "The register is available again with all its records."
   },
   "radar": {
+    "on": "On",
+    "on_hint": "Switch this source on or off. A new source starts off.",
+    "recipients": "Who is noticed",
+    "recipients_hint": "Only people who already have access to the record are noticed. If none qualifies, the Matrix holders get it, then the System Admins. No access is created.",
+    "rec_matrix": "Matrix holders",
+    "rec_responsible": "Responsible person",
+    "rec_both": "Both",
+    "repeat": "Repeat every (days)",
+    "repeat_hint": "0 means off. Otherwise the notice is sent again every N days once the date is inside the smallest lead time.",
     "title": "Expiry radar",
     "note": "Warns the people who hold the register row (Matrix) in the bell when a date that ends something is close: a permit's valid-to date, a lease expiry, an equipment due date. One notice for each lead time reached. Nothing is changed on the record. Who is warned and whether the notice is also mailed are set in the Matrix and in Mail kinds.",
     "enabled": "The radar is on",

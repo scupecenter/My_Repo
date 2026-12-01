@@ -22162,6 +22162,10 @@ export interface components {
             field_label_ar?: string | null;
             /** @description Ascending. */
             lead_days: number[];
+            enabled?: boolean;
+            /** @enum {string} */
+            recipients?: "matrix" | "responsible" | "both";
+            repeat_days?: number;
         };
         ExpiryRadarCandidate: {
             register_key: string;
@@ -40560,6 +40564,10 @@ export interface operations {
                         register_key: string;
                         field: string;
                         lead_days: number[];
+                        enabled?: boolean;
+                        /** @enum {string} */
+                        recipients?: "matrix" | "responsible" | "both";
+                        repeat_days?: number;
                     }[];
                 };
             };

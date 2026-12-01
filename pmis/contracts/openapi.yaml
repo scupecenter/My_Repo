@@ -435,6 +435,7 @@ info:
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
+    - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. Additive.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -9638,6 +9639,9 @@ paths:
                         register_key: {type: string}
                         field: {type: string}
                         lead_days: {type: array, minItems: 1, maxItems: 6, items: {type: integer, minimum: 1, maximum: 365}}
+                        enabled: {type: boolean, description: 'Per-source switch (1450). Absent keeps true.'}
+                        recipients: {type: string, enum: [matrix, responsible, both], description: 'Who is noticed (1450). Absent keeps matrix.'}
+                        repeat_days: {type: integer, minimum: 0, maximum: 365, description: 'Repeat the notice every N days inside the smallest lead; 0 = off (1450).'}
       responses:
         '200':
           description: Saved.
@@ -30802,6 +30806,9 @@ components:
         field_label_en: { type: [string, 'null'] }
         field_label_ar: { type: [string, 'null'] }
         lead_days: { type: array, items: { type: integer, minimum: 1, maximum: 365 }, description: 'Ascending.' }
+        enabled: { type: boolean }
+        recipients: { type: string, enum: [matrix, responsible, both] }
+        repeat_days: { type: integer, minimum: 0, maximum: 365 }
     ExpiryRadarCandidate:
       type: object
       required: [register_key, fields]

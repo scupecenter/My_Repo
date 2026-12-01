@@ -12,3 +12,6 @@ Settings > Alerts > Expiry radar (System Admin or a delegate of `admin.settings`
 - Who is warned: the Matrix row of the register and region (unchanged).
 - Mail: the kind `expiry_radar` is mailed only when added in Alerts > Mail (unchanged).
 - Records are never changed by the radar.
+
+## Per-source options and recipients (1450)
+Each entry of `expiry.radar` also has `enabled` (default true for existing entries; new sources are added off), `recipients` (`matrix`, `responsible` = the record creator, `both`; default `matrix`) and `repeat_days` (0 = off). Recipients pass `reminder_recipients_checked`: a person is noticed only if they already have access to the record (active, in scope of its region and module); otherwise the Matrix holders; otherwise the System Admins. No right is created. New sources, all off: contractors `contract_end`, car_dispatcher `insurance_expiry`, `permit_expiry`, `inspection_date`, acquisition `lease_termination_notice_date`.
