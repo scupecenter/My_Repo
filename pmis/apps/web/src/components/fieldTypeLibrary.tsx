@@ -120,10 +120,17 @@ export const FIELD_TYPE_CODES = Object.keys(FIELD_INPUTS);
 
 
 /** One input for one register field, from its contract type. `has_expiry` and other yes/no fields are switches (Q63c). */
-export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: { field: RegisterField; value: unknown; onChange: (v: unknown) => void; disabled?: boolean; invalid?: boolean; ctx?: FieldCtx }) {
+/** R3-1: what a screen may add to the input of one field without leaving the library: its own test id and id, the limits and the hint of the control. Nothing here changes the type or the stored value. */
+export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string };
+
+export function FieldInput({ field, value, onChange, disabled, invalid, ctx, extra }: { field: RegisterField; value: unknown; onChange: (v: unknown) => void; disabled?: boolean; invalid?: boolean; ctx?: FieldCtx; extra?: FieldExtra }) {
   const { t, i18n } = useTranslation();
-  const id = `reg-field-${field.code}`;
+  const id = extra?.id ?? `reg-field-${field.code}`;
   const ro = disabled || field.read_only;
-  const common = { id, 'data-testid': id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined };
+  const limits: Omit<FieldExtra, 'id' | 'testid'> = { ...extra };
+  delete (limits as FieldExtra).id;
+  delete (limits as FieldExtra).testid;
+  const testid = extra?.testid;
+  const common = { id, 'data-testid': testid ?? id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined, ...limits };
   return fieldInputFor(field.type)({ field, value, onChange, ctx, id, ro, common, t, i18n });
 }

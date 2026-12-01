@@ -40,4 +40,15 @@ describe('EntityForm and the field-type library (E1)', () => {
     for (const c of ['date', 'number', 'yes_no', 'list', 'external_party', 'user', 'multi_user', 'multi_site', 'file', 'child_list', 'multi_list', 'warehouse_item']) expect(FIELD_TYPE_CODES).toContain(c);
     expect(fieldInputFor('nothing_known')).toBeTypeOf('function');
   });
+
+  it('a screen can give a field its own test id, limits and hint, and a one-column layout (R3-1)', () => {
+    render(<EntityForm fields={fields.filter((f) => f.code === 'qty')} data={{ qty: 2 }} onChange={() => {}} columns={1}
+      extras={{ qty: { testid: 'my-qty', min: 0, max: 100, step: '0.001', placeholder: 'p' } }} />);
+    const el = screen.getByTestId('my-qty');
+    expect(el).toHaveAttribute('min', '0');
+    expect(el).toHaveAttribute('max', '100');
+    expect(el).toHaveAttribute('step', '0.001');
+    expect(el).toHaveAttribute('placeholder', 'p');
+    expect(screen.getByTestId('entity-form').className).not.toContain('sm:grid-cols-2');
+  });
 });
