@@ -7,13 +7,14 @@ import { PdfService } from '../pdf/pdf.service';
 import { ExportAction } from '../security/export-lock';
 import { reportHtml, reportWordDoc } from './report-html';
 import { reportXlsx } from './report-xlsx';
+import { ReportDesignsService } from './report-designs.service';
 import { ReportSchedulesService } from './report-schedules.service';
 import { ReportsService } from './reports.service';
 
 /** Report Center (contract 0.15.598): the ready report library and a run. Reads only, through the register screens' own read path. */
 @Controller()
 export class ReportsController {
-  constructor(private readonly svc: ReportsService, private readonly pdf: PdfService, private readonly schedules: ReportSchedulesService) {}
+  constructor(private readonly svc: ReportsService, private readonly pdf: PdfService, private readonly schedules: ReportSchedulesService, private readonly designs: ReportDesignsService) {}
 
   /** Settings > Reports: logo, header, formats per role, row limit, hidden reports, log retention (a reason and If-Match to change; audited). */
   @Get('settings/reports')
@@ -50,6 +51,23 @@ export class ReportsController {
   @HttpCode(204)
   async removeSchedule(@Param('id') id: string): Promise<void> {
     await this.schedules.remove(id);
+  }
+
+  /** Saved designs of a report (R3): the caller's own and the shared ones of other people. Options only, no figures. */
+  @Get('reports/designs')
+  listDesigns(@Query('report_key') key?: string) {
+    return this.designs.list(key);
+  }
+
+  @Put('reports/designs')
+  saveDesign(@Body() body: unknown) {
+    return this.designs.save(body);
+  }
+
+  @Delete('reports/designs/:id')
+  @HttpCode(204)
+  async removeDesign(@Param('id') id: string): Promise<void> {
+    await this.designs.remove(id);
   }
 
   @Get('reports/deliveries')

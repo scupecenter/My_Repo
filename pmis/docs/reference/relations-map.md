@@ -318,3 +318,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Report Center alerts.** `report_schedules.alert` (1634) is read by the schedule job (`report_schedules_due_unattended` row, then the report run as the owner); met: the send path of 0896 as before; not met: `report_schedule_alert_result` and no delivery. Same switch `export.unattended` and lock `disable_export`.
 
 **Report Center calculated columns and colours.** No new relation; `applyLayout` runs on the finished run (after the register read and its grants, regions and row rules) so it only combines figures already shown. `calc` and `colours` are run options, so `/run`, the PDF, Word, Excel and picture routes, `send` and schedule `params` all apply them; export lock and format settings are unchanged.
+
+**Report Center saved designs.** `report_designs` (1636, owner users.id) holds options only; its three functions are the only way in. A shared design is listed to every signed-in user, but opening one only fills the page's options in: the run (`/reports/{key}/run`) reads the register under the reader's own grants, regions and row rules. Data reset: KEEP.
