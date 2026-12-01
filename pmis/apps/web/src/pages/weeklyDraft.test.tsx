@@ -14,6 +14,7 @@ describe('B5: the weekly status draft of the site', () => {
     await signIn('pm');
     renderApp(<SiteWeeklyDraft siteId={siteIdOf(0)} />);
     const area = (await screen.findByTestId('weekly-draft-text')) as HTMLTextAreaElement;
+    expect(area.getAttribute('aria-label')).toBeTruthy();
     await waitFor(() => expect(area.value).toContain('Civil works'));
     expect(screen.getByTestId('weekly-draft-chip')).toBeInTheDocument();
     expect(screen.getByTestId('weekly-draft-copy')).toBeInTheDocument();

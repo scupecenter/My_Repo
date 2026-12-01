@@ -42,6 +42,7 @@ export function SiteWeeklyDraft({ siteId }: { siteId: string }) {
       <textarea
         className="input min-h-40 w-full font-mono text-sm"
         data-testid="weekly-draft-text"
+        aria-label={t('site.weekly_draft')}
         value={text}
         onChange={(e) => setEdited(e.target.value)}
       />
