@@ -17826,6 +17826,7 @@ paths:
     post:
       tags: [documents]
       operationId: placeLegalHold
+      x-step-up: true
       summary: Place a legal hold on a file or on a site
       description: |
         Same people as the list. A hold on a file covers all versions of its file group; a hold on a site covers every file in the slots of that site.
@@ -17860,6 +17861,7 @@ paths:
     post:
       tags: [documents]
       operationId: releaseLegalHold
+      x-step-up: true
       summary: Release a legal hold
       description: Same people as the list. The row is kept with the release reason, who and when (audited `legal_hold_release`). 409 `invalid_transition` when it is released already.
       requestBody:

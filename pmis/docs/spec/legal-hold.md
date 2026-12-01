@@ -19,6 +19,9 @@ A hold freezes the removal of stored documents while a dispute, audit or investi
 - A hold is never deleted: release records who, when and why. One active hold per file and per site.
 - Audited: `legal_hold_place` and `legal_hold_release`, with before and after, the reason, the site and the region.
 
+## Step-up and the Archive row
+Place and release also require a fresh step-up (`StepUpService.require`), like the other admin routes (401 `step_up_required`). In the Archive, an admin-only lock button on each row opens a dialog to place a hold on the file or the site, or release the existing one (hover hint, EN/AR). No new setting: holds exist only once an admin places one.
+
 ## Data
 `legal_holds`: scope, file_id, site_id, region_id, reason, placed_by/at, released_by/at, release_reason. RLS enabled and forced, region read policy, no grant to the app role, written only by the definer doors (EXECUTE for the three doors only, to the app role).
 

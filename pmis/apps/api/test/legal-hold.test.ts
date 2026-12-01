@@ -76,4 +76,15 @@ describe('legal hold', () => {
     expect((await admin.call('post', '/legal-holds', { scope: 'file', target_id: up.body.id, reason: 'x' })).status).toBe(422);
     expect((await q('SELECT 1 FROM legal_holds WHERE file_id = $1', [up.body.id])).length).toBe(0);
   });
+
+  it('place and release need a fresh step-up, as the other admin routes do', async () => {
+    const f = await docFlow(app, db, 'A2', { region: 5 });
+    const s = await slotOf(f.e.api, f.taskId, 'A2');
+    const up = await upload(f.e.api, f.taskId, s.id, PDF, 'step.pdf');
+    const noStep = (await plainAdmin(app, db, false)).api;
+    const r = await noStep.call('post', '/legal-holds', { scope: 'file', target_id: up.body.id, reason: 'needs step-up' });
+    expect(r.status).toBe(401);
+    expect(r.body.code).toBe('step_up_required');
+    expect((await q('SELECT 1 FROM legal_holds WHERE file_id = $1', [up.body.id])).length).toBe(0);
+  });
 });
