@@ -65,36 +65,38 @@ export function FinanceHubPage() {
   const summary = useFinanceHubSummary(w.advances || w.invoices);
   const outstanding = useFinanceHubOutstanding(w.outstanding);
   const s: FinanceHubSummary | undefined = summary.data;
+  const adv = s?.advances ?? null;
+  const inv = s?.invoices ?? null;
   const [b0, b1] = cfg.aging_days ?? FINANCE_HUB_SEED.aging_days;
   const anyCard = w.advances || w.invoices || w.quick_links || w.templates || w.outstanding;
   const noAccess = s && s.advances == null && s.invoices == null && outstanding.data?.rows == null;
   const hubDefs: HubWidgetDef[] = [
-    { id: 'advances', enabled: Boolean(w.advances && s?.advances), render: () => (
+    { id: 'advances', enabled: Boolean(w.advances && adv), render: () => (
             <HubWidget ids={FINANCE_HUB_IDS} id="advances" icon="financeHub" title={t('fhub.adv_title')} link={{ to: '/registers/financial_advances?record_type=advance', label: t('fhub.open_register') }}>
-              <Stat label={t('fhub.adv_open')} value={s.advances.open_count} testid="fh-adv-open" />
-              <Stat label={t('fhub.adv_overdue', { days: cfg.settle_warn_days })} value={s.advances.overdue_count} testid="fh-adv-overdue" tone={s.advances.overdue_count > 0 ? 'late' : undefined} />
-              {s.advances.open_amount != null
-                ? <Stat label={t('fhub.adv_amount')} value={`${fmtAmount(s.advances.open_amount, i18n.language)} ${s.advances.currency ?? 'LYD'}`} testid="fh-adv-amount" />
+              <Stat label={t('fhub.adv_open')} value={adv!.open_count} testid="fh-adv-open" />
+              <Stat label={t('fhub.adv_overdue', { days: cfg.settle_warn_days })} value={adv!.overdue_count} testid="fh-adv-overdue" tone={adv!.overdue_count > 0 ? 'late' : undefined} />
+              {adv!.open_amount != null
+                ? <Stat label={t('fhub.adv_amount')} value={`${fmtAmount(adv!.open_amount, i18n.language)} ${adv!.currency ?? 'LYD'}`} testid="fh-adv-amount" />
                 : <p className="text-xs text-mute" data-testid="fh-adv-amount-hidden">{t('fhub.amounts_hidden')}</p>}
             </HubWidget>
     ) },
-    { id: 'invoices', enabled: Boolean(w.invoices && s?.invoices), render: () => (
+    { id: 'invoices', enabled: Boolean(w.invoices && inv), render: () => (
             <HubWidget ids={FINANCE_HUB_IDS} id="invoices" icon="financeHub" title={t('fhub.inv_title')} link={{ to: '/registers/invoices', label: t('fhub.open_register') }}>
-              <Stat label={t('fhub.inv_open')} value={s.invoices.open_count} testid="fh-inv-open" />
-              <Stat label={t('fhub.inv_overdue')} value={s.invoices.overdue_count} testid="fh-inv-overdue" tone={s.invoices.overdue_count > 0 ? 'late' : undefined} />
+              <Stat label={t('fhub.inv_open')} value={inv!.open_count} testid="fh-inv-open" />
+              <Stat label={t('fhub.inv_overdue')} value={inv!.overdue_count} testid="fh-inv-overdue" tone={inv!.overdue_count > 0 ? 'late' : undefined} />
               <div className="mt-1 border-t border-line pt-2">
                 <p className="mb-1 text-xs font-semibold text-mute">{t('fhub.inv_by_state')}</p>
                 {(['Received', 'UnderReview', 'Approved', 'Disputed'] as const).map((st) => (
                   <Stat key={st} label={t(`fhub.inv_state_${st}`)} value={s.invoices?.by_state?.[st] ?? 0} testid={`fh-inv-state-${st}`} />
                 ))}
                 <p className="mb-1 mt-2 text-xs font-semibold text-mute">{t('fhub.inv_aging')}</p>
-                <Stat label={t('fhub.inv_age_first', { days: b0 })} value={s.invoices.aging.first} testid="fh-inv-age-first" />
-                <Stat label={t('fhub.inv_age_second', { from: b0 + 1, to: b1 })} value={s.invoices.aging.second} testid="fh-inv-age-second" />
-                <Stat label={t('fhub.inv_age_third', { days: b1 })} value={s.invoices.aging.third} testid="fh-inv-age-third" />
+                <Stat label={t('fhub.inv_age_first', { days: b0 })} value={inv!.aging.first} testid="fh-inv-age-first" />
+                <Stat label={t('fhub.inv_age_second', { from: b0 + 1, to: b1 })} value={inv!.aging.second} testid="fh-inv-age-second" />
+                <Stat label={t('fhub.inv_age_third', { days: b1 })} value={inv!.aging.third} testid="fh-inv-age-third" />
               </div>
             </HubWidget>
     ) },
-    { id: 'budget', enabled: Boolean(w.invoices && s?.invoices), render: () => <BudgetCard /> },
+    { id: 'budget', enabled: Boolean(w.invoices && inv), render: () => <BudgetCard /> },
     { id: 'outstanding', enabled: Boolean(w.outstanding && outstanding.data?.rows), render: () => {
       const rows = outstanding.data?.rows ?? [];
       return (
