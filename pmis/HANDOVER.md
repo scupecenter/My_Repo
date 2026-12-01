@@ -251,3 +251,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+- 2026-11-30 (FINAL-R2, migration 1760, contract 0.15.1760): the default auto-read rules are loaded into the engine of 0857 (Settings > Register links auto-fill): invoice and warehouse read PO/WO No. and PR No. of the picked order, quality reads its Team, dismantle reads the RN number of its closing return note. gecol/hlc/car_dispatcher/financial_advances keep the SHOW derive rules (0363, 1090). Source: migration 1760, spec `docs/plans/specs/auto-read-rules-seed.md`.
