@@ -55,7 +55,7 @@ export function IssueTaskMap() {
       <p role="status" className={`chip ${d.counts.not_classified > 0 ? 'bg-waitBg text-waitInk' : 'bg-doneBg text-doneInk'}`} data-testid="issue-map-banner" data-unclassified={d.counts.not_classified}>
         {d.counts.not_classified > 0 ? t('issueMap.banner_unclassified', { n: d.counts.not_classified }) : t('issueMap.banner_ok')}
       </p>
-      <StandardTable<IssueTaskMapItem> screen="issue-task-map" testid="itm" cols={cols} rows={d.items} rowId={(r) => r.task_code} rowTestId={(r) => `issue-map-${r.task_code}`}
+      <StandardTable<IssueTaskMapItem> screen="issue-task-map" export={false} testid="itm" cols={cols} rows={d.items} rowId={(r) => r.task_code} rowTestId={(r) => `issue-map-${r.task_code}`}
         rowAttrs={(r) => ({ 'data-active': String(r.is_active) })}
         empty={t('tstd.empty')} exportName="issue-task-map" noun="items" />
       {dlg && (

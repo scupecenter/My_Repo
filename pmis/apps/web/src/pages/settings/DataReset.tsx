@@ -310,7 +310,7 @@ function PlanTable({ rows, title, col, testid }: { rows: DataResetPlanTable[]; t
   return (
     <div className="overflow-x-auto">
       {title && <h4 className="mb-1 text-sm font-semibold">{title}</h4>}
-      <StandardTable screen={`data-reset-${testid}`} testid={testid} ariaLabel={title || testid} noun="items" exportName="data-reset"
+      <StandardTable export={false} screen={`data-reset-${testid}`} testid={testid} ariaLabel={title || testid} noun="items" exportName="data-reset"
         cols={[
           { id: 'table', label: t('dr.col_table'), w: 260, pinned: true, text: (r) => r.table, cell: (r) => <span className="mono text-xs" dir="ltr">{r.table}</span> },
           { id: 'rows', label: t('dr.col_rows'), w: 160, text: (r) => col(r), cell: (r) => <span className="block text-end">{col(r)}</span> },

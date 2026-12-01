@@ -30,7 +30,7 @@ export function TimeInStatePanel({ taskId }: { taskId: string }) {
       <h3 id="dr-tis" className="mb-1 flex items-center gap-1 font-semibold"><Hourglass size={14} aria-hidden />{t('tis.title')}</h3>
       <p className="mb-2 text-sm text-mute">{t('tis.hint')}</p>
       {d.current_state && <p className="mb-2 text-sm" data-testid="tis-current">{t('tis.now_at', { level: t(`level.${d.current_state}`) })}</p>}
-      <StandardTable screen="time-in-state" testid="tis-table" cols={[
+      <StandardTable screen="time-in-state" export={false} testid="tis-table" cols={[
         { id: 'level', label: t('tis.level'), w: 130, pinned: true, text: (i) => t(`level.${i.state}`), cell: (i) => t(`level.${i.state}`) },
         { id: 'visits', label: t('tis.visits'), w: 80, text: (i) => String(i.visits), cell: (i) => <span className="mono">{i.visits}</span> },
         { id: 'total', label: t('tis.total'), w: 110, text: (i) => fmtDuration(i.total_seconds, units), cell: (i) => <span className="mono">{fmtDuration(i.total_seconds, units)}</span> },

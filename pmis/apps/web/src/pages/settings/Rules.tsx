@@ -47,7 +47,7 @@ export function Dlp() {
       </section>
       <section className="card space-y-2 p-4">
         <h2 className="font-bold">{t('rules.versions')}</h2>
-        <StandardTable<H> screen="dlp-versions" testid="dlp-versions" cols={cols} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`}
+        <StandardTable<H> screen="dlp-versions" export={false} testid="dlp-versions" cols={cols} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`}
           empty={t('tstd.empty')} exportName="dlp-versions" noun="items" />
       </section>
       {open && (

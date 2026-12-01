@@ -92,7 +92,7 @@ export function Notifications() {
       <section className="card p-4">
         <h2 className="mb-2 font-bold">{t('np.matrix')}</h2>
         {matrixErrs.length > 0 && <ul role="alert" className="mb-2 text-xs text-lateInk" data-testid="np-matrix-errors">{matrixErrs.map(([k, c]) => <li key={k}>{k}: {t(`fieldError.${c}`, { defaultValue: c })}</li>)}</ul>}
-        <StandardTable<CatalogueRow> screen="notification-policy-matrix" testid="npm" cols={mcols} rows={mrows} rowId={(c) => c.code}
+        <StandardTable<CatalogueRow> screen="notification-policy-matrix" export={false} testid="npm" cols={mcols} rows={mrows} rowId={(c) => c.code}
           rowTestId={(c) => `np-row-${c.code}`} rowAttrs={(c) => ({ 'data-locked': String(isLocked(c)) })}
           group={(c) => ({ key: c.category, label: t(`np.cat_${c.category}`) })}
           empty={t('tstd.empty')} exportName="notification-policy-matrix" noun="items" />

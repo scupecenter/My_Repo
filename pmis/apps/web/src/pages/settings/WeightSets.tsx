@@ -665,7 +665,7 @@ export function WeightSets() {
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
       <section className="card overflow-x-auto p-4">
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <StandardTable screen="weights-versions" testid="weights-versions" ariaLabel={t("rules.versions")} noun="items" exportName="weights-versions"
+        <StandardTable screen="weights-versions" export={false} testid="weights-versions" ariaLabel={t("rules.versions")} noun="items" exportName="weights-versions"
           cols={[
             { id: "version", label: t("slaSet.vcol_version"), w: 200, pinned: true, multi: true, text: (w) => `v${w.version} ${t(`rules.status_${w.status}`)}`,
               cell: (w) => (

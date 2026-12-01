@@ -174,7 +174,7 @@ export function DashboardSettings() {
           {t("dashSettings.thresholds")}
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
-        <StandardTable screen="dashboard-thresholds" testid="dsettings" cols={[
+        <StandardTable screen="dashboard-thresholds" export={false} testid="dsettings" cols={[
           { id: "kpi", label: t("dashSettings.kpi"), w: 260, pinned: true, text: (k) => `${label(k)} (${t(`dashSettings.unit_${k.unit}`)})`, cell: (k) => <>{label(k)}{" "}<span className="text-xs text-mute">({t(`dashSettings.unit_${k.unit}`)})</span></> },
           { id: "direction", label: t("dashSettings.direction"), w: 130, text: (k) => t(`dashSettings.dir_${k.direction}`), cell: (k) => <span className="text-mute">{t(`dashSettings.dir_${k.direction}`)}</span> },
           { id: "green", label: t("dashSettings.green"), w: 120, action: true, text: () => "", cell: (k) => (

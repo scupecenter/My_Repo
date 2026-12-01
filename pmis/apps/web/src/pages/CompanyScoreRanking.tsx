@@ -22,7 +22,7 @@ export function CompanyScoreRanking() {
     <section className="card space-y-2 p-4" data-testid="cr-score">
       <h2 className="font-bold">{t('companyScore.ranking_title')}</h2>
       <p className="text-sm text-mute">{t('companyScore.note')}</p>
-      <StandardTable<S> screen="company-score-ranking" testid="rank" cols={cols} rows={q.data?.items ?? []} rowId={(s) => s.party_id} rowTestId={(s) => `rank-${s.name}`}
+      <StandardTable<S> screen="company-score-ranking" export={false} testid="rank" cols={cols} rows={q.data?.items ?? []} rowId={(s) => s.party_id} rowTestId={(s) => `rank-${s.name}`}
         empty={t('companyScore.none')} exportName="company-score-ranking" noun="items"
         rowExpand={(s) => (open === s.party_id ? <div className="border-b border-line p-2"><CompanyScoreBody s={s} bound={q.data!.adjust_bound} /></div> : null)} />
     </section>

@@ -39,7 +39,7 @@ export function ContractorPerformance() {
       <p className="text-sm text-mute">{t('contractorPerf.note')}</p>
       {q.data && !q.data.items.length && <p className="text-sm">{t('contractorPerf.none')}</p>}
       {!!q.data?.items.length && (
-        <StandardTable<ContractorPerformanceRow> screen="contractor-performance" testid="cr-perf" cols={cols} rows={q.data.items} rowId={(r) => r.party_id} rowTestId={(r) => `perf-${r.name}`} exportName="contractor-performance" noun="items" />
+        <StandardTable<ContractorPerformanceRow> screen="contractor-performance" export={false} testid="cr-perf" cols={cols} rows={q.data.items} rowId={(r) => r.party_id} rowTestId={(r) => `perf-${r.name}`} exportName="contractor-performance" noun="items" />
       )}
     </section>
   );

@@ -69,7 +69,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
       <p className="text-sm text-mute">{t('npp.note')}</p>
       {off && <p className="rounded-md bg-card2 p-2 text-sm" data-testid="npp-locked">{t('npp.locked')}</p>}
 
-      <StandardTable screen="notification-prefs" testid="npp-types" cols={[
+      <StandardTable screen="notification-prefs" export={false} testid="npp-types" cols={[
         { id: 'type', label: t('np.type'), w: 320, pinned: true, text: (x) => (ar ? x.label_ar : x.label_en) ?? '', cell: (x) => <>{ar ? x.label_ar : x.label_en}{x.mandatory && <span className="ms-2 text-xs text-mute">{t('np.locked')}</span>}</> },
         ...(['in_app', 'email'] as const).map((ch) => ({ id: `ch_${ch}`, label: t(`np.ch_${ch}`), w: 90, action: true, text: () => '', cell: (x: NotificationPrefs['types'][number]) => (
           <span className="block text-center"><input type="checkbox" aria-label={`${ar ? x.label_ar : x.label_en} ${t(`np.ch_${ch}`)}`} data-testid={`npp-ch-${x.code}-${ch}`} disabled={off || x.mandatory}

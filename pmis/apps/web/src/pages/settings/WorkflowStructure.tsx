@@ -48,7 +48,7 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
         <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
-        <StandardTable screen="wfe-mig-preview" testid="wfe-mig-table" ariaLabel={t('wfe.migrate_title')} noun="sites" exportName="migration-preview"
+        <StandardTable screen="wfe-mig-preview" export={false} testid="wfe-mig-table" ariaLabel={t('wfe.migrate_title')} noun="sites" exportName="migration-preview"
           cols={[
             { id: 'site', label: t('wfe.site'), w: 130, pinned: true, text: (s) => s.site_code, cell: (s) => <span className="mono">{s.site_code}</span> },
             { id: 'v', label: 'v', w: 70, text: (s) => String(s.from_version), cell: (s) => s.from_version },
@@ -78,7 +78,7 @@ export function MigrationLog() {
   return (
     <section className="space-y-2 border-t border-line pt-3" data-testid="wfe-migrations">
       <h3 className="font-bold">{t('wfe.migration_log')}</h3>
-      <StandardTable screen="wfe-migrations" testid="wfe-migrations-table" ariaLabel={t('wfe.migration_log')} noun="items" exportName="site-migrations"
+      <StandardTable screen="wfe-migrations" export={false} testid="wfe-migrations-table" ariaLabel={t('wfe.migration_log')} noun="items" exportName="site-migrations"
         cols={[
           { id: 'site', label: t('wfe.site'), w: 130, pinned: true, text: (m) => m.site_code ?? '', cell: (m) => <span className="mono">{m.site_code}</span> },
           { id: 'from', label: t('wfe.from_version'), w: 90, text: (m) => `v${m.from_version}`, cell: (m) => <>v{m.from_version}</> },

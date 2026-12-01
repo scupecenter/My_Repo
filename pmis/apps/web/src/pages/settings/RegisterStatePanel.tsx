@@ -50,7 +50,7 @@ export function RegisterStatePanel() {
       <p className="text-sm text-mute">{t('regstate.note')}</p>
       {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
       {q.isError && <p className="text-danger">{t('errors.generic')}</p>}
-      <StandardTable<RegisterState> screen="register-states" testid="regstate" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`}
+      <StandardTable<RegisterState> screen="register-states" export={false} testid="regstate" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`}
         empty={t('tstd.empty')} exportName="register-states" noun="items" />
       <FormDialog inline open={!!chg} onClose={close} testid="register-state-dialog" title={title} error={err} busy={set.isPending} onSubmit={(reason) => void submit(reason)}>
         {chg && <p className="text-sm text-mute">{t(chg.enabled === false ? 'regstate.disable_note' : chg.locked ? 'regstate.lock_note' : 'regstate.restore_note')}</p>}

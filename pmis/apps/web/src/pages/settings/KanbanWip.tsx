@@ -34,7 +34,7 @@ export function KanbanWip() {
     <section className="card space-y-3 p-4" data-testid="page-kanban-wip">
       <h2 className="font-bold">{t('board.wip_title')}</h2>
       <p className="text-sm text-mute">{t('board.wip_note')}</p>
-      <StandardTable screen="kanban-wip" testid="wip" cols={[
+      <StandardTable screen="kanban-wip" export={false} testid="wip" cols={[
         { id: 'column', label: t('board.wip_column'), w: 240, pinned: true, text: (c) => `${name(c)} ${c.code}`, cell: (c) => <><label htmlFor={`wip-${c.code}`}>{name(c)}</label> <span className="mono text-xs text-mute" dir="ltr">{c.code}</span></> },
         { id: 'limit', label: t('board.wip_limit_label'), w: 160, action: true, text: () => '', cell: (c) => (
           <input id={`wip-${c.code}`} className="input w-28" type="number" inputMode="numeric" min={MIN} max={MAX} step={1} dir="ltr" data-testid={`wip-${c.code}`}

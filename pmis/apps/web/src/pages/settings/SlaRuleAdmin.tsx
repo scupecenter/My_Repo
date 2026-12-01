@@ -238,7 +238,7 @@ export function SlaBulkAdmin() {
         </label>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
-      <StandardTable screen="sla-rule-admin" testid="sla-admin-table" ariaLabel={t("sla_admin.title")} noun="items" exportName="sla-rules-admin"
+      <StandardTable screen="sla-rule-admin" export={false} testid="sla-admin-table" ariaLabel={t("sla_admin.title")} noun="items" exportName="sla-rules-admin"
         cols={[
           { id: "sel", label: t("sla_admin.select"), w: 50, action: true, text: () => "",
             head: <span className="sr-only">{t("sla_admin.select")}</span>,

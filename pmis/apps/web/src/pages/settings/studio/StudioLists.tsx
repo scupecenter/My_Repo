@@ -197,7 +197,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
 
       <div className="overflow-x-auto">
         {kind === 'tasks' && taskRows.length > 0 && (
-          <StandardTable screen="studio-tasks" testid="studio-table-tasks" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_tasks')} noun="items" exportName="studio-tasks"
+          <StandardTable screen="studio-tasks" export={false} testid="studio-table-tasks" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_tasks')} noun="items" exportName="studio-tasks"
             rowClass={(p) => `${p.is_active === false ? 'opacity-60' : ''} ${c.edited.has(p.task_code) ? 'bg-waitBg/30' : ''}`}
             cols={[
               { id: 'order', label: t('studioLists.order'), w: 100, action: true, text: () => '', head: sortHead('order', t('studioLists.order')),
@@ -225,7 +225,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
             rows={taskRows} rowId={(p) => p.task_code} rowTestId={(p) => `studio-trow-${p.task_code}`} />
         )}
         {kind === 'milestones' && msRows.length > 0 && (
-          <StandardTable screen="studio-milestones" testid="studio-table-milestones" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_milestones')} noun="items" exportName="studio-milestones"
+          <StandardTable screen="studio-milestones" export={false} testid="studio-table-milestones" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_milestones')} noun="items" exportName="studio-milestones"
             rowClass={(m) => `${m.is_active === false ? 'opacity-60' : ''} ${c.edited.has(m.code) ? 'bg-waitBg/30' : ''}`}
             cols={[
               { id: 'order', label: '#', w: 60, text: (m) => String((msIdx.get(m.code) ?? 0) + 1), head: sortHead('order', '#'), cell: (m) => <span className="text-xs text-mute" dir="ltr">{(msIdx.get(m.code) ?? 0) + 1}</span> },
@@ -239,7 +239,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
             rows={msRows} rowId={(m) => m.code} rowTestId={(m) => `studio-mrow-${m.code}`} />
         )}
         {kind === 'gates' && gateRows.length > 0 && (
-          <StandardTable screen="studio-gates" testid="studio-table-gates" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_gates')} noun="items" exportName="studio-gates"
+          <StandardTable screen="studio-gates" export={false} testid="studio-table-gates" search={false} ariaSort={ariaSortOf} ariaLabel={t('studioLists.tab_gates')} noun="items" exportName="studio-gates"
             rowClass={(g) => `${g.is_active === false ? 'opacity-60' : ''} ${c.edited.has(g.code) ? 'bg-waitBg/30' : ''}`}
             cols={[
               { id: 'order', label: t('studioLists.after_ms'), w: 180, text: (g) => `${g.from_milestone} ${msName(g.from_milestone)}`, head: sortHead('order', t('studioLists.after_ms')),

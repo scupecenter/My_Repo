@@ -86,7 +86,7 @@ export function AsBuiltItems() {
         <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
         {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
       </div>
-      <StandardTable<AsBuiltItem> screen="asbuilt-items" testid="asb" cols={cols} rows={items} rowId={(x) => String(x.id)} rowTestId={(x) => `asb-item-${x.code}`}
+      <StandardTable<AsBuiltItem> screen="asbuilt-items" export={false} testid="asb" cols={cols} rows={items} rowId={(x) => String(x.id)} rowTestId={(x) => `asb-item-${x.code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="as-built-items" noun="items" />
       {dlg && (
         <FormDialog open onClose={close} testid="asb-dialog" busy={save.isPending} error={err} onSubmit={submit}

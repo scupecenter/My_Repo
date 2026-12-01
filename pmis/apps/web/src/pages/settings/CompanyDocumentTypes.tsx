@@ -30,7 +30,7 @@ export function CompanyDocumentTypes() {
     <section className="card space-y-3 p-4" data-testid="page-company-doc-types">
       <h2 className="font-bold">{t('companyDocs.types_title')}</h2>
       <p className="text-sm text-mute">{t('companyDocs.types_note')}</p>
-      <StandardTable screen="company-doc-types" testid="cdt" ariaLabel={t('companyDocs.types_title')} noun="items" exportName="company-doc-types"
+      <StandardTable screen="company-doc-types" export={false} testid="cdt" ariaLabel={t('companyDocs.types_title')} noun="items" exportName="company-doc-types"
         rowClass={(x) => (x.is_active ? '' : 'opacity-60')}
         cols={[
           { id: 'en', label: t('companyDocs.label_en'), w: 220, pinned: true, action: true, text: () => '',

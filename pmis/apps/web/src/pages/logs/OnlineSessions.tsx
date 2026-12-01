@@ -33,7 +33,7 @@ export function OnlineSessions() {
   return (
     <div data-testid="page-online-sessions" className="space-y-3">
       <PageHeader title={t('nav.logs.online')} subtitle={t('logs.online_subtitle', { seconds: ONLINE_POLL_MS / 1000 })} />
-      <StandardTable<AdminSession> screen="online-sessions" testid="sessions" cols={cols} rows={items} rowId={(r) => r.session_id} rowTestId={(r) => `asession-${r.session_id}`}
+      <StandardTable<AdminSession> screen="online-sessions" export={false} testid="sessions" cols={cols} rows={items} rowId={(r) => r.session_id} rowTestId={(r) => `asession-${r.session_id}`}
         loading={q.isLoading} empty={t('online.empty')} exportName="online-sessions" noun="items" />
       {target && (
         <FormDialog open onClose={() => setTarget(null)} testid="end-session-dialog" title={t('online.end_session')} busy={end.isPending} error={end.isError ? errText(end.error, t) : null}

@@ -61,7 +61,7 @@ export function SlaTasksPanel() {
       <p role="status" className={`chip ${d.counts.undecided > 0 ? 'bg-lateBg text-lateInk' : 'bg-doneBg text-doneInk'}`} data-testid="sla-tasks-banner" data-undecided={d.counts.undecided}>
         {d.counts.undecided > 0 ? t('slaTasks.banner_undecided', { n: d.counts.undecided }) : t('slaTasks.banner_ok')}
       </p>
-      <StandardTable<SlaTaskItem> screen="sla-tasks" testid="sat" cols={cols} rows={rows} rowId={(r) => `${r.workflow_version}-${r.task_code}`} rowTestId={(r) => `sla-task-${r.task_code}`}
+      <StandardTable<SlaTaskItem> screen="sla-tasks" export={false} testid="sat" cols={cols} rows={rows} rowId={(r) => `${r.workflow_version}-${r.task_code}`} rowTestId={(r) => `sla-task-${r.task_code}`}
         rowAttrs={(r) => ({ 'data-mode': r.mode, 'data-draft': String(r.in_draft) })}
         empty={t('slaTasks.empty')} exportName="sla-tasks" noun="items" />
       {dlg && (

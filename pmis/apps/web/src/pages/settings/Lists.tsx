@@ -127,7 +127,7 @@ export function Lists() {
         </div>
         {q.isLoading && <p className="text-mute">{t("common.loading")}</p>}
         <div className="overflow-x-auto">
-          <StandardTable screen="lists-catalogues" testid="lists-table" ariaLabel={t("lists.title")} noun="items" exportName="lists"
+          <StandardTable screen="lists-catalogues" export={false} testid="lists-table" ariaLabel={t("lists.title")} noun="items" exportName="lists"
             onOpen={(c) => setSel(c.code)} activeId={sel}
             rowClass={(c) => (c.is_active ? '' : 'opacity-60')}
             cols={[
@@ -221,7 +221,7 @@ export function Lists() {
               {t("lists.mirrored")}
             </p>
           )}
-          <StandardTable screen={`lists-values-${cur.code}`} testid="lists-values" ariaLabel={t("lists.values")} noun="items" exportName={`lists-${cur.code}`} empty={t("lists.no_values")}
+          <StandardTable export={false} screen={`lists-values-${cur.code}`} testid="lists-values" ariaLabel={t("lists.values")} noun="items" exportName={`lists-${cur.code}`} empty={t("lists.no_values")}
             rowClass={(v) => `${v.is_active ? '' : 'opacity-60'} ${drag === v.id ? 'bg-hover' : ''}`}
             rowHandlers={(v) => ({ onDragOver: (e) => { if (drag) e.preventDefault(); }, onDrop: () => { const d = drag; setDrag(null); if (d) void placeValue(d, cur.values.findIndex((x) => x.id === v.id)); }, onDragEnd: () => setDrag(null) })}
             cols={[

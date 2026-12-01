@@ -197,7 +197,7 @@ function RegisterColumnsOf() {
             <label className="flex-1">{t('regcols.inline_reason')}<input className="input w-full" data-testid="regcols-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
-          <StandardTable screen={`register-columns-${key}`} testid="regcols-table" ariaLabel={t('regcols.title')} noun="items" loading={scr.isLoading} exportName="register-columns"
+          <StandardTable export={false} screen={`register-columns-${key}`} testid="regcols-table" ariaLabel={t('regcols.title')} noun="items" loading={scr.isLoading} exportName="register-columns"
             rowTestId={(c) => `regcols-row-${c.code}`}
             rowClass={(c) => `${c.is_active ? '' : 'opacity-60'} ${drag === c.code ? 'bg-hover' : ''}`}
             rowHandlers={(c) => ({ onDragOver: (e) => { if (drag) e.preventDefault(); }, onDrop: () => dropOn(c.code), onDragEnd: () => setDrag(null) })}

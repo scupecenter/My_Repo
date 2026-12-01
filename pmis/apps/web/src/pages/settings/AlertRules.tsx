@@ -122,7 +122,7 @@ export function AlertRules() {
     <section className="card space-y-3 p-4" data-testid="page-alert-rules">
       <h2 className="font-bold">{t('alertRules.title')}</h2>
       <p className="text-sm text-mute">{t('alertRules.note')}</p>
-      <StandardTable<AlertRule> screen="alert-rules" testid="ar" cols={cols} rows={rules} rowId={(r) => r.id} rowTestId={(r) => `ar-row-${r.code}`}
+      <StandardTable<AlertRule> screen="alert-rules" export={false} testid="ar" cols={cols} rows={rules} rowId={(r) => r.id} rowTestId={(r) => `ar-row-${r.code}`}
         empty={t('alertRules.empty')} exportName="alert-rules" noun="items" />
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
       {v && (

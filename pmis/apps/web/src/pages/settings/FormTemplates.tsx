@@ -138,7 +138,7 @@ export function FormTemplates() {
   return (
     <div className="space-y-4" data-testid="settings-form-templates">
       <div><h2 className="font-bold">{t('ft.title')}</h2><p className="text-sm text-mute">{t('ft.note')}</p></div>
-      <StandardTable<LibraryFormTemplate> screen="settings-form-templates" testid="ft" cols={cols} rows={q.data} rowId={(x) => `${x.code}-v${x.version}`}
+      <StandardTable<LibraryFormTemplate> screen="settings-form-templates" export={false} testid="ft" cols={cols} rows={q.data} rowId={(x) => `${x.code}-v${x.version}`}
         rowTestId={(x) => `ft-row-${x.code}-v${x.version}`} rowAttrs={(x) => ({ 'data-status': x.status })} empty={t('ft.none')} exportName="form-templates" noun="items" />
       <ReferencePanel onBind={addBinding} />
       <form id="ft-form" className="card grid gap-3 p-4 sm:grid-cols-2" data-testid="ft-form" onSubmit={(e) => e.preventDefault()}>

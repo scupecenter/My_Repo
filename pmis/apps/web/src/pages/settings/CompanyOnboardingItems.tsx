@@ -30,7 +30,7 @@ export function CompanyOnboardingItems() {
     <section className="card space-y-3 p-4" data-testid="page-company-onb-items">
       <h2 className="font-bold">{t('companyOnb.items_title')}</h2>
       <p className="text-sm text-mute">{t('companyOnb.items_note')}</p>
-      <StandardTable screen="company-onb-items" testid="coi" ariaLabel={t('companyOnb.items_title')} noun="items" exportName="company-onb-items"
+      <StandardTable screen="company-onb-items" export={false} testid="coi" ariaLabel={t('companyOnb.items_title')} noun="items" exportName="company-onb-items"
         rowClass={(x) => (x.is_active ? '' : 'opacity-60')}
         cols={[
           { id: 'en', label: t('companyDocs.label_en'), w: 240, pinned: true, action: true, text: () => '',

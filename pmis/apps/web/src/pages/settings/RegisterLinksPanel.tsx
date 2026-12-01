@@ -52,7 +52,7 @@ export function RegisterLinksPanel() {
         {q.data?.can_edit && <button type="button" className="btn ms-auto" data-testid="links-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button>}
       </div>
       <p className="text-sm text-mute">{t('links.note')}</p>
-      <StandardTable<RegisterLinkEntry> screen="register-links" testid="link" cols={cols} rows={links} rowId={(l) => `${l.from_register}.${l.field}`} rowTestId={(l) => `link-row-${l.from_register}-${l.field}`}
+      <StandardTable<RegisterLinkEntry> screen="register-links" export={false} testid="link" cols={cols} rows={links} rowId={(l) => `${l.from_register}.${l.field}`} rowTestId={(l) => `link-row-${l.from_register}-${l.field}`}
         empty={t('tstd.empty')} exportName="register-links" noun="items" />
       <FormDialog inline open={dlg?.k === 'flag'} onClose={close} testid="link-flag-dialog" title={t('links.toggle_title')} error={err} busy={save.isPending}
         onSubmit={(reason) => {

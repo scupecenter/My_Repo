@@ -327,7 +327,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           {t("slaSet.save_first")}
         </p>
       )}
-      <StandardTable screen="sla-rules" testid="sla" ariaLabel={t("slaSet.title")} noun="items" exportName="sla-rules"
+      <StandardTable screen="sla-rules" export={false} testid="sla" ariaLabel={t("slaSet.title")} noun="items" exportName="sla-rules"
         cols={[
           { id: "task", label: t("slaSet.col_task"), w: 190, pinned: true, text: (r) => r.task_code, cell: (r) => <span className="mono">{r.task_code}</span> },
           { id: "min", label: t("slaSet.col_min"), w: 110, action: true, text: () => "",
@@ -643,7 +643,7 @@ export function SlaRules() {
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
       <section className="card overflow-x-auto p-4">
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
-        <StandardTable screen="sla-versions" testid="sla-versions" ariaLabel={t("rules.versions")} noun="items" exportName="sla-versions"
+        <StandardTable screen="sla-versions" export={false} testid="sla-versions" ariaLabel={t("rules.versions")} noun="items" exportName="sla-versions"
           cols={[
             { id: "version", label: t("slaSet.vcol_version"), w: 200, pinned: true, multi: true, text: (s) => `v${s.version} ${t(`rules.status_${s.status}`)}`,
               cell: (s) => (

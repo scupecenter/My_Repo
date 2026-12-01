@@ -56,7 +56,7 @@ export function StructureByTemplate() {
           </div>
         )}
         <input ref={input} type="file" accept=".xlsx" className="hidden" data-testid="struct-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ''; }} />
-        <StandardTable screen="struct-templates" testid="struct-templates" ariaLabel={t('struct.title')} noun="items" exportName="structure-templates"
+        <StandardTable screen="struct-templates" export={false} testid="struct-templates" ariaLabel={t('struct.title')} noun="items" exportName="structure-templates"
           cols={[
             { id: 'template', label: t('struct.col_template'), w: 260, pinned: true, text: (x) => `${nameOf(x)} ${x.template_id}`,
               cell: (x) => <><bdi>{nameOf(x)}</bdi> <span className="text-mute"><bdi>{x.template_id}</bdi></span></> },
@@ -102,7 +102,7 @@ export function StructureReviewPanel({ items, openId, setOpenId }: { items: Stru
       <div className="card space-y-2 p-4" data-testid="struct-proposals">
         <h3 className="font-bold">{t('struct.proposals')}</h3>
         {items.length === 0 ? <p className="text-sm text-mute" data-testid="struct-none">{t('struct.no_proposals')}</p> : (
-          <StandardTable screen="struct-proposals" testid="struct-proposals-table" ariaLabel={t('struct.proposals')} noun="items" exportName="structure-proposals"
+          <StandardTable screen="struct-proposals" export={false} testid="struct-proposals-table" ariaLabel={t('struct.proposals')} noun="items" exportName="structure-proposals"
             cols={[
               { id: 'register', label: t('struct.col_register'), w: 140, pinned: true, text: (p) => p.register_key, cell: (p) => <bdi>{p.register_key}</bdi> },
               { id: 'status', label: t('struct.col_status'), w: 150, text: (p) => `${t(`struct.status_${p.status}`)}${p.blocked_count > 0 ? ` (${t('struct.blocked_n', { n: p.blocked_count })})` : ''}`,
@@ -141,7 +141,7 @@ function Review({ p, onClose }: { p: StructureProposal; onClose: () => void }) {
       </div>
       <p className="text-sm"><bdi>{(p.submitted_by as { display_name?: string } | null)?.display_name ?? '-'}</bdi> · <bdi>{fmtDateTime(p.submitted_at, i18n.language)}</bdi> · <bdi>{p.reason}</bdi></p>
       {p.needs_two_people && <p className="rounded bg-waitBg p-2 text-sm text-waitInk" data-testid="struct-two">{t('struct.two_people')}</p>}
-      <StandardTable screen="struct-items" testid="struct-items" ariaLabel={t('struct.review_title', { reg: p.register_key })} noun="items" exportName="structure-items"
+      <StandardTable screen="struct-items" export={false} testid="struct-items" ariaLabel={t('struct.review_title', { reg: p.register_key })} noun="items" exportName="structure-items"
         rowClass={(i) => (i.blocked ? 'bg-lateBg' : '')}
         cols={[
           { id: 'code', label: t('struct.col_code'), w: 180, pinned: true, text: (i) => i.code, cell: (i) => <bdi>{i.code}</bdi> },
