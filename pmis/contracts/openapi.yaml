@@ -10459,6 +10459,51 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/bi-feed:
+    get:
+      tags: [settings]
+      operationId: getBiFeedSetting
+      summary: The BI feed setting (0.15.1702)
+      description: 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+      responses:
+        '200':
+          description: The setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BiFeedSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putBiFeedSetting
+      summary: Change the BI feed setting (0.15.1702)
+      description: 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, row_cap, owner_ids, reason]
+              properties:
+                enabled: {type: boolean}
+                row_cap: {type: integer, minimum: 100, maximum: 5000}
+                owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                reason: {type: string, minLength: 3, maxLength: 900}
+      responses:
+        '200':
+          description: The setting now in force.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BiFeedSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/contractor-performance:
     get:
       tags: [registers]
@@ -30734,6 +30779,20 @@ components:
     PerfLevel:
       type: string
       enum: [ok, amber, red, insufficient]
+    BiFeedSetting:
+      type: object
+      required: [enabled, row_cap, owner_ids, owners, updated_at, updated_by, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        row_cap: {type: integer}
+        owner_ids: {type: array, items: {type: string, format: uuid}}
+        owners:
+          type: array
+          items: {type: object, additionalProperties: true}
+        updated_at: {type: [string, 'null']}
+        updated_by: {type: [object, 'null'], additionalProperties: true}
+        version: {type: integer}
+        can_edit: {type: boolean}
     ContractorPerformanceRow:
       type: object
       required: [party_id, name, type, delay_days, issues_total, issues_open, snags, quality, orders, contract, level]
