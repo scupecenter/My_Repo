@@ -320,6 +320,16 @@ const training: { on: boolean; text_en: string; text_ar: string; version: number
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
+/** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
+const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
+let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
+const secPagesView = () => ({
+  roles: [
+    { id: '11111111-1111-4111-8111-111111111111', code: 'PM', name_en: 'Project Manager', name_ar: 'مدير المشروع', allowed: secPages.allowed.includes('11111111-1111-4111-8111-111111111111') },
+    { id: '22222222-2222-4222-8222-222222222222', code: 'MGMT', name_en: 'Management', name_ar: 'الإدارة', allowed: secPages.allowed.includes('22222222-2222-4222-8222-222222222222') },
+  ],
+  updated_at: secPages.updated_at, updated_by: secPagesBy, version: secPages.version, can_edit: isAdmin(),
+});
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
 export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };
@@ -546,6 +556,9 @@ const ragView = () => ({
 /** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
 let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
 const fcView = () => ({ ...fcState });
+/** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
+type WdmRow = { contractor: string | null; scope: string | null; months: number };
+let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
@@ -924,6 +937,34 @@ export const settingsHandlers = [
     fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fcView(), tag(fcState.version));
   }),
+  // ------------------------------------------------------------------ default warranty months (contract 0.15.1366, GR-4)
+  http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...wdmState }, tag(wdmState.version)); }),
+  http.put(`${B}/settings/warranty-default-months`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, wdmState.version); if (p) return p;
+    const b = (await request.json()) as { rows?: WdmRow[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const seen = new Set<string>();
+    (b.rows ?? []).forEach((r, i) => {
+      if (!Number.isInteger(r.months) || r.months < 1 || r.months > 240) errs.push({ path: `/rows/${i}/months`, code: 'invalid' });
+      if (!r.contractor && !r.scope) errs.push({ path: `/rows/${i}`, code: 'invalid' });
+      const k = `${r.contractor ?? ''}|${r.scope ?? ''}`;
+      if (seen.has(k)) errs.push({ path: `/rows/${i}`, code: 'duplicate' });
+      seen.add(k);
+    });
+    if (!Array.isArray(b.rows) || b.rows.length > 200) errs.push({ path: '/rows', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    wdmState = { ...wdmState, version: wdmState.version + 1, rows: b.rows!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...wdmState }, tag(wdmState.version));
+  }),
+  http.get(`${B}/warranty-dlp/default-months`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = new URL(request.url).searchParams.get('contractor');
+    const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
+    return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
+  }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
   http.put(`${B}/settings/dashboard/health-bands`, async ({ request }) => {
@@ -1290,6 +1331,25 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.190: admin lock keys (block public sharing, disable export), both off by default
+  http.get(`${B}/settings/security-pages-access`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ may_view: true }); }),
+  http.get(`${B}/settings/security-role-access`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(secPagesView(), tag(secPages.version)); }),
+  http.put(`${B}/settings/security-role-access`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ allowed_role_ids?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (!Array.isArray(b.allowed_role_ids)) errs.push({ path: '/allowed_role_ids', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, secPages.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const ids = (b.allowed_role_ids as string[]).slice().sort();
+    if (ids.join(',') === secPages.allowed.slice().sort().join(',')) return problem(409, 'invalid_transition', 'These are already the security page roles in force.');
+    secPages.allowed = ids; secPages.version += 1; secPages.updated_at = new Date().toISOString();
+    const v = viewer()!;
+    secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
+    return HttpResponse.json(secPagesView(), tag(secPages.version));
+  }),
   http.get(`${B}/settings/security-locks`, () => { const g = guard(); if (g) return g; const j = locksView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/security-locks`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
