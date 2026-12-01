@@ -80,7 +80,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   }
 
   /**
-   * ENG-14 (migration 1463): one batch of OCR for clean-scan PDFs and images that the text indexer found empty or unsupported. Off unless the setting
+   * ENG-14 (migration 1471): one batch of OCR for clean-scan PDFs and images that the text indexer found empty or unsupported. Off unless the setting
    * documents.ocr is on (the database returns no file while it is off). The programs run as child processes with a timeout, page and size caps (ocr.ts);
    * a file that reads nothing or cannot be read is marked ocr_none and is not tried again. Files are only read, never changed.
    */

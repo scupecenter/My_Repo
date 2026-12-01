@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Migration 1462 (ENG-10): the switches for locks of sites and documents (off by default). System Admin only. */
+/** Migration 1470 (ENG-10): the switches for locks of sites and documents (off by default). System Admin only. */
 export type EntityLockSetting = {
   enabled: boolean;
   version: number;

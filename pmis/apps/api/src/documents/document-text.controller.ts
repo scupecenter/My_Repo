@@ -18,7 +18,7 @@ const ocrBody = z.object({
 
 /**
  * Settings > Documents > Search index (contract 0.15.104, tag documents). System Admin only: counts of the files whose text is searchable.
- * ENG-14 (0.15.1463): the same page shows the OCR counts and settings, and `PUT .../ocr` saves the OCR setting (reason, If-Match, audited).
+ * ENG-14 (0.15.1471): the same page shows the OCR counts and settings, and `PUT .../ocr` saves the OCR setting (reason, If-Match, audited).
  */
 @Controller('admin/document-search-index')
 export class DocumentTextController {

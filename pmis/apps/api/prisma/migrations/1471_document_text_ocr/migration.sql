@@ -1,4 +1,4 @@
--- Migration 1463 (ENG-14, approved by Ahmed 2026-12-01 17:15 EET: "OCR (tesseract ara+eng child processes with timeout/page/size caps, migration, settings)").
+-- Migration 1471 (ENG-14, approved by Ahmed 2026-12-01 17:15 EET: "OCR (tesseract ara+eng child processes with timeout/page/size caps, migration, settings)").
 -- OCR of scanned documents, on the text index of 0255. Additive. OFF by default (setting documents.ocr). No new table, no new RLS policy, no new grant on a table.
 --   1. document_texts.status also takes 'ocr' (text read from a scan; searchable like 'done') and 'ocr_none' (OCR ran and read nothing, or could not run: not retried).
 --      The trigram index follows: it covers 'done' and 'ocr'.
@@ -79,7 +79,7 @@ BEGIN
   END IF;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('documents.ocr', nxt || jsonb_build_object('version', (cur ->> 'version')::int + 1),
-          'OCR of scanned documents (migration 1463): tesseract reads clean-scan PDFs and images without a text layer into the search index. Off by default.', public.app_actor(), now())
+          'OCR of scanned documents (migration 1471): tesseract reads clean-scan PDFs and images without a text layer into the search index. Off by default.', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('document_ocr_update', 'setting', 'documents.ocr', cur - 'updated_at' - 'updated_by', nxt, btrim(p_reason));
   RETURN public.document_ocr_config();

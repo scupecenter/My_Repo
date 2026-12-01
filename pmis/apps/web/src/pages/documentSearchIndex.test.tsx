@@ -32,7 +32,7 @@ describe('Settings > Documents > Search index', () => {
   });
 });
 
-/** ENG-14 (contract 0.15.1463): the OCR counts and the OCR switch on the same page. Off by default. */
+/** ENG-14 (contract 0.15.1471): the OCR counts and the OCR switch on the same page. Off by default. */
 describe('Settings > Documents > Search index > OCR', () => {
   const ocr = { ...counts, ocr: 7, ocr_pending: 3, ocr_none: 1, ocr_settings: { enabled: false, langs: 'ara+eng', max_pages: 20, max_mb: 25, batch: 5, version: 0, updated_at: null, updated_by: null } };
   it('shows the OCR counts, the state off and the limits', async () => {
