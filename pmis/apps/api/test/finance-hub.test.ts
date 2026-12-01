@@ -98,6 +98,8 @@ describe('Finance hub', () => {
     expect(on.body.sections.finance_hub.block_payment).toBe(true);
     const off = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...on.body.sections.finance_hub, block_payment: false } }, reason: 'Back to warn only' }, { 'If-Match': String(on.headers.etag) });
     expect(off.body.sections.finance_hub.block_payment).toBe(false);
+  });
+
   it('outstanding (0816, B4): one row per custodian and site, the amount only where the amounts rule shows it; the setting accepts the widget', async () => {
     const hub = { ...HUB, widgets: { ...HUB.widgets, outstanding: true } };
     const set = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: hub }, reason: 'Turn the money tile on' }, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
