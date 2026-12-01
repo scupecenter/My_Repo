@@ -7960,6 +7960,24 @@
     "studio_note": "This list has every Master column, whatever feeds it. A column fed by a task can also be renamed, retyped, deactivated or added from that task in the",
     "studio_link": "Workflow editor"
   },
+  "cancelImpact": {
+    "title": "Open work of this site",
+    "lead": "The site will leave the execution scope. This is the work still open on it.",
+    "lead_site": "{{code}} will leave the execution scope. This is the work still open on it.",
+    "none": "No open tasks, issues or register records.",
+    "tasks": "open tasks",
+    "issues": "open issues and snags",
+    "note": "For information. Nothing is blocked or unlinked."
+  },
+  "siteIdRestore": {
+    "title": "The Site ID is now used by another site",
+    "body": "An active site already holds {{code}}, so this site cannot come back with the same Site ID.",
+    "option_change": "Change the Site ID of the site being restored, then restore it.",
+    "option_leave": "Or leave it cancelled.",
+    "change_button": "Change Site ID",
+    "ask_admin": "Changing a Site ID needs a System Admin with that permission.",
+    "note_cancelled_exists": "A cancelled site with the Site ID {{code}} exists."
+  },
   "timing": {
     "late": "+{{count}} wd late",
     "left": "{{count}} wd left",
