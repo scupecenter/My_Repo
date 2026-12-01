@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1513 (2026-12-01): personal labels reach snags, companies and warehouse items (WH-26, consolidated list item 26; migration 1513, mirror `db/sql/1513_label_kinds_more.sql`). Additive and personal: the `kind` enum of `POST /labels/{id}/assign`, `POST /labels/{id}/unassign` and `GET /labels/links` gains `snag`, `company` and `warehouse_item`. A label and its links still belong to the person who made them; the screens read the record through their own checks. No grant, role or permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -23587,7 +23588,7 @@ paths:
       operationId: listLabelLinks
       summary: The caller's labels on records of one kind (0.15.620)
       parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record]}}
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, snag, company, warehouse_item]}}
         - {name: ref_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
         '200':
@@ -23672,7 +23673,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record]}
+                  kind: {type: string, enum: [site, register_record, snag, company, warehouse_item]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
