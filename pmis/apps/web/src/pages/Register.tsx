@@ -287,6 +287,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
+  const pasted = useRef(new Map<string, RegisterRecord>());
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
@@ -1180,6 +1181,31 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           ]}
           cell={cell}
           onOpen={setRecord}
+          text={(cid, r) => {
+            const fc = inlineField(cid);
+            const v = fc ? r.data[fc.code] : undefined;
+            return v === undefined || v === null ? "" : String(v);
+          }}
+          paste={(cid, r) => {
+            const fc = inlineField(cid);
+            const ok = !!fc && INLINE_TYPES.includes(fc.type) && !fc.read_only && (admin || (!fc.locked && !r.locked)) && !!r.allowed_actions?.includes("edit");
+            if (!fc || !ok) return { edit: null, save: () => undefined };
+            const cur = r.data[fc.code];
+            return {
+              edit: {
+                input: fc.type === "list" ? "list" : fc.type === "number" ? "number" : fc.type === "date" ? "date" : "text",
+                initial: cur === undefined || cur === null ? "" : String(cur),
+                options: fc.type === "list" ? (fc.options ?? []).map((o) => ({ value: o.value, label: (i18n.language === "ar" && o.label_ar) || o.label_en })) : undefined,
+              },
+              // one row can take several pasted cells: the next save uses the version the last one returned
+              save: async (v) => {
+                const base = pasted.current.get(r.id);
+                const rec = base && base.version > r.version ? base : r;
+                const saved = await save.mutateAsync({ record: rec, patch: { data: { [fc.code]: v } } });
+                pasted.current.set(r.id, saved);
+              },
+            };
+          }}
           canEdit={(cid, r) => {
             const fc = inlineField(cid);
             return (

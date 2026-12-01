@@ -53,4 +53,22 @@ describe('StandardTable paste and fill down (R3-4)', () => {
     await userEvent.click(await screen.findByTestId('demo-paste-apply'));
     await waitFor(() => expect(screen.getByTestId('n-b')).toHaveValue('Alpha'));
   });
+  it('a multi-select column reads a comma list through its own check and refuses an unknown value', async () => {
+    const KNOWN = ['a', 'b', 'c'];
+    function Multi() {
+      const [v, setV] = useState<Record<string, string[]>>({ x: ['a'], y: [] });
+      const cols: StdCol<{ id: string }>[] = [
+        { id: 't', label: 'T', w: 100, card: 'title', edit: true, text: (r) => v[r.id]!.join(', '),
+          paste: (r) => ({ edit: { input: 'text', initial: v[r.id]!.join(', ') }, check: (raw) => { const w = raw.split(/[,;]/).map((q) => q.trim()).filter(Boolean); return w.every((q) => KNOWN.includes(q)) ? { ok: true, value: KNOWN.filter((k) => w.includes(k)).join(', ') } : { ok: false }; }, save: (val) => setV((o) => ({ ...o, [r.id]: String(val) === '' ? [] : String(val).split(', ') })) }),
+          cell: (r) => <input data-testid={`m-${r.id}`} readOnly value={v[r.id]!.join(', ')} /> },
+      ];
+      return <StandardTable<{ id: string }> screen="multi-demo" testid="mul" cols={cols} rows={[{ id: 'x' }, { id: 'y' }]} rowId={(r) => r.id} noun="items" exportName="m" />;
+    }
+    renderApp(<Multi />);
+    paste(await screen.findByTestId('m-x'), 'c;a\nzz');
+    expect(await screen.findByTestId('mul-paste-item-1-t')).toHaveAttribute('data-ok', 'false');
+    await userEvent.click(screen.getByTestId('mul-paste-apply'));
+    await waitFor(() => expect(screen.getByTestId('m-x')).toHaveValue('a, c'));
+    expect(screen.getByTestId('m-y')).toHaveValue('');
+  });
 });

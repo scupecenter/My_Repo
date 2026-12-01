@@ -28,7 +28,15 @@ export function CompanyDocumentTypes() {
   const cols: StdCol<CompanyDocumentType>[] = [
     { id: 'en', paste: (x) => ({ edit: can ? { input: 'text', initial: x.label_en } : null, save: (v) => set(x.code, { label_en: String(v) }) }), label: t('companyDocs.label_en'), w: 220, pinned: true, edit: true, card: 'title', text: (x) => x.label_en, cell: (x) => <input className="input" disabled={!can} aria-label={t('companyDocs.label_en')} data-testid={`cdt-en-${x.code}`} value={x.label_en} onChange={(e) => set(x.code, { label_en: e.target.value })} /> },
     { id: 'ar', paste: (x) => ({ edit: can ? { input: 'text', initial: x.label_ar ?? '' } : null, save: (v) => set(x.code, { label_ar: String(v) }) }), label: t('companyDocs.label_ar'), w: 220, edit: true, text: (x) => x.label_ar ?? '', cell: (x) => <input className="input" dir="rtl" disabled={!can} aria-label={t('companyDocs.label_ar')} data-testid={`cdt-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /> },
-    { id: 'req', label: t('companyDocs.required_for'), w: 280, edit: true, multi: true, text: (x) => x.required_for.join(', '), cell: (x) => (
+    { id: 'req', paste: (x) => ({
+      edit: can ? { input: 'text', initial: x.required_for.join(', ') } : null,
+      check: (raw) => {
+        const want = raw.split(/[,;\n]/).map((v) => v.trim()).filter(Boolean);
+        const known = q.data.party_types;
+        return want.every((v) => known.includes(v)) ? { ok: true, value: known.filter((k) => want.includes(k)).join(', ') } : { ok: false };
+      },
+      save: (v) => set(x.code, { required_for: String(v) === '' ? [] : String(v).split(', ') }),
+    }), label: t('companyDocs.required_for'), w: 280, edit: true, multi: true, text: (x) => x.required_for.join(', '), cell: (x) => (
       <div className="flex flex-wrap gap-2">
         {q.data.party_types.map((pt) => (
           <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`cdt-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}

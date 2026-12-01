@@ -9,7 +9,12 @@ import { applicable, parseClipboard, planFillDown, planPaste, type PasteEdit, ty
  * (or null when that row's cell cannot be edited) and `save`, the screen's own way of changing that cell (its rights, locks and rules stay with the screen).
  * A paste of one value into a control behaves as before; only a copied range (more than one cell) is taken over and shown in a preview before anything is written.
  */
-export interface StdPaste { edit: PasteEdit | null; save: (value: string | number | boolean) => void | Promise<unknown> }
+export interface StdPaste {
+  edit: PasteEdit | null;
+  /** a cell that takes several values (a multi-select): reads the pasted text (values split by comma or semicolon) into the stored value, or says it is not in the list */
+  check?: (raw: string) => { ok: true; value: string } | { ok: false };
+  save: (value: string | number | boolean) => void | Promise<unknown>;
+}
 interface Col<T> { id: string; label: string; text: (r: T) => string; paste?: (r: T) => StdPaste }
 interface Preview { items: PasteItem[]; kind: 'paste' | 'fill'; saving: boolean; done: number; error: string | null }
 
@@ -25,27 +30,34 @@ export function useStandardPaste<T>({ testid, rows, cols, rowId, rowLabel }: { t
   /** where a control sits: the row and the visible column of the cell around it */
   const locate = (target: EventTarget): { r: number; c: number } | null => {
     const el = target as HTMLElement | null;
-    const cell = el?.closest?.('[role="cell"][data-col]') as HTMLElement | null;
-    const row = cell?.closest?.('[role="row"][data-rowid]') as HTMLElement | null;
+    const cell = el?.closest?.('[data-col]') as HTMLElement | null;
+    const row = cell?.closest?.('[data-rowid]') as HTMLElement | null;
     if (!cell || !row) return null;
     const r = rows.findIndex((x) => rowId(x) === row.getAttribute('data-rowid'));
     const c = cols.findIndex((x) => x.id === cell.getAttribute('data-col'));
     return r < 0 || c < 0 ? null : { r, c };
   };
+  /** the cells with their own `check` (multi-select) are read by it instead of the single-value rules */
+  const refine = (items: PasteItem[]): PasteItem[] => items.map((it) => {
+    const chk = cols[it.c]?.paste?.(rows[it.r]!).check;
+    if (!chk || !cellAt(it.r, it.c).edit) return it;
+    const r = chk(it.raw);
+    return r.ok ? { ...it, ok: true, error: undefined, value: r.value, same: r.value === it.before } : { ...it, ok: false, error: 'bad_list' };
+  });
   const onPaste = (e: ClipboardEvent) => {
     if (!enabled) return;
     const at = locate(e.target); if (!at) return;
     const grid = parseClipboard(e.clipboardData.getData('text/plain'));
     if (grid.length === 0 || (grid.length === 1 && grid[0]!.length <= 1)) return; // one value: the control takes it as usual
     e.preventDefault();
-    setPreview({ items: planPaste(grid, at, rows.length, cols.length, cellAt), kind: 'paste', saving: false, done: 0, error: null });
+    setPreview({ items: refine(planPaste(grid, at, rows.length, cols.length, cellAt)), kind: 'paste', saving: false, done: 0, error: null });
   };
   const onKeyDown = (e: RKeyboardEvent) => {
     if (!enabled || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'd') return;
     const at = locate(e.target); if (!at || at.r < 1 || !cols[at.c]?.paste) return;
     e.preventDefault();
     const range = { a: { r: at.r - 1, c: at.c }, b: { r: at.r, c: at.c } };
-    setPreview({ items: planFillDown(range, (r, c) => cols[c]!.text(rows[r]!), rows.length, cols.length, cellAt), kind: 'fill', saving: false, done: 0, error: null });
+    setPreview({ items: refine(planFillDown(range, (r, c) => cols[c]!.text(rows[r]!), rows.length, cols.length, cellAt)), kind: 'fill', saving: false, done: 0, error: null });
   };
   const confirm = async () => {
     if (!preview || preview.saving) return;

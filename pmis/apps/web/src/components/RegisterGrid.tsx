@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterRecord } from '@/api/types';
 import { EvidenceDot } from './EvidenceDot';
+import { useStandardPaste, type StdPaste } from './useStandardPaste';
 
 export interface GridColumn { id: string; label: string }
 
@@ -10,7 +11,7 @@ export interface GridColumn { id: string; label: string }
  * sticky header and first column. It reads the same records as the Vertical list, so it adds no store and no request; a click or Enter opens
  * the record drawer like the list does. A cell that canEdit takes an inline editor on click (the save goes through the record update).
  */
-export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, testid = 'register-grid' }: {
+export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, text, paste, testid = 'register-grid' }: {
   columns: GridColumn[];
   rows: RegisterRecord[];
   cell: (columnId: string, r: RegisterRecord) => ReactNode;
@@ -20,11 +21,20 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   editing?: { id: string; col: string } | null;
   onStartEdit?: (id: string, col: string) => void;
   renderEditor?: (columnId: string, r: RegisterRecord) => ReactNode;
+  /** R3-4: plain text of a cell (what a copied range and fill down read) */
+  text?: (columnId: string, r: RegisterRecord) => string;
+  /** R3-4: the column takes a pasted range and fill down (paste into an open cell editor, or Ctrl+D in it): the editor of that cell, or null when it cannot be edited, and how it is saved */
+  paste?: (columnId: string, r: RegisterRecord) => StdPaste;
   testid?: string;
 }) {
   const { t } = useTranslation();
+  const sp = useStandardPaste<RegisterRecord>({
+    testid, rows, rowId: (r) => r.id, rowLabel: (r) => r.site_code ?? r.id,
+    cols: columns.map((c) => ({ id: c.id, label: c.label, text: (r: RegisterRecord) => text?.(c.id, r) ?? '', paste: paste ? (r: RegisterRecord) => paste(c.id, r) : undefined })),
+  });
   return (
-    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={testid}>
+    <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto" data-testid={testid} onPaste={sp.onPaste} onKeyDown={sp.onKeyDown}>
+      {sp.dialog}
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t('viewMode.grid')}</caption>
         <thead className="sticky top-0 z-10 bg-card">
@@ -37,7 +47,7 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
         </thead>
         <tbody>
           {rows.map((r, idx) => (
-            <tr key={r.id} data-testid={`reg-grid-row-${r.id}`} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
+            <tr key={r.id} data-testid={`reg-grid-row-${r.id}`} data-rowid={r.id} data-state={r.state} tabIndex={0} className="cursor-pointer border-b border-line hover:bg-hover focus-visible:bg-hover"
               onClick={() => onOpen(r.id)}
               onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onOpen(r.id); } }}>
               <td data-testid="reg-grid-no" className="px-2 py-2 text-end tabular-nums text-mute">{idx + 1}<EvidenceDot docs={r.docs} testid={`${testid}-dot-${r.id}`} /></td>
