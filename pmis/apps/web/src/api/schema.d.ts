@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -9865,6 +9865,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/procurement/{entity_id}/order-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The order lines with ordered, received, pending and open quantities and the derived received status (0.15.1484)
+         * @description 0.15.1484 (migration 1484). Per order line: `ordered` from the order lines, `received` from the posted receipts that name the order, `pending` from the receipts
+         *     waiting for approval, `open` = ordered minus received; `status` is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`).
+         *     Needs the Procurement module (view) and the Warehouse module. An order the caller cannot see is 404.
+         */
+        get: operations["getProcurementOrderLines"];
+        /**
+         * Replace the order lines of a draft Procurement order (0.15.1484)
+         * @description 0.15.1484 (migration 1484). Procurement edit in the order's region, a reason and If-Match. Only while the order is in entry: an approved order is history and is
+         *     never rewritten (409 `invalid_transition`). Up to 40 lines; every `item_code` is a warehouse item (`unknown_item`), `qty` above zero, an item is listed once
+         *     (`duplicate`); extra keys pass through untouched. Audited (`proc_order_lines_update`, before and after).
+         */
+        put: operations["setProcurementOrderLines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/procurement/{entity_id}/receipts": {
         parameters: {
             query?: never;
@@ -12607,6 +12635,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-header-aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The column names a register import also accepts (DI-15) */
+        get: operations["listImportHeaderAliases"];
+        /**
+         * Create or change one written column name (reason, audited)
+         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+         */
+        put: operations["saveImportHeaderAlias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-intake": {
         parameters: {
             query?: never;
@@ -12681,27 +12730,6 @@ export interface paths {
          * @description System Admin or a delegate of `edit` on `templates` for all regions. A role alias with a target is `mapped`; without one it is `ambiguous` or `unmapped` and stays an import exception. A mapping never grants a right.
          */
         put: operations["saveImportAlias"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/import-header-aliases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The column names a register import also accepts (DI-15) */
-        get: operations["listImportHeaderAliases"];
-        /**
-         * Create or change one written column name (reason, audited)
-         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
-         */
-        put: operations["saveImportHeaderAlias"];
         post?: never;
         delete?: never;
         options?: never;
@@ -13192,6 +13220,50 @@ export interface paths {
          */
         get: operations["getMaterialsFlow"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/po-receipt-check-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the receipt-vs-order check is switched on
+         * @description 0.15.1484 (migration 1484). Every signed-in user. While `enabled` is false the receipt and the order show nothing new.
+         */
+        get: operations["getPoReceiptCheckView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-po-receipt-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > Registers > Receipt check (the switch)
+         * @description 0.15.1484 (migration 1484). System Admin.
+         */
+        get: operations["getPoReceiptCheckSetting"];
+        /**
+         * Switch the receipt-vs-order check on or off
+         * @description 0.15.1484: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`po_receipt_check_update`, before and after).
+         */
+        put: operations["setPoReceiptCheckSetting"];
         post?: never;
         delete?: never;
         options?: never;
@@ -27768,6 +27840,45 @@ export interface components {
             /** @description 0 = never set. */
             version: number;
         };
+        PoReceiptCheckView: {
+            enabled: boolean;
+        };
+        PoReceiptCheckConfig: {
+            enabled: boolean;
+        };
+        PoReceiptCheckSetting: components["schemas"]["PoReceiptCheckConfig"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
+        OrderLineInput: {
+            item_code: string;
+            qty: number;
+            unit?: string;
+            name?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        OrderLinesPut: components["schemas"]["WithReason"] & {
+            lines: components["schemas"]["OrderLineInput"][];
+        };
+        OrderLineStatusLine: {
+            item_code: string;
+            name?: string | null;
+            unit?: string | null;
+            ordered: number;
+            received: number;
+            pending: number;
+            open: number;
+        };
+        OrderLineStatus: {
+            lines: components["schemas"]["OrderLineStatusLine"][];
+            /** @enum {string} */
+            status: "not_received" | "partially_received" | "received" | "over_received";
+            version: number;
+            state: string;
+        };
         WarehouseConfigGaps: {
             pending_need_rules: {
                 /** Format: uuid */
@@ -28774,6 +28885,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -48705,6 +48831,68 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getProcurementOrderLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The line status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderLineStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setProcurementOrderLines: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderLinesPut"];
+            };
+        };
+        responses: {
+            /** @description Saved; the refreshed line status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderLineStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     listProcurementOrderReceipts: {
         parameters: {
             query?: never;
@@ -53609,6 +53797,60 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listImportHeaderAliases: {
+        parameters: {
+            query?: {
+                register?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Written column names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportHeaderAlias"][];
+                        can_edit: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveImportHeaderAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportHeaderAliasInput"];
+            };
+        };
+        responses: {
+            /** @description The written column name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHeaderAlias"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getImportIntake: {
         parameters: {
             query?: {
@@ -53738,60 +53980,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportAlias"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listImportHeaderAliases: {
-        parameters: {
-            query?: {
-                register?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Written column names. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["ImportHeaderAlias"][];
-                        can_edit: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    saveImportHeaderAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportHeaderAliasInput"];
-            };
-        };
-        responses: {
-            /** @description The written column name. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportHeaderAlias"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -54630,6 +54818,83 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getPoReceiptCheckView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public view of the receipt check setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoReceiptCheckView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPoReceiptCheckSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoReceiptCheckSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPoReceiptCheckSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["PoReceiptCheckConfig"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoReceiptCheckSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listSiteDispatch: {

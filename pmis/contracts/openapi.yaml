@@ -50,6 +50,7 @@ info:
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.1484 (2026-12-01): goods receipt checked against the Procurement order (WH-2; migration 1484, mirror `db/sql/1484_po_receipt_check.sql`; spec `docs/plans/specs/po-receipt-check.md`, ops `docs/ops/po-receipt-check.md`). Additive; a draft: the switch (`warehouse.po_receipt_check`) is off by default and while it is off the receipt and the order show nothing new. No table and no constraint change: the order lines are a `register_fields` row (`procurement.order_lines`, a JSON array string in the record data, at most 40 lines; a line is `item_code`, `qty`, optional `unit` and `name`; extra keys are kept so a later unit cost joins additively). Lines are written only while the order is in entry and only through `proc_save_order_lines` (Procurement edit, reason, If-Match, audited); an approved order is never rewritten. The received status is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`); `order_status` is never written. New operations: `GET /warehouse/po-receipt-check-settings` (every signed-in user), `GET`/`PUT /settings/warehouse-po-receipt-check` (System Admin, reason, step-up, If-Match; audited `po_receipt_check_update`), `GET`/`PUT /registers/procurement/{entity_id}/order-lines` (the line status; the writer replaces draft lines). New schemas `PoReceiptCheckView`, `PoReceiptCheckConfig`, `PoReceiptCheckSetting`, `OrderLineInput`, `OrderLineStatus`, `OrderLineStatusLine`, `OrderLinesPut`.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -15290,6 +15291,57 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/procurement/{entity_id}/order-lines:
+    get:
+      tags: [registers]
+      operationId: getProcurementOrderLines
+      summary: The order lines with ordered, received, pending and open quantities and the derived received status (0.15.1484)
+      description: |
+        0.15.1484 (migration 1484). Per order line: `ordered` from the order lines, `received` from the posted receipts that name the order, `pending` from the receipts
+        waiting for approval, `open` = ordered minus received; `status` is derived and read-only (`not_received`, `partially_received`, `received`, `over_received`).
+        Needs the Procurement module (view) and the Warehouse module. An order the caller cannot see is 404.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The line status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderLineStatus' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [registers]
+      operationId: setProcurementOrderLines
+      summary: Replace the order lines of a draft Procurement order (0.15.1484)
+      description: |
+        0.15.1484 (migration 1484). Procurement edit in the order's region, a reason and If-Match. Only while the order is in entry: an approved order is history and is
+        never rewritten (409 `invalid_transition`). Up to 40 lines; every `item_code` is a warehouse item (`unknown_item`), `qty` above zero, an item is listed once
+        (`duplicate`); extra keys pass through untouched. Audited (`proc_order_lines_update`, before and after).
+      x-db-path: proc_save_order_lines
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderLinesPut' }
+      responses:
+        '200':
+          description: Saved; the refreshed line status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderLineStatus' }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /registers/procurement/{entity_id}/receipts:
     get:
       tags: [registers]
@@ -20305,6 +20357,64 @@ paths:
                 - {$ref: '#/components/schemas/MaterialsFlow'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/po-receipt-check-settings:
+    get:
+      tags: [warehouse]
+      operationId: getPoReceiptCheckView
+      summary: Whether the receipt-vs-order check is switched on
+      description: '0.15.1484 (migration 1484). Every signed-in user. While `enabled` is false the receipt and the order show nothing new.'
+      responses:
+        '200':
+          description: The public view of the receipt check setting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/warehouse-po-receipt-check:
+    get:
+      tags: [settings]
+      operationId: getPoReceiptCheckSetting
+      summary: Settings > Registers > Receipt check (the switch)
+      description: '0.15.1484 (migration 1484). System Admin.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setPoReceiptCheckSetting
+      summary: Switch the receipt-vs-order check on or off
+      description: '0.15.1484: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`po_receipt_check_update`, before and after).'
+      x-db-path: admin_save_po_receipt_check
+      parameters:
+      - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - { $ref: '#/components/schemas/WithReason' }
+              - { $ref: '#/components/schemas/PoReceiptCheckConfig' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PoReceiptCheckSetting' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /warehouse/dispatch-status:
     get:
       tags: [warehouse]
@@ -36899,6 +37009,65 @@ components:
         region_name: { type: string }
         wl_vendor: { type: [string, 'null'], enum: [Cambium, Intracom, null] }
         version: { type: integer, description: '0 = never set.' }
+    PoReceiptCheckView:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    PoReceiptCheckConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    PoReceiptCheckSetting:
+      allOf:
+      - { $ref: '#/components/schemas/PoReceiptCheckConfig' }
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer }
+          updated_at: { type: string, format: date-time }
+          updated_by: { $ref: '#/components/schemas/UserRef' }
+    OrderLineInput:
+      type: object
+      required: [item_code, qty]
+      additionalProperties: true
+      properties:
+        item_code: { type: string, maxLength: 60 }
+        qty: { type: number, exclusiveMinimum: 0 }
+        unit: { type: string, maxLength: 40 }
+        name: { type: string, maxLength: 200 }
+    OrderLinesPut:
+      allOf:
+      - { $ref: '#/components/schemas/WithReason' }
+      - type: object
+        required: [lines]
+        properties:
+          lines:
+            type: array
+            maxItems: 40
+            items: { $ref: '#/components/schemas/OrderLineInput' }
+    OrderLineStatusLine:
+      type: object
+      required: [item_code, ordered, received, pending, open]
+      properties:
+        item_code: { type: string }
+        name: { type: string, nullable: true }
+        unit: { type: string, nullable: true }
+        ordered: { type: number }
+        received: { type: number }
+        pending: { type: number }
+        open: { type: number }
+    OrderLineStatus:
+      type: object
+      required: [lines, status, version, state]
+      properties:
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/OrderLineStatusLine' }
+        status: { type: string, enum: [not_received, partially_received, received, over_received] }
+        version: { type: integer }
+        state: { type: string }
     WarehouseConfigGaps:
       type: object
       required: [pending_need_rules, provisional_codes, regions_without_wl_vendor, regions_without_sequence]
