@@ -34,3 +34,6 @@ Jira: log work on an issue, remaining estimate. ClickUp: timer plus manual entry
 5. New grants/permissions: `time.view_team` (approver view of reports' entries) and `doc.sign` (may sign). None exists today.
 6. Security/sandbox: PDF stamping runs a PDF library on stored files (new dependency or a worker step); re-auth endpoint at signing.
 Migration numbers: scan again above 1443 before writing any.
+
+## Build status (ENG-12 UI, local)
+Built against mocks, no server side: `Timesheet` page (route `/my-work/timesheet`, linked from My Work while on), `TimeTrackingSettings` (Settings > Screens > Time tracking), `api/timeTracking.ts`, MSW handlers, EN/AR texts, where-used entry, tests. Not done until approved: tables, RLS, permissions, the `time_tracking` ui.features section (migration), approver view and approve/return of a submitted week, menu entry (needs the menu catalogue migration), real endpoints and contract.
