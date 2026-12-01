@@ -48,7 +48,7 @@ function svc(cap: number) {
   const src = source();
   const audits: unknown[] = [];
   const db = { tx: { $queryRaw: async () => [{ cap }], $executeRaw: async (q: unknown) => { audits.push(q); return 1; } } };
-  return { s: new BiODataService(db as never, src), src, audits };
+  return { s: new BiODataService(db as never, src, { forScope: async () => new Set<string>() } as never), src, audits };
 }
 
 describe('BI OData service document and metadata', () => {

@@ -654,6 +654,17 @@ const BI_DATASETS = [
   { key: 'reports.weekly_status', group: 'reports', title_en: 'Weekly status', title_ar: 'الحالة الأسبوعية' },
   { key: 'reports.contractor_performance', group: 'reports', title_en: 'Contractor performance', title_ar: 'أداء المقاولين' },
 ];
+// ------------------------------------------------------------------ migration 1843: the masking list
+interface MaskedField { field: string; scope: 'ai' | 'feed' | 'both'; note_en: string; note_ar: string }
+interface MaskCfg { fields: MaskedField[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+const MASK_SEED: MaskedField[] = [
+  { field: 'national_id', scope: 'both', note_en: 'National id number', note_ar: 'الرقم الوطني' },
+  { field: 'phone', scope: 'both', note_en: 'Phone number', note_ar: 'رقم الهاتف' },
+  { field: 'email', scope: 'both', note_en: 'Email address', note_ar: 'البريد الإلكتروني' },
+];
+const MASK = (): MaskCfg => { const c = C() as ReturnType<typeof C> & { maskedFields?: MaskCfg }; return (c.maskedFields ??= { fields: MASK_SEED.map((f) => ({ ...f })), version: 1, updated_at: null, updated_by: null }); };
+const maskView = () => ({ ...MASK(), can_edit: isAdmin() });
+
 const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
@@ -762,6 +773,29 @@ export const settingsHandlers = [
     const me = uid(viewer()?.employee_id ?? '9999');
     if (!BI().owner_ids.includes(me)) return problem(403, 'action_forbidden', 'This account is not an owner of the BI feed.');
     return HttpResponse.json({ datasets: BI_DATASETS, row_cap: BI().row_cap, daily_budget: BI().daily_calls, daily_used: 0 });
+  }),
+  http.get(`${B}/settings/masked-fields`, () => { const g = needAdmin(); if (g) return g; const j = maskView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/masked-fields`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ fields?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['fields', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const fs = Array.isArray(b.fields) ? (b.fields as MaskedField[]) : [];
+    if (!Array.isArray(b.fields) || fs.length > 200) errs.push({ path: '/fields', code: 'invalid' });
+    fs.forEach((f, i) => {
+      if (typeof f?.field !== 'string' || !/^[a-z][a-z0-9_]{0,59}$/.test(f.field)) errs.push({ path: `/fields/${i}/field`, code: 'invalid' });
+      if (!['ai', 'feed', 'both'].includes(f?.scope)) errs.push({ path: `/fields/${i}/scope`, code: 'invalid' });
+    });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, MASK().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (JSON.stringify(MASK().fields) === JSON.stringify(fs)) return problem(409, 'invalid_transition', 'This is already the masking list in force.');
+    const v = viewer()!;
+    Object.assign(MASK(), { fields: fs.map((f) => ({ field: f.field, scope: f.scope, note_en: f.note_en ?? '', note_ar: f.note_ar ?? '' })), version: MASK().version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
+    const j = maskView();
+    return HttpResponse.json(j, tag(j.version));
   }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),

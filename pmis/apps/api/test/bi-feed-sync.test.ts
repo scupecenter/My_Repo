@@ -23,7 +23,7 @@ function svc() {
   };
   const audits: unknown[] = [];
   const db = { tx: { $queryRaw: async () => [{ cap: 1000 }], $executeRaw: async (q: unknown) => { audits.push(q); return 1; } } };
-  return { s: new BiFeedService(db as never, source), reads, audits };
+  return { s: new BiFeedService(db as never, source, { forScope: async () => new Set<string>() } as never), reads, audits };
 }
 
 describe('BI feed changed-since watermark', () => {
@@ -54,7 +54,7 @@ describe('BI feed changed-since watermark', () => {
         $executeRaw: async (q: unknown) => { audits.push(q); return 1; },
       },
     };
-    const s = new BiFeedService(db as never, source);
+    const s = new BiFeedService(db as never, source, { forScope: async () => new Set<string>() } as never);
     const r = await s.datasets(auth);
     expect(r).toEqual({ datasets: [{ key: 'sites', group: 'g', title_en: 'Sites', title_ar: 'مواقع' }], row_cap: 1000, daily_budget: 500, daily_used: 12 });
   });

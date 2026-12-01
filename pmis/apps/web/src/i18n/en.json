@@ -1620,6 +1620,7 @@
     "section_documents_library": "Document Library",
     "section_documents_mail": "Mail kinds",
     "section_data_imports": "Imports",
+    "section_data_masking": "Masked fields",
     "section_data_historical": "Historical load",
     "section_security_staff": "Staff field visibility",
     "section_security_retention": "Log retention",
@@ -7834,6 +7835,21 @@
     "scope_reports": "Reports",
     "scope_warehouse": "Warehouse",
     "scope_as_built": "As-built"
+  },
+  "masking": {
+    "title": "Masked fields",
+    "note": "Fields on this list never leave the system through the channel their scope names: the AI context (ai), the BI feed (feed) or both. Masked means the field is omitted, not replaced by a placeholder. The known sensitive fields ship on this list.",
+    "empty": "Nothing is masked.",
+    "field_ph": "field_code",
+    "note_ph": "Why it is masked (optional)",
+    "scope_ai": "AI",
+    "scope_feed": "BI feed",
+    "scope_both": "Both",
+    "add": "Add a field",
+    "remove": "Remove",
+    "save": "Save the masking list",
+    "invalid": "Every field needs a unique code of lower case letters, digits and underscores, and a scope.",
+    "confirm_set": "Save the masking list with {count} field(s)?"
   },
   "bifeed": {
     "title": "BI feed",

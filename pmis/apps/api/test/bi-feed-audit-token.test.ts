@@ -11,7 +11,7 @@ function make() {
     $executeRaw: async (q: { values: unknown[]; sql: string }) => { if (q.sql.includes('bi_feed_audit_read')) audits.push(q.values); return 1; },
   } };
   const source = { list: async () => [{ key: 'a', group: 'g', title_en: 'A', title_ar: 'A' }], read: async () => ({ as_of: 'x', truncated: false, columns: [], rows: [{}, {}] }) };
-  return { svc: new BiFeedService(db as never, source as never), audits };
+  return { svc: new BiFeedService(db as never, source as never, { forScope: async () => new Set<string>() } as never), audits };
 }
 
 describe('BI feed audit carries the token id', () => {

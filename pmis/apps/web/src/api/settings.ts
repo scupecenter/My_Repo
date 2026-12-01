@@ -789,6 +789,16 @@ export const useSetBiFeedSetting = () => {
 };
 /** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
 export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
+/** The masking list (migration 1843, spec docs/spec/field-masking.md): fields omitted from the AI context and/or the BI feed; System Admin only, a reason and a fresh step-up to change. */
+export interface MaskedFieldItem { field: string; scope: 'ai' | 'feed' | 'both'; note_en: string; note_ar: string }
+export interface MaskedFieldsView { fields: MaskedFieldItem[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export const useMaskedFields = () => useQuery({ queryKey: ['masked-fields'], retry: false, queryFn: () => api.get<MaskedFieldsView>('/settings/masked-fields') });
+export const useSetMaskedFields = () => {
+  const qc = useQueryClient();
+  return useMutation<MaskedFieldsView, ApiError, { version: number; fields: MaskedFieldItem[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/masked-fields', { version, body }), onSettled: () => { void refresh(qc, 'masked-fields'); },
+  });
+};
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
