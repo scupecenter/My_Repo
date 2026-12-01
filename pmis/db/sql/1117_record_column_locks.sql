@@ -5,7 +5,7 @@
 --   1. record_column_locks: one open lock per kind + column (all records of the kind). Lock and unlock are both kept in the row. No grant for the application role.
 --   2. record_column_lock_set(): System Admin only (no new right is created), reason, step-up, audited. The column must be a real column of the kind's table and not a bookkeeping
 --      column (id, created_at, updated_at, version).
---   3. record_column_locks_json(): the open locks and the lockable columns of each kind (read by the Settings screen).
+--   3. record_column_locks_json(): the open locks and the lockable columns of each kind (read by the Settings screen). Answers NULL unless the caller is a System Admin.
 --   4. record_lock_guard() (from 1116) also refuses an UPDATE that changes a locked column, with the same rule as the record lock: switch on, kind not excluded, writer not a
 --      System Admin, not a system job. Other columns of the same row stay writable.
 -- No existing role, row-level rule or grant changes. The only existing function that changes is record_lock_guard() of 1116 (same migration range, same stack).
@@ -49,11 +49,11 @@ $$;
 
 CREATE OR REPLACE FUNCTION record_column_locks_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+  SELECT CASE WHEN NOT public.app_actor_is_system_admin() THEN NULL ELSE jsonb_build_object(
     'locks', coalesce((SELECT jsonb_agg(jsonb_build_object('kind', l.target_kind, 'column', l.column_name, 'reason', l.reason, 'locked_at', l.locked_at, 'locked_by', u.display_name)
                                          ORDER BY l.target_kind, l.column_name)
                          FROM public.record_column_locks l LEFT JOIN public.users u ON u.id = l.locked_by WHERE l.unlocked_at IS NULL), '[]'::jsonb),
-    'columns', (SELECT jsonb_object_agg(k, to_jsonb(public.record_lockable_columns(k))) FROM jsonb_array_elements_text(public.record_lock_kinds()) k))
+    'columns', (SELECT jsonb_object_agg(k, to_jsonb(public.record_lockable_columns(k))) FROM jsonb_array_elements_text(public.record_lock_kinds()) k)) END
 $$;
 
 CREATE OR REPLACE FUNCTION record_column_lock_set(p_kind text, p_column text, p_locked boolean, p_reason text) RETURNS jsonb
@@ -111,6 +111,7 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.record_column_locks FROM pmis_app;  -- no direct right: reached only through the definer functions
     GRANT EXECUTE ON FUNCTION record_column_locks_json(), record_column_lock_set(text, text, boolean, text) TO pmis_app;
   END IF;
 END $$;

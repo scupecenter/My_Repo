@@ -31,3 +31,8 @@ From the FR-6 spec (follows, tags, locks, activity). Stacked on the activity fee
 - Settings > Registers > Record locks has the list and the lock/unlock dialog. Routes: `GET/PUT /settings/record-locks/columns`.
 - Not in this step: locking a column per record (the record lock covers the whole record), locking JSON keys inside `custom`, `user`.
 - Tests: database test cases in `apps/api/test/record-lock-guard.test.ts`; web mock flow in `settingsScreens.test.tsx`. Unrun locally (no PostgreSQL); CI is the first run.
+
+## Review hardening (1116 and 1117)
+- `pmis_app` has no right at all on `record_locks` and `record_column_locks` (REVOKE in the migrations and in `app_grants.sql`); both tables are in the closed-table lists of the grants/RLS inventory (RL-INV-01/02).
+- The setting `locks.records` is a guarded key: insert, update and delete go only through `admin_save_record_locks` (`settings_guarded_keys` triggers).
+- `record_lock_state` and `record_lock_events` answer only for a record the caller can read, checked inside the function by the definer-only helper `record_lock_can_read` (the caller's region scope on the record's region, the same rule as the row-level policies); otherwise unlocked or empty. `record_column_locks_json` answers only a System Admin. The API still checks the record as the caller first.
