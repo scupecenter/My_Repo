@@ -27,3 +27,10 @@ Ahmed 2026-12-01 17:58:01 (30-item list, item 29, via Main): comment search adds
 - Meeting minutes (the decisions text of a meeting): found by the Meetings module and region reach (the rule of the meetings group); the hit opens `/registers/meetings`.
 - Row-level security applies beneath; no new right. Still off until the same option is on.
 - Not built here: a deep link that scrolls to the single comment. The hit opens the parent as today; a highlight needs a web change and is listed as open.
+
+## Step 4 (spec only, not built): deep link to the single comment
+Main 18:37:51: spec it, build only after Main confirms.
+- The search hit already carries the parent link and the comment id. Add `#comment-<id>` to the link of a comment hit (no API change: the id is in the hit today).
+- Web: the shared `Comments` component gives each comment `id="comment-<id>"`, reads `location.hash` once the list has loaded, scrolls that comment into view and marks it for a few seconds (a soft highlight; reduced-motion users get no animation). A hash that matches no comment (deleted or not yet loaded) does nothing.
+- Applies to: comments on records, site and task threads that use the shared component. Does not apply to status update summaries and meeting minutes (they are not comments; they open their page as in step 3).
+- No migration, no grant, no setting. Still off until the comment search option is on. Web test: the hash scrolls and highlights; a bad hash is ignored.
