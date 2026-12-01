@@ -1665,6 +1665,8 @@
     "section_security_newdevice": "New-device code",
     "section_security_tokens": "API tokens",
     "section_security_passkeys": "Passkeys",
+    "section_security_pages": "Pages access",
+    "security_blocked": "The security settings are hidden from your role. A System Admin can allow a role under Settings, Security, Pages access.",
     "section_workflow_simulate": "Who approves?",
     "section_alerts_automation": "Automation centre",
     "section_alerts_rules": "Alert rules",
@@ -7915,6 +7917,13 @@
     "on": "on",
     "off": "off"
   },
+  "secpages": {
+    "title": "Pages access",
+    "note": "The pages of this Security tab open for a System Admin and for whoever manages the settings. A role that only views does not see them unless it is allowed here. Nothing is allowed yet, so every view-only role is blocked. Only a System Admin changes this list, with a reason; the change is audited.",
+    "empty": "No active roles.",
+    "never": "Never changed: no role is allowed.",
+    "confirm": "Allowed roles after saving: {{count}}. Your password is asked again and the change is written to the audit log."
+  },
   "identity": {
     "title": "Identity & themes",
     "note": "The design everyone sees, and whether each person may choose their own in My profile. Light or dark stays each person's own choice.",
@@ -10162,6 +10171,12 @@
     "fail_values_hint": "Comma separated, for example Fail, Retest. Up to 20.",
     "snag_field": "Snag link field (optional)",
     "snag_field_hint": "When this field is filled the record is skipped.",
+    "auto_snag": "Raise the snag automatically",
+    "auto_snag_hint": "Off by default. When on, the daily run raises one snag for each failed record that has no snag link.",
+    "auto_snag_type": "Snag type code",
+    "auto_snag_severity": "Severity",
+    "auto_snag_scope": "Stream",
+    "auto_snag_note": "The snag is raised by the internal System actor, and the audit log names System with the reason \"automatic, rule\" and the rule code. Nothing is written to the record.",
     "kind_link_orphans": "Links leave records dangling",
     "kind_link_orphans_help": "Fires weekly for every declared register link that has at least the minimum rows (1 when empty) holding an id which is no current record of the target. Leave the register and field empty to check every link. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
     "kind_sla_breach": "A party is late on its snags (SLA breach)",
