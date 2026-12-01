@@ -20,6 +20,7 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
+import { registerTable, staticFormatCols } from '@/lib/tableCatalogue';
 
 /** The colour of a lifecycle status (green is kept for "approved", the completed state). */
 export const STATUS_TONE: Record<LibraryDocStatus, string> = {
@@ -77,6 +78,9 @@ const COLS: ColDef[] = [ROWNO_COL, { id: 'site', w: 120, min: 90, pinned: true }
   { id: 'doc_type', w: 220, min: 120 }, { id: 'doc_number', w: 170, min: 110 }, { id: 'version', w: 80, min: 60 }, { id: 'status', w: 160, min: 110 }, { id: 'task', w: 200, min: 120 },
   { id: 'uploaded_by', w: 170, min: 110 }, { id: 'uploaded_at', w: 120, min: 100 }, { id: 'approved_by', w: 170, min: 110 }, { id: 'approved_at', w: 120, min: 100 }, { id: 'signed', w: 110, min: 90 }, { id: 'stamped', w: 110, min: 90 }, { id: 'actions', w: 150, min: 120 }];
 const EMPTY = { q: '', superseded: '' };
+const ARCHIVE_COLS = COLS.filter((c) => c.id !== 'actions' && c.id !== 'rowno').map((c) => ({ id: c.id, labelKey: `lib.col.${c.id}`, kind: (c.id === 'version' ? 'number' : c.id.endsWith('_at') ? 'date' : 'text') as 'number' | 'date' | 'text' }));
+registerTable('library-archive-set', { cols: ARCHIVE_COLS });
+registerTable('library-archive-seed', { cols: ARCHIVE_COLS });
 
 /** The preview of an uploaded file (from the existing audited download): images and PDFs in a sandboxed frame, nothing else. */
 function FilePreview({ row, onClose }: { row: LibraryArchiveRow; onClose: () => void }) {
@@ -204,7 +208,7 @@ export function ArchiveList() {
   const [zipping, setZipping] = useState(false);
   const label = (id: string) => t(`lib.col.${id}`);
   // R3-40: the person's conditional formatting rules of this table (display only; none unless the person adds one)
-  const fmt = useFormatRules<LibraryArchiveRow>(tbl, COLS.filter((c) => c.id !== 'actions' && c.id !== 'rowno').map((c) => ({ id: c.id, label: label(c.id), kind: c.id === 'version' ? 'number' : c.id.endsWith('_at') ? 'date' : 'text' })), (r, id) => {
+  const fmt = useFormatRules<LibraryArchiveRow>(tbl, staticFormatCols(tbl.screen, t), (r, id) => {
     const shown = ({ site: r.site_code, site_name: r.site_name ?? '', region: r.region_name ?? '', cluster: r.cluster ?? '', doc_type: `${r.doc_code} ${r.doc_name_en}`, doc_number: r.doc_number ?? '', version: r.version ? String(r.version) : '', status: t(`lib.status.${r.status}`), task: r.task_code ?? r.register_key ?? '', uploaded_by: r.uploaded_by?.display_name ?? '', uploaded_at: r.uploaded_at ? String(r.uploaded_at).slice(0, 10) : '', approved_by: r.approved_by?.display_name ?? '', approved_at: r.approved_at ? String(r.approved_at).slice(0, 10) : '', signed: r.signed ? t('common.yes') : '', stamped: r.stamped ? t('common.yes') : '' } as Record<string, string>)[id] ?? '';
     return { v: id === 'version' ? r.version : id === 'status' ? r.status : shown || undefined, shown };
   });

@@ -22,6 +22,7 @@ import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, u
 import { displayAttrs, ExportCsvButton, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import type { ColDef } from '@/lib/tablePrefs';
+import { registerTable, staticFormatCols } from '@/lib/tableCatalogue';
 
 const SLA_CHIP: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk', none: 'bg-lockBg text-lockInk' };
 
@@ -48,6 +49,7 @@ export function TaskCard({ task, onOpen }: { task: TaskSummary; onOpen?: (id: st
 // W8: My Work as a table like the Site Master lists: #, Site ID, Task, SLA, Ball in court, Since, grouped under the three buckets
 const DEFS: ColDef[] = [ROWNO_COL, { id: 'site', w: 110, min: 80, pinned: true }, { id: 'task', w: 300, min: 140 }, { id: 'sla', w: 220, min: 120 }, { id: 'ball', w: 220, min: 120 }, { id: 'since', w: 200, min: 120 }];
 const LABEL: Record<string, string> = { rowno: 'tstd.rowno', site: 'sites.code', task: 'grid.task', sla: 'grid.sla', ball: 'grid.ball', since: 'tstd.since' };
+registerTable('my-work', { cols: DEFS.filter((d) => d.id !== 'rowno').map((d) => ({ id: d.id, labelKey: LABEL[d.id] ?? d.id, kind: d.id === 'since' ? 'date' : 'text' })) });
 const SLA_KEYS = ['red', 'amber', 'green', 'none'] as const;
 const SLA_TONE: Record<string, string> = { red: 'bg-lateInk', amber: 'bg-waitInk', green: 'bg-doneInk', none: 'bg-lockInk' };
 const slaOf = (x: TaskSummary): string => (x.sla?.colour && SLA_KEYS.includes(x.sla.colour as (typeof SLA_KEYS)[number]) ? x.sla.colour : 'none');
@@ -106,7 +108,7 @@ export function MyWork() {
   const tbl = useTablePrefs('my-work', DEFS);
   const label = (id: string) => t(LABEL[id] ?? id);
   // R3-40: the person's conditional formatting rules of this table (display only; none unless the person adds one)
-  const fmt = useFormatRules<TaskSummary>(tbl, DEFS.filter((d) => d.id !== 'rowno').map((d) => ({ id: d.id, label: label(d.id), kind: d.id === 'since' ? 'date' : 'text' })), (x, c) => {
+  const fmt = useFormatRules<TaskSummary>(tbl, staticFormatCols('my-work', t), (x, c) => {
     const v = c === 'site' ? x.site_code : c === 'task' ? ((i18n.language === 'ar' && x.name_ar) || x.name_en) : c === 'sla' ? x.sla?.colour : c === 'ball' ? (x.ball_in_court?.claimed_by?.display_name ?? x.ball_in_court?.holders?.[0]?.label) : c === 'since' ? x.ball_in_court?.since : undefined;
     return { v: v ?? undefined, shown: v == null ? '' : String(v) };
   });

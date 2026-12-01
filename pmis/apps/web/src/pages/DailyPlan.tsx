@@ -24,12 +24,14 @@ import { TripDots } from '@/components/TripDots';
 import { FieldTripSection } from '@/components/FieldTripSection';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import {
-  cellValue, copyToClipboard, emailContent, EMPTY_FILTERS, filterRows, localToday, optionsOf, OVERRIDE_KEYS, OWNER_COLUMNS, type DailyPlanTab, type DpColumn, type DpFilters,
+  cellValue, copyToClipboard, emailContent, EMPTY_FILTERS, filterRows, localToday, optionsOf, OVERRIDE_KEYS, DP_COLUMNS, OWNER_COLUMNS, type DailyPlanTab, type DpColumn, type DpFilters,
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { registerTable } from '@/lib/tableCatalogue';
 
 const SCREEN = 'daily-plan';
+for (const tab of Object.keys(OWNER_COLUMNS)) registerTable(`${SCREEN}-${tab}`, { cols: DP_COLUMNS.map((id) => ({ id, labelKey: `dailyPlan.col.${id}` })) });
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
 const colDefs = (cols: DpColumn[]): ColDef[] => cols.map((id) => ({ id, w: id === 'no' ? 56 : WIDE.has(id) ? 220 : 130, pinned: id === 'no' || id === 'site_code' }));
 

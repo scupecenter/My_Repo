@@ -6,6 +6,10 @@ import { SettingsRoutes } from '@/pages/settings/Settings';
 import { renderApp, signIn } from '@/test/utils';
 import { recordTable, registerFormatCols } from '@/lib/tableCatalogue';
 import '@/pages/logs/AuditLog';
+import '@/pages/MyWork';
+import '@/components/TaskGrid';
+import '@/pages/library/Archive';
+import '@/pages/DailyPlan';
 
 /** TA-8 follow-up: the Settings editor of the default rules lists the tables of the catalogue (fixed keys, recorded keys, registers) and saves a default. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/tables' });
@@ -20,7 +24,7 @@ describe('table formatting editor in Settings', () => {
     const sel = (await screen.findByTestId('fmt-editor-table')) as HTMLSelectElement;
     await waitFor(() => expect(within(sel).getAllByRole('option').length).toBeGreaterThan(3));
     const values = Array.from(sel.options).map((o) => o.value);
-    expect(values).toContain('audit-log');
+    for (const k of ['audit-log', 'my-work', 'task-grid', 'library-archive-set', 'daily-plan-progress']) expect(values).toContain(k);
     expect(values).toContain('demo-run-time');
     expect(values.some((v) => v.startsWith('register-'))).toBe(true);
     expect(screen.getByTestId('fmt-editor-note')).toBeInTheDocument();
