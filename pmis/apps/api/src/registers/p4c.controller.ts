@@ -120,6 +120,17 @@ export class P4cController {
     return this.p4c.riskIssues(auth, entityId);
   }
 
+  /** WH-2 (0.15.1484): the order lines with the receipt check (ordered / received / open, derived status); the editor writes draft lines only. */
+  @Get('procurement/:entity_id/order-lines')
+  orderLineStatus(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
+    return this.p4c.orderLineStatus(auth, entityId);
+  }
+
+  @Put('procurement/:entity_id/order-lines')
+  saveOrderLines(@Auth() auth: AuthContext, @Param('entity_id') entityId: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.p4c.saveOrderLines(auth, entityId, ifMatch, body);
+  }
+
   @Get('procurement/:entity_id/receipts')
   orderReceipts(@Auth() auth: AuthContext, @Param('entity_id') entityId: string) {
     return this.p4c.orderReceipts(auth, entityId);

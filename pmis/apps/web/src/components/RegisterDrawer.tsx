@@ -37,6 +37,8 @@ import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
+import { OrderLinesPanel } from './OrderLinesPanel';
+import { ReceiptCheckPanel } from './ReceiptCheckPanel';
 import { LabelPicker } from './LabelPicker';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
@@ -362,6 +364,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
         {record && act('transfer') && <p className="rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="reg-transfer-note">{t('registers.transfer_note')}</p>}
         {record && key === 'meetings' && <LegacyConversion record={record} canEdit={act('edit')} />}
+        {record && key === 'procurement' && <OrderLinesPanel entityId={record.id} />}
+        {key === 'warehouse' && rtype === 'pl' && typeof data.procurement_order_id === 'string' && data.procurement_order_id !== '' && <ReceiptCheckPanel orderId={data.procurement_order_id} />}
         {record?.last_return_note && record.state === 'entry' && <div className="rounded-md bg-lateBg p-3 text-sm text-lateInk" data-testid="reg-return-note">{t('approvals.returned_note', { note: record.last_return_note })}</div>}
         {record && record.state !== 'entry' && record.state !== 'approved' && record.state !== 'voided' && (
           <section aria-label={t('grid.ball')}>
