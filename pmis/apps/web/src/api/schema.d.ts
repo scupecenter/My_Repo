@@ -11012,6 +11012,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Groups of a register's records with counts and subtotals (0.15.1411)
+         * @description Row grouping b1: the groups of one or two columns over the rows the register list would show the caller (same filters and visibility), with the row count and the count, sum and average of the requested number fields. Blank cells are one group, listed last.
+         */
+        get: operations["registerRecordGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records": {
         parameters: {
             query?: never;
@@ -23271,6 +23291,22 @@ export interface components {
             choose_stream: boolean;
             /** @description The streams the caller may enter this type on (the fixed one, or the choices they hold). */
             streams: ("CW" | "TE" | "ACQ" | "OM")[];
+        };
+        RegisterRecordGroup: {
+            /** @description The group's value as text; null is the blanks group. */
+            value: string | null;
+            /** @description The rows in the group. */
+            count: number;
+            /** @description The requested number fields, subtotalled over the group's rows. */
+            cols: {
+                [key: string]: {
+                    count: number;
+                    sum: number | null;
+                    avg: number | null;
+                };
+            };
+            /** @description The second level (`then`), same shape without further children. */
+            children?: components["schemas"]["RegisterRecordGroup"][];
         };
         /** @enum {string} */
         RegisterRecordState: "entry" | "in_review" | "in_approval" | "approved" | "voided";
@@ -49333,6 +49369,53 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    registerRecordGroups: {
+        parameters: {
+            query: {
+                /** @description The column to group by (an active single-value text, number, date or list field, or `site_code`, `state`, `record_type`, `created_at`, `updated_at`); 422 `validation_failed` at `/by` otherwise. */
+                by: string;
+                /** @description A second, different column to group by inside each group (422 at `/then` otherwise). */
+                then?: string;
+                /** @description A comma list of up to 20 active number fields to subtotal per group (422 at `/cols` otherwise). */
+                cols?: string;
+                /** @description 0.15.31 (F3): a `FilterTree` as one JSON string (at most 8000 characters), compiled on the server against the whitelist of this list. 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller by a field rule), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. The caller's regions and row security still apply. */
+                filter?: components["parameters"]["FilterTree"];
+                site_id?: string;
+                region_id?: components["schemas"]["RegionId"];
+                state?: components["schemas"]["RegisterRecordState"];
+                record_type?: string;
+                triage?: components["schemas"]["TriageState"];
+                /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
+                q?: components["parameters"]["SiteSearch"];
+            };
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups, ordered by value, blanks last. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        groups: components["schemas"]["RegisterRecordGroup"][];
+                        /** @description True when more than 200 groups matched and the list was cut. */
+                        more: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterRecords: {
