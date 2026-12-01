@@ -25,6 +25,6 @@ export function sortKeyOf(id: string, fieldType?: string, multiple?: boolean): s
   if (id === 'site') return 'site_code';
   if (id === 'type') return 'record_type';
   if (id === 'state') return 'state';
-  if (id.startsWith('f:') && !multiple && ['text', 'number', 'date', 'list', 'computed'].includes(fieldType ?? '')) return id.slice(2); // XL-6 e2: a computed column sorts and checklists like the number it stores
+  if (id.startsWith('f:') && !multiple && ['text', 'number', 'date', 'list'].includes(fieldType ?? '')) return id.slice(2);
   return '';
 }

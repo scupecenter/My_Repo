@@ -268,7 +268,7 @@ function filteredRecords(def: RegisterDefinition, u: URLSearchParams): { all: Re
   if (sortParam) {
     const keys = sortParam.split(',').map((x) => { const i = x.lastIndexOf('.'); return { col: x.slice(0, i), dir: x.slice(i + 1) }; });
     const SYS: Record<string, (r: RecRow) => unknown> = { site_code: (r) => r.site_code, state: (r) => r.state, record_type: (r) => r.record_type, created_at: (r) => r.created_at, updated_at: (r) => r.updated_at };
-    const bad = keys.length > 4 ? keys[4].col : (keys.find((k) => (k.dir !== 'asc' && k.dir !== 'desc') || (!SYS[k.col] && !def.fields.some((x: { code: string; type: string }) => x.code === k.col && ['text', 'number', 'date', 'list', 'computed'].includes(x.type))))?.col ?? null);
+    const bad = keys.length > 4 ? keys[4].col : (keys.find((k) => (k.dir !== 'asc' && k.dir !== 'desc') || (!SYS[k.col] && !def.fields.some((x: { code: string; type: string }) => x.code === k.col && ['text', 'number', 'date', 'list'].includes(x.type))))?.col ?? null);
     if (keys.length > 4 || bad) return { err: problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/sort', code: 'invalid' }] }) };
     const val = (r: RecRow, col: string): string => { const v = SYS[col] ? SYS[col](r) : (r.data as Record<string, unknown>)[col]; return v === null || v === undefined ? '' : String(v); };
     all.sort((ra, rb) => {
@@ -329,7 +329,7 @@ export const registerHandlers = [
     if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
     const col = params.col as string;
     const SYS: Record<string, (r: RecRow) => unknown> = { site_code: (r) => r.site_code, state: (r) => r.state, record_type: (r) => r.record_type, created_at: (r) => r.created_at, updated_at: (r) => r.updated_at };
-    if (!SYS[col] && !def.fields.some((x: { code: string; type: string }) => x.code === col && ['text', 'number', 'date', 'list', 'computed'].includes(x.type)))
+    if (!SYS[col] && !def.fields.some((x: { code: string; type: string }) => x.code === col && ['text', 'number', 'date', 'list'].includes(x.type)))
       return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/col', code: 'invalid' }] });
     const u = new URL(request.url).searchParams;
     const res = filteredRecords(def, u);
@@ -350,7 +350,7 @@ export const registerHandlers = [
     if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
     const u = new URL(request.url).searchParams;
     const cols = (u.get('cols') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-    if (!cols.length || cols.length > 20 || cols.some((c) => !def.fields.some((x: { code: string; type: string }) => x.code === c && ['number', 'currency', 'percentage', 'computed'].includes(x.type))))
+    if (!cols.length || cols.length > 20 || cols.some((c) => !def.fields.some((x: { code: string; type: string }) => x.code === c && ['number', 'currency', 'percentage'].includes(x.type))))
       return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/cols', code: 'invalid' }] });
     const res = filteredRecords(def, u);
     if ('err' in res) return res.err as never;

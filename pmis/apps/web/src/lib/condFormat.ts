@@ -12,11 +12,6 @@ export type FormatRule = { id: string; col: string; op: RuleOp; value?: string |
 export const MAX_RULES = 20;
 /** the kind of value a column holds, which decides the conditions offered */
 export type RuleKind = 'number' | 'date' | 'text' | 'list';
-
-/** The rule kind of a column type. XL-6 e4: a computed column is the number it stores, so it takes the number rules (scales and data bars included). */
-export function ruleKindOf(ty: string): RuleKind {
-  return ty === 'number' || ty === 'percentage' || ty === 'computed' ? 'number' : ty === 'date' ? 'date' : ty === 'list' || ty === 'yes_no' ? 'list' : 'text';
-}
 export const OPS_OF: Record<RuleKind, RuleOp[]> = {
   number: ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'empty', 'notempty', 'scale', 'databar'],
   date: ['days_past', 'days_ahead', 'empty', 'notempty'],
