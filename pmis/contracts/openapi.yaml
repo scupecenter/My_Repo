@@ -482,7 +482,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
-
+    - 0.15.1592 (2026-12-01): the field note of the warehouse and the RMA supplier sources (WH-10; migration 1592, mirror `db/sql/1592_wh_field_note_links.sql`; spec `docs/plans/specs/warehouse-field-note.md`). Additive. A warehouse site document (DN / RN) can name its task and its snag: two optional register fields `task_id` and `snag_id` (same pattern as 0181's `procurement_order_id`), checked on write against the document's site (422 `task_other_site` / `snag_other_site`); the document then shows on the task's and the snag's related view (`GET /entities/{kind}/{id}/related`). `POST /warehouse/movements` takes both. New `GET /warehouse/movements/last-line?item_id[&record_type][&site_id]`: the unit and the quantity of the item's latest line (read only, the prefill of a new document's line). `GET /warehouse/rma/prefill` gains `order_supplier` and `order_supplier_party_id` (the supplier of the item's latest order) and `region_vendor` (the WL vendor of the region of the item's latest site movement, D58). No new table, no grant, no permission change; the workflow task link of 0019 stays rule-set only.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -20559,11 +20559,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [movement, supplier, supplier_party_id]
+                required: [movement, supplier, supplier_party_id, order_supplier, order_supplier_party_id, region_vendor]
                 properties:
                   movement: { type: [object, 'null'], required: [movement_id, qty, at], properties: { movement_id: { type: string, format: uuid }, qty: { type: number }, at: { type: string } } }
                   supplier: { type: [string, 'null'] }
                   supplier_party_id: { type: [string, 'null'], format: uuid }
+                  order_supplier: { type: [string, 'null'], description: "0.15.1592 (WH-10): the supplier of the order named on the item's latest warehouse document that has one (0320)." }
+                  order_supplier_party_id: { type: [string, 'null'], format: uuid }
+                  region_vendor: { type: [string, 'null'], description: "0.15.1592 (WH-10): the WL vendor of the region of the item's latest site movement (warehouse_region_vendors, D58); the text fill of last resort." }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -21591,6 +21594,34 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/movements/last-line:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseMovementLastLine
+      summary: The unit and last quantity of an item on a document (0.15.1592)
+      description: "0.15.1592 (WH-10). Needs the warehouse view right; the caller's regions apply. `qty`, `record_type`, `doc_no` and `at` describe the line of the item on its latest not-cancelled document (of `record_type` and on `site_id` when given), or null when there is none; `uom` is the item's unit. The prefill of a new site document's line; a suggestion only, nothing is written."
+      parameters:
+      - {name: item_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: record_type, in: query, required: false, schema: {type: string, enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj]}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The prefill.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [qty, record_type, doc_no, at, uom]
+                properties:
+                  qty: { type: [number, 'null'] }
+                  record_type: { type: [string, 'null'] }
+                  doc_no: { type: [string, 'null'] }
+                  at: { type: [string, 'null'] }
+                  uom: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/movements/{movement_id}:
     parameters:
@@ -37003,6 +37034,8 @@ components:
         reason: { type: string, description: 'A return note needs a reason before it is submitted (Faulty or Damaged, Relocation, Cancellation, Other, Dismantle).' }
         remark: { type: string }
         procurement_order_id: { type: string, description: '0.15.91. PL and OPEN only: the entity id of an approved, active Procurement order (see GET /registers/warehouse/order-options). PR No., PO / WO No. and the contractor are then derived from it.' }
+        task_id: { type: string, format: uuid, description: '0.15.1592 (WH-10). Optional: the task the document belongs to; it must be on the document site (422 task_other_site). A data link only - the workflow task link of 0019 stays rule-set.' }
+        snag_id: { type: string, format: uuid, description: '0.15.1592 (WH-10). Optional: the snag the document belongs to; it must be on the document site (422 snag_other_site).' }
         lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/StockMovementLine' } }
     AsBuiltItemFields:
       type: object

@@ -1,20 +1,25 @@
-import { Lock, Pencil, Plus } from 'lucide-react';
+import { Lock, Navigation, Pencil, Plus, X } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ApiError } from '@/api/client';
+import { api, ApiError } from '@/api/client';
+import { useWarehouseOrders } from '@/api/p4c';
+import type { Snag } from '@/api/qc';
+import { Tip } from '@/components/Tip';
+import { nearestFirst, type LatLon } from '@/lib/geoDistance';
+import { useQuery } from '@tanstack/react-query';
 import { useMe } from '@/api/hooks';
 import { useRegisterRecord, useUpdateRecord } from '@/api/registers';
-import { useRegions } from '@/api/sites';
+import { useRegions, useSites, useSiteTasks } from '@/api/sites';
 import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
-import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
+import { useAddGateLog, useConfigGaps, useCreateMovement, fetchMovementLastLine, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, type CreateMovementBody, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
@@ -233,6 +238,9 @@ function Movements() {
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
+  const me = useMe(true).data;
+  const canDoc = isAdmin(me) || hasGrant(me, 'create');
+  const [newDoc, setNewDoc] = useState(false);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
   const stdCols: StdCol<StockMovement>[] = [
@@ -249,7 +257,9 @@ function Movements() {
   ];
   return (
     <div data-testid="wh-movements">
+      {newDoc && <NewSiteDocument onClose={() => setNewDoc(false)} />}
       <StandardTable<StockMovement> screen="warehouse-movements" testid="wh-movement-table" cols={stdCols} rows={items} rowId={(m) => m.id} rowTestId={(m) => `wh-mv-${m.doc_no ?? m.id}`} rowAttrs={(m) => ({ 'data-status': m.status })}
+        primary={canDoc ? <button type="button" className="btn btn-primary" data-testid="wh-mv-new" onClick={() => setNewDoc(true)}><Plus size={16} aria-hidden />{t('wh.new_doc')}</button> : undefined}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-movements" noun="documents"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
@@ -306,6 +316,132 @@ function ReverseMovement({ m, onClose }: { m: StockMovement; onClose: () => void
       <p className="text-sm text-mute">{t('wh.mv_reverse_note', { type: (rt ?? '').toUpperCase() })}</p>
       <ul className="list-disc ps-5 text-sm" data-testid="wh-mv-reverse-lines">{m.lines.map((l) => <li key={l.item_id}><b className="mono">{l.item_code}</b> {l.qty}</li>)}</ul>
     </InlinePanel>
+  );
+}
+
+const geoPos = (): Promise<LatLon | null> => new Promise((res) => {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return res(null);
+  navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude }), () => res(null), { timeout: 5000, maximumAge: 60_000 });
+});
+
+/**
+ * WH-10 (contract 0.15.1592, migration 1592): a new site document (a delivery or return note, the "field note" of the master list), drafted from the
+ * Movements tab through the existing POST /warehouse/movements; it waits for the normal approval and L2 approves it in the register. The assists are
+ * suggestions the person can change: the order picker of 0181/0320 (GET /registers/warehouse/order-options), an optional task or snag link (the data
+ * fields of 1592, shown by entity-relations; not the workflow link of 0019), the unit and last quantity of a picked item (GET /warehouse/movements/last-line),
+ * the document type suggested from the linked task (CW stream -> cw_*, a dismantle task -> return note, else delivery note) and the site from the
+ * nearest-site helper. Nothing here is a permission: the server checks the warehouse entry right, the stock rules and every link.
+ */
+function NewSiteDocument({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const create = useCreateMovement();
+  const [rt, setRt] = useState<CreateMovementBody['record_type']>('te_dn');
+  const [rtTouched, setRtTouched] = useState(false);
+  const [siteId, setSiteId] = useState('');
+  const [order, setOrder] = useState('');
+  const [taskId, setTaskId] = useState('');
+  const [snagId, setSnagId] = useState('');
+  const [reason, setReason] = useState('');
+  const [docDate, setDocDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [remark, setRemark] = useState('');
+  const [lines, setLines] = useState<{ item_id: string; qty: string }[]>([{ item_id: '', qty: '' }]);
+  const [err, setErr] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const sitesQ = useSites({}, true);
+  const sites = useMemo(() => (sitesQ.data?.pages ?? []).flatMap((p) => p.items).map((s) => ({ id: s.id, code: s.site_code })).sort((a, b) => a.code.localeCompare(b.code)), [sitesQ.data]);
+  const orders = useWarehouseOrders(siteId || undefined, !!siteId).data ?? [];
+  const tasksQ = useSiteTasks(siteId, null, !!siteId);
+  const tasks = useMemo(() => (tasksQ.data?.stages ?? []).flatMap((st) => st.tasks).filter((x) => !['approved', 'skipped', 'retired'].includes(x.state)), [tasksQ.data]);
+  const snagsQ = useQuery({ queryKey: ['site-snags', siteId], enabled: !!siteId, queryFn: () => api.get<{ items: Snag[] }>(`/sites/${siteId}/snags`, { query: { limit: 200 } }) });
+  const snags = snagsQ.data?.items ?? [];
+  const items = useWhItems({ q: '', include_inactive: false }, true).data?.items ?? [];
+  const isRn = rt === 'te_rn' || rt === 'cw_rn';
+
+  const findNearest = async () => {
+    if (!sites.length) return;
+    setLocating(true);
+    const p = await geoPos();
+    if (!p) { setLocating(false); toast(t('wh.nd_nearest_denied'), 'err'); return; }
+    const coords: Record<string, LatLon | null> = {};
+    await Promise.all(sites.map(async (x) => {
+      try { const d = await api.get<{ latitude?: number | null; longitude?: number | null }>(`/sites/${x.id}`); coords[x.id] = typeof d.latitude === 'number' && typeof d.longitude === 'number' ? { lat: d.latitude, lon: d.longitude } : null; } catch { coords[x.id] = null; }
+    }));
+    setLocating(false);
+    const first = nearestFirst(sites, coords, p)[0];
+    if (first && first.km !== null) setSiteId(first.id); else toast(t('wh.nd_nearest_none'), 'err');
+  };
+
+  // The task suggests the document type: a CW task takes the CW document, a dismantle task a return note, anything else a delivery note.
+  const pickTask = (id: string) => {
+    setTaskId(id);
+    const task = tasks.find((x) => x.id === id);
+    if (task && !rtTouched) setRt(`${(task.stream_code ?? '').toUpperCase() === 'CW' ? 'cw' : 'te'}_${/dismantl/i.test(`${task.task_code} ${task.name_en}`) ? 'rn' : 'dn'}` as CreateMovementBody['record_type']);
+  };
+
+  // The picked item fills the line's empty quantity with its last quantity on a document of this type and site (the unit is shown next to it).
+  const pickItem = (i: number, item_id: string) => {
+    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, item_id } : l)));
+    if (item_id) void fetchMovementLastLine({ item_id, record_type: rt, site_id: siteId || undefined }).then((d) => setLines((ls) => ls.map((l, j) => (j === i && l.item_id === item_id && l.qty === '' && d.qty !== null ? { ...l, qty: String(d.qty) } : l)))).catch(() => undefined);
+  };
+
+  const ok = siteId !== '' && lines.every((l) => l.item_id !== '' && Number(l.qty) > 0) && (!isRn || reason !== '');
+  return (
+    <FormDialog open onClose={onClose} testid="wh-nd-dialog" title={t('wh.new_doc')} busy={create.isPending} error={err} disabled={!ok} withReason={false} wide
+      onSubmit={() => create.mutate({ record_type: rt, site_id: siteId, doc_date: docDate || undefined, remark: remark.trim() || undefined, procurement_order_id: order || undefined, task_id: taskId || undefined, snag_id: snagId || undefined, ...(isRn ? { reason } : {}), lines: lines.map((l) => ({ item_id: l.item_id, qty: Number(l.qty) })) },
+        { onSuccess: () => { toast(t('wh.nd_saved'), 'ok'); onClose(); }, onError: (e) => setErr(errText(e, t)) })}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">{t('wh.doc_type')}
+          <select className="input mt-1 font-normal" data-testid="wh-nd-type" value={rt} onChange={(e) => { setRtTouched(true); setRt(e.target.value as CreateMovementBody['record_type']); }}>
+            {(['te_dn', 'cw_dn', 'te_rn', 'cw_rn'] as const).map((x) => <option key={x} value={x}>{t(`wh.rt_${x}`)}</option>)}
+          </select></label>
+        <label className="block text-sm font-semibold">{t('wh.site')}
+          <span className="mt-1 flex items-center gap-1">
+            <select className="input font-normal" data-testid="wh-nd-site" value={siteId} onChange={(e) => { setSiteId(e.target.value); setOrder(''); setTaskId(''); setSnagId(''); }}>
+              <option value="" />{sites.map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
+            </select>
+            <Tip text={t('wh.nd_nearest_hint')}><button type="button" className="btn shrink-0 px-2" data-testid="wh-nd-nearest" aria-label={t('wh.nd_nearest')} disabled={locating || sites.length < 1} onClick={() => void findNearest()}><Navigation size={14} aria-hidden /></button></Tip>
+          </span></label>
+        <label className="block text-sm font-semibold">{t('wh.nd_order')}
+          <select className="input mt-1 font-normal" data-testid="wh-nd-order" value={order} onChange={(e) => setOrder(e.target.value)} disabled={!siteId}>
+            <option value="" />{orders.map((o) => <option key={o.entity_id} value={o.entity_id}>{[o.po_wo_no ?? o.pr_no, o.external_party?.name].filter(Boolean).join(' · ')}</option>)}
+          </select></label>
+        <label className="block text-sm font-semibold">{t('wh.nd_task')}
+          <select className="input mt-1 font-normal" data-testid="wh-nd-task" value={taskId} onChange={(e) => pickTask(e.target.value)} disabled={!siteId}>
+            <option value="" />{tasks.map((x) => <option key={x.id} value={x.id}>{x.task_code} {x.name_en}</option>)}
+          </select></label>
+        <label className="block text-sm font-semibold">{t('wh.nd_snag')}
+          <select className="input mt-1 font-normal" data-testid="wh-nd-snag" value={snagId} onChange={(e) => setSnagId(e.target.value)} disabled={!siteId}>
+            <option value="" />{snags.map((s) => <option key={s.id} value={s.id}>{s.title ?? s.id.slice(0, 8)}</option>)}
+          </select></label>
+        {isRn && (
+          <label className="block text-sm font-semibold">{t('wh.nd_reason')}
+            <select className="input mt-1 font-normal" data-testid="wh-nd-reason" value={reason} onChange={(e) => setReason(e.target.value)}>
+              <option value="" />{['Faulty or Damaged', 'Relocation', 'Cancellation', 'Other', 'Dismantle'].map((x) => <option key={x} value={x}>{t(`wh.rn_reason_${x.replace(/ /g, '_')}`, { defaultValue: x })}</option>)}
+            </select></label>
+        )}
+        <label className="block text-sm font-semibold">{t('wh.mv_doc_date')}
+          <DateInput className="input mt-1 font-normal" data-testid="wh-nd-date" value={docDate} onChange={(e) => setDocDate(e.target.value)} /></label>
+        <label className="block text-sm font-semibold sm:col-span-2">{t('wh.mv_remark')}
+          <input className="input mt-1 font-normal" data-testid="wh-nd-remark" maxLength={2000} value={remark} onChange={(e) => setRemark(e.target.value)} /></label>
+      </div>
+      <div className="mt-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold">{t('wh.nd_lines')}</span>
+          <Tip text={t('wh.nd_add_hint')}><button type="button" className="btn px-2" data-testid="wh-nd-add" aria-label={t('wh.nd_add')} disabled={lines.length >= 500} onClick={() => setLines((ls) => [...ls, { item_id: '', qty: '' }])}><Plus size={14} aria-hidden /></button></Tip>
+        </div>
+        {lines.map((l, i) => (
+          <div className="flex items-center gap-2" key={i} data-testid={`wh-nd-line-${i}`}>
+            <select className="input font-normal" data-testid={`wh-nd-item-${i}`} value={l.item_id} onChange={(e) => pickItem(i, e.target.value)}>
+              <option value="" />{items.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name_en}</option>)}
+            </select>
+            <input type="number" min={0} step="any" className="input w-28 font-normal" data-testid={`wh-nd-qty-${i}`} value={l.qty} onChange={(e) => setLines((ls) => ls.map((y, j) => (j === i ? { ...y, qty: e.target.value } : y)))} />
+            <span className="w-12 text-sm text-mute" data-testid={`wh-nd-unit-${i}`}>{items.find((x) => x.id === l.item_id)?.uom ?? ''}</span>
+            <Tip text={t('wh.nd_del_hint')}><button type="button" className="btn px-2" data-testid={`wh-nd-del-${i}`} aria-label={t('wh.nd_del')} disabled={lines.length <= 1} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><X size={14} aria-hidden /></button></Tip>
+          </div>
+        ))}
+      </div>
+    </FormDialog>
   );
 }
 

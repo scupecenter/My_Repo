@@ -13900,6 +13900,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/movements/last-line": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The unit and last quantity of an item on a document (0.15.1592)
+         * @description 0.15.1592 (WH-10). Needs the warehouse view right; the caller's regions apply. `qty`, `record_type`, `doc_no` and `at` describe the line of the item on its latest not-cancelled document (of `record_type` and on `site_id` when given), or null when there is none; `uom` is the item's unit. The prefill of a new site document's line; a suggestion only, nothing is written.
+         */
+        get: operations["getWarehouseMovementLastLine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/movements/{movement_id}": {
         parameters: {
             query?: never;
@@ -27907,6 +27927,16 @@ export interface components {
             remark?: string;
             /** @description 0.15.91. PL and OPEN only: the entity id of an approved, active Procurement order (see GET /registers/warehouse/order-options). PR No., PO / WO No. and the contractor are then derived from it. */
             procurement_order_id?: string;
+            /**
+             * Format: uuid
+             * @description 0.15.1592 (WH-10). Optional: the task the document belongs to; it must be on the document site (422 task_other_site). A data link only - the workflow task link of 0019 stays rule-set.
+             */
+            task_id?: string;
+            /**
+             * Format: uuid
+             * @description 0.15.1592 (WH-10). Optional: the snag the document belongs to; it must be on the document site (422 snag_other_site).
+             */
+            snag_id?: string;
             lines: components["schemas"]["StockMovementLine"][];
         };
         AsBuiltItemFields: {
@@ -54943,6 +54973,12 @@ export interface operations {
                         supplier: string | null;
                         /** Format: uuid */
                         supplier_party_id: string | null;
+                        /** @description 0.15.1592 (WH-10): the supplier of the order named on the item's latest warehouse document that has one (0320). */
+                        order_supplier: string | null;
+                        /** Format: uuid */
+                        order_supplier_party_id: string | null;
+                        /** @description 0.15.1592 (WH-10): the WL vendor of the region of the item's latest site movement (warehouse_region_vendors, D58); the text fill of last resort. */
+                        region_vendor: string | null;
                     };
                 };
             };
@@ -56197,6 +56233,40 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehouseMovementLastLine: {
+        parameters: {
+            query: {
+                item_id: string;
+                record_type?: "te_dn" | "cw_dn" | "te_rn" | "cw_rn" | "pl" | "open" | "adj";
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The prefill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        qty: number | null;
+                        record_type: string | null;
+                        doc_no: string | null;
+                        at: string | null;
+                        uom: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
