@@ -434,6 +434,7 @@ info:
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
+    - 0.15.1383 (2026-12-01): a formula change back-fills the register's rows (XL-6 e1, the calculated-columns spec; migration 1383). Additive. Saving a computed column or changing its formula recomputes every latest, non-voided row of the register in the same step with the trigger's own evaluator (094 + 0954: empty inputs and a division by zero give no value); before this the rows kept no value (or the old one) until each was re-saved. `RegisterColumnResult` gains `recomputed` (the count) on create and on a formula-changing patch. No grant, role, visibility or audit change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -31443,6 +31444,7 @@ components:
         code: { type: string }
         version: { type: integer }
         converted: { type: integer, description: Values rewritten by a type change. }
+        recomputed: { type: integer, description: 'A computed column on create, or a formula change on patch: the latest, non-voided rows back-filled with the value in the same step (0.15.1383).' }
         records_missing_value: { type: [integer, 'null'], description: 'When required was turned on: records that lack a value (asked for at their next submit).' }
     RegisterColumnConversion:
       type: object
