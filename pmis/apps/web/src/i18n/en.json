@@ -1668,6 +1668,7 @@
     "section_workflow_simulate": "Who approves?",
     "section_alerts_automation": "Automation centre",
     "section_alerts_rules": "Alert rules",
+    "section_alerts_documents-expiry": "Document expiry",
     "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
     "section_security_limits": "Limits",
@@ -10417,6 +10418,17 @@
     "save_hint": "Save the changes, then leave",
     "reason_note": "Saving a setting needs a reason (3 characters at least).",
     "save_failed": "The changes could not be saved, so you are still here."
+  },
+  "expiryDocs": {
+    "title": "Document expiry",
+    "note": "A notice before the expiry date of approved documents whose type tracks expiry, the RF licence document included. It goes to the holder of the task of the document, or the people of the register's Matrix row, and to the System Admins when nobody holds it. Nothing is blocked. Off until you turn it on. Contractor team safety certificates and company documents already have their own alert (Settings, Contractors).",
+    "enabled": "Send document expiry notices",
+    "lead": "Days before the date",
+    "repeat": "Repeat the expired notice every (days)",
+    "repeat_note": "0 sends one notice per lead step and none after the date has passed.",
+    "types": "Document types to cover (none chosen: every type that tracks expiry)",
+    "no_types": "No document type tracks expiry yet.",
+    "confirm_note": "Saving is audited."
   },
   "mailPolicy": {
     "title": "Mail policy",

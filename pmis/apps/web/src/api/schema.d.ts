@@ -10394,6 +10394,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/expiry/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document expiry notice setting (0.15.1470)
+         * @description 0.15.1470. Read by every signed-in user. `enabled` is false until a System Admin turns it on. `types` empty means every document type that tracks expiry; `type_catalogue` lists those types. `can_edit` is true for a System Admin.
+         */
+        get: operations["getExpiryDocuments"];
+        /**
+         * Save the document expiry notice setting (System Admin, step-up, reason, If-Match, audited)
+         * @description 0.15.1470. Field errors (422 `validation_failed`): `/enabled`, `/lead_days[/i]` (one to six different whole numbers from 0 to 365), `/repeat_days` (0 to 90, 0 = no repeat), `/types[/i]` (a type that tracks expiry), `unknown_key`.
+         */
+        put: operations["setExpiryDocuments"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/mail-policy": {
         parameters: {
             query?: never;
@@ -24907,6 +24931,25 @@ export interface components {
                     mode: "inherit" | "internal_only" | "internal_external";
                 };
             };
+        };
+        ExpiryDocumentsInput: {
+            enabled: boolean;
+            lead_days: number[];
+            repeat_days: number;
+            /** @description Document type codes; empty means every type that tracks expiry. */
+            types: string[];
+        };
+        ExpiryDocuments: components["schemas"]["ExpiryDocumentsInput"] & {
+            version: number;
+            can_edit: boolean;
+            type_catalogue: {
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.15.261. The setting `mail.policy`. */
         MailPolicy: components["schemas"]["MailPolicyInput"] & {
@@ -48189,6 +48232,61 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getExpiryDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryDocuments"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setExpiryDocuments: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["ExpiryDocumentsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryDocuments"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getMailPolicy: {

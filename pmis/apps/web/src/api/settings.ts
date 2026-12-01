@@ -751,3 +751,14 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+// 0.15.1470 (ENG-1): document expiry notices
+export type ExpiryDocumentsDoc = import('./schema').components['schemas']['ExpiryDocuments'];
+export type ExpiryDocumentsInput = import('./schema').components['schemas']['ExpiryDocumentsInput'];
+export const useExpiryDocuments = () => useQuery({ queryKey: ['expiry-documents'], retry: false, queryFn: () => api.get<ExpiryDocumentsDoc>('/settings/expiry/documents') });
+export const useSetExpiryDocuments = () => {
+  const qc = useQueryClient();
+  return useMutation<ExpiryDocumentsDoc, ApiError, { version: number; reason: string } & ExpiryDocumentsInput>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/expiry/documents', { version, body }), onSettled: () => refresh(qc, 'expiry-documents'),
+  });
+};
