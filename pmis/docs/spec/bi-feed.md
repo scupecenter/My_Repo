@@ -23,13 +23,17 @@ Personal API tokens (#660, merged), the token guard and rate limiter, region RLS
 - A rule on who may hold the BI scope (`owner_ids`), the "dedicated narrow-region owner" account kind. It is a named list of existing accounts, not a new role or permission key.
 - No view, no GRANT SELECT, no new table.
 
-## Steps
-1. Migration 1701: setting, doors, scope, gate, audit function (this PR).
-2. API: `GET /bi/datasets` and `GET /bi/datasets/:key` (token route allowlist, row cap, per-use audit).
-3. API: setting endpoints `GET/PUT /settings/bi-feed`.
-4. Web: Settings > Data > BI feed (switch, owner accounts, row cap, how to connect), EN and AR.
-5. Tests on PostgreSQL in CI: off by default, scope refusal, owner rules, row cap, region RLS, audit rows, rate limit, nothing else widened.
-6. Customer doc: connecting Power BI and Tableau to a plain JSON URL with a bearer token.
+## Isolation
+The feed is one removable stack: the folder `apps/api/src/bi`, migration 1701 (setting, scope, gate, audit) and the web card. It reads datasets through one interface (`BiDatasetSource`); the Report Center is one source, connected in its own small step. Nothing outside imports the folder except two spreads in `app.module.ts` and the scope line in `auth/token-routes.ts`. Without a source the feed lists no dataset.
+
+## Steps (separate draft PRs)
+1. Migration 1701: setting, doors, scope, gate, audit function (this PR, base main).
+2. API core: `/bi` controller, gate, paging and row cap, per-read audit, the `BiDatasetSource` interface, token route (base main).
+3. Report Center source: one file that implements the interface over the Report Center run (stacked on the Report Center PRs).
+4. OData v4 read-only endpoint (`$metadata`, service document, `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count`, `@odata.nextLink`) over the same source and gate.
+5. Setting endpoints `GET/PUT /settings/bi-feed`, and the Settings > Data > BI feed page (switch, owner accounts, row cap, datasets, a connect guide for each tool in EN and AR).
+6. Tests on PostgreSQL in CI and an OData conformance test.
+7. Customer doc: connecting Power BI, Tableau, Metabase, Superset, Grafana, Looker Studio and Excel Power Query.
 
 ## Known gaps
 - Plain paged JSON now. OData can follow if a tool needs it.
