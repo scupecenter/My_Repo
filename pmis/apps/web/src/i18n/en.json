@@ -6478,6 +6478,11 @@
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
   },
+  "guestStrip": {
+    "title": "Alerts strip on the client view",
+    "note": "Show the expiry chips of the dashboard alerts strip on the read-only client view. Off by default. Only expiry chips are shown, for the registers and regions that client can already see: never failed jobs, link health or staff items. Own save, reason and audit row.",
+    "hint": "Shows expiry chips only, for what this client can already see."
+  },
   "forecastWindow": {
     "title": "Forecast window",
     "note": "How many of the last real weeks the progress curve forecast averages the weekly gain over (2 to 12, default 4). A longer window smooths the forecast, a shorter one follows the recent pace. The forecast is drawn from the saved snapshots when the card opens, so nothing stored is recomputed. Own save, reason and audit row.",
@@ -7733,6 +7738,8 @@
     "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme."
   },
   "portal": {
+    "alerts": "Expiries",
+    "alerts_chip": "{{name}}: {{expired}} expired, {{soon}} due within {{days}} days",
     "welcome": "Welcome, {{name}}",
     "intro": "A read-only view of the data shared with you on the Telecom Site Delivery Workspace.",
     "until": "Your access ends on {{date}}.",

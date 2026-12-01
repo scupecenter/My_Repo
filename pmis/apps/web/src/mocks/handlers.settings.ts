@@ -542,6 +542,7 @@ const ragView = () => ({
   version: ragState.version, updated_at: ragState.updated_at, updated_by: null,
 });
 /** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
+let gasState = { version: 0, enabled: false, updated_at: null as string | null, updated_by: null as null };
 let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
 const fcView = () => ({ ...fcState });
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
@@ -853,6 +854,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fcView(), tag(fcState.version));
+  }),
+  // ------------------------------------------------------------------ 0.15.1376: the client view alerts strip option (off by default)
+  http.get(`${B}/settings/guest-access/alerts-strip`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...gasState }, tag(gasState.version)); }),
+  http.put(`${B}/settings/guest-access/alerts-strip`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, gasState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    gasState = { ...gasState, version: gasState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...gasState }, tag(gasState.version));
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
@@ -2467,3 +2482,6 @@ function SEC_FILTER({ ev, q, from, to, out }: { ev: string[]; q: string; from: s
   return SEC_LOG.filter((e) => (!ev.length || ev.includes(e.event)) && (!out || e.outcome === out) && (!from || e.at >= from) && (!to || e.at <= to)
     && (!q || `${e.user?.display_name ?? ''} ${e.user?.employee_id ?? ''} ${e.identifier_masked ?? ''} ${e.request_id ?? ''}`.toLowerCase().includes(q)));
 }
+
+/** The client view option, read by the dashboard mock (0.15.1376). */
+export const guestAlertsStripOn = () => gasState.enabled;

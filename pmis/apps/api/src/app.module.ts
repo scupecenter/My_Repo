@@ -133,6 +133,8 @@ import { ForecastMethodController } from './dashboard/forecast-method.controller
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
+import { GuestAlertsStripController } from './dashboard/guest-alerts-strip.controller';
+import { GuestAlertsStripService } from './dashboard/guest-alerts-strip.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
 import { DashboardActivityService } from './dashboard/dashboard-activity.service';
@@ -350,6 +352,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       CurveSourceController, // 0.15.1190 (own line)
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
+      GuestAlertsStripController, // 0.15.1376 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -405,6 +408,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       CurveSourceService, // 0.15.1190 (own line)
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
+      GuestAlertsStripService, // 0.15.1376 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
