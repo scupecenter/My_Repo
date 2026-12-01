@@ -107,6 +107,7 @@ import {
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { NoAccess } from "./dashboardNoAccess";
+import { KIND_TONE, toneFor, type StateKind } from '@/lib/stateKinds';
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -116,36 +117,23 @@ const STATUSES = [
   "completed",
   "cancelled",
 ] as const;
-const STATUS_TONE: Record<string, string> = {
-  completed: "bg-doneBg text-doneInk",
-  in_progress: "bg-openBg text-openInk",
-  on_hold: "bg-waitBg text-waitInk",
-  not_started: "bg-lockBg text-lockInk",
-  cancelled: "bg-lateBg text-lateInk",
+const DASH_STATUS_KIND: Record<string, StateKind> = {
+  completed: 'done',
+  in_progress: 'open',
+  on_hold: 'waiting',
+  not_started: 'neutral',
+  cancelled: 'rejected',
 };
-const BAND_TONE: Record<string, string> = {
-  green: "bg-doneBg text-doneInk",
-  amber: "bg-waitBg text-waitInk",
-  red: "bg-lateBg text-lateInk",
-};
+const BAND_KIND: Record<string, StateKind> = { green: 'done', amber: 'waiting', red: 'late' };
 const FONT = "Cairo, system-ui, sans-serif";
 
 
-const BAND_CELL: Record<string, string> = {
-  low: "bg-doneBg text-doneInk",
-  medium: "bg-waitBg text-waitInk",
-  high: "bg-lateBg text-lateInk",
-  critical: "bg-lateBg text-lateInk font-bold",
-};
+const BAND_CELL_KIND: Record<string, StateKind> = { low: 'done', medium: 'waiting', high: 'late', critical: 'late' };
+const bandCell = (b: string): string => `${toneFor(BAND_CELL_KIND, b)}${b === 'critical' ? ' font-bold' : ''}`;
 
 /** F13 (owner decisions 2026-11-15): the sections added to the dashboard. Read only; each figure links to the grid it counts. */
 /** F20 (contract 0.15.24): the counters, coloured by the saved KPI thresholds (dashboard settings). */
-const COUNTER_TONE: Record<string, string> = {
-  green: "bg-doneBg text-doneInk",
-  amber: "bg-waitBg text-waitInk",
-  red: "bg-lateBg text-lateInk",
-  none: "text-mute",
-};
+const COUNTER_KIND: Record<string, StateKind> = { green: 'done', amber: 'waiting', red: 'late', none: 'neutral' };
 
 function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const { t, i18n } = useTranslation();
@@ -195,7 +183,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         {kpis.map((k) => (
           <li
             key={k.code}
-            className={`rounded p-2 ${COUNTER_TONE[k.colour] ?? COUNTER_TONE.none}`}
+            className={`rounded p-2 ${toneFor(COUNTER_KIND, k.colour) ?? KIND_TONE.neutral}`}
             data-testid={`dash-counter-${k.code}`}
             data-colour={k.colour}
           >
@@ -253,7 +241,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
                   </th>
                   <td className="text-center">{s.open_tasks}</td>
                   <td
-                    className={`text-center ${s.breach > 0 ? COUNTER_TONE.red : ""}`}
+                    className={`text-center ${s.breach > 0 ? toneFor(COUNTER_KIND, 'red') : ""}`}
                   >
                     {s.breach}
                   </td>
@@ -347,7 +335,7 @@ function F13Panel({
                       return (
                         <td
                           key={i}
-                          className={`h-9 rounded-sm tnum ${BAND_CELL[c?.band ?? "low"]}`}
+                          className={`h-9 rounded-sm tnum ${bandCell(c?.band ?? 'low')}`}
                           data-testid={`dash-risk-cell-${p}-${i}`}
                           data-band={c?.band}
                           title={`${p} x ${i} = ${p * i}`}
@@ -363,7 +351,7 @@ function F13Panel({
             </div>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {(rm.bands ?? []).map((b) => (
-                <span key={b.band} className={`chip ${BAND_CELL[b.band]}`}>
+                <span key={b.band} className={`chip ${bandCell(b.band)}`}>
                   {t(`dash.f13.band.${b.band}`)}: {b.count}
                 </span>
               ))}
@@ -389,7 +377,7 @@ function F13Panel({
                   >
                     <span className="font-mono text-xs">{r.risk_code}</span>
                     <span className="flex-1">{r.statement}</span>
-                    <span className={`chip ${BAND_CELL[r.band]}`}>
+                    <span className={`chip ${bandCell(r.band)}`}>
                       {t(`dash.f13.band.${r.band}`)} {r.score}
                     </span>
                     {r.risk_owner && (
@@ -1830,7 +1818,7 @@ export function Dashboard() {
                               <Link
                                 key={s}
                                 to={sites({ dashboard_status: s })}
-                                className={`chip ${STATUS_TONE[s]}`}
+                                className={`chip ${toneFor(DASH_STATUS_KIND, s)}`}
                                 data-testid={`dash-status-${s}`}
                               >
                                 {t(`status.${s}`)}{" "}
@@ -2087,7 +2075,7 @@ export function Dashboard() {
                           />
                           {d.health.band && (
                             <span
-                              className={`chip ${BAND_TONE[d.health.band]}`}
+                              className={`chip ${toneFor(BAND_KIND, d.health.band)}`}
                               data-testid="dash-health-band"
                               data-band={d.health.band}
                             >
@@ -2934,7 +2922,7 @@ export function Dashboard() {
   );
 }
 
-const REGION_HEALTH_TONE: Record<string, string> = { on_track: "bg-openBg text-openInk", at_risk: "bg-waitBg text-waitInk", off_track: "bg-lateBg text-lateInk" };
+const REGION_HEALTH_KIND: Record<string, StateKind> = { on_track: 'open', at_risk: 'waiting', off_track: 'late' };
 
 /** Item 12 (0.15.241): the region health card — the current-week Weekly-status health of every visible region, with the missing-update flag. */
 function RegionHealthCard({ d }: { d: Dash }) {
@@ -2986,7 +2974,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
               >
                 <span className="font-semibold">{name(r.region_id)}</span>
                 {r.health ? (
-                  <span className={`chip ${REGION_HEALTH_TONE[r.health]}`} data-testid={`dash-region-health-chip-${r.region_id}`}>
+                  <span className={`chip ${toneFor(REGION_HEALTH_KIND, r.health)}`} data-testid={`dash-region-health-chip-${r.region_id}`}>
                     {t(`weekly.health_${r.health}`)}
                   </span>
                 ) : (

@@ -4,12 +4,13 @@ import { Link } from "react-router-dom";
 import { useGoalsProgress, type GoalProgress } from "@/api/goals";
 import { useMe } from "@/api/hooks";
 import { QueryFallback } from "@/components/States";
+import { KIND_TONE, type StateKind } from '@/lib/stateKinds';
 
-const TONE: Record<GoalProgress["status"], string> = {
-  achieved: "bg-doneBg text-doneInk",
-  on_track: "bg-doneBg text-doneInk",
-  at_risk: "bg-waitBg text-waitInk",
-  behind: "bg-lateBg text-lateInk",
+const GOAL_STATUS_KIND: Record<GoalProgress["status"], StateKind> = {
+  achieved: 'done',
+  on_track: 'done',
+  at_risk: 'waiting',
+  behind: 'late',
 };
 
 /**
@@ -67,7 +68,7 @@ export function GoalsPanel() {
                   <span className="font-semibold">
                     {(ar && g.name_ar) || g.name_en}
                   </span>
-                  <span className={`chip ${TONE[g.status]}`}>
+                  <span className={`chip ${KIND_TONE[GOAL_STATUS_KIND[g.status]]}`}>
                     {t(`goals.status_${g.status}`)}
                   </span>
                 </div>

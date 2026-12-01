@@ -21,8 +21,9 @@ import { type EmailChangeRequestAdmin, type PhoneChangeRequestAdmin, useDecideEm
 import { fmtDateTime } from '@/lib/time';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-export const STATUS_TONE: Record<string, string> = { active: 'bg-doneBg text-doneInk', pending_assignment: 'bg-waitBg text-waitInk', suspended: 'bg-lateBg text-lateInk', disabled: 'bg-lockBg text-lockInk' };
+export const USER_STATUS_KIND: Record<string, StateKind> = { active: 'done', pending_assignment: 'waiting', suspended: 'rejected', disabled: 'neutral' };
 
 export function MfaBadge({ user }: { user: Pick<User, 'mfa_exempt' | 'employee_id' | 'mfa_exempt_until'> }) {
   const { t } = useTranslation();
@@ -250,7 +251,7 @@ export function Users() {
                 <td className="p-2"><span className="inline-flex items-baseline gap-1">{u.display_name}{u.employee_id && <IdBadge employeeId={u.employee_id} />}</span></td>
                 <td className="p-2 text-mute" dir="ltr">{u.email}</td>
                 <td className="p-2" data-testid={`user-dept-${u.employee_id ?? u.id}`}>{u.department ? (ar && u.department.name_ar) || u.department.name_en : <span className="text-mute">—</span>}</td>
-                <td className="p-2"><span className={`chip ${STATUS_TONE[u.status]}`} data-testid={`user-status-${u.employee_id ?? u.id}`}>{t(`userStatus.${u.status}`)}</span></td>
+                <td className="p-2"><span className={`chip ${toneFor(USER_STATUS_KIND, u.status)}`} data-testid={`user-status-${u.employee_id ?? u.id}`}>{t(`userStatus.${u.status}`)}</span></td>
                 <td className="p-2"><span className="inline-flex flex-wrap gap-1"><LocalBadges user={u} /><TwoFactorBadge user={u} /><MfaBadge user={u} /></span></td>
                 <td className="p-2 text-end"><span className="inline-flex gap-1">
                   <Link className="btn" data-testid={`user-open-${u.employee_id ?? u.id}`} to={`/admin/users/${u.id}`}>{t('users.open')}</Link>

@@ -46,9 +46,10 @@ import { useTablePrefs } from '@/components/TableKit';
 import { loadPref, savePref } from '@/lib/localPref';
 import { phaseEmpty, phaseFromUrl, phaseQuery, sitePhases, type SitePhase } from '@/lib/sitePhases';
 import { statusOf } from '@/lib/streams';
+import { toneFor, type StateKind } from '@/lib/stateKinds';
 
-const TONE: Record<string, string> = { completed: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', on_hold: 'bg-waitBg text-waitInk', not_started: 'bg-lockBg text-lockInk', cancelled: 'bg-lateBg text-lateInk' };
-const STREAM_TONE: Record<string, string> = { done: 'bg-doneBg text-doneInk', in_progress: 'bg-openBg text-openInk', not_started: 'bg-lockBg text-lockInk', na: 'bg-lockBg text-lockInk' };
+const SITE_STATUS_KIND: Record<string, StateKind> = { completed: 'done', in_progress: 'open', on_hold: 'waiting', not_started: 'neutral', cancelled: 'rejected' };
+const STREAM_KIND: Record<string, StateKind> = { done: 'done', in_progress: 'open', not_started: 'neutral', na: 'neutral' };
 
 // ExportColumnCode values (stable codes of the `tasks` part).
 // per-viewer choice (W8 item 3): the list like the Site Master lists (default) or the Timeline (the task-as-column row of 2026-11-08), remembered
@@ -138,7 +139,7 @@ export function Site() {
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
-            <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
+            <span className={`chip ${toneFor(SITE_STATUS_KIND, s.overall_status)}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
           <SiteGantt site={s} />
@@ -167,7 +168,7 @@ export function Site() {
           <SitePhaseTabs phases={phases} value={phase?.code ?? ''} empty={empty} onChange={setPhase} />
           {st && (
             <div className="mb-3 flex flex-wrap items-center gap-3 text-sm" data-testid="site-stream-summary" data-state={st.state}>
-              <span className={`chip ${STREAM_TONE[st.state]}`}>{t(`streamState.${st.state}`)}</span>
+              <span className={`chip ${toneFor(STREAM_KIND, st.state)}`}>{t(`streamState.${st.state}`)}</span>
               {st.current_stage && <span>{t('sites.current_stage')}: <b>{t(`stage.${st.current_stage}`, { defaultValue: st.current_stage })}</b></span>}
               <span className="mono">{t('site.stream_summary', { done: st.done_tasks, total: st.total_tasks })}</span>
               {st.late_count > 0 && <span className="chip bg-lateBg text-lateInk">{t('site.late_n', { count: st.late_count })}</span>}
