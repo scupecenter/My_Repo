@@ -346,6 +346,7 @@ export class RegistersService {
         type: f.field_type === 'external_team' ? 'text' : f.field_type === 'list_code' ? (multiple ? 'multi_list' : 'list') : f.field_type,
         required: f.required,
         read_only: f.derived,
+        ...(f.field_type === 'text' && (f.options as { format?: string } | null)?.format === 'scan' ? { scan: true } : {}),
         locked: lockedCols.has(f.code),
         in_list: f.in_list,
         is_custom: false,
