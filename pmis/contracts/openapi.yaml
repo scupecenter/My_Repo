@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1473 (2026-12-01): item 7, private notes on a record (migration 1473, mirror `db/sql/1473_private_notes.sql`, table `private_notes`). Additive. `GET /me/private-notes/{entity_type}/{entity_id}` (`getPrivateNote`) and `PUT /me/private-notes/{entity_type}/{entity_id}` (`putPrivateNote`, body `{body}` up to 4000 characters) read and write the caller's own note on a task (`task`) or a register record (`register_record`). Nobody else can read it, no role included; a record that does not exist answers 404; an empty text keeps the row (hide, never delete). No grant, role, visibility or audit change; data reset keeps the table.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -576,6 +577,47 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /me/private-notes/{entity_type}/{entity_id}:
+    parameters:
+    - {name: entity_type, in: path, required: true, schema: {type: string, enum: [task, register_record]}}
+    - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [me]
+      operationId: getPrivateNote
+      summary: My private note on a task or a record (0.15.1473)
+      description: 0.15.1473 (migration 1473). Always the caller's own note; an empty body and a null `updated_at` when there is none. Nobody else can read it.
+      responses:
+        '200':
+          description: The note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivateNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [me]
+      operationId: putPrivateNote
+      summary: Save my private note on a task or a record (0.15.1473)
+      description: 0.15.1473 (migration 1473). Replaces the caller's note; an empty text clears it (the row stays). The record must exist (404 otherwise); more than 4000 characters is 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              additionalProperties: false
+              properties:
+                body: {type: string, maxLength: 4000}
+      responses:
+        '200':
+          description: The saved note.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrivateNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs:
     get:
       tags: [notifications]
@@ -24620,6 +24662,15 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    PrivateNote:
+      type: object
+      required: [entity_type, entity_id, body, updated_at]
+      additionalProperties: false
+      properties:
+        entity_type: {type: string, enum: [task, register_record]}
+        entity_id: {type: string, format: uuid}
+        body: {type: string, maxLength: 4000}
+        updated_at: {type: [string, 'null'], format: date-time}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'

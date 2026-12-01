@@ -1,7 +1,7 @@
 # Small display features (items 16, 14, 3, 4, 1, 7)
 
 Status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
-Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.597).
+Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.1473).
 
 ## Shared mechanism
 - `apps/web/src/lib/uiExtras.ts` holds the keys; `components/DisplayExtrasCard.tsx` (Settings > Screens > Interface > "On this device") lists them; text in `ui.extra_<key>` and `_hint`, English and Arabic.
