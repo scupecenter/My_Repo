@@ -20,6 +20,9 @@ import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
+import { PinButton } from '@/components/PinButton';
+import { useExtra } from '@/lib/uiExtras';
+import { useRowPins } from '@/lib/rowPins';
 import { displayAttrs } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { WeekCycle } from '@/components/WeekCycle';
@@ -74,7 +77,10 @@ export function DailyPlan() {
   const mine = progress.data?.my_region_ids ?? [];
   const scope = (d: DailyPlanDay | undefined): number[] => filters.region === 'mine' ? mine : filters.region ? [Number(filters.region)] : (d?.plans.map((p) => p.region_id) ?? []);
   const rowsOf = (d: DailyPlanDay | undefined) => (d ? filterRows(d.rows, filters, scope(d)) : []);
-  const rows = rowsOf(day.data);
+  // PIN-7: a pinned site row stays at the top of the plan; the pins live in this browser (Settings > Screens > Interface > "On this device")
+  const pinsOn = useExtra('pinned_tasks');
+  const pinStore = useRowPins('daily-plan', pinsOn);
+  const rows = pinStore.order(rowsOf(day.data), (r) => String(r.site_id));
   const plans = (day.data?.plans ?? []).filter((p) => scope(day.data).includes(p.region_id));
   const planOf = (region: number): DailyPlanRegion | undefined => day.data?.plans.find((p) => p.region_id === region);
   const regionName = (p: DailyPlanRegion) => (i18n.language === 'ar' && p.region_name_ar) || p.region_name_en || p.region_code || String(p.region_id);
@@ -208,7 +214,7 @@ export function DailyPlan() {
                 const p = planOf(r.region_id);
                 return (
                   <Fragment key={`${r.region_id}-${r.site_id}`}>
-                  <tr className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`}>
+                  <tr className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`} {...(pinsOn ? { 'data-pinnable': '1', 'data-pin-code': String(r.site_id), 'data-pinned': pinStore.pins.has(String(r.site_id)) ? '1' : '0' } : {})}>
                     {table.cols.map((c) => {
                       const id = c.id as DpColumn;
                       const manual = (r.overridden as string[]).includes(id);
@@ -223,6 +229,7 @@ export function DailyPlan() {
                       );
                     })}
                     <td className="whitespace-nowrap p-1 text-end">
+                      {pinsOn && <PinButton pinned={pinStore.pins.has(String(r.site_id))} onToggle={() => pinStore.toggle(String(r.site_id))} testid={`daily-plan-pin-${r.site_code}`} />}
                       <button type="button" className="btn px-1.5 py-1 text-xs" aria-expanded={requestsFor === r.site_id}
                         aria-label={t('trip.requests_row', { site: r.site_code })} data-testid={`daily-plan-requests-btn-${r.site_code}`}
                         onClick={() => setRequestsFor(requestsFor === r.site_id ? null : r.site_id)}>{t('trip.requests')}</button>
