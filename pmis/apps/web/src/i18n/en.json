@@ -5863,6 +5863,7 @@
     "type_document": "Document",
     "currency_code": "Currency code (optional)",
     "currency_note": "Three letters such as USD or LYD. A label only: values stay plain numbers and nothing is converted.",
+    "type_scan": "Scan code (barcode, QR, serial)",
     "type_auto_number": "Auto-number (read-only)",
     "autonum": "Numbering",
     "autonum_prefix": "Prefix",
