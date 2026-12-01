@@ -50,7 +50,8 @@ import { checklistSelOf, withChecklist, withoutField } from "@/lib/registerCheck
 import { ColumnChecklist } from "@/components/ColumnChecklist";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { fmtNum, setDashFormat } from "@/lib/dashFormat";
-import { rectCells, toTsv, type CellRect } from "@/lib/rangeClip";
+import { parseTsv, rectCells, toTsv, type CellRect } from "@/lib/rangeClip";
+import { pastedValue } from "@/lib/rangePaste";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
@@ -316,6 +317,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // 0.15.1380 (grid Excel c1, XL-4): the range selection of the list (click, then shift-click), copied as spreadsheet text.
   // Paste and fill-down land with c2/c3 on the same save path as the one-cell edit.
   const [sel, setSel] = useState<{ a: { r: number; c: number }; b: { r: number; c: number } } | null>(null);
+  const [rangeNote, setRangeNote] = useState<{ done: number; skipped: number } | null>(null);
   const templates = useTemplates();
   const [uploading, setUploading] = useState(false);
   const [legacy, setLegacy] = useState(false); // 0063 (Q139): the one-time migration of the legacy HLC requests
@@ -905,6 +907,48 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     e.clipboardData.setData("text/plain", toTsv(rectCells(items, tbl.cols.length, rect, cellText)));
     e.preventDefault();
   };
+  // 0.15.1380 (grid Excel c2): paste writes through the register one-cell save, one save per record with all its pasted
+  // fields in the one patch. A cell the person cannot edit (no edit right, a locked row or column, a read-only, computed or
+  // non-field column, a text that does not parse) is skipped, never written; the footer counts saved and skipped.
+  const pasteRange = async (e: React.ClipboardEvent<HTMLElement>) => {
+    if (!rangeEdit || !rect || editing) return;
+    const grid = parseTsv(e.clipboardData.getData("text/plain"));
+    if (!grid.length) return;
+    e.preventDefault();
+    let done = 0, skipped = 0;
+    const single = grid.length === 1 && grid[0]!.length === 1;
+    // one value pasted on a range fills the whole range; a block goes from the top left cell of the range
+    const nrows = single ? rect.r1 - rect.r0 + 1 : grid.length;
+    const ncols = single ? rect.c1 - rect.c0 + 1 : Math.max(...grid.map((g) => g.length));
+    const writes = new Map<number, { rec: (typeof items)[number]; data: Record<string, unknown>; cells: number }>();
+    for (let i = 0; i < nrows; i++)
+      for (let j = 0; j < ncols; j++) {
+        const ri = rect.r0 + i, ci = rect.c0 + j;
+        const rec = items[ri], col = tbl.cols[ci];
+        const fc = col && col.id.startsWith("f:") ? fieldCols.find((x) => `f:${x.code}` === col.id) : undefined;
+        const text = single ? grid[0]![0]! : (grid[i]?.[j] ?? "");
+        const editable =
+          !!fc && INLINE_TYPES.includes(fc.type) && !fc.read_only &&
+          (admin || (!fc.locked && !rec?.locked)) && !!rec?.allowed_actions?.includes("edit");
+        if (!rec || !fc || !editable || text === "") { skipped++; continue; }
+        const v = pastedValue(fc, text);
+        if (v === undefined) { skipped++; continue; }
+        if (String(v) === String(rec.data[fc.code] ?? "")) { done++; continue; } // unchanged: counts, no write (N-054 parity)
+        const w = writes.get(ri) ?? { rec, data: {}, cells: 0 };
+        w.data[fc.code] = v;
+        w.cells++;
+        writes.set(ri, w);
+      }
+    for (const w of writes.values()) {
+      try {
+        await save.mutateAsync({ record: w.rec, patch: { data: w.data } });
+        done += w.cells;
+      } catch {
+        skipped += w.cells;
+      }
+    }
+    setRangeNote({ done, skipped });
+  };
 
   return (
     <div data-testid={`page-register-${key}`}>
@@ -1476,7 +1520,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               className="relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto"
               data-testid="register-scroll"
               onCopy={copyRange}
-              onKeyDown={(e) => { if (e.key === "Escape" && sel) setSel(null); }}
+              onPaste={(e) => { void pasteRange(e); }}
+              onKeyDown={(e) => { if (e.key === "Escape" && sel) { setSel(null); setRangeNote(null); } }}
             >
               <HeaderRow
                 api={tbl}
@@ -1632,7 +1677,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 )}
               </div>
             </div>
-            {rangeEdit && rect && (rect.r1 > rect.r0 || rect.c1 > rect.c0) && (
+            {rangeEdit && rect && (rect.r1 > rect.r0 || rect.c1 > rect.c0 || rangeNote !== null) && (
               <div className="flex items-center gap-3 border-t border-line px-3 py-1 text-xs text-mute" role="status" data-testid="reg-range-foot">
                 <span data-testid="reg-range-count">{t("registers.range_cells", { count: (rect.r1 - rect.r0 + 1) * (rect.c1 - rect.c0 + 1) })}</span>
                 <button
@@ -1645,6 +1690,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 >
                   {t("registers.range_copy")}
                 </button>
+                {rangeNote && (
+                  <span data-testid="reg-range-note">{t("registers.range_done", { done: rangeNote.done, skipped: rangeNote.skipped })}</span>
+                )}
               </div>
             )}
           </div>
