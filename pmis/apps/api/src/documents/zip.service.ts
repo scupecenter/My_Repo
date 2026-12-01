@@ -184,6 +184,8 @@ export class ZipService implements OnApplicationBootstrap {
       tmp = join(tmpdir(), `pmis-zip-${jobId}.zip`);
       const result = await this.inContext(userId, admin, async () => {
         const regions = admin ? null : await this.access.regions(SITE_DOCS, 'download_documents');
+        // Item 20 (1371): a restricted file goes into a zip only for the System Admin, its uploader or a holder of document_types view in its region; a task holder opens it one by one
+        const dview = admin ? null : await this.access.regions('document_types', 'view');
         const rows = await this.db.tx.$queryRaw<{
           id: string; original_name: string; storage_key: string; ext: string | null; version: number; is_current: boolean; sha256: string; size_bytes: bigint; uploaded_at: Date; approved_date: string | null;
           site_code: string; task_code: string | null; doc_code: string; candidate_label: string | null; stage_code: string | null; slot_status: string; doc_number: string | null;
@@ -192,7 +194,8 @@ export class ZipService implements OnApplicationBootstrap {
             coalesce(si.site_code, 'GLOBAL') AS site_code, coalesce(td.code, upper(s.register_key)) AS task_code, dt.code AS doc_code, s.candidate_label, st.code AS stage_code, s.status::text AS slot_status,
             (SELECT g.number FROM library_generated_docs g WHERE s.task_id IS NOT NULL AND g.task_id = s.task_id AND g.doc_type_id = s.doc_type_id AND g.status = 'generated' ORDER BY g.generated_at DESC LIMIT 1) AS doc_number
           ${DocumentsService.LIST_FROM}
-          WHERE ${Prisma.join(this.matchFilter(job.scope, regions, await this.docs.registerScopeSql(admin)), ' AND ')} ORDER BY si.site_code, st.code, td.code, dt.code, f.uploaded_at, f.id`);
+          WHERE ${Prisma.join(this.matchFilter(job.scope, regions, await this.docs.registerScopeSql(admin)), ' AND ')}
+            AND (dt.classification <> 'restricted' OR ${admin}::boolean OR f.uploaded_by = ${userId}::uuid OR ${dview === null}::boolean OR s.region_id = ANY(${dview ?? []}::int[])) ORDER BY si.site_code, st.code, td.code, dt.code, f.uploaded_at, f.id`);
         if (rows.length === 0) throw new Error('no files');
         // Q195: a zip carries only uploaded files that passed the virus scan; a file in quarantine (pending_rescan or infected) is left out and listed
         const states = this.storage.meta.scanStates ? await this.storage.meta.scanStates(rows.map((r) => r.storage_key)) : new Map<string, string>();

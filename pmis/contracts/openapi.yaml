@@ -39,6 +39,7 @@ info:
 
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
+    - 0.15.1371 (2026-12-01): document classification (item 20; migration 1371, mirror `db/sql/1371_document_classification.sql`; spec `docs/spec/legal-hold.md`). Additive. `DocumentTypeFields.classification` (`public`, `internal` default, `restricted`), set through the existing Library save and publish. A restricted file downloads only for the System Admin, its uploader, holders of its task and holders of `document_types` view in its region (403 `restricted_document`); the zip leaves restricted files out for others. The file download audit row carries `classification`. No new permission, table or grant.
     - 0.15.1370 (2026-12-01): legal hold on a document file or a site (migration 1370, mirror `db/sql/1370_legal_hold.sql`; spec `docs/spec/legal-hold.md`). Additive. New: `GET /legal-holds` (`listLegalHolds`), `POST /legal-holds` (`placeLegalHold`) and `POST /legal-holds/{hold_id}/release` (`releaseLegalHold`), for the System Admin or an all-regions delegate of `document_types` edit, with a reason, audited. While a hold is active the withdrawal and the move of the file (a file hold covers all versions of its file group; a site hold covers every file in the site's slots) and the voiding of a generated Library document of the site answer 409 `legal_hold`. `ErrorCode` gains `legal_hold`. No new permission.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -26503,6 +26504,7 @@ components:
       enum:
         - validation_failed
         - legal_hold
+        - restricted_document
         - gone
         - conflict
         - unauthenticated
@@ -35603,6 +35605,7 @@ components:
         blank_form_file_id: { type: [string, 'null'], format: uuid }
         form_kind: { oneOf: [{ $ref: '#/components/schemas/FormKind' }, { type: 'null' }], description: 'Set when kind = generated_form.' }
         is_active: { type: boolean, description: 'Deactivate instead of delete.' }
+        classification: { type: string, enum: [public, internal, restricted], description: 'Item 20 (1371). `internal` (default) is the behaviour before this field existed. The files of a `restricted` type open only for the System Admin, the uploader, the holders of the task of the file (any level) and holders of `document_types` view in the region of the file (403 `restricted_document` otherwise); a zip leaves restricted files out for anyone else but the admin, the uploader and those viewers. Every file download audit row carries the level.' }
     DocumentType:
       allOf:
         - $ref: '#/components/schemas/DocumentTypeFields'
