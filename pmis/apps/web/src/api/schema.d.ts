@@ -7225,12 +7225,12 @@ export interface paths {
         };
         /**
          * Retention of the System Log and the security log
-         * @description The Audit Log is kept 10 years, is never purged and is **not settable** (`audit_log_years` is read-only).
+         * @description 0.15.1709: the Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix before deleting it.
          */
         get: operations["getLogRetention"];
         /**
          * Set the retention days of the System Log and the security log
-         * @description Closed schema: `audit_log_years` or any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
+         * @description Closed schema: any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
          *     **Reducing** any value needs step-up and emits the mandatory alert `retention_reduced` to the System Admins (in-app and email); raising a value needs no step-up. Every change is audited with before and after values and the reason. The purge job applies the new value on its next run.
          */
         put: operations["setLogRetention"];
@@ -27711,11 +27711,8 @@ export interface components {
             system_log_days: number;
             /** @default 730 */
             security_log_days: number;
-            /**
-             * @description Fixed at 10 years; the Audit Log is never purged and this is not settable.
-             * @constant
-             */
-            readonly audit_log_years: 10;
+            /** @default 365 */
+            audit_log_days: number;
             version: number;
             /** Format: date-time */
             updated_at?: string;
@@ -27725,6 +27722,7 @@ export interface components {
             reason: components["schemas"]["Reason"];
             system_log_days: number;
             security_log_days: number;
+            audit_log_days: number;
         };
         /** @enum {string} */
         SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset";

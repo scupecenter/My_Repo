@@ -22,6 +22,11 @@ export class AuditLogController {
     return this.logs.auditList(q);
   }
 
+  @Get('archive')
+  archive(@Query() q: Q) {
+    return this.logs.archiveList(q);
+  }
+
   @Get('field-changes')
   fieldChanges(@Query() q: Q) {
     return this.logs.fieldChanges(q);

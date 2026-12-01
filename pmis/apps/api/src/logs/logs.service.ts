@@ -101,6 +101,14 @@ function filters(q: Record<string, unknown>, keys: string[]): Record<string, unk
 
 /** How many of the newest visible rows the advanced filter looks through for one page. */
 const LOG_FILTER_WINDOW = 20000;
+const ARCHIVE_FILTERS = ['from', 'to', 'action', 'q'];
+interface ArchiveRow {
+  id: bigint | number; at: string; actor_id: string | null; on_behalf_of: string | null; action: string; entity_type: string; entity_id: string | null;
+  site_id: string | null; region_id: number | null; module_key: string | null; before: unknown; after: unknown; reason: string | null;
+  is_admin_override: boolean; ip: string | null; user_agent: string | null; request_id: string | null; session_id: string | null; auth_method: string | null;
+  mfa: boolean | null; stepup_verified: boolean | null; via: string | null; batch_id: string | null; batch_row: string | null; device: unknown; job_name: string | null;
+  archived_at: string;
+}
 const AUDIT_FILTERS = ['from', 'to', 'actor_id', 'site_id', 'region_id', 'entity_type', 'entity_id', 'action', 'module_key', 'via', 'ip', 'session_id', 'batch_id', 'bulk_action_id', 'admin_override', 'privileged', 'q'];
 const FIELD_FILTERS = ['entity_type', 'entity_id', 'site_id', 'field', 'actor_id', 'from', 'to', 'ip', 'via'];
 const SEC_FILTERS = ['from', 'to', 'event', 'outcome', 'user_id', 'ip', 'q'];
@@ -115,7 +123,7 @@ const exportSecBody = z.object({
   user_id: z.string().optional(), ip: z.string().optional(),
 }).strict();
 const reasonSchema = z.string().trim().min(3).max(1000);
-const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650) }).strict();
+const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650), audit_log_days: z.number().int().min(365).max(3650) }).strict();
 const alertInput = z.object({
   reason: reasonSchema,
   failed_sign_ins: z.object({ count: z.number().int(), minutes: z.number().int() }).strict(),
@@ -247,6 +255,27 @@ export class LogsService {
     // N-092 (0899): a served audit-log page is an 'audit' who-viewed row when that type is on.
     await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('audit'::text, 'list'::text, NULL::uuid, NULL::int)`);
     return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
+  }
+
+  // ------------------------------------------------------------------ audit archive (migration 1844)
+  /** The purged prefix of the Audit Log. The database reader refuses anyone but a System Admin and audits the read. */
+  async archiveList(q: Query) {
+    const limit = parseLimit(q.limit);
+    const f = { ...filters(q, ARCHIVE_FILTERS), ...this.cursorTs(q, 'bigint') };
+    const rows = await this.db.tx.$queryRaw<ArchiveRow[]>(Prisma.sql`SELECT * FROM audit_archive_read(${JSON.stringify(f)}::jsonb, ${limit + 1}::int)`);
+    const u = await this.users(rows.flatMap((r) => [r.actor_id, r.on_behalf_of]));
+    return this.page(rows.map((r) => this.archiveDto(r, u)), limit, (l) => [l.at, String(l.id)]);
+  }
+
+  private archiveDto(r: ArchiveRow, u: Map<string, NonNullable<UserRef>>) {
+    return {
+      id: Number(r.id), at: r.at, actor: r.actor_id ? u.get(r.actor_id) ?? null : null, on_behalf_of: r.on_behalf_of ? u.get(r.on_behalf_of) ?? null : null,
+      action: r.action, entity_type: r.entity_type, entity_id: r.entity_id, site_id: r.site_id, region_id: r.region_id, module_key: r.module_key,
+      before: r.before ?? null, after: r.after ?? null, reason: r.reason, is_admin_override: r.is_admin_override,
+      ip: r.ip, user_agent: r.user_agent, request_id: r.request_id, session_id: r.session_id, auth_method: r.auth_method,
+      mfa: r.mfa, stepup_verified: r.stepup_verified, via: r.via, batch_id: r.batch_id, batch_row: r.batch_row, device: r.device ?? null,
+      job_name: r.job_name, archived_at: r.archived_at,
+    };
   }
 
   // ------------------------------------------------------------------ field changes
@@ -572,11 +601,11 @@ export class LogsService {
   async setRetention(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     const version = parseIfMatch(ifMatch);
     const b = parse(retentionInput, raw);
-    const cur = await this.db.tx.$queryRaw<{ j: { system_log_days: number; security_log_days: number } }[]>`SELECT log_retention_json() AS j`;
+    const cur = await this.db.tx.$queryRaw<{ j: { system_log_days: number; security_log_days: number; audit_log_days: number } }[]>`SELECT log_retention_json() AS j`;
     const c = cur[0]!.j;
-    if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days) await this.stepUp.require(auth);
+    if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days || b.audit_log_days < c.audit_log_days) await this.stepUp.require(auth);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
-      SELECT log_set_retention(${b.system_log_days}::int, ${b.security_log_days}::int, ${b.reason}::text, ${version}::int) AS j`);
+      SELECT log_set_retention(${b.system_log_days}::int, ${b.security_log_days}::int, ${b.audit_log_days}::int, ${b.reason}::text, ${version}::int) AS j`);
     return this.settingsDto(r[0]!.j);
   }
 

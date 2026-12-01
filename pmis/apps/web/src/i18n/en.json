@@ -1956,9 +1956,8 @@
     "title": "Log retention",
     "system": "System log (days)",
     "security": "Security log (days)",
-    "audit": "Audit log",
-    "audit_fixed": "{{years}} years",
-    "audit_note": "Fixed. Never purged.",
+    "audit": "Audit log (days)",
+    "audit_note": "Expired rows are archived before the purge.",
     "minimum": "Minimum {{min}} days",
     "warning": "Reducing a value needs step-up and raises a mandatory alert to the System Admins.",
     "saved_reduced": "Saved. The mandatory alert was raised."
