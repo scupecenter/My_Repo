@@ -377,6 +377,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/sites/:id/scope-exceptions'],
   ['post', '/sites/:id/scope-exceptions/:exceptionId/revoke'],
   ['get', '/sites/:id/gate-events'],
+  ['get', '/settings/scope-flags'],
+  ['put', '/settings/scope-flags'],
   ['get', '/settings/scenario-rules'],
   ['put', '/settings/scenario-rules'],
   ['get', '/settings/sla-master-columns'],
