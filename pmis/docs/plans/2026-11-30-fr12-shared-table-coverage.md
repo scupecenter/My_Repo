@@ -46,12 +46,12 @@ Verdicts; "unsuitable" items stay raw with the reason here, pending review.
 | components/SiteMap.tsx | Converted in batch 35 | The map-list fallback table (map-list, shown when tiles/chart are off): a plain list of the visible sites (code button opens the site, name, region, light, stream, milestone, add-to-route) capped at LIST_LIMIT. Maps to StandardTable with existing props. |
 | components/DocumentsGrid.tsx | Unsuitable (stays; already on the shared TableKit) | Re-assessed in batch 35 from the code: it already takes its frozen column and row padding from the shared TableKit (pin, rowPad; N-019, asserted by tableKitUse.test and rowPadShared.test), its visible columns are chosen and saved per user on the server (useDocsGridView), and it owns paste, status and date filters. StandardTable would add a second, local column menu beside the saved one and drop the server-saved view's single owner. Pending review. |
 
-## Remaining, to convert (7 pages) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
+## Remaining, to convert (3 pages, all deferred until the export audit) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
 
 
 dashboards (0): all five converted in batch 34
 
-other pages (7): pages/Announcements.tsx, pages/Assignments.tsx, pages/NewSite.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/WarehouseLogistics.tsx
+other pages (3): pages/Announcements.tsx, pages/Assignments.tsx, pages/UserDetail.tsx (NewSite, TemplateMapping, Templates and WarehouseLogistics were converted in batches 27-29; this list was stale)
 
 (Assignments, UserDetail and Announcements are additionally deferred until the export audit lands - people/permissions data.)
 
