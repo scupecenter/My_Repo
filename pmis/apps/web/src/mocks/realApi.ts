@@ -982,6 +982,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/library-retention/:doc_type_id'],
   ['get', '/library/disposal-due'],
   ['get', '/library/files/:file_id/sha256'],
+  ['get', '/legal-holds'],
+  ['post', '/legal-holds'],
+  ['post', '/legal-holds/:id/release'],
   // Contract 0.15.401 (migration 0560): structure proposals, the change of a register's columns made from a modified template.
   ['get', '/settings/structure-policy'],
   ['put', '/settings/structure-policy'],

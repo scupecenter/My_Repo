@@ -432,7 +432,7 @@ describe('hybrid mode list', () => {
       'POST /library/forms/:id/generate', 'GET /library/generated/:id/download', 'POST /library/generated/:id/void', 'GET /library/archive',
       'GET /library/archive/rows', 'POST /library/archive/zip', 'GET /library/form-templates', 'POST /library/form-templates',
       'GET /library/form-templates/:id/html', 'POST /library/form-templates/:id/approve', 'POST /library/form-templates/:id/retire',
-      'GET /settings/library-archive', 'PUT /settings/library-archive', 'GET /settings/document-marks', 'PUT /settings/document-marks/:code', 'GET /settings/library-retention', 'PUT /settings/library-retention/:doc_type_id', 'GET /library/disposal-due', 'GET /library/files/:file_id/sha256',
+      'GET /settings/library-archive', 'PUT /settings/library-archive', 'GET /settings/document-marks', 'PUT /settings/document-marks/:code', 'GET /settings/library-retention', 'PUT /settings/library-retention/:doc_type_id', 'GET /library/disposal-due', 'GET /library/files/:file_id/sha256', 'GET /legal-holds', 'POST /legal-holds', 'POST /legal-holds/:id/release',
       'GET /settings/structure-policy', 'PUT /settings/structure-policy', 'GET /structure-proposals', 'POST /structure-proposals',
       'POST /structure-proposals/upload', 'GET /structure-proposals/:id', 'GET /structure-proposals/:id/differences',
       'POST /structure-proposals/:id/decision', 'POST /structure-proposals/:id/revert', 'GET /settings/party-type-map',
