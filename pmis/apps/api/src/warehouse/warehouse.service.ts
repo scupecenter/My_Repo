@@ -809,8 +809,8 @@ export class WarehouseService {
     const site = oneParam(q, "site_id");
     if (site !== undefined && !uuidSchema.safeParse(site).success)
       throw problems.validation([{ path: "/site_id", code: "invalid", message: "site_id is a UUID." }]);
-    const it = await this.db.tx.$queryRaw<{ unit: string | null }[]>
-      `SELECT unit FROM warehouse_items WHERE id = ${item}::uuid`;
+    const it = await this.db.tx.$queryRaw<{ unit: string | null }[]>(
+      Prisma.sql`SELECT unit FROM warehouse_items WHERE id = ${item}::uuid`);
     if (!it[0]) throw problems.notFound("The item does not exist.");
     const rows = await this.db.tx.$queryRaw<{ qty: number; record_type: string; doc_no: string | null; at: string }[]>(Prisma.sql`
       SELECT l.qty::float8 AS qty, m.record_type, m.doc_no, m.created_at::text AS at
@@ -849,16 +849,16 @@ export class WarehouseService {
       ]);
     // WH-10: a named task or snag must exist and belong to the document's site (the order rule `order_other_site` of 0320 is the pattern).
     if (b.task_id) {
-      const t = await this.db.tx.$queryRaw<{ site_id: string }[]>
-        `SELECT site_id::text AS site_id FROM task_instances WHERE id = ${b.task_id}::uuid`;
+      const t = await this.db.tx.$queryRaw<{ site_id: string }[]>(
+        Prisma.sql`SELECT site_id::text AS site_id FROM task_instances WHERE id = ${b.task_id}::uuid`);
       if (!t[0])
         throw problems.validation([{ path: "/task_id", code: "unknown_task", message: "Not a task." }]);
       if (b.site_id && t[0].site_id !== b.site_id)
         throw problems.validation([{ path: "/task_id", code: "task_other_site", message: "The task belongs to another site than this document." }]);
     }
     if (b.snag_id) {
-      const s = await this.db.tx.$queryRaw<{ site_id: string }[]>
-        `SELECT site_id::text AS site_id FROM snags WHERE id = ${b.snag_id}::uuid`;
+      const s = await this.db.tx.$queryRaw<{ site_id: string }[]>(
+        Prisma.sql`SELECT site_id::text AS site_id FROM snags WHERE id = ${b.snag_id}::uuid`);
       if (!s[0])
         throw problems.validation([{ path: "/snag_id", code: "unknown_snag", message: "Not a snag." }]);
       if (b.site_id && s[0].site_id !== b.site_id)

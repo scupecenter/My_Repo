@@ -265,6 +265,7 @@ export class WarehouseConfigService {
    */
   async rmaPrefill(auth: AuthContext, q: Query): Promise<unknown> {
     await this.access.requireRegions("warehouse", "view");
+    void auth;
     const item = oneParam(q, "item_id");
     if (!item || !uuidSchema.safeParse(item).success)
       throw problems.validation([{ path: "/item_id", code: "invalid", message: "item_id is a UUID." }]);
