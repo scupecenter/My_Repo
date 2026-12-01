@@ -9,7 +9,8 @@ import type { FieldAction, FieldStore } from './fieldOutbox';
  *    never retried by itself and never overwrites anything;
  *  - a submit is sent only if the snag is still "fix_submitted" on the server when it is its turn: if someone else already submitted or closed it, the action is
  *    done with a note; if photos are still missing, it needs attention;
- *  - when an action of a snag needs attention, the later actions of the same snag need attention too (earlier_failed), so nothing is sent out of order.
+ *  - when an action of a snag needs attention, the later actions of the same snag need attention too (earlier_failed), so nothing is sent out of order;
+ *  - a warehouse note (ENG-6) is its own group: it is sent once with its action id as Idempotency-Key and never blocks, or is blocked by, a snag action.
  */
 export const MAX_TRIES = 5;
 
@@ -80,6 +81,12 @@ export const apiSender: Sender = async (a) => {
       if (a.lat != null && a.lon != null) { f.append('device_lat', String(a.lat)); f.append('device_lon', String(a.lon)); }
       if (a.inAppCamera) f.append('in_app_camera', 'true');
       await api.post(`/snags/${a.snagId}/photos`, { body: f, idempotencyKey: a.id });
+      return { kind: 'ok' };
+    }
+    if (a.kind === 'wh_movement') {
+      if (!a.movement) return { kind: 'skip', note: 'no note' };
+      const { record_type, site_id, reason, remark, lines } = a.movement;
+      await api.post('/warehouse/movements', { body: { record_type, site_id, ...(reason ? { reason } : {}), ...(remark ? { remark } : {}), lines: lines.map((l) => ({ item_id: l.item_id, qty: l.qty })) }, idempotencyKey: a.id });
       return { kind: 'ok' };
     }
     const snag = await api.get<{ state: string; version: number }>(`/snags/${a.snagId}`);

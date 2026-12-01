@@ -30,7 +30,7 @@ describe('Field mode setting', () => {
   it('is off by default and readable by everyone signed in', async () => {
     const res = await plain.api.call('get', '/settings/ui-features');
     expect(res.status).toBe(200);
-    expect(res.body.sections.field_pwa).toEqual({ enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' });
+    expect(res.body.sections.field_pwa).toEqual({ enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', warehouse_outbox: false });
   });
 
   it('validates: closed keys, integer bounds, boolean switch; saves with an audit row; a plain user cannot save', async () => {
