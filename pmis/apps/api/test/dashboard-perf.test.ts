@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDbDash } from './helpers';
+import { beginAs, startApp, superDbDash } from './helpers';
 import { bestRound } from './perf-rounds';
 import { actor, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
@@ -112,19 +112,24 @@ describe('1000 sites', () => {
     await time('GET /dashboard/export (xlsx)', get('/dashboard/export'));
     // The same three calculations, one after the other and all at once, straight in SQL (no HTTP, no workbook).
     const overview = "SELECT dash_overview(NULL::date, NULL::int, NULL::text, NULL::text, NULL::text, false, NULL::text) AS r";
-    await time('dash_overview x1 in SQL', async () => { await db.query(overview); });
-    await time('dash_overview x3 one after the other in SQL', async () => { for (let i = 0; i < 3; i++) await db.query(overview); });
+    // A calculation needs a signed-in context (app_begin), so every SQL call runs inside a transaction that is rolled back.
+    const inTx = async (c: PgClient, fn: () => Promise<unknown>): Promise<void> => {
+      await c.query('BEGIN');
+      try { await beginAs(c, admin.user.id); await fn(); } finally { await c.query('ROLLBACK'); }
+    };
+    await time('dash_overview x1 in SQL', () => inTx(db, async () => { await db.query(overview); }));
+    await time('dash_overview x3 one after the other in SQL', () => inTx(db, async () => { for (let i = 0; i < 3; i++) await db.query(overview); }));
     try {
       const extra = await Promise.all([superDbDash(true), superDbDash(true)]);
       const all = [db, ...extra];
-      await time('dash_overview x3 at once in SQL (three connections)', async () => { await Promise.all(all.map((c) => c.query(overview))); });
+      await time('dash_overview x3 at once in SQL (three connections)', async () => { await Promise.all(all.map((c) => inTx(c, async () => { await c.query(overview); }))); });
       await Promise.all(extra.map((c) => c.end()));
     } catch (e) { log(`three connections: failed ${String(e).slice(0, 200)}`); }
     // Per-function self time of the PL/pgSQL functions behind one dash_overview call.
     try {
-      await db.query('SELECT pg_stat_reset()');
       await db.query("SET track_functions = 'all'");
-      await db.query(overview);
+      await db.query('SELECT pg_stat_reset()');
+      await inTx(db, async () => { await db.query(overview); });
       const fns = await db.query("SELECT funcname, calls, round(total_time::numeric, 1) AS total_ms, round(self_time::numeric, 1) AS self_ms FROM pg_stat_user_functions ORDER BY self_time DESC LIMIT 25");
       for (const r of fns.rows) log(`function ${r.funcname}: calls ${r.calls}, total ${r.total_ms} ms, self ${r.self_ms} ms`);
       await db.query('RESET track_functions');
@@ -141,7 +146,7 @@ describe('1000 sites', () => {
       await db.query("SET auto_explain.log_timing = on");
       await db.query("SET auto_explain.log_nested_statements = on");
       await db.query("SET auto_explain.log_level = notice");
-      await db.query(overview);
+      await inTx(db, async () => { await db.query(overview); });
       db.off('notice', onNotice);
       log(`auto_explain statements over 40 ms: ${plans.length}`);
       for (const p of plans.slice(0, 12)) log(`plan: ${p.slice(0, 6000)}`);
