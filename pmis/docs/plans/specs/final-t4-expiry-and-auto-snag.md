@@ -13,14 +13,14 @@ Source: Ahmed, decision 4 item 4, 29 Nov 20:51 (confirmed 20:52). Two parts. Par
 | Lease expiry | expiry radar (0360), register `acquisition` | built |
 | Expiry of a warehouse item | no date existed on the item | built here (part 1) |
 
-## Part 1: warehouse item expiry (built, migration 1365)
+## Part 1: warehouse item expiry (built, migration 1367)
 
 - `warehouse_items.expiry_date date NULL`. Optional. Written by the existing item writer (`admin_save_warehouse_item`, `POST` and `PATCH /warehouse/items`), shown in the answer (`wh_item_json`), audited and restorable from the item history like the other item fields.
 - The setting `expiry.radar` gets the entry `warehouse` with field `expiry_date` and lead days 30, 14 and 7 (added only when absent, so an admin edit stays).
 - `expiry_radar_notify` (0360) gets one branch for that entry: active items whose date is within the largest lead time. One in-app notice per item, date and lead step, same title form as the register notices, to the holders of the Matrix row of the `warehouse` register in each region. A changed date is a new notice. Past dates give nothing. Notices only: no stock, item or date changes.
 - Web: the item form and the item list show the date (EN and AR labels, a hint line with the lead days). The column is part of the column locks and of the history restore.
 - No new table, endpoint, grant or permission. The definer already reads `warehouse_items`, `regions` and the Matrix tables. No data-reset change (a column of an existing table). E-mail of the notices follows the existing rule: only if an admin adds the kind `expiry_radar` to `mail.notification_kinds`.
-- Not in this change: the dashboard alerts strip reads `expiry.radar` for register records only, so it does not count warehouse items yet.
+- Follow-up (not in this change): the dashboard alerts strip reads `expiry.radar` for register records only, so it does not count warehouse items yet.
 
 Tests: `apps/api/test/warehouse-item-expiry.test.ts` (writer round trip with audit and a bad date; radar once per step, active items only, past and empty dates quiet, a non-holder gets nothing, a changed date is a new notice, nothing is changed). Web: no new test file; the form field uses the same `DateInput` as the item custom date columns.
 

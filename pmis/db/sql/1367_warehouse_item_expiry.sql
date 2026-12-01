@@ -1,5 +1,5 @@
--- 1365_warehouse_item_expiry (FINAL-T4, decision 4 item 4): a nullable expiry date on the warehouse item and its entry in the expiry radar (0360).
--- Mirror: db/sql/1365_warehouse_item_expiry.sql (kept identical to prisma/migrations/1365_warehouse_item_expiry/migration.sql).
+-- 1367_warehouse_item_expiry (FINAL-T4, decision 4 item 4): a nullable expiry date on the warehouse item and its entry in the expiry radar (0360).
+-- Mirror: db/sql/1367_warehouse_item_expiry.sql (kept identical to prisma/migrations/1367_warehouse_item_expiry/migration.sql).
 --
 --   1. warehouse_items.expiry_date date NULL: the date after which the stock of the item should not be used. Optional; the item master writer
 --      (admin_save_warehouse_item, 0053 text plus the field) and wh_item_json (0159 text plus the field) carry it, so it is audited and history-restorable like the other item fields.
@@ -11,7 +11,7 @@
 -- Idempotent: ADD COLUMN IF NOT EXISTS, CREATE OR REPLACE, and the setting entry only when absent.
 
 ALTER TABLE warehouse_items ADD COLUMN IF NOT EXISTS expiry_date date;
-COMMENT ON COLUMN warehouse_items.expiry_date IS '1365: optional expiry date of the item; the expiry radar (setting expiry.radar, entry warehouse) notices the Warehouse Matrix holders before it.';
+COMMENT ON COLUMN warehouse_items.expiry_date IS '1367: optional expiry date of the item; the expiry radar (setting expiry.radar, entry warehouse) notices the Warehouse Matrix holders before it.';
 
 CREATE OR REPLACE FUNCTION admin_save_warehouse_item(p_id uuid, p_patch jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -118,7 +118,7 @@ BEGIN
     SELECT coalesce(array_agg(x::integer ORDER BY x::integer), ARRAY[]::integer[]) INTO leads
       FROM jsonb_array_elements_text(reg.v -> 'lead_days') x WHERE x ~ '^[0-9]{1,3}$';
     IF coalesce(array_length(leads, 1), 0) = 0 THEN CONTINUE; END IF;
-    -- 1365: warehouse items. The entry `warehouse` reads warehouse_items.expiry_date (central stock, no region); the holders are those of the Matrix row of the
+    -- 1367: warehouse items. The entry `warehouse` reads warehouse_items.expiry_date (central stock, no region); the holders are those of the Matrix row of the
     -- `warehouse` register in each region. Active items only. Same one-notice-per-step rule and the same title form as the register branch.
     IF reg.register_key = 'warehouse' THEN
       IF reg.v ->> 'field' IS DISTINCT FROM 'expiry_date' THEN CONTINUE; END IF;

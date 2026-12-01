@@ -7,7 +7,7 @@ import { regCell } from "./reg-helpers";
 import { Actor, addAssignment, newRole, plainAdmin } from "./wf-helpers";
 
 /**
- * Migration 1365 (FINAL-T4): warehouse_items.expiry_date and its entry in the expiry radar (0360). The item writer takes and audits the date; the radar notices the
+ * Migration 1367 (FINAL-T4): warehouse_items.expiry_date and its entry in the expiry radar (0360). The item writer takes and audits the date; the radar notices the
  * holders of the Warehouse Matrix row once per item, date and lead step, for active items only, and changes nothing.
  */
 const REGION = 7;
@@ -30,7 +30,7 @@ const day = async (n: number): Promise<string> => (await db.query(`SELECT (cal_t
 const notices = async (u: string): Promise<{ title: string; link: string; channel: string }[]> =>
   (await db.query(`SELECT title, link, channel::text AS channel FROM notifications WHERE kind = 'expiry_radar' AND user_id = $1 ORDER BY created_at, title`, [u])).rows;
 
-describe("warehouse item expiry date (1365)", () => {
+describe("warehouse item expiry date (1367)", () => {
   it("the item writer takes, shows, changes and clears the date, with an audit row", async () => {
     const d = await day(100);
     const c = await admin.api.call("post", "/warehouse/items", { code: `EXP-${U}-A`, name_en: "Expiry item", uom: "pcs", expiry_date: d, reason: "Item with an expiry date" });
