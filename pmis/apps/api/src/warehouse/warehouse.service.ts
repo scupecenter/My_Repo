@@ -204,6 +204,8 @@ const movementInput = z
   .object({
     record_type: z.enum(MOVEMENT_TYPES),
     site_id: z.guid().optional(),
+    /** 1594: the store the document moves stock in or out of (optional; the database refuses an unknown or switched-off store). */
+    store_id: z.guid().optional(),
     doc_no: z.string().trim().min(1).max(80).optional(),
     doc_date: z
       .string()
@@ -284,6 +286,8 @@ interface MovementRow {
   status: string;
   site_id: string | null;
   site_code: string | null;
+  store_id: string | null;
+  store_code: string | null;
   region_id: number | null;
   form_id: string | null;
   cancel_reason: string | null;
@@ -306,6 +310,7 @@ interface MovementRow {
 const MOVEMENT_SELECT = Prisma.sql`
   SELECT m.id::text AS id, m.record_type, m.kind, m.status, m.site_id::text AS site_id, s.site_code, m.region_id, m.form_id::text AS form_id, m.cancel_reason,
     m.created_by::text AS created_by, m.created_at, m.posted_at, m.version,
+    m.store_id::text AS store_id, (SELECT st.code FROM wh_stores st WHERE st.id = m.store_id) AS store_code,
     (SELECT r.data ->> 'doc_no' FROM register_records r WHERE r.entity_id = m.entity_id ORDER BY r.version_no DESC LIMIT 1) AS doc_no,
     (SELECT r.id::text FROM register_records r WHERE r.entity_id = m.entity_id ORDER BY r.version_no DESC LIMIT 1) AS register_record_id,
     (m.status = 'posted' AND m.doc_no IS NOT NULL) AS doc_no_locked, m.sequence_key, m.exit_kind,
@@ -727,6 +732,8 @@ export class WarehouseService {
       status: r.status,
       site_id: r.site_id,
       site_code: r.site_code,
+      store_id: r.store_id,
+      store_code: r.store_code,
       form_id: r.form_id,
       doc_no: r.doc_no,
       doc_no_locked: r.doc_no_locked,
@@ -924,6 +931,23 @@ export class WarehouseService {
     return (await this.dto(rows))[0] as Record<string, unknown>;
   }
 
+  /** 1594: GET /warehouse/stock/stores - on hand, reserved and available per item and store (a row with store_id null = movements that name no store). */
+  async storeStock(auth: AuthContext, q: Query): Promise<{ items: unknown[] }> {
+    await this.access.requireRegions("warehouse", "view");
+    void auth;
+    const item = oneParam(q, "item_id");
+    const store = oneParam(q, "store_id");
+    for (const [k, v] of [["item_id", item], ["store_id", store]] as const)
+      if (v !== undefined && !uuidSchema.safeParse(v).success) throw problems.validation([{ path: `/${k}`, code: "invalid", message: `${k} is a uuid.` }]);
+    const items = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT s.item_id::text AS item_id, w.item_code, w.name AS item_name, w.unit AS uom, s.store_id::text AS store_id, st.code AS store_code,
+             s.on_hand::float8 AS on_hand, s.reserved::float8 AS reserved, s.available::float8 AS available
+      FROM wh_store_stock_levels(${item ?? null}::uuid, ${store ?? null}::uuid) s
+      JOIN warehouse_items w ON w.id = s.item_id LEFT JOIN wh_stores st ON st.id = s.store_id
+      ORDER BY w.item_code, st.code NULLS FIRST LIMIT 1000`);
+    return { items };
+  }
+
   async createMovement(
     auth: AuthContext,
     raw: unknown,
@@ -960,10 +984,17 @@ export class WarehouseService {
       "procurement_order_id",
     ] as const)
       if (b[k] !== undefined) data[k] = b[k];
-    const id = await this.call<string>(
-      auth,
-      Prisma.sql`SELECT wh_create_movement(${b.record_type}::text, ${b.site_id ?? null}::uuid, ${JSON.stringify(data)}::jsonb, ${JSON.stringify(b.lines)}::jsonb)::text AS r`,
-    );
+    // 1594: the store travels as a transaction setting that wh_create_movement reads (its signature stays as it is); cleared right after the call.
+    await this.db.tx.$executeRaw`SELECT set_config('app.wh_store_id', ${b.store_id ?? ""}::text, true)`;
+    let id: string;
+    try {
+      id = await this.call<string>(
+        auth,
+        Prisma.sql`SELECT wh_create_movement(${b.record_type}::text, ${b.site_id ?? null}::uuid, ${JSON.stringify(data)}::jsonb, ${JSON.stringify(b.lines)}::jsonb)::text AS r`,
+      );
+    } finally {
+      await this.db.tx.$executeRaw`SELECT set_config('app.wh_store_id', '', true)`.catch(() => undefined);
+    }
     return this.getMovement(auth, id);
   }
 

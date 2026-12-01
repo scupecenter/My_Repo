@@ -281,6 +281,7 @@ export const batchPath = (b: Pick<ImportBatch, 'id' | 'register_key' | 'stream'>
 export type WarehouseItem = S['WarehouseItem'];
 export type StockLevel = S['StockLevel'];
 export type StockMovement = S['StockMovement'];
+export type StoreStockRow = S['StoreStockRow'];
 export type WarehouseValuation = S['WarehouseValuation'];
 export type SerialLookup = S['SerialLookup'];
 export type SiteDispatch = S['SiteDispatch'];

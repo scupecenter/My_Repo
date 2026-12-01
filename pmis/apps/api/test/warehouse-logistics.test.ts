@@ -89,3 +89,25 @@ describe("Supplier returns (RMA)", () => {
     expect(stock.rows[0].n).toBe(0);
   });
 });
+
+describe("Stock per store (1594)", () => {
+  it("keeps a store on a receipt, refuses an unknown or switched-off store, lists stock per store and refuses taking more than a store holds", async () => {
+    const code = `S-${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
+    const store = (await admin.api.call("post", "/warehouse/stores", { code, name_en: "Store for stock", region_id: 1, reason: "Per-store stock" })).body.id as string;
+    const receipt = (store_id: string) => admin.api.call("post", "/warehouse/movements", { record_type: "pl", store_id, lines: [{ item_id: itemId, qty: 5 }] });
+    expect((await receipt("00000000-0000-4000-8000-000000000000")).status).toBe(422);
+    const made = await receipt(store);
+    expect(made.status).toBe(201);
+    expect(made.body.store_id).toBe(store);
+    expect(made.body.store_code).toBe(code);
+    const rows = (await admin.api.call("get", `/warehouse/stock/stores?store_id=${store}`)).body.items as { item_id: string; store_id: string }[];
+    expect(rows.every((r) => r.store_id === store)).toBe(true);
+    // nothing is posted yet, so the store holds nothing: a negative adjustment against it is refused
+    const take = await admin.api.call("post", "/warehouse/movements", { record_type: "adj", store_id: store, reason: "Count", lines: [{ item_id: itemId, qty: -1 }] });
+    expect(take.status).toBe(422);
+    await admin.api.call("put", `/warehouse/stores/${store}`, { code, name_en: "Store for stock", region_id: 1, is_active: false, reason: "Not used" });
+    expect((await receipt(store)).status).toBe(422);
+    expect((await viewer.api.call("get", "/warehouse/stock/stores")).status).toBe(200);
+  });
+});
+

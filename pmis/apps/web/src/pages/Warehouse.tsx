@@ -14,6 +14,7 @@ import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import { useWarehouseLots } from '@/api/settings';
+import { useWhStores } from '@/api/warehouseStores';
 import { useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
@@ -451,11 +452,13 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
   const save = useReceive();
   const [type, setType] = useState<'pl' | 'open'>('pl');
   const [docNo, setDocNo] = useState('');
+  const [storeId, setStoreId] = useState('');
+  const stores = useWhStores().data?.items ?? [];
   const [lines, setLines] = useState<RLine[]>([{ ...NEW_LINE }]);
   const [err, setErr] = useState<string | null>(null);
   const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && (l.unit_cost === '' || Number(l.unit_cost) >= 0) && (!lotsOn || l.lot_expiry === '' || l.lot_no.trim() !== ''));
   const submit = () => save.mutate({
-    record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}),
+    record_type: type, ...(storeId ? { store_id: storeId } : {}), ...(docNo.trim() ? { doc_no: docNo.trim() } : {}),
     lines: lines.map((l) => {
       const sers = l.serials.split('\n').map((x) => x.trim()).filter(Boolean);
       return { item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(sers.length ? { serials: sers } : {}), ...(lotsOn && l.lot_no.trim() ? { lots: [{ lot_no: l.lot_no.trim(), expiry_date: l.lot_expiry || null, qty: Number(l.qty) }] } : {}) };
@@ -473,6 +476,13 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
         <label className="block text-sm font-semibold">{t('wh.doc_no')}
           <input className="input mt-1 font-normal" data-testid="wh-rc-docno" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
       </div>
+      {stores.length > 0 && (
+        <label className="block text-sm font-semibold" title={t('wh.rc_store_hint')}>{t('wh.rc_store')}
+          <select className="input mt-1 font-normal" data-testid="wh-rc-store" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+            <option value="">{t('wh.rc_store_none')}</option>
+            {stores.map((x) => <option key={x.id} value={x.id}>{x.code} {x.name_en}</option>)}
+          </select></label>
+      )}
       {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} lotsOn={lotsOn} onChange={(p) => setLines(lines.map((x, j) => (j === i ? { ...x, ...p } : x)))} />)}
       <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
     </FormDialog>

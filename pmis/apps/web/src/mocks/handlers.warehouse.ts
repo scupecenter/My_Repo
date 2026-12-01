@@ -211,16 +211,17 @@ export const warehouseHandlers = [
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
-    const b = (await request.json()) as { record_type?: string; doc_no?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
+    const b = (await request.json()) as { record_type?: string; doc_no?: string; store_id?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
     if (!['pl', 'open'].includes(b.record_type ?? '')) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_in_list' }] });
     const lines = b.lines ?? [];
+    if (b.store_id && !STORES.get(b.store_id)?.is_active) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/store_id', code: 'unknown_store' }] });
     if (!lines.length) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/lines', code: 'required' }] });
     for (const [i, l] of lines.entries()) {
       if (l.unit_cost !== undefined && l.unit_cost !== null && !VAL.enabled) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/unit_cost`, code: 'valuation_off' }] });
       if (l.unit_cost !== undefined && l.unit_cost !== null && l.unit_cost < 0) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/unit_cost`, code: 'out_of_range' }] });
     }
     const n = W().movements.length + 1;
-    const mvt = { id: uid(`wh-rc-${n}`), doc_no: b.doc_no ?? `${(b.record_type ?? 'pl').toUpperCase()}-WH-2026-${String(n).padStart(4, '0')}`, record_type: b.record_type, kind: 'receipt', status: 'pending', site_id: null, site_code: null, register_record_id: uid(`wh-rc-rec-${n}`), reserved: false, version: 1,
+    const mvt = { store_id: b.store_id ?? null, store_code: b.store_id ? (STORES.get(b.store_id)?.code ?? null) : null, id: uid(`wh-rc-${n}`), doc_no: b.doc_no ?? `${(b.record_type ?? 'pl').toUpperCase()}-WH-2026-${String(n).padStart(4, '0')}`, record_type: b.record_type, kind: 'receipt', status: 'pending', site_id: null, site_code: null, register_record_id: uid(`wh-rc-rec-${n}`), reserved: false, version: 1,
       lines: lines.map((l) => ({ item_id: l.item_id, item_code: W().stock.find((x) => x.item_id === l.item_id)?.item_code ?? '', qty: l.qty, unit_cost: l.unit_cost ?? null })), created_by: { id: uid('user-pm'), display_name: 'Demo User 01' }, created_at: new Date().toISOString(), posted_at: null,
     } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
     W().movements.push(mvt);
@@ -283,6 +284,23 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     const all = new URL(request.url).searchParams.get('include_inactive') === 'true';
     return HttpResponse.json({ items: [...STORES.values()].filter((s) => all || s.is_active).sort((a, b) => (a.code < b.code ? -1 : 1)) });
+  }),
+  // Contract 0.15.1594: stock per item and store (receipts that name a store add to it).
+  http.get(`${B}/warehouse/stock/stores`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const only = new URL(request.url).searchParams.get('store_id');
+    const rows = new Map<string, { item_id: string; item_code: string; item_name: string; uom: string | null; store_id: string | null; store_code: string | null; on_hand: number; reserved: number; available: number }>();
+    for (const m of W().movements as unknown as { kind?: string; store_id?: string | null; lines?: { item_id: string; item_code?: string; qty: number }[] }[]) {
+      const sid = m.store_id ?? null;
+      if (only && sid !== only) continue;
+      for (const l of m.lines ?? []) {
+        const k = `${l.item_id}|${sid ?? ''}`;
+        const r = rows.get(k) ?? { item_id: l.item_id, item_code: l.item_code ?? '', item_name: '', uom: null, store_id: sid, store_code: sid ? (STORES.get(sid)?.code ?? null) : null, on_hand: 0, reserved: 0, available: 0 };
+        r.reserved += m.kind === 'receipt' ? 0 : l.qty; r.available = r.on_hand - r.reserved;
+        rows.set(k, r);
+      }
+    }
+    return HttpResponse.json({ items: [...rows.values()] });
   }),
   http.post(`${B}/warehouse/stores`, async ({ request }) => saveStore(null, await request.json() as Record<string, unknown>)),
   http.put(`${B}/warehouse/stores/:id`, async ({ params, request }) => saveStore(String(params.id), await request.json() as Record<string, unknown>)),

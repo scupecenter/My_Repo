@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1594 (2026-12-01): per-store stock (WH-10, step 2; migration 1594, mirror `db/sql/1594_wh_store_stock.sql`). Additive. `POST /warehouse/movements` takes an optional `store_id` (the store the document moves stock in or out of; the database refuses an unknown, switched-off or not visible store); `StockMovement` gains `store_id` and `store_code` (null = no store named). A line that takes stock out (issue, or a negative adjustment) of a document with a store cannot exceed the available stock of that store (422 `insufficient_stock`). New `GET /warehouse/stock/stores` (`listStoreStock`): on hand, reserved and available per item and store; a row with `store_id` null is the movements that name no store. Stock without a store is unchanged. New read function `wh_store_stock_levels` (EXECUTE for the app role, held for the owner's approval).
     - 0.15.1540 (2026-12-01): warehouse stores, part 1 (WH-10; migration 1540, mirror `db/sql/1540_wh_stores.sql`). Additive. `GET /warehouse/stores` (optional `include_inactive=true`), `POST /warehouse/stores` and `PUT /warehouse/stores/{store_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, If-Match optional on PUT, audited). New schema `WarehouseStore`. Configuration only: no stock moves through a store yet. New admin function `admin_save_store` (same door and role as the reorder limit).
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -20772,6 +20773,30 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stock/stores:
+    get:
+      tags: [warehouse]
+      operationId: listStoreStock
+      summary: Stock per item and store (contract 0.15.1594)
+      x-db-path: wh_store_stock_levels
+      parameters:
+      - {name: item_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: store_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: One row per item and store; store_id null = movements that name no store.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/StoreStockRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/stock:
     get:
       tags: [warehouse]
@@ -35719,6 +35744,8 @@ components:
       type: object
       required: [id, kind, status, site_id, lines, version]
       properties:
+        store_id: { type: [string, 'null'], format: uuid, description: '0.15.1594. The store of the document; null = none named.' }
+        store_code: { type: [string, 'null'], description: '0.15.1594. Code of that store.' }
         id: { type: string, format: uuid }
         kind: { type: string, enum: [issue, return, receipt, adjustment, quarantine_exit], description: '0.13.1 (Q270): quarantine_exit takes quarantined stock out again (see exit_kind).' }
         record_type: { type: string, enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj, sup_dn], description: '0.13.1: sup_dn = the DN to the vendor of an exit returned to the supplier (no site).' }
@@ -35763,12 +35790,27 @@ components:
               item_id: { type: string, format: uuid }
               qty: { type: number, exclusiveMinimum: 0, description: 'At most the quantity in quarantine that is not already in a pending exit (422 insufficient_stock).' }
               serials: { type: array, maxItems: 5000, items: { type: string }, description: 'A serial-tracked item names one serial per unit, each in quarantine (status Returned) and in no other pending exit. Other items name none.' }
+    StoreStockRow:
+      type: object
+      description: '0.15.1594. Stock of one item in one store.'
+      required: [item_id, item_code, item_name, store_id, on_hand, reserved, available]
+      properties:
+        item_id: {type: string, format: uuid}
+        item_code: {type: string}
+        item_name: {type: string}
+        uom: {type: [string, 'null']}
+        store_id: {type: [string, 'null'], format: uuid}
+        store_code: {type: [string, 'null']}
+        on_hand: {type: number}
+        reserved: {type: number}
+        available: {type: number}
     StockMovementInput:
       type: object
       required: [record_type, lines]
       properties:
         record_type: { type: string, enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj], description: 'DN and RN need a site; PL, OPEN and ADJ have none.' }
         site_id: { type: string, format: uuid }
+        store_id: { type: string, format: uuid, description: '0.15.1594. Optional: the store the document moves stock in or out of.' }
         doc_no: { type: string, description: 'Optional (Q106): without it the next number of the active sequence of the type and region is issued. A typed number must be unique and never issued by a sequence (409 otherwise).' }
         doc_date: { type: string, format: date }
         txn_status: { type: string, enum: [Approved, Dispatched, Received, Cancelled] }

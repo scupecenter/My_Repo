@@ -236,6 +236,12 @@ export class WarehouseController {
     return this.wh.stock(auth, q);
   }
 
+  // Contract 0.15.1594: stock per item and store.
+  @Get("stock/stores")
+  storeStock(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.wh.storeStock(auth, q);
+  }
+
   // N-101 (migration 0851): the gate log and the demand forecast of the plan.
   @Get("gate-log")
   gateLog(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
