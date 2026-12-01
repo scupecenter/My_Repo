@@ -713,6 +713,19 @@ export const registerHandlers = [
     b.status = 'sent'; b.version += 1; save();
     return HttpResponse.json({ ...toBatch(b), outcome }, { headers: { ETag: `"${b.version}"` } });
   }),
+  http.post(`${B}/import-batches/:id/undo`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = R().batches.find((x) => x.id === params.id);
+    if (!b) return problem(404, 'not_found', 'Batch not found');
+    const bad = batchMatch(request, b); if (bad) return bad;
+    const body = (await request.json()) as { reason?: string };
+    const v = viewer()!, me = v.employee_id ?? '9999';
+    if (b.uploaded_by !== me && v.key !== 'pm') return problem(403, 'not_eligible_holder', 'Only the person who uploaded the file or a System Admin can undo it.');
+    if (b.status !== 'applied') return problem(409, 'invalid_transition', `Only an applied batch can be undone (it is ${b.status}).`);
+    if ((body.reason?.trim().length ?? 0) < 3) return problem(422, 'validation_failed', 'A reason is required.', { errors: [{ path: '/reason', code: 'required' }] });
+    b.status = 'undone'; b.version += 1; save();
+    return HttpResponse.json({ ...toBatch(b), outcome: { voided: 0, corrected: 0, held: [] } }, { headers: { ETag: `"${b.version}"` } });
+  }),
   http.post(`${B}/import-batches/:id/decisions`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const b = R().batches.find((x) => x.id === params.id);
