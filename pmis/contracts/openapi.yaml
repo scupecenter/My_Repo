@@ -485,8 +485,6 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
-  - name: reports
-    description: "Report Center: the ready report library and a run of one report (0.15.598)."
   - name: messages
     description: "Threads between an employee and their direct manager; a System Admin may write to anyone (ADR 0013)."
   - name: announcements
