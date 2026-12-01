@@ -15566,6 +15566,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/api-tokens/{token_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
         /**
@@ -15663,13 +15670,6 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
-        };
-    "/me/api-tokens/{token_id}/revoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
         };
         StartChecklist: {
             done: number;
