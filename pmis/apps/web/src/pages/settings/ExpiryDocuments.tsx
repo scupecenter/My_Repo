@@ -5,6 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings, Alerts, Document expiry (migration 1590, contract 0.15.1590, ENG-1): the in-app notice before the expiry date of approved documents whose type tracks expiry
@@ -29,6 +30,7 @@ export function ExpiryDocuments() {
   const off = !cur.can_edit;
   return (
     <section className="card space-y-3 p-4" data-testid="page-expiry-documents">
+      <UnsavedGuard scope="settings" dirty={dirty && lead.every((n) => Number.isFinite(n))} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, reason, ...body }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <h2 className="font-bold">{t('expiryDocs.title')}</h2>
       <p className="text-sm text-mute">{t('expiryDocs.note')}</p>
       <p className="mono text-xs text-mute" data-testid="expiry-documents-version">{t('scopeMatch.version', { version: cur.version })}{dirty && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
