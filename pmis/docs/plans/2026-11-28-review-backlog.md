@@ -1,6 +1,6 @@
 # Review backlog: plan and status (2026-11-28)
 
-The owner approved building the items below. Rules: reuse an existing page or mechanism before adding a new one, everything configurable in Settings, additive migrations only, hide never delete, no permission widening. Every PR lists the places it covers and excludes and its connections to existing records. Check this table and the open PR list before starting an item, to avoid duplicate work. Update the Status and Related PR columns in the same PR as each item.
+The items below are in build scope. Rules: reuse an existing page or mechanism before adding a new one, everything configurable in Settings, additive migrations only, hide never delete, no permission widening. Every PR lists the places it covers and excludes and its connections to existing records. Check this table and the open PR list before starting an item, to avoid duplicate work. Update the Status and Related PR columns in the same PR as each item.
 
 Class: REUSE (extend what exists), REWORK (change an existing behaviour), NEW. Status: Not Done, Partial (part exists, see the PR column). Hold: waiting for an owner decision or a security review; do not start.
 
@@ -121,7 +121,7 @@ Class: REUSE (extend what exists), REWORK (change an existing behaviour), NEW. S
 - Duplicates inside the list, build once: N-053 with N-020 and N-021, N-055 with N-025 and N-026, N-060 with N-012.
 - Items that edit Dashboard.tsx or App.tsx wait until the open PRs on those files merge.
 - Hold items: N-050 (view-only visibility of settings pages, owner decision pending), N-065 (single sign-on), N-092 (security support tools), N-103 (live field status), N-108 (who may sign in while the system is frozen).
-- Roles and permissions items N-040 to N-052 are approved except N-050. N-044 default for field roles: all regions, each user region is assigned later in Roles and Permissions.
+- Roles and permissions items N-040 to N-052 are in scope except N-050. N-044 default for field roles: all regions, each user region is assigned later in Roles and Permissions.
 
 ### Login and maintenance items (final scope)
 

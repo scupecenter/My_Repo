@@ -72,7 +72,7 @@ Read before any work:
   - **Announcements:** sent by a System Admin or a delegate (`announcements.create`) to everyone, or to chosen users, groups, roles and departments. The recipients are fixed when it is sent. Each recipient must answer in a **blocking pop-up**: agree, or disagree with a mandatory note. Answers are final.
   - The sender and the System Admins see the results (counts, answers, notes, who has not answered) and can export them.
 - The UI is in English by default, with Arabic (RTL) available as an instant switch. It has light and dark themes and uses the Cairo font, with ERPNext (frappe-ui) colors.
-- **Review backlog (2026-11-28, plan `docs/plans/2026-11-28-review-backlog.md`).** Items N-001 to N-109 are approved for build except those marked hold. Reuse an existing page or mechanism (Lists, existing settings pages, the shared image store) before adding a setting or page, and update the item's status and PR in the plan file in the same PR.
+- **Review backlog (2026-11-28, plan `docs/plans/2026-11-28-review-backlog.md`).** Items N-001 to N-109 are in build scope except those marked hold. Reuse an existing page or mechanism (Lists, existing settings pages, the shared image store) before adding a setting or page, and update the item's status and PR in the plan file in the same PR.
 
 ## Decisions agreed with the product owner (2026-10-24)
 Stack and platform
