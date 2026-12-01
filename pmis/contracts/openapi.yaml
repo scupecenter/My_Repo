@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -19589,6 +19590,58 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/items/{item_id}/suppliers:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseItemSuppliers
+      summary: Suppliers of an item, the preferred one first (contract 0.15.1541)
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The suppliers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/WarehouseItemSupplier'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /warehouse/items/{item_id}/suppliers/{party_id}:
+    put:
+      tags: [warehouse]
+      operationId: putWarehouseItemSupplier
+      summary: List, prefer or remove one supplier of an item (System Admin or a delegate of warehouse.items.edit for all regions)
+      x-db-path: admin_save_item_supplier
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: party_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [state]
+                properties:
+                  state: {type: string, enum: [listed, preferred, removed]}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/rma:
     get:
       tags: [warehouse]
@@ -35205,6 +35258,15 @@ components:
         short_lines: { type: integer }
         pending_lines: { type: integer }
         lines: { type: array, items: { $ref: '#/components/schemas/SiteDispatchLine' }, description: 'Only on GET /warehouse/dispatch-status/{site_id}.' }
+    WarehouseItemSupplier:
+      type: object
+      description: '0.15.1541. A supplier of a warehouse item.'
+      required: [supplier_party_id, supplier, is_preferred, is_active]
+      properties:
+        supplier_party_id: {type: string, format: uuid}
+        supplier: {type: string}
+        is_preferred: {type: boolean}
+        is_active: {type: boolean}
     ReorderLimit:
       type: object
       description: '0.15.342. The reorder limit of an item and the available stock against it.'

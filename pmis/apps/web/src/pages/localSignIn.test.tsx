@@ -318,6 +318,8 @@ describe('hybrid mode list', () => {
       'GET /warehouse/dispatch-status/:id',
       'GET /warehouse/region-vendors',
       'PUT /warehouse/region-vendors/:id',
+      'GET /warehouse/items/:id/suppliers',
+      'PUT /warehouse/items/:id/suppliers/:pid',
       'GET /warehouse/reorder-limits',
       'PUT /warehouse/reorder-limits/:id',
       'GET /warehouse/rma',
