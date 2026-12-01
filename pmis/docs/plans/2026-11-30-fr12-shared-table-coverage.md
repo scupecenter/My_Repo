@@ -1,7 +1,7 @@
 # FR-12 slice 2: raw <table> to shared StandardTable, coverage manifest
 
 Base: 98 files with a raw `<table>` under apps/web/src/{pages,components} at 6214b457 (before batch 4).
-Status as of batch 24 corrective (local): 63 converted, 35 still raw = 30 in scope + 5 excluded; assessments complete: 6 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 20 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review).
+Status as of batch 25 (local): 65 converted, 33 still raw = 28 in scope + 5 excluded; assessments complete: 6 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 18 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
 
 ## Held for review (batch 24, NOT for publication until cleared)
 
@@ -41,19 +41,22 @@ Verdicts; "unsuitable" items stay raw with the reason here, pending review.
 | components/SiteMap.tsx | Convertible (planned) | The map-list fallback table (map-list, shown when tiles/chart are off): a plain list of the visible sites (code button opens the site, name, region, light, stream, milestone, add-to-route) capped at LIST_LIMIT. Maps to StandardTable with existing props. |
 | components/DocumentsGrid.tsx | Convertible (planned) | The documents status matrix (sites x document types): dynamic columns from the chosen types with per-user saved visibility (kit useTablePrefs + ColumnMenu cover this), status chips as cells, not-required marking through the normal dialog. Dynamic columns are supported since b16. |
 
-## Remaining, to convert (20 pages/dashboards) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
+## Remaining, to convert (18 pages/dashboards) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
 
 
 dashboards (5): pages/dashboardCompare.tsx, pages/dashboardOps.tsx, pages/dashboardPhase.tsx, pages/dashboardPsTable.tsx, pages/dashboardScorecard.tsx
 
-other pages (15): pages/Announcements.tsx, pages/Assignments.tsx, pages/DailyPlan.tsx, pages/Dashboard.tsx, pages/ManualItems.tsx, pages/NewSite.tsx, pages/Reconciliation.tsx, pages/RegisterBatch.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/Warehouse.tsx, pages/WarehouseLogistics.tsx, pages/Workload.tsx, pages/library/Forms.tsx
+other pages (13): pages/Announcements.tsx, pages/Assignments.tsx, pages/DailyPlan.tsx, pages/Dashboard.tsx, pages/NewSite.tsx, pages/Reconciliation.tsx, pages/RegisterBatch.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/Warehouse.tsx, pages/WarehouseLogistics.tsx, pages/Workload.tsx
+
+(Assignments, UserDetail and Announcements are additionally deferred until the export audit lands - people/permissions data.)
 
 held (1): pages/Profiles.tsx grant matrix only (the profiles list table in the same file is converted; the module x action grant editor stays raw pending explicit authority - see Held for review)
 
-## Converted (63, batches 4-24)
+## Converted (65, batches 4-25)
 
 components: BatchEditBar, CompanyScoreCard, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
 pages: AnnouncementResults, AsBuiltItems, CompaniesOnboarding, CompanyScoreRanking, ContractorPerformance, ContractorsReports, Departments, OnlineNow
+pages (batch 25): ManualItems (batch 25: value/history/plan inline panels kept inside their cells, screen-owned loading/error kept, export={false}), library/Forms (batch 25: screen keeps its SavedViews + search + count toolbar via search={false}, row data-kind via rowAttrs, # index column kept, export={false})
 pages (batch 24): Users (batch 24: all four tables - the main users list keeps its screen-owned status/role/+Filter row and its server search moves into the table toolbar via query/onQuery with users-search preserved, row checkboxes are a first action column with an sr-only header, and the Deleted/Email-changes/Phone-changes tabs are StandardTables with their wrapper testids users-deleted/email-changes/phone-changes unchanged), Profiles (batch 24: the profiles list only; the module x action grant matrix conversion was reverted after review - the shared toolbar would have added CSV export and per-user column persistence to the permission editor, which it never had; the matrix is byte-identical to the pre-batch state and stays raw pending explicit authority), Delegation (batch 24: the delegations list, state tabs stay above as screen chrome)
 pages/logs: ActivityReport, JobRuns, MailDelivery, OnlineSessions
 pages/settings: AlertRules, Calendar, CompanyDocumentTypes, CompanyOnboardingItems, CustomRegisters, DashboardSettings, DataReset, DocumentLibrary, ExportSchedules, FormTemplates, GecolHlcCounts, GoalsSettings, IssueTaskMap, ItemColumns, KanbanWip, MatrixCoverage, Notifications, NumberSequences, OutboundSettings, RecycleBin, RegisterColumns, RegisterLinksPanel, RegisterStatePanel, Rules, Lists (batch 22: catalogues master with row select via onOpen/activeId; values editor with drag/drop via rowHandlers + grip) SequenceSettings, SiteMasterColumns, SlaRuleAdmin (batch 19: row checkboxes as a first action column with an sr-only header; the original header has no select-all), SlaRules, SlaTasksPanel, StreamColumns, StructureByTemplate (both tables), SystemHealth, TaskSourceRules, TeamScopeMatch, WeightSets, WorkflowStructure (migration preview and log)
