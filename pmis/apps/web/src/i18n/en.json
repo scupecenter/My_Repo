@@ -1657,6 +1657,7 @@
     "section_workflow_coverage": "Matrix coverage",
     "section_screens_login": "Login page",
     "section_screens_interface": "Interface",
+    "section_screens_site-scope": "Site scope",
     "section_screens_field-mode": "Field mode",
     "section_screens_map": "Map",
     "section_screens_data-hub": "Data hub",
@@ -10896,5 +10897,6 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "sscope": {"title": "Site scope", "note": "For each role: every site of its regions, or only the sites assigned to the person in the Daily Plan. The Site Engineer roles default to assigned sites only.", "roles": "Site scope per role", "roles_hint": "A person with several roles is limited only when every role is set to assigned sites. System Admins are never limited.", "mode_all": "All sites of the regions", "mode_assigned": "Only assigned sites", "window_days_back": "Days a site stays visible after its plan date", "window_days_ahead": "Days ahead of its plan date a site becomes visible", "hint": "You see the sites assigned to you in the Daily Plan."}
 }

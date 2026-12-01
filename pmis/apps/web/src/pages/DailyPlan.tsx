@@ -3,6 +3,7 @@ import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
+import { useSiteScoped } from '@/api/siteScope';
 import { isAdmin } from '@/lib/perm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
@@ -43,6 +44,7 @@ const colDefs = (cols: DpColumn[]): ColDef[] => cols.map((id) => ({ id, w: id ==
  * The table is a plain <table> so the shared table toolbar of W8 can wrap it later.
  */
 export function DailyPlan() {
+  const siteScoped = useSiteScoped();
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const admin = isAdmin(useMe(true).data);
@@ -123,6 +125,7 @@ export function DailyPlan() {
   return (
     <div className="space-y-3" data-testid="page-daily-plan">
       <PageHeader title={t('dailyPlan.title')} subtitle={t('dailyPlan.subtitle')} testid="daily-plan-header" />
+      {siteScoped && <p className="text-sm text-mute" data-testid="daily-plan-scope-hint">{t('sscope.hint')}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label={t('dailyPlan.title')} className="inline-flex gap-1" data-testid="daily-plan-tabs">
