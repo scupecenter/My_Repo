@@ -4,7 +4,7 @@ import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, H
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RecordQrButton, appLink } from '@/components/RecordQr';
+import { EntityQrButton, recordLabel } from '@/components/EntityQr';
 import { useQrLabels } from '@/api/qrLabels';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -40,6 +40,7 @@ import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
+import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
@@ -245,6 +246,20 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
+  const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
+  const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
+  const wdmMonths = wdm.data?.months ?? null;
+  const [wdmSeen, setWdmSeen] = useState<number | null>(null);
+  if (wdmMonths !== null && wdmMonths !== wdmSeen) {
+    // adjusted while rendering (no effect): applied once per looked-up value, and never over a value the person typed
+    setWdmSeen(wdmMonths);
+    const empty = data.months === undefined || data.months === null || data.months === '';
+    if ((empty || prefilled.has('months')) && data.months !== wdmMonths) {
+      setPrefilled((p) => new Set(p).add('months'));
+      setData((d) => ({ ...d, months: wdmMonths }));
+    }
+  }
   const nav = useNavigate();
   /** A copy is traced on the new record: one comment names the source (shown in the Comments tab and the Activity list). The create itself already wrote the step and the field history. */
   const afterCopy = (r: RegisterRecord) => {
@@ -536,7 +551,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </div>
         )}
         <div className="flex flex-wrap gap-2">
-          {record && qrOn.registers.includes(key) && <RecordQrButton testid="reg-qr" title={t('qrl.title_record', { name })} labels={[{ url: appLink(`/registers/${key}/records/${record.id}`), code: record.site_code ?? String(record.id).slice(0, 8), lines: [name, record.site_code ? String(record.id).slice(0, 8) : ''] }]} />}
+          {record && qrOn.registers.includes(key) && <EntityQrButton testid="reg-qr" labels={[recordLabel(def, record, i18n.language, t as never)]} />}
           {record && <button className="btn" data-testid="reg-duplicate" title={t('registers.duplicate_hint')} disabled={busy} onClick={duplicate}><Copy size={16} />{t('registers.duplicate')}</button>}
           {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
           {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}

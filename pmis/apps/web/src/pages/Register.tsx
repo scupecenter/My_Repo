@@ -104,6 +104,8 @@ import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
+import { EntityQrButton, recordLabel } from "@/components/EntityQr";
+import { useQrLabels } from "@/api/qrLabels";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
 import {
@@ -195,6 +197,7 @@ type UndoEntry = { id: number; text: string; at: number; until: number; used: bo
 
 function RegisterList({ def }: { def: RegisterDefinition }) {
   const { t, i18n } = useTranslation();
+  const qrOn = useQrLabels();
   const toast = useToast();
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
@@ -1478,6 +1481,11 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.bulk_set")}
             </button>
+            {qrOn.registers.includes(def.register_key) && <EntityQrButton
+              testid="register-labels"
+              labels={real.filter((r) => picked.has(r.id)).map((r) => recordLabel(def, r, i18n.language, t as never, r.region_id != null ? regionName(String(r.region_id)) : undefined))}
+              trigger={<button type="button" className="btn" data-testid="register-bulk-labels">{t("entity_qr.bulk")}</button>}
+            />}
             <button
               type="button"
               className="btn"
@@ -1637,14 +1645,20 @@ export function RegisterRecordPage() {
 
 function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }) {
   const { t, i18n } = useTranslation();
+  const qrOn = useQrLabels();
   const nav = useNavigate();
   const q = useRegisterRecord(def.register_key, id);
+  const regions = useRegions();
+  const rName = (rid?: number | null) => { const r = rid != null ? regions.data?.find((x) => x.id === rid) : undefined; return (i18n.language === "ar" && r?.name_ar) || r?.name_en || undefined; };
   const name = (i18n.language === "ar" && def.name_ar) || def.name_en;
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-4" data-testid="register-record-page">
-      <Link className="text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
-        {t("openrec.back", { name })}
-      </Link>
+      <div className="flex items-center gap-2">
+        <Link className="flex-1 text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
+          {t("openrec.back", { name })}
+        </Link>
+        {q.data && qrOn.registers.includes(def.register_key) && <EntityQrButton testid="register-record-qr" labels={[recordLabel(def, q.data, i18n.language, t as never, rName(q.data.region_id))]} />}
+      </div>
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
           <div className="card p-4">
