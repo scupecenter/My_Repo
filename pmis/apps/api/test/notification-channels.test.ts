@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MockAdapter, createAdapters } from "../src/integrations/channels";
+import { MockAdapter, createAdapters, type FetchLike } from "../src/integrations/channels";
 import { OutboundService } from "../src/integrations/outbound.service";
 import { loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from "./helpers";
 
@@ -13,6 +13,11 @@ let app: NestExpressApplication;
 let db: PgClient;
 let admin: Api;
 const mock = new MockAdapter();
+const wire: { url: string; body: string }[] = [];
+const fakeFetch: FetchLike = (url, init) => {
+  wire.push({ url, body: init.body });
+  return Promise.resolve({ status: 200, json: () => Promise.resolve({ messages: [{ id: "wamid.test" }] }) });
+};
 const B = "/settings/integrations/outbound";
 let seq = 0;
 
@@ -20,7 +25,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await loggedIn(app, await makeAdmin(db));
-  app.get(OutboundService).useAdapters(createAdapters(undefined, mock));
+  app.get(OutboundService).useAdapters(createAdapters(fakeFetch, mock));
 });
 afterAll(async () => {
   await setMaster(false);
@@ -215,6 +220,114 @@ describe("the queue", () => {
       await archive(dest);
       await putChannel("mock", { enabled: false });
       await setMaster(false);
+    }
+  });
+});
+
+describe("send to the recipient (contract 0.15.1008)", () => {
+  const WA = { secret: "T".repeat(30), sender: "1234567890" };
+  const mine = async (api: Api) => (await api.call("get", "/me/notification-prefs")).body;
+  async function open(): Promise<void> {
+    expect((await putChannel("whatsapp", { enabled: true, ...WA, to_recipient: true })).status).toBe(200);
+    await setMaster(true);
+  }
+  async function close(): Promise<void> {
+    await putChannel("whatsapp", { enabled: false, to_recipient: false });
+    await setMaster(false);
+  }
+  const rows = async (nid: string) => (await db.query(`SELECT * FROM outbound_deliveries WHERE notification_id = $1 AND destination_id IS NULL`, [nid])).rows as Record<string, any>[];
+
+  it("is off by default; only whatsapp and sms have the switch; the switch is audited", async () => {
+    expect((await channel("whatsapp")).to_recipient).toBe(false);
+    expect((await putChannel("telegram", { to_recipient: true })).status).toBe(422);
+    expect((await putChannel("whatsapp", { to_recipient: true })).status).toBe(200);
+    expect((await channel("whatsapp")).to_recipient).toBe(true);
+    const au = await db.query(`SELECT 1 FROM audit_log WHERE action = 'outbound_channel_to_recipient' AND entity_id = 'whatsapp'`);
+    expect(au.rowCount).toBeGreaterThan(0);
+    await putChannel("whatsapp", { to_recipient: false });
+  });
+
+  it("nothing is queued while the switch, the channel or the master is off", async () => {
+    const u = await makeUser(db, { status: "active" });
+    expect(await rows(await notify(u.id, "Recipient off 1"))).toHaveLength(0);
+    await putChannel("whatsapp", { enabled: true, ...WA, to_recipient: false });
+    await setMaster(true);
+    try {
+      expect(await rows(await notify(u.id, "Recipient off 2"))).toHaveLength(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a person with a phone gets one delivery through the channel; the number is not in the queue row, the payload or any answer", async () => {
+    const u = await makeUser(db, { status: "active" });
+    const phone = (await db.query(`SELECT phone FROM users WHERE id = $1`, [u.id])).rows[0].phone as string;
+    await open();
+    try {
+      const n = await notify(u.id, "Recipient on");
+      const r = await rows(n);
+      expect(r).toHaveLength(1);
+      expect(r[0]).toMatchObject({ channel: "whatsapp", recipient_id: u.id, status: "queued" });
+      expect(JSON.stringify(r[0]!.payload)).not.toContain(phone);
+      wire.length = 0;
+      await app.get(OutboundService).processQueue();
+      expect((await rows(n))[0]).toMatchObject({ status: "sent", provider_message_id: "wamid.test" });
+      const sent = wire.find((w) => w.body.includes("Recipient on"));
+      expect(JSON.parse(sent!.body).to).toBe(phone.replace(/^\+/, ""));
+      const list = JSON.stringify((await admin.call("get", `${B}/deliveries`)).body);
+      expect(list).not.toContain(phone);
+      expect(JSON.stringify((await admin.call("get", `${B}/channels`)).body)).not.toContain(phone);
+      const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE after::text LIKE $1 OR before::text LIKE $1`, [`%${phone}%`]);
+      expect(au.rows[0].n).toBe(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("a person without a valid phone or who opted out get nothing; the opt-out is theirs and is returned", async () => {
+    const none = await makeUser(db, { status: "active" });
+    await db.query(`UPDATE users SET phone = NULL WHERE id = $1`, [none.id]);
+    const bad = await makeUser(db, { status: "active" });
+    await db.query(`UPDATE users SET phone = '12345' WHERE id = $1`, [bad.id]);
+    const out = await makeUser(db, { status: "active" });
+    const api = await loggedIn(app, out);
+    await open();
+    try {
+      expect(await rows(await notify(none.id, "No phone"))).toHaveLength(0);
+      expect(await rows(await notify(bad.id, "Bad phone"))).toHaveLength(0);
+      expect((await mine(api)).recipient_channels).toEqual(["whatsapp"]);
+      expect((await mine(api)).channel_optout).toEqual([]);
+      expect((await api.call("put", "/me/notification-prefs", { channel_optout: ["telegram"] }, { "If-Match": `"${(await mine(api)).version}"` })).status).toBe(422);
+      const put = await api.call("put", "/me/notification-prefs", { channel_optout: ["whatsapp"] }, { "If-Match": `"${(await mine(api)).version}"` });
+      expect(put.status).toBe(200);
+      expect(put.body.channel_optout).toEqual(["whatsapp"]);
+      expect(await rows(await notify(out.id, "Opted out"))).toHaveLength(0);
+      await api.call("put", "/me/notification-prefs", { channel_optout: [] }, { "If-Match": `"${(await mine(api)).version}"` });
+      expect(await rows(await notify(out.id, "Opted back in"))).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
+
+  it("quiet time holds it, an opt-out made after queuing stops it, and switching the channel off stops it", async () => {
+    const u = await makeUser(db, { status: "active" });
+    const v = await makeUser(db, { status: "active" });
+    await open();
+    try {
+      await db.query(`INSERT INTO notification_user_prefs (user_id, snooze_until) VALUES ($1, now() + interval '1 hour')`, [u.id]);
+      const n = await notify(u.id, "Recipient quiet");
+      const m = await notify(v.id, "Recipient late opt-out");
+      await db.query(`INSERT INTO notification_user_prefs (user_id, channel_optout) VALUES ($1, ARRAY['whatsapp'])`, [v.id]);
+      await app.get(OutboundService).processQueue();
+      expect((await rows(n))[0]).toMatchObject({ status: "queued", attempts: 0 });
+      expect((await rows(n))[0]!.held_since).not.toBeNull();
+      expect((await rows(m))[0]).toMatchObject({ status: "queued", attempts: 0 });
+      await putChannel("whatsapp", { to_recipient: false });
+      await db.query(`UPDATE notification_user_prefs SET snooze_until = NULL WHERE user_id = $1`, [u.id]);
+      await app.get(OutboundService).processQueue();
+      expect((await rows(n))[0]).toMatchObject({ status: "queued", attempts: 0 });
+    } finally {
+      await close();
     }
   });
 });

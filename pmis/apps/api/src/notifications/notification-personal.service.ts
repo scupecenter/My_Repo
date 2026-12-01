@@ -13,6 +13,8 @@ const typeChoice = z.object({ in_app: z.boolean().optional(), email: z.boolean()
 const prefsSchema = z
   .object({
     types: z.record(z.string().min(1).max(80), typeChoice).optional(),
+    /** channels the person does not want on their own phone (N-063): whatsapp, sms */
+    channel_optout: z.array(z.enum(['whatsapp', 'sms'])).max(2).optional(),
     dnd: z
       .object({
         enabled: z.boolean().optional(),
@@ -61,11 +63,13 @@ export class NotificationPersonalService {
     return this.run<Json>(Prisma.sql`SELECT notif_my_prefs() AS r`);
   }
 
-  save(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+  async save(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     const b = parse(prefsSchema, raw);
     const types = b.types === undefined ? null : JSON.stringify(b.types);
     const dnd = b.dnd === undefined ? null : JSON.stringify(b.dnd);
+    const optout = b.channel_optout === undefined ? null : `{${b.channel_optout.join(',')}}`;
+    if (optout !== null) await this.run<unknown>(Prisma.sql`SELECT notif_my_channel_optout_set(${optout}::text[]) AS r`);
     return this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
   }
 
