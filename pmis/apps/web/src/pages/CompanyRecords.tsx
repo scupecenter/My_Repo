@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContractorCompanies } from '@/api/registers';
 import { CompanyComplianceChip, CompanyContactsDocuments } from '@/components/CompanyContactsDocuments';
+import { EntityRelated } from '@/components/EntityRelated';
 import { CompanyOnboarding } from '@/components/CompanyOnboarding';
 import { ContractorHub } from '@/components/ContractorHub';
 
@@ -17,6 +18,7 @@ export function CompanyRecords() {
       <ContractorHub party={id} />
       <CompanyContactsDocuments party={id} canEdit />
       <CompanyOnboarding party={id} canEdit />
+      <EntityRelated kind="company" id={id} />
     </main>
   );
 }
