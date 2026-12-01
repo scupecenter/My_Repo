@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, FileSignature, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -8,9 +8,11 @@ import { useMe } from '@/api/hooks';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
 import type { TaskSummary } from '@/api/types';
+import { FieldFormsPanel, type FormDraft } from '@/components/FieldFormsPanel';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
-import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
+import { FIELD_FORM_KIND, registerFieldFormSender } from '@/api/fieldForms';
+import { enqueue, indexedDbStore, labelOf, newActionId, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
@@ -20,7 +22,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'forms' | 'queue';
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -47,6 +49,8 @@ const geo = (): Promise<{ lat: number; lon: number } | null> => new Promise((res
   if (typeof navigator === 'undefined' || !navigator.geolocation) return res(null);
   navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude }), () => res(null), { timeout: 5000, maximumAge: 60_000 });
 });
+
+registerFieldFormSender();
 
 export function Field() {
   const { t } = useTranslation();
@@ -139,6 +143,17 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
+  /** A filled form (0.15.1660): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
+  async function addForm(d: FormDraft): Promise<boolean> {
+    if (!store || !siteId) return false;
+    const code = sites.find((s) => s.id === siteId)?.code ?? '';
+    const r = await enqueue(store, { kind: FIELD_FORM_KIND, groupId: `form:${newActionId()}`, label: `${d.formLabel} ${code}`.trim(), payload: { siteId, formCode: d.formCode, answers: d.answers, signature: d.signature, signerName: d.signerName }, capturedAt: new Date().toISOString() }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return false; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+    return true;
+  }
   async function discard(a: FieldAction) { await store?.remove(a.id); await reload(); }
   /** The person takes an action that needed attention back into the queue and sends it right away when there is a connection. */
   async function retryAction(a: FieldAction) { if (!store) return; await requeue(store, a); await reload(); if (online) void sync(); }
@@ -156,6 +171,7 @@ export function Field() {
   const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    { key: 'forms', label: t('field.tab_forms'), icon: FileSignature, badge: 0 },
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -173,7 +189,7 @@ export function Field() {
         {queue.filter((a) => a.state !== 'done').length === 0 && <p className="text-sm text-mute">{t('field.queue_empty')}</p>}
         {queue.filter((a) => a.state !== 'done').map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" data-testid={`field-action-${a.state}`}>
-            <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
+            <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : a.kind === 'form_submit' ? 'field.k_form' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
             <span className="text-mute">{labelOf(a)}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}
@@ -231,6 +247,8 @@ export function Field() {
         })}
         {snags.data && snags.data.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length === 0 && <p className="text-sm text-mute">{t('field.snags_none')}</p>}
       </section>}
+
+      {tab === 'forms' && <FieldFormsPanel siteId={siteId ?? null} online={online} onQueue={addForm} />}
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label={t('field.title')} data-testid="field-tabs">
         <div className="mx-auto flex max-w-lg">

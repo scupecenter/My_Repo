@@ -250,3 +250,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+| 2026-12-01 | Field forms with a signature pad | Setting `field.forms`, table `field_form_submissions`, API `apps/api/src/field-forms/`, web `components/FieldFormsPanel.tsx`; sent by the Field outbox kind `form_submit`; migration 1660 | docs/customer/05-field-mode.md |
