@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.1702
+  version: 0.15.1703
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
@@ -10353,6 +10353,107 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /bi/odata:
+    get:
+      tags: [reports]
+      operationId: getBiODataServiceDocument
+      summary: The OData v4 service document of the BI feed (0.15.1703)
+      description: 0.15.1703. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+      responses:
+        '200':
+          description: The service document.
+          content:
+            application/json;odata.metadata=minimal:
+              schema:
+                type: object
+                required: ['@odata.context', value]
+                properties:
+                  '@odata.context': {type: string}
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind, url]
+                      properties:
+                        name: {type: string}
+                        kind: {type: string, enum: [EntitySet]}
+                        url: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/$metadata:
+    get:
+      tags: [reports]
+      operationId: getBiODataMetadata
+      summary: The OData v4 CSDL metadata of the BI feed (0.15.1703)
+      description: 0.15.1703. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, text and date as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+      responses:
+        '200':
+          description: The CSDL document.
+          content:
+            application/xml:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/{set}:
+    get:
+      tags: [reports]
+      operationId: getBiODataEntitySet
+      summary: One page of a BI OData entity set (0.15.1703)
+      description: 0.15.1703. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+      parameters:
+      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $top, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $skip, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      - {name: $select, in: query, required: false, schema: {type: string}}
+      - {name: $orderby, in: query, required: false, schema: {type: string}}
+      - {name: $count, in: query, required: false, schema: {type: string, enum: ['true', 'false']}}
+      - {name: $format, in: query, required: false, schema: {type: string, enum: [json]}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json;odata.metadata=minimal:
+              schema:
+                type: object
+                required: ['@odata.context', value]
+                properties:
+                  '@odata.context': {type: string}
+                  '@odata.count': {type: integer}
+                  '@odata.nextLink': {type: string}
+                  value:
+                    type: array
+                    items: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /bi/odata/{set}/$count:
+    get:
+      tags: [reports]
+      operationId: getBiODataCount
+      summary: The count of a BI OData entity set after $filter (0.15.1703)
+      description: 0.15.1703. Plain text. Only $filter and the feed's own parameters (region_id, from, to) apply; any other query option is refused 400. One audit row per call.
+      parameters:
+      - {name: set, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The count.
+          content:
+            text/plain:
+              schema: {type: integer}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /reports/contractor-performance:
     get:
       tags: [registers]
