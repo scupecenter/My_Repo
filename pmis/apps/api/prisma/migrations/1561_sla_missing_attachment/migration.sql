@@ -1,4 +1,4 @@
--- 1561_sla_missing_attachment: S3 of the SLA block (Ahmed approved 2026-12-01 16:38; design = Instinct as tech lead). The switch `missing_attachment` and the share `missing_after_pct`
+-- 1561_sla_missing_attachment: S3 of the SLA block (design = Instinct as tech lead). The switch `missing_attachment` and the share `missing_after_pct`
 -- are keys of the ui.features section sla_alerts defined in 1560. Off by default.
 --   A started step (state 'entry') that still lacks a mandatory attachment, after `missing_after_pct` percent of its SLA duration, alerts the person holding it, once per opening.
 --   The missing attachments come from wf_missing_slots(task), the same function that blocks the submit, so the alert and the block never disagree. The function reads the region of the

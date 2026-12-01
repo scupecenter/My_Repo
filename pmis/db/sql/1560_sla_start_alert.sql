@@ -1,5 +1,5 @@
 -- 1560_sla_start_alert: the SLA block foundation and S1. The section keys of the whole block (S1, S2, S3, R10) are defined here once; the behaviours of S2, S3 and R10 follow in 1561 to 1464
---   (the block ships as a unit: a key whose behaviour is not in the build yet is simply inert, and Settings shows only the rows that work). S1 of the SLA block (Ahmed approved 2026-12-01 16:38 "نعم. نفذ بالكامل"; design = Instinct as tech lead).
+--   (the block ships as a unit: a key whose behaviour is not in the build yet is simply inert, and Settings shows only the rows that work). S1 of the SLA block (design = Instinct as tech lead).
 -- A step that has been open (unlocked, nobody has started it) for a share of its SLA duration alerts the assignee and the Team Leads. Off by default.
 --   1. ui.features gains the section `sla_alerts`: {start_alert, start_after_pct, to_assignee, to_leads, missing_attachment, missing_after_pct, warn_before_breach, warn_at_pct, overdue_escalate, overdue_after_days, clocks[]}. Patched IN PLACE and idempotently, like 1076 and 1421.
 --   2. sla_open_steps(integer) and sla_start_alerts(timestamptz): called by the hourly notif_policy_tick (patched in place, only while the notification policy is on). It reads the step's SLA rule

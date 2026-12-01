@@ -1,4 +1,4 @@
--- 1562_sla_clocks_warnings: S2 and R10 of the SLA block (Ahmed approved 2026-12-01 16:38; design = Instinct as tech lead). Keys of the ui.features section sla_alerts (1560). Off by default.
+-- 1562_sla_clocks_warnings: S2 and R10 of the SLA block (design = Instinct as tech lead). Keys of the ui.features section sla_alerts (1560). Off by default.
 --   S2  clocks[]: a per-register SLA clock, up to 20, each {register_key, from_field, to_field, days, enabled}. A current, not voided record whose date field `from_field` is set and whose
 --       field `to_field` is still empty has `days` working days (the default calendar) from that date. Past that date the person holding the record (ball_in_court_user_id, else the creator)
 --       gets one notice 'sla_record_breach'. A clock with enabled = false, or fields that are not in the register, does nothing. Nothing is blocked and no record is changed.
