@@ -10,6 +10,7 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 /**
  * Settings, Registers, Contractors: the default warranty months by contractor and scope (contract 0.15.1366, GR-4, decision 4). The scope is a scope flag of Settings > Workflow;
@@ -103,6 +104,26 @@ export function WarrantyDefaultMonths() {
           </button>
         </div>
       ))}
+      <UnsavedGuard
+        scope="settings"
+        dirty={draft !== null && !invalid}
+        needsReason
+        label={t("ui.guard_settings")}
+        onSave={(reason) =>
+          new Promise<boolean>((res) =>
+            set.mutate(
+              { version: s.version, body: { ...body(), reason } },
+              {
+                onSuccess: () => {
+                  setDraft(null);
+                  res(true);
+                },
+                onError: () => res(false),
+              },
+            ),
+          )
+        }
+      />
       {invalid && <p className="text-xs text-danger" data-testid="wdm-invalid">{t("warrantyMonths.invalid")}</p>}
       <div className="flex gap-2">
         <button
