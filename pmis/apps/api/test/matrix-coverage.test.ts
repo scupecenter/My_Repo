@@ -34,7 +34,8 @@ describe('GET /matrix/coverage', () => {
     const r = await api.call('get', '/matrix/coverage');
     expect(r.status).toBe(200);
     const b = r.body;
-    expect(b.regions.length).toBe(7);
+    // recomputed from the live data: another suite on the shared database may add a region
+    expect(b.regions.length).toBe((await db.query('SELECT count(*)::int AS n FROM regions')).rows[0].n);
     let cells = 0;
     const by: Record<string, number> = { ok: 0, empty: 0, no_active_holder: 0 };
     for (const row of b.rows) {
