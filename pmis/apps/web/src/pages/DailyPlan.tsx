@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
@@ -14,27 +14,22 @@ import { MoreMenu, PageHeader } from '@/components/PageHeader';
 import { DailyPlanPhotos } from '@/components/PhotoField';
 import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
-import { LayoutPanel } from '@/components/LayoutPanel';
-import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
-import { displayAttrs } from '@/components/TableStandard';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { WeekCycle } from '@/components/WeekCycle';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import {
   cellValue, copyToClipboard, emailContent, EMPTY_FILTERS, filterRows, localToday, optionsOf, OVERRIDE_KEYS, OWNER_COLUMNS, type DailyPlanTab, type DpColumn, type DpFilters,
 } from '@/lib/dailyPlan';
-import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);
-const colDefs = (cols: DpColumn[]): ColDef[] => cols.map((id) => ({ id, w: id === 'no' ? 56 : WIDE.has(id) ? 220 : 130, pinned: id === 'no' || id === 'site_code' }));
 
 /**
  * My Work > Daily Plan (plan W7, owner decisions 2026-11-23): Daily Progress of a day and Tomorrow Plan of the next working day, one plan per region per day.
  * The rows come filled from system data; L1 changes them by hand (audited), adds or removes sites and gives the Reason and Remark; L2 locks the day.
  * Toolbar: saved views, + Filter (region, contractor, AAT SE, SOW), search, count, density, columns, Export (Excel in the owner's column order) and Copy for email.
- * The table is a plain <table> so the shared table toolbar of W8 can wrap it later.
  */
 export function DailyPlan() {
   const { t, i18n } = useTranslation();
@@ -55,8 +50,6 @@ export function DailyPlan() {
 
   const cols = (settings.data?.columns?.[tab] as DpColumn[] | undefined) ?? OWNER_COLUMNS[tab];
   const colKey = cols.join(',');
-  const defs = useMemo(() => colDefs(colKey.split(',') as DpColumn[]), [colKey]);
-  const table = useTablePrefs(`${SCREEN}-${tab}`, defs);
 
   // the region scope: absent = the default of the settings (mine = the regions where the caller holds the Daily Plan), "all", "mine" or one region id
   const defaultScope = settings.data?.default_region_scope === 'all' ? '' : 'mine';
@@ -69,6 +62,7 @@ export function DailyPlan() {
   const scope = (d: DailyPlanDay | undefined): number[] => filters.region === 'mine' ? mine : filters.region ? [Number(filters.region)] : (d?.plans.map((p) => p.region_id) ?? []);
   const rowsOf = (d: DailyPlanDay | undefined) => (d ? filterRows(d.rows, filters, scope(d)) : []);
   const rows = rowsOf(day.data);
+  const rowNum = new Map(rows.map((r, i) => [`${r.region_id}-${r.site_id}`, i + 1]));
   const plans = (day.data?.plans ?? []).filter((p) => scope(day.data).includes(p.region_id));
   const planOf = (region: number): DailyPlanRegion | undefined => day.data?.plans.find((p) => p.region_id === region);
   const regionName = (p: DailyPlanRegion) => (i18n.language === 'ar' && p.region_name_ar) || p.region_name_en || p.region_code || String(p.region_id);
@@ -134,7 +128,7 @@ export function DailyPlan() {
 
       {admin && <EntityColumnLocks kind="daily_plan_row" testid="daily-plan-column-locks" options={[...OVERRIDE_KEYS, 'reason', 'remark'].map((k) => ({ code: k, label: t(`dailyPlan.col.${k}`) }))} />}
       <div role="toolbar" className="flex flex-wrap items-center gap-2" data-testid="daily-plan-toolbar">
-        <SavedViews screen={SCREEN} sharedScreen value={filters} empty={{ ...EMPTY_FILTERS, region: defaultScope }} table={table}
+        <SavedViews screen={SCREEN} sharedScreen value={filters} empty={{ ...EMPTY_FILTERS, region: defaultScope }}
           onApply={(v) => setParams({ region: v.region || 'all', contractor: v.contractor, aat_se: v.aat_se, sow: v.sow, q: v.q })} />
         <UnifiedFilter screen={SCREEN} value={null} onChange={() => undefined} onClearAll={() => setParams({ region: 'all', contractor: '', aat_se: '', sow: '', q: '' })}
           extras={[
@@ -152,8 +146,6 @@ export function DailyPlan() {
         <span className="ms-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-mute" data-testid="daily-plan-count">{t('dailyPlan.count', { count: rows.length })}</span>
           {plans.some((p) => p.can_edit) && <button type="button" className="btn btn-accent" data-testid="daily-plan-add" onClick={() => setAdding(true)}><Plus size={16} aria-hidden />{t('dailyPlan.add_site')}</button>}
-          <LayoutPanel testid="daily-plan-layout" table={table} />
-          <ColumnMenu density={false} api={table} label={(id) => t(`dailyPlan.col.${id}`)} />
           <MoreMenu
             settings="daily_plan"
             items={[
@@ -185,45 +177,46 @@ export function DailyPlan() {
       )}
 
       {day.isLoading || (tab === 'tomorrow' && !next && progress.isLoading) ? <LoadingSkeleton /> : day.isError ? <ErrorState onRetry={() => void day.refetch()} message={errText(day.error, t)} /> : (
-        <div className="card overflow-x-auto" dir="ltr" data-testid="daily-plan-table-wrap" {...displayAttrs(table.display)}>
-          <table className={`w-full text-sm ${table.density === 'compact' ? 'leading-tight' : ''}`} data-testid="daily-plan-table" data-tab={tab}>
-            <thead className="sticky top-0 bg-card text-mute">
-              <tr>
-                {table.cols.map((c) => <th key={c.id} scope="col" className="whitespace-nowrap border-b border-line p-2 text-start" style={{ minWidth: c.px }} data-testid={`daily-plan-th-${c.id}`}>{t(`dailyPlan.col.${c.id}`)}</th>)}
-                <th scope="col" className="border-b border-line p-2"><span className="sr-only">{t('dailyPlan.actions')}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={table.cols.length + 1} className="p-6 text-center text-mute" data-testid="daily-plan-empty">{t('dailyPlan.empty')}</td></tr>}
-              {rows.map((r, i) => {
-                const p = planOf(r.region_id);
+        <div dir="ltr" data-testid="daily-plan-table" data-tab={tab}>
+          <StandardTable<DailyPlanRow> screen={`${SCREEN}-${tab}`} testid="daily-plan-grid" ariaLabel={t('dailyPlan.title')} export={false} search={false} exportName="daily-plan" noun="items"
+            headTestId={(id) => (id === 'actions' ? undefined : `daily-plan-th-${id}`)}
+            cols={[...(colKey.split(',') as DpColumn[]).map((id) => ({
+              id,
+              label: t(`dailyPlan.col.${id}`),
+              w: id === 'no' ? 56 : WIDE.has(id) ? 220 : 130,
+              pinned: id === 'no' || id === 'site_code',
+              multi: WIDE.has(id),
+              text: (r: DailyPlanRow) => cellValue(r, id, rowNum.get(`${r.region_id}-${r.site_id}`) ?? 0),
+              cell: (r: DailyPlanRow) => {
+                const v = cellValue(r, id, rowNum.get(`${r.region_id}-${r.site_id}`) ?? 0);
+                const manual = (r.overridden as string[]).includes(id);
                 return (
-                  <tr key={`${r.region_id}-${r.site_id}`} className={`border-t border-line align-top ${r.reason_missing ? 'bg-lateBg/40' : ''}`} data-testid={`daily-plan-row-${r.site_code}`}>
-                    {table.cols.map((c) => {
-                      const id = c.id as DpColumn;
-                      const manual = (r.overridden as string[]).includes(id);
-                      const v = cellValue(r, id, i + 1);
-                      return (
-                        <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
-                          {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
-                          {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
-                          {id === 'reason' && r.reason_missing && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</span>}
-                        </td>
-                      );
-                    })}
-                    <td className="whitespace-nowrap p-1 text-end">
-                      {p?.can_edit && <>
-                        <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
-                        {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
-                        <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
-                          onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button>
-                      </>}
-                    </td>
-                  </tr>
+                  <span className="whitespace-pre-line" data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
+                    {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
+                    {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
+                    {id === 'reason' && r.reason_missing && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</span>}
+                  </span>
                 );
-              })}
-            </tbody>
-          </table>
+              },
+            })),
+            {
+              id: 'actions', label: t('dailyPlan.actions'), w: 110, action: true, text: () => '',
+              head: <span className="sr-only">{t('dailyPlan.actions')}</span>,
+              cell: (r: DailyPlanRow) => {
+                const p = planOf(r.region_id);
+                return p?.can_edit ? (
+                  <span className="flex flex-wrap justify-end gap-1">
+                    <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
+                    {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
+                    <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
+                      onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button>
+                  </span>
+                ) : null;
+              },
+            }]}
+            rows={rows} rowId={(r) => `${r.region_id}-${r.site_id}`} rowTestId={(r) => `daily-plan-row-${r.site_code}`}
+            rowClass={(r) => (r.reason_missing ? 'bg-lateBg/40' : '')}
+            empty={t('dailyPlan.empty')} />
         </div>
       )}
 

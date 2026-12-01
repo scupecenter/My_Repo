@@ -1,7 +1,7 @@
 # FR-12 slice 2: raw <table> to shared StandardTable, coverage manifest
 
 Base: 98 files with a raw `<table>` under apps/web/src/{pages,components} at 6214b457 (before batch 4).
-Status as of batch 30 (local), units kept distinct: 71 converted FILES (incl. Reconciliation, partially - 2 of its 3 tables), 29 files still with a raw <table> = 24 in scope + 5 excluded; census 71 + 29 - 2 double-counted (Profiles: list converted/matrix raw; Reconciliation: runs+diffs converted/RunOutcome raw) = the 98-file baseline. StandardTable call sites at HEAD: 96 = 86 suppressed (export={false}) + 10 established (Warehouse 4 + 6 #347-era site tabs); batch 30 adds 2 suppressed. Assessments: 8 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 16 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
+Status as of batch 31 (local), units kept distinct: 72 converted FILES (incl. Reconciliation, partially - 2 of its 3 tables), 28 files still with a raw <table> = 23 in scope + 5 excluded; census 72 + 28 - 2 double-counted (Profiles: list converted/matrix raw; Reconciliation: runs+diffs converted/RunOutcome raw) = the 98-file baseline. StandardTable call sites at HEAD: 97 = 87 suppressed (export={false}) + 10 established (Warehouse 4 + 6 #347-era site tabs); batch 31 adds 1 suppressed. Assessments: 8 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 15 pages/dashboards to convert, plus the Profiles grant matrix restored raw and held pending explicit authority (see Held for review). From batch 25 every conversion sets export={false} unless the screen had an established export.
 
 ## Held for review (batch 24, NOT for publication until cleared)
 
@@ -43,21 +43,22 @@ Verdicts; "unsuitable" items stay raw with the reason here, pending review.
 | components/SiteMap.tsx | Convertible (planned) | The map-list fallback table (map-list, shown when tiles/chart are off): a plain list of the visible sites (code button opens the site, name, region, light, stream, milestone, add-to-route) capped at LIST_LIMIT. Maps to StandardTable with existing props. |
 | components/DocumentsGrid.tsx | Convertible (planned) | The documents status matrix (sites x document types): dynamic columns from the chosen types with per-user saved visibility (kit useTablePrefs + ColumnMenu cover this), status chips as cells, not-required marking through the normal dialog. Dynamic columns are supported since b16. |
 
-## Remaining, to convert (16 pages/dashboards) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
+## Remaining, to convert (15 pages/dashboards) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid) + 1 held (Profiles grant matrix)
 
 
 dashboards (5): pages/dashboardCompare.tsx, pages/dashboardOps.tsx, pages/dashboardPhase.tsx, pages/dashboardPsTable.tsx, pages/dashboardScorecard.tsx
 
-other pages (11): pages/Announcements.tsx, pages/Assignments.tsx, pages/DailyPlan.tsx, pages/Dashboard.tsx, pages/NewSite.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/Warehouse.tsx, pages/WarehouseLogistics.tsx, pages/Workload.tsx
+other pages (10): pages/Announcements.tsx, pages/Assignments.tsx, pages/Dashboard.tsx, pages/NewSite.tsx, pages/TemplateMapping.tsx, pages/Templates.tsx, pages/UserDetail.tsx, pages/Warehouse.tsx, pages/WarehouseLogistics.tsx, pages/Workload.tsx
 
 (Assignments, UserDetail and Announcements are additionally deferred until the export audit lands - people/permissions data.)
 
 held (1): pages/Profiles.tsx grant matrix only (the profiles list table in the same file is converted; the module x action grant editor stays raw pending explicit authority - see Held for review)
 
-## Converted (71, batches 4-30)
+## Converted (72, batches 4-31)
 
 components: BatchEditBar, CompanyScoreCard, DashboardShare, ExportLog, InsightPanels, InvitationsTab, NotificationPrefsSection, StageTimes, WeekCycle, WorkflowLocks
 pages: AnnouncementResults, AsBuiltItems, CompaniesOnboarding, CompanyScoreRanking, ContractorPerformance, ContractorsReports, Departments, OnlineNow
+pages (batch 31): DailyPlan (batch 31: the day table - screen keeps its toolbar (SavedViews, UnifiedFilter, search, count, add, More menu with the established server-route export daily-plan-export) via search={false}; kit owns column menu/layout prefs under the same screen key daily-plan-<tab>; per-row edit/lock/remove actions gated on can_edit, manual-value pencil, reason-needed chip, reason-missing row tint, site link kept; wrapper daily-plan-table keeps data-tab; th testids preserved except the action column; export={false} - the screen's established export stays in the More menu, untouched. 2 test updates: none needed for dailyPlan; dailyPlanLocks reason field now targeted by its testid because kit resize handles carry a Reason label)
 pages (batch 30): Reconciliation (partial - 2 of 3 tables. The runs list: clickable rows via onOpen -> open(r.id), active run highlighted via activeId (bg-accentSoft + aria-selected), data-status row attr preserved, screen-owned LoadingSkeleton/ErrorState kept. The diffs table: screen-owned resolution/site filter selects stay above the table, data-kind/data-reason row attrs preserved, resolve action column keeps mi-resolve-* buttons, the site-not-in-pmis create-hint block and KIND_TONE chips kept; kit empties mi-runs-empty/mi-diffs-empty replace the unreferenced mi-no-runs/mi-no-diffs. export={false} on both - the screen's established export is the server-route mi-export button (exportDiffs), preserved untouched. The RunOutcome table stays raw: assessed unsuitable (7th) - a fixed-shape outcome metric summary embedded in a status card, one row per import batch part with per-kind counts, no browse/search value; a toolbar (search/count/layout/columns) would be noise over a handful of static rows - pending review.)
 pages (batch 29): NewSite (batch 29: the drafts table - per-row action buttons stay gated on allowed_actions, status/self-approval chips, AR name row, return-note and warnings cell kept; the raw ns-drafts testid becomes the kit wrapper ns so ns-empty and ns-draft-* are unchanged; export={false} - no prior export)
 pages (batch 28): WarehouseLogistics (batch 28: both tables - reorder limits keep the below-reorder flag chip and admin-gated edit, supplier returns keep the status transition buttons per row; screen-owned error alerts kept; kit empties reuse the existing wh-rl-empty/wh-rma-empty testids; export={false} on both - neither had an export)
