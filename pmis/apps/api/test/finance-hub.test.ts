@@ -107,4 +107,16 @@ describe('Finance hub', () => {
     expect(row.open_amount).toBe(700);
     expect(row.site_code).toBeTruthy();
   });
+
+  it('FINAL-H4: the materials flow is derived and read only, one row per item, null without the Warehouse register', async () => {
+    const c = await admin.api.call('get', '/warehouse/materials-flow');
+    expect(c.status).toBe(200);
+    expect(c.body.flagged).toBeLessThanOrEqual(c.body.items);
+    for (const r of c.body.rows) {
+      expect(r.on_hand_site).toBeCloseTo(r.issued - r.returned, 3);
+      expect(r.ordered === null || typeof r.ordered === 'number').toBe(true);
+      if (r.ordered !== null && r.ordered > 0 && r.received < r.ordered / 1.05) expect(r.flags).toContain('received_short');
+    }
+    expect((await admin.api.call('post', '/warehouse/materials-flow', {})).status).toBeGreaterThanOrEqual(400);
+  });
 });
