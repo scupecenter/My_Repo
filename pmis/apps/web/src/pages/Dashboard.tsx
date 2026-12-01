@@ -1,3 +1,5 @@
+import { DashboardFlowPanel } from './dashboardFlow';
+import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
@@ -635,6 +637,8 @@ export function Dashboard() {
   const advTree = decodeFilter(sp.get("adv"));
   const refDate = q.ref_date || today;
   const dash = useDashboard(q);
+  const flowSettings = useFlowSettings();
+  const [pipelineTab, setPipelineTab] = useState<"pipeline" | "flow">("pipeline");
   const d = dash.data;
   // N-066: the same view for an earlier reference date, only read while a comparison is chosen
   const prevDash = useDashboard({ ...q, ref_date: cmp ? compareRefDate(refDate, cmp) : "" }, !!cmp && !!d);
@@ -1983,6 +1987,12 @@ export function Dashboard() {
                       </span>
                     }
                   >
+                    <div className="mb-3 flex gap-1" role="tablist" aria-label={t("dash.pipeline.title")} onKeyDown={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) { e.preventDefault(); const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')); const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs.find((x) => x !== document.activeElement); next?.focus(); next?.click(); } }}>
+                      <button type="button" className="btn" role="tab" id="pipeline-view-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "pipeline" || !flowSettings.data?.enabled ? 0 : -1} aria-selected={pipelineTab === "pipeline" || !flowSettings.data?.enabled} onClick={() => setPipelineTab("pipeline")}>{t("dash.pipeline.title")}</button>
+                      {flowSettings.data?.enabled && <button type="button" className="btn" data-testid="dash-flow-tab" role="tab" id="pipeline-flow-tab" aria-controls="pipeline-card-body" tabIndex={pipelineTab === "flow" ? 0 : -1} aria-selected={pipelineTab === "flow"} onClick={() => setPipelineTab("flow")}>{t("dash.flow.tab")}</button>}
+                    </div>
+                    <div id="pipeline-card-body" role="tabpanel" aria-labelledby={pipelineTab === "flow" && flowSettings.data?.enabled ? "pipeline-flow-tab" : "pipeline-view-tab"}>
+                    {pipelineTab === "flow" && flowSettings.data?.enabled ? <DashboardFlowPanel query={q} stages={d.pipeline.nodes} /> : <>
                     {preview &&
                       preview !== pipeSetting && (
                         <p
@@ -2066,6 +2076,8 @@ export function Dashboard() {
                         }}
                       />
                     )}
+                    </>}
+                    </div>
                   </Card>
                 </>
               ),

@@ -1,3 +1,4 @@
+import { FlowSettingsPanel } from './FlowSettings';
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
@@ -379,6 +380,7 @@ export function DashboardSettings() {
         />
       )}
     </section>
+    <FlowSettingsPanel />
     <PartialCreditCard />
       <ShareLinksCard />
     </>
