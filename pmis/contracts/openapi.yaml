@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1419 (2026-12-01): the register fields with inline JSON list options read list catalogues (audit B3; migration 1419, mirror `db/sql/1418_register_inline_list_catalogues.sql`). Additive, no endpoint or schema change. `ContractStatus`, `PermitStream`, `ExecutionMode`, `Delivery`, `YesMarker` and `ApprovalMarker` seed under Settings > Registers > Lists with fixed codes and the active flag (0849's guard), labels, order and colour editable; the seven fields point at their catalogue and drop the inline options (stored values already are the codes). The validation and posting logic is unchanged.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
