@@ -3,7 +3,7 @@ import type { FieldAction } from './fieldOutbox';
 import { registerFieldSender } from './fieldSync';
 
 /**
- * Field mode checklist ticks (WH-5, contract 0.15.1602). A tick or untick on a checklist item of a task made on the device is a queued action of kind
+ * Field mode checklist ticks (WH-5, contract 0.15.1605). A tick or untick on a checklist item of a task made on the device is a queued action of kind
  * "checklist_tick": it is sent with PATCH /tasks/{task}/checklist/{item} and the body {done}. Setting a value is repeatable, so a replay after a lost answer
  * changes nothing. The ticks of one task go in the order made and stop together when one needs attention. The server checks the rights again; nothing here is a permission.
  */

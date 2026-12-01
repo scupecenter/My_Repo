@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 export interface FieldChecklistItem { id: string; label: string; done: boolean }
 
 /**
- * Field mode, the checklist of a task (WH-5, contract 0.15.1602). A tick is queued like a snag photo and sent when there is a connection, with the same door and
+ * Field mode, the checklist of a task (WH-5, contract 0.15.1605). A tick is queued like a snag photo and sent when there is a connection, with the same door and
  * rights as a tick made online. Items show the state they will have once the waiting ticks are sent. Nothing here is a permission. Shown only while the setting
  * "checklist_outbox" is on.
  */

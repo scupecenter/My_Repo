@@ -1,9 +1,9 @@
--- 1602_field_checklist_outbox (WH-5, contract 0.15.1602). Field mode ticks the checklist items of a task offline, through the same queue.
+-- 1605_field_checklist_outbox (WH-5, contract 0.15.1605). Field mode ticks the checklist items of a task offline, through the same queue.
 -- One additive change: one optional key in the section "field_pwa" of ui.features (Settings > Screens > Field mode): `checklist_outbox` (boolean, default false).
 -- While it is false the Field screen does not change. A stored section without the key stays valid and takes the default.
 -- No table, no permission change: a queued action is sent later through the endpoint the online screen already uses, with the same rights.
 -- The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently (the 0846 pattern), so every section and every key added by other migrations stays.
--- Mirror: db/sql/1602_field_checklist_outbox.sql (kept byte-identical).
+-- Mirror: db/sql/1605_field_checklist_outbox.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -36,7 +36,7 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('field_checklist_outbox_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'key checklist_outbox added to section field_pwa', 'checklist_outbox', false),
-        'Field mode: Field mode ticks the checklist items of a task offline, through the same queue. Off by default (migration 1602, contract 0.15.1602).');
+        'Field mode: Field mode ticks the checklist items of a task offline, through the same queue. Off by default (migration 1605, contract 0.15.1605).');
 
 DO $$
 DECLARE f text;
