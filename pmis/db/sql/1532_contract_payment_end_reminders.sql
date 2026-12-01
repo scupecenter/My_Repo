@@ -1,4 +1,4 @@
--- 1488_contract_payment_end_reminders (LOCAL PLACEHOLDER NUMBER: renumber to the next free number at push time): REN-R13 and REN-R14.
+-- 1532_contract_payment_end_reminders (LOCAL PLACEHOLDER NUMBER: renumber to the next free number at push time): REN-R13 and REN-R14.
 --   R13: contract payment schedule. Three optional columns on external_party_contracts, written only by the approval of a Contractors contract record:
 --        payment_every_months smallint (6 or 12) NULL, next_payment_date date NULL, payment_note text NULL. The reminder shows the next due date (the stored date advanced by whole
 --        periods until it is today or later, for the notice only) and never writes the date, never creates an invoice, never changes a contract.
@@ -13,7 +13,7 @@
 --     One in-app notice per recipient, source and lead step; the dedupe is a row of the existing sent-log contractor_alerts_sent (no new table).
 -- No new table, no RLS or data-reset change (columns of an existing table), no new permission and no grant to the app role. The three new functions are definer-only; the daily job
 -- reaches the entry function through expiry_radar_notify(), patched in place to call it.
--- Mirror: db/sql/1488_contract_payment_end_reminders.sql (kept byte-identical).
+-- Mirror: db/sql/1532_contract_payment_end_reminders.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -28,7 +28,7 @@ BEGIN
     ALTER TABLE external_party_contracts ADD CONSTRAINT external_party_contracts_payment_every_months_chk CHECK (payment_every_months IS NULL OR payment_every_months IN (6, 12));
   END IF;
 END $$;
-COMMENT ON COLUMN external_party_contracts.payment_every_months IS '1488: optional payment period in months (6 or 12). Reminder only; no invoice is created.';
+COMMENT ON COLUMN external_party_contracts.payment_every_months IS '1532: optional payment period in months (6 or 12). Reminder only; no invoice is created.';
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order) VALUES
   ('contractors', 'payment_every_months', 'Payment every (months)',  'الدفع كل (أشهر)',      'list', false, false, false, '["6", "12"]'::jsonb, false, 'Contract', 48),
@@ -233,9 +233,11 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
+  -- BEGIN GRANT (the only grant of this migration; needs the owner's yes before merge)
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION idm_group_set_member_end(uuid, uuid, date, text) TO pmis_app;
   END IF;
+  -- END GRANT
   -- No grant to pmis_app: the daily job calls expiry_radar_notify(), which already has it and now calls contract_and_end_reminders() itself.
   def := pg_get_functiondef('public.expiry_radar_notify(date)'::regprocedure);
   IF position('contract_and_end_reminders' IN def) = 0 THEN
@@ -247,4 +249,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('contract_end_reminders_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'expiry.radar', 'entries', jsonb_build_array('contract_payments', 'delegation_ends'), 'enabled', false),
-        'Contract payment schedule and delegation/role end reminders, notices only, off by default (migration 1488, REN-R13 and REN-R14).');
+        'Contract payment schedule and delegation/role end reminders, notices only, off by default (migration 1532, REN-R13 and REN-R14).');

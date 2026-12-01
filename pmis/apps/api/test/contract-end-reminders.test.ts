@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Migration 1488: contract_and_end_reminders(). Off by default; the two keys sit inside expiry.radar. Needs a database. */
+/** Migration 1532: contract_and_end_reminders(). Off by default; the two keys sit inside expiry.radar. Needs a database. */
 let db: PgClient;
 let saved: unknown;
 beforeAll(async () => {
