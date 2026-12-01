@@ -186,6 +186,9 @@ const movementInput = z
     reason: z.string().trim().min(1).max(200).optional(),
     remark: z.string().trim().min(1).max(2000).optional(),
     procurement_order_id: z.string().trim().min(1).max(64).optional(),
+    // WH-10 (migration 1592): the task and the snag the document belongs to (optional; checked against the site below)
+    task_id: z.guid().optional(),
+    snag_id: z.guid().optional(),
     lines: z.array(line).min(1).max(500),
   })
   .strict();
@@ -790,6 +793,35 @@ export class WarehouseService {
     return (await this.dto(rows))[0] as Record<string, unknown>;
   }
 
+  /**
+   * WH-10 (contract 0.15.1592): the unit of an item and its quantity on the latest not-cancelled document (of one record type and one site when given).
+   * The prefill of a new site document's line; a plain read under the caller's warehouse view and regions, nothing is written.
+   */
+  async movementLastLine(auth: AuthContext, q: Query): Promise<unknown> {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    void auth;
+    const item = oneParam(q, "item_id");
+    if (!item || !uuidSchema.safeParse(item).success)
+      throw problems.validation([{ path: "/item_id", code: "invalid", message: "item_id is a UUID." }]);
+    const rt = oneParam(q, "record_type");
+    if (rt !== undefined && !(MOVEMENT_TYPES as readonly string[]).includes(rt))
+      throw problems.validation([{ path: "/record_type", code: "not_in_list", message: "Not a warehouse document type." }]);
+    const site = oneParam(q, "site_id");
+    if (site !== undefined && !uuidSchema.safeParse(site).success)
+      throw problems.validation([{ path: "/site_id", code: "invalid", message: "site_id is a UUID." }]);
+    const it = await this.db.tx.$queryRaw<{ unit: string | null }[]>
+      `SELECT unit FROM warehouse_items WHERE id = ${item}::uuid`;
+    if (!it[0]) throw problems.notFound("The item does not exist.");
+    const rows = await this.db.tx.$queryRaw<{ qty: number; record_type: string; doc_no: string | null; at: string }[]>(Prisma.sql`
+      SELECT l.qty::float8 AS qty, m.record_type, m.doc_no, m.created_at::text AS at
+      FROM wh_movement_lines l JOIN wh_movements m ON m.id = l.movement_id
+      WHERE l.item_id = ${item}::uuid AND m.status <> 'cancelled' AND ${this.visible(regs)}
+        ${rt ? Prisma.sql`AND m.record_type = ${rt}` : Prisma.empty}
+        ${site ? Prisma.sql`AND m.site_id = ${site}::uuid` : Prisma.empty}
+      ORDER BY m.created_at DESC LIMIT 1`);
+    return { qty: rows[0]?.qty ?? null, record_type: rows[0]?.record_type ?? null, doc_no: rows[0]?.doc_no ?? null, at: rows[0]?.at ?? null, uom: it[0].unit };
+  }
+
   async createMovement(
     auth: AuthContext,
     raw: unknown,
@@ -815,6 +847,23 @@ export class WarehouseService {
           message: "PL, OPEN and ADJ documents have no site.",
         },
       ]);
+    // WH-10: a named task or snag must exist and belong to the document's site (the order rule `order_other_site` of 0320 is the pattern).
+    if (b.task_id) {
+      const t = await this.db.tx.$queryRaw<{ site_id: string }[]>
+        `SELECT site_id::text AS site_id FROM task_instances WHERE id = ${b.task_id}::uuid`;
+      if (!t[0])
+        throw problems.validation([{ path: "/task_id", code: "unknown_task", message: "Not a task." }]);
+      if (b.site_id && t[0].site_id !== b.site_id)
+        throw problems.validation([{ path: "/task_id", code: "task_other_site", message: "The task belongs to another site than this document." }]);
+    }
+    if (b.snag_id) {
+      const s = await this.db.tx.$queryRaw<{ site_id: string }[]>
+        `SELECT site_id::text AS site_id FROM snags WHERE id = ${b.snag_id}::uuid`;
+      if (!s[0])
+        throw problems.validation([{ path: "/snag_id", code: "unknown_snag", message: "Not a snag." }]);
+      if (b.site_id && s[0].site_id !== b.site_id)
+        throw problems.validation([{ path: "/snag_id", code: "snag_other_site", message: "The snag belongs to another site than this document." }]);
+    }
     const data: Record<string, unknown> = {};
     for (const k of [
       "doc_no",
@@ -824,6 +873,8 @@ export class WarehouseService {
       "reason",
       "remark",
       "procurement_order_id",
+      "task_id",
+      "snag_id",
     ] as const)
       if (b[k] !== undefined) data[k] = b[k];
     const id = await this.call<string>(

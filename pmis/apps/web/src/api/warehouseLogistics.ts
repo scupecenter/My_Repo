@@ -29,7 +29,7 @@ export function useSetRmaStatus() {
   });
 }
 
-/** 1517 (WH-11): the supplier parties of the RMA form and the draft taken from the latest returned-to-supplier exit of an item. */
-export type RmaPrefill = { movement: { movement_id: string; qty: number; at: string } | null; supplier: string | null; supplier_party_id: string | null };
+/** 1517 (WH-11): the supplier parties of the RMA form and the draft taken from the latest returned-to-supplier exit of an item. WH-10 (0.15.1592): with no earlier return, the order supplier and the region vendor are the next suggestions. */
+export type RmaPrefill = { movement: { movement_id: string; qty: number; at: string } | null; supplier: string | null; supplier_party_id: string | null; order_supplier?: string | null; order_supplier_party_id?: string | null; region_vendor?: string | null };
 export const useRmaSuppliers = (enabled = true) => useQuery({ queryKey: ['wh-rma-suppliers'], enabled, queryFn: () => api.get<{ items: { id: string; name: string }[] }>('/warehouse/rma/suppliers') });
 export const fetchRmaPrefill = (itemId: string) => api.get<RmaPrefill>('/warehouse/rma/prefill', { query: { item_id: itemId } });

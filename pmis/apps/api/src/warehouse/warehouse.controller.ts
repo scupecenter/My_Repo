@@ -243,6 +243,12 @@ export class WarehouseController {
     return r;
   }
 
+  /** WH-10 (contract 0.15.1592): the unit and last quantity of an item, the prefill of a new site document's line. Before :id. */
+  @Get("movements/last-line")
+  movementLastLine(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.wh.movementLastLine(auth, q);
+  }
+
   @Get("movements/:id")
   async movement(
     @Auth() auth: AuthContext,

@@ -93,10 +93,11 @@ export function SupplierReturns() {
   const [add, setAdd] = useState(false);
   const [f, setF] = useState({ item_id: '', qty: '', supplier: '', party: '', movement: '' });
   const suppliers = useRmaSuppliers(add).data?.items ?? [];
-  // WH-11: choosing the item fills the draft from its latest returned-to-supplier exit (quantity, movement) and its last supplier; only empty fields are filled
+  // WH-11: choosing the item fills the draft from its latest returned-to-supplier exit (quantity, movement) and its last supplier; only empty fields are filled.
+  // WH-10: with no earlier return, the supplier comes from the item's latest order, else from the region vendor (text).
   const pickItem = (item_id: string) => {
     setF((x) => ({ ...x, item_id, movement: '' }));
-    if (item_id) void fetchRmaPrefill(item_id).then((d) => setF((x) => (x.item_id !== item_id ? x : { ...x, qty: x.qty === '' && d.movement ? String(d.movement.qty) : x.qty, movement: d.movement?.movement_id ?? '', supplier: x.supplier === '' && d.supplier ? d.supplier : x.supplier, party: x.party === '' && d.supplier_party_id ? d.supplier_party_id : x.party }))).catch(() => undefined);
+    if (item_id) void fetchRmaPrefill(item_id).then((d) => setF((x) => (x.item_id !== item_id ? x : { ...x, qty: x.qty === '' && d.movement ? String(d.movement.qty) : x.qty, movement: d.movement?.movement_id ?? '', supplier: x.supplier === '' ? (d.supplier ?? d.order_supplier ?? d.region_vendor ?? x.supplier) : x.supplier, party: x.party === '' ? (d.supplier_party_id ?? d.order_supplier_party_id ?? x.party) : x.party }))).catch(() => undefined);
   };
   const [step, setStep] = useState<{ rma: Rma; to: 'replaced' | 'credited' | 'rejected' | 'closed' } | null>(null);
   const [err, setErr] = useState<string | null>(null);
