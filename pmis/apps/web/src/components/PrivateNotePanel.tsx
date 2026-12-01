@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePrivateNote, useSavePrivateNote, type NoteEntity } from '@/api/privateNotes';
 import { useExtra } from '@/lib/uiExtras';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { Tip } from './Tip';
 
 const MAX = 4000;
@@ -15,10 +16,12 @@ export function PrivateNotePanel({ type, id }: { type: NoteEntity; id: string })
   const q = usePrivateNote(type, id, on);
   const save = useSavePrivateNote(type, id);
   const [draft, setDraft] = useState<string | null>(null);
-  if (!on) return null;
   const saved = q.data?.body ?? '';
   const text = draft ?? saved;
   const dirty = draft !== null && draft !== saved;
+  // Decision 11: an unsaved note asks before the drawer closes or the page is left, and the dialog can save it
+  useUnsavedGuard({ scope: 'inline', dirty, label: t('pnote.title'), onSave: () => new Promise<boolean>((resolve) => save.mutate(text, { onSuccess: () => { setDraft(null); resolve(true); }, onError: () => resolve(false) })) });
+  if (!on) return null;
   const has = saved.trim().length > 0;
   return (
     <section className="border-t border-line bg-surface px-3 py-2" data-testid="private-note" aria-label={t('pnote.title')}>
