@@ -20,6 +20,31 @@ beforeAll(async () => {
   await db.query(`INSERT INTO regions (id, code, name_en) VALUES (8, 'TEST8', 'Test 8') ON CONFLICT (id) DO NOTHING`);
 });
 afterAll(async () => {
+    // the shared database keeps its 7 seeded regions: drop this suite's region 8 and everything under it
+    await db.query(`DELETE FROM procurement_records WHERE region_id = 8`);
+    await db.query(`DELETE FROM baseline_entries WHERE region_id = 8`);
+    await db.query(`DELETE FROM task_instances WHERE region_id = 8`);
+    await db.query(`DELETE FROM notifications WHERE region_id = 8`);
+    await db.query(`DELETE FROM status_updates WHERE region_id = 8`);
+    await db.query(`DELETE FROM watches WHERE region_id = 8`);
+    await db.query(`DELETE FROM progress_snapshots WHERE region_id = 8`);
+    await db.query(`DELETE FROM site_snapshots WHERE region_id = 8`);
+    await db.query(`DELETE FROM task_delay_periods WHERE region_id = 8`);
+    await db.query(`DELETE FROM site_drafts WHERE region_id = 8`);
+    await db.query(`DELETE FROM daily_plan_rows WHERE region_id = 8`);
+    await db.query(`DELETE FROM daily_plans WHERE region_id = 8`);
+    await db.query(`DELETE FROM doc_sequences WHERE region_id = 8`);
+    await db.query(`DELETE FROM sla_rules WHERE region_id = 8`);
+    await db.query(`DELETE FROM warehouse_region_vendors WHERE region_id = 8`);
+    await db.query(`DELETE FROM saved_view_region_targets WHERE region_id = 8`);
+    await db.query(`DELETE FROM task_cover_decisions WHERE region_id = 8`);
+    await db.query(`DELETE FROM delegation_regions WHERE region_id = 8`);
+    await db.query(`DELETE FROM role_default_regions WHERE region_id = 8`);
+    // assignments that granted region 8 go whole (an assignment may not end with zero regions); the region rows cascade
+    await db.query(`DELETE FROM user_role_assignments WHERE id IN (SELECT assignment_id FROM user_role_assignment_regions WHERE region_id = 8)`);
+    await db.query(`DELETE FROM region_aliases WHERE region_id = 8`);
+    await db.query(`DELETE FROM sites WHERE region_id = 8`);
+    await db.query(`DELETE FROM regions WHERE id = 8`);
   await db.end();
   await app.close();
 });
@@ -30,6 +55,9 @@ describe('plan freezes', () => {
     const v = 800000 + Math.floor(Math.random() * 100000);
     const bv = (await db.query(`INSERT INTO baseline_versions (version, label, status, approved_at) VALUES ($1, 'freeze test', 'approved', now()) RETURNING id`, [v])).rows[0].id;
     await db.query(`INSERT INTO baseline_entries (version_id, site_id, region_id, milestone_code, baseline_date) VALUES ($1, $2, $3, 'MS1', '2026-01-10')`, [bv, s.id, REGION]);
+    // N-102: the contractor of the site = Site Master AJ (the party of its first active CW order)
+    const party = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Civil Co N102', 'cw_contractor') RETURNING id`)).rows[0].id;
+    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, party_id, order_status) VALUES ($1, $2, 'CW', $3, 'PO issued')`, [s.id, REGION, party]);
     const admin = await plainAdmin(app, db);
     const reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [REGION], modules: null });
     const outsider = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [1], modules: null });
@@ -56,6 +84,12 @@ describe('plan freezes', () => {
     expect(rep.worst[0].site_id).toBe(s.id);
     expect(rep.worst[0].open).toBe(true);
     expect(rep.worst[0].days).toBeGreaterThan(0);
+    // N-102: the split by contractor names the Site Master source field and groups the variance by it
+    expect(rep.contractor_source.field).toContain('Contractor Name');
+    expect(rep.contractor_source.source).toContain('procurement_records');
+    const byC = rep.contractors.find((x: { contractor: string | null }) => x.contractor === 'Civil Co N102');
+    expect(byC.rows).toBe(1);
+    expect(byC.open_overdue).toBe(1);
     // another region sees nothing of this site; a caller without dashboard view is refused
     const other = (await outsider.api.call('get', `/plan-freezes/${id}/report`)).body;
     expect(other.worst.some((w: { site_id: string }) => w.site_id === s.id)).toBe(false);

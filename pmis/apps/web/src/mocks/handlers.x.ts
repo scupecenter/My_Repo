@@ -8,6 +8,7 @@ import { tripoliToday } from '@/lib/today';
 import { weekStartOf } from '@/lib/x';
 import { ballFor, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
 import { find, guard, page, problem } from './handlers';
+import { threadFields } from './commentThreads';
 import { staffRef, uid } from './ids';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, siteTasks } from './sites';
 
@@ -173,9 +174,11 @@ export const xHandlers = [
     const g = guard(); if (g) return g;
     const r = db().reg.records.find((x) => x.id === params.id && x.register_key === params.key);
     if (!r) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json()) as { body?: string; mention_user_ids?: string[] };
+    const b = (await request.json()) as { body?: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string };
     if (!b.body?.trim() || b.body.length > 4000) return invalid('/body');
-    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, mentions: resolveMentions(b.body, b.mention_user_ids), created_at: new Date().toISOString() };
+    const tf = threadFields(b, db().x.regComments[r.entity_id] ?? []);
+    if ('error' in tf) return tf.error === 'missing' ? problem(404, 'not_found', 'Not found') : problem(422, 'validation_failed', 'The reply is not accepted.');
+    const c: Comment = { id: crypto.randomUUID(), author: me(), body: b.body.trim(), is_rejection_note: false, mentions: resolveMentions(b.body, b.mention_user_ids), parent_id: tf.parent_id, cell_key: tf.cell_key, created_at: new Date().toISOString() };
     db().x.regComments[r.entity_id] = [...(db().x.regComments[r.entity_id] ?? []), c];
     save();
     return HttpResponse.json(c, { status: 201 });
@@ -210,6 +213,8 @@ export const xHandlers = [
       totals: { rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 },
       stages: [{ code: 'MS1', name_en: 'Site acquired', name_ar: null, rows: 6, done: 6, done_late: 1, open_overdue: 0, avg_days: 2, worst_days: 9 }, { code: 'MS2', name_en: 'Design approved', name_ar: null, rows: 6, done: 2, done_late: 2, open_overdue: 2, avg_days: 12, worst_days: 20 }],
       regions: [{ region_id: 1, rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 }],
+      contractors: [{ contractor: 'Civil Co', rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5, worst_days: 20 }],
+      contractor_source: { field: 'Site Master column AJ (Contractor Name): the party of the first active CW order of the site', source: 'procurement_records + external_parties, the 0107/0119 rule of column AJ' },
       worst: [{ site_id: crypto.randomUUID(), site_code: 'TRP-001', region_id: 1, code: 'MS2', base: '2026-10-01', actual: null, days: 20, open: true }],
     });
   }),
