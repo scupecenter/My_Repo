@@ -48,3 +48,4 @@
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
+| [report-company-contacts.md](report-company-contacts.md) | Send a report notice to the contacts of a company (switched off by default) |
