@@ -40,6 +40,17 @@ describe('company score job functions', () => {
     }
   });
 
+  it('answers on a real signed session of the job and refuses a signed session of another job or of the API', async () => {
+    const dbs = app.get(DbService);
+    const counts = (ctx: Parameters<typeof applyContext>[1]) => dbs.client.$transaction(async (tx) => {
+      await applyContext(tx, ctx);
+      return tx.$queryRaw<{ j: unknown }[]>`SELECT company_score_job_counts() AS j`;
+    });
+    expect((await counts(jobContext('company_score_freeze')))[0]!.j).toBeTruthy();
+    await expect(counts(jobContext('daily'))).rejects.toThrow(/only the company score freeze job/);
+    await expect(counts({ ip: null, userAgent: null, requestId: null, via: 'api', jobName: 'company_score_freeze' })).rejects.toThrow(/only the company score freeze job/);
+  });
+
   it('the job reads aggregates per company, not rows, and the writer takes only the month that just ended', async () => {
     const p = await previousMonth();
     await db.query(`INSERT INTO external_parties (name, type) VALUES ('K7b Shape Co', 'cw_contractor')`);

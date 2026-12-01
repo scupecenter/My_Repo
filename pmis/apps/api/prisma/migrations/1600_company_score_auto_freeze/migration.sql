@@ -1,6 +1,6 @@
 -- 1600 (spec: docs/plans/specs/k7b-automatic-month-end-company-score-freeze.md, option 1): automatic month-end freeze of the company score (K7b, on top of K7 1181).
 -- Mirror: db/sql/1600_company_score_auto_freeze.sql (kept byte-identical). Additive: three functions and one job registry row. No table, grant, RLS policy, role or context change.
---   company_score_job_inputs(period)  STABLE, SECURITY DEFINER, read only. Answers only inside the job context (app.via = job, app.job_name = company_score_freeze). Returns the
+--   company_score_job_inputs(period)  STABLE, SECURITY DEFINER, read only. Answers only inside the job context (via = job, job_name = company_score_freeze, read from the verified session context by app_ctx_get). Returns the
 --                                     measures the K5 engine reads, per company (and per company and site for the flow), plus the row counts it read. No task, issue or snag rows leave it.
 --   company_score_job_counts()        the same counts read again, for the row-count probe.
 --   company_score_freeze_job(period, rows)  the only writer of the job: job context only, the month that just ended only, writes through company_score_freeze_write (1181), once.
@@ -9,7 +9,7 @@
 CREATE OR REPLACE FUNCTION company_score_job_guard() RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF coalesce(current_setting('app.via', true), '') <> 'job' OR coalesce(current_setting('app.job_name', true), '') <> 'company_score_freeze' THEN
+  IF coalesce(public.app_ctx_get('via'), '') <> 'job' OR coalesce(public.app_ctx_get('job_name'), '') <> 'company_score_freeze' THEN
     RAISE EXCEPTION 'only the company score freeze job may use this function' USING ERRCODE = 'insufficient_privilege';
   END IF;
 END $$;
