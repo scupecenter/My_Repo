@@ -16581,6 +16581,24 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            /** @description 0.15.608. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
+            calc?: {
+                label_en: string;
+                label_ar?: string;
+                /** @enum {string} */
+                op: "add" | "sub" | "mul" | "div" | "pct";
+                a: string;
+                b: string;
+            }[];
+            /** @description 0.15.608. Colour rules: a cell of `column` is painted red, amber or green when it meets the comparison; the first matching rule of a column wins. Listed in `ReportRun.cell_colours`. */
+            colours?: {
+                column: string;
+                /** @enum {string} */
+                op: "gt" | "gte" | "lt" | "lte" | "eq";
+                value: number;
+                /** @enum {string} */
+                colour: "red" | "amber" | "green";
+            }[];
         };
         ReportSendInput: {
             recipients: string[];
@@ -16772,6 +16790,13 @@ export interface components {
                 [key: string]: unknown;
             }[];
             truncated: boolean;
+            /** @description 0.15.608. Cells painted by the colour rules of the run. */
+            cell_colours?: {
+                row: number;
+                column: string;
+                /** @enum {string} */
+                colour: "red" | "amber" | "green";
+            }[];
             groups: {
                 key: string;
                 label: string;

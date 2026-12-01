@@ -8,6 +8,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
+import { layoutShape } from './report-layout';
 import { reportByKey } from './report-catalogue';
 import { ReportsService } from './reports.service';
 
@@ -21,6 +22,7 @@ const itemSchema = z.object({
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     company_id: z.string().uuid().optional(),
     group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+    ...layoutShape,
   }).strict().default({}),
   recipients: z.array(z.string().uuid()).min(1).max(20),
   note: z.string().max(500).optional(),

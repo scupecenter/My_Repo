@@ -316,3 +316,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Report Center formats.** No new relation; `reports/{key}/xlsx|docx|png` run the same report as `/run` and the PDF route, follow Settings > Reports formats (csv for Excel, pdf for Word and picture) and the export lock.
 
 **Report Center alerts.** `report_schedules.alert` (1634) is read by the schedule job (`report_schedules_due_unattended` row, then the report run as the owner); met: the send path of 0896 as before; not met: `report_schedule_alert_result` and no delivery. Same switch `export.unattended` and lock `disable_export`.
+
+**Report Center calculated columns and colours.** No new relation; `applyLayout` runs on the finished run (after the register read and its grants, regions and row rules) so it only combines figures already shown. `calc` and `colours` are run options, so `/run`, the PDF, Word, Excel and picture routes, `send` and schedule `params` all apply them; export lock and format settings are unchanged.
