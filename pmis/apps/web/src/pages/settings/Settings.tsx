@@ -21,6 +21,7 @@ import { DeriveRulesScreen } from './DeriveRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
+import { ReportContactsSettings } from './ReportContactsSettings';
 import { OutboundSettings } from './OutboundSettings';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
@@ -329,6 +330,7 @@ export function SettingsRoutes() {
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /><ReportContactsSettings /></>} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="access-requests" element={<AccessRequestTexts />} />

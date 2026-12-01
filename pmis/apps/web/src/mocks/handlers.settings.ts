@@ -115,6 +115,8 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const RC = { enabled: false, reports: ['company_score'] as string[], version: 0 };
+const RC_CONTACTS = [{ id: '5a3d0c10-0000-4000-8000-000000000001', name: 'Sara Contact', role: 'Manager', email: 'sara@contractor.example', is_primary: true }];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -1972,6 +1974,42 @@ export const settingsHandlers = [
     return HttpResponse.json({ kinds: m.kinds, unknown_kinds: [], catalogue: MAIL_KIND_CATALOGUE, version: m.version, updated_at: m.updated_at, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),
 
+  // ------------------------------------------------------------------ 1113: reports to company contacts (off by default; System Admin saves the setting)
+  http.get(`${B}/settings/report-contacts`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ ...RC, catalogue: ['company_score'] }, tag(RC.version));
+  }),
+  http.put(`${B}/settings/report-contacts`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RC.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; reports?: string[] }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean' || (b.reports ?? []).some((x) => x !== 'company_score')) return fields({ path: '/reports', code: 'invalid' });
+    Object.assign(RC, { enabled: b.enabled, reports: b.reports ?? [], version: RC.version + 1 });
+    return HttpResponse.json({ ...RC, catalogue: ['company_score'] }, tag(RC.version));
+  }),
+  http.get(`${B}/reports/company-contacts/options`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: RC.enabled, reports: RC.enabled ? RC.reports : [], contacts: RC.enabled ? RC_CONTACTS : [] });
+  }),
+  http.post(`${B}/reports/company-contacts/preview`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ contact_ids?: string[] }>(request);
+    const rec = RC_CONTACTS.filter((c) => (b.contact_ids ?? []).includes(c.id));
+    if (rec.length === 0 || rec.length !== (b.contact_ids ?? []).length) return fields({ path: '/contact_ids', code: 'invalid' });
+    return HttpResponse.json({ subject: 'Performance report: Mock Company', body: 'Performance report for Mock Company\n\nOverall score: 82 / 100', recipients: rec.map(({ id, name, email }) => ({ id, name, email })) });
+  }),
+  http.post(`${B}/reports/company-contacts/send`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ contact_ids?: string[]; confirm?: boolean }>(request);
+    const rec = RC_CONTACTS.filter((c) => (b.contact_ids ?? []).includes(c.id));
+    if (b.confirm !== true || rec.length === 0) return fields({ path: '/confirm', code: 'required' });
+    return HttpResponse.json({ sent: rec.length, results: rec.map((c) => ({ contact_id: c.id, name: c.name, email: c.email, result: 'queued', reason: null })) });
+  }),
   // ------------------------------------------------------------------ 0.15.261: the mail policy (System Admin only)
   http.get(`${B}/settings/mail-policy`, () => {
     const g = needAdmin(); if (g) return g;
