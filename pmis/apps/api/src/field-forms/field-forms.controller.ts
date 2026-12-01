@@ -34,6 +34,11 @@ export class FieldFormsController {
     return this.svc.ofSite(siteId);
   }
 
+  @Get('field-forms/:id/photos/:key')
+  photo(@Param('id') id: string, @Param('key') key: string) {
+    return this.svc.photo(id, key);
+  }
+
   @Get('field-forms/:id/signature')
   signature(@Param('id') id: string) {
     return this.svc.signature(id);

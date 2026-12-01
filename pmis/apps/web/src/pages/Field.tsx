@@ -140,7 +140,7 @@ export function Field() {
     toast(t('field.queued'));
     if (online) void sync();
   }
-  /** A filled form (0.15.596): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
+  /** A filled form (0.15.1506): queued like a photo, with the site, the answers and the signature; each form is its own group so one refusal never blocks another. */
   async function addForm(d: FormDraft): Promise<boolean> {
     if (!store || !siteId) return false;
     const code = sites.find((s) => s.id === siteId)?.code ?? '';

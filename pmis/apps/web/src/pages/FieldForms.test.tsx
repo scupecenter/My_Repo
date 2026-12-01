@@ -11,7 +11,7 @@ import { apiSender, syncOutbox } from '@/lib/fieldSync';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
-/** Offline field forms with a signature pad (migration 0667, contract 0.15.596). */
+/** Offline field forms with a signature pad (migration 1506, contract 0.15.1506). */
 
 const SITE = '11111111-1111-4111-8111-111111111111';
 const KIND = { code: 'handover', name_en: 'Handover', name_ar: 'تسليم', enabled: true, signature: true, fields: [

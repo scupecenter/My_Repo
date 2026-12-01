@@ -30,7 +30,7 @@ export interface FieldAction {
   lat?: number | null;
   lon?: number | null;
   inAppCamera?: boolean;
-  // field form (0.15.596): the site, the kind, the answers and the signature drawn on the device (a PNG data URL)
+  // field form (0.15.1506): the site, the kind, the answers and the signature drawn on the device (a PNG data URL)
   siteId?: string;
   formCode?: string;
   answers?: Record<string, unknown>;

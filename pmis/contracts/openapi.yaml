@@ -33,6 +33,7 @@ info:
     ## Versions
 
     - 0.15.1506 (2026-12-01): offline field forms with a signature pad (migration 1506, mirror `db/sql/1506_field_forms.sql`). Additive; stacked on Field mode (0.15.340). `GET`/`PUT /settings/field-forms` (setting `field.forms`: up to 20 form kinds, each with up to 30 fields of type text, longtext, number, yesno or choice, and an optional signature; written by a System Admin or an all-regions delegate of `settings` edit with a reason, step-up and If-Match, audited `field_forms_update`). `POST /sites/{site_id}/field-forms` (fill a form; `client_id` is the id of the queued action on the device, a replay returns the first row with `replayed` true; answers are checked against the kind; the signature is a PNG data URL up to 300000 characters), `GET /sites/{site_id}/field-forms` (the filled forms of a site, no image) and `GET /field-forms/{id}/signature`. Filling and reading need the view right on `sites` in the region of the site. New table `field_form_submissions` (door table, kept by the data reset).
+    - 0.15.1507 (2026-11-29): visit checklists with a photo per item (N-075, migration 1507, mirror `db/sql/1507_visit_checklists.sql`), on the field forms of 0.15.1506. Additive. `FieldFormField.type` takes `check` (ticked or not, answer boolean) and the optional `photo` (`none`, `optional`, `required`; check items only); `FieldFormSubmit.photos` (field key to JPEG data URL, check items that take a photo only; a ticked item whose photo is required needs one, else 422); `FieldFormSubmission.photo_keys`; new `GET /field-forms/{id}/photos/{key}`. Forms saved before are unchanged.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -13116,6 +13117,34 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /field-forms/{id}/photos/{key}:
+    get:
+      tags: [sites]
+      operationId: getFieldFormPhoto
+      summary: The photo of one check item of a filled field form (0.15.1507)
+      description: Needs the view right on `sites` in the region of the form (404 otherwise).
+      x-db-path: field_form_photo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+      responses:
+        '200':
+          description: The image as a JPEG data URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photo]
+                properties:
+                  photo: { type: string }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /field-forms/{id}/signature:
     get:
       tags: [sites]
@@ -33136,8 +33165,9 @@ components:
         key: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
         label_en: { type: string, minLength: 1, maxLength: 80 }
         label_ar: { type: string, maxLength: 80 }
-        type: { type: string, enum: [text, longtext, number, yesno, choice] }
+        type: { type: string, enum: [text, longtext, number, yesno, choice, check] }
         required: { type: boolean }
+        photo: { type: string, enum: [none, optional, required], description: 'A `check` item only (0.15.1507): whether the item takes a photo. Absent means none.' }
         options: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'The choices of a `choice` field (2 to 20); empty for the other types.' }
     FieldFormKind:
       type: object
@@ -33176,6 +33206,7 @@ components:
         signature: { type: [string, 'null'], maxLength: 300000, description: 'A PNG data URL (data:image/png;base64,...).' }
         signer_name: { type: [string, 'null'], minLength: 1, maxLength: 120 }
         captured_at: { type: string, format: date-time, description: The moment the form was signed or filled on the device. }
+        photos: { type: object, additionalProperties: { type: string, maxLength: 400000 }, description: 'Field key to a JPEG data URL (data:image/jpeg;base64,...), for the check items that take a photo (0.15.1507).' }
     FieldFormSubmission:
       type: object
       required: [id, form_code, answers, signed, captured_at, submitted_at]
@@ -33184,6 +33215,7 @@ components:
         form_code: { type: string }
         answers: { type: object, additionalProperties: true }
         signed: { type: boolean }
+        photo_keys: { type: array, items: { type: string }, description: 'The check items that have a photo (0.15.1507); GET /field-forms/{id}/photos/{key} reads one.' }
         signer_name: { type: [string, 'null'] }
         captured_at: { type: string, format: date-time }
         submitted_at: { type: string, format: date-time }

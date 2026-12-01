@@ -7,7 +7,7 @@ import { Api, delegate, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
-/** Offline field forms (migration 0667, contract 0.15.596): the kinds are the setting field.forms; a filled form is one idempotent row. The suite puts the setting back at the end. */
+/** Offline field forms (migration 1506, contract 0.15.1506): the kinds are the setting field.forms; a filled form is one idempotent row. The suite puts the setting back at the end. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;

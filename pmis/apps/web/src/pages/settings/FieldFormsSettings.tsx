@@ -17,7 +17,7 @@ const clean = (forms: FieldFormKind[]): FieldFormKind[] => forms.map((f) => ({
 }));
 
 /**
- * Settings > Screens > Field forms (migration 0667, contract 0.15.596): the kinds of form a site team fills in Field mode, with or without a connection: the fields
+ * Settings > Screens > Field forms (migration 1506, contract 0.15.1506): the kinds of form a site team fills in Field mode, with or without a connection: the fields
  * of each kind and whether it is signed on the screen. A System Admin or a delegate of settings edit for all regions saves it with a reason and a step-up (audited).
  */
 export function FieldFormsSettings() {

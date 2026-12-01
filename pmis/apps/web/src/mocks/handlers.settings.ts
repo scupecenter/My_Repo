@@ -1221,7 +1221,7 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
-  // ------------------------------------------------------------------ 0.15.596: field forms (kinds, fill, list, signature)
+  // ------------------------------------------------------------------ 0.15.1506: field forms (kinds, fill, list, signature)
   http.get(`${B}/settings/field-forms`, () => { const g = guard(); if (g) return g; const j = { ...fieldForms(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/field-forms`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

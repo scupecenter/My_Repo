@@ -22,7 +22,7 @@ export function formProblems(form: FieldFormKind, answers: Record<string, unknow
 }
 
 /**
- * Field mode > Forms (contract 0.15.596): the person picks a form kind, fills it, signs on the screen and queues it. It is saved on the device and sent when there is a
+ * Field mode > Forms (contract 0.15.1506): the person picks a form kind, fills it, signs on the screen and queues it. It is saved on the device and sent when there is a
  * connection (the same queue as the photos and the fixes). Below, the forms already sent for the site (read online only).
  */
 export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | null; online: boolean; onQueue: (d: FormDraft) => Promise<boolean> }) {
