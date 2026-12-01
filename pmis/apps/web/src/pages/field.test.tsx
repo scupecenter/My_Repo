@@ -15,6 +15,7 @@ async function enableFieldMode() {
 describe('Field mode page', () => {
   it('shows the bottom tab bar; the tabs switch between Tasks, Snags and the Queue', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
     await enableFieldMode();
     renderApp(<App />, { route: '/field' });
     const bar = await screen.findByTestId('field-tabs');
