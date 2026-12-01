@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.1704
+  version: 0.15.1705
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
@@ -10466,7 +10466,7 @@ paths:
       tags: [settings]
       operationId: getBiFeedSetting
       summary: The BI feed setting (0.15.1702)
-      description: 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+      description: 0.15.1705. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
       responses:
         '200':
           description: The setting.
@@ -10489,10 +10489,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [enabled, row_cap, owner_ids, reason]
+              required: [enabled, row_cap, daily_calls, owner_ids, reason]
               properties:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
+                daily_calls: {type: integer, minimum: 0, maximum: 100000, description: '0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget.'}
                 owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
@@ -30783,10 +30784,11 @@ components:
       enum: [ok, amber, red, insufficient]
     BiFeedSetting:
       type: object
-      required: [enabled, row_cap, owner_ids, owners, updated_at, updated_by, version, can_edit]
+      required: [enabled, row_cap, daily_calls, owner_ids, owners, updated_at, updated_by, version, can_edit]
       properties:
         enabled: {type: boolean}
         row_cap: {type: integer}
+        daily_calls: {type: integer, description: 'Daily call budget per owner over the UTC day; 0 = no budget (migration 1821).'}
         owner_ids: {type: array, items: {type: string, format: uuid}}
         owners:
           type: array
