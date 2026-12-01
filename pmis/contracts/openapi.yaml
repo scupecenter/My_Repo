@@ -438,6 +438,7 @@ info:
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
+    - 0.15.1476 (2026-12-01): the dashboard widget library gets the kinds list, SLA and map (R2-5; migrations 1475 and 1476, mirrors `db/sql/1475_widget_list_kind.sql` and `db/sql/1476_widget_sla_map_kinds.sql`, were 0962 and 0963 on #958/#960/#962). Additive. `CustomWidgetInput.chart` and `CustomWidgetValue.chart` gain `list` and `map`; measure `overdue_share` with `sla_days` 1..365; `CustomWidgetValue` gains `rows` (chart list, at most 10) and `points` (chart map, at most 200). Widget charts use the shared ChartView. No new table, no permission change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -34349,10 +34350,11 @@ components:
         name_ar: { type: string, maxLength: 80 }
         register_key: { type: string }
         filter: { description: 'The saved-views filter tree (AND/OR groups of conditions) of the register screen.' }
-        measure: { type: string, enum: [count, share, avg_days] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        sla_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: '0.15.1476 (R2-5). Measure overdue_share: the open matching records whose current level has been open longer than this many days, as a percentage of the open matching records.' }
         date_from: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
         date_to: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
-        chart: { type: string, enum: [none, bar, donut], default: none }
+        chart: { type: string, enum: [none, bar, donut, list, map], default: none }
     CustomWidgetsInput:
       type: object
       required: [items]
@@ -34376,8 +34378,8 @@ components:
         name_en: { type: string }
         name_ar: { type: string }
         register_key: { type: string }
-        measure: { type: string, enum: [count, share, avg_days] }
-        chart: { type: string, enum: [none, bar, donut] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        chart: { type: string, enum: [none, bar, donut, list, map] }
         available: { type: boolean }
         reason: { type: [string, 'null'], enum: [register_unavailable, no_access, field_unavailable, null] }
         value: { type: [number, 'null'] }
@@ -34385,6 +34387,14 @@ components:
         matching: { type: integer }
         total: { type: integer }
         by_state: { type: array, items: { type: object, required: [state, count], properties: { state: { type: string }, count: { type: integer } } } }
+        rows:
+          type: array
+          description: '0.15.1475 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number.'
+          items: { type: object, required: [entity_id, state, updated_at], properties: { entity_id: { type: string, format: uuid }, site_code: { type: [string, 'null'] }, state: { type: string }, updated_at: { type: string, format: date-time } } }
+        points:
+          type: array
+          description: '0.15.1476 (R2-5). Only for chart map: the sites of the matching records that have coordinates, with how many records each holds (at most 200, most records first).'
+          items: { type: object, required: [site_id, site_code, latitude, longitude, count], properties: { site_id: { type: string, format: uuid }, site_code: { type: string }, latitude: { type: number }, longitude: { type: number }, count: { type: integer } } }
     TabActivitiesInput:
       type: object
       required: [cw, te]

@@ -58,6 +58,7 @@ export class CustomWidgetsService {
       parseFilterTree(w.filter, `/items/${i}/filter`);
       await this.filters.validate(screen, w.filter, `/items/${i}/filter`);
     }
+    if (w.measure === "overdue_share" && !w.sla_days) throw problems.validation([{ path: `/items/${i}/sla_days`, code: "invalid", message: "A whole number of days from 1 to 365." }]);
     if (w.measure === "avg_days") {
       const cat = await this.filters.catalog(screen);
       for (const [path, code] of [["date_from", w.date_from], ["date_to", w.date_to]] as const) {
@@ -75,7 +76,7 @@ export class CustomWidgetsService {
     for (const [i, w] of b.items.entries()) await this.checkItem(w, i);
     const items = b.items.map((w) => ({
       code: w.code, name_en: w.name_en, name_ar: w.name_ar, register_key: w.register_key, filter: w.filter ?? null,
-      measure: w.measure, date_from: w.measure === "avg_days" ? w.date_from : null, date_to: w.measure === "avg_days" ? w.date_to : null, chart: w.chart,
+      measure: w.measure, date_from: w.measure === "avg_days" ? w.date_from : null, date_to: w.measure === "avg_days" ? w.date_to : null, sla_days: w.measure === "overdue_share" ? w.sla_days : null, chart: w.chart,
     }));
     return this.dto(await this.one<Record<string, unknown>>(Prisma.sql`SELECT admin_save_custom_widgets(${JSON.stringify(items)}::jsonb, ${b.reason}::text, ${version}::int) AS r`));
   }
@@ -110,8 +111,12 @@ export class CustomWidgetsService {
     const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
     const scope = Prisma.sql`r.register_key = ${w.register_key} AND ${visible} AND ${latest}`;
     const match = compiled.where ? Prisma.sql`(${compiled.where})` : Prisma.sql`true`;
-    const rows = await this.db.tx.$queryRaw<{ total: bigint; matching: bigint; avg_days: number | null; state: string | null }[]>(Prisma.sql`
+    // overdue_share: open = not approved or voided; overdue = the current level has been open longer than the widget's own sla_days (never hardcoded)
+    const open = Prisma.sql`r.state NOT IN ('approved', 'voided')`;
+    const overdue = Prisma.sql`(r.level_opened_at IS NOT NULL AND r.level_opened_at < now() - make_interval(days => ${w.sla_days ?? 0}::int))`;
+    const rows = await this.db.tx.$queryRaw<{ total: bigint; matching: bigint; open_n: bigint; overdue_n: bigint; avg_days: number | null; state: string | null }[]>(Prisma.sql`
       SELECT count(*) FILTER (WHERE ${scope}) AS total, count(*) FILTER (WHERE ${scope} AND ${match}) AS matching,
+             count(*) FILTER (WHERE ${scope} AND ${match} AND ${open}) AS open_n, count(*) FILTER (WHERE ${scope} AND ${match} AND ${open} AND ${overdue}) AS overdue_n,
              avg(${dateExpr}) FILTER (WHERE ${scope} AND ${match})::float8 AS avg_days, NULL::text AS state
       FROM register_records r LEFT JOIN sites s ON s.id = r.site_id ${joins} WHERE r.register_key = ${w.register_key}`);
     const total = Number(rows[0]?.total ?? 0);
@@ -123,12 +128,32 @@ export class CustomWidgetsService {
         WHERE ${scope} AND ${match} GROUP BY r.state ORDER BY count(*) DESC, r.state`);
       by_state = st.map((x) => ({ state: x.state, count: Number(x.n) }));
     }
+    let list: { entity_id: string; site_code: string | null; state: string; updated_at: string }[] | undefined;
+    if (w.chart === "list") {
+      const lr = await this.db.tx.$queryRaw<{ entity_id: string; site_code: string | null; state: string; updated_at: Date }[]>(Prisma.sql`
+        SELECT r.entity_id::text AS entity_id, s.site_code, r.state, r.updated_at FROM register_records r LEFT JOIN sites s ON s.id = r.site_id ${compiled.joins}
+        WHERE ${scope} AND ${match} ORDER BY r.updated_at DESC, r.entity_id LIMIT 10`);
+      list = lr.map((x) => ({ entity_id: x.entity_id, site_code: x.site_code, state: x.state, updated_at: x.updated_at.toISOString() }));
+    }
+    let points: { site_id: string; site_code: string; latitude: number; longitude: number; count: number }[] | undefined;
+    if (w.chart === "map") {
+      const pr = await this.db.tx.$queryRaw<{ site_id: string; site_code: string; latitude: number; longitude: number; n: bigint }[]>(Prisma.sql`
+        SELECT s.id::text AS site_id, s.site_code, s.latitude::float8 AS latitude, s.longitude::float8 AS longitude, count(*) AS n
+        FROM register_records r JOIN sites s ON s.id = r.site_id ${compiled.joins}
+        WHERE ${scope} AND ${match} AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL
+        GROUP BY s.id, s.site_code, s.latitude, s.longitude ORDER BY count(*) DESC, s.site_code LIMIT 200`);
+      points = pr.map((x) => ({ site_id: x.site_id, site_code: x.site_code, latitude: x.latitude, longitude: x.longitude, count: Number(x.n) }));
+    }
     const round1 = (n: number) => Math.round(n * 10) / 10;
     let value: number | null;
     let unit: string;
     if (w.measure === "count") { value = matching; unit = "count"; }
     else if (w.measure === "share") { value = total > 0 ? round1((100 * matching) / total) : null; unit = "pct"; }
+    else if (w.measure === "overdue_share") {
+      const openN = Number(rows[0]?.open_n ?? 0);
+      value = openN > 0 ? round1((100 * Number(rows[0]?.overdue_n ?? 0)) / openN) : null; unit = "pct";
+    }
     else { value = rows[0]?.avg_days == null ? null : round1(rows[0].avg_days); unit = "days"; }
-    return { ...head, available: true, reason: null, value, unit, matching, total, by_state };
+    return { ...head, available: true, reason: null, value, unit, matching, total, by_state, ...(list ? { rows: list } : {}), ...(points ? { points } : {}) };
   }
 }
