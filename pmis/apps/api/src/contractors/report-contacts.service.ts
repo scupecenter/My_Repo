@@ -8,6 +8,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { WeeklyPackService } from '../exports/weekly-pack.service';
 import { PdfService, escapeHtml } from '../pdf/pdf.service';
 import { CompanyScoreService } from './company-score.service';
 
@@ -44,6 +45,7 @@ export class ReportContactsService {
     private readonly stepUp: StepUpService,
     private readonly score: CompanyScoreService,
     private readonly pdf: PdfService,
+    private readonly pack: WeeklyPackService,
   ) {}
 
   private async setting(): Promise<SettingJson> {
@@ -109,7 +111,7 @@ export class ReportContactsService {
       if (!upload || !upload.buffer?.length) throw bad('/file', 'empty_file', 'Choose a file.');
     } else if (upload) throw bad('/file', 'invalid', 'A file is accepted only with the upload form.');
     if (format === 'pdf' && !this.pdf.available()) throw bad('/format', 'pdf_unavailable', 'The PDF engine is not installed on the server.');
-    if (format === 'xlsx') throw bad('/format', 'format_not_supported', 'This report has no workbook form.');
+    if (format === 'xlsx' && report !== 'weekly_pack') throw bad('/format', 'format_not_supported', 'This report has no workbook form.');
     const withFile = async (t: Built): Promise<Built> => {
       if (format !== 'upload') return t;
       return { ...t, file: { filename: upload!.originalname, buffer: upload!.buffer, source: 'upload' } };
@@ -129,6 +131,17 @@ export class ReportContactsService {
         subject: `Performance report: ${one.name}`.slice(0, 200),
         body: [`Performance report for ${one.name}`, `As of ${String(one.as_of).slice(0, 10)}`, '', `Overall score: ${one.total === null ? 'not enough data yet' : `${one.total} / 100`}`, '', ...lines, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'),
       });
+    }
+    if (report === 'weekly_pack') {
+      // project-wide: not specific to the company. Built with the sender's own rights (the dashboard export right), like the export itself.
+      const subject = 'Executive weekly pack';
+      if (format === 'pdf' || format === 'xlsx') {
+        const r = await this.pack.build(auth, format);
+        const asOf = new Date().toISOString().slice(0, 10);
+        return { subject, body: [`The executive weekly pack, as of ${asOf}.`, `The pack is attached as a ${format === 'pdf' ? 'PDF' : 'Excel'} file.`, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n'), file: { filename: `weekly-pack-${asOf}.${format}`, buffer: r.buffer, source: 'generated' } };
+      }
+      const t = await this.pack.summaryText(auth);
+      return withFile({ subject: `${subject}, ${t.asOf}`, body: [`Executive weekly pack, as of ${t.asOf}`, '', t.text, '', 'Sent from Telecom Site Delivery Workspace.'].join('\n').slice(0, 19000) });
     }
     throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/report', code: 'unknown_report', message: 'Not a report that can be sent.' }] });
   }

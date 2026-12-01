@@ -17,34 +17,37 @@ export function SendReportToContact({ partyId, report }: { partyId: string; repo
   const preview = usePreviewReportContact(), send = useSendReportContact();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const [format, setFormat] = useState<'text' | 'pdf' | 'upload'>('text');
+  const [format, setFormat] = useState<'text' | 'pdf' | 'xlsx' | 'upload'>('text');
   const [upload, setUpload] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [fileErr, setFileErr] = useState<string | null>(null);
   const [step, setStep] = useState<'pick' | 'confirm' | 'done'>('pick');
   const [result, setResult] = useState<ReportContactSendResult | null>(null);
   const o = opts.data;
+  const label = report === 'company_score' ? t('reportContacts.send') : `${t('reportContacts.send')}: ${t(`reportContacts.report_${report}`)}`;
   if (!o || !o.enabled || !o.reports.includes(report) || o.contacts.length === 0) return null;
   const pdfOk = o.attachments_enabled && o.allowed_types.includes('pdf') && o.pdf_available;
+  const xlsxOk = report === 'weekly_pack' && o.attachments_enabled && o.allowed_types.includes('xlsx');
   const upOk = o.attachments_enabled && o.allow_upload;
-  const fmt = format === 'pdf' && !pdfOk ? 'text' : format === 'upload' && !upOk ? 'text' : format === 'text' && !o.text_enabled ? (pdfOk ? 'pdf' : 'upload') : format;
+  const fmt = format === 'xlsx' && !xlsxOk ? 'text' : format === 'pdf' && !pdfOk ? 'text' : format === 'upload' && !upOk ? 'text' : format === 'text' && !o.text_enabled ? (pdfOk ? 'pdf' : xlsxOk ? 'xlsx' : 'upload') : format;
   const req = { party_id: partyId, report, contact_ids: picked, format: fmt, file: fmt === 'upload' ? upload : null };
   const accept = o.allowed_types.map((x) => `.${x}`).join(',');
   const reset = () => { if (fileUrl) URL.revokeObjectURL(fileUrl); setFileUrl(null); setFileErr(null); setFormat('text'); setUpload(null); setOpen(false); setStep('pick'); setPicked([]); setResult(null); preview.reset(); send.reset(); };
   const err = preview.isError ? errText(preview.error, t) : send.isError ? errText(send.error, t) : null;
   return (
     <>
-      <Tip text={t('reportContacts.send')}>
-        <button className="btn" aria-label={t('reportContacts.send')} data-testid="report-contact-open" onClick={() => { setFormat(o.text_enabled ? 'text' : pdfOk ? 'pdf' : 'upload'); setPicked(o.contacts.filter((c) => c.is_primary).map((c) => c.id)); setOpen(true); }}><Send size={16} /></button>
+      <Tip text={label}>
+        <button className="btn" aria-label={label} data-testid="report-contact-open" onClick={() => { setFormat(o.text_enabled ? 'text' : pdfOk ? 'pdf' : xlsxOk ? 'xlsx' : 'upload'); setPicked(o.contacts.filter((c) => c.is_primary).map((c) => c.id)); setOpen(true); }}><Send size={16} /></button>
       </Tip>
       {open && step === 'pick' && (
-        <FormDialog open onClose={reset} testid="report-contact-dialog" title={t('reportContacts.send')} withReason={false} disabled={picked.length === 0 || (!o.text_enabled && !pdfOk && !upOk) || (fmt === 'upload' && !upload)} busy={preview.isPending} error={err} submitLabel={t('reportContacts.preview')}
+        <FormDialog open onClose={reset} testid="report-contact-dialog" title={label} withReason={false} disabled={picked.length === 0 || (!o.text_enabled && !pdfOk && !xlsxOk && !upOk) || (fmt === 'upload' && !upload)} busy={preview.isPending} error={err} submitLabel={t('reportContacts.preview')}
           onSubmit={() => preview.mutate(req, { onSuccess: () => { setStep('confirm'); if (fmt === 'pdf' || fmt === 'xlsx') previewReportFile(req).then((b) => setFileUrl(URL.createObjectURL(b))).catch((e) => setFileErr(errText(e, t))); } })}>
           <p className="text-sm text-mute">{t('reportContacts.pick_note')}</p>
-          {(o.text_enabled || pdfOk || upOk) && (
+          {(o.text_enabled || pdfOk || xlsxOk || upOk) && (
             <fieldset className="flex flex-wrap gap-3 text-sm" data-testid="report-contact-format">
               {o.text_enabled && <label className="flex items-center gap-1"><input type="radio" name="rc-format" data-testid="report-contact-format-text" checked={fmt === 'text'} onChange={() => setFormat('text')} />{t('reportContacts.form_text')}</label>}
               {upOk && <label className="flex items-center gap-1"><input type="radio" name="rc-format" data-testid="report-contact-format-upload" checked={fmt === 'upload'} onChange={() => setFormat('upload')} />{t('reportContacts.form_upload')}</label>}
+              {xlsxOk && <label className="flex items-center gap-1"><input type="radio" name="rc-format" data-testid="report-contact-format-xlsx" checked={fmt === 'xlsx'} onChange={() => setFormat('xlsx')} />{t('reportContacts.form_xlsx')}</label>}
               {pdfOk && <label className="flex items-center gap-1"><input type="radio" name="rc-format" data-testid="report-contact-format-pdf" checked={fmt === 'pdf'} onChange={() => setFormat('pdf')} />{t('reportContacts.form_pdf')}</label>}
             </fieldset>
           )}
@@ -52,7 +55,7 @@ export function SendReportToContact({ partyId, report }: { partyId: string; repo
             <label className="block text-sm">{t('reportContacts.choose_file', { kb: o.max_attachment_kb })}
               <input type="file" accept={accept} className="input mt-1 w-full" data-testid="report-contact-file" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} /></label>
           )}
-          {!o.text_enabled && !pdfOk && !upOk && <p role="alert" className="text-sm text-lateInk" data-testid="report-contact-no-form">{t('reportContacts.no_form')}</p>}
+          {!o.text_enabled && !pdfOk && !xlsxOk && !upOk && <p role="alert" className="text-sm text-lateInk" data-testid="report-contact-no-form">{t('reportContacts.no_form')}</p>}
           <ul className="grid gap-1" data-testid="report-contact-list">
             {o.contacts.map((c) => (
               <li key={c.id}><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`report-contact-${c.id}`} checked={picked.includes(c.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))} />

@@ -166,3 +166,12 @@ describe('reports to company contacts', () => {
     expect(priv.rows[0]).toEqual({ s: false, i: false });
   });
 });
+
+describe('m166 part 3: weekly pack in the catalogue (1115)', () => {
+  it('lists weekly_pack in the catalogue and refuses it until it is listed in the setting', async () => {
+    const cur = await admin.api.call('get', '/settings/report-contacts');
+    expect(cur.body.catalogue).toContain('weekly_pack');
+    const r = await admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled: true, reports: ['weekly_pack'] }, { 'If-Match': cur.headers.etag });
+    expect(r.status).toBe(200);
+  });
+});

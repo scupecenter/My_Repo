@@ -18,3 +18,9 @@ A user with the right can send the text of a report to a company's own contacts 
 - One file per mail, stored in `mail_attachments` (no grant for the application role; the mail worker reads it through `mail_attachment_of()`), kept only for a mail that is really queued and deleted with its mail by the purge.
 - Generated files: the company score as a PDF (needs the PDF engine on the server). Uploaded file: multipart `file` in the send dialog, with the text summary as the mail body.
 - Audit: the send row names the format, the file source (`generated` or `upload`), the file name and size.
+
+## Weekly pack (m166 part 3, migration 1115, contract 0.15.1115)
+- Settings > Reports to company contacts lists a new report, "Executive weekly pack (project-wide)". It is off until an admin ticks it (reason, step-up, audited).
+- The pack holds project-wide figures, not only the company's. Anyone who gets it sees the whole project's headline figures.
+- The sender needs the Contractors view and edit rights and the dashboard export right. Forms: text summary, PDF, xlsx (attachments must be on, and the type allowed).
+- The send button sits next to the company score send button. Rollback: untick the report in Settings.

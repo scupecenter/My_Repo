@@ -101,7 +101,7 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 const RC = { enabled: false, reports: ['company_score'] as string[], text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'] as string[], allow_upload: false, allow_executables: false, max_attachment_kb: 5120, version: 0 };
 const RC_TYPES: Record<string, string> = { pdf: 'document', doc: 'document', docx: 'document', xls: 'document', xlsx: 'document', ppt: 'document', pptx: 'document', csv: 'document', txt: 'document', png: 'image', jpg: 'image', zip: 'archive', exe: 'executable', msi: 'executable', bat: 'executable', cmd: 'executable', sh: 'executable', jar: 'executable', js: 'executable', ps1: 'executable' };
-const rcJson = () => ({ ...RC, catalogue: ['company_score'], file_types: RC_TYPES });
+const rcJson = () => ({ ...RC, catalogue: ['company_score', 'weekly_pack'], file_types: RC_TYPES });
 const RC_CONTACTS = [{ id: '5a3d0c10-0000-4000-8000-000000000001', name: 'Sara Contact', role: 'Manager', email: 'sara@contractor.example', is_primary: true }];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
@@ -1676,7 +1676,7 @@ export const settingsHandlers = [
     const p = ver(request, RC.version); if (p) return p;
     const b = await body<{ reason?: string; enabled?: boolean; reports?: string[]; text_enabled?: boolean; attachments_enabled?: boolean; allowed_types?: string[]; allow_upload?: boolean; allow_executables?: boolean; max_attachment_kb?: number }>(request);
     const r = reasonErr(b.reason); if (r) return r;
-    if (typeof b.enabled !== 'boolean' || (b.reports ?? []).some((x) => x !== 'company_score')) return fields({ path: '/reports', code: 'invalid' });
+    if (typeof b.enabled !== 'boolean' || (b.reports ?? []).some((x) => x !== 'company_score' && x !== 'weekly_pack')) return fields({ path: '/reports', code: 'invalid' });
     const kb = b.max_attachment_kb ?? RC.max_attachment_kb;
     if (!Number.isInteger(kb) || kb < 100 || kb > 10240) return fields({ path: '/max_attachment_kb', code: 'invalid' });
     const te = b.text_enabled ?? RC.text_enabled, ae = b.attachments_enabled ?? RC.attachments_enabled, ax = b.allow_executables ?? RC.allow_executables, ty = b.allowed_types ?? RC.allowed_types;

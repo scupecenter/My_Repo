@@ -14,5 +14,13 @@ Contract 0.15.1113, migration 1113.
 - Generated PDF for the company score; sender upload for any allowed type. One file per mail.
 - New outbound channel only: no change to any role, row-level rule or grant. The new table has no application grant.
 
+## Part 3: weekly pack (migration 1115)
+- `weekly_pack` joins the report catalogue. Off by default: it is allowed only when a System Admin lists it in Settings.
+- Forms: text (headline figures), PDF and xlsx (the same file as the export). Sender upload works as for any report.
+- Needs the Contractors view and edit rights as before, plus the dashboard export right (the pack is built with the sender's own rights).
+- The pack is project-wide, not specific to the company: the owner chose to allow it, so the Settings label says so.
+- Send button next to the company score send button on the company score card.
+- Catalogue change only: no table, role, row-level rule or grant changes.
+
 ## Next
-- Weekly pack wired to external contacts, defaults off (stacked PR, migration 1115), with PDF and xlsx forms.
+- None planned for m166.
