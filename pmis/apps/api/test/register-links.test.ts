@@ -142,3 +142,17 @@ describe('extra register links (migration 0596, L10)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('training team link (migration 1777)', () => {
+  it('declares the field and the team link, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1777_training_team_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const f = await db.query(`SELECT field_type, required FROM register_fields WHERE register_key = 'training_records' AND code = 'team_record_id'`);
+    expect(f.rows).toEqual([{ field_type: 'text', required: false }]);
+    const r = await db.query(`SELECT target_register, target_record_type, enforce FROM register_links WHERE register_key = 'training_records' AND field_code = 'team_record_id'`);
+    expect(r.rows).toEqual([{ target_register: 'contractors', target_record_type: 'team', enforce: false }]);
+    await db.query('ROLLBACK');
+  });
+});
