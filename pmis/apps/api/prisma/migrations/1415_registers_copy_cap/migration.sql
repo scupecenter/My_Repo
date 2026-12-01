@@ -18,19 +18,20 @@ END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_registers_copy_cap(p_max integer, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; res jsonb;
+DECLARE cur jsonb; res jsonb; pre integer;
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_max IS NULL OR p_max < 1 OR p_max > 100 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/max_sites', 'out_of_range', 'A whole number from 1 to 100.')));
   END IF;
+  pre := public.settings_etag('registers.copy_max_sites');  -- read before the default row is created, so the first change checks the tag the screen was shown (0)
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('registers.copy_max_sites', '25'::jsonb, 'The most sites one Copy to sites request may name (1415).', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'registers.copy_max_sites' FOR UPDATE;
   cur := public.registers_copy_cap_json();
-  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF p_version IS NOT NULL AND p_version <> pre THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF (cur ->> 'max_sites')::int = p_max THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The limit is already ' || p_max || ' sites.'));
   END IF;
