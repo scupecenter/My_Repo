@@ -2515,11 +2515,13 @@ export const settingsHandlers = [
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
       } else if (name === 'finance_hub') {
-        for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days', 'match_tolerance_pct', 'block_payment'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.match_tolerance_pct !== undefined && (typeof o.match_tolerance_pct !== 'number' || o.match_tolerance_pct < 0 || o.match_tolerance_pct > 100)) errs.push({ path: `${path}/match_tolerance_pct`, code: 'invalid' });
+        if (o.block_payment !== undefined && typeof o.block_payment !== 'boolean') errs.push({ path: `${path}/block_payment`, code: 'invalid' });
         const w = o.widgets as Record<string, unknown> | undefined;
         if (!w || typeof w !== 'object') errs.push({ path: `${path}/widgets`, code: 'invalid' });
         else for (const k of Object.keys(w)) {
-          if (!['advances', 'invoices', 'quick_links', 'templates', 'outstanding'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
+          if (!['advances', 'invoices', 'controls', 'quick_links', 'templates', 'outstanding'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
           else if (typeof w[k] !== 'boolean') errs.push({ path: `${path}/widgets/${k}`, code: 'invalid' });
         }
         if (!Number.isInteger(o.settle_warn_days)) errs.push({ path: `${path}/settle_warn_days`, code: 'invalid' });
@@ -2880,14 +2882,15 @@ export const settingsHandlers = [
     const cur = C().retention, p = ver(request, cur.version); if (p) return p;
     const b = await body<Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = [];
-    for (const k of Object.keys(b)) if (!['reason', 'system_log_days', 'security_log_days'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    for (const k of Object.keys(b)) if (!['reason', 'system_log_days', 'security_log_days', 'audit_log_days'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
     if (!int(b.system_log_days, 90, 3650)) errs.push({ path: '/system_log_days', code: 'below_minimum' });
     if (!int(b.security_log_days, 365, 3650)) errs.push({ path: '/security_log_days', code: 'below_minimum' });
+    if (!int(b.audit_log_days, 365, 3650)) errs.push({ path: '/audit_log_days', code: 'below_minimum' });
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    const reduced = (b.system_log_days as number) < cur.system_log_days || (b.security_log_days as number) < cur.security_log_days;
+    const reduced = (b.system_log_days as number) < cur.system_log_days || (b.security_log_days as number) < cur.security_log_days || (b.audit_log_days as number) < cur.audit_log_days;
     if (reduced && !stepUpValid()) return stepUp();
-    C().retention = { ...cur, system_log_days: b.system_log_days as number, security_log_days: b.security_log_days as number, version: cur.version + 1, updated_by: me() };
+    C().retention = { ...cur, system_log_days: b.system_log_days as number, security_log_days: b.security_log_days as number, audit_log_days: b.audit_log_days as number, version: cur.version + 1, updated_by: me() };
     if (reduced) db().notifications.unshift({ id: crypto.randomUUID(), kind: 'system', title: 'Mandatory alert: log retention was reduced', created_at: new Date().toISOString(), read_at: null, link: '/admin/settings/retention' } as never);
     save();
     return HttpResponse.json(C().retention, tag(C().retention.version));

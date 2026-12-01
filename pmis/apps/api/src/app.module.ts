@@ -327,6 +327,7 @@ import { FinanceBudgetService } from './finance-hub/finance-budget.service';
 import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
+import { FinanceControlsService } from './finance-hub/finance-controls.service';
 import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
@@ -463,6 +464,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
+      FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       { provide: APP_GUARD, useClass: SessionGuard },

@@ -139,6 +139,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
+  ['get', '/finance-hub/controls'],
   ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
   // Contract 0.15.673 (migration 0673): budget and cost tracking
   ['get', '/finance-hub/budget'],
@@ -325,6 +326,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/audit-log'],
   ['post', '/audit-log/exports'],
   ['get', '/audit-log/exports/:id/download'],
+  ['post', '/audit-log/archive/exports'],
+  ['get', '/audit-log/archive/exports/:id/download'],
   ['get', '/audit-log/field-changes'],
   ['get', '/audit-log/field-history'],
   ['get', '/audit-log/integrity'],
