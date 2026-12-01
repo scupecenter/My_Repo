@@ -98,5 +98,35 @@ describe('Finance hub', () => {
     expect(on.body.sections.finance_hub.block_payment).toBe(true);
     const off = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...on.body.sections.finance_hub, block_payment: false } }, reason: 'Back to warn only' }, { 'If-Match': String(on.headers.etag) });
     expect(off.body.sections.finance_hub.block_payment).toBe(false);
+  it('outstanding (0816, B4): one row per custodian and site, the amount only where the amounts rule shows it; the setting accepts the widget', async () => {
+    const hub = { ...HUB, widgets: { ...HUB.widgets, outstanding: true } };
+    const set = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: hub }, reason: 'Turn the money tile on' }, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
+    expect(set.status).toBe(200);
+    expect(set.body.sections.finance_hub.widgets.outstanding).toBe(true);
+
+    // rows before this test adds its own (the database is shared with other suites)
+    const base = (await admin.api.call('get', '/finance-hub/outstanding')).body;
+    const mk = await makeSite(db, 6);
+    const site = (await db.query(`SELECT id, region_id FROM sites WHERE id = $1`, [mk.id])).rows[0] as { id: string; region_id: number };
+    const mkAdv = (data: object) =>
+      db.query(
+        `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, data, created_by, updated_at)
+         VALUES (gen_random_uuid(), 'financial_advances', 'advance', $1, $2, false, true, 'approved', 2, 2, 1, $3::jsonb, $4, now())`,
+        [site.id, site.region_id, JSON.stringify(data), admin.user.id]);
+    await mkAdv({ advance_state: 'disbursed', disbursed_date: '2026-11-01', disbursed_amount: 700, custodian_user_id: admin.user.id });
+    await mkAdv({ advance_state: 'settled', disbursed_date: '2026-11-01', disbursed_amount: 900, custodian_user_id: admin.user.id });
+
+    const mine = await plain.api.call('get', '/finance-hub/outstanding');
+    expect(mine.status).toBe(200);
+    expect(mine.body).toEqual({ rows: null, currency: 'LYD' });
+
+    const full = await admin.api.call('get', '/finance-hub/outstanding');
+    expect(full.status).toBe(200);
+    const row = full.body.rows.find((r: { site_id: string; custodian_user_id: string }) => r.site_id === site.id && r.custodian_user_id === admin.user.id);
+    const baseRow = base.rows.find((r: { site_id: string; custodian_user_id: string }) => r.site_id === site.id && r.custodian_user_id === admin.user.id);
+    expect((row?.open_count ?? 0) - (baseRow?.open_count ?? 0)).toBe(1);
+    // the settled advance stays out; the open one counts at its balance (700 disbursed, no expenses or returns)
+    expect(row.open_amount).toBe(700);
+    expect(row.site_code).toBeTruthy();
   });
 });
