@@ -21,6 +21,7 @@ export class CompanyScoreController {
   }
 
   @Post('reports/company-score/freeze')
+  @HttpCode(200)
   freeze(@Body() body: unknown) {
     return this.svc.freeze(body);
   }
