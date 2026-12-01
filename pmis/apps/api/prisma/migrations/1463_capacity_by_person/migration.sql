@@ -1,11 +1,11 @@
--- 1462_capacity_by_person (LOCAL PLACEHOLDER NUMBER: renumber to the next free number at push time): ENG-16, capacity planning by person, in hours.
+-- 1463_capacity_by_person (LOCAL PLACEHOLDER NUMBER: renumber to the next free number at push time): ENG-16, capacity planning by person, in hours.
 --   One additive change to the guarded setting `capacity.plan` (0666): two optional keys.
 --     by_person {enabled bool (default false), hours_per_day 1..24 (default 8), default_weekly_hours 1..168 (default 40)}
 --     people    up to 500 of {user_id uuid, weekly_hours 0..168}: the weekly hours of a person who differs from the default
 --   Efforts stay in person-days; the by-person view converts them with hours_per_day. A stored value without the keys reads as the defaults.
 --   No table, no new function, no permission or grant change: the stored text of capacity_plan_cfg() and admin_set_capacity_plan(jsonb,text,integer) is patched IN PLACE
 --   and idempotently (never rebuilt from an old base); owner and grants of both functions are restored exactly as 0666 set them.
--- Mirror: db/sql/1462_capacity_by_person.sql (kept byte-identical).
+-- Mirror: db/sql/1463_capacity_by_person.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -70,7 +70,7 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('capacity_by_person_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'capacity.plan', 'keys', jsonb_build_array('by_person', 'people'), 'enabled', false),
-        'Capacity planning by person in hours, off by default (migration 1462, ENG-16).');
+        'Capacity planning by person in hours, off by default (migration 1463, ENG-16).');
 
 -- CREATE OR REPLACE keeps owner and grants; they are set again exactly as 0666 set them, nothing added.
 DO $$
