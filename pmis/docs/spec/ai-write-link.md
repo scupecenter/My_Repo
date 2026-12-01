@@ -1,6 +1,6 @@
 # AI write through the link (spec-first; nothing built, no activation)
 
-Status: **design only**. Asked 2026-12-02; the answers are still open. The AI link may include WRITE as well as read, with settings sufficient to guarantee protection and lock; switching anything on is admin-only. **The default is off: no read and no write.** This document is the whole PR: no migration, no table, no permission key, no code. Every new table, RLS policy and permission key below is an open owner question (end of this file), not a decision taken here. Stacked on the AI foundation (migration 1661, `docs/spec/ai-foundation.md`): it reuses `ai.config` and its access mode, the Settings > AI page, the kill switch, the daily caps and the `ai_calls` audit.
+Status: **design only**. Asked 2026-12-02; the owner decisions of 2026-12-02 are recorded at the end. The AI link may include WRITE as well as read, with settings sufficient to guarantee protection and lock; switching anything on is admin-only. **The default is off: no read and no write.** This document is the whole PR: no migration, no table, no permission key, no code. Every new table, RLS policy and permission key below is an open owner question (end of this file), not a decision taken here. Stacked on the AI foundation (migration 1661, `docs/spec/ai-foundation.md`): it reuses `ai.config` and its access mode, the Settings > AI page, the kill switch, the daily caps and the `ai_calls` audit.
 
 ## What "write" means here
 The model never writes. As with the read side, the model only *proposes*: a write is a structured request (action kind + payload) that the API validates and executes through the **existing audited doors** of the module it touches (the same functions a person clicking the button would call), as the calling user, with that user's own rights. Row security, workflow rules and validations apply exactly as if the person had done it by hand. If the user's right or a rule refuses, the write is refused.
@@ -21,9 +21,9 @@ The model never writes. As with the read side, the model only *proposes*: a writ
 - Write requests and their approvals: one audit table beside `ai_calls` — **owner question**.
 - The execution path calls only existing `*_submit` / `admin_*`-style doors; no new bypass, no SECURITY DEFINER shortcut, no permission change.
 
-## Owner questions (nothing built before the answers)
-1. New table `ai_write_keys` (one encrypted write token per scope; RLS door table, KEEP in reset, pmis_reset_owner grant) — yes/no?
-2. New table `ai_write_requests` (the write audit: who, scope, action, target, payload, dry-run result, approval, outcome; RLS door table, KEEP, pmis_reset_owner) — yes/no?
-3. New permission `ai.write` (or reusing module `ai`, action `edit`) for *requesting* a write, default off for every role — which do you want?
-4. The four scopes above (draft_records, comments, status_moves, documents) — this set, or fewer for the first step?
-5. Approval-always-required as the default for every scope at first (writes only execute after a person's click)?
+## Owner decisions (2026-12-02; nothing built in this PR)
+1. `ai_write_keys` (one encrypted write token per scope; RLS door table, KEEP in reset, pmis_reset_owner grant): **yes**.
+2. `ai_write_requests` (the write audit: who, scope, action, target, payload, dry-run result, approval, outcome; RLS door table, KEEP, pmis_reset_owner): **yes**.
+3. Requesting a write uses a **new permission key `ai.write`, default off for every role** (not the module `ai` edit right, which administers the settings).
+4. Scopes: **all four** (draft_records, comments, status_moves, documents), each switched off individually by default.
+5. **Approval-always-required is the default for every scope at first**; an admin may relax a scope later.
