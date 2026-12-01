@@ -13091,6 +13091,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bin or shelf per item per store (0.15.1448)
+         * @description Needs the Warehouse view right; rows follow the region rules of the store. `enabled` is false (and `items` empty) while the setting warehouse.bins.enabled is off.
+         */
+        get: operations["listWarehouseBins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/bins/{item_id}/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the bin of an item in one store (0.15.1448)
+         * @description Warehouse items admin right, a reason, audited; refused while the setting is off and for a locked item (403 register_locked). An empty `bin_location` clears the row.
+         */
+        put: operations["saveWarehouseBin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/reorder-max/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Optional top stock level of an item (0.15.1448)
+         * @description Needs a reorder limit first. The suggested order quantity is the top level minus the available stock. Admin right in all regions, a reason, If-Match (the limit version), audited.
+         */
+        put: operations["saveWarehouseReorderMax"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether bins per store are on (0.15.1448, System Admin) */
+        get: operations["getWarehouseBinsSetting"];
+        /**
+         * Switch bins per store on or off (0.15.1448, System Admin)
+         * @description A reason and If-Match (the version) are required. Audited.
+         */
+        put: operations["saveWarehouseBinsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks/overview": {
         parameters: {
             query?: never;
@@ -15888,6 +15969,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        WarehouseBinsSetting: {
+            enabled: boolean;
+            version: number;
+            updated_at?: string | null;
+            updated_by?: string | null;
+        };
         LinkFillField: {
             code: string;
             label_en: string;
@@ -53292,6 +53379,159 @@ export interface operations {
                             site_code?: string | null;
                         }[];
                     };
+                };
+            };
+        };
+    };
+    listWarehouseBins: {
+        parameters: {
+            query?: {
+                item_id?: string;
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bins. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        items: {
+                            /** Format: uuid */
+                            item_id: string;
+                            /** Format: uuid */
+                            site_id: string;
+                            site_code: string;
+                            bin_location: string;
+                            version: number;
+                            updated_at?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    saveWarehouseBin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    bin_location: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved bin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        item_id?: string;
+                        /** Format: uuid */
+                        site_id?: string;
+                        bin_location?: string | null;
+                        version?: number;
+                    };
+                };
+            };
+        };
+    };
+    saveWarehouseReorderMax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    max_level: number | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved top level. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        item_id?: string;
+                        max_level?: number | null;
+                        version?: number;
+                    };
+                };
+            };
+        };
+    };
+    getWarehouseBinsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting (off by default). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseBinsSetting"];
+                };
+            };
+        };
+    };
+    saveWarehouseBinsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseBinsSetting"];
                 };
             };
         };

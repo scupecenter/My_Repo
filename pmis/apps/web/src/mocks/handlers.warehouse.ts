@@ -199,6 +199,8 @@ export const warehouseHandlers = [
     return HttpResponse.json({ region_id: id, wl_vendor: b.wl_vendor ?? null, version: (cur?.n ?? 0) + 1 });
   }),
   // Contract 0.15.342: reorder limits and supplier returns.
+  // item 10 (migration 1447): bins per store are off by default
+  http.get(`${B}/warehouse/bins`, () => HttpResponse.json({ enabled: false, items: [] })),
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {
     const g = guard(); if (g) return g;
     const below = new URL(request.url).searchParams.get('below') === 'true';
