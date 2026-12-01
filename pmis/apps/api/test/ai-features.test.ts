@@ -132,6 +132,24 @@ describe('POST /ai/doc-reading', () => {
   });
 });
 
+describe('field masking reaches summarize and data quality too', () => {
+  it('a masked name never enters the summarize or data-quality prompt, while the sources still name the sites', async () => {
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'true'::jsonb) WHERE key = 'ai.config'`);
+    await db.query(`UPDATE settings SET value = jsonb_build_object('fields', value -> 'fields' || jsonb_build_object('field', 'name', 'scope', 'ai', 'note_en', 'test', 'note_ar', 'test')) WHERE key = 'privacy.masked_fields'`);
+    const sum = await aiUser.api.call('post', '/ai/summarize', { site_id: site.id });
+    expect(sum.status).toBe(200);
+    expect(JSON.stringify(sum.body.sources)).toContain(site.site_code);
+    const dq = await aiUser.api.call('post', '/ai/data-quality', { scope: 'sites' });
+    expect(dq.status).toBe(200);
+    const names = [site.name, ...(dq.body.sources as { display: string }[]).map((x) => x.display.replace(/^\S+ /, ''))].filter((n) => n.length > 2);
+    const rows = await q<{ prompt_text: string }>(db, `SELECT prompt_text FROM ai_calls WHERE feature IN ('summarize', 'data_quality') AND prompt_text IS NOT NULL ORDER BY created_at DESC LIMIT 2`);
+    expect(rows.length).toBe(2);
+    for (const n of names) for (const r of rows) expect(r.prompt_text).not.toContain(n);
+    await db.query(`UPDATE settings SET value = jsonb_build_object('fields', (SELECT coalesce(jsonb_agg(f), '[]'::jsonb) FROM jsonb_array_elements(value -> 'fields') f WHERE f ->> 'field' <> 'name')) WHERE key = 'privacy.masked_fields'`);
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'false'::jsonb) WHERE key = 'ai.config'`);
+  });
+});
+
 describe('field masking on the AI side (privacy.masked_fields, migration 1843)', () => {
   it('a masked field never enters the prompt; unmasking restores it', async () => {
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{keep_text}', 'true'::jsonb) WHERE key = 'ai.config'`);
