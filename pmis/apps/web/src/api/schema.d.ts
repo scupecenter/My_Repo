@@ -11741,7 +11741,12 @@ export interface paths {
         put?: never;
         /**
          * Undo an applied batch (admin override, reversible)
-         * @description Not built yet (0.7.0). With records entering through the register flow, an undo is a new version of each record that restores its before values, reviewed like any other.
+         * @description 0.15.1098 (FR-9, migration 1098). The loop of the one import pipeline closes: parse, validate, preview, apply (the batch id), undo. An applied register batch
+         *     (`register_key` set) is undone by its uploader or a System Admin (403 `not_eligible_holder` otherwise), with a reason (422) and a step-up (401 `step_up_required`).
+         *     Every row goes back through the existing per-record doors with the caller's own rights: a created record still in the open flow is voided (`reg_void_record`; it hides,
+         *     the recycle bin rules apply), an updated record is re-saved with the old cell values of the row's `diff` (`reg_save_record`: a new version in the normal flow, reviewed
+         *     like any other); a created record already approved, or a row a door refuses, is listed in `outcome.held` (row_no, reason) and the batch still closes `undone`
+         *     (audited `import_batch_undo`). A batch of another kind (New sites, stream, Master) is refused (409 `invalid_transition`). Additive; nothing is deleted.
          */
         post: operations["undoImportBatch"];
         delete?: never;
@@ -50295,7 +50300,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Undone from the stored before values. */
+            /** @description Undone through the existing record doors; `outcome` lists what was voided, corrected and held. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
