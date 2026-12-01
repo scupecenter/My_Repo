@@ -8334,12 +8334,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The upload malware scan and page policy options (0.15.1370)
-         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` records the choice only; it does not change the nginx header, which the installer sets. `notices` lists what an administrator must be told (`csp_report_only` is always listed, because the header is set by the installer).
+         * The upload malware scan and page policy options (0.15.1121)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` flips the served policy on this server (report-only while off). `notices` lists what an administrator must be told.
          */
         get: operations["getSecurityOptions"];
         /**
-         * Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1370)
+         * Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1121)
          * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
          *     are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_options_update` with both options
          *     before and after. Turning an option off is as easy as turning it on.
@@ -23949,7 +23949,7 @@ export interface components {
             block_public_sharing: boolean;
             disable_export: boolean;
         };
-        /** @description 0.15.1370. The upload malware scan and page policy options (setting `security.options`, migration 1370). Both are off by default. */
+        /** @description 0.15.1121. The upload malware scan and page policy options (setting `security.options`, migration 1121). Both are off by default. */
         SecurityOptions: {
             /** @description true: every upload is scanned with clamd. false (default): uploads are stored without the scan. */
             malware_scan: boolean;
@@ -23957,7 +23957,7 @@ export interface components {
             csp_enforce: boolean;
             /** @description clamd is configured on the server. Without it the scan switch has nothing to turn on. */
             malware_scanner_installed: boolean;
-            /** @description What an administrator must be told: `malware_scan_off` while the scan switch is off, and `csp_report_only` always, because the real nginx header is set by the installer (CSP_MODE) and this setting does not change it. */
+            /** @description What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off. */
             notices: ("malware_scan_off" | "csp_report_only")[];
             /** Format: date-time */
             updated_at?: string | null;

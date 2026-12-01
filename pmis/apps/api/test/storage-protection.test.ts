@@ -276,7 +276,7 @@ describe('storage protection', () => {
     expect(meta.alerts).toHaveLength(0);
   });
 
-  it('1370: with the Settings scan switch off, a configured scanner is not used (EICAR is stored unscanned); with it on, EICAR is refused', async () => {
+  it('1121: with the Settings scan switch off, a configured scanner is not used (EICAR is stored unscanned); with it on, EICAR is refused', async () => {
     const body = Buffer.from(`header ${EICAR} trailer`);
     await store({ scanSwitch: async () => false }).put(KEY, body);
     expect(meta.rows.get(KEY)?.scan_status).toBe('clean');

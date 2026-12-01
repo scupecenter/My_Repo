@@ -7972,14 +7972,13 @@
     "scan_note": "On: every uploaded file is scanned with the virus scanner before it is stored, and a file with malware is refused. Off: files are stored without a scan.",
     "scan_not_installed": "The virus scanner is not set up on this server, so this option has no effect until it is installed (tools/install/install-clamav.sh).",
     "csp": "Enforce the page security policy",
-    "csp_note": "Off (default): the policy is report-only, browsers report what it would block and nothing is blocked. On: the choice to enforce is recorded for the administrators.",
-    "csp_not_applied": "This switch records the choice only. It does not change the server: the page policy header stays as the installer set it (CSP_MODE=report-only, enforce or off), and changing it means running the installer again.",
+    "csp_note": "Off (default): the policy is report-only, browsers report what it would block and nothing is blocked. On: the served header blocks what the policy does not allow. The switch applies on this server within a few seconds.",
     "never": "Never changed: both options are off.",
     "readonly": "Only a System Admin can change these options.",
     "confirm": "Scan uploaded files: {{scan}}. Enforce the page security policy: {{csp}}. Your password is asked again and the change is written to the audit log.",
     "notice_title": "Two security options are off",
     "notice_malware_scan_off": "Uploaded files are not scanned for malware.",
-    "notice_csp_report_only": "The page security policy reports and does not block, unless the installer was run with CSP_MODE=enforce. This switch does not change it.",
+    "notice_csp_report_only": "The page security policy is report-only: the browser reports violations, nothing is blocked.",
     "notice_link": "Open Scan and page policy"
   },
   "seclocks": {

@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { SecurityOptionsDto, SecurityOptionsService } from './security-options.service';
 
-/** Contract `settings` (0.15.1370, migration 1370): GET and PUT /settings/security-options, the upload scan and page policy options. */
+/** Contract `settings` (0.15.1121, migration 1121): GET and PUT /settings/security-options, the upload scan and page policy options. */
 @Controller('settings/security-options')
 export class SecurityOptionsController {
   constructor(private readonly svc: SecurityOptionsService) {}

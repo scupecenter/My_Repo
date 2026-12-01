@@ -446,7 +446,7 @@ info:
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
-    - 0.15.1370 (2026-11-30): the upload malware scan and the page policy become Settings options, both off by default (owner decision 2026-11-30; migration 1370, mirror `db/sql/1369_security_options.sql`). Additive. New paths `GET` and `PUT /settings/security-options` (`getSecurityOptions`, `setSecurityOptions`, schemas `SecurityOptions`, `SecurityOptionsInput`). Every signed-in user reads the state; only a System Admin changes it, with a reason, a step-up and `If-Match`, audited `security_options_update`. `notices` lists what an administrator must be told (`csp_report_only` is always listed, because the header is set by the installer). No existing path, field or permission changes.
+    - 0.15.1121 (2026-11-30): the upload malware scan and the page policy become Settings options, both off by default (migration 1121, mirror `db/sql/1121_security_options.sql`). Additive. New paths `GET` and `PUT /settings/security-options` (`getSecurityOptions`, `setSecurityOptions`, schemas `SecurityOptions`, `SecurityOptionsInput`). Every signed-in user reads the state; only a System Admin changes it, with a reason, a step-up and `If-Match`, audited `security_options_update`. The `csp_enforce` switch flips the served policy on the server through the systemd policy unit; a failed apply answers 503 and the setting is not changed. `notices` lists what an administrator must be told. No existing path, field or permission changes.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
@@ -13489,8 +13489,8 @@ paths:
     get:
       tags: [settings]
       operationId: getSecurityOptions
-      summary: The upload malware scan and page policy options (0.15.1370)
-      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` records the choice only; it does not change the nginx header, which the installer sets. `notices` lists what an administrator must be told (`csp_report_only` is always listed, because the header is set by the installer).
+      summary: The upload malware scan and page policy options (0.15.1121)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on. `csp_enforce` flips the served policy on this server (report-only while off). `notices` lists what an administrator must be told.
       x-db-path: security_options_state
       responses:
         '200':
@@ -13504,7 +13504,7 @@ paths:
     put:
       tags: [settings]
       operationId: setSecurityOptions
-      summary: Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1370)
+      summary: Turn the upload scan and page policy enforcement on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1121)
       description: |
         System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
         are required. Unknown keys and non-boolean values are 422. Saving the values already in force is 409 `invalid_transition`. Audited `security_options_update` with both options
@@ -33664,6 +33664,7 @@ components:
       required: [malware_scan, csp_enforce, malware_scanner_installed, csp_apply_available, notices, version, can_edit]
       description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
       required: [user, module, action, allowed, sources]
+      description: '0.15.1121. The upload malware scan and page policy options (setting `security.options`, migration 1121). Both are off by default.'
       required: [malware_scan, csp_enforce, malware_scanner_installed, notices, version, can_edit]
       properties:
         malware_scan: { type: boolean, description: 'true: every upload is scanned with clamd. false (default): uploads are stored without the scan.' }
@@ -33676,7 +33677,7 @@ components:
         allowed: { type: boolean, description: The same answer `app_has_permission` gives. }
         sources:
           type: array
-          description: 'What an administrator must be told: `malware_scan_off` while the scan switch is off, and `csp_report_only` always, because the real nginx header is set by the installer (CSP_MODE) and this setting does not change it.'
+          description: 'What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off.'
           items: { type: string, enum: [malware_scan_off, csp_report_only] }
           items:
             type: object

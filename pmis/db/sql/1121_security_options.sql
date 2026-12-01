@@ -1,8 +1,9 @@
--- 1370: two security options in Settings, both OFF by default (owner decision 2026-11-30).
+-- 1121: two security options in Settings, both OFF by default.
 --
 -- WHY. The upload malware scan and the Content-Security-Policy become options an administrator turns on in Settings > Security > Scan and page policy. Both start OFF.
--- OFF for the policy means report-only. The policy switch only RECORDS the choice: the nginx header is still set by the installer (CSP_MODE), nothing on the server changes by itself.
--- While an option is off the Settings screen shows an administrator notice. Nothing is deleted, no permission or role is changed, no sign-in changes.
+-- OFF for the policy means report-only. The policy switch flips the served header on the server: the API writes the mode to the state file and the systemd
+-- unit (gsdn-pmis-csp.path) applies it to the nginx include. While an option is off the Settings screen shows an administrator notice. Nothing is deleted, no
+-- permission or role is changed, no sign-in changes.
 --
 -- WHAT THIS ADDS.
 --   1. The setting security.options = {"malware_scan": false, "csp_enforce": false}, guarded by settings_guarded_keys (0072) like security.locks (0290): it changes
@@ -20,7 +21,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('security.options', '{"malware_scan": false, "csp_enforce": false}'::jsonb,
-        'Owner decision 2026-11-30 (1370): upload malware scan and page policy enforcement, both off by default. Changed only through admin_set_security_options.', now())
+        'Upload malware scan and page policy enforcement, both off by default (1121). Changed only through admin_set_security_options.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_security_options ON settings;
@@ -82,7 +83,7 @@ BEGIN
   IF p_csp_enforce IS NULL THEN PERFORM public.wfe_err1('/csp_enforce', 'required', 'Say whether the page policy is enforced.'); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('security.options', '{"malware_scan": false, "csp_enforce": false}'::jsonb,
-          'Owner decision 2026-11-30 (1370): upload malware scan and page policy enforcement, both off by default. Changed only through admin_set_security_options.', now())
+          'Upload malware scan and page policy enforcement, both off by default (1121). Changed only through admin_set_security_options.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'security.options' FOR UPDATE;
   cur := public.security_options_state();
@@ -118,4 +119,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('security_options_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'security.options', 'malware_scan', false, 'csp_enforce', false,
           'read', 'security_options_state', 'write', 'admin_set_security_options', 'check', 'security_option_active', 'audit', jsonb_build_array('security_options_update')),
-        'Owner decision 2026-11-30: upload malware scan and page policy enforcement are Settings options, both off by default (migration 1370).');
+        'Upload malware scan and page policy enforcement are Settings options, both off by default (migration 1121).');

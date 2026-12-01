@@ -1,4 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
@@ -7,7 +9,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Upload scan and page policy options (migration 1370, contract 0.15.1370): GET / PUT /settings/security-options. Both options are off by default. Only a System Admin changes them
+ * Upload scan and page policy options (migration 1121, contract 0.15.1121): GET / PUT /settings/security-options. Both options are off by default. Only a System Admin changes them
  * (a settings delegate does not), with a reason, a step-up and If-Match; every change is audited. The suite always puts the options back to off.
  */
 let app: NestExpressApplication;
@@ -16,11 +18,12 @@ let admin: Actor;
 let noStep: Actor;
 let plain: Actor;
 let delegateAll: Actor;
-const REASON = 'Owner decision 2026-11-30';
+const REASON = 'turn the option on for the test';
 const OFF = { malware_scan: false, csp_enforce: false };
 const RESET = `UPDATE settings SET value = '{"malware_scan": false, "csp_enforce": false}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.options'`;
 
 beforeAll(async () => {
+  process.env.CSP_STATE_FILE = join(tmpdir(), `csp-mode-test-${process.pid}.conf`);
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
@@ -93,10 +96,10 @@ describe('GET and PUT /settings/security-options', () => {
     const off = await put(admin, { ...OFF, reason: REASON }, etag(on));
     expect(off.status).toBe(200);
     expect(off.body.notices).toEqual(['malware_scan_off', 'csp_report_only']);
-    // the page policy notice reflects the header the installer set, not the recorded choice: it stays when csp_enforce is on
+    // the notice reflects the option: it is gone once the enforcement is on
     const csp = await put(admin, { malware_scan: true, csp_enforce: true, reason: REASON }, etag(off));
     expect(csp.status).toBe(200);
-    expect(csp.body.notices).toEqual(['csp_report_only']);
+    expect(csp.body.notices).toEqual([]);
     expect((await put(admin, { ...OFF, reason: REASON }, etag(csp))).status).toBe(200);
     expect(await value()).toEqual(OFF);
     expect(await audits()).toHaveLength(4);

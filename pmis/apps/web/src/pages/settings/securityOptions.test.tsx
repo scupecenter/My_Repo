@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings, Security, Scan and page policy (migration 1370, contract 0.15.1370): both options are off, an admin notice says so, and an admin turns one on with a reason and a step-up. */
+/** Settings, Security, Scan and page policy (migration 1121, contract 0.15.1121): both options are off, an admin notice says so, and an admin turns one on with a reason and a step-up. */
 const options = (opts = {}) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/options', ...opts });
 
 describe('Settings, Scan and page policy', () => {
@@ -23,7 +23,7 @@ describe('Settings, Scan and page policy', () => {
     await u.click(screen.getByTestId('secopt-scan'));
     await u.click(screen.getByTestId('secopt-save'));
     await api.post('/__mock/step-up');
-    await u.type(await screen.findByTestId('secopt-dialog-reason'), 'Owner decision 2026-11-30');
+    await u.type(await screen.findByTestId('secopt-dialog-reason'), 'Turn the scan on');
     await u.click(screen.getByTestId('secopt-dialog-submit'));
     expect(await screen.findByTestId('secopt-scan-in-force')).toBeInTheDocument();
     expect(screen.queryByTestId('secopt-csp-in-force')).toBeNull();

@@ -327,6 +327,11 @@ const locksView = () => ({ ...locks, can_edit: isAdmin() });
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { entity_types: [], version: 1, updated_at: null, updated_by: null };
 const viewLogView = () => ({ entity_types: viewLog.entity_types, allowed_types: ['staff', 'site', 'audit'], updated_at: viewLog.updated_at, updated_by: viewLog.updated_by, version: viewLog.version, can_edit: true });
+/** 0.15.1121: the upload malware scan and page policy options, in memory, both off by default. */
+const secOpts: { malware_scan: boolean; csp_enforce: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { malware_scan: false, csp_enforce: false, version: 1, updated_at: null, updated_by: null };
+const secOptsView = () => ({ ...secOpts, malware_scanner_installed: true,
+  notices: [...(secOpts.malware_scan ? [] : ['malware_scan_off']), ...(secOpts.csp_enforce ? [] : ['csp_report_only'])], can_edit: isAdmin() });
 /** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
 const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
 let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
@@ -1435,7 +1440,7 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
-  // ------------------------------------------------------------------ 0.15.1370: upload malware scan and page policy options, both off by default
+  // ------------------------------------------------------------------ 0.15.1121: upload malware scan and page policy options, both off by default
   http.get(`${B}/settings/security-options`, () => { const g = guard(); if (g) return g; const j = secOptsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/security-options`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

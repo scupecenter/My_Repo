@@ -28,6 +28,8 @@ WEB_DIR="$PMIS_DIR/apps/web"
 API_ROOT=/opt/gsdn-pmis/api
 WEB_ROOT=/var/www/gsdn-pmis
 CONF_DIR=/etc/gsdn-pmis
+CSP_STATE=$CONF_DIR/csp-mode
+NGX_CSP_INC=/etc/nginx/gsdn-pmis-csp.conf
 TLS_DIR=/etc/ssl/gsdn-pmis
 ACME_ROOT=/var/www/letsencrypt
 # Let's Encrypt's directory (certbot). Overridable only for tests on a copy of the tree; the server uses the default.
@@ -700,7 +702,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR
+ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR -$CSP_STATE
 
 [Install]
 WantedBy=multi-user.target
@@ -799,6 +801,8 @@ CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 # SEC-3: Content-Security-Policy. report-only (default) sends the policy as a report: nothing is blocked, and browsers send violations to the API, which logs them.
 # enforce blocks what the policy does not allow. off sends nothing. Choose with CSP_MODE=enforce (or off) on the command line; the choice is kept in install.conf.
+# The site includes $NGX_CSP_INC instead of baking the line in, so a System Admin can later flip report-only/enforce in Settings > Security > Scan and page policy
+# (migration 1121): the API writes the mode to $CSP_STATE and the gsdn-pmis-csp.path unit runs gsdn-pmis-csp-mode, which rewrites the include and reloads nginx.
 CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
@@ -807,6 +811,59 @@ case $CSP_MODE in
   enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
   off)         CSP_DIRECTIVE='' ;;
 esac
+printf '%s\n' "$CSP_DIRECTIVE" > "$NGX_CSP_INC"
+printf '%s\n' "$CSP_MODE" > "$CSP_STATE"
+chown "$SERVICE_USER:$SERVICE_USER" "$CSP_STATE"
+chmod 0600 "$CSP_STATE"
+cat > /usr/local/sbin/gsdn-pmis-csp-mode <<'CSP_EOF'
+#!/usr/bin/env bash
+# SEC-3: applies the page policy mode (report-only|enforce|off) to the nginx include /etc/nginx/gsdn-pmis-csp.conf and reloads nginx.
+# Run by gsdn-pmis-csp.service (root) when /etc/gsdn-pmis/csp-mode changes, and by the installer. Without an argument the mode is read from the state file.
+set -euo pipefail
+STATE=${CSP_STATE_FILE:-/etc/gsdn-pmis/csp-mode}
+INC=/etc/nginx/gsdn-pmis-csp.conf
+MODE=${1:-}
+if [[ -z $MODE ]]; then MODE=$(tr -d '[:space:]' < "$STATE"); fi
+case $MODE in report-only|enforce|off) ;; *) echo "gsdn-pmis-csp-mode: bad mode '$MODE' (want report-only, enforce or off)" >&2; exit 2 ;; esac
+POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
+case $MODE in
+  report-only) LINE="add_header Content-Security-Policy-Report-Only \"$POLICY\" always;" ;;
+  enforce)     LINE="add_header Content-Security-Policy \"$POLICY\" always;" ;;
+  off)         LINE='' ;;
+esac
+if [[ -f $INC ]]; then cp -f "$INC" "$INC.bak"; fi
+printf '%s\n' "$LINE" > "$INC"
+if ! nginx -t -q; then
+  if [[ -f $INC.bak ]]; then mv -f "$INC.bak" "$INC"; else rm -f "$INC"; fi
+  echo "gsdn-pmis-csp-mode: nginx rejected the new include, rolled back" >&2
+  exit 1
+fi
+rm -f "$INC.bak"
+systemctl reload nginx
+CSP_EOF
+chmod 755 /usr/local/sbin/gsdn-pmis-csp-mode
+cat > /etc/systemd/system/gsdn-pmis-csp.service <<EOF
+[Unit]
+Description=GSDN Workspace page policy apply (Settings > Security > Scan and page policy)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gsdn-pmis-csp-mode
+EOF
+cat > /etc/systemd/system/gsdn-pmis-csp.path <<EOF
+[Unit]
+Description=Watch the GSDN Workspace page policy state file
+
+[Path]
+PathModified=$CSP_STATE
+Unit=gsdn-pmis-csp.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable -q gsdn-pmis-csp.path
+systemctl start gsdn-pmis-csp.path
 if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$HTTPS_PORT"; fi
 # S-4: OCSP stapling asks the CA for the revocation proof and hands it to the client; only for a public CA (Let's Encrypt).
 # A private or self-signed certificate has no public responder, so stapling stays off there. The resolver is systemd-resolved,
@@ -828,7 +885,7 @@ if [[ -n "${TILES_DIR:-}" ]]; then
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
+    include $NGX_CSP_INC;
     try_files \$uri =404;
   }
 TILES_EOF
@@ -868,7 +925,7 @@ server {
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
   add_header Strict-Transport-Security "max-age=31536000" always;
-  $CSP_DIRECTIVE
+  include $NGX_CSP_INC;
 
   location /api/ {
     proxy_pass http://127.0.0.1:$API_PORT;
@@ -888,7 +945,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
+    include $NGX_CSP_INC;
     try_files \$uri =404;
   }
   location = /sw.js {
@@ -897,7 +954,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
+    include $NGX_CSP_INC;
     try_files \$uri =404;
   }
   location = /manifest.webmanifest {
@@ -906,7 +963,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
+    include $NGX_CSP_INC;
     try_files \$uri =404;
   }
   location = /mockServiceWorker.js {
@@ -915,7 +972,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
+    include $NGX_CSP_INC;
     try_files \$uri =404;
   }
   location = /index.html {
@@ -924,7 +981,7 @@ server {
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
     add_header Strict-Transport-Security "max-age=31536000" always;
-    $CSP_DIRECTIVE
+    include $NGX_CSP_INC;
   }
   location / { try_files \$uri /index.html; }
 }

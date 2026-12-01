@@ -11,8 +11,8 @@ import { fmtDateTime } from '@/lib/time';
 type Draft = { scan: boolean; csp: boolean };
 
 /**
- * Settings, Security, Scan and page policy (migration 1370, contract 0.15.1370): the upload malware scan and the Content-Security-Policy are options, both off by default.
- * Off for the page policy means report-only; the switch records the choice and does not change the server header, which the installer sets (CSP_MODE). Everyone reads the state; only a System Admin changes it, with a reason
+ * Settings, Security, Scan and page policy (migration 1121, contract 0.15.1121): the upload malware scan and the Content-Security-Policy are options, both off by default.
+ * Off for the page policy means report-only; on flips the served header on this server within a few seconds (the systemd policy unit applies it). Everyone reads the state; only a System Admin changes it, with a reason
  * and a step-up, and the change is audited. Turning an option off is as easy as turning it on.
  */
 export function SecurityOptions() {
@@ -28,9 +28,9 @@ export function SecurityOptions() {
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const onWord = (b: boolean) => t(b ? 'locks.on' : 'locks.off');
-  const rows: { key: keyof Draft; id: 'scan' | 'csp'; usable: boolean; unusable: string }[] = [
+  const rows: { key: keyof Draft; id: 'scan' | 'csp'; usable: boolean; unusable?: string }[] = [
     { key: 'scan', id: 'scan', usable: cur.malware_scanner_installed, unusable: 'secopt.scan_not_installed' },
-    { key: 'csp', id: 'csp', usable: false, unusable: 'secopt.csp_not_applied' },
+    { key: 'csp', id: 'csp', usable: true },
   ];
   return (
     <section className="card space-y-4 p-4" data-testid="page-security-options">

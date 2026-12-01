@@ -242,7 +242,7 @@ export class ProtectedStorage implements ObjectStorage {
     private readonly scanner: Scanner | null,
     private readonly scanFailure: 'fail_closed' | 'fail_open',
     private readonly events: StorageEvents,
-    /** Settings switch (migration 1370): when it answers false an upload is stored without the scan, even though clamd is configured. Absent: always scan. */
+    /** Settings switch (migration 1121): when it answers false an upload is stored without the scan, even though clamd is configured. Absent: always scan. */
     private readonly scanSwitch?: () => Promise<boolean>,
   ) {
     this.driver = raw.driver;
@@ -527,7 +527,7 @@ export class StorageService {
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     else this.logger.log('clamd is configured: uploads are scanned only while Settings > Security > Scan and page policy has the scan switched on');
     this.meta = new DbMetaStore(db);
-    // Settings > Security > Scan and page policy (migration 1370): the scan runs only while an administrator has switched it on (off by default). If the switch cannot be read, the scan runs.
+    // Settings > Security > Scan and page policy (migration 1121): the scan runs only while an administrator has switched it on (off by default). If the switch cannot be read, the scan runs.
     const scanSwitch = async (): Promise<boolean> => {
       try {
         const r = await db.client.$queryRaw<{ on: boolean }[]>(Prisma.sql`SELECT security_option_active('malware_scan') AS "on"`);
