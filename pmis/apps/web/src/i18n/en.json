@@ -128,6 +128,7 @@
     "widget_invoices": "Invoices summary",
     "widget_quick_links": "Quick links",
     "widget_templates": "Templates",
+    "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
     "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
     "settle_warn_days": "Advance warning after (days)",
@@ -161,6 +162,14 @@
     "open_bookings": "Bookings",
     "letter": "Assignment letter",
     "print_letter": "Print letter",
+    "blocked": {
+      "procurement": "Procurement at this site is not approved yet, so a field-trip request is waiting.",
+      "access": "The site has no access request or permit yet, so a field-trip request is waiting."
+    },
+    "blocked_short": {
+      "procurement": "Procurement pending",
+      "access": "No access request"
+    },
     "dot": {
       "kind": {
         "vehicle": "Vehicle",
@@ -261,6 +270,10 @@
     "adv_overdue": "Disbursed and unsettled for over {{days}} days",
     "adv_amount": "Open balance",
     "amounts_hidden": "Amounts follow the register's own rule and are not shown to you.",
+    "out_title": "Money in the field",
+    "out_empty": "No open advances.",
+    "out_no_custodian": "No custodian named",
+    "out_count": "{{count}} open",
     "inv_title": "Invoices",
     "inv_open": "Open invoices",
     "inv_overdue": "Past due date",
@@ -444,6 +457,7 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
     "incidents": "Incidents & Security"
   },
@@ -967,7 +981,12 @@
     "layout": "Task layout",
     "layout_row": "Row",
     "layout_list": "List",
-    "no_tasks": "No tasks in this view."
+    "no_tasks": "No tasks in this view.",
+    "weekly_draft": "Weekly status draft",
+    "weekly_draft_chip": "Draft",
+    "weekly_draft_copy": "Copy",
+    "weekly_draft_copied": "Copied",
+    "weekly_draft_hint": "Assembled from the current site data. Edit it before any use; nothing is stored or sent."
   },
   "grid": {
     "title": "Task grid",
@@ -1559,6 +1578,7 @@
     "tab_screens": "Screens",
     "section_sla_calendar": "Calendar",
     "section_sla_weights": "Weights",
+      "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
     "section_alerts_policy": "Notification policy",
     "section_alerts_threads": "Comment threads",
@@ -2874,6 +2894,12 @@
     "discard": "Discard the batch",
     "discarded": "This batch was discarded before it was sent. Nothing was saved to the register.",
     "discarded_toast": "The batch was discarded.",
+    "undo_title": "Revert this import",
+    "undo_body": "Created records still in the flow are voided; updated records get a correction with the old values, through the normal approvals. Records already approved are listed, not touched.",
+    "undo_reason": "Reason (required)",
+    "undo_button": "Revert",
+    "undone": "Reverted: {{voided}} voided, {{corrected}} corrections opened.",
+    "undo_held": "{{count}} row(s) could not be reverted.",
     "resend": "Send the held rows again",
     "return": "Return",
     "return_row_title": "Return this row to the uploader",
@@ -2927,6 +2953,18 @@
     "save_hint": "Open the dashboard with this filter next time",
     "remove": "Remove my default",
     "remove_hint": "Stop opening the dashboard with a saved filter"
+  },
+  "dca": {
+    "title": "Dashboard Compare with",
+    "note": "The Compare with choice of the dashboard filter bar is one period for the whole page. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "all_cards": "Show the change against that period on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates)",
+    "remember": "Remember each person's chosen period for the next visit"
+  },
+  "dkb": {
+    "title": "Dashboard keyboard and motion",
+    "note": "Keyboard use and motion on the dashboard. Reduced motion (your device or Settings > Screens > Motion) is always respected, whatever is chosen here. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "card_keys": "J and K move between the cards of the dashboard (the focused card is outlined and scrolled into view)",
+    "still": "A still dashboard: no transitions, counters or chart animation while the dashboard is open"
   },
   "tplChanges": {
     "button": "What changed",
@@ -3682,6 +3720,7 @@
     "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement": "You are exempt from the GSDN Workspace MFA requirement",
     "t_your_mfa_exemption_was_revoked": "Your MFA exemption was revoked",
     "t_your_upload_was_approved_by_a_system_admin": "Your upload was approved by a System Admin",
+    "t_your_upload_was_reverted": "Your upload was reverted",
     "t_rows_of_your_upload_were_returned": "Rows of your upload were returned",
     "t_rows_of_your_upload_were_decided": "Rows of your upload were decided",
     "t_your_email_change_was_approved": "Your email change was approved",
@@ -4064,6 +4103,9 @@
       "variant": "Pipeline style",
       "variant_A": "A: rings",
       "variant_B": "B: flat track",
+      "variant_list": "List",
+      "variant_flow": "Flow",
+      "variant_funnel": "Funnel",
       "preview": "Preview the style",
       "preview_note": "Preview only. The style in force is {{v}}; it is a setting the System Admin changes once the owner picks."
     },
@@ -4551,6 +4593,9 @@
       "empty": "No pinned views yet. Pin a view from its screen with the pin button."
     },
     "region_health": {
+      "style": "Style",
+      "style_list": "List",
+      "style_treemap": "Treemap",
       "title": "Region health",
       "open": "Open the Weekly status",
       "week": "Week of {{date}}"
@@ -5080,6 +5125,12 @@
     "sev_high": "High",
     "sev_critical": "Critical",
     "jobs_subtitle": "Scheduled and background jobs, newest first.",
+    "job_registry_title": "Scheduled jobs",
+    "job_registry_sub": "Switch a scheduled job on or off. Off jobs skip their tick; everything they wrote stays.",
+    "job_registry_save": "Save switches",
+    "job_registry_reason": "Reason (required)",
+    "job_registry_on": "On",
+    "job_registry_off": "Off",
     "j_name": "Job",
     "j_started": "Started",
     "j_duration": "Duration",
@@ -6193,6 +6244,13 @@
     "amber": "Amber",
     "red": "Red"
   },
+  "scopeFlags": {
+    "title": "Scope flags",
+    "note": "The workflow scope flags a scenario rule can read. The engine flags keep their code and definition; only labels are editable. A new flag is an OR over the site scope columns and works in the Scenario rules at once. A flag is hidden, never deleted.",
+    "code": "Code", "reads": "Reads", "add": "Add a flag", "engine": "(engine)",
+    "cols": { "scope_tower_erection": "Tower erection", "scope_site_adaption": "Site adaption", "scope_gecol_power": "GECOL power", "scope_hlc_fiber": "HLC fiber", "scope_te_full": "TE full", "scope_te_ip_router_only": "TE IP router only" },
+    "sysdef": { "cw": "Tower erection or site adaption", "tower": "Tower erection", "adaption_only": "Site adaption without tower", "gecol": "GECOL power", "hlc": "HLC fiber", "rfi": "Any site work", "te": "TE full or IP router", "hub_terminal": "Site type HUB or Terminal" }
+  },
   "partyTypeMap": {
     "title": "Party type map",
     "note": "Which Company Type of the register list becomes which type of the external party. The party types themselves are fixed engine codes; a new Company Type of the list gets its mapping here. A mapping is never removed: point it at Other instead.",
@@ -6418,6 +6476,12 @@
     "title": "Weekly snapshot day",
     "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
     "weekday": "Day of the week"
+  },
+  "tabActivities": {
+    "title": "Dashboard tab activities",
+    "note": "The Project Status activities the CW and TE dashboard tabs count, as codes separated by commas (for example A2, A4). The PMO tab always counts every activity. A tab figure is the weighted mean of its activities that could be measured. A change applies from the next read of the dashboard; stored snapshots are not rewritten. Own save, reason and audit row.",
+    "cw": "CW tab activities",
+    "te": "TE tab activities"
   },
   "healthBands": {
     "title": "Health index bands",
@@ -8734,7 +8798,11 @@
     "reminder_hint": "In-app notice to the L1 holders of the region, once a day.",
     "defaults": "Columns of the owner sheet",
     "discipline_view": "Discipline default view (CW/TE)",
-    "discipline_view_hint": "The Create-plan dialog opens on the caller discipline (a view default, never a permission)."
+    "discipline_view_hint": "The Create-plan dialog opens on the caller discipline (a view default, never a permission).",
+    "request_gate": "Field-trip request prerequisites",
+    "request_gate_hint": "A site that misses a checked prerequisite stays on the plan with a warning; only its field-trip request waits.",
+    "gate_procurement": "Procurement approved",
+    "gate_access": "Access request registered"
   },
   "lib": {
     "from_record": "Filled from this approved record and its site. The copy is unsigned; upload the signed copy in the record documents.",
@@ -8838,6 +8906,14 @@
     "tab_media": "Media"
   },
   "ft": {
+    "cl_title": "Build a checklist",
+    "cl_note": "A checklist for a stage or a visit type is a form template: write the items, build the file, then set the code, the task code that triggers it and the numbering below, and upload. It is versioned and approved like any form.",
+    "cl_name": "Checklist title",
+    "cl_rtl": "Right to left (Arabic)",
+    "cl_items": "Items, one per line",
+    "cl_count": "{{count}} items",
+    "cl_build": "Use as the file below",
+    "cl_built": "The file is ready below. Set the code and the task code, then upload.",
     "title": "Form templates",
     "note": "Upload an approved form as HTML with placeholders in double braces, such as site.id. A new upload is a draft version; approving it replaces the version in force. Scripts, frames, links, event handlers and external URLs are refused.",
     "code": "Form code",
@@ -9134,6 +9210,7 @@
     "new_link": "Ask for a new link"
   },
   "shortcuts": {
+    "dash_cards": "On the dashboard (when switched on in Settings): move between the cards",
     "title": "Keyboard shortcuts",
     "palette": "Search and go to a page",
     "help": "Show this list",
@@ -10583,6 +10660,18 @@
     "applies_to": "Applies to"
   },
   "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "linkFills": {
+    "pick": "Pick…",
+    "add": "Add",
+    "shown": "Shown",
+    "title": "Fill linked records on approval",
+    "note": "When a record gets its final approval, copy a field of it into a field of the record it links to (the links are in Register links). Only a linked record that is still in entry is filled, only an empty field, and a value a person typed is never overwritten. Every fill is written to the audit log. Nothing is filled until you add a rule.",
+    "from": "Field of the approved record",
+    "to": "Field of the linked record",
+    "link": "Link",
+    "empty": "No rule yet. Nothing is filled automatically.",
+    "add_title": "Add a fill rule"
+  },
   "whatsNewPage": {
     "title": "What's new",
     "note": "What changed in the Telecom Site Delivery Workspace, newest first.",
