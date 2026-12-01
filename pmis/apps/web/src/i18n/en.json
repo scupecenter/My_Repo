@@ -5504,6 +5504,8 @@
     "note": "Alerts that follow the SLA of each step. Every alert is off until you turn it on.",
     "start": "Step not started",
     "start_hint": "When a step is open and nobody has started it after this share of its SLA duration (working days of its SLA rule), an alert is sent once for that opening. It uses the SLA of the step itself, not one limit for all steps.",
+    "missing": "Required attachment missing",
+    "missing_hint": "When a step has been started and still lacks a required attachment after this share of its SLA duration, the person holding the step gets an alert once. It uses the same check that blocks the submit, so the two never disagree.",
     "after": "Alert after",
     "pct_bad": "A whole number from 1 to 100.",
     "to_assignee": "Send to the person holding the step (only if active and in scope of the step's region)",

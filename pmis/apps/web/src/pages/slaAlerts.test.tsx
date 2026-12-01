@@ -29,4 +29,16 @@ describe('SLA tab', () => {
     expect(screen.getByTestId('sla-pct-bad')).toBeInTheDocument();
     expect(screen.getByTestId('sla-save')).toBeDisabled();
   });
+
+  it('the missing-attachment alert is off by default, opens its share when turned on, and blocks a bad share', async () => {
+    await signIn('pm');
+    renderApp(<SlaTab />);
+    expect(await screen.findByTestId('sla-missing')).not.toBeChecked();
+    expect(screen.getByTestId('sla-missing-pct')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('sla-missing'));
+    expect(screen.getByTestId('sla-missing-pct')).toHaveValue(80);
+    fireEvent.change(screen.getByTestId('sla-missing-pct'), { target: { value: '101' } });
+    expect(screen.getByTestId('sla-missing-bad')).toBeInTheDocument();
+    expect(screen.getByTestId('sla-save')).toBeDisabled();
+  });
 });
