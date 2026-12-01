@@ -19,7 +19,6 @@
 - **Escalate only by exception.** If a haiku agent fails the same task twice, tech-lead re-runs that one task on sonnet and records why in the PR. Never escalate a whole agent.
 - **Read narrowly.** Agents read the section they need, never the whole blueprint or the Master on every task. domain-analyst produces `docs/spec/` once, and the other agents read the spec, not the raw references.
 - **One task per session.** Hand off through files (spec, contract, PR notes), not long chat history.
-- To switch a model, edit `model:` in `.claude/agents/<name>.md`.
 
 Minimum viable team is 5 agents: merge 2 into 1, 3 into 4, and 8 into 5. Teams larger than 8 add merge conflicts without adding speed.
 
@@ -47,8 +46,8 @@ Minimum viable team is 5 agents: merge 2 into 1, 3 into 4, and 8 into 5. Teams l
 - Performance work, security review, backup and restore, the deployment runbook, and user acceptance testing with real data.
 
 ## How to run it with Claude Code
-1. Workspace lives in `pmis/` of this repository, beside the dashboard. Agent definitions are in `.claude/agents/` at the repository root. Work goes to a `develop` branch, or to the session's designated branch.
-2. Start one Claude Code session in this repository and tell it: *"Act as tech-lead. Follow ORCHESTRATION.md phase P0. Delegate to the subagents in .claude/agents and report at each gate."*
+1. Workspace lives in `pmis/` of this repository, beside the dashboard. Work goes to a `develop` branch, or to the session's designated branch.
+2. Start one Claude Code session in this repository and tell it: *"Act as tech-lead. Follow ORCHESTRATION.md phase P0. Delegate to the other agents and report at each gate."*
 3. tech-lead spawns the other agents through the Agent tool. To run them truly in parallel, each one works in its own git worktree or cloud session, on a branch `agent/<name>/<topic>`, and opens a PR to `develop`.
 4. The product owner reviews and approves at each gate. Agents never merge to `main`.
 
