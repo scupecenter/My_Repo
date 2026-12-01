@@ -131,6 +131,7 @@
     "widget_invoices": "Invoices summary",
     "widget_quick_links": "Quick links",
     "widget_templates": "Templates",
+    "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
     "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
     "settle_warn_days": "Advance warning after (days)",
@@ -285,6 +286,10 @@
     "adv_overdue": "Disbursed and unsettled for over {{days}} days",
     "adv_amount": "Open balance",
     "amounts_hidden": "Amounts follow the register's own rule and are not shown to you.",
+    "out_title": "Money in the field",
+    "out_empty": "No open advances.",
+    "out_no_custodian": "No custodian named",
+    "out_count": "{{count}} open",
     "inv_title": "Invoices",
     "inv_open": "Open invoices",
     "inv_overdue": "Past due date",
@@ -2969,6 +2974,12 @@
     "note": "The Compare with choice of the dashboard filter bar is one period for the whole page. Both options are off by default. Saved with a reason and recorded in the settings history.",
     "all_cards": "Show the change against that period on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates)",
     "remember": "Remember each person's chosen period for the next visit"
+  },
+  "dkb": {
+    "title": "Dashboard keyboard and motion",
+    "note": "Keyboard use and motion on the dashboard. Reduced motion (your device or Settings > Screens > Motion) is always respected, whatever is chosen here. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "card_keys": "J and K move between the cards of the dashboard (the focused card is outlined and scrolled into view)",
+    "still": "A still dashboard: no transitions, counters or chart animation while the dashboard is open"
   },
   "tplChanges": {
     "button": "What changed",
@@ -9174,6 +9185,7 @@
     "new_link": "Ask for a new link"
   },
   "shortcuts": {
+    "dash_cards": "On the dashboard (when switched on in Settings): move between the cards",
     "title": "Keyboard shortcuts",
     "palette": "Search and go to a page",
     "help": "Show this list",

@@ -33,7 +33,12 @@ info:
     ## Versions
     - 0.15.1062 (2026-11-29): G-4, cost baseline vs committed vs invoiced vs forecast (migration 1062, mirror `db/sql/1062_finance_cost_view.sql`). Additive: `GET /finance-hub/summary` gains `cost` (derived from the contract_boq and invoices registers, no new table); the `finance_hub` section of ui.features gains the widget `cost` and `cost_budget` (budget per package).
 
+
+
+
     - 0.15.813 (2026-11-29): no endpoint or field change (N-067, web only, no migration). The Form templates screen can build the HTML file of a checklist from a list of items; the upload, versions, approval and the task code that triggers the form are unchanged.
+    - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
+    - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
@@ -65,6 +70,7 @@ info:
     - 0.15.825 (2026-11-28): the weekly site status draft (item B5 of the A/B review). Additive. New `GET /sites/{site_id}/weekly-status-draft` (`getSiteWeeklyStatusDraft`): a weekly status DRAFT for one site, assembled from what Telecom Site Delivery Workspace already knows: the current and next milestone, the task progress, the open issues and the computed stopped-at row of 0.15.87, with the assembled text in English and Arabic. Read only; the regions of the `sites` view right, as for `GET /status-updates`. A draft only: nothing is stored and nothing is sent; the engineer edits the text before any use. No table, no permission change.
     - 0.15.482 (2026-11-28) time in stage per site (migration 0623, mirror `db/sql/622_stage_times.sql`). Additive, read only, no table. `GET /sites/{site_id}/stage-times` and `GET /reports/stage-times` (needs `view` on `sites`, caller's regions). A stage runs from its first start to the approval of its last counted task that applies (days are calendar days; an open stage counts up to today). Per site the stages are ranked slowest first with the planned days and the days over plan; across sites each stage has its finished count, average, 85th percentile and worst, its open count and average age, and the rank by average, plus the 25 slowest site and stage pairs. No grant, role or permission change.
     - 0.15.471 (2026-11-28): the address of a site can be proposed through Change Control (A1b; migration 0611, mirror `db/sql/610_site_address_change.sql`; no new path, no new table). Additive. `SiteIdentityProposal` (`POST /sites/{site_id}/change-proposals`) and the `identity` object of `SiteAdminEditRequest` (`POST /sites/{site_id}/admin-edits`) gain the optional `address` (at most 500 characters, as at site creation; null or empty clears it). One Change Control draft per field as for the other identity items: the field item is `site.address`, the result item has `field` `address`, and a hand-made Change Control record may name `site.address`. Field codes on `/identity/address`: `too_long`, `invalid`, `unchanged`. The same right proposes or approves it as for the names (no permission change); on approval the site changes and the change is audited (`site_change_applied` with the old and the new address). `SiteDetail.address` is unchanged.
+    - 0.15.1004 (2026-11-28): the outstanding-advances money tile of the Finance hub (B4; migration 0816, mirror `db/sql/816_finance_hub_outstanding.sql`). Additive and read only. New `GET /finance-hub/outstanding` (`getFinanceHubOutstanding`): the open (unsettled) advances grouped by custodian and site, one row each with the count and the money still in the field; the counted rows are the rows the register screen would show the caller, and each row's amount covers only the advances whose amounts `fin_amounts_visible` shows the caller (null when none), so no amount leaks. The `finance_hub` section of ui.features gains the widget `outstanding` (seeded on); Settings > Screens > Finance hub switches it. No table, no permission, visibility or grant change.
     - 0.15.1180 (2026-11-28): custom company score factors (K8, migration 1180, mirror `db/sql/1180_company_score_custom.sql`). Additive, on top of K5 (0820). `GET/PUT /settings/company-score/custom-factors` (`getCompanyScoreCustomFactors`, `setCompanyScoreCustomFactors`): a factor reads one measure of a closed list the score engine already computes from existing records, with good and bad limits, a weight and optional company types; weights come out of the built-in factors in proportion. `GET /companies/{id}/score` and the ranking list the factors with `source` custom. Nothing typed, no formula, no permission change.
     - 0.15.472 (2026-11-28): the consolidated site acceptance pack (field mode phase 4; no migration, no new path). Additive. `ZipExportRequest` gains the optional `pack` (`acceptance`): with `site_id` and no other filter, `POST /exports/zip` packs the approved current files of the PAC, FAC and HOTO document types of the site into one archive, one folder per document type, with `INDEX.txt` in English and Arabic and the usual `manifest.csv`. Same background job, region scope, virus-scan rule, audit and export lock (`disable_export`) as every zip; no public link. Errors: 422 `/pack` `pack_scope` (no site, or another filter), 422 `no_files` (nothing approved to pack).
     - 0.15.204 (2026-11-27): the dashboard follow-up sections, pending approvals bottleneck (owner approval 2026-11-26, dashboard proposals item 7; migration 0305). Additive and read only. `GET /dashboard/ops` gains the section `approvals` (`DashboardOpsApprovals`): the tasks waiting for review or approval (states in_review and in_approval, the same population as the Approvals inbox), their ages in calendar days since the level opened, split review against approve, and the same ages grouped by the ball-in-court role so the bottleneck role shows. The section needs the approvals view (and the sites view, like the inbox) and answers available false without them. The dashboard settings catalogue gains the card `ops_approvals`. No grant, role or permission change.
@@ -7703,6 +7709,20 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FinanceBudgetReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /finance-hub/outstanding:
+    get:
+      tags: [templates]
+      operationId: getFinanceHubOutstanding
+      summary: The outstanding-advances money tile of the Finance hub (0.15.1004, B4)
+      description: |
+        0.15.1004 (B4). Read only. The open (unsettled) advances of the `financial_advances` register grouped by custodian and site: the count of open advances and the money still in the field (the open balance of each). The counted rows are exactly the rows the register screen would show the caller (same module and region visibility, latest version only); each row's `open_amount` covers only the advances whose amounts `fin_amounts_visible` shows the caller and is null when there is no such advance in the row, so the tile never leaks an amount. `rows` is null when the caller cannot view the register's module. It writes nothing.
+      responses:
+        '200':
+          description: The tile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceHubOutstanding'}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /exports/schedules:
     get:
@@ -30329,16 +30349,35 @@ components:
         widgets:
           type: object
           additionalProperties: false
-          required: [advances, invoices, quick_links, templates]
+          required: [advances, invoices, quick_links, templates, outstanding]
           properties:
             advances: { type: boolean }
             invoices: { type: boolean }
             quick_links: { type: boolean }
             templates: { type: boolean }
             cost: { type: boolean, description: '0.15.1062: the cost card (baseline, committed, invoiced, forecast per package).' }
+            outstanding: { type: boolean }
         cost_budget: { type: object, additionalProperties: { type: number, minimum: 0, maximum: 1000000000000 }, description: '0.15.1062: the budget per package code of the BOQ packages list.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
         aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
+    FinanceHubOutstandingRow:
+      type: object
+      required: [custodian_user_id, custodian_name, site_id, site_code, site_name, site_name_ar, open_count, open_amount]
+      properties:
+        custodian_user_id: { type: [string, 'null'], format: uuid, description: 'The custodian of the advances (null when the advance names none).' }
+        custodian_name: { type: [string, 'null'] }
+        site_id: { type: [string, 'null'], format: uuid }
+        site_code: { type: [string, 'null'] }
+        site_name: { type: [string, 'null'] }
+        site_name_ar: { type: [string, 'null'] }
+        open_count: { type: integer, description: 'Open (unsettled) advances of this custodian on this site that the register screen would show the caller.' }
+        open_amount: { type: [number, 'null'], description: 'Total open balance of the advances fin_amounts_visible shows the caller amounts of; null when that is none.' }
+    FinanceHubOutstanding:
+      type: object
+      required: [rows, currency]
+      properties:
+        rows: { type: [array, 'null'], items: { $ref: '#/components/schemas/FinanceHubOutstandingRow' }, description: 'One row per custodian and site with open advances; null when the caller cannot view the financial_advances module (0.15.802, B4).' }
+        currency: { type: string }
     FinanceHubSummary:
       type: object
       required: [advances, invoices]
@@ -30446,6 +30485,13 @@ components:
       properties:
         all_cards: { type: boolean }
         remember: { type: boolean }
+    UiDashKeyboard:
+      type: object
+      description: '0.15.1075: DB-P14: keyboard navigation between dashboard cards and a still dashboard (Settings > Screens > Dashboard).'
+      additionalProperties: false
+      properties:
+        card_keys: { type: boolean }
+        still: { type: boolean }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -30500,6 +30546,7 @@ components:
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
         dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
+        dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -30521,6 +30568,7 @@ components:
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
         dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
+        dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
