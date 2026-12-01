@@ -7788,6 +7788,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/state-kind-colours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The global colour override of each state kind (state_kinds.colours)
+         * @description 0.15.1384 (FR-4 step 3). Every signed-in user may read it: the state chips render on every screen. Each kind carries its #rrggbb override or null (the shared default).
+         */
+        get: operations["getStateKindColours"];
+        /**
+         * Change the state-kind colours (reason, If-Match, audited)
+         * @description 0.15.1384 (FR-4 step 3). A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `colours` replaces the whole object: each key one of the seven kinds, each value a #rrggbb override or null (422 `validation_failed`, path `/colours/<kind>`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the object in force is 409 `invalid_transition`. Audited as `state_kind_colours_update` with before and after.
+         */
+        put: operations["setStateKindColours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/imports/match": {
         parameters: {
             query?: never;
@@ -21971,7 +21995,6 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
@@ -22979,6 +23002,11 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
+                /**
+                 * @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.
+                 * @enum {string}
+                 */
+                kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */
@@ -23056,6 +23084,11 @@ export interface components {
             groups: string[];
             sort_order: number;
             is_active: boolean;
+            /**
+             * @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.
+             * @enum {string}
+             */
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
@@ -23130,6 +23163,11 @@ export interface components {
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
+            /**
+             * @description 0.15.1382 (FR-4). Absent = neutral.
+             * @enum {string}
+             */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         ListValuePatch: {
@@ -23142,6 +23180,11 @@ export interface components {
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
+            /**
+             * @description 0.15.1382 (FR-4). Absent = unchanged.
+             * @enum {string}
+             */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         LegacyConversionProposal: {
@@ -23885,6 +23928,36 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        /** @description 0.15.1384 (FR-4 step 3). The setting `state_kinds.colours`: the global colour override of each state kind. */
+        StateKindColours: {
+            colours: {
+                open: string | null;
+                progress: string | null;
+                waiting: string | null;
+                done: string | null;
+                late: string | null;
+                rejected: string | null;
+                neutral: string | null;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        StateKindColoursInput: {
+            colours: {
+                open?: string | null;
+                progress?: string | null;
+                waiting?: string | null;
+                done?: string | null;
+                late?: string | null;
+                rejected?: string | null;
+                neutral?: string | null;
+            };
+            reason: string;
         };
         ImportsUploadPolicyInput: {
             /** @enum {string} */
@@ -43658,6 +43731,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportsUploadPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getStateKindColours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overrides. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateKindColours"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setStateKindColours: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateKindColoursInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateKindColours"];
                 };
             };
             401: components["responses"]["Unauthorized"];

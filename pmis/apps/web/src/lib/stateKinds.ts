@@ -11,16 +11,43 @@ export type StateKind = (typeof STATE_KINDS)[number];
 export const isStateKind = (v: unknown): v is StateKind =>
   typeof v === 'string' && (STATE_KINDS as readonly string[]).includes(v);
 
-/** The tone of each kind: the only place these classes are chosen. */
+/** The tone of each kind: the only place these classes are chosen. Each kind has its own CSS variable pair
+ *  (tokens.css, defaults = the shared palette), so a global override (Settings > Lists > State colours, 0.15.1384)
+ *  recolours one kind without touching the others: applyKindColours sets the pair on the root element. */
 export const KIND_TONE: Record<StateKind, string> = {
-  open: 'bg-openBg text-openInk',
-  progress: 'bg-openBg text-openInk',
-  waiting: 'bg-waitBg text-waitInk',
-  done: 'bg-doneBg text-doneInk',
-  late: 'bg-lateBg text-lateInk',
-  rejected: 'bg-lateBg text-lateInk',
-  neutral: 'bg-lockBg text-lockInk',
+  open: 'bg-kopenBg text-kopenInk',
+  progress: 'bg-kprogBg text-kprogInk',
+  waiting: 'bg-kwaitBg text-kwaitInk',
+  done: 'bg-kdoneBg text-kdoneInk',
+  late: 'bg-klateBg text-klateInk',
+  rejected: 'bg-krejBg text-krejInk',
+  neutral: 'bg-kneutBg text-kneutInk',
 };
+
+/** The CSS variable pair of each kind (the background and the ink on it). */
+export const KIND_VARS: Record<StateKind, [string, string]> = {
+  open: ['--kopenBg', '--kopenInk'],
+  progress: ['--kprogBg', '--kprogInk'],
+  waiting: ['--kwaitBg', '--kwaitInk'],
+  done: ['--kdoneBg', '--kdoneInk'],
+  late: ['--klateBg', '--klateInk'],
+  rejected: ['--krejBg', '--krejInk'],
+  neutral: ['--kneutBg', '--kneutInk'],
+};
+
+/** Applies the global overrides (null = back to the shared default) to the root element. */
+export function applyKindColours(colours: Partial<Record<StateKind, string | null>>, root: HTMLElement = document.documentElement): void {
+  for (const k of STATE_KINDS) {
+    const c = colours[k];
+    if (c) {
+      root.style.setProperty(KIND_VARS[k][0], c);
+      root.style.setProperty(KIND_VARS[k][1], inkOn(c));
+    } else {
+      root.style.removeProperty(KIND_VARS[k][0]);
+      root.style.removeProperty(KIND_VARS[k][1]);
+    }
+  }
+}
 
 /** The kind of the states that have no list value (record state, batch and job states). */
 export const SYSTEM_STATE_KIND: Record<string, StateKind> = {

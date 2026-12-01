@@ -286,6 +286,13 @@
   --lateOn:var(--ink-base);
   --lock:var(--surface-gray-7);
   --lockBg:var(--surface-gray-2);
+  --kopenBg:var(--openBg); --kopenInk:var(--openInk);
+  --kprogBg:var(--openBg); --kprogInk:var(--openInk);
+  --kwaitBg:var(--waitBg); --kwaitInk:var(--waitInk);
+  --kdoneBg:var(--doneBg); --kdoneInk:var(--doneInk);
+  --klateBg:var(--lateBg); --klateInk:var(--lateInk);
+  --krejBg:var(--lateBg); --krejInk:var(--lateInk);
+  --kneutBg:var(--lockBg); --kneutInk:var(--lockInk);
   --lockInk:var(--ink-gray-6);
   --pipe:var(--surface-gray-3);
   --scrim:var(--outline-gray-4);
@@ -647,6 +654,13 @@
   --lateOn:var(--ink-gray-9);
   --lock:var(--surface-gray-6);
   --lockBg:var(--surface-gray-2);
+  --kopenBg:var(--openBg); --kopenInk:var(--openInk);
+  --kprogBg:var(--openBg); --kprogInk:var(--openInk);
+  --kwaitBg:var(--waitBg); --kwaitInk:var(--waitInk);
+  --kdoneBg:var(--doneBg); --kdoneInk:var(--doneInk);
+  --klateBg:var(--lateBg); --klateInk:var(--lateInk);
+  --krejBg:var(--lateBg); --krejInk:var(--lateInk);
+  --kneutBg:var(--lockBg); --kneutInk:var(--lockInk);
   --lockInk:var(--ink-gray-6);
   --pipe:var(--surface-gray-3);
   --scrim:var(--outline-gray-4);
