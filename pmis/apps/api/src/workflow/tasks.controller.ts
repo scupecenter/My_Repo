@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { IdempotencyService } from '../common/idempotency.service';
 import { ProblemException } from '../common/problem';
 import { ApprovalsService } from './approvals.service';
 import { MyDayService } from './my-day.service';
@@ -29,6 +30,7 @@ export class TasksController {
     private readonly overrides: OverridesService,
     private readonly myWork: MyWorkService,
     private readonly myDay: MyDayService,
+    private readonly idem: IdempotencyService,
   ) {}
 
   @Get('tasks/:id')
@@ -166,8 +168,9 @@ export class TasksController {
 
   @Post('tasks/:id/comments')
   @HttpCode(201)
-  addComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.workflow.addComment(auth, id, body);
+  addComment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined) {
+    // 0.15.1595 (Field mode comments outbox): a queued comment replayed after a lost answer returns the first answer, not a second comment.
+    return this.idem.run(auth.user.id, `taskComment:${id}`, key, body ?? null, () => this.workflow.addComment(auth, id, body));
   }
 
   // PM item 18 (0.15.247): a 👍 reaction and a resolved flag on any comment the caller can read (task or register record).
