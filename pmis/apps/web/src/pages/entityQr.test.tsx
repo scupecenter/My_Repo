@@ -14,6 +14,7 @@ describe('entity QR labels', () => {
     expect(entityLink('company', { id: 'c1' }, 'http://x')).toBe('http://x/companies/c1');
     expect(entityLink('register_record', { key: 'snags', id: 'r1' }, 'http://x')).toBe('http://x/registers/snags/records/r1');
     expect(entityLink('warehouse_item', { code: 'A B' }, 'http://x')).toBe('http://x/warehouse?q=A%20B');
+    expect(entityLink('task', { id: 't1', site_id: 's1' }, 'http://x')).toBe('http://x/sites/s1?task=t1&row=t1');
   });
   it('one label shows the code, names and extra lines', async () => {
     renderApp(<EntityQrButton labels={[{ url: 'http://x/a', code: 'ITM-1', name: 'Cabinet', name_ar: 'خزانة', lines: ['Bin A-3'] }]} />);

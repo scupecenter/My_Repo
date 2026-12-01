@@ -11,9 +11,10 @@ import { Tip } from '@/components/Tip';
 export interface QrLabel { url: string; code: string; name?: string | null; name_ar?: string | null; lines?: string[] }
 
 /** Item 4 (ENG-5): the address a scan opens, per kind. Existing pages only, so a scan gives exactly the rights the person already has (no new door). */
-export const entityLink = (kind: 'site' | 'company' | 'register_record' | 'warehouse_item' | 'warehouse_serial', ref: { id?: string; key?: string; code?: string }, origin = window.location.origin): string => {
+export const entityLink = (kind: 'site' | 'task' | 'company' | 'register_record' | 'warehouse_item' | 'warehouse_serial', ref: { id?: string; key?: string; code?: string; site_id?: string }, origin = window.location.origin): string => {
   switch (kind) {
     case 'site': return `${origin}/sites/${ref.id}`;
+    case 'task': return `${origin}/sites/${ref.site_id}?task=${ref.id}&row=${ref.id}`;
     case 'company': return `${origin}/companies/${ref.id}`;
     case 'register_record': return `${origin}/registers/${ref.key}/records/${ref.id}`;
     default: return `${origin}/warehouse?q=${encodeURIComponent(ref.code ?? '')}`;
