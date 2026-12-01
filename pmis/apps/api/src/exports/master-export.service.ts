@@ -80,7 +80,7 @@ interface Scope {
   site_code?: string;
   /** export_kind pack: the file form. */
   pack_format?: PackFormat;
-  /** export_kind pack: `expiry` is the Expiry list (REN-1, 1517); absent = the weekly pack. */
+  /** export_kind pack: `expiry` is the Expiry list (REN-1, 1536); absent = the weekly pack. */
   pack_kind?: 'expiry';
 }
 

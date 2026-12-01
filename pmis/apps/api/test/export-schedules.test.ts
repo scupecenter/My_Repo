@@ -55,7 +55,7 @@ describe('scheduled Master export', () => {
     expect(list.find((i) => i.name === 'Pack')?.spec).toEqual({ pack: 'weekly', format: 'pdf' });
   });
 
-  it('an Expiry list schedule is saved alone and xlsx only (1517)', async () => {
+  it('an Expiry list schedule is saved alone and xlsx only (1536)', async () => {
     const a = await plainAdmin(app, db);
     const put = (body: unknown) => a.api.call('put', '/exports/schedules', body);
     expect((await put({ name: 'Expiry', cadence: 'weekly', weekday: 1, spec: { pack: 'expiry' } })).status).toBe(200);

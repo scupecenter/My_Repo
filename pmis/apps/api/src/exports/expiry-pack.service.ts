@@ -8,7 +8,7 @@ export interface ExpiryPackResult { buffer: Buffer; rows: number; sheets: string
 interface Entry { register_key: string; field: string; lead: number }
 
 /**
- * REN-1 item 3 (migration 1517): the Expiry list as a file, run by the existing scheduled export (`pack: expiry`). Nothing new is decided here: the
+ * REN-1 item 3 (migration 1536): the Expiry list as a file, run by the existing scheduled export (`pack: expiry`). Nothing new is decided here: the
  * sources are the enabled entries of the setting `expiry.radar`, and the rows are the approved current records whose date has passed or falls within
  * the longest lead time, read as the caller (row-level security) and limited to the regions the caller may view in that register, the same rule as the
  * dashboard alerts strip. A register the caller may not view is left out and the file says so. No new right, table or setting.

@@ -1,4 +1,4 @@
--- REN-1 item 3 (contract 0.15.1517): the Expiry list runs through the existing scheduled export. No table, no new job, no new setting, no grant.
+-- REN-1 item 3 (contract 0.15.1536): the Expiry list runs through the existing scheduled export. No table, no new job, no new setting, no grant.
 -- The only database change: a schedule spec may now carry `pack` 'expiry' (xlsx only) beside 'weekly'.
 -- export_schedule_save is an accumulating function (0251, 0659, 0861): patched in place, once, never redefined from an old base.
 DO $$

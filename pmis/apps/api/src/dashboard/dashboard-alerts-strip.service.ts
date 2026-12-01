@@ -25,10 +25,13 @@ export class DashboardAlertsStripService {
 
   async strip(): Promise<AlertsStrip> {
     const cfgRow = (await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]?.v as
-      { enabled?: boolean; registers?: Record<string, { field?: unknown; lead_days?: unknown }> } | undefined;
+      { enabled?: boolean; registers?: Record<string, { field?: unknown; lead_days?: unknown; enabled?: unknown }> } | undefined;
     const expiries: StripExpiry[] = [];
     if (cfgRow && cfgRow.enabled !== false && cfgRow.registers && typeof cfgRow.registers === 'object') {
-      for (const [key, v] of Object.entries(cfgRow.registers)) {
+      for (const [entryKey, v] of Object.entries(cfgRow.registers)) {
+        // 1450: a register with several date fields has entries `<register>` and `<register>#<field>`; an entry switched off is not counted
+        const key = entryKey.split('#')[0] ?? entryKey;
+        if (v?.enabled === false) continue;
         const field = typeof v?.field === 'string' && /^[a-z][a-z0-9_]{0,40}$/.test(v.field) ? v.field : null;
         const leads = Array.isArray(v?.lead_days) ? v.lead_days.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 999) : [];
         if (!field || leads.length === 0) continue;
@@ -43,7 +46,12 @@ export class DashboardAlertsStripService {
                  (SELECT d.name_ar FROM public.register_definitions d WHERE d.register_key = ${key}) AS name_ar
           FROM public.register_records r
           WHERE r.register_key = ${key} AND r.is_current AND r.state = 'approved' AND ${vis} AND (r.data ->> ${field}) ~ '^\\d{4}-\\d{2}-\\d{2}$'`))[0];
-        if (row && (row.expired > 0 || row.soon > 0)) expiries.push({ register_key: key, name_en: row.name_en ?? key, name_ar: row.name_ar, field, expired: row.expired, soon: row.soon, lead_days: lead });
+        if (row && (row.expired > 0 || row.soon > 0)) {
+          // one chip per register: the counts of its date fields add up
+          const prev = expiries.find((x) => x.register_key === key);
+          if (prev) { prev.expired += row.expired; prev.soon += row.soon; prev.lead_days = Math.max(prev.lead_days, lead); }
+          else expiries.push({ register_key: key, name_en: row.name_en ?? key, name_ar: row.name_ar, field, expired: row.expired, soon: row.soon, lead_days: lead });
+        }
       }
       expiries.sort((a, b) => b.expired - a.expired || b.soon - a.soon || a.register_key.localeCompare(b.register_key));
     }

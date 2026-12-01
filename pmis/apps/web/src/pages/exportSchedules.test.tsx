@@ -62,7 +62,7 @@ describe('Settings, Scheduled export', () => {
     expect(await screen.findByText('Weekly pack (PDF)')).toBeInTheDocument();
   });
 
-  it('offers the Expiry list as an xlsx schedule and lists it by name (1517)', async () => {
+  it('offers the Expiry list as an xlsx schedule and lists it by name (1536)', async () => {
     await signIn('pm');
     page();
     fireEvent.click(await screen.findByTestId('es-new'));
