@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.155
+  version: 0.15.1702
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
@@ -10280,6 +10280,79 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /bi/datasets:
+    get:
+      tags: [reports]
+      operationId: getBiDatasets
+      summary: The datasets of the BI feed (0.15.1702)
+      description: 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+      responses:
+        '200':
+          description: The datasets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datasets, row_cap]
+                properties:
+                  row_cap: {type: integer}
+                  datasets:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, group, title_en, title_ar]
+                      properties:
+                        key: {type: string}
+                        group: {type: string}
+                        title_en: {type: string}
+                        title_ar: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/datasets/{key}:
+    get:
+      tags: [reports]
+      operationId: getBiDatasetRows
+      summary: One page of a BI dataset (0.15.1702)
+      description: 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
+      - {name: page_size, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 5000}}
+      - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dataset, as_of, page, page_size, row_cap, total_rows, truncated, has_more, columns, rows]
+                properties:
+                  dataset: {type: string}
+                  as_of: {type: string}
+                  page: {type: integer}
+                  page_size: {type: integer}
+                  row_cap: {type: integer}
+                  total_rows: {type: integer}
+                  truncated: {type: boolean}
+                  has_more: {type: boolean}
+                  columns:
+                    type: array
+                    items:
+                      type: object
+                      required: [code, label_en]
+                      properties:
+                        code: {type: string}
+                        label_en: {type: string}
+                  rows:
+                    type: array
+                    items: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/contractor-performance:
     get:
       tags: [registers]
