@@ -6,7 +6,7 @@ Status: spec. Re-written in the terms of current main (it replaces the draft of 
 Registers widen through configuration in Settings, not through code: their columns, their widths and their fields. A new column or a wider field is a setting an administrator changes, with a reason, and not a migration per register.
 
 ## What main already provides
-- Settings > Registers > Columns (`register_fields`): add, rename, hide and reorder columns of any register, with a reason; a hidden column keeps its data.
+- Settings > Registers > Columns (`register_fields`): the columns of every register, built-in and custom, are managed here (see `docs/plans/2026-11-25-columns-and-direct-edit.md`, Settings and columns).
 - Settings > Registers > Custom registers (`docs/ops/custom-registers.md`, migration 0592): a register with its own columns, without code and without a migration per register.
 - Per-column flags set in the same screen (for example the "From latest" prefill flag, `docs/specs/b3-prefill-new-record.md`).
 
