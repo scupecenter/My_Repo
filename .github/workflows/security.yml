@@ -77,8 +77,8 @@ jobs:
         working-directory: pmis
         run: |
           mkdir -p sbom
-          (cd apps/api && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
-          (cd apps/web && npm sbom --sbom-format spdx --omit=dev > ../../sbom/web.spdx.json)
+          (cd apps/api && npm ci --ignore-scripts && npm sbom --sbom-format spdx --omit=dev > ../../sbom/api.spdx.json)
+          (cd apps/web && npm ci --ignore-scripts && npm sbom --sbom-format spdx --omit=dev > ../../sbom/web.spdx.json)
           (cd sbom && sha256sum api.spdx.json web.spdx.json > SHA256SUMS)
       # S-5: a second vulnerability source next to npm audit: osv-scanner checks the same production
       # SBOMs against the OSV database. Fails on HIGH or CRITICAL findings (the same bar as grype and npm audit).
