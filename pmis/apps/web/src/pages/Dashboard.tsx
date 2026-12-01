@@ -36,6 +36,7 @@ import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { EmptyState } from "@/components/States";
+import { StandardTable } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
@@ -89,6 +90,15 @@ import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
+type StreamItem = Dash["streams"]["items"][number];
+type RegionItem = Dash["regions"]["items"][number];
+type SwapRow = NonNullable<NonNullable<DashboardExtras["swap_relocation"]>["rows"]>[number];
+const STREAM_KEYS = ["done", "in_progress", "not_due", "not_started", "na", "on_hold"] as const;
+/** done/in progress/not yet started of one stream in one region, "–" when the region has none. */
+const regionTriple = (s: StreamItem, regionId: number | string): string => {
+  const c = s.by_region.find((x) => x.region_id === regionId);
+  return c ? `${c.done ?? 0}/${c.in_progress ?? 0}/${(c.not_due ?? 0) + (c.not_started ?? 0)}` : "–";
+};
 const STATUSES = [
   "not_started",
   "in_progress",
@@ -496,56 +506,15 @@ function F13Panel({
           <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
         ) : (
           <>
-            <table className="w-full text-sm" data-testid="dash-swap-table">
-              <thead>
-                <tr className="text-start text-mute">
-                  <th className="text-start">{t("dash.f13.sw_scenario")}</th>
-                  <th className="text-end">{t("dash.f13.sw_total")}</th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.in_progress")}
-                  </th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.completed")}
-                  </th>
-                  <th className="text-end">{t("dash.f13.overall.on_hold")}</th>
-                  <th className="text-end">
-                    {t("dash.f13.overall.cancelled")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {(sw.rows ?? []).map((r) => (
-                  <tr
-                    key={r.scenario}
-                    className="border-t border-line"
-                    data-testid="dash-swap-row"
-                    data-scenario={r.scenario}
-                  >
-                    <td>{t(`dash.f13.scen.${r.scenario}`)}</td>
-                    <td className="text-end tnum">
-                      <Link
-                        to={sitesLink({ scenario: r.scenario })}
-                        className="underline"
-                      >
-                        {r.sites_total}
-                      </Link>
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.in_progress}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.completed}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.on_hold}
-                    </td>
-                    <td className="text-end tnum">
-                      {r.by_overall_status.cancelled}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <StandardTable<SwapRow> screen="dash-swap" testid="dash-swap-table" ariaLabel={t("dash.f13.sw_scenario")} search={false} export={false} exportName="dash-swap" noun="items"
+              cols={[
+                { id: "scenario", label: t("dash.f13.sw_scenario"), w: 220, pinned: true, text: (r) => t(`dash.f13.scen.${r.scenario}`), cell: (r) => t(`dash.f13.scen.${r.scenario}`) },
+                { id: "total", label: t("dash.f13.sw_total"), w: 110, text: (r) => String(r.sites_total), cell: (r) => (
+                  <span className="tnum"><Link to={sitesLink({ scenario: r.scenario })} className="underline">{r.sites_total}</Link></span>
+                ) },
+                ...(["in_progress", "completed", "on_hold", "cancelled"] as const).map((k) => ({ id: k, label: t(`dash.f13.overall.${k}`), w: 110, text: (r: SwapRow) => String(r.by_overall_status[k]), cell: (r: SwapRow) => <span className="tnum">{r.by_overall_status[k]}</span> })),
+              ]}
+              rows={sw.rows ?? []} rowId={(r) => r.scenario} rowTestId={() => "dash-swap-row"} rowAttrs={(r) => ({ "data-scenario": r.scenario })} />
             {(sw.unscenarioed ?? 0) > 0 && (
               <p className="mt-2 text-xs text-waitInk">
                 {t("dash.f13.sw_unscenarioed", { n: sw.unscenarioed })}
@@ -2117,68 +2086,16 @@ export function Dashboard() {
                       })}
                       testid="dash-streams-chart"
                     />
-                    <div className="overflow-x-auto">
-                      <table
-                        className="mt-2 w-full text-sm"
-                        data-testid="dash-streams-table"
-                      >
-                        <thead>
-                          <tr className="text-start text-mute">
-                            <th className="py-1 text-start">
-                              {t("dash.streams.stream")}
-                            </th>
-                            {[
-                              "done",
-                              "in_progress",
-                              "not_due",
-                              "not_started",
-                              "na",
-                              "on_hold",
-                            ].map((k) => (
-                              <th key={k} className="px-2 text-end">
-                                {t(`dash.streams.${k}`)}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {d.streams.items.map((s) => (
-                            <tr
-                              key={s.code}
-                              className="border-t border-line"
-                              data-testid={`dash-stream-${s.code}`}
-                            >
-                              <td className="py-1">
-                                <Link
-                                  className="font-semibold hover:underline"
-                                  to={sites({ stream: s.code })}
-                                >
-                                  {streamName(t, i18n.language, s)}
-                                </Link>
-                              </td>
-                              {(
-                                [
-                                  "done",
-                                  "in_progress",
-                                  "not_due",
-                                  "not_started",
-                                  "na",
-                                  "on_hold",
-                                ] as const
-                              ).map((k) => (
-                                <td
-                                  key={k}
-                                  className="px-2 text-end tnum"
-                                  data-testid={`dash-stream-${s.code}-${k}`}
-                                >
-                                  {s.counts[k] ?? 0}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <StandardTable<StreamItem> screen="dash-streams" testid="dash-streams-table" ariaLabel={t("dash.streams.title")} search={false} export={false} exportName="dash-streams" noun="items"
+                      cols={[
+                        { id: "stream", label: t("dash.streams.stream"), w: 190, pinned: true, text: (s) => streamName(t, i18n.language, s), cell: (s) => (
+                          <Link className="font-semibold hover:underline" to={sites({ stream: s.code })}>{streamName(t, i18n.language, s)}</Link>
+                        ) },
+                        ...STREAM_KEYS.map((k) => ({ id: k, label: t(`dash.streams.${k}`), w: 110, text: (s: StreamItem) => String(s.counts[k] ?? 0), cell: (s: StreamItem) => (
+                          <span className="tnum" data-testid={`dash-stream-${s.code}-${k}`}>{s.counts[k] ?? 0}</span>
+                        ) })),
+                      ]}
+                      rows={d.streams.items} rowId={(s) => s.code} rowTestId={(s) => `dash-stream-${s.code}`} />
                     {d.streams.items.some((s) => s.by_region.length > 1) && (
                       <details
                         className="mt-2"
@@ -2187,49 +2104,12 @@ export function Dashboard() {
                         <summary className="cursor-pointer text-sm font-semibold">
                           {t("dash.streams.by_region")}
                         </summary>
-                        <div className="overflow-x-auto">
-                          <table className="mt-1 w-full text-sm">
-                            <thead>
-                              <tr className="text-mute">
-                                <th className="py-1 text-start">
-                                  {t("dash.streams.stream")}
-                                </th>
-                                {d.filters.regions.map((r) => (
-                                  <th key={r.id} className="px-2 text-end">
-                                    {ar && r.name_ar ? r.name_ar : r.name_en}
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {d.streams.items.map((s) => (
-                                <tr
-                                  key={s.code}
-                                  className="border-t border-line"
-                                >
-                                  <td className="py-1">
-                                    {streamName(t, i18n.language, s)}
-                                  </td>
-                                  {d.filters.regions.map((r) => {
-                                    const c = s.by_region.find(
-                                      (x) => x.region_id === r.id,
-                                    );
-                                    return (
-                                      <td
-                                        key={r.id}
-                                        className="px-2 text-end tnum"
-                                      >
-                                        {c
-                                          ? `${c.done ?? 0}/${c.in_progress ?? 0}/${(c.not_due ?? 0) + (c.not_started ?? 0)}`
-                                          : "–"}
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                        <StandardTable<StreamItem> screen="dash-streams-regions" testid="dash-streams-regions-table" ariaLabel={t("dash.streams.by_region")} search={false} export={false} exportName="dash-streams-regions" noun="items"
+                          cols={[
+                            { id: "stream", label: t("dash.streams.stream"), w: 170, pinned: true, text: (s) => streamName(t, i18n.language, s), cell: (s) => streamName(t, i18n.language, s) },
+                            ...d.filters.regions.map((r) => ({ id: `r_${r.id}`, label: ar && r.name_ar ? r.name_ar : r.name_en, w: 120, text: (s: StreamItem) => regionTriple(s, r.id), cell: (s: StreamItem) => <span className="tnum">{regionTriple(s, r.id)}</span> })),
+                          ]}
+                          rows={d.streams.items} rowId={(s) => s.code} />
                         <p className="text-xs text-mute">
                           {t("dash.streams.triple")}
                         </p>
@@ -2701,87 +2581,33 @@ export function Dashboard() {
                 <>
                   {/* regions */}
                   <Card title={t("dash.regions.title")} testid="dash-regions">
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[640px] text-sm">
-                        <thead>
-                          <tr className="text-mute">
-                            <th className="py-1 text-start">
-                              {t("sites.region")}
-                            </th>
-                            <th className="px-2 text-end">
-                              {t("dash.regions.sites")}
-                            </th>
-                            {STATUSES.slice(0, 4).map((s) => (
-                              <th key={s} className="px-2 text-end">
-                                {t(`status.${s}`)}
-                              </th>
-                            ))}
-                            <th className="px-2 text-end">
-                              {t("dash.regions.late")}
-                            </th>
-                            <th className="px-2 text-start">
-                              {t("dash.regions.progress")}
-                            </th>
-                            <th className="px-2 text-end">
-                              {t("dash.regions.forecast")}
-                            </th>
-                            <th className="px-2 text-end">
-                              {t("dash.regions.health")}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {d.regions.items.map((r) => (
-                            <tr
-                              key={r.region_id}
-                              className="border-t border-line"
-                              data-testid={`dash-region-${r.region_id}`}
-                            >
-                              <td className="py-1">
-                                <Link
-                                  className="font-semibold hover:underline"
-                                  to={`/sites?region_id=${r.region_id}`}
-                                >
-                                  {regionName(r)}
-                                </Link>
-                              </td>
-                              <td className="px-2 text-end tnum">
-                                {num(r.sites_total)}
-                              </td>
-                              {STATUSES.slice(0, 4).map((s) => (
-                                <td key={s} className="px-2 text-end tnum">
-                                  {num(r.by_overall_status?.[s] ?? 0)}
-                                  <MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} />
-                                </td>
-                              ))}
-                              <td className="px-2 text-end tnum">
-                                {num(r.late ?? 0)}
-                                <MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" />
-                              </td>
-                              <td className="min-w-32 px-2">
-                                <div className="flex items-center gap-2">
-                                  <div className="flex-1">
-                                    <Bar value={r.progress_pct} />
-                                  </div>
-                                  <span className="tnum">
-                                    {pct(r.progress_pct)}
-                                  </span>
-                                  <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
-                                </div>
-                              </td>
-                              <td className="px-2 text-end tnum" data-testid={`dash-region-forecast-${r.region_id}`}>
-                                {fmtDate(r.forecast_date, i18n.language) || "–"}
-                              </td>
-                              <td className="px-2 text-end tnum">
-                                {r.health_score == null
-                                  ? "–"
-                                  : Number(r.health_score.toFixed(0))}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <StandardTable<RegionItem> screen="dash-regions" testid="dash-regions-table" ariaLabel={t("dash.regions.title")} search={false} export={false} exportName="dash-regions" noun="items"
+                      cols={[
+                        { id: "region", label: t("sites.region"), w: 170, pinned: true, text: (r) => regionName(r), cell: (r) => (
+                          <Link className="font-semibold hover:underline" to={`/sites?region_id=${r.region_id}`}>{regionName(r)}</Link>
+                        ) },
+                        { id: "sites", label: t("dash.regions.sites"), w: 90, text: (r) => String(r.sites_total), cell: (r) => <span className="tnum">{num(r.sites_total)}</span> },
+                        ...STATUSES.slice(0, 4).map((s) => ({ id: `st_${s}`, label: t(`status.${s}`), w: 110, text: (r: RegionItem) => String(r.by_overall_status?.[s] ?? 0), cell: (r: RegionItem) => (
+                          <span className="tnum">{num(r.by_overall_status?.[s] ?? 0)}<MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} /></span>
+                        ) })),
+                        { id: "late", label: t("dash.regions.late"), w: 100, text: (r) => String(r.late ?? 0), cell: (r) => (
+                          <span className="tnum">{num(r.late ?? 0)}<MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" /></span>
+                        ) },
+                        { id: "progress", label: t("dash.regions.progress"), w: 260, text: (r) => String(r.progress_pct ?? ""), cell: (r) => (
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1"><Bar value={r.progress_pct} /></div>
+                            <span className="tnum">{pct(r.progress_pct)}</span>
+                            <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
+                          </div>
+                        ) },
+                        { id: "forecast", label: t("dash.regions.forecast"), w: 130, text: (r) => fmtDate(r.forecast_date, i18n.language) || "", cell: (r) => (
+                          <span className="tnum" data-testid={`dash-region-forecast-${r.region_id}`}>{fmtDate(r.forecast_date, i18n.language) || "–"}</span>
+                        ) },
+                        { id: "health", label: t("dash.regions.health"), w: 100, text: (r) => (r.health_score == null ? "" : String(Number(r.health_score.toFixed(0)))), cell: (r) => (
+                          <span className="tnum">{r.health_score == null ? "–" : Number(r.health_score.toFixed(0))}</span>
+                        ) },
+                      ]}
+                      rows={d.regions.items} rowId={(r) => String(r.region_id)} rowTestId={(r) => `dash-region-${r.region_id}`} />
                   </Card>
                 </>
               ),
