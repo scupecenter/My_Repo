@@ -45,7 +45,7 @@ describe('entity page', () => {
     }
   });
 
-  it('counts open, overdue and last activity per group from the kind (1196), and keeps the closed states in Settings', async () => {
+  it('counts open, overdue and last activity per group from the kind (1720), and keeps the closed states in Settings', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
     const rec = await db.query(`SELECT entity_id FROM register_records WHERE is_current LIMIT 1`);
     if (rec.rows[0]) {
