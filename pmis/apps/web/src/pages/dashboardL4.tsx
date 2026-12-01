@@ -3,16 +3,13 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 
 function Loading({ id }: { id: string }) {
-  const { t } = useTranslation();
-  return (
-    <p className="text-mute" role="status" data-testid={id}>
-      {t("common.loading")}
-    </p>
-  );
+  return <LoadingSkeleton rows={3} testid={id} />;
 }
 
 /** L4 (contract 0.15.563): the open invoices, their ages, due dates and the overdue. Read only, counts and ages, no amounts. */
@@ -34,9 +31,7 @@ export function OpsInvoicesCard({ ops }: { ops: Ops }) {
       }
     >
       {!c.available ? (
-        <p className="text-mute" data-testid="dash-invoices-unavailable">
-          {t("dash.ops.unavailable_invoices")}
-        </p>
+        <NoAccess testid="dash-invoices-unavailable" reason={t("dash.ops.unavailable_invoices")} />
       ) : (
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.inv_hint")}</p>
@@ -87,9 +82,7 @@ export function OpsWarehouseCard({ ops }: { ops: Ops }) {
       }
     >
       {!c.available ? (
-        <p className="text-mute" data-testid="dash-warehouse-unavailable">
-          {t("dash.ops.unavailable_warehouse")}
-        </p>
+        <NoAccess testid="dash-warehouse-unavailable" reason={t("dash.ops.unavailable_warehouse")} />
       ) : (
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.wh_hint")}</p>
@@ -136,9 +129,7 @@ export function OpsStaleCard({ ops }: { ops: Ops }) {
       }
     >
       {!c.available ? (
-        <p className="text-mute" data-testid="dash-stale-unavailable">
-          {t("dash.ops.unavailable_risks")}
-        </p>
+        <NoAccess testid="dash-stale-unavailable" reason={t("dash.ops.unavailable_risks")} />
       ) : (
         <div>
           <p className="mb-3 text-sm text-mute">{t("dash.ops.stale_hint", { days: c.stale_days ?? 30 })}</p>
@@ -150,8 +141,8 @@ export function OpsStaleCard({ ops }: { ops: Ops }) {
                   <b className={`ms-1 tnum ${c[k]!.stale > 0 ? "text-waitInk" : ""}`}>{t("dash.ops.stale_of", { stale: c[k]!.stale, open: c[k]!.open })}</b>
                 </span>
               ) : (
-                <span key={k} className="text-mute" data-testid={`dash-stale-${k}-unavailable`}>
-                  {t(`dash.ops.unavailable_${k}`)}
+                <span key={k} className="text-mute" title={t(`dash.ops.unavailable_${k}`)} data-testid={`dash-stale-${k}-unavailable`} data-no-access="true">
+                  {t("dash.no_access")}
                 </span>
               ),
             )}

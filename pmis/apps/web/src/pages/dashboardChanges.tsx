@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Changes = NonNullable<Ops>["changes_meetings"];
@@ -15,9 +17,7 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-changes-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-changes-loading" />
     );
   const c: Changes = ops.changes_meetings;
   return (
@@ -45,9 +45,7 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
         <section aria-label={t("dash.ops.changes_part")} data-testid="dash-changes-part">
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.changes_part")}</h4>
           {!c.changes.available ? (
-            <p className="text-mute" data-testid="dash-changes-unavailable">
-              {t("dash.ops.unavailable_changes")}
-            </p>
+            <NoAccess testid="dash-changes-unavailable" reason={t("dash.ops.unavailable_changes")} />
           ) : (
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">
@@ -77,9 +75,7 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
         <section aria-label={t("dash.ops.actions_part")} data-testid="dash-actions-part">
           <h4 className="mb-2 text-sm font-semibold">{t("dash.ops.actions_part")}</h4>
           {!c.actions.available ? (
-            <p className="text-mute" data-testid="dash-actions-unavailable">
-              {t("dash.ops.unavailable_actions")}
-            </p>
+            <NoAccess testid="dash-actions-unavailable" reason={t("dash.ops.unavailable_actions")} />
           ) : (
             <div>
               <div className="mb-3 flex flex-wrap gap-2 text-sm">

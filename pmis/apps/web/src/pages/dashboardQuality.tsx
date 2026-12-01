@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
+import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Quality = NonNullable<NonNullable<Ops>["quality"]>;
@@ -18,9 +20,7 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-quality-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-quality-loading" />
     );
   const q: Quality = ops.quality;
   return (
@@ -36,9 +36,7 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.quality_hint")}</p>
       {!q.available ? (
-        <p className="text-mute" data-testid="dash-quality-unavailable">
-          {t("dash.ops.unavailable_quality")}
-        </p>
+        <NoAccess testid="dash-quality-unavailable" reason={t("dash.ops.unavailable_quality")} />
       ) : (
         <div className="flex flex-wrap gap-2 text-sm" data-testid="dash-quality">
           <span className="chip border border-line" data-testid="dash-quality-snags-open">

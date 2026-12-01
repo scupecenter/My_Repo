@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card } from "./dashboardBits";
+import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Permits = NonNullable<NonNullable<Ops>["permits_hse"]>;
@@ -16,9 +18,7 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-permits-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-permits-loading" />
     );
   const p: Permits = ops.permits_hse;
   if (!p.available) {
@@ -28,9 +28,7 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
         testid="dash-ops-permits"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute" data-testid="dash-permits-unavailable">
-          {t("dash.ops.unavailable_permits")}
-        </p>
+        <NoAccess testid="dash-permits-unavailable" reason={t("dash.ops.unavailable_permits")} />
       </Card>
     );
   }

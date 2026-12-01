@@ -1597,7 +1597,7 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
   const key = registerKey ?? params.key ?? "";
   const defs = useRegisterDefs();
   if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
+  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
     return defs.isError ? (
@@ -1622,7 +1622,7 @@ export function RegisterRecordPage() {
   const { key = "", id = "" } = useParams();
   const defs = useRegisterDefs();
   if (!isLive(key) && !isCustomKey(key)) return <RegisterSoon name={key} />;
-  if (defs.isLoading) return <p className="text-mute">{t("common.loading")}</p>;
+  if (defs.isLoading) return <LoadingSkeleton rows={3} />;
   const def = defs.data?.find((d) => d.register_key === key);
   if (!def)
     return defs.isError ? (

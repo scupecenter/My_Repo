@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Part = NonNullable<NonNullable<Ops>["gecol_hlc"]["gecol"]>;
@@ -25,9 +27,7 @@ function UtilityPart({
   const { t } = useTranslation();
   if (!part.available) {
     return (
-      <p className="text-mute" data-testid={`${testid}-unavailable`}>
-        {t(`dash.ops.unavailable_${kind}`)}
-      </p>
+      <NoAccess testid={`${testid}-unavailable`} reason={t(`dash.ops.unavailable_${kind}`)} />
     );
   }
   return (
@@ -76,9 +76,7 @@ export function OpsReadinessCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-readiness-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-readiness-loading" />
     );
   const g = ops.gecol_hlc;
   return (

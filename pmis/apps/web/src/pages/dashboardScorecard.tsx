@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
+import { NoAccess } from "./dashboardNoAccess";
+import { LoadingSkeleton } from '@/components/States';
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
@@ -27,9 +29,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-scorecard-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-scorecard-loading" />
     );
   const s: Scorecard = ops.contractor_scorecard;
   return (
@@ -45,9 +45,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.scorecard_hint")}</p>
       {!s.available ? (
-        <p className="text-mute" data-testid="dash-scorecard-unavailable">
-          {t("dash.ops.unavailable_scorecard")}
-        </p>
+        <NoAccess testid="dash-scorecard-unavailable" reason={t("dash.ops.unavailable_scorecard")} />
       ) : (
         <div data-testid="dash-scorecard">
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
@@ -107,6 +105,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           {s.worst && s.worst.length > 0 && (
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
             <table className="w-full text-sm" data-testid="dash-scorecard-worst">
               <thead className="text-mute">
                 <tr>
@@ -137,6 +136,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
