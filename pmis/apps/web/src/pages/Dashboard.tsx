@@ -643,6 +643,9 @@ export function Dashboard() {
         <ChangeChip testid={testid} mode={cmp} unit={unit} goodUp={goodUp} delta={changeOf(cur, prev)} />
       </>
     ) : null;
+  // DB-P10b: the earlier figure of a row of a table is the row with the same key in the earlier response (no chip when the row or the figure is missing)
+  const prevRegion = (id: string | number) => pd?.regions.items.find((x) => String(x.region_id) === String(id));
+  const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
@@ -2260,6 +2263,7 @@ export function Dashboard() {
                                   data-testid={`dash-stream-${s.code}-${k}`}
                                 >
                                   {s.counts[k] ?? 0}
+                                  {cmpChip(`dash-stream-${s.code}-${k}-change`, s.counts[k] ?? 0, prevStream(s.code) ? (prevStream(s.code)?.counts[k] ?? 0) : null, "", k === "done" ? true : k === "not_started" || k === "on_hold" ? false : undefined)}
                                 </td>
                               ))}
                             </tr>
@@ -2355,16 +2359,19 @@ export function Dashboard() {
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_on_time}
                           </b>
+                          {cmpChip("dash-sla-on-time-change", d.sla.totals.open_on_time, pd?.sla.totals.open_on_time, "", true)}
                         </span>
                         <span className="chip bg-waitBg text-waitInk">
                           {t("dash.sla.at_risk")}{" "}
                           <b className="ms-1 tnum">
                             {d.sla.totals.open_at_risk}
                           </b>
+                          {cmpChip("dash-sla-at-risk-change", d.sla.totals.open_at_risk, pd?.sla.totals.open_at_risk, "", false)}
                         </span>
                         <span className="chip bg-lateBg text-lateInk">
                           {t("dash.sla.late")}{" "}
                           <b className="ms-1 tnum">{d.sla.totals.open_late}</b>
+                          {cmpChip("dash-sla-late-change", d.sla.totals.open_late, pd?.sla.totals.open_late, "", false)}
                         </span>
                         <span className="chip border border-line">
                           {t("dash.sla.completed")}{" "}
@@ -2538,6 +2545,7 @@ export function Dashboard() {
                             >
                               {t("dash.issues.open")}{" "}
                               <b className="ms-1 tnum">{num(d.issues.open_total)}</b>
+                              {cmpChip("dash-issues-open-change", d.issues.open_total, pd?.issues?.open_total, "", false)}
                             </span>
                             <span
                               className="chip border border-line"
@@ -2547,6 +2555,7 @@ export function Dashboard() {
                               <b className="ms-1 tnum">
                                 {num(d.issues.sites_with_open_issue)}
                               </b>
+                              {cmpChip("dash-issues-sites-change", d.issues.sites_with_open_issue, pd?.issues?.sites_with_open_issue, "", false)}
                             </span>
                             {d.issues.oldest_age_wd != null && (
                               <span className="chip border border-line">
@@ -2754,6 +2763,7 @@ export function Dashboard() {
                                 u: d.delay.unattributed_pct,
                               })}
                             </span>{" "}
+                            {cmpChip("dash-delay-total-change", d.delay.total_late_working_days, pd?.delay.total_late_working_days, "", false)}{" "}
                             {(d.delay.suspended_working_days ?? 0) > 0 && (
                               <span data-testid="dash-delay-suspended">
                                 {t("dash.delay.suspended", {
@@ -2836,15 +2846,18 @@ export function Dashboard() {
                               </td>
                               <td className="px-2 text-end tnum">
                                 {num(r.sites_total)}
+                                {cmpChip(`dash-region-${r.region_id}-sites-change`, r.sites_total, prevRegion(r.region_id)?.sites_total)}
                               </td>
                               {STATUSES.slice(0, 4).map((s) => (
                                 <td key={s} className="px-2 text-end tnum">
                                   {num(r.by_overall_status?.[s] ?? 0)}
+                                  {cmpChip(`dash-region-${r.region_id}-${s}-change`, r.by_overall_status?.[s] ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.by_overall_status?.[s] ?? 0) : null)}
                                   <MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} />
                                 </td>
                               ))}
                               <td className="px-2 text-end tnum">
                                 {num(r.late ?? 0)}
+                                {cmpChip(`dash-region-${r.region_id}-late-change`, r.late ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.late ?? 0) : null, "", false)}
                                 <MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" />
                               </td>
                               <td className="min-w-32 px-2">
@@ -2855,6 +2868,7 @@ export function Dashboard() {
                                   <span className="tnum">
                                     {pct(r.progress_pct)}
                                   </span>
+                                  {cmpChip(`dash-region-${r.region_id}-progress-change`, r.progress_pct, prevRegion(r.region_id)?.progress_pct, " pt", true)}
                                   <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
                                 </div>
                               </td>
@@ -2865,6 +2879,7 @@ export function Dashboard() {
                                 {r.health_score == null
                                   ? na()
                                   : num(Number(r.health_score.toFixed(0)))}
+                                {cmpChip(`dash-region-${r.region_id}-health-change`, r.health_score == null ? null : Number(r.health_score.toFixed(0)), prevRegion(r.region_id)?.health_score == null ? null : Number((prevRegion(r.region_id)?.health_score ?? 0).toFixed(0)), "", true)}
                               </td>
                             </tr>
                           ))}

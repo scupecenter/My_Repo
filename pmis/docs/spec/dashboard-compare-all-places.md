@@ -1,6 +1,6 @@
 # Dashboard Compare with: the places left out of DB-P10 (DB-P10b)
 
-Status: SPEC, draft. Product: Telecom Site Delivery Workspace. Non-AI, additive.
+Status: step 1 BUILT (tables and the list totals, this PR); steps 2 (map) and 3 (finance and ops) follow in this order. Product: Telecom Site Delivery Workspace. Non-AI, additive.
 
 ## Why
 DB-P10 (#1234, migration 1074, option `all_cards`) put the change chip on the headline cards and left out the map, tables, lists and the finance and ops cards. That exclusion was not agreed: "one period for all cards" must cover them. This spec says, for each place, how it takes the same `cmp` period (none, week, month), where the earlier figure comes from, and what it cannot show.
@@ -42,3 +42,11 @@ Web: chips on a table row, a list header and the map header, none when the earli
 ## Rollout
 - Applies to: the PMO and every tab that shows these cards, when `all_cards` is on and a period is chosen. Off by default.
 - Does not apply: the Ops comparison card (`ops_compare`, item 10) keeps its own comparison; budget-versus-plan chips; records removed after the date.
+
+## Build order and state
+1. Tables and list totals (built): regions table (sites, each status, late, progress, health), streams table (each count), SLA totals (on time, at risk, late), issues (open, sites with an open issue), delay (total late working days). Chip from the earlier response matched by region id or stream code; none when the row or figure is missing. The bar charts (issues by owner, delay by party, SLA by stage) show no per-bar chip; their header totals do.
+2. Map header counts and the optional per-site marker.
+3. Finance and ops cards with the optional `ref_date` of `GET /dashboard/ops`.
+
+## Follow-up recorded here (not part of this feature)
+- `dash_sec_delay` (about 340 ms of a 1.3 s dash_overview call on 1000 sites, measured in CI run 46568585092 of PR #1401): its per-row correlated sub-selects (suspension, delay period, proposed period) over one row per late task and late working day. No plan evidence yet (the full-plan diagnostic did not start a CI run), so no rewrite was made. Low priority after migration 1360 (the export is at about half of its budget). A fix needs identical delay attribution figures, proved by a same-output test.
