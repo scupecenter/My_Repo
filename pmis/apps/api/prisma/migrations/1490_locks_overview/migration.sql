@@ -1,4 +1,4 @@
--- Migration 1490 (item 22, unified Locks page; owner approval relayed by the project lead 2026-12-01 17:58). Additive, no table, no new right.
+-- Migration 1490 (item 22, unified Locks page). Additive, no table, no new right.
 --   1. locks_overview(): ONE read-only list over the three lock systems: register locks (0103: record and column), entity locks (0565/1470: record and
 --      column) and the sequencing locks of sites (0085: the sites whose workflow locks are switched OFF). System Admin only. Enforcement is unchanged.
 --   2. ent_lock_check (1470) answers "locked" only to a caller who can see the target. For a target the caller cannot see it returns, and the writer's
