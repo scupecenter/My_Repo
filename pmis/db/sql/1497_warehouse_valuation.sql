@@ -1,5 +1,5 @@
--- 1361_warehouse_valuation: optional unit cost on warehouse receipt lines and a stock value (Warehouse > Stock, dashboard stock card). Off by default.
--- Mirror: db/sql/1361_warehouse_valuation.sql (same number and name, byte-identical).
+-- 1497_warehouse_valuation: optional unit cost on warehouse receipt lines and a stock value (Warehouse > Stock, dashboard stock card). Off by default.
+-- Mirror: db/sql/1497_warehouse_valuation.sql (same number and name, byte-identical).
 --
 --   * wh_movement_lines.unit_cost (numeric, optional, never negative): the price of one unit on a receipt line (PL / OPEN). Issues, returns and adjustments carry none.
 --   * Setting warehouse.valuation = {"enabled": false}: off by default, guarded like 0294, changed only through admin_set_wh_valuation (System Admin, reason, audited).
