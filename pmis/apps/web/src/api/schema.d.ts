@@ -12457,7 +12457,7 @@ export interface paths {
         };
         /**
          * Pairs of records that look like one (DI-5, read only)
-         * @description 0.15.1631. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.
+         * @description 0.15.1641. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.
          */
         get: operations["getImportDuplicates"];
         put?: never;
