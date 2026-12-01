@@ -15,13 +15,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * My private note on a task or a record (0.15.1477)
-         * @description 0.15.1477 (migration 1477). Always the caller's own note; an empty body and a null `updated_at` when there is none. Nobody else can read it.
+         * My private note on a task or a record (0.15.1903)
+         * @description 0.15.1903 (migration 1903). Always the caller's own note; an empty body and a null `updated_at` when there is none. Nobody else can read it.
          */
         get: operations["getPrivateNote"];
         /**
-         * Save my private note on a task or a record (0.15.1477)
-         * @description 0.15.1477 (migration 1477). Replaces the caller's note; an empty text clears it (the row stays). The record must exist (404 otherwise); more than 4000 characters is 422.
+         * Save my private note on a task or a record (0.15.1903)
+         * @description 0.15.1903 (migration 1903). Replaces the caller's note; an empty text clears it (the row stays). The record must exist (404 otherwise); more than 4000 characters is 422.
          */
         put: operations["putPrivateNote"];
         post?: never;
