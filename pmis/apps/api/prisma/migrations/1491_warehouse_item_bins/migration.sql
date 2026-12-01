@@ -1,4 +1,4 @@
--- Migration 1491 (item 10, bin/shelf per item per store; Ahmed approved option B at 18:05:45 and the exact grant list at 18:10:42 EET, relayed by the project lead).
+-- Migration 1491 (item 10, bin/shelf per item per store).
 -- Additive. OFF by default (setting warehouse.bins.enabled).
 --   1. warehouse_item_bins(item_id, site_id, region_id, bin_location, version, updated_at, updated_by): one text per item per store. A store is the site that holds the stock
 --      (the same key as warehouse_site_qty). RLS enabled and forced, region rules of the site-bound tables (app_region_check) for read and write. Composite FK to
