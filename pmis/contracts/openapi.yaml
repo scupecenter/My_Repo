@@ -27496,11 +27496,12 @@ components:
           type: array
           items:
             type: object
-            required: [person, weekly_hours, configured, unestimated, cells]
+            required: [person, weekly_hours, configured, off_matrix, unestimated, cells]
             properties:
               person: { $ref: '#/components/schemas/UserRef' }
               weekly_hours: { type: number }
               configured: { type: boolean, description: 'True when the person has an own entry; false when the default applies.' }
+              off_matrix: { type: boolean, description: 'True when the person is named in no Responsibility Matrix cell (directly, by a current role assignment or through a group). A warning only.' }
               unestimated: { type: array, items: { type: integer }, description: 'Per week: claimed tasks with no effort entry.' }
               cells: { type: array, items: { $ref: '#/components/schemas/CapacityHoursCell' } }
     CapacityCell:

@@ -84,7 +84,7 @@ export function Capacity() {
           <tbody>
             {p.people.map((x) => (
               <tr key={x.person.id} data-testid={`capacity-person-${x.person.employee_id ?? x.person.id}`}>
-                <th scope="row" className="p-1 text-start font-semibold">{x.person.display_name}</th>
+                <th scope="row" className="p-1 text-start font-semibold">{x.person.display_name}{x.off_matrix && <span className="chip ms-2 bg-card2 text-mute" data-testid={`capacity-off-matrix-${x.person.employee_id}`} title={t('capacity.off_matrix_tip')}>{t('capacity.off_matrix')}</span>}</th>
                 {x.cells.map((c, i) => (
                   <td key={i} className="p-1 text-center">
                     <span className={`chip w-full justify-center ${TONE[c.status]}`} data-status={c.status} data-testid={`capacity-person-cell-${x.person.employee_id ?? x.person.id}-${i}`}

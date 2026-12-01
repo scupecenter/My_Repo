@@ -63,7 +63,7 @@ export interface CapacityHoursCell { capacity_hours: number; demand_hours: numbe
 export interface CapacityPeopleDto {
   enabled: boolean;
   weeks: string[];
-  people: { person: UserRefDto; weekly_hours: number; configured: boolean; unestimated: number[]; cells: CapacityHoursCell[] }[];
+  people: { person: UserRefDto; weekly_hours: number; configured: boolean; off_matrix: boolean; unestimated: number[]; cells: CapacityHoursCell[] }[];
   /** Open tasks nobody has claimed: their hours are not split over the people who could take them. */
   unassigned: { unestimated: number[]; demand_hours: number[] };
   undated_tasks: number;
@@ -215,12 +215,18 @@ export class CapacityService {
     // A region-limited caller sees only people who hold tasks in their regions; an all-regions caller also sees the configured people with no load.
     const ids = [...new Set([...dem.keys(), ...(scope === null && !one ? cfg.people.map((p) => p.user_id) : [])])];
     const refs = await this.view.userRefs(ids);
+    // A person who is named in no Matrix cell (directly, by a current role assignment or through a group) gets a warning chip.
+    const onMatrix = new Set((ids.length ? await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT u.id::text AS id FROM users u WHERE u.id = ANY(${ids}::uuid[]) AND (
+        EXISTS (SELECT 1 FROM matrix_cell_assignees a WHERE a.kind = 'user' AND a.ref_id = u.id)
+        OR EXISTS (SELECT 1 FROM matrix_cell_assignees a JOIN user_role_assignments ur ON ur.role_id = a.ref_id AND ur.user_id = u.id WHERE a.kind = 'role' AND (ur.valid_to IS NULL OR ur.valid_to > now()))
+        OR EXISTS (SELECT 1 FROM matrix_cell_assignees a JOIN group_members gm ON gm.group_id = a.ref_id AND gm.user_id = u.id WHERE a.kind = 'group'))`) : []).map((r) => r.id));
     const share = cfg.utilization_pct / 100;
     const people = ids.map((id) => {
       const weekly = cfgHours.get(id) ?? cfg.by_person.default_weekly_hours;
       const g = dem.get(id);
       return {
-        person: refs.get(id) ?? { id, display_name: 'Unknown', employee_id: null }, weekly_hours: weekly, configured: cfgHours.has(id),
+        person: refs.get(id) ?? { id, display_name: 'Unknown', employee_id: null }, weekly_hours: weekly, configured: cfgHours.has(id), off_matrix: !onMatrix.has(id),
         unestimated: g?.unest ?? zero(),
         cells: weeks.map((_, i) => { const c = cellOf(weekly * share, g?.hours[i] ?? 0); return { capacity_hours: c.capacity_days, demand_hours: c.demand_days, load_pct: c.load_pct, status: c.status }; }),
       };

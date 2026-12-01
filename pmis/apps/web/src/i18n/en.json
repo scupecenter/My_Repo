@@ -8297,6 +8297,8 @@
     "confirm": "Save the capacity planning settings? It is audited."
   },
   "capacity": {
+    "off_matrix": "Not in the Matrix",
+    "off_matrix_tip": "This person is named in no Responsibility Matrix row, by name, role or group. They still hold open tasks.",
     "view_regions": "By region and skill",
     "view_people": "By person",
     "people_empty": "The by person view is off",

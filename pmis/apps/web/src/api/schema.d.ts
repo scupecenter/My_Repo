@@ -20361,6 +20361,8 @@ export interface components {
                 weekly_hours: number;
                 /** @description True when the person has an own entry; false when the default applies. */
                 configured: boolean;
+                /** @description True when the person is named in no Responsibility Matrix cell (directly, by a current role assignment or through a group). A warning only. */
+                off_matrix: boolean;
                 /** @description Per week: claimed tasks with no effort entry. */
                 unestimated: number[];
                 cells: components["schemas"]["CapacityHoursCell"][];
