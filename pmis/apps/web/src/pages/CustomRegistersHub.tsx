@@ -1,3 +1,4 @@
+import { DashboardAlertsStrip } from './DashboardAlertsStrip';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useRegisterDefs } from '@/api/registers';
@@ -17,6 +18,7 @@ export function CustomRegistersHub() {
     <section className="card space-y-3 p-4" data-testid="page-custom-registers-hub">
       <h1 className="text-2xl font-bold">{t('custreg.hub_title')}</h1>
       <p className="text-sm text-mute">{t('custreg.hub_note')}</p>
+      <DashboardAlertsStrip />
       {defs.isLoading ? <p className="text-mute">{t('common.loading')}</p> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-hub-empty">{t('custreg.hub_empty')}</p>
       ) : (

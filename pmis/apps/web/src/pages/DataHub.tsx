@@ -1,3 +1,4 @@
+import { DashboardAlertsStrip } from './DashboardAlertsStrip';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -70,6 +71,7 @@ export function DataHubPage() {
   return (
     <div data-testid="page-data-hub">
       <PageHeader title={t('dhub.title')} subtitle={t('dhub.subtitle')} settings="data_hub" />
+      <DashboardAlertsStrip />
       {!anyWidget && <EmptyState title={t('dhub.all_hidden')} />}
       {w.quick_bar && (
         <section className="card mb-4 p-4" data-testid="hub-widget-quick_bar" aria-label={t('dhub.quick_title')}>

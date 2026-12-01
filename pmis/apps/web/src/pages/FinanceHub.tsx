@@ -1,3 +1,4 @@
+import { DashboardAlertsStrip } from './DashboardAlertsStrip';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -86,6 +87,7 @@ export function FinanceHubPage() {
   return (
     <div className="space-y-4" data-testid="page-finance-hub">
       <PageHeader title={t('fhub.title')} subtitle={t('fhub.subtitle')} settings="finance_hub" />
+      <DashboardAlertsStrip />
       {!anyCard && <EmptyState title={t('fhub.all_hidden')} />}
       {anyCard && summary.isError && <p role="alert" className="card p-4 text-lateInk" data-testid="fh-error">{errText(summary.error, t)}</p>}
       {anyCard && !summary.isError && !s && (w.advances || w.invoices) && <LoadingSkeleton rows={3} />}
