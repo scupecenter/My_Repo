@@ -6,7 +6,7 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { actor, makeSite, plainAdmin } from './wf-helpers';
 
-/** Migration 0932 (data intake DI-3): staging and the review queue. Accepting writes an alias and the decision only; there is no automatic acceptance. */
+/** Migration 1629 (data intake DI-3): staging and the review queue. Accepting writes an alias and the decision only; there is no automatic acceptance. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {
