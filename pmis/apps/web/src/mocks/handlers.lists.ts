@@ -10,7 +10,7 @@ import { toRecord } from './handlers.registers';
  * and reg_meeting_convert of migration 0057 decide them (synthetic seed: a few lists of the real seed).
  */
 const B = API_BASE;
-const val = (code: string, i: number, o: Partial<ListValue> = {}): ListValue => ({ id: `5b000000-0000-4000-8000-${String(i).padStart(12, '0')}`, code, label_en: code, label_ar: null, aliases: [], groups: [], sort_order: i * 10, is_active: true, version: 1, ...o });
+const val = (code: string, i: number, o: Partial<ListValue> = {}): ListValue => ({ id: `5b000000-0000-4000-8000-${String(i).padStart(12, '0')}`, code, label_en: code, label_ar: null, aliases: [], groups: [], sort_order: i * 10, is_active: true, version: 1, kind: 'neutral', ...o });
 let seq = 0;
 const vals = (codes: string[]) => codes.map((c) => val(c, ++seq));
 const cat = (code: string, name_en: string, name_ar: string, o: Partial<ListCatalogue>, values: ListValue[], used: ListCatalogue['used_by'] = []): ListCatalogue => ({
@@ -30,7 +30,8 @@ export function seedLists(): ListCatalogue[] {
           : v.code === 'GECOL' ? { ...v, label_en: 'Power (GECOL)', label_ar: 'الكهرباء (GECOL)' }
           : v.code === 'HLC' ? { ...v, label_en: 'HLC Fiber', label_ar: 'ألياف HLC' } : v),
       [{ register_key: 'procurement', field_code: 'scope' }]),
-    cat('CompletionStatus', 'Execution status', 'حالة التنفيذ', { critical: true, status: 'confirmed' }, vals(['Done', 'Pending', 'N/A'])),
+    cat('CompletionStatus', 'Execution status', 'حالة التنفيذ', { critical: true, status: 'confirmed' },
+      vals(['Done', 'Pending', 'N/A']).map((v) => v.code === 'Done' ? { ...v, kind: 'done' as const } : v.code === 'Pending' ? { ...v, kind: 'waiting' as const } : v)),
     // contract 0.13.2 (Q260): the list mirrors the snag severities (CRITICAL, MAJOR, MINOR); it is changed in Settings, QC snag severities, never directly
     cat('Severity', 'Severity', 'الخطورة', { critical: true },
       [val('CRITICAL', ++seq, { label_en: 'Critical', label_ar: 'حرجة' }), val('MAJOR', ++seq, { label_en: 'Major', label_ar: 'رئيسية' }), val('MINOR', ++seq, { label_en: 'Minor', label_ar: 'ثانوية' })],
@@ -38,7 +39,7 @@ export function seedLists(): ListCatalogue[] {
     cat('RiskStatus', 'Risk status', 'حالة الخطر', { allow_other: true }, vals(['Open', 'Monitoring', 'Closed', 'Materialized']), [{ register_key: 'risks', field_code: 'status' }]),
     cat('MeetingType', 'Meeting type', 'نوع الاجتماع', { allow_other: true }, [], [{ register_key: 'meetings', field_code: 'meeting_type' }]),
     cat('ActionStatus', 'Action status', 'حالة الإجراء', {},
-      [val('Open', ++seq, { groups: ['open'] }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'] }), val('Cancelled', ++seq, { groups: ['closed'] })],
+      [val('Open', ++seq, { groups: ['open'], kind: 'open' }), val('In Progress', ++seq, { groups: ['open'] }), val('Done', ++seq, { groups: ['closed'], kind: 'done' }), val('Cancelled', ++seq, { groups: ['closed'] })],
       [{ register_key: 'meetings', field_code: 'action_items_list', column: 'status' }]),
   ];
 }

@@ -91,6 +91,7 @@ export function StateKindColoursCard() {
       {open && (
         <FormDialog
           open
+          withReason
           onClose={() => setOpen(false)}
           testid="kind-colours-dialog"
           title={t("kindColours.title")}

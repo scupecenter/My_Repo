@@ -552,6 +552,9 @@ let fmState = { version: 0, method: 'mean', updated_at: null as string | null, u
 const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
+type KindColours = Record<'open' | 'progress' | 'waiting' | 'done' | 'late' | 'rejected' | 'neutral', string | null>;
+let kindColoursState = { version: 0, colours: { open: null, progress: null, waiting: null, done: null, late: null, rejected: null, neutral: null } as KindColours, updated_at: null as string | null, updated_by: null as null };
+const kindColoursView = () => ({ colours: { ...kindColoursState.colours }, updated_at: kindColoursState.updated_at, updated_by: kindColoursState.updated_by, version: kindColoursState.version, can_edit: true });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type ObDest = { id: string; kind: 'webhook' | 'email'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
@@ -869,6 +872,23 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     bandsState = { ...bandsState, version: bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() };
     return HttpResponse.json(bandsView(), tag(bandsState.version));
+  }),
+  // ------------------------------------------------- state kind colours (contract 0.15.1384, FR-4): one override per kind, null = the shared default
+  http.get(`${B}/settings/state-kind-colours`, () => { const g = guard(); if (g) return g; return HttpResponse.json(kindColoursView(), tag(kindColoursState.version)); }),
+  http.put(`${B}/settings/state-kind-colours`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, kindColoursState.version); if (p) return p;
+    const b = (await request.json()) as { colours?: Partial<KindColours>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    for (const [k, v] of Object.entries(b.colours ?? {})) {
+      if (!['open', 'progress', 'waiting', 'done', 'late', 'rejected', 'neutral'].includes(k)) errs.push({ path: `/colours/${k}`, code: 'unknown_kind' });
+      else if (v !== null && !/^#[0-9a-fA-F]{6}$/.test(v)) errs.push({ path: `/colours/${k}`, code: 'invalid' });
+    }
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    kindColoursState = { ...kindColoursState, version: kindColoursState.version + 1, colours: { ...kindColoursState.colours, ...b.colours }, updated_at: new Date().toISOString() };
+    return HttpResponse.json(kindColoursView(), tag(kindColoursState.version));
   }),
   // ------------------------------------------------------------------ goals (contract 0.15.160)
   http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(goalsState.version)); }),
