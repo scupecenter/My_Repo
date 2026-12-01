@@ -6,6 +6,7 @@ import { SiteStageTimes } from '@/components/StageTimes';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { SiteGantt } from '@/components/SiteGantt';
+import { useSiteGantt } from '@/api/uiSiteGantt';
 import { SiteSummaryStrip } from '@/components/SiteSummaryStrip';
 import type { TasksExportColumnCode } from '@/api/types';
 import { ArrowLeft, CalendarRange, Layers, Printer, Table2 } from 'lucide-react';
@@ -72,6 +73,7 @@ export function Site() {
   const pq = phaseQuery(phase);
   const dismantle = !!phase?.placeholder;
   const grid = useSiteTasks(siteId, pq.stream, !!s && !dismantle, pq.view, sp.get('tadv') || null);
+  const siteGantt = useSiteGantt();
   // a view-only phase (O&M) is disabled when none of its tasks applies: that needs the unfiltered grid (the same query as All)
   const allGrid = useSiteTasks(siteId, null, !!s && phases.some((p) => !p.stream && !p.placeholder), null);
   const empty = (p: SitePhase) => phaseEmpty(p, s?.streams, allGrid.data);
@@ -141,7 +143,7 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} />
+          <SiteGantt site={s} tasks={siteGantt.tasks ? { critical: siteGantt.critical_path } : undefined} />
           <SiteIdentity site={s} />
           <SitePendingChanges siteId={s.id} />
           <SiteAdminEdit site={s} />

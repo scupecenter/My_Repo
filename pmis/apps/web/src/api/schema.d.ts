@@ -2897,6 +2897,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/task-edges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Dependency edges between the tasks of a site (task Gantt, read only)
+         * @description 0.15.1450 (ENG-11). The `task_predecessors` of the site's workflow version as task codes, between tasks that exist on the site and are not `na` or `skipped`. Same visibility as the task grid. Changes nothing.
+         */
+        get: operations["listSiteTaskEdges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}": {
         parameters: {
             query?: never;
@@ -34753,6 +34775,38 @@ export interface operations {
                             name_en: string;
                             name_ar?: string | null;
                             tasks: components["schemas"]["TaskSummary"][];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSiteTaskEdges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        edges: {
+                            /** @description Task code of the predecessor. */
+                            from: string;
+                            /** @description Task code of the task that waits for it. */
+                            to: string;
                         }[];
                     };
                 };

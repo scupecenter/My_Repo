@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
+import { SiteTaskGantt } from './SiteTaskGantt';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
-export function SiteGantt({ site, today }: { site: SiteDetail; today?: string }) {
+export function SiteGantt({ site, today, tasks }: { site: SiteDetail; today?: string; tasks?: { critical: boolean } }) {
   const { t, i18n } = useTranslation();
-  const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
+  const [view, setView] = useState<'timeline' | 'network' | 'tasks'>('timeline'); // C-092: the layout choice of the card
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   if (!m) return null;
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;
@@ -25,12 +26,13 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
         {conflicts > 0 && <span className="ms-2 rounded bg-late/10 px-1.5 py-0.5 text-xs font-normal text-late" data-testid="gantt-conflicts">{t('gantt.conflicts', { count: conflicts })}</span>}
       </summary>
       <div className="my-2 flex gap-2" role="group" aria-label={t('gantt.view')}>
-        {(['timeline', 'network'] as const).map((v) => (
+        {((tasks ? ['timeline', 'network', 'tasks'] : ['timeline', 'network']) as ('timeline' | 'network' | 'tasks')[]).map((v) => (
           <button key={v} type="button" className="btn" aria-pressed={view === v} data-testid={`gantt-view-${v}`} onClick={() => setView(v)}>{t(`gantt.view_${v}`)}</button>
         ))}
       </div>
       {view === 'network' && <SiteNetwork model={m} />}
-      <p className="mb-2 mt-1 text-xs text-mute">{view === 'network' ? t('gantt.network_legend') : t('gantt.legend')}</p>
+      {view === 'tasks' && tasks && <SiteTaskGantt siteId={site.id} canCritical={tasks.critical} today={today ?? new Date().toISOString().slice(0, 10)} />}
+      {view !== 'tasks' && <p className="mb-2 mt-1 text-xs text-mute">{view === 'network' ? t('gantt.network_legend') : t('gantt.legend')}</p>}
       {view === 'timeline' && (
       <div className="relative">
         <ul className="space-y-1">

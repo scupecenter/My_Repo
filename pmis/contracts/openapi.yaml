@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1450 (2026-12-01): ENG-11, task Gantt with dependencies and critical path (migration 1450, mirror `db/sql/1450_site_gantt_tasks.sql`). Additive. New `GET /sites/{site_id}/task-edges` (`listSiteTaskEdges`, read only, same visibility as the task grid). The interface features setting gains the section `site_gantt` (`tasks`, `critical_path`, default off). No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -4701,6 +4702,35 @@ paths:
                         name_en: { type: string }
                         name_ar: { type: [string, 'null'] }
                         tasks: { type: array, items: { $ref: '#/components/schemas/TaskSummary' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sites/{site_id}/task-edges:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: listSiteTaskEdges
+      summary: Dependency edges between the tasks of a site (task Gantt, read only)
+      description: 0.15.1450 (ENG-11). The `task_predecessors` of the site's workflow version as task codes, between tasks that exist on the site and are not `na` or `skipped`. Same visibility as the task grid. Changes nothing.
+      responses:
+        '200':
+          description: The edges.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [edges]
+                properties:
+                  edges:
+                    type: array
+                    items:
+                      type: object
+                      required: [from, to]
+                      properties:
+                        from: { type: string, description: 'Task code of the predecessor.' }
+                        to: { type: string, description: 'Task code of the task that waits for it.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }

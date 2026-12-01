@@ -30,15 +30,12 @@ Takeaways used: a toggle (not always on) that highlights the longest dependent c
 
 ## 3. Design
 
-### 3.1 Data: `GET /sites/{site_id}/task-graph` (read only)
+### 3.1 Data: `GET /sites/{site_id}/task-edges` (read only, contract 0.15.1450)
 
-Returns, for the site's workflow version, the **active** tasks and their predecessor edges:
+Returns only the edges: `{ edges: [{ from, to }] }` as task codes, the `task_predecessors` of the site's workflow version between tasks that exist on the site and are not `na` or `skipped`. The nodes and their dates are **not** repeated: the web reads them from `GET /sites/{id}/tasks` (`planned_date`, `actual_date`, SLA `start_date` and `due_date`, `state`), which the task grid already uses, so the dates cannot disagree with the grid.
 
-`{ nodes: [{ task_code, name_en, name_ar, stage_code, state, planned_date, actual_date, start_date, due_date }], edges: [{ from, to }] }`
-
-- Same visibility as `listSiteTasks` (the site read right and region scope; a site outside the caller's regions is 404). It reads `task_instances`, `task_definitions` and `task_predecessors`, which the API role already reads (`task-view.service.ts` joins `task_predecessors` in `lockReasons`). **No new table, grant, EXECUTE, RLS or permission.**
-- Dates are the ones the task grid already returns (`planned_date`, `actual_date`, SLA `start_date`, `due_date`), nothing new is computed in SQL. A task with no date is a node without a bar (listed, no line).
-- `na` and `skipped` tasks are left out together with their edges.
+- Same visibility as `listSiteTasks` (the site read right and region scope; a site outside the caller's regions is 404). It reads `task_instances`, `task_definitions` and `task_predecessors` in the user-context transaction, like `lockReasons` in `task-view.service.ts`. **No new table, grant, EXECUTE, RLS or permission.**
+- A task with no date is a node without a bar (it takes no part in a path and its edges are ignored).
 
 ### 3.2 Critical path (pure function, `lib/criticalPath.ts`, no server logic)
 
@@ -69,6 +66,6 @@ Editing dates or predecessors from the chart (dates change only through the chan
 
 ## 5. Batches
 
-1. **a** API `task-graph` + contract + API tests (scope, 404 outside region, na/skipped left out, edges only between active tasks).
+1. **a** API `task-edges` + contract + API tests (404, na/skipped left out, edges only between live tasks).
 2. **b** `lib/criticalPath.ts` + unit tests (chain, parallel branches, ties, conflict, cycle guard, no dates).
 3. **c** Tasks layout + toggle in `SiteGantt`, Settings card + migration, EN/AR, vitest + Playwright, docs.

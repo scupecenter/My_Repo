@@ -53,6 +53,9 @@ export const useSite = (id: string) => useQuery({ queryKey: ['site', id], queryF
 /** `filter` (W8): the + Filter tree of the site's task list, compiled by the server against the `site-tasks` whitelist. */
 export const useSiteTasks = (id: string, stream?: string | null, enabled = true, view?: string | null, filter?: string | null) =>
   useQuery({ queryKey: ['site-tasks', id, stream ?? '', view ?? '', filter ?? ''], enabled, placeholderData: keepPreviousData, queryFn: () => api.get<SiteTasks>(`/sites/${id}/tasks`, { query: { stream, view, ...(filter ? { filter } : {}) } }) });
+/** ENG-11 (0.15.1450): the dependency edges between the tasks of a site, for the task Gantt. Read only; fetched when the layout is open. */
+export const useSiteTaskEdges = (id: string, enabled = true) =>
+  useQuery({ queryKey: ['site-task-edges', id], enabled, queryFn: () => api.get<{ edges: { from: string; to: string }[] }>(`/sites/${id}/task-edges`) });
 export const useHistory = (id: string) => useQuery({ queryKey: ['task-history', id], queryFn: () => api.get<Page<WorkflowStep>>(`/tasks/${id}/history`) });
 export const useComments = (id: string) => useQuery({ queryKey: ['task-comments', id], queryFn: () => api.get<Page<Comment>>(`/tasks/${id}/comments`) });
 

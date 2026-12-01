@@ -9273,6 +9273,16 @@
     "issues": "{{n}} open issues",
     "docs": "{{n}} documents missing"
   },
+  "tgantt": {
+    "empty": "No task has a date yet, so there is nothing to draw.",
+    "cycle": "The dependencies of this site form a loop, so no critical path can be drawn. Check the workflow.",
+    "error": "The task timeline could not be loaded.",
+    "legend": "One bar per task, from its start to its end. A line joins a task to the one it waits for (red when it starts before that one ends). Filled: approved. The vertical line is today. Dates change only through the normal change flow.",
+    "critical": "Critical path",
+    "critical_hint": "Mark the longest chain of dependent tasks, the one that sets the end date",
+    "critical_note": "{{count}} tasks on the critical path",
+    "slack": "slack {{count}} days"
+  },
   "gantt": {
     "title": "Timeline (read only)",
     "legend": "Hollow grey: baseline. Outlined: planned. Filled: actual. A thin line joins each stage to the one it waits for (red when it is dated earlier). The vertical line is today. Dates change only through the normal change flow.",
@@ -9285,6 +9295,7 @@
     "view": "Layout",
     "view_timeline": "Timeline",
     "view_network": "Network",
+    "view_tasks": "Tasks",
     "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
     "dep_conflict": "Dated before the stage it waits for"
   },
@@ -9778,6 +9789,10 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "sg_title": "Task Gantt on the site page",
+    "sg_note": "Adds a Tasks layout to the timeline card of a site: one bar per task, a line from each predecessor to the task that waits for it, and the today line. Read only; dates change only through the normal change flow. Off by default.",
+    "sg_tasks": "Show the Tasks layout in the site timeline",
+    "sg_critical": "Show the Critical path switch (longest chain of dependent tasks and the slack of each task)",
     "behaviour_title": "Refresh and display",
     "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
     "poll_menu_seconds": "Menu counts and threads (seconds)",
