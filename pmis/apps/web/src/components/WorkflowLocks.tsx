@@ -2,7 +2,7 @@ import { Lock, LockOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useImportSites, useSetWorkflowLocks, type LocksTarget } from '@/api/sites';
+import { useApprovePlan, useImportSites, useSetWorkflowLocks, type LocksTarget } from '@/api/sites';
 import type { SiteDataGap } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
@@ -38,6 +38,22 @@ export function LocksChip({ siteId, locked, canManage }: { siteId: string; locke
       <ScreenSettingsLink screen="site_locks" />
       {canManage && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="site-locks-toggle" onClick={() => setOpen(true)}>{t(locked ? 'locks.open' : 'locks.lock')}</button>}
       {open && <LocksDialog target={{ site_id: siteId }} locked={!locked} onClose={() => setOpen(false)} testid="site-locks-dialog" />}
+    </span>
+  );
+}
+
+/** Item 28 option 3: "Approve plan" freezes the baseline of the site; the chip shows when it was last approved. The button needs the approve_plan action (the server decides). */
+export function PlanApproveChip({ siteId, approvedAt, canApprove }: { siteId: string; approvedAt?: string | null; canApprove: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const m = useApprovePlan(siteId);
+  return (
+    <span className="inline-flex items-center gap-1">
+      {approvedAt && <span className="chip bg-waitBg text-waitInk" data-testid="site-plan-approved" title={t('plan.approved_title')}>{t('plan.approved', { date: approvedAt.slice(0, 10) })}</span>}
+      {canApprove && (
+        <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="site-plan-approve" disabled={m.isPending} title={t('plan.approve_title')}
+          onClick={() => m.mutate(undefined, { onSuccess: () => toast(t('plan.done')), onError: (e) => toast(errText(e, t)) })}>{t(approvedAt ? 'plan.reapprove' : 'plan.approve')}</button>
+      )}
     </span>
   );
 }

@@ -7214,6 +7214,14 @@
     "failed_parts_other": "{{count}} parts were staged before it stopped; they are listed in the batches.",
     "done": "The file was checked. Open the batch of each part."
   },
+  "plan": {
+    "approve": "Approve plan",
+    "reapprove": "Approve plan again",
+    "approve_title": "Freezes the baseline: each planned task's baseline date becomes its planned date.",
+    "approved": "Plan approved {{date}}",
+    "approved_title": "The baseline of this site was frozen when the plan was approved.",
+    "done": "Plan approved, baseline frozen."
+  },
   "locks": {
     "on": "Locks: on",
     "off": "Locks: off",

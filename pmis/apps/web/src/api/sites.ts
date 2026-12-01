@@ -20,6 +20,15 @@ export function useSetWorkflowLocks() {
   });
 }
 
+/** 1527 (item 28): approve the plan of a site, which freezes its baseline dates. */
+export function useApprovePlan(siteId: string) {
+  const qc = useQueryClient();
+  return useMutation<SiteDetail, ApiError, void>({
+    mutationFn: () => api.post<SiteDetail>(`/sites/${siteId}/approve-plan`, {}),
+    onSettled: () => { for (const k of ['site', 'sites', 'site-tasks']) void qc.invalidateQueries({ queryKey: [k] }); },
+  });
+}
+
 /** 0.15.4: the status of every site of a Master import run or of an import batch, with its warnings and data gaps. */
 export const useImportSites = (source: 'run' | 'batch', id: string, gapsOnly: boolean, enabled = true) =>
   useQuery({ queryKey: ['import-sites', source, id, gapsOnly], enabled: enabled && !!id,

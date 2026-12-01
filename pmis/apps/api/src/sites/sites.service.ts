@@ -541,7 +541,7 @@ export class SitesService {
         s.longitude::float8 AS longitude, s.address, s.site_type, s.project_phase, s.tower_owner, s.tower_type, s.tower_height_m::float8 AS tower_height_m, s.delivery_batch, s.cw_delivery_model,
         s.scope_tower_erection::text AS scope_tower_erection, s.scope_site_adaption::text AS scope_site_adaption, s.scope_gecol_power::text AS scope_gecol_power,
         s.scope_hlc_fiber::text AS scope_hlc_fiber, s.scope_te_full::text AS scope_te_full, s.scope_te_ip_router_only::text AS scope_te_ip_router_only,
-        s.updated_at, s.custom, s.workflow_locks, site_data_gap_count(s.id) AS data_gaps, s.workflow_locks_changed_at, s.workflow_locks_reason,
+        s.updated_at, s.custom, s.workflow_locks, s.plan_approved_at, s.plan_approved_by::text AS plan_approved_by, site_data_gap_count(s.id) AS data_gaps, s.workflow_locks_changed_at, s.workflow_locks_reason,
         s.workflow_locks_changed_by::text AS workflow_locks_changed_by, swl_can_manage(s.id) AS workflow_locks_can_manage, site_data_gaps(s.id) AS data_gap_detail, 1::bigint AS total
       FROM sites s JOIN workflow_definitions wd ON wd.id = s.workflow_version_id LEFT JOIN clusters c ON c.id = s.cluster_id
       WHERE s.id = ${id}::uuid ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`}`);
@@ -594,6 +594,8 @@ export class SitesService {
         reason: site.workflow_locks_reason ?? null,
         can_manage: site.workflow_locks_can_manage === true,
       },
+      plan_approved_at: site.plan_approved_at ?? null,
+      plan_approved_by: site.plan_approved_by ? (await this.view.userRefs([String(site.plan_approved_by)])).get(String(site.plan_approved_by)) ?? null : null,
       data_gap_items: ((site.data_gap_detail as { items?: unknown[] } | null)?.items ?? []),
       pipeline: nodes,
       // Q349: the site page follows the same setting as the dashboard (dashboard.pipeline_variant: A = rings, B = flat track)
@@ -670,6 +672,24 @@ export class SitesService {
       if (p.code === 'step_up_required') {
         throw new ProblemException(401, 'step_up_required', { detail: 'Confirm your password to continue.', step_up_method: auth.session.authMethod === 'local' ? 'password' : 'm365' });
       }
+      throw p;
+    }
+    return this.get(auth, id);
+  }
+
+  /** POST /sites/{id}/approve-plan (migration 1527, item 28 option 3): approving the plan freezes the baseline of the site (audited). Needs the approve_plan action of module sites. */
+  async approvePlan(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    if (!(await this.siteRow(regions, id))) throw problems.notFound('The site does not exist or is not visible to you.');
+    await this.db.tx.$executeRaw`SAVEPOINT site_plan_approve`;
+    try {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT site_plan_approve(${id}::uuid)`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT site_plan_approve`;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_plan_approve`;
       throw p;
     }
     return this.get(auth, id);

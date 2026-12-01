@@ -37,7 +37,17 @@ export function importSites(idx: number[], gapsOnly: boolean): SiteImportStatus[
   }).filter((r) => !gapsOnly || r.warnings > 0 || r.data_gaps > 0);
 }
 
+/** 1527 (item 28 option 3): approve the plan of a site. Only the System Admin (account `pm`) holds the approve_plan action in the mock; no profile has it by default. */
+export const planApprovals = new Set<string>();
 export const workflowLocksHandlers = [
+  http.post(`${B}/sites/:id/approve-plan`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string, i = siteIndex(id);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'Site not found');
+    if (!canManageLocks()) return problem(403, 'action_forbidden', 'Approving the plan needs the approve_plan action.');
+    planApprovals.add(id);
+    return HttpResponse.json({ id, plan_approved_at: new Date().toISOString() });
+  }),
   http.put(`${B}/sites/:id/workflow-locks`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const i = siteIndex(params.id as string);

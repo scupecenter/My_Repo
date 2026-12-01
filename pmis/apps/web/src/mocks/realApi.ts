@@ -624,6 +624,7 @@ export const REAL_API_AUTH_USERS = [
   // an import (missing data per site). The new site fields ride on the paths above.
   ['post', '/sites/workflow-locks'],
   ['put', '/sites/:id/workflow-locks'],
+  ['post', '/sites/:id/approve-plan'],
   ['get', '/master-import/runs/:id/sites'],
   ['get', '/import-batches/:id/sites'],
   // Owner report 2026-11-16: these routes are served by the API (workflow editor, register columns and fields, calendar and holidays, SLA rule sets,

@@ -33,7 +33,9 @@ import { RecordPin } from '@/components/RecordPin';
 import { siteSignature } from '@/lib/recordMemory';
 import { SiteNewRecord } from '@/components/SiteNewRecord';
 import { SitePhaseTabs } from '@/components/SitePhaseTabs';
-import { DataGapsChip, LocksChip } from '@/components/WorkflowLocks';
+import { useMe } from '@/api/hooks';
+import { hasGrant } from '@/lib/perm';
+import { DataGapsChip, LocksChip, PlanApproveChip } from '@/components/WorkflowLocks';
 import { Pipeline } from '@/components/Pipeline';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { DocumentsPanel, ExportMenu, LinkedRecordsPanel } from '@/components/RecordTools';
@@ -60,6 +62,7 @@ const TASK_COLUMNS: TasksExportColumnCode[] = ['site_code', 'task_code', 'task_n
 
 export function Site() {
   const { t, i18n } = useTranslation();
+  const me = useMe(true);
   const { siteId = '' } = useParams();
   const [sp, setSp] = useSearchParams();
   const stream = sp.get('stream') ?? '';
@@ -135,6 +138,7 @@ export function Site() {
             </div>
             {/* 0.15.4 (migration 0085): the workflow locks of the site (chip and, for an authorized user, the switch) and its data gaps */}
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
+            <PlanApproveChip siteId={s.id} approvedAt={s.plan_approved_at} canApprove={hasGrant(me.data, 'approve_plan')} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />

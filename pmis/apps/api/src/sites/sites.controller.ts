@@ -77,6 +77,15 @@ export class SitesController {
     return site;
   }
 
+  /** Migration 1527 (item 28, owner decision 2026-12-01 option 3): approve the plan of the site; this freezes its baseline dates. Off by default (the approve_plan action). */
+  @Post(':id/approve-plan')
+  @HttpCode(200)
+  async approvePlan(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+    const site = await this.sites.approvePlan(auth, id);
+    res.setHeader('ETag', etagHeader(site.version as number));
+    return site;
+  }
+
   @Get(':id/admin-edits')
   adminEdits(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.sites.adminEdits(auth, id);

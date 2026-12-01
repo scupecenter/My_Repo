@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1527 (2026-12-01): item 28 option 3, explicit "Approve plan" per site (migrations 1526 and 1527, mirrors `db/sql/1526_plan_approve_action.sql`, `db/sql/1527_site_plan_approve.sql`). Additive. New `POST /sites/{site_id}/approve-plan` (`approveSitePlan`): freezes the baseline of the site (the baseline date of every planned task, not N/A or skipped, becomes its planned date), stamps who and when, audited as `site_plan_approved`; 403 `action_forbidden` without the new permission action `approve_plan` (module `sites`, region scoped, System Admin passes; off by default, no profile gets it), 422 `validation_failed` when no task has a planned date. `PermissionAction` gains `approve_plan`. `SiteDetail` gains `plan_approved_at` and `plan_approved_by`. One new EXECUTE grant (`site_plan_approve(uuid)` to pmis_app, marked block in 1527).
     - 0.15.1458 (2026-12-01): ENG-11, task Gantt with dependencies and critical path (migration 1458, mirror `db/sql/1458_site_gantt_tasks.sql`). Additive. New `GET /sites/{site_id}/task-edges` (`listSiteTaskEdges`, read only, same visibility as the task grid). The interface features setting gains the section `site_gantt` (`tasks`, `critical_path`, default off). No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -4342,6 +4343,30 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /sites/{site_id}/approve-plan:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: approveSitePlan
+      summary: Approve the plan of the site and freeze its baseline (1527)
+      description: |
+        Needs the permission action `approve_plan` of module `sites` for the region (403 `action_forbidden` otherwise). Sets the baseline date of every planned task
+        (not N/A or skipped) to its planned date, records who and when, audited as `site_plan_approved`. Approving again re-freezes the tasks whose dates changed.
+        422 `validation_failed` (`/planned_date`) when no task of the site has a planned date.
+      x-db-path: site_plan_approve
+      responses:
+        '200':
+          description: The site after the approval.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SiteDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /site-drafts:
     get:
       tags: [sites]
@@ -26306,8 +26331,8 @@ components:
       examples: [sites, sites.documents, approvals, my_work, dashboard, procurement, contractors, rf_design, acquisition, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness, as_built, meetings, templates, reports, admin.users, admin.matrix, admin.workflow, admin.settings, audit, views]
     PermissionAction:
       type: string
-      enum: [view, create, edit, delete, approve, export, import, download_documents, view_audit, administer, manage_users, view_security_log]
-      description: '`manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).'
+      enum: [view, create, edit, delete, approve, export, import, download_documents, view_audit, administer, manage_users, view_security_log, approve_plan]
+      description: '`approve_plan` (module `sites`) approves the plan of a site and freezes its baseline (1526). `manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).'
     PermissionLevel:
       type: string
       enum: [view, entry, review, approve, admin]
@@ -27186,6 +27211,8 @@ components:
                 changed_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
                 reason: { type: [string, 'null'] }
                 can_manage: { type: boolean, description: 'A System Admin, or the delegable right `unlock` for the region.' }
+            plan_approved_at: { type: [string, 'null'], format: date-time, description: '1526: when the plan was last approved (baseline frozen), null if never.' }
+            plan_approved_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
             data_gap_items:
               type: array
               description: '0.15.4: the data gaps one by one.'

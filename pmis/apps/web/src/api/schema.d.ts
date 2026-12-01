@@ -2638,6 +2638,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/approve-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the plan of the site and freeze its baseline (1527)
+         * @description Needs the permission action `approve_plan` of module `sites` for the region (403 `action_forbidden` otherwise). Sets the baseline date of every planned task
+         *     (not N/A or skipped) to its planned date, records who and when, audited as `site_plan_approved`. Approving again re-freezes the tasks whose dates changed.
+         *     422 `validation_failed` (`/planned_date`) when no task of the site has a planned date.
+         */
+        post: operations["approveSitePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site-drafts": {
         parameters: {
             query?: never;
@@ -17482,10 +17506,10 @@ export interface components {
          */
         ModuleKey: string;
         /**
-         * @description `manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).
+         * @description `approve_plan` (module `sites`) approves the plan of a site and freezes its baseline (1526). `manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).
          * @enum {string}
          */
-        PermissionAction: "view" | "create" | "edit" | "delete" | "approve" | "export" | "import" | "download_documents" | "view_audit" | "administer" | "manage_users" | "view_security_log";
+        PermissionAction: "view" | "create" | "edit" | "delete" | "approve" | "export" | "import" | "download_documents" | "view_audit" | "administer" | "manage_users" | "view_security_log" | "approve_plan";
         /**
          * @description Ordered; each includes the lower ones. Decides matrix eligibility (ADR 0003 §2). Since 0.6.1 `entry` = L1 (Data Entry) and `approve` = L2
          *     (Data Reviewer & Approver); `review` (the old middle level) is folded into `approve`: it is still accepted on input and is stored and returned
@@ -18335,6 +18359,12 @@ export interface components {
                 /** @description A System Admin, or the delegable right `unlock` for the region. */
                 can_manage: boolean;
             };
+            /**
+             * Format: date-time
+             * @description 1526: when the plan was last approved (baseline frozen), null if never.
+             */
+            plan_approved_at?: string | null;
+            plan_approved_by?: components["schemas"]["UserRef"] | null;
             /** @description 0.15.4: the data gaps one by one. */
             data_gap_items?: components["schemas"]["SiteDataGap"][];
             /** @description 0.13.2 (Q349). The pipeline style of the site page: the same setting as the dashboard (`dashboard.pipeline_variant`, A = rings, B = flat track). */
@@ -34363,6 +34393,33 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    approveSitePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site after the approval. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listSiteDrafts: {
