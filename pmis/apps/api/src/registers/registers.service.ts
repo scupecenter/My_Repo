@@ -955,14 +955,29 @@ export class RegistersService {
     const t = await this.db.tx.$queryRaw<{ data: Record<string, unknown>; version: number }[]>(Prisma.sql`
       SELECT data, version FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND is_current`);
     const test = t[0];
-    const lineId = typeof test?.data?.contract_boq_record_id === 'string' ? test.data.contract_boq_record_id : '';
-    if (!test || !/^[0-9a-f-]{36}$/i.test(lineId)) return;
-    const l = await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`
-      SELECT data FROM register_records WHERE id = ${lineId}::uuid AND register_key = 'contract_boq' AND is_current`);
-    const fill = contractFill(test.data, l[0]?.data ?? null);
+    if (!test) return;
+    const lineId = typeof test.data?.contract_boq_record_id === 'string' ? test.data.contract_boq_record_id : '';
+    const l = /^[0-9a-f-]{36}$/i.test(lineId)
+      ? await this.db.tx.$queryRaw<{ data: Record<string, unknown> }[]>(Prisma.sql`SELECT data FROM register_records WHERE id = ${lineId}::uuid AND register_key = 'contract_boq' AND is_current`)
+      : [];
+    let fill = contractFill(test.data, l[0]?.data ?? null);
+    if (!fill.contractor_record_id && String(test.data.contractor_record_id ?? '').trim() === '') fill = { ...fill, ...(await this.snagContractorFill(test.data)) };
     if (Object.keys(fill).length === 0) return;
     await this.call<string>(auth, Prisma.sql`SELECT reg_save_record('acceptance_tests'::text, ${id}::uuid, ${test.version}::int, NULL::uuid, NULL::text,
       ${JSON.stringify(fill)}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
+  }
+
+  /**
+   * Item 24: when the test has no contractor and no contract line gave one, the contractor of the snag it opened (snags.responsible_party_id, a contractor or supplier company)
+   * fills the empty field. Read under the rights of the person who saves; nothing found fills nothing.
+   */
+  private async snagContractorFill(data: Record<string, unknown>): Promise<Record<string, string>> {
+    const snag = typeof data.snag_record_id === 'string' ? data.snag_record_id : '';
+    if (!/^[0-9a-f-]{36}$/i.test(snag)) return {};
+    const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT c.entity_id::text AS id FROM snags s JOIN register_records c ON c.register_key = 'contractors' AND c.is_current AND c.entity_id = s.responsible_party_id
+      WHERE s.id = ${snag}::uuid LIMIT 1`);
+    return r[0] ? { contractor_record_id: r[0].id } : {};
   }
 
   /**
