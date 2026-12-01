@@ -8854,6 +8854,14 @@
     "tab_media": "Media"
   },
   "ft": {
+    "cl_title": "Build a checklist",
+    "cl_note": "A checklist for a stage or a visit type is a form template: write the items, build the file, then set the code, the task code that triggers it and the numbering below, and upload. It is versioned and approved like any form.",
+    "cl_name": "Checklist title",
+    "cl_rtl": "Right to left (Arabic)",
+    "cl_items": "Items, one per line",
+    "cl_count": "{{count}} items",
+    "cl_build": "Use as the file below",
+    "cl_built": "The file is ready below. Set the code and the task code, then upload.",
     "title": "Form templates",
     "note": "Upload an approved form as HTML with placeholders in double braces, such as site.id. A new upload is a draft version; approving it replaces the version in force. Scripts, frames, links, event handlers and external URLs are refused.",
     "code": "Form code",
