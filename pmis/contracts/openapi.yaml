@@ -12973,6 +12973,87 @@ paths:
         '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/write:
+    get:
+      summary: What AI writing allows this user right now (0.15.1663)
+      description: "can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage."
+      tags: [AI]
+      responses:
+        '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/write:
+    put:
+      summary: Save the AI write block (admin) (0.15.1663)
+      description: "Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default."
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteConfigPut' } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/write/key:
+    put:
+      summary: Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.1663)
+      description: "A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value."
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, key, reason], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/write/requests:
+    get:
+      summary: The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.1663)
+      tags: [AI]
+      parameters:
+        - { name: all, in: query, schema: { type: string, enum: ['1', 'true'] } }
+      responses:
+        '200': { description: The requests (at most 100)., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiWriteRequest' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/write/propose:
+    post:
+      summary: Ask the model for one write proposal (0.15.1663)
+      description: "The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id."
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, client_id, instruction], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, client_id: { type: string, minLength: 8, maxLength: 80 }, instruction: { type: string, minLength: 3, maxLength: 4000 }, target: { type: object, properties: { register_key: { type: string }, record_id: { type: string, format: uuid }, task_id: { type: string, format: uuid }, slot_id: { type: string, format: uuid } } } } } } } }
+      responses:
+        '201': { description: The proposal (or the outcome when no approval was needed)., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/write/requests/{id}/approve:
+    post:
+      summary: Approve a proposal; it runs once as the person who asked (0.15.1663)
+      description: "Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused."
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: The outcome., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /ai/write/requests/{id}/reject:
+    post:
+      summary: Reject a proposal (0.15.1663)
+      tags: [AI]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Closed., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /ai/draft-text:
     post:
       summary: Draft text for one site (0.15.1661+, citations spec)
@@ -27448,6 +27529,55 @@ components:
         id: { type: string, format: uuid }
         text: { type: string }
         sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
+    AiWriteScope:
+      type: object
+      required: [enabled, approval_required]
+      properties: { enabled: { type: boolean }, approval_required: { type: boolean } }
+    AiWriteConfig:
+      type: object
+      required: [enabled, scopes, per_user_daily_writes, global_daily_writes]
+      properties:
+        enabled: { type: boolean }
+        scopes: { type: object, required: [draft_records, comments, status_moves, documents], properties: { draft_records: { $ref: '#/components/schemas/AiWriteScope' }, comments: { $ref: '#/components/schemas/AiWriteScope' }, status_moves: { $ref: '#/components/schemas/AiWriteScope' }, documents: { $ref: '#/components/schemas/AiWriteScope' } } }
+        per_user_daily_writes: { type: integer, minimum: 1, maximum: 500 }
+        global_daily_writes: { type: integer, minimum: 1, maximum: 50000 }
+    AiWriteConfigPut:
+      allOf:
+        - $ref: '#/components/schemas/AiWriteConfig'
+        - type: object
+          required: [reason]
+          properties: { reason: { type: string, minLength: 3, maxLength: 1000 } }
+    AiWriteState:
+      type: object
+      required: [can_write, scopes, can_edit]
+      properties:
+        can_write: { type: boolean }
+        scopes: { type: object, additionalProperties: { type: boolean } }
+        can_edit: { type: boolean }
+        write: { $ref: '#/components/schemas/AiWriteConfig' }
+        access: { type: string, enum: [off, read, read_write] }
+        version: { type: integer }
+        has_key: { type: object, additionalProperties: { type: boolean } }
+        usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
+    AiWriteRequest:
+      type: object
+      required: [id, scope, kind, status, approval_required]
+      properties:
+        id: { type: string, format: uuid }
+        scope: { type: string, enum: [draft_records, comments, status_moves, documents] }
+        kind: { type: string }
+        target: { type: object, additionalProperties: true }
+        payload: { type: object, additionalProperties: true }
+        dry_run: { type: object, additionalProperties: true }
+        status: { type: string, enum: [proposed, running, applied, failed, rejected] }
+        approval_required: { type: boolean }
+        error_code: { type: [string, 'null'] }
+        result: { type: [object, 'null'], additionalProperties: true }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: [string, 'null'], format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        requested_by: { type: [object, 'null'], additionalProperties: true }
+        mine: { type: boolean }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'
