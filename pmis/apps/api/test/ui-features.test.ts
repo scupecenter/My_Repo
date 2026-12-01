@@ -52,6 +52,7 @@ const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true
 const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
 const RECORDS_SEED = { recent_max: 6 };
 const CHARTS_SEED = { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] };
+const IMPORT_WIZARD_SEED = { auto_map: false, cleanup: false, match_lists: false };
 const PANEL_SEED = { mode: 'popover', width: 'medium', show_tabs: true };
 const MYDAY_SEED = { enabled: true, change_days: 3 };
 const INBOX = { tabs_enabled: true, default_tab: 'priority', priority_kinds: ['mention', 'system'] };
@@ -68,7 +69,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       panel: PANEL_SEED,
       unsaved_guard: GUARD_SEED,
       finance_hub: FIN_SEED,
-      polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED,
+      polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, import_wizard: IMPORT_WIZARD_SEED,
     });
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
@@ -105,11 +106,11 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await put(admin, { sections: { new_badge: NB }, reason: 'Stale' }, etag(cur))).status).toBe(412);
     const both = await putUiFeatures(admin, { sections: { avatars: AV, new_badge: NB }, reason: 'Both sections' });
     expect(both.status).toBe(200);
-    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
+    expect(both.body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, import_wizard: IMPORT_WIZARD_SEED });
     const rows = await db.query("SELECT entity_id, before, after, reason FROM audit_log WHERE action = 'ui_features_update' ORDER BY id DESC LIMIT 1");
-    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED } });
+    expect(rows.rows[0]).toMatchObject({ entity_id: 'ui.features', reason: 'Both sections', after: { avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, import_wizard: IMPORT_WIZARD_SEED } });
     expect(rows.rows[0].before.avatars).toEqual(AV);
-    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED });
+    expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, import_wizard: IMPORT_WIZARD_SEED });
     const back = await putUiFeatures(admin, {
 
       sections: { avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true }, new_badge: { enabled: true, days: 14 } }, reason: 'Back to the default',
@@ -133,7 +134,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
 
 
 
-    const back = await putUiFeatures(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED }, reason: 'Back to the default' });
+    const back = await putUiFeatures(admin, { sections: { inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, import_wizard: IMPORT_WIZARD_SEED }, reason: 'Back to the default' });
 
 
 
@@ -168,6 +169,21 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections.unsaved_guard).toEqual(OFF);
     const back = await putUiFeatures(admin, { sections: { unsaved_guard: GUARD_SEED }, reason: 'Back to the default' });
+    expect(back.status).toBe(200);
+  });
+
+  it('the import_wizard section (1423): seeded off, every key a boolean and required, closed, saved on its own and put back', async () => {
+    const cur = await admin.api.call('get', '/settings/ui-features');
+    expect(cur.body.sections.import_wizard).toEqual(IMPORT_WIZARD_SEED);
+    const bad = await putUiFeatures(admin, { sections: { import_wizard: { auto_map: 'yes', cleanup: true, extra: 1 } }, reason: 'Bad wizard' });
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/sections/import_wizard/auto_map:invalid', '/sections/import_wizard/extra:unknown_key', '/sections/import_wizard/match_lists:required']));
+    const ON = { auto_map: true, cleanup: false, match_lists: true };
+    const ok = await putUiFeatures(admin, { sections: { import_wizard: ON }, reason: 'Trial with one file' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.sections.import_wizard).toEqual(ON);
+    expect(ok.body.sections.panel).toEqual(cur.body.sections.panel);
+    const back = await putUiFeatures(admin, { sections: { import_wizard: IMPORT_WIZARD_SEED }, reason: 'Back to the default' });
     expect(back.status).toBe(200);
   });
 

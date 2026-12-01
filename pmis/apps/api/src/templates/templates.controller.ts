@@ -9,6 +9,7 @@ import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { SiteLocksService } from '../sites/site-locks.service';
 import { ImportService } from './import.service';
+import { ImportWizardService } from './import-wizard.service';
 import { TemplatesService, XLSX_MIME } from './templates.service';
 import { importMaxBytes, importMaxRows, UploadInterceptor, type UploadedFile } from './upload.interceptor';
 
@@ -23,7 +24,7 @@ function accepted(res: Response, dto: Record<string, unknown>): Record<string, u
 /** Approved templates: the catalogue and the download of the current version (tag templates). */
 @Controller('templates')
 export class TemplatesController {
-  constructor(private readonly templates: TemplatesService) {}
+  constructor(private readonly templates: TemplatesService, private readonly wizard: ImportWizardService) {}
 
   @Get()
   list(@Auth() auth: AuthContext) {
@@ -36,6 +37,29 @@ export class TemplatesController {
     const n = (v?: string): number | null => (v !== undefined && /^[1-9][0-9]{0,5}$/.test(v) ? Number(v) : null);
     if ((from !== undefined && n(from) === null) || (to !== undefined && n(to) === null)) throw problems.validation([{ path: '/from', code: 'invalid', message: 'from and to are version numbers.' }]);
     return this.templates.changes(auth, templateId, n(from), n(to));
+  }
+
+  /**
+   * FR-16 (register templates): the import wizard. `mode=analyse` answers the proposal (column mapping, small fixes, list matches) as JSON; `mode=file` answers the cleaned .xlsx in the
+   * layout of the template. Nothing is stored and no batch is started: the cleaned file goes through the normal upload. Needs the right to import on templates, like the upload.
+   */
+  @Post(':templateId/wizard')
+  @HttpCode(200)
+  @UseInterceptors(UploadInterceptor)
+  async runWizard(
+    @Auth() auth: AuthContext, @Param('templateId') templateId: string, @Upload() file: UploadedFile | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response,
+  ): Promise<unknown> {
+    if (!/^TPL-[A-Z0-9_-]{2,40}$/.test(templateId)) throw problems.notFound('This template does not exist.');
+    const mode = typeof body === 'object' && body !== null ? (body as { mode?: unknown }).mode : undefined;
+    if (mode === 'file') {
+      const { buffer, fileName } = await this.wizard.file(auth, templateId, file, body);
+      res.setHeader('Content-Type', XLSX_MIME);
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return new StreamableFile(buffer);
+    }
+    return this.wizard.analyse(auth, templateId, file, body);
   }
 
   @ExportAction({ category: 'templates' })

@@ -250,3 +250,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+| Import wizard (FR-16) | `apps/api/src/templates/import-wizard.service.ts`, `import-wizard-rules.ts`, `POST /templates/{template_id}/wizard`; `apps/web/src/pages/ImportWizardCheck.tsx`, `pages/settings/ImportWizardSettings.tsx`, `api/importWizard.ts`; `db/sql/1423_import_wizard_settings.sql` (section `import_wizard` of ui.features, all off) | `ImportWizardCheck.test.tsx`, `ImportWizardSettings.test.tsx`, `ui-features.test.ts` |

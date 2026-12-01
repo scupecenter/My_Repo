@@ -22305,6 +22305,51 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1423: FR-16, the smart import wizard (Settings > Data > Import wizard). Each kind of proposal is off by default. */
+        UiImportWizard: {
+            auto_map?: boolean;
+            cleanup?: boolean;
+            match_lists?: boolean;
+        };
+        /** @description 0.15.1423 (FR-16): the proposal of the import wizard. Nothing in it is applied by the server. */
+        ImportWizardAnalysis: {
+            template_id: string;
+            sheet: string;
+            header_row: number;
+            rows: number;
+            settings: components["schemas"]["UiImportWizard"];
+            mapping: {
+                code: string;
+                header: string;
+                source: number | null;
+                source_header: string | null;
+                how: ("exact" | "alias" | "similar") | null;
+                score: number;
+            }[];
+            unmapped_source: {
+                index: number;
+                header: string;
+            }[];
+            fixes: {
+                /** @enum {string} */
+                kind: "whitespace" | "date" | "number" | "yes_no" | "list";
+                count: number;
+                examples: {
+                    kind: string;
+                    before: string;
+                    after: string;
+                }[];
+            }[];
+            unmatched_values: {
+                column: string;
+                value: string;
+                count: number;
+                suggestions: {
+                    option: string;
+                    score: number;
+                }[];
+            }[];
+        };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
             filter_header?: boolean;
@@ -22361,6 +22406,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            import_wizard?: components["schemas"]["UiImportWizard"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -22382,6 +22428,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            import_wizard?: components["schemas"]["UiImportWizard"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];

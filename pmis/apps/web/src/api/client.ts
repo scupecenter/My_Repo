@@ -176,3 +176,30 @@ export async function downloadFile(path: string, query?: RequestOptions['query']
   }
   return name;
 }
+
+/** FR-16: POST a form and hand the answer to the browser as a download (the import wizard's cleaned file). Returns the file name. */
+export async function postFormDownload(path: string, form: FormData, retried = false): Promise<string> {
+  const headers: Record<string, string> = {};
+  if (csrf) headers['X-CSRF-Token'] = csrf;
+  const res = await fetch(buildUrl(path), { method: 'POST', headers, credentials: 'include', body: form });
+  if (!res.ok) {
+    const problem = await toProblem(res);
+    if (res.status === 401 && problem.code === 'step_up_required' && stepUpHandler && !retried) {
+      pendingStepUp ??= stepUpHandler(problem).finally(() => { pendingStepUp = null; });
+      if (await pendingStepUp) return postFormDownload(path, form, true);
+    }
+    throw new ApiError(res.status, problem);
+  }
+  const name = parseFilename(res.headers.get('Content-Disposition'));
+  const blob = await res.blob();
+  if (typeof URL.createObjectURL === 'function') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  return name;
+}

@@ -5,6 +5,7 @@ import { useBatches, useTemplates } from '@/api/registers';
 import { batchPath, type ImportBatch, type Template } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
+import { ImportWizardCheck } from './ImportWizardCheck';
 
 /**
  * FR-16: the smart import wizard shell (`/templates/wizard`). It only walks the existing steps in one place and links to the screens that do the work, so no rule or right
@@ -46,6 +47,7 @@ export function ImportWizard() {
             </select>
           </label>
           <button className="btn btn-primary" data-testid="wiz-upload" disabled={!chosen} onClick={() => chosen && setUploadFor(chosen)}>{t('wizard.upload')}</button>
+          {chosen && kindOf(chosen) === 'register' && <div className="basis-full"><ImportWizardCheck templateId={chosen.template_id} /></div>}
         </div>
       ))}
       {step(2, 'step2_note', <Link className="btn" data-testid="wiz-names" to="/admin/settings/data/mapping">{t('wizard.open_names')}</Link>)}
