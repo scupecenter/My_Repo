@@ -228,7 +228,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const sortParam = sp.get("sort") ?? "";
   const sortKeys = parseSort(sortParam);
   const menus = useUiFeatures().grid_menus;
-  // 0.15.1412 (XL-7 g2): row grouping of the list layout (Settings switch, default off); the keys live in the URL beside `sort`.
+  // 0.15.1413 (XL-7 g2): row grouping of the list layout (Settings switch, default off); the keys live in the URL beside `sort`.
   const gg = useGridGroups();
   // 0.15.1376 (grid Excel b3, survey item 8): the one number format (grouping, Arabic digits) also holds on this page's cells and totals.
   const numFmt = useDashNumberFormatSettings();

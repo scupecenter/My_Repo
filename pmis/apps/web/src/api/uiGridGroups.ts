@@ -1,6 +1,6 @@
 import { useUiFeatures } from './uiFeatures';
 
-/** Contract 0.15.1412 (migration 1411): row grouping on the register grid (Settings > Screens > Tables). Display only, default off. */
+/** Contract 0.15.1413 (migration 1411): row grouping on the register grid (Settings > Screens > Tables). Display only, default off. */
 export interface UiGridGroups { enabled: boolean }
 
 export const GRID_GROUPS_SEED: UiGridGroups = { enabled: false };

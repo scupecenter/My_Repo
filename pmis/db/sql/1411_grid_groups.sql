@@ -45,4 +45,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('grid_groups_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section grid_groups added to ui.features'),
-        'Row grouping on the register grid (XL-7 g2, migration 1411): the switch is in Settings > Screens > Tables, default off. Display only. (migration 1411, contract 0.15.1411).');
+        'Row grouping on the register grid (XL-7 g2, migration 1411): the switch is in Settings > Screens > Tables, default off. Display only. (migration 1411, contract 0.15.1413).');

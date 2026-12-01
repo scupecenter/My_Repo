@@ -10,7 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * Settings > Screens > Tables, third card (0.15.1412, migration 1411): row grouping on the register grids (Group by, Then by, group headers with
+ * Settings > Screens > Tables, third card (0.15.1413, migration 1411): row grouping on the register grids (Group by, Then by, group headers with
  * counts and subtotals). Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section grid_groups).
  * Default off. Display only.
  */
