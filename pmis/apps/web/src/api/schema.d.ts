@@ -8974,6 +8974,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/alerts-last-changed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who last changed each alert setting (0.15.1572, R12)
+         * @description System Admin only (403 `action_forbidden` otherwise). Read only, from the audit log (entity type `setting`). A setting never changed has no item. Keys: notifications.policy, notifications.personal, tasks.idle_alert, expiry.radar, ui.features, mail.notification_kinds.
+         */
+        get: operations["getAlertsLastChanged"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dlp": {
         parameters: {
             query?: never;
@@ -46058,6 +46078,40 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAlertsLastChanged: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The last change of each alert setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            key: string;
+                            /** Format: date-time */
+                            at: string;
+                            by: {
+                                /** Format: uuid */
+                                id: string;
+                                display_name: string;
+                            } | null;
+                            reason: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getDlpSettings: {
