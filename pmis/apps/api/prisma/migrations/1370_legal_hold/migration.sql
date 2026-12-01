@@ -203,7 +203,7 @@ BEGIN
 END $$;
 GRANT SELECT, UPDATE ON public.legal_holds TO pmis_reset_owner;
 
--- Data reset and legal holds (item 19, owner decision 2026-12-01): a reset that would delete held evidence defeats the hold, so a real reset (not the
+-- Data reset and legal holds (item 19, option: block): a reset that would delete held evidence defeats the hold, so a real reset (not the
 -- dry run) is refused while any active hold exists. data_reset_core is patched in place (0361 pattern, anchor: the one-reset-at-a-time comment), never redefined.
 DO $$
 DECLARE def text; anchor text := '-- one reset at a time, the script and Settings alike';
