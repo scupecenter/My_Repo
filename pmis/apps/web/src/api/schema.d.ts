@@ -9890,13 +9890,13 @@ export interface paths {
         };
         get?: never;
         /**
-         * Follow any record whose kind has the follows feature (0.15.926)
-         * @description 0.15.926 (FR-6b). Hands the follow to the existing site or register-record follow (X2), so the view right, regions and idempotence are unchanged. 404 when the kind has no active `follows` feature (Settings > Registers > Entity features).
+         * Follow any record whose kind has the follows feature (0.15.927)
+         * @description 0.15.927 (FR-6b). Hands the follow to the existing site or register-record follow (X2), so the view right, regions and idempotence are unchanged. 404 when the kind has no active `follows` feature (Settings > Registers > Entity features).
          */
         put: operations["followEntity"];
         post?: never;
         /**
-         * Stop following a record by kind and id (0.15.926)
+         * Stop following a record by kind and id (0.15.927)
          * @description Removes only the caller's own follow. Still allowed after the feature is hidden in Settings.
          */
         delete: operations["unfollowEntity"];
@@ -9913,8 +9913,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The caller's own labels on a record whose kind has the labels feature (0.15.926)
-         * @description 0.15.926 (FR-6c). Hands the read to the personal labels reader (`GET /labels/links`), so only the caller's own labels are returned. 404 when the kind has no active `labels` feature.
+         * The caller's own labels on a record whose kind has the labels feature (0.15.927)
+         * @description 0.15.927 (FR-6c). Hands the read to the personal labels reader (`GET /labels/links`), so only the caller's own labels are returned. 404 when the kind has no active `labels` feature.
          */
         get: operations["listEntityLabels"];
         put?: never;
@@ -9933,8 +9933,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The workflow history of a task or a register record, by kind and id (0.15.926)
-         * @description 0.15.926 (FR-6d). Hands the read to the history reader that owns the kind (`GET /tasks/{id}/history`, `GET /registers/{key}/records/{id}/history`), so visibility, paging and shape are unchanged. 404 for a kind with no active feature or no history reader.
+         * The workflow history of a task or a register record, by kind and id (0.15.927)
+         * @description 0.15.927 (FR-6d). Hands the read to the history reader that owns the kind (`GET /tasks/{id}/history`, `GET /registers/{key}/records/{id}/history`), so visibility, paging and shape are unchanged. 404 for a kind with no active feature or no history reader.
          */
         get: operations["listEntityActivity"];
         put?: never;
@@ -16521,8 +16521,7 @@ export interface components {
             colour?: components["schemas"]["LabelColour"];
         };
         LabelLink: {
-            /** @enum {string} */
-            kind: "site" | "register_record" | "task" | "document";
+            kind: string;
             /** Format: uuid */
             ref_id: string;
             /** @description The register key; only for a register_record. */
@@ -59009,7 +59008,7 @@ export interface operations {
     listLabelLinks: {
         parameters: {
             query: {
-                kind: "site" | "register_record" | "task" | "document";
+                kind: string;
                 ref_id?: string;
             };
             header?: never;
@@ -59119,8 +59118,7 @@ export interface operations {
                         context: string | null;
                         /** Format: uuid */
                         label_id: string;
-                        /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: string;
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -59157,8 +59155,7 @@ export interface operations {
                         context: string | null;
                         /** Format: uuid */
                         label_id: string;
-                        /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: string;
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
