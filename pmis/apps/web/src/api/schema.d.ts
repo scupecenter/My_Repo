@@ -23125,6 +23125,11 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
+                /**
+                 * @description Migration 1498. The state kind of the value (Settings, Lists). A value with no colour but a kind shows as a state chip of that kind; null when none. Display only.
+                 * @enum {string|null}
+                 */
+                kind?: "open" | "wait" | "done" | "late" | "lock" | null;
             }[];
         };
         /** @description 0.12.5 (Q104). The list catalogue a list field reads. */

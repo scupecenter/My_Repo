@@ -12,4 +12,4 @@ One StateChip component (components/TableKit.tsx) colours a state by its kind (o
 - list_values has a nullable `kind` column (open, wait, done, late, lock). Null means no kind is set. Nothing sets it by itself.
 - Settings, Lists: a State kind select in the value form, a Kind column in the values table, and a panel on status lists (code or name says status, state or stage) that shows values with no kind and the kind suggested from the name. A suggestion is saved only when the admin clicks Apply, with a reason, through the existing value update.
 - The API accepts and returns `kind` on list values (create, patch, read). The column check refuses any other value.
-- Register records keep their fixed five states. Showing a list value as a chip by its kind is left to each screen that lists values.
+- Register records keep their fixed five states. A list field in any register (FieldValue) shows a value as a StateChip of its kind when the value has a kind and no admin colour. An admin colour set in Lists still wins, and Display > Value colours off keeps the plain text.
