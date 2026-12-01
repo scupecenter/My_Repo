@@ -202,3 +202,20 @@ BEGIN
   END IF;
 END $$;
 GRANT SELECT, UPDATE ON public.legal_holds TO pmis_reset_owner;
+
+-- Data reset and legal holds (item 19, owner decision 2026-12-01): a reset that would delete held evidence defeats the hold, so a real reset (not the
+-- dry run) is refused while any active hold exists. data_reset_core is patched in place (0361 pattern, anchor: the one-reset-at-a-time comment), never redefined.
+DO $$
+DECLARE def text; anchor text := '-- one reset at a time, the script and Settings alike';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('legal_holds' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the anchor was not found'; END IF;
+    def := replace(def, anchor, 'IF EXISTS (SELECT 1 FROM public.legal_holds h WHERE h.status = ''active'') THEN
+      RAISE EXCEPTION ''reset-project-data: a legal hold is active; release every legal hold in Settings > Documents > Legal holds first''
+        USING ERRCODE = ''object_in_use'';
+    END IF;
+    ' || anchor);
+    EXECUTE def;
+  END IF;
+END $$;

@@ -87,4 +87,20 @@ describe('legal hold', () => {
     expect(r.body.code).toBe('step_up_required');
     expect((await q('SELECT 1 FROM legal_holds WHERE file_id = $1', [up.body.id])).length).toBe(0);
   });
+
+  it('a real data reset is refused while a hold is active (the check runs before anything is deleted); released, the check passes', async () => {
+    const f = await docFlow(app, db, 'A2', { region: 5 });
+    const s = await slotOf(f.e.api, f.taskId, 'A2');
+    const up = await upload(f.e.api, f.taskId, s.id, PDF, 'reset.pdf');
+    const placed = await admin.call('post', '/legal-holds', { scope: 'file', target_id: up.body.id, reason: 'reset must wait for this hold' });
+    expect(placed.status).toBe(201);
+    try {
+      await expect(db.query(`SELECT data_reset_core(true, 'synthetic reset reason', NULL, NULL, NULL)`)).rejects.toMatchObject({ code: '55006' });
+      expect((await q('SELECT 1 FROM document_files WHERE id = $1', [up.body.id])).length).toBe(1);
+      // the dry run is not a reset and stays allowed
+      await expect(db.query('SELECT data_reset_core(false, NULL, NULL, NULL, NULL)')).resolves.toBeTruthy();
+    } finally {
+      await admin.call('post', `/legal-holds/${placed.body.id}/release`, { reason: 'test is over' });
+    }
+  });
 });
