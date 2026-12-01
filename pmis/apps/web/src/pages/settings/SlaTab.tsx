@@ -10,7 +10,7 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * The SLA tab of the notifications and alerts screen (SLA block, migration 1461). Short title, and every row is a switch with a clear description under it.
+ * The SLA tab of the notifications and alerts screen (SLA block, migration 1560). Short title, and every row is a switch with a clear description under it.
  * S1: a step still not started after a share of its SLA duration alerts the assignee and the Team Leads. S3: a started step that still lacks a required attachment alerts its holder.
  * Both off by default.
  * Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section sla_alerts).

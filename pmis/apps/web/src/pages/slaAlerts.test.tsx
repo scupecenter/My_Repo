@@ -4,7 +4,7 @@ import { SLA_ALERTS_SEED } from '@/api/slaAlerts';
 import { renderApp, signIn } from '@/test/utils';
 import { SlaTab } from './settings/SlaTab';
 
-/** SLA block S1 (migration 1461): the not-started alert is off by default and checked before saving. */
+/** SLA block S1 (migration 1560): the not-started alert is off by default and checked before saving. */
 describe('SLA tab', () => {
   it('is off by default', () => {
     expect(SLA_ALERTS_SEED).toEqual({ ...SLA_ALERTS_SEED, start_alert: false, missing_attachment: false, warn_before_breach: false, overdue_escalate: false, clocks: [] });

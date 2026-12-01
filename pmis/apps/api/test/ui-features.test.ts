@@ -212,7 +212,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });
-  it('the sla_alerts section (1461): seeded off, checked, closed, saved on its own and put back; the not-started function does nothing while it is off', async () => {
+  it('the sla_alerts section (1560): seeded off, checked, closed, saved on its own and put back; the not-started function does nothing while it is off', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.sla_alerts).toEqual(SLA_ALERTS_SEED);
     const bad = await putUiFeatures(admin, { sections: { sla_alerts: { start_alert: 'yes', start_after_pct: 0, to_leads: 1, clocks: [{ register_key: 'X' }], extra: 1 } }, reason: 'Bad values' });

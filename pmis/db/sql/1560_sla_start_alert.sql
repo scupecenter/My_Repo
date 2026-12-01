@@ -1,4 +1,4 @@
--- 1461_sla_start_alert: the SLA block foundation and S1. The section keys of the whole block (S1, S2, S3, R10) are defined here once; the behaviours of S2, S3 and R10 follow in 1462 to 1464
+-- 1560_sla_start_alert: the SLA block foundation and S1. The section keys of the whole block (S1, S2, S3, R10) are defined here once; the behaviours of S2, S3 and R10 follow in 1561 to 1464
 --   (the block ships as a unit: a key whose behaviour is not in the build yet is simply inert, and Settings shows only the rows that work). S1 of the SLA block (Ahmed approved 2026-12-01 16:38 "نعم. نفذ بالكامل"; design = Instinct as tech lead).
 -- A step that has been open (unlocked, nobody has started it) for a share of its SLA duration alerts the assignee and the Team Leads. Off by default.
 --   1. ui.features gains the section `sla_alerts`: {start_alert, start_after_pct, to_assignee, to_leads, missing_attachment, missing_after_pct, warn_before_breach, warn_at_pct, overdue_escalate, overdue_after_days, clocks[]}. Patched IN PLACE and idempotently, like 1076 and 1421.
@@ -7,7 +7,7 @@
 --      kind 'sla_not_started' to: the person holding the step (ball_in_court_user_id, else the people eligible at the entry level), only when they are active and in
 --      scope of the step's region (the visibility check), and the Team Leads of the region (notif_escalation_targets).
 --   The function is owned by pmis_definer and granted to pmis_definer only: no grant to pmis_app, no table, no trigger, no permission change.
--- Mirror: apps/api/prisma/migrations/1461_sla_start_alert/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/1560_sla_start_alert/migration.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -148,4 +148,4 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('sla_start_alert_applied', 'workflow', NULL, jsonb_build_object('ui_features', 'section sla_alerts added', 'function', 'sla_start_alerts(timestamptz), definer only'),
-        'S1 of the SLA block (migration 1461): not-started alert on the step SLA duration to the assignee and Team Leads, off by default.');
+        'S1 of the SLA block (migration 1560): not-started alert on the step SLA duration to the assignee and Team Leads, off by default.');

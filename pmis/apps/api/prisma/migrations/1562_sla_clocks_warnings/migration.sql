@@ -1,4 +1,4 @@
--- 1463_sla_clocks_warnings: S2 and R10 of the SLA block (Ahmed approved 2026-12-01 16:38; design = Instinct as tech lead). Keys of the ui.features section sla_alerts (1461). Off by default.
+-- 1562_sla_clocks_warnings: S2 and R10 of the SLA block (Ahmed approved 2026-12-01 16:38; design = Instinct as tech lead). Keys of the ui.features section sla_alerts (1560). Off by default.
 --   S2  clocks[]: a per-register SLA clock, up to 20, each {register_key, from_field, to_field, days, enabled}. A current, not voided record whose date field `from_field` is set and whose
 --       field `to_field` is still empty has `days` working days (the default calendar) from that date. Past that date the person holding the record (ball_in_court_user_id, else the creator)
 --       gets one notice 'sla_record_breach'. A clock with enabled = false, or fields that are not in the register, does nothing. Nothing is blocked and no record is changed.
@@ -8,7 +8,7 @@
 --       past its end. The existing escalation-role notice of 0165 stays as it is. No blocking anywhere.
 --   Recipients are active, not break-glass, and in scope of the record's or step's region (a record with no region is not scope-checked). Every notice is once per clock run (the dedupe is on the
 --   clock start). sla_clock_alerts(timestamptz) is called by the hourly notif_policy_tick (patched in place) and is definer only: no grant, no table, no trigger. The four kinds join notif_catalogue().
--- Mirror: apps/api/prisma/migrations/1463_sla_clocks_warnings/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/1562_sla_clocks_warnings/migration.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -104,7 +104,7 @@ DECLARE def text; anchor text := 'PERFORM public.sla_missing_attachment_alerts(p
 BEGIN
   def := pg_get_functiondef('public.notif_policy_tick(timestamptz)'::regprocedure);
   IF position('sla_clock_alerts' IN def) = 0 THEN
-    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_policy_tick: the sla_missing_attachment_alerts call (1462) was not found'; END IF;
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_policy_tick: the sla_missing_attachment_alerts call (1561) was not found'; END IF;
     EXECUTE replace(def, anchor, anchor || ' PERFORM public.sla_clock_alerts(p_now);');
   END IF;
 END $$;
@@ -125,4 +125,4 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('sla_clocks_warnings_applied', 'workflow', NULL, jsonb_build_object('function', 'sla_clock_alerts(timestamptz), definer only', 'kinds', 'sla_record_breach, sla_record_warning, sla_record_overdue, sla_task_warning, sla_task_overdue'),
-        'S2 and R10 of the SLA block (migration 1463): per-register SLA clocks, warning before breach, overdue escalation to Team Leads; off by default, notify only.');
+        'S2 and R10 of the SLA block (migration 1562): per-register SLA clocks, warning before breach, overdue escalation to Team Leads; off by default, notify only.');
