@@ -1,14 +1,11 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp, superDb } from './helpers';
+import { superDb } from './helpers';
 
 /** LH-4 (migration 1003): a link value that fails the catalogue is a warning on the save response and on the staged row of the data upload; it never blocks. */
-let app: NestExpressApplication;
 let db: PgClient;
 
 beforeAll(async () => {
-  app = await startApp();
   db = await superDb();
 });
 afterAll(async () => {
