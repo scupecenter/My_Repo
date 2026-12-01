@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
-import { useSaveStore, useWhStores, type WhStore } from '@/api/warehouseStores';
+import { useSaveStore, useStoreStock, useWhStores, type WhStore } from '@/api/warehouseStores';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { isAdmin } from '@/lib/perm';
@@ -16,6 +16,8 @@ export function WarehouseStores() {
   const list = useWhStores(all);
   const regions = useRegions();
   const save = useSaveStore();
+  const [stockStore, setStockStore] = useState('');
+  const stock = useStoreStock(stockStore);
   const [dlg, setDlg] = useState<{ cur?: WhStore } | null>(null);
   const [f, setF] = useState({ code: '', name_en: '', name_ar: '', region_id: '' });
   const [err, setErr] = useState<string | null>(null);
@@ -53,6 +55,32 @@ export function WarehouseStores() {
         {list.isSuccess && !list.data.items.length && <p className="p-6 text-center text-mute" data-testid="wh-st-empty">{t('wh.st_empty')}</p>}
         {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
+      <section className="mt-6" data-testid="wh-ss">
+        <h3 className="mb-1 font-semibold">{t('wh.ss_title')}</h3>
+        <p className="mb-2 text-sm text-mute">{t('wh.ss_note')}</p>
+        <label className="mb-2 block text-sm font-semibold">{t('wh.ss_store')}
+          <select className="input ms-2 w-56 font-normal" data-testid="wh-ss-store" value={stockStore} onChange={(e) => setStockStore(e.target.value)}>
+            <option value="">{t('wh.ss_all')}</option>
+            {(list.data?.items ?? []).map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
+          </select></label>
+        <div className="card overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'ss_store', 'on_hand', 'reserved', 'available'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'ss_store' ? 'wh.ss_store' : `wh.${c}`)}</th>)}</tr></thead>
+            <tbody data-testid="wh-ss-list">
+              {(stock.data?.items ?? []).map((r) => (
+                <tr key={`${r.item_id}|${r.store_id ?? ''}`} data-testid={`wh-ss-${r.item_code}-${r.store_code ?? 'none'}`} className="border-b border-line">
+                  <td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
+                  <td className="px-3 py-2">{r.store_code ?? t('wh.ss_no_store')}</td>
+                  <td className="px-3 py-2 tnum">{r.on_hand.toLocaleString(i18n.language)}</td>
+                  <td className="px-3 py-2 tnum">{r.reserved.toLocaleString(i18n.language)}</td>
+                  <td className="px-3 py-2 tnum">{r.available.toLocaleString(i18n.language)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {stock.isSuccess && !stock.data.items.length && <p className="p-6 text-center text-mute" data-testid="wh-ss-empty">{t('wh.ss_empty')}</p>}
+        </div>
+      </section>
       {dlg && (
         <FormDialog open onClose={() => setDlg(null)} testid="wh-st-dialog" title={t(dlg.cur ? 'wh.st_edit' : 'wh.st_new')} busy={save.isPending} error={err} disabled={bad} onSubmit={(r) => submit(r)}>
           <label className="block text-sm font-semibold">{t('wh.code')}<input className="input mt-1 font-normal" dir="ltr" data-testid="wh-st-code" value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></label>

@@ -32,4 +32,17 @@ describe('Warehouse stores', () => {
     await u.click(screen.getByTestId('wh-st-inactive'));
     expect(await screen.findByTestId('wh-st-TRP-MAIN')).toBeInTheDocument();
   });
+
+  it('shows the stock per store and the store choice on a receipt only once a store exists (1594)', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/warehouse" element={<Warehouse />} /></Routes>, { route: '/warehouse' });
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-stores'));
+    expect((await screen.findAllByText('No store')).length).toBeGreaterThan(0);
+    await u.click(await screen.findByTestId('wh-tab-stock'));
+    await u.click(await screen.findByTestId('wh-rc-open'));
+    await screen.findByTestId('wh-rc');
+    expect(screen.queryByTestId('wh-rc-store')).toBeNull();
+  });
 });
+

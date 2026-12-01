@@ -363,7 +363,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns', 'GET /warehouse/dispatch-status',
       'GET /warehouse/materials-flow', 'GET /warehouse/dispatch-status/:id', 'GET /warehouse/serials/:serial',
       'GET /warehouse/valuation', 'PUT /warehouse/valuation', 'GET /warehouse/pac-settings',
-      'PUT /warehouse/pac-settings', 'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id', 'GET /warehouse/stores', 'POST /warehouse/stores', 'PUT /warehouse/stores/:id',
+      'PUT /warehouse/pac-settings', 'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id', 'GET /warehouse/stores', 'POST /warehouse/stores', 'PUT /warehouse/stores/:id', 'GET /warehouse/stock/stores',
       'GET /warehouse/items/:id/suppliers', 'PUT /warehouse/items/:id/suppliers/:pid', 'GET /warehouse/reorder-limits',
       'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma', 'GET /warehouse/rma/suppliers',
       'GET /warehouse/rma/prefill', 'POST /warehouse/rma', 'POST /warehouse/rma/:id/status',
