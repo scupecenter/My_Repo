@@ -5143,7 +5143,7 @@ export interface paths {
         get: operations["listRegisterLinkCatalogue"];
         /**
          * Save the catalogue (the whole list)
-         * @description 0.15.586 (migration 0713). System Admin or an all-regions delegate of `settings` edit. A reason is required, the ETag is checked, the change is audited with before and after. A link missing from the list is refused (`no_delete`): switch it off with `enabled: false`. A built-in link keeps its target.
+         * @description 0.15.586 (migration 0713). System Admin or an all-regions delegate of `settings` edit. A reason is required, the ETag is checked, the change is audited with before and after. A link missing from the list is refused (`no_delete`): switch it off with `enabled` = false. A built-in link keeps its target.
          */
         put: operations["saveRegisterLinkCatalogue"];
         post?: never;
@@ -9944,7 +9944,7 @@ export interface paths {
          * The order warnings of the GECOL register (Q151)
          * @description 0.12.11. Each chain lists GECOL date fields in their expected order; a step without a date is skipped; a later step dated before an earlier one is a
          *     reviewer warning `gecol_order` (never blocking). `billing_after` names the contract event the billing conversion follows (`billing_before_event`).
-         *     The draft order of the owner answer is seeded and off (`enabled: false`) until the GECOL team confirms it. Reading needs the Settings screen.
+         *     The draft order of the owner answer is seeded and off (`enabled` = false) until the GECOL team confirms it. Reading needs the Settings screen.
          */
         get: operations["getGecolOrderWarnings"];
         /**
@@ -10558,6 +10558,106 @@ export interface paths {
          * @description 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
          */
         get: operations["getTimeTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Logged minutes per person in a period (0.15.1520, WH-16)
+         * @description 0.15.1520. For the logged-hours columns of the Workload and Absence pages. Row level security decides the rows (own rows, or the `time.view` grant regions). 404 while time tracking is off.
+         */
+        get: operations["getTimeLoad"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/task/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Logged minutes of one task (0.15.1520, WH-16)
+         * @description 0.15.1520. The visible total under row level security, the caller's own minutes, and the caller's recent entries, for the task drawer. 404 while time tracking is off.
+         */
+        get: operations["getTimeTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dashboard hours card (0.15.1520, WH-16)
+         * @description 0.15.1520. The caller's own current week, per day and in total. `enabled` = false (never an error) while time tracking is off, so the card hides itself.
+         */
+        get: operations["getTimeCard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested rows for the week (0.15.1520, WH-16)
+         * @description 0.15.1520. Tasks the caller touched in the week (acted at a level) and the planned work of the week (a planned or actual date in the week with the ball on the caller, the same signal the Daily Plan lists). Suggest only; nothing is written. 404 while time tracking is off.
+         */
+        get: operations["getTimeWeekSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/time/week/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own week as CSV (0.15.1520, WH-16)
+         * @description 0.15.1520. Through the shared export path (refused with 403 `export_locked` while the download lock is on) and audited (`time_week_exported`). 404 while time tracking is off.
+         */
+        get: operations["exportTimeWeek"];
         put?: never;
         post?: never;
         delete?: never;
@@ -48665,6 +48765,141 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getTimeLoad: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                region_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The per-person totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description The request is not valid (problem+json with `errors`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTimeTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getTimeCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The card data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getTimeWeekSuggestions: {
+        parameters: {
+            query: {
+                start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportTimeWeek: {
+        parameters: {
+            query: {
+                start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getStartChecklist: {

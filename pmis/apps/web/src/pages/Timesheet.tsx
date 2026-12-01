@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, Play, Square } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, Play, Square } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { clearTimer, useDecideTimeWeek, useTimeTeam, fmtHours, readTimer, shiftWeek, startTimer, timerMinutes, useSaveTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf } from '@/api/timeTracking';
+import { api } from '@/api/client';
+import { clearTimer, downloadTimeWeek, useDecideTimeWeek, useTimeSuggestions, useTimeTeam, fmtHours, readTimer, shiftWeek, startTimer, timerMinutes, useSaveTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf, type TimeTask, type TimeWeek } from '@/api/timeTracking';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -25,12 +26,42 @@ export function Timesheet() {
   const [task, setTask] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [extra, setExtra] = useState<TimeTask[]>([]);   // 0.15.1520 (item 8): suggested rows the person added; nothing is saved until hours are typed
+  const [copying, setCopying] = useState(false);
+  const sug = useTimeSuggestions(start, cfg.enabled);
   const run = (p: Promise<unknown>) => { setErr(null); p.catch((e) => setErr(errText(e, t))); };
+  /* 0.15.1520 (item 9): copy the rows of last week (same tasks, same hours per weekday) through the normal save door; the server still refuses a locked week. */
+  const copyLastWeek = () => {
+    const prev = shiftWeek(start, -1);
+    setCopying(true); setErr(null);
+    api.get<TimeWeek>('/time/week', { query: { start: prev } })
+      .then(async (w) => {
+        let n = 0;
+        for (const e of w.entries) {
+          if (e.minutes <= 0) continue;
+          const day = shiftWeek(e.day, 1);
+          await save.mutateAsync({ task_id: e.task_id, day, minutes: e.minutes, note: e.note ?? undefined, billable: e.billable });
+          n += 1;
+        }
+        toast(n > 0 ? t('tt.copy_done', { count: n }) : t('tt.copy_none'));
+      })
+      .catch((e) => setErr(errText(e, t)))
+      .finally(() => setCopying(false));
+  };
   const head = <PageHeader title={t('tt.title')} subtitle={t('tt.subtitle')} testid="page-timesheet-head" settings="time_tracking" />;
   if (!cfg.enabled) return <>{head}<EmptyState title={t('tt.off')} hint={t('tt.off_hint')} testid="tt-off" /></>;
   if (q.isError) return <>{head}<ErrorState message={errText(q.error, t)} onRetry={() => void q.refetch()} /></>;
   if (!q.data) return <>{head}<LoadingSkeleton rows={4} testid="tt-loading" /></>;
   const w = q.data, days = weekDays(start), locked = w.state === 'submitted' || w.state === 'approved';
+  const rows = [...w.tasks, ...extra.filter((x) => !w.tasks.some((y) => y.id === x.id))];
+  const marks = new Map((w.days ?? []).map((d) => [d.day, d]));
+  const marked = (w.days ?? []).filter((d) => d.holiday || d.leave);
+  const dayMark = (d: string) => {
+    const m = marks.get(d);
+    if (!m || (!m.weekend && !m.holiday && !m.leave)) return null;
+    const label = m.holiday ? t('tt.day_holiday', { name: (i18n.language === 'ar' && m.holiday.name_ar) || m.holiday.name }) : m.leave ? t('tt.day_leave', { kind: t(`absence.kind_${m.leave}`, { defaultValue: m.leave }) }) : t('tt.day_weekend');
+    return <div className="text-xs font-normal text-mute" data-testid={`tt-mark-${d}`} data-kind={m.holiday ? 'holiday' : m.leave ? 'leave' : 'weekend'}>{label}</div>;
+  };
   const cell = (id: string, day: string) => w.entries.find((e) => e.task_id === id && e.day === day)?.minutes ?? 0;
   const dayTotal = (day: string) => w.entries.filter((e) => e.day === day).reduce((a, e) => a + e.minutes, 0);
   const total = w.entries.reduce((a, e) => a + e.minutes, 0);
@@ -60,7 +91,14 @@ export function Timesheet() {
           <button type="button" className="btn px-2" aria-label={t('tt.next')} data-testid="tt-next" onClick={() => setOffset(offset + 1)}><ChevronRight size={16} aria-hidden className="rtl:rotate-180" /></button>
           <span className="chip" data-testid="tt-state" data-state={w.state}>{t(`tt.state_${w.state}`)}</span>
           <span className="ms-auto text-sm font-semibold" data-testid="tt-total">{t('tt.week_total', { hours: fmtHours(total) })}</span>
+          <button type="button" className="btn" data-testid="tt-copy-last" disabled={locked || copying} onClick={copyLastWeek}><Copy size={14} aria-hidden /> {t('tt.copy_last')}</button>
+          <button type="button" className="btn" data-testid="tt-export" onClick={() => run(downloadTimeWeek(start))}><Download size={14} aria-hidden /> {t('tt.export')}</button>
         </div>
+        {marked.length > 0 && (
+          <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="tt-zero-marked">
+            {t('tt.zero_marked', { days: marked.map((d) => dayName(d.day)).join(', ') })}
+          </p>
+        )}
         {w.note && <p className="text-sm text-lateInk" data-testid="tt-return-note">{w.note}</p>}
         {cfg.allow_timer && (
           <div className="flex flex-wrap items-center gap-2" data-testid="tt-timer">
@@ -85,12 +123,12 @@ export function Timesheet() {
             <input type="text" className="input mt-1 w-full max-w-md font-normal" data-testid="tt-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
           </label>
         )}
-        {w.tasks.length === 0 ? <EmptyState title={t('tt.no_tasks')} testid="tt-empty" /> : (
+        {rows.length === 0 ? <EmptyState title={t('tt.no_tasks')} testid="tt-empty" /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="tt-grid">
-              <thead><tr><th scope="col" className="p-2 text-start">{t('tt.task')}</th>{days.map((d) => <th key={d} scope="col" className="p-2 text-center">{dayName(d)}</th>)}</tr></thead>
+              <thead><tr><th scope="col" className="p-2 text-start">{t('tt.task')}</th>{days.map((d) => <th key={d} scope="col" className="p-2 text-center">{dayName(d)}{dayMark(d)}</th>)}</tr></thead>
               <tbody>
-                {w.tasks.map((x) => (
+                {rows.map((x) => (
                   <tr key={x.id} data-testid={`tt-row-${x.code}`}>
                     <th scope="row" className="p-2 text-start font-normal"><span className="font-semibold">{x.code}</span> {x.title}</th>
                     {days.map((d) => (
@@ -105,6 +143,21 @@ export function Timesheet() {
               <tfoot><tr><th scope="row" className="p-2 text-start">{t('tt.day_total')}</th>{days.map((d) => <td key={d} className="p-2 text-center" data-testid={`tt-day-${d}`}>{fmtHours(dayTotal(d))}</td>)}</tr></tfoot>
             </table>
           </div>
+        )}
+        {!locked && (sug.data?.items ?? []).filter((x) => !rows.some((y) => y.id === x.id)).length > 0 && (
+          <section aria-label={t('tt.suggestions_title')} className="space-y-1" data-testid="tt-suggestions">
+            <h2 className="text-sm font-bold">{t('tt.suggestions_title')}</h2>
+            <p className="text-xs text-mute">{t('tt.suggestions_hint')}</p>
+            <ul className="space-y-1 text-sm">
+              {(sug.data?.items ?? []).filter((x) => !rows.some((y) => y.id === x.id)).map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center gap-2" data-testid={`tt-sug-${x.code}`}>
+                  <span><span className="font-semibold">{x.code}</span> {x.title}</span>
+                  <span className="text-xs text-mute">{x.reasons.map((r) => t(`tt.reason_${r}`)).join(' · ')}</span>
+                  <button type="button" className="btn px-2 py-1 text-xs" data-testid={`tt-sug-add-${x.code}`} onClick={() => setExtra([...extra, { id: x.id, code: x.code, title: x.title }])}>{t('tt.add_row')}</button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {err && <p role="alert" className="text-lateInk" data-testid="tt-error">{err}</p>}
         <div className="flex items-center gap-2">

@@ -68,6 +68,43 @@ export const timeTrackingHandlers = [
     if (!cfg().enabled) return off();
     return HttpResponse.json({ items: [...teamWeeks] });
   }),
+  // 0.15.1520 (WH-16 follow-ups): suggestions (items 8), per-person load (2), per-task totals (3), the dashboard card (4) and the CSV export (5).
+  http.get(`${B}/time/week/suggestions`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!cfg().enabled) return off();
+    const start = new URL(request.url).searchParams.get('start') ?? '';
+    return HttpResponse.json({ week_start: start, items: [{ id: 'a1000000-0000-4000-8000-000000000009', code: 'TR103-C1', title: 'Suggested task (synthetic)', reasons: ['touched', 'planned'] }] });
+  }),
+  http.get(`${B}/time/load`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!cfg().enabled) return off();
+    const u = new URL(request.url).searchParams;
+    const byPerson = new Map<string, number>();
+    for (const e of entries.values()) byPerson.set('me', (byPerson.get('me') ?? 0) + e.minutes);
+    return HttpResponse.json({ from: u.get('from'), to: u.get('to'), items: [...byPerson.entries()].map(([person_id, minutes]) => ({ person_id, display_name: 'Demo Person A', minutes })) });
+  }),
+  http.get(`${B}/time/task/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!cfg().enabled) return off();
+    const mine = [...entries.values()].filter((e) => e.task_id === params.id);
+    const total = mine.reduce((a, e) => a + e.minutes, 0);
+    return HttpResponse.json({ task_id: params.id, total_minutes: total, my_minutes: total, entries: mine });
+  }),
+  http.get(`${B}/time/card`, () => {
+    const g = guard(); if (g) return g;
+    if (!cfg().enabled) return HttpResponse.json({ enabled: false });
+    const days = [...entries.values()].map((e) => ({ day: e.day, minutes: e.minutes }));
+    return HttpResponse.json({ enabled: true, week_start: days[0]?.day ?? null, days, total_minutes: days.reduce((a, x) => a + x.minutes, 0) });
+  }),
+  http.get(`${B}/time/week/export`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!cfg().enabled) return off();
+    const start = new URL(request.url).searchParams.get('start') ?? '';
+    const days = weekDays(start);
+    const lines = [['task', 'task_name', 'day', 'hours', 'minutes', 'note', 'billable'],
+      ...[...entries.values()].filter((e) => days.includes(e.day)).map((e) => [TASKS.find((x) => x.id === e.task_id)?.code ?? '', '', e.day, (e.minutes / 60).toFixed(2), String(e.minutes), e.note ?? '', e.billable ? 'yes' : 'no'])];
+    return new HttpResponse(lines.map((l) => l.join(',')).join('\r\n'), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="timesheet-${start}.csv"` } });
+  }),
   http.post(`${B}/time/week/decide`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!cfg().enabled) return off();

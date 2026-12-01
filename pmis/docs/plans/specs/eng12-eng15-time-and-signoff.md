@@ -35,5 +35,8 @@ Jira: log work on an issue, remaining estimate. ClickUp: timer plus manual entry
 6. Security/sandbox: PDF stamping runs a PDF library on stored files (new dependency or a worker step); re-auth endpoint at signing.
 Migration numbers: scan again above 1443 before writing any.
 
+## Build status (ENG-12 follow-ups, WH-16, migration 1520)
+Built on top of the ENG-12 base: logged hours beside the planned load on the Workload and Absence pages; the per-task total and a log-time form in the task drawer; the dashboard hours card (catalogue code `time_hours`, in no default layout); the week export as CSV through the shared export path (download lock honoured, audited); the daily-job notices (submit reminder to the person, alert to the holders of approvals.approve in the regions of a submitted week); the day marks (weekend, confirmed holiday, recorded leave count as zero hours, with a warning); suggested rows from touched tasks and the planned work of the week (suggest only); and "copy last week" rows through the normal save door. Notes: absences carry no approval state, so a recorded absence is the leave of item 7; the Daily Plan signal of item 8 is the planned and actual task dates it itself lists, since the plan rows are site-scoped.
+
 ## Build status (ENG-12 UI, local)
 Built against mocks, no server side: `Timesheet` page (route `/my-work/timesheet`, linked from My Work while on), `TimeTrackingSettings` (Settings > Screens > Time tracking), `api/timeTracking.ts`, MSW handlers, EN/AR texts, where-used entry, tests. Not done until approved: tables, RLS, permissions, the `time_tracking` ui.features section (migration), approver view and approve/return of a submitted week, menu entry (needs the menu catalogue migration), real endpoints and contract.

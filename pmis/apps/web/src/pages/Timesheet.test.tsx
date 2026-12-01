@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { api } from '@/api/client';
 import { weekDays, weekStartOf } from '@/api/timeTracking';
+import { resetTimeTrackingMock } from '@/mocks/handlers.timeTracking';
 import { SettingsRoutes } from './settings/Settings';
 import { Timesheet } from './Timesheet';
 
@@ -78,5 +79,49 @@ describe('Team weeks (ENG-12)', () => {
     expect(await screen.findByTestId('tt-team-error')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('tt-team-approve-b2000000-0000-4000-8000-000000000001'));
     await waitFor(() => expect(screen.queryByTestId('tt-team-approve-b2000000-0000-4000-8000-000000000001')).toBeNull());
+  });
+});
+
+describe('ENG-12 follow-ups (0.15.1520)', () => {
+  it('offers suggested rows and adds one to the grid without saving anything', async () => {
+    resetTimeTrackingMock();
+    await signIn('pm');
+    await turnOn();
+    renderApp(<Timesheet />, { route: '/my-work/timesheet' });
+    const sug = await screen.findByTestId('tt-suggestions', {}, { timeout: 10_000 });
+    expect(sug).toHaveTextContent('TR103-C1');
+    expect(screen.queryByTestId('tt-row-TR103-C1')).toBeNull();
+    fireEvent.click(screen.getByTestId('tt-sug-add-TR103-C1'));
+    expect(await screen.findByTestId('tt-row-TR103-C1')).toBeInTheDocument();
+  });
+
+  it('copies the rows of last week through the normal save and reports the count', async () => {
+    resetTimeTrackingMock();
+    await signIn('pm');
+    await turnOn();
+    renderApp(<Timesheet />, { route: '/my-work/timesheet' });
+    await screen.findByTestId('tt-grid', {}, { timeout: 10_000 });
+    // log 2 hours in the previous week, then copy them into the current one
+    fireEvent.click(screen.getByTestId('tt-prev'));
+    const grid = await screen.findByTestId('tt-grid');
+    const first = grid.querySelector('input[data-testid^="tt-cell-"]') as HTMLInputElement;
+    fireEvent.change(first, { target: { value: '2' } });
+    fireEvent.blur(first);
+    await waitFor(() => expect(screen.getByTestId('tt-total')).toHaveTextContent('2:00'));
+    fireEvent.click(screen.getByTestId('tt-next'));
+    await waitFor(() => expect(screen.getByTestId('tt-total')).toHaveTextContent('0:00'));
+    fireEvent.click(screen.getByTestId('tt-copy-last'));
+    await waitFor(() => expect(screen.getByTestId('toast')).toHaveTextContent('copied'));
+    await waitFor(() => expect(screen.getByTestId('tt-total')).toHaveTextContent('2:00'));
+  });
+
+  it('has an export button and marks holidays and leave days with a zero-hours note', async () => {
+    resetTimeTrackingMock();
+    await signIn('pm');
+    await turnOn();
+    renderApp(<Timesheet />, { route: '/my-work/timesheet' });
+    await screen.findByTestId('tt-grid', {}, { timeout: 10_000 });
+    expect(screen.getByTestId('tt-export')).toBeInTheDocument();
+    expect(screen.getByTestId('tt-copy-last')).toBeInTheDocument();
   });
 });

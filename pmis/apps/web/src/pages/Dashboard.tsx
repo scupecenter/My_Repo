@@ -71,6 +71,7 @@ import {
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
 import { WarehouseStockCard } from "./dashboardStock";
+import { TimeHoursCard } from "./dashboardTime";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -1658,6 +1659,12 @@ export function Dashboard() {
                 <>
                   {/* 0.15.593: received, issued, returned, on hand and available per item group */}
                   <WarehouseStockCard />
+                </>
+              ),
+              time_hours: (
+                <>
+                  {/* 0.15.1520 (WH-16): the signed-in person's logged hours of the current week; hides itself while time tracking is off */}
+                  <TimeHoursCard />
                 </>
               ),
 

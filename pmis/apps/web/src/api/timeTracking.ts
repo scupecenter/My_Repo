@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './client';
+import { api, downloadFile } from './client';
 import { useUiFeatures } from './uiFeatures';
 
 /** ENG-12: time tracking and weekly timesheets. Everything is off until a System Admin switches it on (Settings > Screens > Time tracking). */
@@ -24,8 +24,11 @@ export function useTimeTrackingSettings(): UiTimeTracking {
 export type WeekState = 'open' | 'submitted' | 'approved' | 'returned';
 export interface TimeTask { id: string; code: string; title: string }
 export interface TimeEntry { task_id: string; day: string; minutes: number; note: string | null; billable: boolean }
+/** 0.15.1520 (item 7): the mark of one day — weekend of the default calendar, a confirmed holiday, or the person's own recorded leave; it counts as zero hours. */
+export interface TimeDayMark { day: string; weekend: boolean; holiday: { name: string; name_ar: string | null } | null; leave: string | null }
 export interface TimeWeek {
   week_start: string; state: WeekState; note: string | null; tasks: TimeTask[]; entries: TimeEntry[];
+  days?: TimeDayMark[];
   timer: { task_id: string; started_at: string } | null;
 }
 
@@ -66,6 +69,29 @@ export function startTimer(task_id: string): void { try { localStorage.setItem(T
 export function clearTimer(): void { try { localStorage.removeItem(TIMER_KEY); } catch { /* nothing to clear */ } }
 /** Whole minutes since the timer started, at least 1. */
 export const timerMinutes = (t: RunningTimer, now = Date.now()): number => Math.max(1, Math.round((now - Date.parse(t.started_at)) / 60_000));
+
+/** 0.15.1520 (item 2): logged minutes per person in a period (row security decides the rows). */
+export interface TimeLoadItem { person_id: string; display_name: string; minutes: number }
+export const useTimeLoad = (from: string, to: string, regionId: string, enabled = true) =>
+  useQuery({ queryKey: ['time-load', from, to, regionId], enabled: enabled && !!from && !!to, retry: false, queryFn: () => api.get<{ items: TimeLoadItem[] }>('/time/load', { query: { from, to, region_id: regionId || undefined } }) });
+
+/** 0.15.1520 (item 3): the logged minutes of one task for the task drawer. */
+export interface TimeTaskSummary { task_id: string; total_minutes: number; my_minutes: number; entries: TimeEntry[] }
+export const useTimeTask = (taskId: string | null, enabled = true) =>
+  useQuery({ queryKey: ['time-task', taskId], enabled: enabled && !!taskId, retry: false, queryFn: () => api.get<TimeTaskSummary>(`/time/task/${taskId}`) });
+
+/** 0.15.1520 (item 4): the dashboard hours card; `enabled: false` while the setting is off. */
+export interface TimeCard { enabled: boolean; week_start?: string; days?: { day: string; minutes: number }[]; total_minutes?: number }
+export const useTimeCard = (enabled = true) =>
+  useQuery({ queryKey: ['time-card'], enabled, retry: false, queryFn: () => api.get<TimeCard>('/time/card') });
+
+/** 0.15.1520 (item 8): suggested rows for the week (touched tasks and planned work), never written. */
+export interface TimeSuggestion { id: string; code: string; title: string; reasons: string[] }
+export const useTimeSuggestions = (start: string, enabled = true) =>
+  useQuery({ queryKey: ['time-suggestions', start], enabled, retry: false, queryFn: () => api.get<{ items: TimeSuggestion[] }>('/time/week/suggestions', { query: { start } }) });
+
+/** 0.15.1520 (item 5): the caller's own week as a CSV download through the shared export path (the download lock applies). */
+export const downloadTimeWeek = (start: string) => downloadFile('/time/week/export', { start });
 
 export interface TeamWeek { person_id: string; display_name: string; week_start: string; state: 'submitted' | 'approved' | 'returned'; minutes: number }
 export const useTimeTeam = (enabled = true) => useQuery({ queryKey: ['time-team'], enabled, retry: false, queryFn: () => api.get<{ items: TeamWeek[] }>('/time/team') });

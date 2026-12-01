@@ -1474,7 +1474,9 @@
     "saved": "Absence recorded.",
     "list": "Absences",
     "none": "No absences recorded.",
-    "open_tasks": "{{count}} open tasks"
+    "open_tasks": "{{count}} open tasks",
+    "logged": "Logged {{hours}}",
+    "logged_hint": "Hours logged inside the absence period (time tracking)"
   },
   "cover": {
     "absent": "Absent",
@@ -3825,7 +3827,9 @@
     "no_holder": "No holder: nobody can act on these",
     "empty": "No open tasks in your scope.",
     "reassign_hint": "Reassign opens the lead decision for the person: the SLA and the stage progress do not change.",
-    "no_reassign_hint": "Reassigning needs the reassign right for the region."
+    "no_reassign_hint": "Reassigning needs the reassign right for the region.",
+    "logged": "Logged (week)",
+    "logged_hint": "Hours logged in the current week (time tracking)"
   },
   "photoField": {
     "title": "Photos",
@@ -3915,6 +3919,13 @@
     "reset": "Reset view"
   },
   "dash": {
+    "time": {
+        "title": "Logged hours",
+        "hint": "Your current week from the timesheet.",
+        "total": "Week total",
+        "open": "Open timesheet",
+        "open_hint": "Go to the timesheet page"
+    },
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",
@@ -10927,7 +10938,27 @@
     "team_title": "Timesheets of your team",
     "return_note": "Reason, when returning",
     "approve": "Approve",
-    "return": "Return"
+    "return": "Return",
+    "export": "Export CSV",
+    "copy_last": "Copy last week",
+    "copy_done": "{{count}} entries copied from last week",
+    "copy_none": "Nothing to copy from last week",
+    "zero_marked": "These days count as zero hours (holiday or leave), no entry is needed: {{days}}",
+    "day_holiday": "Holiday: {{name}}",
+    "day_leave": "Leave ({{kind}})",
+    "day_weekend": "Weekend",
+    "suggestions_title": "Suggested rows",
+    "suggestions_hint": "From the tasks you touched and the planned work of the week. Nothing is saved until you type hours.",
+    "add_row": "Add row",
+    "reason_touched": "touched",
+    "reason_planned": "planned",
+    "log_title": "Logged time",
+    "log_day": "Day",
+    "log_hours": "Hours",
+    "log_save": "Log time",
+    "log_saved": "Time logged",
+    "total_task": "Total on this task {{hours}}",
+    "my_hours": "your hours {{hours}}"
   },
   "tts": {
     "title": "Time tracking",
