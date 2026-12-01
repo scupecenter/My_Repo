@@ -1,0 +1,9 @@
+# Contract payment and delegation/role end reminders (R13, R14)
+
+Migration 1460 (number is a placeholder, re-scan at push). Reuses the Expiry Radar settings `expiry.radar`; two new keys, `contract_payments` and `delegation_ends`, both off by default, lead days 14 and 7.
+
+- R13: contractor contracts gain `payment_every_months` (6 or 12), `next_payment_date`, `payment_note`. Notice goes to the creator of the source Contractors record, else Matrix holders, else System Admins.
+- R14: notice before a delegation or a role assignment ends: the person, then a manager who already has access to that person, else System Admins.
+- Every recipient must be active, not deleted, not break-glass, and in scope. No right is created. Notice carries register, label, field, date and a link.
+- One notice per source and step (sent-log `contractor_alerts_sent`). Called by the expiry job after `expiry_radar_notify()`.
+- Not covered: Matrix step for R14 (no Matrix row for identity sources). Expiry tab UI belongs to REN-1.
