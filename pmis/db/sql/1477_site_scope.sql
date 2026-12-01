@@ -1,4 +1,4 @@
--- 1475_site_scope (contract 0.15.1475, VIS-1): the site scope of each role. Mirror: db/sql/1475_site_scope.sql (kept byte-identical).
+-- 1477_site_scope (contract 0.15.1477, VIS-1): the site scope of each role. Mirror: db/sql/1477_site_scope.sql (kept byte-identical).
 --
 -- WHAT THIS PART ADDS: the ui.features section site_scope (patched in place like 1076): per role code 'all' (every site of the role's regions) or 'assigned'
 -- (only the sites assigned to the person in the Daily Plan), and the days around the plan date. The seed makes the two Site Engineer roles 'assigned'.
