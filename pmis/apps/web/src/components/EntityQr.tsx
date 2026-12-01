@@ -6,6 +6,9 @@ import { api, type ApiError } from '@/api/client';
 import { QrCode } from '@/components/TwoFactor';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
+import { showValue } from '@/components/RegisterFields';
+import type { RegisterDefinition, RegisterRecord } from '@/api/types';
+import type { TFunction } from 'i18next';
 
 /** One printable label: the QR of a page address, a big code, the names in both languages and optional extra lines (owner, region, expiry, bin ...). */
 export interface QrLabel { url: string; code: string; name?: string | null; name_ar?: string | null; lines?: string[] }
@@ -21,6 +24,25 @@ export const entityLink = (kind: 'site' | 'task' | 'document' | 'company' | 'reg
     default: return `${origin}/warehouse?q=${encodeURIComponent(ref.code ?? '')}`;
   }
 };
+
+/** Item 4: the QR label of a register record: its first listed value as the code, the register name, the site and the state. */
+export function recordLabel(def: RegisterDefinition, r: RegisterRecord, lang: string, t: TFunction, regionName?: string): QrLabel {
+  const first = def.fields.find((x) => x.in_list);
+  const shown = first ? showValue(first, r.data[first.code], lang, t as never) : "";
+  const regName = (lang === "ar" && def.name_ar) || def.name_en;
+  // tool label (tools_equipment): the equipment number as the code, the tool name, the serial number, the next calibration or inspection date, the custodian and the region
+  const f = (code: string) => { const fd = def.fields.find((x) => x.code === code); const v = fd ? showValue(fd, r.data[code], lang, t as never) : ""; return v && v !== "—" ? v : ""; };
+  const tool = def.register_key === "tools_equipment";
+  const dueLabel = t("entity_qr.due", { date: f("next_due_date") });
+  return {
+    url: entityLink("register_record", { key: def.register_key, id: r.id }),
+    code: shown && shown !== "—" ? shown : r.id.slice(0, 8),
+    name: tool ? f("name") || regName : regName,
+    lines: tool
+      ? [f("serial_no"), f("next_due_date") ? dueLabel : "", f("custodian"), r.site_code ?? "", regionName ?? "", r.state ?? ""].filter(Boolean)
+      : [r.site_code ?? "", r.state ?? ""].filter(Boolean),
+  };
+}
 
 export interface QrStrings { title: string; note: string; button_hint: string; scan: string; qr_label: (code: string) => string }
 
