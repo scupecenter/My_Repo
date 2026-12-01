@@ -12,6 +12,8 @@ import { SearchService } from './search/search.service';
 import { AsBuiltItemsService } from './warehouse/as-built-items.service';
 import { AsBuiltItemsController, NumberSequencesController, WarehouseController } from './warehouse/warehouse.controller';
 import { WarehouseService } from './warehouse/warehouse.service';
+import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
+import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
@@ -330,6 +332,7 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
+      WarehouseLotsController, // 1510 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
@@ -389,6 +392,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
     ],
     providers: [
       CustomWidgetsService, // 0.15.594 (own line)
+      WarehouseLotsService, // 1510 (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,

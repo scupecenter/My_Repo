@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import { db, viewer } from './db';
 import { guard, page, problem } from './handlers';
+import { whLotsEnabled } from './handlers.settings';
 import { uid } from './ids';
 import { SITE_COUNT, siteIndex, siteMeta } from './sites';
 import { dispatchOf } from './warehouseData';
@@ -35,6 +36,15 @@ const itemCols: MockCol[] = [];
 /** 0565: the entity locks of the Warehouse and the Daily Plan (in memory, reset with the module). */
 const ENT_LOCKS: { id: string; kind: string; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null }[] = [];
 const ENT_COLS: { id: string; kind: string; field: string; reason: string; locked_at: string; locked_by: string | null }[] = [];
+
+/** The lots of the first stock item, oldest expiry first (a lot without a date last). */
+const mockLots = () => {
+  const s = W().stock[0];
+  if (!s) return [];
+  const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const row = (lot_no: string, expiry_date: string | null, on_hand: number, reserved: number) => ({ item_id: s.item_id, item_code: s.item_code, item_name: s.item_name, uom: s.uom ?? null, lot_no, expiry_date, on_hand, reserved, available: on_hand - reserved });
+  return [row('L-OLD', day(12), 10, 0), row('L-NEW', day(200), 40, 5), row('L-NODATE', null, 3, 0)];
+};
 
 export const warehouseHandlers = [
   http.get(`${B}/entity-locks`, ({ request }) => {
@@ -206,6 +216,19 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     const q = new URL(request.url).searchParams.get('q') ?? '';
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
+  }),
+  // Contract 0.15.1510: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
+  http.get(`${B}/warehouse/stock/lots`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: whLotsEnabled(), items: whLotsEnabled() ? mockLots() : [] });
+  }),
+  http.get(`${B}/warehouse/lots/suggest`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const qty = Number(new URL(request.url).searchParams.get('qty'));
+    if (!whLotsEnabled()) return HttpResponse.json({ enabled: false, allocations: [], short: qty });
+    let left = qty; const allocations: { lot_no: string; expiry_date: string | null; qty: number }[] = [];
+    for (const l of mockLots()) { if (left <= 0) break; const take = Math.min(left, l.available); if (take > 0) { allocations.push({ lot_no: l.lot_no, expiry_date: l.expiry_date, qty: take }); left -= take; } }
+    return HttpResponse.json({ enabled: true, allocations, short: left });
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
   http.get(`${B}/warehouse/dispatch-status`, ({ request }) => {
