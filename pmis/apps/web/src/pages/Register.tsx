@@ -132,6 +132,7 @@ import {
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
+import { RecordLinkChips } from "@/components/RecordLinkChips";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
@@ -1648,6 +1649,7 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
           <div className="card p-4">
+            <RecordLinkChips kind="register_record" id={id} />
             <RegisterRecordBody def={def} record={q.data} onCreated={(rid) => nav(`/registers/${def.register_key}/records/${encodeURIComponent(rid)}`)} />
           </div>
         </Dialog.Root>

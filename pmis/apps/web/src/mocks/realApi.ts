@@ -691,6 +691,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/link-types'],
   ['patch', '/settings/link-types/:code'],
   ['get', '/record-links'],
+  ['post', '/record-links'],
+  ['delete', '/record-links/:id'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],

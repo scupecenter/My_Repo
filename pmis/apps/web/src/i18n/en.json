@@ -8542,6 +8542,7 @@
     "note": "The page opened after you sign in. A personal choice; it applies on every device you sign in from. Only screens you can open are listed.",
     "default": "Default for my role"
   },
+  "reclinks": {"title": "Linked records", "blocked": "Blocked by", "blocks": "Blocks", "duplicates": "Duplicates", "relates": "Relates to", "hidden": "{{count}} more linked records are not visible to you"},
   "openrec": {
     "title": "Opening a record",
     "note": "Where a register record opens when you click its row: in the side drawer (the default) or on its own full page. A personal choice; it applies on every device you sign in from.",

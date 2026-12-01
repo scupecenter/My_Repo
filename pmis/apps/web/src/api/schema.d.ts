@@ -9754,8 +9754,32 @@ export interface paths {
          */
         get: operations["listRecordLinks"];
         put?: never;
-        post?: never;
+        /**
+         * Write a manual link between two records (0.15.1091)
+         * @description 0.15.1091 (FR-3). One manual link of an active manual type (blocks, is_blocked_by, duplicates, relates); the kinds must be the ones of the type. The caller needs the edit right of the module of each end for the end's region (403 otherwise), and both ends must be in the caller's region read scope. Reason and audit, like every settings write. Idempotent: the same link again answers the existing id.
+         */
+        post: operations["addRecordLink"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a manual link (0.15.1091)
+         * @description 0.15.1091 (FR-3). Removes a manual link; a declared link follows its field and is never removed here (422). The caller needs the edit right of the module of each end and the region read scope. Reason and audit. 404 when the link is unknown.
+         */
+        delete: operations["removeRecordLink"];
         options?: never;
         head?: never;
         patch?: never;
@@ -47603,6 +47627,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordLinkList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addRecordLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    link_type: string;
+                    from_kind: string;
+                    /** Format: uuid */
+                    from_id: string;
+                    to_kind: string;
+                    /** Format: uuid */
+                    to_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The link id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeRecordLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: boolean;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
