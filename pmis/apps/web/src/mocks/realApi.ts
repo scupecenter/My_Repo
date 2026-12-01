@@ -142,6 +142,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
   // Contract 0.15.673 (migration 0673): budget and cost tracking
   ['get', '/finance-hub/budget'],
+  ['get', '/settings/alerts-last-changed'],
   ['get', '/settings/finance-budgets'],
   ['put', '/settings/finance-budgets'],
   // Migration 0592: custom registers (apps/api: custom-registers)
