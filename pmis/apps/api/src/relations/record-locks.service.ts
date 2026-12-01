@@ -10,6 +10,7 @@ import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 
 const putSettings = z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean(), excluded_kinds: z.array(z.string().max(40)).max(20) }).strict();
+const putColumn = z.object({ kind: z.string().max(40), column: z.string().max(63), locked: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 const putLock = z.object({ locked: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 
 interface SettingJson { enabled: boolean; excluded_kinds: string[]; kinds: string[]; version: number; updated_at: string | null; updated_by: string | null }
@@ -58,6 +59,23 @@ export class RecordLocksService {
     const r = await this.db.tx.$queryRaw<{ j: SettingJson }[]>(Prisma.sql`
       SELECT admin_save_record_locks(${JSON.stringify({ enabled: b.enabled, excluded_kinds: b.excluded_kinds })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
+  }
+
+  /** GET /settings/record-locks/columns: the open column locks and the lockable columns of each kind. System Admin only. */
+  async columns() {
+    await this.requireSystemAdmin();
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT record_column_locks_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/record-locks/columns: lock or unlock one column of a kind (System Admin, reason, step-up, audit: all decided by the database). */
+  async setColumn(auth: AuthContext, raw: unknown) {
+    await this.requireSystemAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(putColumn, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT record_column_lock_set(${b.kind}::text, ${b.column}::text, ${b.locked}::boolean, ${b.reason}::text) AS j`);
+    return r[0]!.j;
   }
 
   /** The record must be one the caller can open (entity_ref reads it as the caller) and of a kind that has this lock. */

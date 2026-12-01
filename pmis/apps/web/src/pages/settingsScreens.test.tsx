@@ -193,4 +193,18 @@ describe('FR-6 step 3: locks on records of the catalogue kinds (draft, off by de
     expect(await errCode(api.put(`/entities/site/${site}/lock`, { body: { locked: true, reason: 'Again please' } }))).toBe('409:invalid_transition');
     expect(await api.put(`/entities/site/${site}/lock`, { body: { locked: false, reason: 'Audit finished' } })).toMatchObject({ locked: false });
   });
+
+  it('locks and unlocks one column of a kind with a reason and step-up (0.15.1117)', async () => {
+    await signIn('pm');
+    await stepUpDone();
+    const before = await api.get<{ locks: unknown[]; columns: Record<string, string[]> }>('/settings/record-locks/columns');
+    expect(before.locks).toEqual([]);
+    expect(before.columns.site).toContain('name');
+    expect(await errBody(api.put('/settings/record-locks/columns', { body: { kind: 'site', column: 'nope', locked: true, reason: 'Unknown column' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/column', code: 'not_in_list' })]));
+    expect(await errBody(api.put('/settings/record-locks/columns', { body: { kind: 'site', column: 'name', locked: true, reason: 'x' } }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/reason' })]));
+    const on = await api.put<{ locks: { kind: string; column: string }[] }>('/settings/record-locks/columns', { body: { kind: 'site', column: 'name', locked: true, reason: 'Names are final' } });
+    expect(on.locks).toEqual([expect.objectContaining({ kind: 'site', column: 'name' })]);
+    expect(await errCode(api.put('/settings/record-locks/columns', { body: { kind: 'site', column: 'name', locked: true, reason: 'Again please' } }))).toBe('409:invalid_transition');
+    expect((await api.put<{ locks: unknown[] }>('/settings/record-locks/columns', { body: { kind: 'site', column: 'name', locked: false, reason: 'Names open again' } })).locks).toEqual([]);
+  });
 });

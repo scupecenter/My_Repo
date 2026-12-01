@@ -7,3 +7,8 @@
 - Activity tab: lock and unlock events appear with `include=locks`.
 - Rollback: switch it off (nothing is refused again). Locks are kept and apply again when it is switched on.
 - Lock button: the same button is on the company page, on each snag (site snags list) and on each document row, as well as the site page and task drawer. Only a System Admin sees it, and only while the switch is on or the record is locked; other users make no request.
+
+## Column locks
+- Settings > Registers > Record locks > Locked columns: a System Admin locks a column of a kind (reason and step-up needed). It applies to every record of that kind, only while the switch above is on.
+- A locked column cannot be changed by anyone but a System Admin; the screen shows "This register entry is locked" with the column name in the detail. Other columns of the record stay open. System jobs still run.
+- Unlock the column in the same list. Rollback: switch the record locks off, or unlock the column.

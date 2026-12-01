@@ -22,3 +22,14 @@ export const useSetRecordLock = (kind: string, id: string) => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['record-lock', kind, id] }); void qc.invalidateQueries({ queryKey: ['entity-activity'] }); },
   });
 };
+
+/** Column locks (migration 1117, contract 0.15.1117): the open locks and the lockable columns of each kind. Same switch as the record locks. */
+export interface RecordColumnLocks { locks: { kind: string; column: string; reason: string; locked_at?: string; locked_by?: string | null }[]; columns: Record<string, string[]> }
+export const useRecordColumnLocks = () => useQuery({ queryKey: ['record-column-locks'], retry: false, queryFn: () => api.get<RecordColumnLocks>('/settings/record-locks/columns') });
+export const useSetRecordColumnLock = () => {
+  const qc = useQueryClient();
+  return useMutation<RecordColumnLocks, ApiError, { kind: string; column: string; locked: boolean; reason: string }>({
+    mutationFn: (body) => api.put('/settings/record-locks/columns', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['record-column-locks'] }); },
+  });
+};

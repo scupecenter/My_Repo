@@ -83,6 +83,9 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 const RL = { enabled: false, excluded_kinds: [] as string[], version: 0 };
+const RL_COLS: Record<string, string[]> = { site: ['name', 'region_id', 'status'], company: ['name_en', 'name_ar'], task: ['status', 'due_date'], snag: ['status', 'severity'], document: ['status', 'expiry_date'] };
+const RL_COL_LOCKS = new Map<string, { kind: string; column: string; reason: string; locked_at: string }>();
+const rlCols = () => ({ locks: [...RL_COL_LOCKS.values()].map((l) => ({ ...l, locked_by: 'Admin' })), columns: RL_COLS });
 const RL_LOCKED = new Map<string, { reason: string; locked_at: string }>();
 const rlJson = () => ({ ...RL, kinds: ['site', 'company', 'task', 'snag', 'document'], updated_at: null, updated_by: null });
 const rlState = (kind: string, id: string) => ({ locked: RL_LOCKED.has(`${kind}:${id}`), ...(RL_LOCKED.get(`${kind}:${id}`) ?? {}), enabled: RL.enabled && !RL.excluded_kinds.includes(kind) });
@@ -731,6 +734,19 @@ export const settingsHandlers = [
     if (typeof b.enabled !== 'boolean' || (b.excluded_kinds ?? []).some((x) => !['site', 'company', 'task', 'snag', 'document'].includes(x))) return fields({ path: '/excluded_kinds', code: 'unknown_kind' });
     Object.assign(RL, { enabled: b.enabled, excluded_kinds: b.excluded_kinds ?? [], version: RL.version + 1 });
     return HttpResponse.json(rlJson(), tag(RL.version));
+  }),
+  http.get(`${B}/settings/record-locks/columns`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(rlCols()); }),
+  http.put(`${B}/settings/record-locks/columns`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ kind?: string; column?: string; locked?: boolean; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!b.kind || !(b.kind in RL_COLS)) return fields({ path: '/kind', code: 'not_in_list' });
+    if (!b.column || !RL_COLS[b.kind]!.includes(b.column)) return fields({ path: '/column', code: 'not_in_list' });
+    const key = `${b.kind}:${b.column}`;
+    if (b.locked === RL_COL_LOCKS.has(key)) return problem(409, 'invalid_transition', b.locked ? 'Already locked' : 'Not locked');
+    if (b.locked) RL_COL_LOCKS.set(key, { kind: b.kind, column: b.column, reason: b.reason!.trim(), locked_at: new Date().toISOString() }); else RL_COL_LOCKS.delete(key);
+    return HttpResponse.json(rlCols());
   }),
   http.get(`${B}/entities/:kind/:id/lock`, ({ params }) => {
     const g = guard(); if (g) return g;

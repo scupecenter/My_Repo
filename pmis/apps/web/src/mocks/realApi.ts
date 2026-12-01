@@ -616,6 +616,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/entity-features'],
   ['get', '/settings/record-locks'],
   ['put', '/settings/record-locks'],
+  ['get', '/settings/record-locks/columns'],
+  ['put', '/settings/record-locks/columns'],
   ['get', '/entities/:kind/:id/lock'],
   ['put', '/entities/:kind/:id/lock'],
   ['patch', '/settings/entity-features/:code'],

@@ -10110,6 +10110,17 @@
     "lock_title": "Lock this record",
     "unlock_title": "Unlock this record",
     "lock_note": "Only a System Admin can change a locked record. Give the reason.",
-    "unlock_note": "The record can be changed again. Give the reason."
+    "unlock_note": "The record can be changed again. Give the reason.",
+    "columns_title": "Locked columns",
+    "columns_note": "A locked column cannot be changed by anyone but a System Admin, on any record of the kind, while the switch above is on. Other columns of the same record stay open.",
+    "columns_none": "No column is locked.",
+    "column_kind": "Kind",
+    "column_name": "Column",
+    "column_add": "Lock column",
+    "column_unlock": "Unlock column",
+    "column_lock_title": "Lock a column",
+    "column_unlock_title": "Unlock a column",
+    "column_lock_note": "Give the reason. It is recorded in the audit log.",
+    "column_pick": "Choose a column"
   }
 }

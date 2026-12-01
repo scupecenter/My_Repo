@@ -24,6 +24,16 @@ export class RecordLocksController {
     return r;
   }
 
+  @Get("settings/record-locks/columns")
+  columns() {
+    return this.svc.columns();
+  }
+
+  @Put("settings/record-locks/columns")
+  setColumn(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setColumn(auth, body);
+  }
+
   @Get("entities/:kind/:id/lock")
   state(@Auth() auth: AuthContext, @Param("kind") kind: string, @Param("id") id: string) {
     return this.svc.state(auth, kind, id);

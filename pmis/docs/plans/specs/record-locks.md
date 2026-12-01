@@ -12,7 +12,7 @@ From the FR-6 spec (follows, tags, locks, activity). Stacked on the activity fee
 - Activity feed: `include=locks` lists lock and unlock events.
 
 ## Not in this step
-- Column locks for these kinds.
+- Column locks are step 3b below (migration 1117).
 - Who may lock, beyond System Admin, and whether a lock should also block the System Admin: both are permission decisions for the owner.
 - Locking `user`.
 
@@ -22,3 +22,12 @@ From the FR-6 spec (follows, tags, locks, activity). Stacked on the activity fee
 
 ## Database-security test
 `apps/api/test/record-lock-guard.test.ts` runs a real write (PATCH on a site) and checks: nothing is refused while the switch is off; a locked record is refused with `register_locked` for a non-admin only while the switch is on; another record, a System Admin, a system job and an excluded kind are not refused; only a System Admin can lock; a reason is required; one audit row per change; no grant on `record_locks` for the application role; `user` has no lock route. It must pass in CI before the switch is turned on.
+
+## Column locks (migration 1117, contract 0.15.1117)
+- Same switch (`locks.records`, off by default) and the same excluded kinds. Nothing is refused until a System Admin turns the switch on.
+- A System Admin locks one column of a kind for ALL records of that kind (table `record_column_locks`, function `record_column_lock_set`: System Admin only, reason, step-up, audit `record_column_lock` / `record_column_unlock`). The column must be a real column of the kind's table; `id`, `created_at`, `updated_at` and `version` cannot be locked.
+- `record_lock_guard()` also refuses an UPDATE that changes a locked column (OLD and NEW compared as JSON), with 403 `register_locked` and the column name. Other columns of the same row stay writable. System Admins, system jobs and excluded kinds are not refused.
+- No new right, role or grant: no direct grant on `record_column_locks`, execute only on the new definer functions.
+- Settings > Registers > Record locks has the list and the lock/unlock dialog. Routes: `GET/PUT /settings/record-locks/columns`.
+- Not in this step: locking a column per record (the record lock covers the whole record), locking JSON keys inside `custom`, `user`.
+- Tests: database test cases in `apps/api/test/record-lock-guard.test.ts`; web mock flow in `settingsScreens.test.tsx`. Unrun locally (no PostgreSQL); CI is the first run.

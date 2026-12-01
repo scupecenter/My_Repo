@@ -93,4 +93,44 @@ describe('record lock guard', () => {
     expect(kinds.body.kinds).not.toContain('user');
     expect((await admin.api.call('put', `/entities/user/${s.id}/lock`, { locked: true, reason: 'No users' })).status).toBe(404);
   });
+
+  describe('column locks (1117)', () => {
+    const colLock = (column: string, locked: boolean, who: Actor = admin) => who.api.call('put', '/settings/record-locks/columns', { kind: 'site', column, locked, reason: 'column guard test' });
+
+    it('refuses a change of a locked column for a non-admin only while the switch is on, on every record of the kind, and leaves other columns open', async () => {
+      const a = await makeSite(db, R);
+      const b = await makeSite(db, R);
+      await setSwitch(false, []);
+      expect((await colLock('custom', true)).status).toBe(200);
+      expect((await patch(editor, a.id, true)).status).toBe(200); // the switch is off: nothing is refused
+      await setSwitch(true, []);
+      const refused = await patch(editor, a.id, false);
+      expect(refused.status).toBe(403);
+      expect(JSON.stringify(refused.body)).toMatch(/register_locked/);
+      expect((await patch(editor, b.id, true)).status).toBe(403); // not one record: every record of the kind
+      expect((await patch(admin, a.id, false)).status).toBe(200); // a System Admin is exempt
+      expect((await db.query(`UPDATE sites SET custom = custom || '{"x": 1}'::jsonb WHERE id = $1`, [a.id])).rowCount).toBe(1); // a system job is exempt
+      await setSwitch(true, ['site']);
+      expect((await patch(editor, a.id, true)).status).toBe(200); // an excluded kind is not refused
+      await setSwitch(true, []);
+      expect((await colLock('custom', false)).status).toBe(200);
+      expect((await patch(editor, a.id, false)).status).toBe(200);
+    });
+
+    it('is System Admin only, needs a real column and a reason, writes an audit row and has no direct grant', async () => {
+      await setSwitch(false, []);
+      expect((await colLock('custom', true, editor)).status).toBe(403);
+      expect((await colLock('no_such_column', true)).status).toBe(422);
+      expect((await colLock('id', true)).status).toBe(422); // bookkeeping columns are not lockable
+      expect((await admin.api.call('put', '/settings/record-locks/columns', { kind: 'site', column: 'custom', locked: true, reason: 'x' })).status).toBe(422);
+      expect((await colLock('custom', true)).status).toBe(200);
+      expect((await colLock('custom', true)).status).toBe(409);
+      expect((await colLock('custom', false)).status).toBe(200);
+      const audit = await db.query(`SELECT action FROM audit_log WHERE entity_type = 'record_column_lock' AND entity_id = 'site.custom' ORDER BY id DESC LIMIT 2`);
+      expect(audit.rows.map((r: { action: string }) => r.action)).toEqual(['record_column_unlock', 'record_column_lock']);
+      const grants = await db.query(`SELECT has_table_privilege('pmis_app', 'record_column_locks', 'SELECT') AS r, has_table_privilege('pmis_app', 'record_column_locks', 'INSERT') AS i, has_table_privilege('pmis_app', 'record_column_locks', 'UPDATE') AS u, has_table_privilege('pmis_app', 'record_column_locks', 'DELETE') AS d`);
+      expect(grants.rows[0]).toEqual({ r: false, i: false, u: false, d: false });
+      expect((await editor.api.call('get', '/settings/record-locks/columns')).status).toBe(403);
+    });
+  });
 });
