@@ -124,6 +124,9 @@ import {
   useTablePrefs,
 } from "@/components/TableKit";
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
+import { applyRegSort, formatSort, parseSort, sortKeyOf, sortRankOf } from "@/lib/registerSort";
+import { useUiFeatures } from "@/api/uiFeatures";
+import type { HeaderMenuItem } from "@/components/TableKit";
 import {
   EmptyState,
   ErrorState,
@@ -209,6 +212,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     triage: sp.get("triage") ?? "",
   };
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
+  // 0.15.1373 (grid Excel features, batch 1): the multi-column sort lives in the URL beside the filters and goes to the server.
+  const sortParam = sp.get("sort") ?? "";
+  const sortKeys = parseSort(sortParam);
+  const menus = useUiFeatures().grid_menus;
   const adv = sp.get("adv") ?? "";
   const advTree = decodeFilter(adv);
   const activeFilters =
@@ -227,7 +234,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     );
   const set = (k: keyof RecordFilters) => (v: string) => setParams({ [k]: v });
   const clearAll = () =>
-    setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "" });
+    setParams({ ...Object.fromEntries(RF_KEYS.map((k) => [k, ""])), adv: "", sort: "" });
   // The list ("vertical") is the only visible view (owner request 2026-11-22): the Excel-like Grid has no button any more and opens only when
   // `?view=grid` is in the URL (hidden).
   const view: "vertical" | "grid" = sp.get("view") === "grid" ? "grid" : "vertical";
@@ -283,6 +290,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const list = useRegisterRecords(key, {
     ...f,
     record_type: tab,
+    ...(menus?.sort !== false && sortParam ? { sort: sortParam } : {}),
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
@@ -347,6 +355,30 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
   const grid = useGridColumnMenu(key, tbl); // header menu: hide and personal order for all, add, rename, delete and global order for the admin
+  // 0.15.1373: the sort entries of the header menu, ahead of the column entries (the server sorts; blanks last, the fixed order breaks ties).
+  const sortMenu = (id: string): HeaderMenuItem[] => {
+    if (menus?.sort === false) return [];
+    const fld = id.startsWith("f:") ? def.fields.find((x) => x.code === id.slice(2)) : undefined;
+    const sk = sortKeyOf(id, fld?.type);
+    if (!sk) return [];
+    const rank = sortRankOf(sortKeys, sk);
+    const cur = sortKeys.find((k) => k.col === sk);
+    const mark = (d: "asc" | "desc") => (cur && cur.dir === d ? ` (${rank})` : "");
+    const go = (dir: "asc" | "desc", add: boolean) => () => setParams({ sort: formatSort(applyRegSort(sortKeys, sk, dir, add)) });
+    const items: HeaderMenuItem[] = [
+      { id: "sort-asc", label: t("registers.sort_asc_col") + mark("asc"), testid: `sort-asc-${id}`, onSelect: go("asc", false) },
+      { id: "sort-desc", label: t("registers.sort_desc_col") + mark("desc"), testid: `sort-desc-${id}`, onSelect: go("desc", false) },
+    ];
+    if (sortKeys.length && sortKeys.length < 4) {
+      items.push(
+        { id: "sort-then-asc", label: t("registers.sort_then_asc"), testid: `sort-then-asc-${id}`, onSelect: go("asc", true) },
+        { id: "sort-then-desc", label: t("registers.sort_then_desc"), testid: `sort-then-desc-${id}`, onSelect: go("desc", true) },
+      );
+    }
+    if (sortKeys.length) items.push({ id: "sort-clear", label: t("registers.sort_clear"), testid: `sort-clear-${id}`, onSelect: () => setParams({ sort: "" }) });
+    return items;
+  };
+  const colMenuWithSort = (id: string): HeaderMenuItem[] => [...sortMenu(id), ...grid.colMenu(id)];
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
   const tpl = templates.data?.find((x) => x.register_key === key);
@@ -1332,7 +1364,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               <HeaderRow
                 api={tbl}
                 label={label}
-                colMenu={grid.colMenu}
+                colMenu={colMenuWithSort}
                 select={{
                   checked: allPicked,
                   indeterminate: picked.size > 0,

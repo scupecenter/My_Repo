@@ -17043,6 +17043,15 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1373 (migration 1373): the register grid menus (Settings > Screens > Tables); default on. Display only. */
+        UiGridMenus: {
+            /** @description The column header menu with the multi-column sort. */
+            sort: boolean;
+            /** @description The value checklist of the column header menu (with its batch). */
+            filter: boolean;
+            /** @description The opt-in totals row (with its batch). */
+            totals: boolean;
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -21979,6 +21988,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            grid_menus?: components["schemas"]["UiGridMenus"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -21999,6 +22009,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            grid_menus?: components["schemas"]["UiGridMenus"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -49206,6 +49217,8 @@ export interface operations {
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */
                 q?: components["parameters"]["SiteSearch"];
+                /** @description 0.15.1373: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination; blanks last; tie-break `created_at DESC, id DESC`. Columns: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register. */
+                sort?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];

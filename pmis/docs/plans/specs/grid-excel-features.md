@@ -79,3 +79,7 @@ server-side inside the read scope the caller already has.
 
 Each batch: HANDOVER row, relations-map entry, plan doc, changelog fragment, vitest + Playwright EN/AR; README bullet with b1, the
 customer doc with b3.
+
+## Status
+
+- 2026-12-01: batch 1 (the multi-column sort) delivered - server `sort` on `GET /registers/{register_key}/records` (whitelisted columns, blanks last, offset cursor), the header menu of every register list, the `grid_menus` switches in Settings > Screens > Tables (migration 1373, contract 0.15.1373). Batches 2 to 4 open.

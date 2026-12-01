@@ -430,6 +430,7 @@ info:
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
+    - 0.15.1373 (2026-12-01): Grid Excel features, batch 1 (spec `docs/plans/specs/grid-excel-features.md`; migration 1373, mirror `db/sql/1373_grid_menus.sql`). Additive and read-side only. `GET /registers/{register_key}/records` takes `sort`: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination, blanks always last, the final tie-break the previous fixed order (`created_at DESC, id DESC`); a sortable column is `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register (anything else: 422 `validation_failed` at `/sort`). With `sort` the cursor carries an offset instead of the time tuple. `UiFeatures` and `UiFeaturesPatch` gain the section `grid_menus` (`UiGridMenus`: `sort`, `filter`, `totals`; booleans, default on) - the switches of Settings > Screens > Tables; `filter` and `totals` take effect with their batches. No grant, role, permission, visibility or audit change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -16985,6 +16986,10 @@ paths:
         description: Default false = the latest version of each logical record.
         schema: {type: boolean}
       - $ref: '#/components/parameters/SiteSearch'
+      - name: sort
+        in: query
+        description: '0.15.1373: up to 4 comma-separated `<column>.asc|desc` keys, applied before pagination; blanks last; tie-break `created_at DESC, id DESC`. Columns: `site_code`, `state`, `record_type`, `created_at`, `updated_at` or an active single-value text, number, date or list field of the register.'
+        schema: {type: string}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -25814,6 +25819,14 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiGridMenus:
+      type: object
+      description: '0.15.1373 (migration 1373): the register grid menus (Settings > Screens > Tables); default on. Display only.'
+      required: [sort, filter, totals]
+      properties:
+        sort: { type: boolean, description: The column header menu with the multi-column sort. }
+        filter: { type: boolean, description: 'The value checklist of the column header menu (with its batch).' }
+        totals: { type: boolean, description: 'The opt-in totals row (with its batch).' }
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
@@ -30560,6 +30573,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        grid_menus: { $ref: '#/components/schemas/UiGridMenus' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -30582,6 +30596,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        grid_menus: { $ref: '#/components/schemas/UiGridMenus' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
