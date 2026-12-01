@@ -316,8 +316,10 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
     const audit = (await db.query(`SELECT actor_id, reason FROM audit_log WHERE action = 'snag_raise' AND site_id = $1`, [site.id])).rows;
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({ actor_id: sys, reason: `automatic, rule ${PREFIX}-ason` });
-    // the record itself is untouched
-    expect((await db.query(`SELECT data FROM register_records WHERE id = $1`, [bad])).rows[0].data).toEqual({ issue_status: 'AUTO-FAIL' });
+    // the rule does not write to the record: the result is kept and the snag link field stays empty (a trigger may add its own number)
+    const kept = (await db.query(`SELECT data FROM register_records WHERE id = $1`, [bad])).rows[0].data as Record<string, unknown>;
+    expect(kept).toMatchObject({ issue_status: 'AUTO-FAIL' });
+    expect(kept['remark']).toBeUndefined();
     await db.query('ROLLBACK');
   });
 });
