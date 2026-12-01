@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUpdateRecord } from '@/api/registers';
@@ -72,18 +73,16 @@ export function FindReplaceDialog({ open, onClose, registerKey, def, rows, admin
       submitLabel={t('findReplace.apply', { count: plan.length })} busy={busy} disabled={plan.length === 0 || done.length > 0} onSubmit={() => void apply()}>
       <div className="space-y-3">
         <label className="block text-sm font-semibold">{t('findReplace.field')}
-          <select className="input mt-1 font-normal" data-testid="fr-field" value={code} onChange={(e) => setField(e.target.value)}>
-            {fields.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
-          </select></label>
+          <PlainInput type="list" code="field" value={code} onChange={setField} extra={{ testid: 'fr-field', className: 'input mt-1 font-normal' }} options={fields.map((f) => ({ value: f.code, label: fieldLabel(f, i18n.language) }))} /></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('findReplace.find')}
-            <input className="input mt-1 font-normal" data-testid="fr-find" value={find} onChange={(e) => setFind(e.target.value)} /></label>
+            <PlainInput type="text" code="find" value={find} onChange={setFind} extra={{ testid: 'fr-find', className: 'input mt-1 font-normal' }} /></label>
           <label className="block text-sm font-semibold">{t('findReplace.replace_with')}
-            <input className="input mt-1 font-normal" data-testid="fr-replace" value={replace} onChange={(e) => setReplace(e.target.value)} /></label>
+            <PlainInput type="text" code="replace" value={replace} onChange={setReplace} extra={{ testid: 'fr-replace', className: 'input mt-1 font-normal' }} /></label>
         </div>
         <div className="flex flex-wrap gap-4 text-sm">
-          <label className="flex items-center gap-2"><input type="checkbox" data-testid="fr-case" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} />{t('findReplace.match_case')}</label>
-          <label className="flex items-center gap-2"><input type="checkbox" data-testid="fr-whole" checked={wholeValue} onChange={(e) => setWholeValue(e.target.checked)} />{t('findReplace.whole_value')}</label>
+          <label className="flex items-center gap-2"><PlainInput type="yes_no" code="case" value={matchCase ? 'true' : ''} onChange={(v) => setMatchCase(v === 'true')} extra={{ testid: 'fr-case' }} />{t('findReplace.match_case')}</label>
+          <label className="flex items-center gap-2"><PlainInput type="yes_no" code="whole" value={wholeValue ? 'true' : ''} onChange={(v) => setWholeValue(v === 'true')} extra={{ testid: 'fr-whole' }} />{t('findReplace.whole_value')}</label>
         </div>
         <p className="text-sm text-mute" data-testid="fr-summary">{t('findReplace.summary', { changes: plan.length, skipped: rows.length - editable.length })}</p>
         {plan.length > 0 && done.length === 0 && (

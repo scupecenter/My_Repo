@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBulkAssign, useProfiles, useRoles } from '@/api/admin';
@@ -73,9 +74,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
         <div>
           <b className="text-sm">{mode === 'role' ? t('assign.pick_role') : t('assign.pick_roles')}</b>
           {mode === 'role' ? (
-            <select className="input mt-1" data-testid="assign-role-select" aria-label={t('assign.pick_role')} value={roleIds[0] ?? ''} onChange={(e) => { setRoleIds(e.target.value ? [e.target.value] : []); }}>
-              <option value="">—</option>{activeRoles.map((r) => <option key={r.id} value={r.id}>{rname(r)}</option>)}
-            </select>
+            <PlainInput type="list" code="role" value={roleIds[0] ?? ''} onChange={(v) => { setRoleIds(v ? [v] : []); }} extra={{ testid: 'assign-role-select', className: 'input mt-1', 'aria-label': t('assign.pick_role') }} options={[{ value: '', label: '—' }, ...activeRoles.map((r) => ({ value: r.id, label: rname(r) }))]} />
           ) : (
             <ul className="card mt-1 max-h-44 overflow-y-auto p-1 text-sm">
               {activeRoles.map((r) => (
@@ -91,11 +90,11 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
         <label className="text-sm font-semibold">{t('assign.level')}
-          <select className="input mt-1 font-normal" data-testid="assign-level" value={level} onChange={(e) => setLevel(e.target.value as typeof level)}>{LEVELS.map((l) => <option key={l} value={l}>{t(`level_name.${l}`)}</option>)}</select></label>
+          <PlainInput type="list" code="level" value={level} onChange={(v) => setLevel(v as typeof level)} extra={{ testid: 'assign-level', className: 'input mt-1 font-normal' }} options={LEVELS.map((l) => ({ value: l, label: t(`level_name.${l}`) }))} /></label>
         <label className="text-sm font-semibold">{t('assign.team')}
-          <select className="input mt-1 font-normal" data-testid="assign-team" value={team} onChange={(e) => setTeam(e.target.value as typeof team)}>{TEAMS.map((l) => <option key={l} value={l}>{t(`team.${l}`)}</option>)}</select></label>
+          <PlainInput type="list" code="team" value={team} onChange={(v) => setTeam(v as typeof team)} extra={{ testid: 'assign-team', className: 'input mt-1 font-normal' }} options={TEAMS.map((l) => ({ value: l, label: t(`team.${l}`) }))} /></label>
         <label className="text-sm font-semibold">{t('assign.profile')}
-          <select className="input mt-1 font-normal" data-testid="assign-profile" value={profile} onChange={(e) => setProfile(e.target.value)}><option value="">{t('assign.role_default')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{(ar && p.name_ar) || p.name_en}</option>)}</select></label>
+          <PlainInput type="list" code="profile" value={profile} onChange={setProfile} extra={{ testid: 'assign-profile', className: 'input mt-1 font-normal' }} options={[{ value: '', label: t('assign.role_default') }, ...(profiles.data ?? []).map((p) => ({ value: p.id, label: (ar && p.name_ar) || p.name_en }))]} /></label>
         <label className="text-sm font-semibold">{t('assign.valid_to')}
           <DateInput className="input mt-1 font-normal" data-testid="assign-valid-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
       </div>
