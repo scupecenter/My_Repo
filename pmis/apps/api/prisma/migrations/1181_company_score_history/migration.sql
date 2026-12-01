@@ -128,4 +128,17 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
+-- The delete order of data_reset_core lists every table once (it stops on a table without a place): the frozen scores go with the KPI snapshots, before progress_snapshots.
+-- company_score_history only references external_parties and users, which the reset keeps. The stored text is patched in place, first match only, idempotently (0621 pattern).
+DO $$
+DECLARE r record; def text; marker text := '''progress_snapshots'', ';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position('company_score_history' IN def) = 0 THEN
+      IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the progress_snapshots entry was not found'; END IF;
+      EXECUTE regexp_replace(def, marker, '''company_score_history'', ' || marker);
+    END IF;
+  END LOOP;
+END $$;
 GRANT SELECT, DELETE ON public.company_score_history TO pmis_reset_owner;
