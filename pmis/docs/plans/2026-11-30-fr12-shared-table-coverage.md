@@ -1,7 +1,7 @@
 # FR-12 slice 2: raw <table> to shared StandardTable, coverage manifest
 
 Base: 98 files with a raw `<table>` under apps/web/src/{pages,components} at 6214b457 (before batch 4).
-Status as of batch 22 (local): 61 converted, 37 still raw = 32 in scope + 5 excluded; of the 32, 9 are assessment-needed, 23 remain to convert (all in the pages/dashboards family).
+Status as of batch 23 (local): 61 converted, 37 still raw = 32 in scope + 5 excluded; assessments complete: 6 unsuitable with code-grounded reasons (stay raw pending review), 3 convertible (RegisterGrid, SiteMap, DocumentsGrid - planned), 23 pages/dashboards to convert.
 
 ## Excluded by the owner plan (5)
 
@@ -13,23 +13,23 @@ Status as of batch 22 (local): 61 converted, 37 still raw = 32 in scope + 5 excl
 | pages/logs/AuditLog.tsx | Diff-only viewer, not a data table |
 | pages/settings/DataQuality.tsx | Dynamic key/value rows, not a columnar table |
 
-## Assessment needed before any change (7)
+## Assessments of the specialized components (batch 23, code-grounded)
 
-Specialized interactions must be preserved; convert only if the kit covers them without loss.
+Verdicts; "unsuitable" items stay raw with the reason here, pending review.
 
-| File | What needs assessing |
-| --- | --- |
-| components/WideTable.tsx | Core grid implementation used by other screens |
-| components/RegisterGrid.tsx | Core grid implementation |
-| components/SiteMasterGrid.tsx | Core grid implementation |
-| components/SiteMap.tsx | Map/grid hybrid |
-| components/DocumentsGrid.tsx | Documents grid |
-| components/RegisterRiskMatrix.tsx | Matrix interactions |
-| components/TaskRow.tsx | Transposed Excel-like layout (owner request 2026-11-08, tasks as columns) - proposed "unsuitable" with this reason, pending review |
-| components/RegisterFieldTypes.tsx | ChildListInput is a form control (the child_list field editor inside register forms): its columns come from each field's own definition, rows are draft state edited in place, and the shared table's toolbar (search/count/columns/export) has no meaning inside a form field. Proposed unsuitable: a form input, not a data table. Pending review. |
-| components/RegisterViews.tsx | The register-pivot table is a cross-tab analytics view: heat-mapped cells (background intensity from the value), drill-through buttons, a per-row GroupSummary segment bar and a tfoot totals row (column totals + grand total), which the kit has no concept of. Converting would drop either the totals row or the visual encoding. Proposed unsuitable: a data-visualization pivot, not a list table. Pending review. |
+| File | Verdict | Code-grounded reason |
+| --- | --- | --- |
+| components/WideTable.tsx | Unsuitable (stays raw) | It IS the shared "Wide table" layout of the view switcher, not a per-screen raw table: up to 3-level colgroup sticky headers (rowSpan/colSpan), frozen # and id columns, a select-all + per-row selection model and an LTR-forced scroller. StandardTable is the list-table layout; replacing the wide-table layout with it would remove the feature, not standardize it. |
+| components/SiteMasterGrid.tsx | Unsuitable (stays raw) | The purpose-built Master grid view (933 lines): task-backed cells that save through PATCH /tasks/{id} with If-Match, pivot-like structure. It is a named layout view, not a list table. |
+| components/RegisterRiskMatrix.tsx | Unsuitable (stays raw) | An editable 5x5 rating board: risks are dragged between cells to re-rate through the normal edit path, Alt+arrow moves for keyboard, an unrated tray as a drop source. Cell-based drag-and-drop board, not a row/column list; the kit's row model does not fit. |
+| components/TaskRow.tsx | Unsuitable (stays raw) | Owner-requested transposed Excel-like layout (2026-11-08): the site's stages and tasks side by side like one Master row, tasks as columns. A row-per-record table would invert the requested design. |
+| components/RegisterFieldTypes.tsx | Unsuitable (stays raw) | ChildListInput is a form control (the child_list field editor inside register forms): its columns come from each field's own definition, rows are draft state edited in place, and the shared table's toolbar (search/count/columns/export) has no meaning inside a form field. |
+| components/RegisterViews.tsx | Unsuitable (stays raw) | The register-pivot table is a cross-tab analytics view: heat-mapped cells (background intensity from the value), drill-through buttons, a per-row GroupSummary segment bar and a tfoot totals row (column totals + grand total), which the kit has no concept of. Converting would drop either the totals row or the visual encoding. |
+| components/RegisterGrid.tsx | Convertible (planned) | The register's Grid view (F16): a plain records table with sticky first column, per-cell inline edit hooks, drawer open on click/Enter. Maps to StandardTable with search={false} (the list page owns the toolbar), onOpen, rowTestId reg-grid-row-<id>, preserving the editing/onStartEdit/renderEditor hooks and reg-grid-no/EvidenceDot cells. |
+| components/SiteMap.tsx | Convertible (planned) | The map-list fallback table (map-list, shown when tiles/chart are off): a plain list of the visible sites (code button opens the site, name, region, light, stream, milestone, add-to-route) capped at LIST_LIMIT. Maps to StandardTable with existing props. |
+| components/DocumentsGrid.tsx | Convertible (planned) | The documents status matrix (sites x document types): dynamic columns from the chosen types with per-user saved visibility (kit useTablePrefs + ColumnMenu cover this), status chips as cells, not-required marking through the normal dialog. Dynamic columns are supported since b16. |
 
-## Remaining, to convert (23)
+## Remaining, to convert (23 pages/dashboards) + 3 assessed-convertible (RegisterGrid, SiteMap, DocumentsGrid)
 
 
 dashboards (5): pages/dashboardCompare.tsx, pages/dashboardOps.tsx, pages/dashboardPhase.tsx, pages/dashboardPsTable.tsx, pages/dashboardScorecard.tsx
