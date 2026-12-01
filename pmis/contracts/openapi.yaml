@@ -435,6 +435,7 @@ info:
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
+    - 0.15.1384 (2026-12-01): FR-4 state model, step 3, the global colour override of each kind (migration 1384, mirror `db/sql/1384_state_kind_colours.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`; owner answers 2026-12-01: global colours only, one Settings table). Additive. `GET /settings/state-kind-colours` (`getStateKindColours`, every signed-in user: the chips render on every screen) and `PUT /settings/state-kind-colours` (`setStateKindColours`, a System Admin or an all-regions delegate of `settings` edit, a reason, If-Match, audited `state_kind_colours_update` with before and after): the setting `state_kinds.colours`, one object keyed by the seven kinds, each value a #rrggbb override or null (the shared default). Saving the same object is 409 `invalid_transition`. Display only: no list value, record, permission or stored-state change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -12205,6 +12206,48 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ImportsUploadPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/state-kind-colours:
+    get:
+      tags: [settings]
+      operationId: getStateKindColours
+      summary: The global colour override of each state kind (state_kinds.colours)
+      description: '0.15.1384 (FR-4 step 3). Every signed-in user may read it: the state chips render on every screen. Each kind carries its #rrggbb override or null (the shared default).'
+      responses:
+        '200':
+          description: The overrides.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StateKindColours'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setStateKindColours
+      summary: Change the state-kind colours (reason, If-Match, audited)
+      description: '0.15.1384 (FR-4 step 3). A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `colours` replaces the whole object: each key one of the seven kinds, each value a #rrggbb override or null (422 `validation_failed`, path `/colours/<kind>`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the object in force is 409 `invalid_transition`. Audited as `state_kind_colours_update` with before and after.'
+      x-db-path: admin_save_state_kind_colours
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StateKindColoursInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StateKindColours'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -32354,6 +32397,43 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    StateKindColours:
+      type: object
+      description: '0.15.1384 (FR-4 step 3). The setting `state_kinds.colours`: the global colour override of each state kind.'
+      required: [colours, version, can_edit]
+      properties:
+        colours:
+          type: object
+          required: [open, progress, waiting, done, late, rejected, neutral]
+          properties:
+            open: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+            progress: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+            waiting: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+            done: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+            late: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+            rejected: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+            neutral: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    StateKindColoursInput:
+      type: object
+      additionalProperties: false
+      required: [colours, reason]
+      properties:
+        colours:
+          type: object
+          additionalProperties: false
+          properties:
+            open: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+            progress: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+            waiting: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+            done: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+            late: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+            rejected: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+            neutral: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     ImportsUploadPolicyInput:
       type: object
       additionalProperties: false
