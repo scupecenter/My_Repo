@@ -8218,6 +8218,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/draft-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft text for one site (0.15.1661+, citations spec)
+         * @description The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        site_id: string;
+                        instruction?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The draft and its sources. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/identity": {
         parameters: {
             query?: never;
@@ -18247,6 +18298,19 @@ export interface components {
             redact: string[];
             /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
             retention_days: number;
+        };
+        /** @description One record an AI answer used (the citations spec); entity site links to /sites/:id. */
+        AiSource: {
+            entity: string;
+            id: string;
+            display: string;
+        };
+        /** @description A feature answer: the audit row id, the draft text and the records it read. */
+        AiAnswer: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
         };
         /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {

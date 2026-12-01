@@ -19,3 +19,13 @@ export const useSetAiKey = () => {
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),
 });
+
+/** The citations spec: one record an answer used. */
+export interface AiSource { entity: string; id: string; display: string }
+/** A feature answer: the call id (the audit row), the draft text and its sources. */
+export interface AiAnswer { id: string; text: string; sources: AiSource[] }
+
+/** Contract 0.15.1661+: POST /ai/draft-text (the draft feature; the door enforces mode, switches, right and caps). */
+export const useAiDraftText = () => useMutation<AiAnswer, ApiError, { site_id: string; instruction?: string }>({
+  mutationFn: (body) => api.post('/ai/draft-text', { body }),
+});

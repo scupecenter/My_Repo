@@ -1,0 +1,13 @@
+import { Body, Controller, Post } from "@nestjs/common";
+import { AiFeaturesService } from "./ai-features.service";
+
+/** Contract 0.15.1661+ (citations spec): the AI feature endpoints. Every answer carries the sources it read. */
+@Controller()
+export class AiFeaturesController {
+  constructor(private readonly svc: AiFeaturesService) {}
+
+  @Post("ai/draft-text")
+  async draftText(@Body() body: unknown) {
+    return this.svc.draftText(body);
+  }
+}

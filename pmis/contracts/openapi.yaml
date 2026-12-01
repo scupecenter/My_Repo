@@ -12641,6 +12641,18 @@ paths:
         '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/draft-text:
+    post:
+      summary: Draft text for one site (0.15.1661+, citations spec)
+      description: The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [site_id], properties: { site_id: { type: string, format: uuid }, instruction: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: The draft and its sources., content: { application/json: { schema: { $ref: '#/components/schemas/AiAnswer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/identity:
     get:
       tags: [settings]
@@ -27042,6 +27054,22 @@ components:
         keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
         redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
         retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
+    AiSource:
+      type: object
+      required: [entity, id, display]
+      description: 'One record an AI answer used (the citations spec); entity site links to /sites/:id.'
+      properties:
+        entity: { type: string }
+        id: { type: string }
+        display: { type: string }
+    AiAnswer:
+      type: object
+      required: [id, text, sources]
+      description: 'A feature answer: the audit row id, the draft text and the records it read.'
+      properties:
+        id: { type: string, format: uuid }
+        text: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/AiSource' } }
     AiState:
       allOf:
         - $ref: '#/components/schemas/AiConfig'

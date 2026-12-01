@@ -1,0 +1,73 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { q } from './calc-helpers';
+import { startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { Actor, actor } from './wf-helpers';
+
+/** AI features (contract 0.15.1661 door, citations spec): POST /ai/draft-text reads one site the caller can see, answers through the fake model, cites the site; the door refuses a hidden site, a switched-off feature and a user without the ai right. The suite puts the setting back at the end. */
+let app: NestExpressApplication;
+let db: PgClient;
+let aiUser: Actor;
+let viewer: Actor;
+let server: Server;
+let site: { id: string; site_code: string; name: string };
+const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+  server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      res.setHeader('content-type', 'text/event-stream');
+      res.end('data: {"choices":[{"delta":{"content":"generated draft"}}]}\n\ndata: [DONE]\n\n');
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
+  await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
+  const rows = await q<{ id: string; site_code: string; name: string }>(db, `SELECT id, site_code, name FROM sites WHERE region_id = 5 ORDER BY site_code LIMIT 1`);
+  site = rows[0]!;
+});
+afterAll(async () => {
+  await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
+  await new Promise((r) => server.close(r));
+  await db.end();
+  await app.close();
+});
+
+const draft = (who: Actor, body: unknown) => who.api.call('post', '/ai/draft-text', body);
+
+describe('POST /ai/draft-text', () => {
+  it('answers through the model and cites the site it read', async () => {
+    const r = await draft(aiUser, { site_id: site.id, instruction: 'Weekly report tone' });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ text: 'generated draft', sources: [{ entity: 'site', id: site.id }] });
+    expect(String((r.body as { sources: { display: string }[] }).sources[0].display)).toContain(site.site_code);
+    const calls = await q<{ feature: string; status: string }>(db, `SELECT feature, status FROM ai_calls WHERE feature = 'draft_text'`);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]).toMatchObject({ feature: 'draft_text', status: 'ok' });
+  });
+  it('a site the caller cannot see is a 404; a user without the ai right is refused; a switched-off feature is refused', async () => {
+    const missing = await draft(aiUser, { site_id: '00000000-0000-4000-8000-000000000000' });
+    expect(missing.status).toBe(404);
+    const noRight = await draft(viewer, { site_id: site.id });
+    expect(noRight.status).toBe(403);
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,draft_text}', 'false'::jsonb) WHERE key = 'ai.config'`);
+    const off = await draft(aiUser, { site_id: site.id });
+    expect(off.status).toBe(403);
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,draft_text}', 'true'::jsonb) WHERE key = 'ai.config'`);
+  });
+  it('the body is validated', async () => {
+    const bad = await draft(aiUser, { site_id: 'not-a-uuid' });
+    expect(bad.status).toBe(400);
+  });
+});
