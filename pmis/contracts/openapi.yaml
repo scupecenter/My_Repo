@@ -102,6 +102,7 @@ info:
     - 0.15.945 (2026-11-29): Inbox triage (UX-2; migration 0945, mirror `db/sql/945_inbox_triage_options.sql`). Additive. `ui.features` gains the section `triage` {keys, later, group} (defaults true, tomorrow, none): the Inbox keys, what Later snoozes to and the default grouping. No endpoint change; Done is the existing mark-read and Later the existing snooze.
     - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
+    - 0.15.1416 (2026-12-01): m124 copy a record to other sites, part 2 (migration 1416, mirror `db/sql/1416_registers_copy_mark.sql`; builds on 1415). Additive. `POST /registers/{key}/records/{id}/copy-to-sites` (`copyRegisterRecordToSites`): body `site_ids`, optional `fields` and `request_id`, `reason`; 200 with each site `copied` or `skipped` (error code as reason). Each copy uses the register's own create path as the caller, so every right, lock, scope and duplicate rule applies per site; the copy starts in `entry` with `data.copied_from`; new database door `reg_mark_copied` (writes only that key on a record the caller just created). Limit from Settings (1415). Decisions by Instinct as tech lead (spec PR 1471). No right, role, RLS, lock or workflow change.
     - 0.15.1415 (2026-12-01): m124 copy a record to other sites, part 1 (migration 1415, mirror `db/sql/1415_registers_copy_cap.sql`). Additive. `GET` and `PUT /settings/registers/copy` (`getRegistersCopySettings`, `setRegistersCopySettings`): the setting `registers.copy_max_sites`, the most sites one Copy to sites request may name (default 25, 1 to 100); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `registers_copy_cap_update`). Decision by Instinct as tech lead (spec PR 1471). No right, role, RLS, lock or workflow change.
 
     - 0.15.1630 (2026-11-29): data intake DI-4, learned mappings (migration 5061, mirror `db/sql/5061_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
@@ -18796,6 +18797,39 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/records/{record_id}/copy-to-sites:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: copyRegisterRecordToSites
+      summary: Copy a record to other sites (partial success)
+      description: |
+        m124 (migrations 1415, 1416; decisions by Instinct as tech lead, spec PR 1471). Each target site goes through the register's own create path as the caller
+        (`reg_save_record`): rights per site, the entry-holder rule, locks, scope, duplicate checks and the create audit all apply per copy. A site that refuses
+        is listed as `skipped` with the error code as `reason` (never copied); the others are kept, so the answer is 200 with both lists. The copy starts in
+        `entry` with `data.copied_from` (source id, request id). Fields: the active, non-derived ones, without the duplicate-warned numbers (PR No., PO / WO No.)
+        unless listed in `fields`; `fields` narrows the list (422 `not_copyable` for an unknown code). Document slots are not copied; non-site dates are.
+        `site_ids` at most the Settings limit `registers.copy_max_sites` (default 25; 422 `too_many`). Registers without a site: 422 `not_site_scoped`.
+        The same `request_id` again returns the copies already made (`already: true`). The source is never changed. No sync after creation.
+        Audit: `register_record_create` and `register_record_copy` per copy, `register_record_copy_request` for the request. Needs `view` on the source.
+      x-db-path: reg_save_record, reg_mark_copied
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterCopyToSitesInput'}
+      responses:
+        '200':
+          description: The result per site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterCopyToSitesResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -35372,6 +35406,38 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    RegisterCopyToSitesInput:
+      type: object
+      additionalProperties: false
+      required: [site_ids, reason]
+      properties:
+        site_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid }, description: 'Duplicates are ignored; at most the Settings limit.' }
+        fields: { type: array, items: { type: string }, description: 'Narrow the copied fields (codes of the register).' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        request_id: { type: string, format: uuid, description: 'Optional: repeat it to retry without copying twice.' }
+    RegisterCopyToSitesResult:
+      type: object
+      required: [source_id, request_id, requested, copied, skipped, items]
+      properties:
+        source_id: { type: string, format: uuid }
+        request_id: { type: string, format: uuid }
+        requested: { type: integer }
+        copied: { type: integer }
+        skipped: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [site_id, status]
+            properties:
+              site_id: { type: string, format: uuid }
+              site_code: { type: [string, 'null'] }
+              status: { type: string, enum: [copied, skipped] }
+              record_id: { type: string, format: uuid, description: 'The new record (copied).' }
+              already: { type: boolean, description: 'The same request id had copied it before.' }
+              reason: { type: string, description: 'The error code of the refusal (skipped), or same_site.' }
+              message: { type: string }
+              warnings: { type: array, items: { type: object, additionalProperties: true } }
     ImportsUploadPolicy:
       type: object
       description: '0.15.322. The setting `imports.upload_policy`: what the Master import apply does with incomplete data.'
