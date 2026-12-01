@@ -28,7 +28,7 @@ jobs:
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -98,7 +98,7 @@ jobs:
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -127,6 +127,18 @@ jobs:
       - name: Build
         working-directory: pmis/apps/web
         run: npm run build
+
+      # The browser download is cached per Playwright version; the system packages (--with-deps) are still installed on every run.
+      - name: Read the Playwright version
+        id: pw
+        working-directory: pmis/apps/web
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
 
       - name: Install Chromium for Playwright
         working-directory: pmis/apps/web
@@ -174,6 +186,9 @@ jobs:
       - name: Lint openapi.yaml
         working-directory: pmis
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
+
+      - name: Migration mirrors (number and bytes, migrations 1291 and up)
+        run: bash pmis/tools/check-mirrors.sh
 
   installer:
     name: Installer scripts (syntax and shellcheck)

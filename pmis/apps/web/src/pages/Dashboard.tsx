@@ -3,9 +3,12 @@ import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
-import { PipelineFunnelCard, SitesTreemapCard } from "./dashboardCharts";
+import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
+import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
+import { useDashPrefs } from "@/lib/dashPrefs";
+import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
 import { filterSummary } from "@/lib/dashPrint";
@@ -17,7 +20,7 @@ import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
-import { useEffect, useMemo, useState, type ReactNode, Fragment } from "react";
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { fmtDate } from "@/lib/time";
@@ -44,12 +47,15 @@ import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
+import { CustomWidgetCard } from "./dashboardCustomWidget";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
+import { DashboardSkeleton } from "./DashboardSkeleton";
+import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
@@ -71,11 +77,13 @@ import { PinnedViewsCard } from "./dashboardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
+import { KpiDisciplinesCard } from "./dashboardKpis";
 import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
 import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
+import { HubCardsCard } from "./dashboardHubCards";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
@@ -98,6 +106,7 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { NoAccess } from "./dashboardNoAccess";
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -306,7 +315,7 @@ function F13Panel({
         }
       >
         {!rm.available ? (
-          <p className="text-mute">{t("dash.f13.risk_unavailable")}</p>
+          <NoAccess testid="dash-f13-risk-no-access" reason={t("dash.f13.risk_unavailable")} />
         ) : (
           <>
             <p className="mb-2 text-xs text-mute">{t("dash.f13.risk_hint")}</p>
@@ -402,7 +411,7 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dq.available ? (
-          <p className="text-mute">{t("dash.f13.dq_unavailable")}</p>
+          <NoAccess testid="dash-f13-dq-no-access" reason={t("dash.f13.dq_unavailable")} />
         ) : (
           <>
             <dl className="grid grid-cols-3 gap-2 text-center">
@@ -466,7 +475,7 @@ function F13Panel({
         className="print:break-inside-avoid"
       >
         {!dec.available ? (
-          <p className="text-mute">{t("dash.f13.decisions_unavailable")}</p>
+          <NoAccess testid="dash-f13-decisions-no-access" reason={t("dash.f13.decisions_unavailable")} />
         ) : (
           <>
             {(dec.items ?? []).length === 0 ? (
@@ -506,7 +515,7 @@ function F13Panel({
         className="min-w-0 xl:col-span-2 print:break-inside-avoid"
       >
         {!sw.available ? (
-          <p className="text-mute">{t("dash.f13.sw_unavailable")}</p>
+          <NoAccess testid="dash-f13-sw-no-access" reason={t("dash.f13.sw_unavailable")} />
         ) : (
           <>
             <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.f13.sw_title")}>
@@ -589,6 +598,7 @@ export function Dashboard() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
+  const { prefs: dashPrefs } = useDashPrefs();
   const today = tripoliToday();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
@@ -604,6 +614,9 @@ export function Dashboard() {
   );
   const dashSettings = useDashboardSettings();
   const myLayouts = useMyDashboardLayouts();
+  // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
+  const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
+  const savedCodes = new Set<string>(savedLayout?.order ?? []);
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -661,7 +674,11 @@ export function Dashboard() {
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
   }, [shareOpen]);
   // Q116: a local preview of the other pipeline style; the style in force is the setting (meta.pipeline_variant)
-  const [preview, setPreview] = useState<"A" | "B" | null>(null);
+  const [preview, setPreview] = useState<PipeStyle | null>(null);
+  // DB-M: the style shown is a preview if one is chosen, else List on a phone, else the setting in force (Rings by default)
+  const pipeSetting: "A" | "B" = d?.meta.pipeline_variant === "B" ? "B" : "A";
+  const pipeDefault = effectivePipeStyle(null, pipeSetting, isPhoneWidth());
+  const pipeStyle: PipeStyle = preview ?? pipeDefault;
   const canExport =
     !!me.data &&
     (!!me.data.is_system_admin ||
@@ -1001,6 +1018,8 @@ export function Dashboard() {
 
   const delayLabel = (r: DelayItem): string => delayName(t, r);
 
+  if (dash.isLoading && !d) return <DashboardSkeleton />;
+
   if (dash.isError && !d) {
     return (
       <div data-testid="page-dashboard">
@@ -1120,7 +1139,7 @@ export function Dashboard() {
   ]);
 
   return (
-    <div className="space-y-4" data-testid="page-dashboard">
+    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
       {dashPrint.filter_header && (
         <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
       )}
@@ -1146,6 +1165,7 @@ export function Dashboard() {
         </div>
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
+      <DashboardAlertsStrip />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
@@ -1287,6 +1307,7 @@ export function Dashboard() {
           />
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
+        <DashViewMenu />
         <button
           type="button"
           className="btn"
@@ -1510,6 +1531,12 @@ export function Dashboard() {
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
+              // 0.15.594: custom metric widgets, one block per card of the catalogue whose code is custom_<n>
+              ...Object.fromEntries(
+                (dashSettings.data?.catalogue.cards ?? [])
+                  .filter((c) => c.code.startsWith("custom_"))
+                  .map((c) => [c.code, <CustomWidgetCard key={c.code} code={c.code} title={(i18n.language === "ar" && c.label_ar) || c.label_en} />]),
+              ),
               site_map: (
                 <>
                   {/* OV-12 (first card, owner request 2026-11-06): the sites on the map (contract 0.14.5); the dashboard filters above narrow it too */}
@@ -1592,7 +1619,7 @@ export function Dashboard() {
               ops_finance: (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} />
+                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
                 </>
               ),
 
@@ -1603,9 +1630,19 @@ export function Dashboard() {
                   <OpsCompareCard ops={ops.data} regions={d.regions.items} />
                 </>
               ),
-              sites_treemap: <SitesTreemapCard d={d} />,
-              pipeline_funnel: <PipelineFunnelCard d={d} />,
+              hub_cards: <HubCardsCard ops={ops.data} />,
 
+              kpi_disciplines: (
+                <>
+                  {/* DB-K, DB-X: one tile per discipline, counted in sites that reached the last stage of the stream */}
+                  <KpiDisciplinesCard
+                    streams={d.streams.items}
+                    ops={ops.data}
+                    siteLink={(stream) => sites({ stream })}
+                    basisNote={basisNote("headline")}
+                  />
+                </>
+              ),
               warehouse_stock: (
                 <>
                   {/* 0.15.593: received, issued, returned, on hand and available per item group */}
@@ -1913,9 +1950,8 @@ export function Dashboard() {
                           className="inline-flex overflow-hidden rounded-md border border-line"
                           data-testid="dash-pipe-preview"
                         >
-                          {(["A", "B"] as const).map((v) => {
-                            const on =
-                              (preview ?? d.meta.pipeline_variant ?? "A") === v;
+                          {PIPE_STYLES.map((v) => {
+                            const on = pipeStyle === v;
                             return (
                               <button
                                 key={v}
@@ -1925,11 +1961,7 @@ export function Dashboard() {
                                 data-testid={`dash-pipe-variant-${v}`}
                                 className={`px-2 py-1 text-xs ${on ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
                                 onClick={() =>
-                                  setPreview(
-                                    v === (d.meta.pipeline_variant ?? "A")
-                                      ? null
-                                      : v,
-                                  )
+                                  setPreview(v === pipeDefault ? null : v)
                                 }
                               >
                                 {t(`dash.pipeline.variant_${v}`)}
@@ -1941,7 +1973,7 @@ export function Dashboard() {
                     }
                   >
                     {preview &&
-                      preview !== (d.meta.pipeline_variant ?? "A") && (
+                      preview !== pipeSetting && (
                         <p
                           className="mb-2 text-xs text-waitInk"
                           role="note"
@@ -1955,9 +1987,10 @@ export function Dashboard() {
                     {nodes.length === 0 ? (
                       <p className="text-mute">{t("dash.empty")}</p>
                     ) : (
-                      <Pipeline
+                      <PipelineByStyle
+                        style={pipeStyle}
+                        d={d}
                         nodes={nodes}
-                        variant={preview ?? d.meta.pipeline_variant ?? "A"}
                         label={(m) => {
                           const n = byCode.get(m.code);
                           return `${ar && m.name_ar ? m.name_ar : m.name_en}: ${n ? t("dash.pipeline.done_of", { done: n.completed, app: n.sites_total }) : ""}`;
@@ -2869,7 +2902,7 @@ export function Dashboard() {
                 </>
               ),
 
-              region_health: <RegionHealthCard />,
+              region_health: <RegionHealthCard d={d} />,
             },
           )}
         </>
@@ -2881,14 +2914,40 @@ export function Dashboard() {
 const REGION_HEALTH_TONE: Record<string, string> = { on_track: "bg-openBg text-openInk", at_risk: "bg-waitBg text-waitInk", off_track: "bg-lateBg text-lateInk" };
 
 /** Item 12 (0.15.241): the region health card — the current-week Weekly-status health of every visible region, with the missing-update flag. */
-function RegionHealthCard() {
+function RegionHealthCard({ d }: { d: Dash }) {
   const { t, i18n } = useTranslation();
+  // DB-M: the treemap of sites by region and status is a style of this card
+  const [style, setStyle] = useState<"list" | "treemap">("list");
   const q = useRegionHealth();
   const regions = useRegions();
   const name = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === "ar" && r?.name_ar) || r?.name_en || String(id); };
   return (
-    <Card title={t("dash.region_health.title")} testid="dash-region-health">
-      {!q.data ? (
+    <Card
+      title={t("dash.region_health.title")}
+      testid="dash-region-health"
+      aside={
+        <span role="radiogroup" aria-label={t("dash.region_health.style")} className="inline-flex overflow-hidden rounded-md border border-line" data-testid="dash-region-health-style">
+          {(["list", "treemap"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="radio"
+              aria-checked={style === v}
+              data-testid={`dash-region-health-style-${v}`}
+              className={`px-2 py-1 text-xs ${style === v ? "bg-accentSoft text-accentText font-semibold" : "bg-card text-ink"}`}
+              onClick={() => setStyle(v)}
+            >
+              {t(`dash.region_health.style_${v}`)}
+            </button>
+          ))}
+        </span>
+      }
+    >
+      {style === "treemap" ? (
+        <div data-testid="dash-treemap">
+          <SitesTreemapBody d={d} />
+        </div>
+      ) : !q.data ? (
         <p className="text-mute" role="status" data-testid="dash-region-health-loading">
           {t("common.loading")}
         </p>
@@ -2932,9 +2991,28 @@ function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
 ): ReactNode[] {
-  return orderedVisible(layout, Object.keys(blocks)).map((code) => (
-    <Fragment key={code}>{blocks[code]}</Fragment>
-  ));
+  const codes = orderedVisible(layout, Object.keys(blocks));
+  const half = new Set(layout?.half ?? []);
+  const sections = layout?.sections ?? {};
+  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
+  if (!codes.some((c) => half.has(c) || sections[c]))
+    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+  return [
+    <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
+      {codes.map((code) => (
+        <Fragment key={code}>
+          {sections[code] && (
+            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
+              {sections[code]}
+            </h2>
+          )}
+          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {blocks[code]}
+          </div>
+        </Fragment>
+      ))}
+    </div>,
+  ];
 }
 
 type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
@@ -2958,4 +3036,26 @@ function delayName(t: TFunction, r: DelayItem): string {
   if (r.kind === "period" && !r.external_party_id && r.period_party)
     return t(`dash.delay.period.${r.period_party}`, { defaultValue: r.party });
   return r.party;
+}
+
+/** DB-M: the body of the Pipeline card in the chosen style. Rings and Track are the Pipeline component; the others are in dashboardPipelineStyles. */
+function PipelineByStyle({
+  style,
+  d,
+  nodes,
+  label,
+  onSelect,
+  stats,
+}: {
+  style: PipeStyle;
+  d: Dash;
+  nodes: ComponentProps<typeof Pipeline>["nodes"];
+  label: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => string;
+  onSelect: (code: string) => void;
+  stats: (m: ComponentProps<typeof Pipeline>["nodes"][number]) => ReactNode;
+}) {
+  if (style === "funnel") return <PipelineFunnelBody d={d} />;
+  if (style === "list") return <PipelineList nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
+  if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
+  return <Pipeline nodes={nodes} variant={style} label={label} onSelect={onSelect} stats={stats} />;
 }
