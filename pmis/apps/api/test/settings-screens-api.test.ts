@@ -216,14 +216,30 @@ describe('expiry radar setting', () => {
     expect(res.body.registers).toHaveLength(1);
     expect(res.body.registers[0]).toMatchObject({ register_key: 'permits_hse', lead_days: [3, 14, 60] });
     expect(res.body.updated_by).toMatchObject({ id: delegateAll.user.id });
-    expect((await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]!.v.registers.permits_hse).toEqual({ field: 'valid_to', lead_days: [3, 14, 60] });
+    expect((await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]!.v.registers.permits_hse).toEqual({ field: 'valid_to', lead_days: [3, 14, 60], enabled: true, recipients: 'matrix', repeat_days: 0 });
     const rows = await audit('expiry_radar_update');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ entity_id: 'expiry.radar', reason: 'Permits need an earlier warning' });
     expect((await put(admin, { enabled: true, registers: [], reason: 'Stale' }, etag(cur))).status).toBe(412);
     // put the seed back so the suite leaves the radar as it found it
     const again = await admin.api.call('get', '/settings/expiry-radar');
-    const back = await put(admin, { enabled: true, registers: cur.body.registers.map((r: { register_key: string; field: string; lead_days: number[] }) => ({ register_key: r.register_key, field: r.field, lead_days: r.lead_days })), reason: 'Back to the seed' }, etag(again));
+    const back = await put(admin, { enabled: true, registers: cur.body.registers.map((r: { register_key: string; field: string; lead_days: number[]; enabled: boolean; recipients: string; repeat_days: number }) => ({ register_key: r.register_key, field: r.field, lead_days: r.lead_days, enabled: r.enabled, recipients: r.recipients, repeat_days: r.repeat_days })), reason: 'Back to the seed' }, etag(again));
+    expect(back.status).toBe(200);
+  });
+
+  it('keeps the per-source options (1450): the new sources are off, options are validated and survive a save', async () => {
+    const cur = await admin.api.call('get', '/settings/expiry-radar');
+    const seeded = cur.body.registers.find((r: { register_key: string }) => r.register_key === 'contractors');
+    if (seeded) expect(seeded).toMatchObject({ field: 'contract_end', enabled: false, recipients: 'matrix', repeat_days: 0 });
+    const keep = cur.body.registers.map((r: { register_key: string; field: string; lead_days: number[]; enabled: boolean; recipients: string; repeat_days: number }) => ({ register_key: r.register_key, field: r.field, lead_days: r.lead_days, enabled: r.enabled, recipients: r.recipients, repeat_days: r.repeat_days }));
+    const bad = await put(admin, { enabled: true, reason: 'Bad options', registers: [{ register_key: 'permits_hse', field: 'valid_to', lead_days: [7], enabled: 'yes', recipients: 'everyone', repeat_days: 400 }] }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/registers/0/enabled:invalid', '/registers/0/recipients:invalid', '/registers/0/repeat_days:out_of_range']));
+    const res = await put(admin, { enabled: true, reason: 'Notice the creator and repeat', registers: keep.map((r: { register_key: string }) => (r.register_key === 'permits_hse' ? { ...r, recipients: 'both', repeat_days: 5 } : r)) }, etag(cur));
+    expect(res.status).toBe(200);
+    expect(res.body.registers.find((r: { register_key: string }) => r.register_key === 'permits_hse')).toMatchObject({ enabled: true, recipients: 'both', repeat_days: 5 });
+    const again = await admin.api.call('get', '/settings/expiry-radar');
+    const back = await put(admin, { enabled: true, reason: 'Put the seed back', registers: keep }, etag(again));
     expect(back.status).toBe(200);
   });
 });
