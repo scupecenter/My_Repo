@@ -21523,6 +21523,13 @@ export interface components {
                 total: number;
                 open: number;
             };
+            /** @description 0.15.1421: first-time pass rate of the acceptance tests of the contractor (tests that are not a retest, approved, result Pass or Fail). Present only when Settings > Registers > Acceptance tests turns it on. */
+            acceptance?: {
+                total: number;
+                passed: number;
+                first_pass_pct: number | null;
+                first_pass_level: components["schemas"]["PerfLevel"];
+            };
             contract: {
                 active: number;
                 end_date: string | null;
@@ -21921,6 +21928,19 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages). */
+        UiAcceptance: {
+            fail_opens_snag?: boolean;
+            snag_type_id?: string;
+            snag_severity?: string;
+            /** @enum {string} */
+            snag_scope?: "CW" | "TE";
+            gate_requires_pass?: boolean;
+            gate_codes?: string[];
+            pass_rate_in_report?: boolean;
+            pass_rate_amber?: number;
+            pass_rate_red?: number;
+        };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
             filter_header?: boolean;
@@ -21976,6 +21996,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -21997,6 +22018,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            acceptance?: components["schemas"]["UiAcceptance"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];

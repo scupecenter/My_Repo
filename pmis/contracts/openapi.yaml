@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1421 (2026-12-01): G-2 follow-ups of the Acceptance Tests register (migration 1421, mirror `db/sql/1421_acceptance_followups.sql`). Additive, every part off by default. The interface features setting gains the section `acceptance`. A saved acceptance test with result Fail opens a QC snag (when the switch and the snag type are set). `GET /reports/contractor-performance` items gain the optional `acceptance` (first-time pass rate) only when its switch is on. No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -30040,6 +30041,15 @@ components:
           properties:
             total: { type: integer }
             open: { type: integer }
+        acceptance:
+          type: object
+          description: '0.15.1421: first-time pass rate of the acceptance tests of the contractor (tests that are not a retest, approved, result Pass or Fail). Present only when Settings > Registers > Acceptance tests turns it on.'
+          required: [total, passed, first_pass_pct, first_pass_level]
+          properties:
+            total: { type: integer }
+            passed: { type: integer }
+            first_pass_pct: { type: [number, 'null'] }
+            first_pass_level: {$ref: '#/components/schemas/PerfLevel'}
         contract:
           type: object
           required: [active, end_date, days_left, level]
@@ -30500,6 +30510,20 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiAcceptance:
+      type: object
+      description: '0.15.1421: G-2 follow-ups of the Acceptance Tests register, each one off by default (Settings > Registers > Acceptance tests). `fail_opens_snag` opens a QC snag for a saved test with result Fail (needs `snag_type_id`, `snag_severity`; `snag_scope` is CW or TE); `gate_requires_pass` keeps the gates in `gate_codes` blocked until the site has an approved test with result Pass; `pass_rate_in_report` adds the first-time pass rate to the contractor performance report (amber and red below the given percentages).'
+      additionalProperties: false
+      properties:
+        fail_opens_snag: { type: boolean }
+        snag_type_id: { type: string }
+        snag_severity: { type: string }
+        snag_scope: { type: string, enum: [CW, TE] }
+        gate_requires_pass: { type: boolean }
+        gate_codes: { type: array, maxItems: 20, items: { type: string } }
+        pass_rate_in_report: { type: boolean }
+        pass_rate_amber: { type: integer, minimum: 0, maximum: 100 }
+        pass_rate_red: { type: integer, minimum: 0, maximum: 100 }
     UiDashPrint:
       type: object
       description: '0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard).'
@@ -30563,6 +30587,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -30586,6 +30611,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
