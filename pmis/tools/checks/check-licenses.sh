@@ -7,7 +7,7 @@
 # duck@0.1.12 declares the license "BSD" without a clause count; its LICENSE file is the 2-clause BSD text (pulled in by mammoth > lop, API only).
 # web-push@4.0.0 is MPL-2.0 (file-level copyleft); reviewed exception, used unmodified as a dependency, API only (web push, D65).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 allow='MIT;MIT*;ISC;Apache-2.0;BSD-2-Clause;BSD-3-Clause;0BSD;Unlicense;(MIT AND Zlib);(MIT OR GPL-3.0-or-later);OFL-1.1'
 skip='@gsdn/pmis-api@0.1.0;@gsdn/pmis-web@0.1.0;buffers@0.1.1;duck@0.1.12;@img/sharp-libvips-linux-x64@1.3.4;@img/sharp-libvips-linux-arm64@1.3.4;@img/sharp-libvips-linuxmusl-x64@1.3.4;@img/sharp-libvips-linuxmusl-arm64@1.3.4;web-push@4.0.0'
 for app in api web; do
