@@ -11,7 +11,7 @@ import { FieldErr } from './Calendar';
 
 /**
  * Settings > Screens > Tables, second card (0.15.1373, migration 1373): the menus of the register grids - the multi-column
- * sort now, the value checklist and the totals row with their batches. Saved with a reason, If-Match and an audit row like the
+ * sort and the value checklist now, the totals row with its batch. Saved with a reason, If-Match and an audit row like the
  * other interface features (ui.features, section grid_menus). Display only.
  */
 export function GridMenusSettings() {
@@ -35,14 +35,15 @@ export function GridMenusSettings() {
         {t('ui.gm_sort')}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled data-testid="gm-filter" checked={v.filter} readOnly />
-        {t('ui.gm_filter')}<span className="text-xs text-mute">{t('ui.gm_soon')}</span>
+        <input type="checkbox" disabled={!can} data-testid="gm-filter" checked={v.filter} onChange={(e) => setF({ ...v, filter: e.target.checked })} />
+        {t('ui.gm_filter')}
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" disabled data-testid="gm-totals" checked={v.totals} readOnly />
         {t('ui.gm_totals')}<span className="text-xs text-mute">{t('ui.gm_soon')}</span>
       </label>
       <FieldErr errs={errs} path="/sections/grid_menus/sort" />
+      <FieldErr errs={errs} path="/sections/grid_menus/filter" />
       {can ? (
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="gm-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>

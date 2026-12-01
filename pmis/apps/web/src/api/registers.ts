@@ -17,6 +17,15 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 
+/** 0.15.1374 (grid Excel features, batch 2): the distinct values of one column inside the current filters (top 50 by count, null is
+ * the blanks) for the header checklist; the caller leaves the column's own condition out of `f`. Fetched when the menu opens. */
+export const useRegisterColumnValues = (key: string, col: string, f: RecordFilters, enabled: boolean) =>
+  useQuery({
+    queryKey: ['register-col-values', key, col, f], enabled, staleTime: 30_000,
+    queryFn: () => api.get<{ values: { value: string | null; count: number }[]; more: boolean }>(`/registers/${key}/columns/${encodeURIComponent(col)}/values`,
+      { query: { q: f.q, region_id: f.region_id, state: f.state, record_type: f.record_type, triage: f.triage, site_id: f.site_id, filter: f.filter } }),
+  });
+
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
 

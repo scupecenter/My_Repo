@@ -19,10 +19,12 @@ describe('Settings > Screens > Tables > Register grid menus (0.15.1373)', () => 
     expect((screen.getByTestId('gm-sort') as HTMLInputElement).checked).toBe(false);
   });
 
-  it('the checklist and totals switches wait for their batches', async () => {
+  it('the checklist switch is live with batch 2; the totals switch waits for its batch', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/admin/settings/screens/tables' });
-    expect(((await screen.findByTestId('gm-filter')) as HTMLInputElement).disabled).toBe(true);
+    const filter = (await screen.findByTestId('gm-filter')) as HTMLInputElement;
+    expect(filter.disabled).toBe(false);
+    expect(filter.checked).toBe(true);
     expect((screen.getByTestId('gm-totals') as HTMLInputElement).disabled).toBe(true);
   });
 

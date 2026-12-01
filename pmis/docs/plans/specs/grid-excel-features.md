@@ -83,3 +83,4 @@ customer doc with b3.
 ## Status
 
 - 2026-12-01: batch 1 (the multi-column sort) delivered - server `sort` on `GET /registers/{register_key}/records` (whitelisted columns, blanks last, offset cursor), the header menu of every register list, the `grid_menus` switches in Settings > Screens > Tables (migration 1373, contract 0.15.1373). Batches 2 to 4 open.
+- 2026-12-01: batch 2 (the value checklist) delivered - `GET /registers/{register_key}/columns/{col}/values` (top 50 by count inside the current filters and the read scope, the blanks as null, `more` flag) and the checklist in the header menu of every register list (search box, counts, blanks row; Apply writes an `in`/`empty` or-subgroup into the filter tree in the URL); the `grid_menus.filter` switch is live. Batches 3 to 4 open.

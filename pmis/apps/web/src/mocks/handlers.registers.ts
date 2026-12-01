@@ -224,6 +224,69 @@ export const MOCK_COMPANIES = [
 ];
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
+type RecRow = ReturnType<typeof toRecord>;
+/** 0.15.1374: the small filter-tree evaluator of the register list mock (the ops the grid checklist emits). */
+function matchTree(r: RecRow, def: RegisterDefinition, node: { field?: string; operator?: string; value?: unknown; op?: string; items?: unknown[] }): boolean {
+  if (Array.isArray(node.items)) {
+    const kids = node.items as { field?: string; operator?: string; value?: unknown; op?: string; items?: unknown[] }[];
+    return node.op === 'or' ? kids.some((k) => matchTree(r, def, k)) : kids.every((k) => matchTree(r, def, k));
+  }
+  const fld = node.field ?? '', op = node.operator ?? 'is', v = node.value;
+  const raw = fld.startsWith('f:') ? (r.data as Record<string, unknown>)[fld.slice(2)]
+    : fld === 'site_code' ? r.site_code : fld === 'state' ? r.state : fld === 'record_type' ? r.record_type
+    : fld === 'created_at' ? r.created_at : fld === 'updated_at' ? r.updated_at : undefined;
+  const empty = raw === null || raw === undefined || raw === '';
+  const vs = (Array.isArray(v) ? v : [v]).map((x) => String(x));
+  const sv = empty ? '' : String(raw);
+  if (op === 'empty') return empty;
+  if (op === 'not_empty') return !empty;
+  if (op === 'in') return !empty && vs.includes(sv);
+  if (op === 'not_in') return empty || !vs.includes(sv);
+  if (op === 'is') return vs.length === 0 || sv === vs[0];
+  if (op === 'is_not') return sv !== vs[0];
+  if (op === 'contains') return sv.toLowerCase().includes((vs[0] ?? '').toLowerCase());
+  if (op === 'not_contains') return !sv.toLowerCase().includes((vs[0] ?? '').toLowerCase());
+  return true;
+}
+/** The records of one register the list shows, with the quick filters, the search, the filter tree and the b1 sort applied. */
+function filteredRecords(def: RegisterDefinition, u: URLSearchParams): { all: RecRow[]; pasted: string[] | null; entity: string | null; allVersions: boolean } | { err: unknown } {
+  const tokens = [...new Set((u.get('q') ?? '').split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))];
+  if (tokens.length > 1000) return { err: problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/q', code: 'too_many_codes' }] }) };
+  const pasted = tokens.length > 1 ? tokens : null;
+  const q = pasted ? '' : (u.get('q') ?? '').trim().toLowerCase(), region = u.get('region_id'), state = u.get('state'), type = u.get('record_type'), site = u.get('site_id'), triage = u.get('triage');
+  const entity = u.get('entity_id'), allVersions = u.get('all_versions') === 'true';
+  let tree: { op: string; items: unknown[] } | null = null;
+  try { tree = u.get('filter') ? JSON.parse(u.get('filter')!) : null; } catch { tree = null; }
+  const all = R().records.filter((r) => r.register_key === def.register_key && (!entity || r.entity_id === entity) && (allVersions || entity || isLatest(r))).map(toRecord).filter((r) =>
+    (!state || r.state === state) && (!type || r.record_type === type) && (!site || r.site_id === site) && (!region || String(r.region_id) === region)
+    && (!triage || r.triage?.state === triage)
+    && (!q || `${r.site_code ?? ''} ${Object.values(r.data).filter((x) => typeof x === 'string').join(' ')}`.toLowerCase().includes(q))
+    && (!pasted || pasted.includes((r.site_code ?? '').toUpperCase()))
+    && (!tree || matchTree(r, def, tree)));
+  // 0.15.1373 (grid Excel b1): the multi-column sort, the same rules as the server (whitelist, blanks last, max 4 keys, the fixed order breaks ties).
+  const sortParam = u.get('sort') ?? '';
+  if (sortParam) {
+    const keys = sortParam.split(',').map((x) => { const i = x.lastIndexOf('.'); return { col: x.slice(0, i), dir: x.slice(i + 1) }; });
+    const SYS: Record<string, (r: RecRow) => unknown> = { site_code: (r) => r.site_code, state: (r) => r.state, record_type: (r) => r.record_type, created_at: (r) => r.created_at, updated_at: (r) => r.updated_at };
+    const bad = keys.length > 4 ? keys[4].col : (keys.find((k) => (k.dir !== 'asc' && k.dir !== 'desc') || (!SYS[k.col] && !def.fields.some((x: { code: string; type: string }) => x.code === k.col && ['text', 'number', 'date', 'list'].includes(x.type))))?.col ?? null);
+    if (keys.length > 4 || bad) return { err: problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/sort', code: 'invalid' }] }) };
+    const val = (r: RecRow, col: string): string => { const v = SYS[col] ? SYS[col](r) : (r.data as Record<string, unknown>)[col]; return v === null || v === undefined ? '' : String(v); };
+    all.sort((ra, rb) => {
+      for (const k of keys) {
+        const va = val(ra, k.col), vb = val(rb, k.col);
+        if (va === vb) continue;
+        if (va === '') return 1;
+        if (vb === '') return -1;
+        const na = Number(va), nb = Number(vb);
+        const c = va !== '' && vb !== '' && !Number.isNaN(na) && !Number.isNaN(nb) ? na - nb : va.localeCompare(vb, undefined, { numeric: true });
+        if (c !== 0) return k.dir === 'desc' ? -c : c;
+      }
+      return rb.id < ra.id ? -1 : 1;
+    });
+  }
+  return { all, pasted, entity, allVersions };
+}
+
 export const registerHandlers = [
   http.get(`${B}/registers/contractor-companies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MOCK_COMPANIES }); }),
   http.get(`${B}/registers`, () => {
@@ -248,45 +311,37 @@ export const registerHandlers = [
     const def = defOf(params.key as string);
     if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
     const u = new URL(request.url).searchParams;
-    // W8 item 5 (0.15.64): one token = contains; a pasted list = each Site ID exactly, ignoring case
-    const tokens = [...new Set((u.get('q') ?? '').split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))];
-    if (tokens.length > 1000) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/q', code: 'too_many_codes' }] });
-    const pasted = tokens.length > 1 ? tokens : null;
-    const q = pasted ? '' : (u.get('q') ?? '').trim().toLowerCase(), region = u.get('region_id'), state = u.get('state'), type = u.get('record_type'), site = u.get('site_id'), triage = u.get('triage');
+    const res = filteredRecords(def, u);
+    if ('err' in res) return res.err as never;
+    const { all, pasted, entity, allVersions } = res;
     const limit = Math.min(Number(u.get('limit') ?? 50), 200), start = Number(u.get('cursor') ?? 0);
-    const entity = u.get('entity_id'), allVersions = u.get('all_versions') === 'true';
-    const all = R().records.filter((r) => r.register_key === def.register_key && (!entity || r.entity_id === entity) && (allVersions || entity || isLatest(r))).map(toRecord).filter((r) =>
-      (!state || r.state === state) && (!type || r.record_type === type) && (!site || r.site_id === site) && (!region || String(r.region_id) === region)
-      && (!triage || r.triage?.state === triage)
-      && (!q || `${r.site_code ?? ''} ${Object.values(r.data).filter((x) => typeof x === 'string').join(' ')}`.toLowerCase().includes(q))
-      && (!pasted || pasted.includes((r.site_code ?? '').toUpperCase())));
-    // 0.15.1373 (grid Excel b1): the multi-column sort, the same rules as the server (whitelist, blanks last, max 4 keys, the fixed order breaks ties).
-    const sortParam = u.get('sort') ?? '';
-    if (sortParam) {
-      const keys = sortParam.split(',').map((x) => { const i = x.lastIndexOf('.'); return { col: x.slice(0, i), dir: x.slice(i + 1) }; });
-      const SYS: Record<string, (r: (typeof all)[number]) => unknown> = { site_code: (r) => r.site_code, state: (r) => r.state, record_type: (r) => r.record_type, created_at: (r) => r.created_at, updated_at: (r) => r.updated_at };
-      const bad = keys.length > 4 ? keys[4].col : (keys.find((k) => (k.dir !== 'asc' && k.dir !== 'desc') || (!SYS[k.col] && !def.fields.some((x) => x.code === k.col && ['text', 'number', 'date', 'list'].includes(x.type))))?.col ?? null);
-      if (keys.length > 4 || bad) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/sort', code: 'invalid' }] });
-      const val = (r: (typeof all)[number], col: string): string => { const v = SYS[col] ? SYS[col](r) : (r.data as Record<string, unknown>)[col]; return v === null || v === undefined ? '' : String(v); };
-      all.sort((ra, rb) => {
-        for (const k of keys) {
-          const va = val(ra, k.col), vb = val(rb, k.col);
-          if (va === vb) continue;
-          if (va === '') return 1;
-          if (vb === '') return -1;
-          const na = Number(va), nb = Number(vb);
-          const c = va !== '' && vb !== '' && !Number.isNaN(na) && !Number.isNaN(nb) ? na - nb : va.localeCompare(vb, undefined, { numeric: true });
-          if (c !== 0) return k.dir === 'desc' ? -c : c;
-        }
-        return rb.id < ra.id ? -1 : 1;
-      });
-    }
     const items = all.slice(start, start + limit);
     // W8 item 6: total = the latest records of the register, filtered = those above
     const screenTotal = R().records.filter((r) => r.register_key === def.register_key && (allVersions || entity || isLatest(r))).length;
     const codes = new Set(Array.from({ length: SITE_COUNT }, (_, i) => siteMeta(i).code.toUpperCase()));
     const search = pasted ? { pasted: pasted.length, found: pasted.filter((c) => codes.has(c)).length, not_found: pasted.filter((c) => !codes.has(c)) } : undefined;
     return HttpResponse.json({ items, page: { limit, next_cursor: start + limit < all.length ? String(start + limit) : null, total: all.length }, counts: { total: screenTotal, filtered: all.length }, ...(search ? { search } : {}) });
+  }),
+  // 0.15.1374 (grid Excel b2): the distinct values of one column for the header checklist, same filters as the list.
+  http.get(`${B}/registers/:key/columns/:col/values`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = defOf(params.key as string);
+    if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
+    const col = params.col as string;
+    const SYS: Record<string, (r: RecRow) => unknown> = { site_code: (r) => r.site_code, state: (r) => r.state, record_type: (r) => r.record_type, created_at: (r) => r.created_at, updated_at: (r) => r.updated_at };
+    if (!SYS[col] && !def.fields.some((x: { code: string; type: string }) => x.code === col && ['text', 'number', 'date', 'list'].includes(x.type)))
+      return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/col', code: 'invalid' }] });
+    const u = new URL(request.url).searchParams;
+    const res = filteredRecords(def, u);
+    if ('err' in res) return res.err as never;
+    const counts = new Map<string, number>();
+    for (const r of res.all) {
+      const v = SYS[col] ? SYS[col](r) : (r.data as Record<string, unknown>)[col];
+      const sv = v === null || v === undefined || v === '' ? null : String(v);
+      counts.set(sv as string, (counts.get(sv as string) ?? 0) + 1);
+    }
+    const rows = [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
+    return HttpResponse.json({ values: rows.slice(0, 50).map((x) => ({ value: x.value === 'null' ? null : x.value, count: x.count })), more: rows.length > 50 });
   }),
   http.post(`${B}/registers/:key/records`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

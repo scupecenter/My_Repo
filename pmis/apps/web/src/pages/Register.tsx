@@ -21,7 +21,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -44,7 +44,9 @@ import {
   useUpdateRecord,
   type RecordFilters,
 } from "@/api/registers";
-import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
+import { decodeFilter, encodeFilter, useFilterFields, type FilterTree } from "@/api/views";
+import { checklistSelOf, withChecklist, withoutField } from "@/lib/registerChecklist";
+import { ColumnChecklist } from "@/components/ColumnChecklist";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
@@ -216,6 +218,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const sortParam = sp.get("sort") ?? "";
   const sortKeys = parseSort(sortParam);
   const menus = useUiFeatures().grid_menus;
+  // 0.15.1374 (batch 2): the filter whitelist gates which columns offer the value checklist (a condition on a field the
+  // caller may not filter would 422).
+  const filterFields = useFilterFields(`register-${key}`);
   const adv = sp.get("adv") ?? "";
   const advTree = decodeFilter(adv);
   const activeFilters =
@@ -379,6 +384,40 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return items;
   };
   const colMenuWithSort = (id: string): HeaderMenuItem[] => [...sortMenu(id), ...grid.colMenu(id)];
+
+  // 0.15.1374 (batch 2): the value checklist of a column, below the menu entries. The grid column id maps onto the sort
+  // whitelist key (the endpoint) and the filter-tree field; the query for the values carries every current filter except
+  // the condition of this column, so the list does not narrow itself away.
+  const colChecklist = (id: string): { col: string; field: string } | null => {
+    if (menus?.filter === false) return null;
+    const fld = id.startsWith("f:") ? def.fields.find((x) => x.code === id.slice(2)) : undefined;
+    const sk = sortKeyOf(id, fld?.type);
+    if (!sk) return null;
+    const field = id.startsWith("f:") ? id : sk;
+    if (!(filterFields.data?.items ?? []).some((x) => x.key === field)) return null;
+    return { col: sk, field };
+  };
+  const colExtra = (id: string, close: () => void): ReactNode => {
+    const cc = colChecklist(id);
+    if (!cc) return undefined;
+    const sel = checklistSelOf(advTree, cc.field);
+    // a condition of another kind on the same field (contains, ...) is the advanced builder's own; applying the checklist
+    // replaces it, like the AutoFilter of Excel replaces another filter of the column.
+    const hasCond = sel.values.length > 0 || sel.blanks;
+    return (
+      <ColumnChecklist
+        id={id}
+        regKey={key}
+        col={cc.col}
+        filters={{ ...f, filter: encodeFilter(withoutField(advTree, cc.field)) }}
+        sel={hasCond ? sel : null}
+        onApply={(next) => {
+          setParams({ adv: encodeFilter(withChecklist(advTree, cc.field, next)) });
+          close();
+        }}
+      />
+    );
+  };
 
   // contract 0.7.0: every register has its own approved template (Template.register_key)
   const tpl = templates.data?.find((x) => x.register_key === key);
@@ -1365,6 +1404,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 api={tbl}
                 label={label}
                 colMenu={colMenuWithSort}
+                colExtra={colExtra}
                 select={{
                   checked: allPicked,
                   indeterminate: picked.size > 0,
