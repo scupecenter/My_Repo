@@ -3,6 +3,8 @@ import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { DERIVED_OFF, derive, resolveTokens } from '@/lib/derivedDates';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -242,6 +244,22 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const labelOf = (code: string) => { if (code === 'record_type') return t('registers.record_type'); const f = def.fields.find((x) => x.code === code); return f ? fieldLabel(f, lang) : code; };
   /** The values sent: those of the chosen record type only. */
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
+  // item 14: derived dates (off by default). A value is filled only into an empty field or one that still holds the value derived earlier, so a typed date always wins.
+  const dd = { ...DERIVED_OFF, ...useUiFeatures().derived_dates };
+  const derivedRef = useRef<Record<string, string>>({});
+  const [derivedNow, setDerivedNow] = useState<string[]>([]);
+  useEffect(() => {
+    if (!editable) return;
+    const fill: Record<string, string> = {};
+    for (const d of derive(key, data, dd)) {
+      const cur = data[d.target];
+      if ((cur === undefined || cur === null || cur === '' || cur === derivedRef.current[d.target]) && cur !== d.value) { fill[d.target] = d.value; derivedRef.current[d.target] = d.value; }
+    }
+    const active = derive(key, { ...data, ...fill }, dd).filter((d) => ({ ...data, ...fill })[d.target] === derivedRef.current[d.target]).map((d) => d.target);
+    setDerivedNow((p) => (p.join() === active.join() ? p : active));
+    if (Object.keys(fill).length) setData((x) => ({ ...x, ...fill }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, editable, key, dd.warranty_end, dd.equipment_next_due, dd.equipment_interval_months]);
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
@@ -396,7 +414,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
 
         {record && <LabelPicker kind="register_record" refId={record.id} context={rk} />}
-        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...d })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
+        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...(dd.template_tokens ? resolveTokens(d, { today: new Date().toLocaleDateString('en-CA'), me: session?.user?.id ?? null }) : d) })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
+        {derivedNow.length > 0 && <p className="text-xs text-mute" data-testid="derived-note">{t('ui.dd_suggested', { fields: derivedNow.map((c) => rawDef.fields.find((f) => f.code === c)?.label_en ?? c).join(', ') })}</p>}
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
           {def.site_scoped && (
             <section aria-labelledby="rs-site" className="space-y-2">

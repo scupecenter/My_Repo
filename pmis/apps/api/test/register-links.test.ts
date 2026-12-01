@@ -116,7 +116,7 @@ describe('link suggestions (migration 1625)', () => {
     const j = (await db.query(`SELECT register_link_suggest('invoices', 'procurement_record_id', $1::uuid, $2) AS j`, [site.id, `${PREFIX}-SPO3`])).rows[0].j as { label: string; reason: string }[];
     expect(j.length).toBeLessThanOrEqual(3);
     expect(j[0]).toMatchObject({ reason: 'exact' });
-    expect(j[0].label).toContain(`${PREFIX}-SPO3`);
+    expect(j[0]?.label).toContain(`${PREFIX}-SPO3`);
     expect(j.slice(1).every((x) => x.reason === 'same_site' || x.reason === 'recent')).toBe(true);
     await db.query('ROLLBACK');
   });
