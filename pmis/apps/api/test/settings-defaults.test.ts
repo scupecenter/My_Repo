@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { actor, plainAdmin } from "./wf-helpers";
 
 /**
- * Migration 1391 (contract 0.15.1391): GET /settings/defaults says which saved settings differ from what the system shipped with, read from the audit rows
+ * Migration 1624 (contract 0.15.1624): GET /settings/defaults says which saved settings differ from what the system shipped with, read from the audit rows
  * every save already writes. Needs admin.settings view. Uses its own database (TEST_DB_NAME=settings_defaults_test, set by the run command).
  */
 let app: NestExpressApplication;
@@ -20,7 +20,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("settings defaults (contract 0.15.1391)", () => {
+describe("settings defaults (contract 0.15.1624)", () => {
   it("lists a setting after its first save with the shipped value, and flags it changed or back at its default", async () => {
     const admin = await plainAdmin(app, db);
     const none = await admin.api.call("get", "/settings/defaults");

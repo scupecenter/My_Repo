@@ -10,7 +10,7 @@ export interface SettingDefaultItem {
 }
 
 /**
- * Which settings differ from what the system shipped with (migration 1391, contract 0.15.1391). Read only: the definer function settings_defaults() reads the audit
+ * Which settings differ from what the system shipped with (migration 1624, contract 0.15.1624). Read only: the definer function settings_defaults() reads the audit
  * rows of entity type setting that every save already writes (the value before the first change is the shipped value). Needs `admin.settings` view, the same right
  * as the Settings screens. Nothing is written; no grant, role or permission changes.
  */
