@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { StockCountService } from "./stock-count.service";
 
-/** WH-1 (0.15.1459): warehouse stock count; the variance posts as an ordinary adjustment. A draft: off by default. */
+/** WH-1 (0.15.1461): warehouse stock count; the variance posts as an ordinary adjustment. A draft: off by default. */
 @Controller()
 export class StockCountController {
   constructor(private readonly svc: StockCountService) {}

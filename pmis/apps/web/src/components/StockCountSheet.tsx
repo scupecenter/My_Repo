@@ -13,7 +13,7 @@ import { useToast } from '@/components/Toast';
 interface CountLine { item_id: string; item_code: string; item_name: string; uom: string; system: number; counted: string }
 
 /**
- * WH-1 (migration 1459, contract 0.15.1459): count the warehouse stock. The sheet shows the system quantity of each added item (the same on-hand the
+ * WH-1 (migration 1461, contract 0.15.1461): count the warehouse stock. The sheet shows the system quantity of each added item (the same on-hand the
  * Stock tab shows) and takes the counted quantity; the lines that differ post one ordinary adjustment movement (counted minus system) with a reason,
  * through the existing approval chain. Lines with no difference are dropped.
  */

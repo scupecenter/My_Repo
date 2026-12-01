@@ -1945,7 +1945,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });
   }),
 
-  // ------------------------------------------------- WH-1: warehouse stock count (migration 1459, contract 0.15.1459)
+  // ------------------------------------------------- WH-1: warehouse stock count (migration 1461, contract 0.15.1461)
   http.get(`${B}/warehouse/stock-count-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(scPublic()); }),
   http.get(`${B}/settings/warehouse-stock-count`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scJson(), tag(SC.version)); }),
   http.put(`${B}/settings/warehouse-stock-count`, async ({ request }) => {

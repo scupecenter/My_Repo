@@ -14,7 +14,7 @@ const putSettings = z.object({ reason: z.string().trim().min(3).max(1000), enabl
 interface SettingJson { enabled: boolean; version: number; updated_at: string | null; updated_by: string | null }
 
 /**
- * WH-1 (migration 1459, contract 0.15.1459): warehouse stock count. A draft: the switch is off by default. The count itself is an ordinary adjustment movement
+ * WH-1 (migration 1461, contract 0.15.1461): warehouse stock count. A draft: the switch is off by default. The count itself is an ordinary adjustment movement
  * (POST /warehouse/movements, record_type 'adj'), so this service stores and decides nothing but the setting. The database enforces who may change it
  * (System Admin, reason, step-up, If-Match, audit).
  */

@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings, Registers (migration 1459, contract 0.15.1459): the warehouse stock count switch. Off by default; while it is on the Stock tab of the
+ * Settings, Registers (migration 1461, contract 0.15.1461): the warehouse stock count switch. Off by default; while it is on the Stock tab of the
  * Warehouse page shows the count button. System Admin only; saving needs a reason and step-up.
  */
 export function StockCountSettings() {

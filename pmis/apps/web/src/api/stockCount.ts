@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 import type { StockMovement } from './types';
 
-/** WH-1 (migration 1459, contract 0.15.1459): warehouse stock count. A draft: the switch is off by default. */
+/** WH-1 (migration 1461, contract 0.15.1461): warehouse stock count. A draft: the switch is off by default. */
 export interface StockCountPublic { enabled: boolean }
 export interface StockCountSetting extends StockCountPublic { version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
 

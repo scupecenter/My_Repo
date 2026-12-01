@@ -1,6 +1,6 @@
--- 1459_warehouse_stock_count (WH-1, contract 0.15.1459). Stock count of the warehouse: the variance posts as an ordinary adjustment with a reason and the existing
+-- 1461_warehouse_stock_count (WH-1, contract 0.15.1461). Stock count of the warehouse: the variance posts as an ordinary adjustment with a reason and the existing
 -- approval chain. DRAFT: off by default.
--- Mirror: db/sql/1459_warehouse_stock_count.sql (kept byte-identical).
+-- Mirror: db/sql/1461_warehouse_stock_count.sql (kept byte-identical).
 --
 --   1. Setting `warehouse.stock_count` = {"version": 0, "enabled": false}. While `enabled` is false the Stock tab shows no count button. The count itself is an ordinary
 --      adjustment movement (record_type 'adj'), so the document number, the approval chain and the stock update are unchanged; this migration adds only the switch.
@@ -12,7 +12,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('warehouse.stock_count', '{"version": 0, "enabled": false}'::jsonb,
-        'Stock count: the switch (off by default); the variance posts as an ordinary adjustment (see migration 1459).', now())
+        'Stock count: the switch (off by default); the variance posts as an ordinary adjustment (see migration 1461).', now())
 ON CONFLICT (key) DO NOTHING;
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
@@ -54,7 +54,7 @@ BEGIN
   before := public.wh_stock_count_json() - 'updated_at' - 'updated_by';
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('warehouse.stock_count', jsonb_build_object('version', v + 1, 'enabled', p_config -> 'enabled'),
-          'Stock count: the switch (off by default); the variance posts as an ordinary adjustment (see migration 1459).', public.app_actor(), now())
+          'Stock count: the switch (off by default); the variance posts as an ordinary adjustment (see migration 1461).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   after := public.wh_stock_count_json();
   PERFORM public.log_audit_write('wh_stock_count_update', 'setting', 'warehouse.stock_count', before, after - 'updated_at' - 'updated_by', btrim(p_reason));

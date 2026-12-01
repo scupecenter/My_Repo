@@ -348,7 +348,7 @@ export const warehouseHandlers = [
     Object.assign(it, rest, { version: it.version + 1 });
     return HttpResponse.json(it, tag(it.version));
   }),
-  // WH-1 (0.15.1459): a stock count posts one adjustment movement; the approval chain is the existing one (status pending).
+  // WH-1 (0.15.1461): a stock count posts one adjustment movement; the approval chain is the existing one (status pending).
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = (await request.json()) as { record_type?: string; reason?: string; remark?: string; doc_no?: string; lines?: { item_id?: string; qty?: number }[] };

@@ -12623,7 +12623,7 @@ export interface paths {
         };
         /**
          * Whether the warehouse stock count is switched on
-         * @description 0.15.1459 (migration 1459). Every signed-in user. While `enabled` is false the Stock tab shows no count button.
+         * @description 0.15.1461 (migration 1461). Every signed-in user. While `enabled` is false the Stock tab shows no count button.
          */
         get: operations["getStockCountView"];
         put?: never;
@@ -12643,12 +12643,12 @@ export interface paths {
         };
         /**
          * Settings > Registers > Stock count (the switch)
-         * @description 0.15.1459 (migration 1459). System Admin.
+         * @description 0.15.1461 (migration 1461). System Admin.
          */
         get: operations["getStockCountSetting"];
         /**
          * Switch the warehouse stock count on or off
-         * @description 0.15.1459: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`wh_stock_count_update`, before and after).
+         * @description 0.15.1461: System Admin, a reason, a password step-up and If-Match. Closed body, every key required: `enabled`; `unknown_key` at its path. Audited (`wh_stock_count_update`, before and after).
          */
         put: operations["setStockCountSetting"];
         post?: never;

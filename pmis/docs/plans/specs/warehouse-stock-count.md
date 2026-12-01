@@ -1,4 +1,4 @@
-# Spec: Warehouse stock count (WH-1, migration 1459, contract 0.15.1459)
+# Spec: Warehouse stock count (WH-1, migration 1461, contract 0.15.1461)
 
 ## Goal
 Count the stock of the warehouse and post the variance as an adjustment, with a reason and the existing approval chain. No new table and no constraint change: the count IS an adjustment document.
