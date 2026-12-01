@@ -13647,6 +13647,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/movements/{id}/pick-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pick list of a movement (contract 0.15.1595) */
+        get: operations["getPickList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/stock/stores": {
         parameters: {
             query?: never;
@@ -55243,6 +55260,57 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPickList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines in walking order. `bins` is empty while the setting warehouse.bins.enabled is off. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movement_id: string;
+                        doc_no?: string | null;
+                        record_type?: string;
+                        kind: string;
+                        status: string;
+                        /** Format: uuid */
+                        site_id?: string | null;
+                        site_code?: string | null;
+                        /** Format: uuid */
+                        store_id?: string | null;
+                        store_code?: string | null;
+                        bins_enabled: boolean;
+                        lines: {
+                            /** Format: uuid */
+                            item_id: string;
+                            item_code: string;
+                            description: string;
+                            uom?: string | null;
+                            qty: number;
+                            bins: {
+                                site_code: string;
+                                bin_location: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listStoreStock: {

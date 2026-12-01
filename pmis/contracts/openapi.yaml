@@ -36,6 +36,7 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
+    - 0.15.1595 (2026-12-01): pick list (WH-10). New read-only `GET /warehouse/movements/{id}/pick-list` (`getPickList`): the lines of an issue (or an adjustment that takes stock out) in walking order, by the bin text of the item (bins setting on; items without a bin last), with the store of the document. No migration, no grant, writes nothing.
     - 0.15.1594 (2026-12-01): per-store stock (WH-10, step 2; migration 1594, mirror `db/sql/1594_wh_store_stock.sql`). Additive. `POST /warehouse/movements` takes an optional `store_id` (the store the document moves stock in or out of; the database refuses an unknown, switched-off or not visible store); `StockMovement` gains `store_id` and `store_code` (null = no store named). A line that takes stock out (issue, or a negative adjustment) of a document with a store cannot exceed the available stock of that store (422 `insufficient_stock`). New `GET /warehouse/stock/stores` (`listStoreStock`): on hand, reserved and available per item and store; a row with `store_id` null is the movements that name no store. Stock without a store is unchanged. New read function `wh_store_stock_levels` (EXECUTE for the app role).
     - 0.15.1540 (2026-12-01): warehouse stores, part 1 (WH-10; migration 1540, mirror `db/sql/1540_wh_stores.sql`). Additive. `GET /warehouse/stores` (optional `include_inactive=true`), `POST /warehouse/stores` and `PUT /warehouse/stores/{store_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, If-Match optional on PUT, audited). New schema `WarehouseStore`. Configuration only: no stock moves through a store yet. New admin function `admin_save_store` (same door and role as the reorder limit).
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
@@ -455,10 +456,7 @@ info:
     - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
     - 0.15.1510 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 1510, mirror `db/sql/1510_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
-<<<<<<< HEAD
-=======
     - 0.15.1491 (2026-12-01): item 10, bin or shelf per item per store (migration 1491, mirror `db/sql/1491_warehouse_item_bins.sql`). New table `warehouse_item_bins` (RLS enabled and forced, region rules, writes only through `warehouse_item_bin_save`, definer), setting `warehouse.bins.enabled` (OFF by default). `GET /warehouse/bins`, `PUT /warehouse/bins/{item_id}/{site_id}`, `GET` and `PUT /settings/warehouse-bins`.
->>>>>>> f4a5f100e1 (feat(warehouse): item 10 bins API + web (settings, dialog, column, QR line), contract 0.15.1448)
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -20633,8 +20631,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-<<<<<<< HEAD
-=======
   /warehouse/bins:
     get:
       tags: [warehouse]
@@ -20729,7 +20725,6 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
->>>>>>> f4a5f100e1 (feat(warehouse): item 10 bins API + web (settings, dialog, column, QR line), contract 0.15.1448)
   /entity-locks:
     get:
       tags: [warehouse]
@@ -21149,6 +21144,54 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/movements/{id}/pick-list:
+    get:
+      tags: [warehouse]
+      operationId: getPickList
+      summary: Pick list of a movement (contract 0.15.1595)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The lines in walking order. `bins` is empty while the setting warehouse.bins.enabled is off.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [movement_id, kind, status, bins_enabled, lines]
+                properties:
+                  movement_id: {type: string, format: uuid}
+                  doc_no: {type: string, nullable: true}
+                  record_type: {type: string}
+                  kind: {type: string}
+                  status: {type: string}
+                  site_id: {type: string, format: uuid, nullable: true}
+                  site_code: {type: string, nullable: true}
+                  store_id: {type: string, format: uuid, nullable: true}
+                  store_code: {type: string, nullable: true}
+                  bins_enabled: {type: boolean}
+                  lines:
+                    type: array
+                    items:
+                      type: object
+                      required: [item_id, item_code, description, qty, bins]
+                      properties:
+                        item_id: {type: string, format: uuid}
+                        item_code: {type: string}
+                        description: {type: string}
+                        uom: {type: string, nullable: true}
+                        qty: {type: number}
+                        bins:
+                          type: array
+                          items:
+                            type: object
+                            required: [site_code, bin_location]
+                            properties:
+                              site_code: {type: string}
+                              bin_location: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /warehouse/stock/stores:
     get:
       tags: [warehouse]
@@ -25330,7 +25373,6 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
-<<<<<<< HEAD
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -25360,7 +25402,6 @@ components:
         revoke_reason: { type: [string, 'null'] }
         owner: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         state: { type: string, enum: [active, expired, revoked] }
-=======
     WarehouseBinsSetting:
       type: object
       required: [enabled, version]
@@ -25369,7 +25410,6 @@ components:
         version: {type: integer}
         updated_at: {type: [string, 'null']}
         updated_by: {type: [string, 'null']}
->>>>>>> f4a5f100e1 (feat(warehouse): item 10 bins API + web (settings, dialog, column, QR line), contract 0.15.1448)
     LinkFillField:
       type: object
       required: [code, label_en, field_type]
