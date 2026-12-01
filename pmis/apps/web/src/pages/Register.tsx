@@ -1481,7 +1481,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             </button>
             <EntityQrButton
               testid="register-labels"
-              labels={real.filter((r) => picked.has(r.id)).map((r) => recordLabel(def, r, i18n.language, t))}
+              labels={real.filter((r) => picked.has(r.id)).map((r) => recordLabel(def, r, i18n.language, t, r.region_id != null ? regionName(String(r.region_id)) : undefined))}
               trigger={<button type="button" className="btn" data-testid="register-bulk-labels">{t("entity_qr.bulk")}</button>}
             />
             <button
@@ -1642,15 +1642,21 @@ export function RegisterRecordPage() {
 }
 
 /** Item 4: the QR label of a register record: its first listed value as the code, the register name, the site and the state. */
-function recordLabel(def: RegisterDefinition, r: RegisterRecord, lang: string, t: (k: string) => string): QrLabel {
+function recordLabel(def: RegisterDefinition, r: RegisterRecord, lang: string, t: (k: string) => string, regionName?: string): QrLabel {
   const first = def.fields.find((x) => x.in_list);
   const shown = first ? showValue(first, r.data[first.code], lang, t as never) : "";
   const regName = (lang === "ar" && def.name_ar) || def.name_en;
+  // tool label (tools_equipment): the equipment number as the code, the tool name, the next calibration or inspection date, the custodian and the region
+  const f = (code: string) => { const fd = def.fields.find((x) => x.code === code); const v = fd ? showValue(fd, r.data[code], lang, t as never) : ""; return v && v !== "—" ? v : ""; };
+  const tool = def.register_key === "tools_equipment";
+  const dueLabel = (lang === "ar" ? "الاستحقاق: " : "Due: ") + f("next_due_date");
   return {
     url: entityLink("register_record", { key: def.register_key, id: r.id }),
     code: shown && shown !== "—" ? shown : r.id.slice(0, 8),
-    name: regName,
-    lines: [r.site_code ?? "", r.state ?? ""].filter(Boolean),
+    name: tool ? f("name") || regName : regName,
+    lines: tool
+      ? [f("next_due_date") ? dueLabel : "", f("custodian"), r.site_code ?? "", regionName ?? "", r.state ?? ""].filter(Boolean)
+      : [r.site_code ?? "", r.state ?? ""].filter(Boolean),
   };
 }
 
@@ -1658,6 +1664,8 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
   const q = useRegisterRecord(def.register_key, id);
+  const regions = useRegions();
+  const rName = (rid?: number | null) => { const r = rid != null ? regions.data?.find((x) => x.id === rid) : undefined; return (i18n.language === "ar" && r?.name_ar) || r?.name_en || undefined; };
   const name = (i18n.language === "ar" && def.name_ar) || def.name_en;
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-4" data-testid="register-record-page">
@@ -1665,7 +1673,7 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
         <Link className="flex-1 text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
           {t("openrec.back", { name })}
         </Link>
-        {q.data && <EntityQrButton testid="register-record-qr" labels={[recordLabel(def, q.data, i18n.language, t)]} />}
+        {q.data && <EntityQrButton testid="register-record-qr" labels={[recordLabel(def, q.data, i18n.language, t, rName(q.data.region_id))]} />}
       </div>
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>

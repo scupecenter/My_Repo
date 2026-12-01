@@ -5819,7 +5819,10 @@
     "button_hint": "QR label (print or copy the link)",
     "copy_hint": "Copy the address",
     "bulk": "QR labels",
-    "column": "QR"
+    "column": "QR",
+    "serial_labels": "Serial labels",
+    "no_serials": "This item has no serial numbers yet.",
+    "serials_truncated": "Only the first 2000 serials are shown."
   },
   "siteqr": {
     "title": "QR code of site {{code}}",

@@ -1,7 +1,10 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EntityQrButton, entityLink } from '@/components/EntityQr';
+import { http, HttpResponse } from 'msw';
+import { API_BASE } from '@/api/client';
+import { EntityQrButton, SerialLabelsButton, entityLink } from '@/components/EntityQr';
+import { server } from '@/mocks/server';
 import { renderApp } from '@/test/utils';
 
 /** Item 4 (ENG-5): one label sheet for any record, and a grid for many. */
@@ -29,5 +32,11 @@ describe('entity QR labels', () => {
     renderApp(<EntityQrButton labels={[{ url: 'u1', code: 'A' }]} />, { locale: 'ar' });
     await userEvent.setup().click(screen.getByTestId('entity-qr-open'));
     expect(await screen.findByText('ملصق A')).toBeInTheDocument();
+  });
+  it('serial labels: one label per serial of the item', async () => {
+    server.use(http.get(`${API_BASE}/warehouse/items/i1/serials`, () => HttpResponse.json({ truncated: false, items: [{ id: 's1', serial_no: 'SN-1', status: null, site_code: 'RUH-001' }, { id: 's2', serial_no: 'SN-2', status: null, site_code: null }] })));
+    renderApp(<SerialLabelsButton item={{ id: 'i1', code: 'ITM-1', name_en: 'Cabinet' }} />);
+    await userEvent.setup().click(screen.getByTestId('wh-serial-labels-ITM-1'));
+    expect(await screen.findAllByTestId('serial-qr-label')).toHaveLength(2);
   });
 });
