@@ -13,6 +13,11 @@ export class BiFeedController {
     return this.svc.datasets(auth);
   }
 
+  @Get('dictionary')
+  dictionary(@Auth() auth: AuthContext) {
+    return this.svc.dictionary(auth);
+  }
+
   @Get('datasets/:key')
   rows(@Auth() auth: AuthContext, @Param('key') key: string, @Query() query: unknown) {
     return this.svc.rows(auth, key, query);

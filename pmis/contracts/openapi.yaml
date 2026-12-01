@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.1706
+  version: 0.15.1707
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
@@ -10308,6 +10308,44 @@ paths:
                         group: {type: string}
                         title_en: {type: string}
                         title_ar: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/dictionary:
+    get:
+      tags: [reports]
+      operationId: getBiDictionary
+      summary: The metric dictionary of the BI feed (0.15.1707)
+      description: 0.15.1707. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+      responses:
+        '200':
+          description: The dictionary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, group, title_en, title_ar, metrics, deletes]
+                      properties:
+                        key: {type: string}
+                        group: {type: string}
+                        title_en: {type: string}
+                        title_ar: {type: string}
+                        deletes: {type: boolean, description: 'Whether a <key>__deletes companion dataset exists.'}
+                        metrics:
+                          type: array
+                          items:
+                            type: object
+                            required: [code, description_en, description_ar]
+                            properties:
+                              code: {type: string}
+                              description_en: {type: string}
+                              description_ar: {type: string}
+                              unit: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /bi/datasets/{key}:
