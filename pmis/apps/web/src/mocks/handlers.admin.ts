@@ -258,7 +258,7 @@ export const adminHandlers = [
   // ------------------------------------------------------------------ permission profiles and catalogue (real shapes; version is the If-Match value)
   http.get(`${B}/permissions/catalogue`, () => {
     if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');
-    const op = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit'];
+    const op = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'sign_documents'];
     return HttpResponse.json({
       modules: [
         { key: 'sites', name_en: 'Sites', screens: [{ key: 'sites.documents', name_en: 'Site documents' }], actions: op },

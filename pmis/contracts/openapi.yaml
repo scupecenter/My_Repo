@@ -26276,7 +26276,7 @@ components:
       examples: [sites, sites.documents, approvals, my_work, dashboard, procurement, contractors, rf_design, acquisition, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness, as_built, meetings, templates, reports, admin.users, admin.matrix, admin.workflow, admin.settings, audit, views]
     PermissionAction:
       type: string
-      enum: [view, create, edit, delete, approve, export, import, download_documents, view_audit, administer, manage_users, view_security_log]
+      enum: [view, create, edit, delete, approve, export, import, download_documents, view_audit, administer, manage_users, view_security_log, sign_documents]
       description: '`manage_users` (module `admin.users`) opens the active-sessions list and session revoke; `view_security_log` (module `admin.security_log`) opens the security log (0.2.5).'
     PermissionLevel:
       type: string

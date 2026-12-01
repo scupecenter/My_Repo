@@ -23,7 +23,7 @@ export const NAV_KEYS = [
 ] as const;
 
 /** Every action of the contract's PermissionAction (a System Admin holds all of them on every module). */
-const ALL_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log'] as const;
+const ALL_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer', 'manage_users', 'view_security_log', 'sign_documents'] as const;
 const LEVEL_ORDER = ['view', 'entry', 'review', 'approve', 'admin'];
 
 type RegionSet = 'all' | number[];

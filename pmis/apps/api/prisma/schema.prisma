@@ -260,6 +260,7 @@ enum PermissionAction {
   administer
   manage_users // migration 0045
   view_security_log // migration 0045
+  sign_documents // migration 1453
 }
 
 enum LogLevel {

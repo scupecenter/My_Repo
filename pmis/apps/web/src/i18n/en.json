@@ -2465,7 +2465,8 @@
       "view_audit": "Audit log",
       "administer": "Administer",
       "manage_users": "Manage users",
-      "view_security_log": "Security log"
+      "view_security_log": "Security log",
+      "sign_documents": "Sign documents"
     },
     "include_inactive": "Show inactive",
     "n_grants": "{{count}} grants"

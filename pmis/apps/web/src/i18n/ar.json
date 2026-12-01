@@ -2469,7 +2469,8 @@
       "view_audit": "سجل التدقيق",
       "administer": "إدارة",
       "manage_users": "إدارة المستخدمين",
-      "view_security_log": "سجل الأمان"
+      "view_security_log": "سجل الأمان",
+      "sign_documents": "توقيع المستندات"
     },
     "include_inactive": "عرض المعطّلة",
     "n_grants": "{{count}} صلاحية"
