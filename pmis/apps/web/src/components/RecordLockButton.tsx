@@ -1,15 +1,22 @@
 import { Lock, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMe } from '@/api/hooks';
 import { useRecordLock, useSetRecordLock } from '@/api/recordLocks';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Tip } from '@/components/Tip';
+import { isAdmin } from '@/lib/perm';
 
 /**
- * FR-6 step 3 (1116): lock or unlock one record of a catalogue kind (site, company, task, snag, document). Shown only to a System Admin while the switch is on (the server
- * answers 403 or 409 otherwise and nothing is shown). Reason and step-up as the register locks; the database decides.
+ * FR-6 step 3 (1116): lock or unlock one record of a catalogue kind (site, company, task, snag, document). Only a System Admin sees it (the only one who may lock), and only while the switch
+ * is on or the record is locked; non-admins make no request. Reason and step-up as the register locks; the database decides.
  */
 export function RecordLockButton({ kind, id, testid }: { kind: string; id: string; testid: string }) {
+  const admin = isAdmin(useMe(true).data);
+  return admin ? <RecordLockControl kind={kind} id={id} testid={testid} /> : null;
+}
+
+function RecordLockControl({ kind, id, testid }: { kind: string; id: string; testid: string }) {
   const { t } = useTranslation();
   const q = useRecordLock(kind, id);
   const set = useSetRecordLock(kind, id);

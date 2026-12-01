@@ -6,3 +6,4 @@
 - Kinds left out in Settings are not refused. Register records and warehouse items use their own locks.
 - Activity tab: lock and unlock events appear with `include=locks`.
 - Rollback: switch it off (nothing is refused again). Locks are kept and apply again when it is switched on.
+- Lock button: the same button is on the company page, on each snag (site snags list) and on each document row, as well as the site page and task drawer. Only a System Admin sees it, and only while the switch is on or the record is locked; other users make no request.
