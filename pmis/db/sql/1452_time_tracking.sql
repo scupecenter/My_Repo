@@ -197,7 +197,8 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.time_entry_set(uuid, date, integer, text, boolean), public.time_week_submit(date), public.time_week_decide(uuid, date, boolean, text), public.time_cfg() TO pmis_app;
-    REVOKE ALL ON FUNCTION public.time_team_can_read(integer) FROM pmis_app;
+    -- time_team_can_read is called by the read policies, which run as the caller, so the app role needs EXECUTE (it only tells the caller about the caller's own grant).
+    GRANT EXECUTE ON FUNCTION public.time_team_can_read(integer) TO pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.time_entries, public.timesheet_weeks FROM pmis_app;
     GRANT SELECT ON public.time_entries, public.timesheet_weeks TO pmis_app;
   END IF;
