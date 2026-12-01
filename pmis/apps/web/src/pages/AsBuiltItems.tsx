@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -100,7 +101,7 @@ export function AsBuiltItems() {
           {dlg.mode === 'off' ? <p>{dlg.item.name_en} ({dlg.item.code})</p> : <>
             {Fld({ k: 'code', label: t('wh.code'), disabled: dlg.mode === 'edit' })}
             <label className="block text-sm font-semibold">{t('asb.section')}
-              <select className="input mt-1 font-normal" data-testid="asb-f-section" disabled={dlg.mode === 'edit'} value={f.section} onChange={(e) => set('section')(e.target.value)}><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option></select>
+              <PlainInput type="list" code="section" disabled={dlg.mode === 'edit'} value={f.section} onChange={set('section')} extra={{ testid: 'asb-f-section', className: 'input mt-1 font-normal' }} options={[{ value: 'cw', label: t('asb.cw') }, { value: 'te', label: t('asb.te') }]} />
             </label>
             {Fld({ k: 'name_en', label: t('wh.name_en') })}
             {Fld({ k: 'name_ar', label: t('wh.name_ar'), dir: 'rtl' })}
