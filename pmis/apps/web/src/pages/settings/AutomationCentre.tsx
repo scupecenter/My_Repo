@@ -5,6 +5,7 @@ import { useAlertRuleRuns, useAlertRules, useCreateAlertRule } from '@/api/setti
 import type { AlertRule, AlertRuleTemplate } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
@@ -13,6 +14,8 @@ import { fmtDateTime } from '@/lib/time';
  * rule is an alert rule (0.15.242), the only action is a notification, and a template only creates a normal alert rule through the same call as the
  * Rules screen, with a reason. Runs are done by the system (no actor) and show here and in the Audit Log as `alert_rule_run`.
  */
+type RunRow = NonNullable<ReturnType<typeof useAlertRuleRuns>['data']>['runs'][number];
+
 export function AutomationCentre() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -97,23 +100,17 @@ export function AutomationCentre() {
       <div className="card space-y-2 p-4">
         <h3 className="font-semibold">{t('automation.runs')}</h3>
         <p className="text-xs text-mute">{t('automation.runs_note')}</p>
-        <table className="w-full text-sm">
-          <thead><tr className="text-mute">
-            <th className="p-1 text-start">{t('automation.col_time')}</th><th className="p-1 text-start">{t('alertRules.col_code')}</th>
-            <th className="p-1 text-start">{t('automation.col_fired')}</th><th className="p-1 text-start">{t('automation.col_actor')}</th>
-          </tr></thead>
-          <tbody>
-            {(runs.data?.runs ?? []).map((r) => (
-              <tr key={r.id} className="border-t border-line" data-testid={`au-run-${r.id}`}>
-                <td className="p-1">{fmtDateTime(r.run_at, i18n.language)}</td>
-                <td className="p-1 font-mono text-xs">{r.rule_code}</td>
-                <td className="p-1">{r.fired}</td>
-                <td className="p-1">{t('automation.system')}</td>
-              </tr>
-            ))}
-            {runs.data && runs.data.runs.length === 0 && <tr><td colSpan={4} className="p-2 text-center text-mute" data-testid="au-no-runs">{t('automation.no_runs')}</td></tr>}
-          </tbody>
-        </table>
+        {runs.data && runs.data.runs.length === 0 && <p className="p-2 text-center text-sm text-mute" data-testid="au-no-runs">{t('automation.no_runs')}</p>}
+        {runs.data && runs.data.runs.length > 0 && (
+          <StandardTable<RunRow> screen="automation-runs" testid="au-runs" ariaLabel={t('automation.runs')} search={false} export={false} exportName="automation-runs" noun="items"
+            cols={[
+              { id: 'time', label: t('automation.col_time'), w: 200, pinned: true, text: (r) => fmtDateTime(r.run_at, i18n.language), cell: (r) => fmtDateTime(r.run_at, i18n.language) },
+              { id: 'code', label: t('alertRules.col_code'), w: 220, text: (r) => r.rule_code, cell: (r) => <span className="font-mono text-xs">{r.rule_code}</span> },
+              { id: 'fired', label: t('automation.col_fired'), w: 100, text: (r) => String(r.fired), cell: (r) => r.fired },
+              { id: 'actor', label: t('automation.col_actor'), w: 140, text: () => t('automation.system'), cell: () => t('automation.system') },
+            ]}
+            rows={runs.data.runs} rowId={(r) => String(r.id)} rowTestId={(r) => `au-run-${r.id}`} />
+        )}
         <Link className="text-xs underline" to="/admin/logs/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
 
