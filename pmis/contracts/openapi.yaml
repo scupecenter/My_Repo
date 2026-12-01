@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1571 (2026-12-01): R6 Follow on more entities (migration 1571, mirror `db/sql/1571_follow_more_entities.sql`). Additive, off by default. You can follow a snag, an issue and a risk (`PUT/DELETE /snags|issues|risks/{id}/follow`); `Follow.entity_type` gains `snag`, `issue`, `risk`. The interface features setting gains the section `follow_more` (`enabled`, `snag`, `issue`, `risk`, schema `UiFollowMore`). The hourly step sends the in-app notice `followed_change` when the status, a date or the owner changed. No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -21581,6 +21582,93 @@ paths:
         '204': {description: Not following (also when it was not followed).}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /snags/{id}/follow:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [notifications]
+      operationId: followSnag
+      summary: Follow a snag (0.15.1571, R6)
+      description: 'Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites` for the item''s region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.'
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowSnag
+      summary: Stop following a snag (0.15.1571, R6)
+      description: 'Needs only a session; removes the caller''s own follow.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following (also when it was not followed).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /issues/{id}/follow:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [notifications]
+      operationId: followIssue
+      summary: Follow a issue (0.15.1571, R6)
+      description: 'Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites` for the item''s region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.'
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowIssue
+      summary: Stop following a issue (0.15.1571, R6)
+      description: 'Needs only a session; removes the caller''s own follow.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following (also when it was not followed).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /risks/{id}/follow:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [notifications]
+      operationId: followRisk
+      summary: Follow a risk (0.15.1571, R6)
+      description: 'Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on the Risks register module for the item''s region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.'
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowRisk
+      summary: Stop following a risk (0.15.1571, R6)
+      description: 'Needs only a session; removes the caller''s own follow.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following (also when it was not followed).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /registers/{register_key}/records/{record_id}/follow:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -30810,6 +30898,15 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiFollowMore:
+      type: object
+      description: '0.15.1571: follow a snag, an issue or a risk, off by default (Settings > Notifications > Follow).'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        snag: { type: boolean }
+        issue: { type: boolean }
+        risk: { type: boolean }
     UiDashPrint:
       type: object
       description: '0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard).'
@@ -30874,6 +30971,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        follow_more: { $ref: '#/components/schemas/UiFollowMore' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -30897,6 +30995,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        follow_more: { $ref: '#/components/schemas/UiFollowMore' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -36842,7 +36941,7 @@ components:
       required: [id, entity_type, entity_id, created_at]
       properties:
         id: {type: string, format: uuid}
-        entity_type: {type: string, enum: [site, register_record]}
+        entity_type: {type: string, enum: [site, register_record, snag, issue, risk]}
         entity_id: {type: string, format: uuid, description: 'The site id, or the record entity id (stable across versions).'}
         register_key: {type: [string, 'null']}
         site_id: {type: [string, 'null'], format: uuid}

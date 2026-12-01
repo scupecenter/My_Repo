@@ -5499,6 +5499,15 @@
     "shifted": "moved by a suspension",
     "no_events": "No gate change recorded yet."
   },
+  "followMore": {
+    "title": "Follow",
+    "note": "Let people follow snags, issues and risks, like sites and register records. Off until you turn it on. A change of status, date or owner sends the follower one notice.",
+    "enabled": "Allow following more items",
+    "enabled_hint": "Shows the follow button on the items you pick below. Following only sends notices: it gives no access, and the notice goes only to people who can read the item.",
+    "snag": "Snags",
+    "issue": "Issues",
+    "risk": "Risks"
+  },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a number or choice to edit it. Each change saves to the draft; nothing is live until Publish.",
