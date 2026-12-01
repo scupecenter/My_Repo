@@ -156,6 +156,7 @@ BEGIN
   END LOOP;
   GRANT SELECT ON users TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT SELECT (to_recipient) ON outbound_channels TO pmis_app;  -- the new column is not the key
     GRANT EXECUTE ON FUNCTION outbound_claim_channels(integer), admin_set_outbound_to_recipient(text, boolean, text), notif_my_channel_optout_set(text[]), notif_my_prefs() TO pmis_app;
   END IF;
 END $$;
