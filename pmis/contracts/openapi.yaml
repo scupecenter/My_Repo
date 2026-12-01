@@ -434,8 +434,8 @@ info:
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
-    - 0.15.1444 (2026-12-01): ENG-10, locks for sites and documents (migration 1444; owner approval relayed by the project lead 2026-12-01 17:15). Additive, OFF by default. The `entity-locks` routes take the kinds `site` (a site, and a column of the site identity or custom fields for every site) and `document` (one document slot, record lock only). The right is the existing administer right: on sites in the site's region, or on the slot's task region or register region (a slot of no region needs administer in all regions); a reason, step-up and an audit entry as before. When on, a locked site or document refuses the site writers (custom fields, change proposals, identity proposals, admin edits) and the document writers (upload, withdraw, signed/stamped mark, move) with 403 `register_locked` for everyone except a System Admin. `GET /settings/entity-locks` and `PUT /settings/entity-locks/{kind}` (System Admin, a reason, If-Match) switch each kind on or off; while a kind is off nothing is enforced and no new lock is taken, and locks already recorded apply again when it is switched on. No new table, no grant or role change.
-    - 0.15.1445 (2026-12-01): ENG-14, OCR for scanned documents (migration 1445; owner approval relayed by the project lead 2026-12-01 17:15). Additive, OFF by default. A background job reads clean-scan PDFs and images that the text indexer found empty or unsupported, with tesseract and pdftoppm as child processes (timeout, page and size caps, no shell), and writes the text into the search index (`document_texts.status` `ocr`; a file that reads nothing is `ocr_none` and is not tried again). Global search matches `ocr` text like indexed text. `GET /admin/document-search-index` gains `ocr`, `ocr_none`, `ocr_pending` and `ocr_settings`; `PUT /admin/document-search-index/ocr` saves the setting `documents.ocr` (`enabled`, `langs`, `max_pages`, `max_mb`, `batch`; System Admin, a reason, If-Match, audited). The host needs the tesseract and poppler programs and the Arabic language data (`ara`) for Arabic scans. No new table, grant or role change.
+    - 0.15.1462 (2026-12-01): ENG-10, locks for sites and documents (migration 1462; owner approval relayed by the project lead 2026-12-01 17:15). Additive, OFF by default. The `entity-locks` routes take the kinds `site` (a site, and a column of the site identity or custom fields for every site) and `document` (one document slot, record lock only). The right is the existing administer right: on sites in the site's region, or on the slot's task region or register region (a slot of no region needs administer in all regions); a reason, step-up and an audit entry as before. When on, a locked site or document refuses the site writers (custom fields, change proposals, identity proposals, admin edits) and the document writers (upload, withdraw, signed/stamped mark, move) with 403 `register_locked` for everyone except a System Admin. `GET /settings/entity-locks` and `PUT /settings/entity-locks/{kind}` (System Admin, a reason, If-Match) switch each kind on or off; while a kind is off nothing is enforced and no new lock is taken, and locks already recorded apply again when it is switched on. No new table, no grant or role change.
+    - 0.15.1463 (2026-12-01): ENG-14, OCR for scanned documents (migration 1463; owner approval relayed by the project lead 2026-12-01 17:15). Additive, OFF by default. A background job reads clean-scan PDFs and images that the text indexer found empty or unsupported, with tesseract and pdftoppm as child processes (timeout, page and size caps, no shell), and writes the text into the search index (`document_texts.status` `ocr`; a file that reads nothing is `ocr_none` and is not tried again). Global search matches `ocr` text like indexed text. `GET /admin/document-search-index` gains `ocr`, `ocr_none`, `ocr_pending` and `ocr_settings`; `PUT /admin/document-search-index/ocr` saves the setting `documents.ocr` (`enabled`, `langs`, `max_pages`, `max_mb`, `batch`; System Admin, a reason, If-Match, audited). The host needs the tesseract and poppler programs and the Arabic language data (`ara`) for Arabic scans. No new table, grant or role change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -940,7 +940,7 @@ paths:
       tags: [documents]
       operationId: putDocumentOcrSettings
       summary: Save the OCR settings of scanned documents (System Admin)
-      description: '0.15.1445 (migration 1445, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.'
+      description: '0.15.1463 (migration 1463, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.'
       x-db-path: admin_save_document_ocr
       parameters:
         - { $ref: '#/components/parameters/IfMatch' }
@@ -9443,8 +9443,8 @@ paths:
     get:
       tags: [settings]
       operationId: getEntityLockSettings
-      summary: Whether sites and documents can be locked (0.15.1444)
-      description: '0.15.1444 (migration 1444): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.'
+      summary: Whether sites and documents can be locked (0.15.1462)
+      description: '0.15.1462 (migration 1462): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.'
       x-db-path: ent_lock_settings_json
       responses:
         '200':
@@ -9460,8 +9460,8 @@ paths:
     put:
       tags: [settings]
       operationId: putEntityLockSetting
-      summary: Switch locks of sites or documents on or off (0.15.1444)
-      description: '0.15.1444 (migration 1444, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.'
+      summary: Switch locks of sites or documents on or off (0.15.1462)
+      description: '0.15.1462 (migration 1462, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.'
       x-db-path: admin_save_entity_lock_setting
       parameters:
         - { $ref: '#/components/parameters/IfMatch' }
@@ -20257,7 +20257,7 @@ paths:
                 properties:
                   enabled:
                     type: object
-                    description: '0.15.1444: whether locks of sites and documents are switched on in Settings.'
+                    description: '0.15.1462: whether locks of sites and documents are switched on in Settings.'
                     properties:
                       site: {type: boolean}
                       document: {type: boolean}
@@ -25695,9 +25695,9 @@ components:
       additionalProperties: false
       required: [indexed, empty, unsupported, too_large, failed, pending, last_extracted_at]
       properties:
-        ocr: { type: integer, description: '0.15.1445: files whose text was read by OCR.' }
-        ocr_none: { type: integer, description: '0.15.1445: files OCR could not read anything from (not tried again).' }
-        ocr_pending: { type: integer, description: '0.15.1445: empty or unsupported PDFs and images within the size cap that wait for OCR.' }
+        ocr: { type: integer, description: '0.15.1463: files whose text was read by OCR.' }
+        ocr_none: { type: integer, description: '0.15.1463: files OCR could not read anything from (not tried again).' }
+        ocr_pending: { type: integer, description: '0.15.1463: empty or unsupported PDFs and images within the size cap that wait for OCR.' }
         ocr_settings: { $ref: '#/components/schemas/DocumentOcrSettings' }
         indexed: { type: integer }
         empty: { type: integer }

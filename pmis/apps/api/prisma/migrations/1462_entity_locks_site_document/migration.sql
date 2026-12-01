@@ -1,4 +1,4 @@
--- Migration 1444 (ENG-10, approved by Ahmed 2026-12-01 17:15 EET: "locks with existing rights, migration, writer patches, 2 settings keys"):
+-- Migration 1462 (ENG-10, approved by Ahmed 2026-12-01 17:15 EET: "locks with existing rights, migration, writer patches, 2 settings keys"):
 -- record and column locks for SITES, and record locks for DOCUMENT SLOTS, on the engine of 0565. Additive. OFF by default, per kind, in Settings.
 --   1. entity_locks / entity_column_locks: the target_kind CHECK is widened ('site', 'document'; columns: 'site' only).
 --   2. ent_lock_require: site = administer on sites in the site's region (wf_require_grant); document = administer in the slot's region for a task slot
@@ -62,7 +62,7 @@ BEGIN
   before := jsonb_build_object('enabled', coalesce((cur ->> 'enabled')::boolean, false));
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES (k, jsonb_build_object('version', v + 1, 'enabled', p_enabled),
-          'Locks for ' || p_kind || ' records (migration 1444): when on, a locked ' || p_kind || ' is read-only except for System Admins. Off by default.',
+          'Locks for ' || p_kind || ' records (migration 1462): when on, a locked ' || p_kind || ' is read-only except for System Admins. Off by default.',
           public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('entity_lock_setting_update', 'setting', k, before, jsonb_build_object('enabled', p_enabled), btrim(p_reason));

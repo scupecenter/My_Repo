@@ -8,7 +8,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
-/** ENG-10 (contract 0.15.1444): the switches for locks of sites and documents, off by default, and the buttons that follow them. */
+/** ENG-10 (contract 0.15.1462): the switches for locks of sites and documents, off by default, and the buttons that follow them. */
 const row = (enabled: boolean) => ({ enabled, version: enabled ? 1 : 0, updated_at: null, updated_by: null });
 const open = (locale: 'en' | 'ar' = 'en') =>
   renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/documents/locks', locale });

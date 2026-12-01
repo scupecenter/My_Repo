@@ -270,7 +270,7 @@ export interface paths {
         get?: never;
         /**
          * Save the OCR settings of scanned documents (System Admin)
-         * @description 0.15.1445 (migration 1445, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.
+         * @description 0.15.1463 (migration 1463, `admin_save_document_ocr`): System Admin only, a reason and If-Match (the settings version). Audited. OCR is off by default.
          */
         put: operations["putDocumentOcrSettings"];
         post?: never;
@@ -5974,8 +5974,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Whether sites and documents can be locked (0.15.1444)
-         * @description 0.15.1444 (migration 1444): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.
+         * Whether sites and documents can be locked (0.15.1462)
+         * @description 0.15.1462 (migration 1462): the settings `locks.site.enabled` and `locks.document.enabled`, both off by default. System Admin only.
          */
         get: operations["getEntityLockSettings"];
         put?: never;
@@ -5997,8 +5997,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Switch locks of sites or documents on or off (0.15.1444)
-         * @description 0.15.1444 (migration 1444, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.
+         * Switch locks of sites or documents on or off (0.15.1462)
+         * @description 0.15.1462 (migration 1462, `admin_save_entity_lock_setting`): System Admin only, a reason and If-Match (the version of that kind). Audited.
          */
         put: operations["putEntityLockSetting"];
         post?: never;
@@ -16962,11 +16962,11 @@ export interface components {
             snippet?: string | null;
         };
         DocumentSearchIndex: {
-            /** @description 0.15.1445: files whose text was read by OCR. */
+            /** @description 0.15.1463: files whose text was read by OCR. */
             ocr?: number;
-            /** @description 0.15.1445: files OCR could not read anything from (not tried again). */
+            /** @description 0.15.1463: files OCR could not read anything from (not tried again). */
             ocr_none?: number;
-            /** @description 0.15.1445: empty or unsupported PDFs and images within the size cap that wait for OCR. */
+            /** @description 0.15.1463: empty or unsupported PDFs and images within the size cap that wait for OCR. */
             ocr_pending?: number;
             ocr_settings?: components["schemas"]["DocumentOcrSettings"];
             indexed: number;
@@ -53243,7 +53243,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description 0.15.1444: whether locks of sites and documents are switched on in Settings. */
+                        /** @description 0.15.1462: whether locks of sites and documents are switched on in Settings. */
                         enabled?: {
                             site?: boolean;
                             document?: boolean;
