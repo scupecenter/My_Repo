@@ -302,6 +302,14 @@ export const warehouseHandlers = [
     }
     return HttpResponse.json({ items: [...rows.values()] });
   }),
+  // Contract 0.15.1595: pick list (read-only), lines that take stock out, bins are off in the mock.
+  http.get(`${B}/warehouse/movements/:id/pick-list`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const m = (W().movements as unknown as { id: string; doc_no?: string | null; record_type?: string; kind: string; status: string; site_code?: string | null; store_id?: string | null; lines?: { item_id: string; item_code?: string; description?: string; uom?: string | null; qty: number }[] }[]).find((x) => x.id === params.id);
+    if (!m) return HttpResponse.json({ type: 'about:blank', title: 'Not found', status: 404, code: 'not_found' }, { status: 404 });
+    const lines = (m.lines ?? []).filter((l) => m.kind === 'issue' || l.qty < 0).map((l) => ({ item_id: l.item_id, item_code: l.item_code ?? '', description: l.description ?? '', uom: l.uom ?? null, qty: Math.abs(l.qty), bins: [] }));
+    return HttpResponse.json({ movement_id: m.id, doc_no: m.doc_no ?? null, record_type: m.record_type ?? '', kind: m.kind, status: m.status, site_code: m.site_code ?? null, store_id: m.store_id ?? null, store_code: m.store_id ? (STORES.get(m.store_id)?.code ?? null) : null, bins_enabled: false, lines });
+  }),
   http.post(`${B}/warehouse/stores`, async ({ request }) => saveStore(null, await request.json() as Record<string, unknown>)),
   http.put(`${B}/warehouse/stores/:id`, async ({ params, request }) => saveStore(String(params.id), await request.json() as Record<string, unknown>)),
   // Contract 0.15.342: reorder limits and supplier returns.
