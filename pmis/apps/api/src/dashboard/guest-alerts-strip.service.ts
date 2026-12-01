@@ -16,7 +16,7 @@ interface FlagJson {
 }
 
 /**
- * FINAL-D3, the client view (contract 0.15.1376): the read-only client portal may show the expiry chips of the alerts strip. A Settings option, off by default
+ * FINAL-D3, the client view (contract 0.15.1377): the read-only client portal may show the expiry chips of the alerts strip. A Settings option, off by default
  * (setting security.guest_alerts_strip). The chips come from the existing strip service, so the rules and the read scope are the same: each register of the setting
  * `expiry.radar`, counted only in the regions the caller may view in that register. Only `expiries` is returned: never failed jobs, link health or team certificates.
  * The write goes through admin_save_guest_alerts_strip (admin.settings edit for all regions, reason, If-Match, audited).

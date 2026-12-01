@@ -352,7 +352,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       CurveSourceController, // 0.15.1190 (own line)
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
-      GuestAlertsStripController, // 0.15.1376 (own line)
+      GuestAlertsStripController, // 0.15.1377 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -408,7 +408,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       CurveSourceService, // 0.15.1190 (own line)
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
-      GuestAlertsStripService, // 0.15.1376 (own line)
+      GuestAlertsStripService, // 0.15.1377 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,

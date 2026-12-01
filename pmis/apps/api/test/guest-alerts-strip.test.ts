@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 1376, contract 0.15.1376 (FINAL-D3, client view): the expiry chips of the alerts strip on the read-only client portal. Off by default; only the chips,
+ * Migration 1377, contract 0.15.1377 (FINAL-D3, client view): the expiry chips of the alerts strip on the read-only client portal. Off by default; only the chips,
  * only in the registers and regions the caller may view; never failed jobs, link health or team certificates; the write needs admin.settings, a reason, If-Match and is audited.
  * The test files share one database, so the chip counts are compared before and after this test's own rows.
  */

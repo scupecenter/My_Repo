@@ -1,4 +1,4 @@
-# Client view: expiry chips of the alerts strip (FINAL-D3, migration 1376, contract 0.15.1376)
+# Client view: expiry chips of the alerts strip (FINAL-D3, migration 1377, contract 0.15.1377)
 
 Owner decision 2026-12-01: the read-only client view (the guest portal, `client-readonly-portal.md`) may show the alerts strip as a Settings option, off by default. When on it shows expiry chips only.
 

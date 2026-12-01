@@ -1,5 +1,5 @@
--- 1376_guest_alerts_strip (contract 0.15.1376, FINAL-D3 client view): a Settings option to show the expiry chips of the alerts strip on the read-only client portal.
--- Mirror: db/sql/1376_guest_alerts_strip.sql (kept identical).
+-- 1377_guest_alerts_strip (contract 0.15.1377, FINAL-D3 client view): a Settings option to show the expiry chips of the alerts strip on the read-only client portal.
+-- Mirror: db/sql/1377_guest_alerts_strip.sql (kept identical).
 --
 -- Decided by the owner: the client view may show the alerts strip as a Settings option, OFF by default; when on it shows the expiry chips only (never failed jobs or link health),
 -- through a client-scoped endpoint limited to the registers and regions the client can already see. The endpoint reuses the expiry rules of the existing strip.

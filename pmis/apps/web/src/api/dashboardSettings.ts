@@ -219,7 +219,7 @@ export const useProgressCurve = (enabled: boolean) =>
     queryFn: () => api.get<ProgressCurve>("/dashboard/progress-curve"),
   });
 
-/** 0.15.1376 (FINAL-D3, client view): show the expiry chips of the alerts strip on the client portal. Kept in the setting security.guest_alerts_strip. */
+/** 0.15.1377 (FINAL-D3, client view): show the expiry chips of the alerts strip on the client portal. Kept in the setting security.guest_alerts_strip. */
 export type GuestAlertsStrip = S["GuestAlertsStrip"];
 export const useGuestAlertsStrip = () =>
   useQuery({

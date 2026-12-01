@@ -855,7 +855,7 @@ export const settingsHandlers = [
     fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fcView(), tag(fcState.version));
   }),
-  // ------------------------------------------------------------------ 0.15.1376: the client view alerts strip option (off by default)
+  // ------------------------------------------------------------------ 0.15.1377: the client view alerts strip option (off by default)
   http.get(`${B}/settings/guest-access/alerts-strip`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...gasState }, tag(gasState.version)); }),
   http.put(`${B}/settings/guest-access/alerts-strip`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2483,5 +2483,5 @@ function SEC_FILTER({ ev, q, from, to, out }: { ev: string[]; q: string; from: s
     && (!q || `${e.user?.display_name ?? ''} ${e.user?.employee_id ?? ''} ${e.identifier_masked ?? ''} ${e.request_id ?? ''}`.toLowerCase().includes(q)));
 }
 
-/** The client view option, read by the dashboard mock (0.15.1376). */
+/** The client view option, read by the dashboard mock (0.15.1377). */
 export const guestAlertsStripOn = () => gasState.enabled;

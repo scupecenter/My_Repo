@@ -5,7 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 
 /**
- * Settings, Security, Guest access, the alerts strip on the client view (contract 0.15.1376, FINAL-D3). Off by default. When on, the read-only client portal draws the expiry
+ * Settings, Security, Guest access, the alerts strip on the client view (contract 0.15.1377, FINAL-D3). Off by default. When on, the read-only client portal draws the expiry
  * chips only (never failed jobs or link health), limited to the registers and regions that client can already see. Own save, reason and audit row.
  */
 export function GuestAlertsStripOption() {

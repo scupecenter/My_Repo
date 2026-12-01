@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { GuestAlertsStripService } from "./guest-alerts-strip.service";
 
-/** The alerts strip on the client read-only portal (contract 0.15.1376): the Settings option and the client-scoped read. */
+/** The alerts strip on the client read-only portal (contract 0.15.1377): the Settings option and the client-scoped read. */
 @Controller()
 export class GuestAlertsStripController {
   constructor(private readonly svc: GuestAlertsStripService) {}

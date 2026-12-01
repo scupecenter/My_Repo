@@ -6,7 +6,7 @@ import { api, ApiError } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** FINAL-D3 client view (contract 0.15.1376): the alerts strip on the client view is a Settings option under Security, Guest access, off by default, with its own reason and audit. */
+/** FINAL-D3 client view (contract 0.15.1377): the alerts strip on the client view is a Settings option under Security, Guest access, off by default, with its own reason and audit. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/guests' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
