@@ -504,6 +504,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "settings": "Settings",
     "claimed": "You took this level",
     "released": "You gave this level back",
     "claim_failed": "The claim could not be changed. Open the record and try again.",
@@ -511,6 +512,7 @@
     "type_create": "Create",
     "type_action": "Action",
     "type_site": "Site",
+    "type_settings": "Settings",
     "key_move": "move",
     "key_open": "open",
     "key_close": "close",
