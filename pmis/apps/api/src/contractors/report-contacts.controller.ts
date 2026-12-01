@@ -1,9 +1,13 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { ReportContactsService } from './report-contacts.service';
+import { ReportContactsService, type UploadedBlob } from './report-contacts.service';
+
+const fileUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 + 1024, files: 1, fields: 8, parts: 10 } });
 
 /** m166 (migration 1113): reports to company contacts. See docs/plans/specs/m166-reports-to-company-contacts.md. */
 @Controller()
@@ -31,21 +35,23 @@ export class ReportContactsController {
 
   @Post('reports/company-contacts/preview')
   @HttpCode(200)
-  preview(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.svc.preview(auth, body);
+  @UseInterceptors(fileUpload())
+  preview(@Auth() auth: AuthContext, @Body() body: unknown, @UploadedFile() file?: UploadedBlob) {
+    return this.svc.preview(auth, body, file);
   }
 
   @Post('reports/company-contacts/send')
   @HttpCode(200)
-  send(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.svc.send(auth, body);
+  @UseInterceptors(fileUpload())
+  send(@Auth() auth: AuthContext, @Body() body: unknown, @UploadedFile() file?: UploadedBlob) {
+    return this.svc.send(auth, body, file);
   }
 
   @Post('reports/company-contacts/preview-file')
   @HttpCode(200)
   async previewFile(@Auth() auth: AuthContext, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const f = await this.svc.previewFile(auth, body);
-    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Type', f.mime);
     res.setHeader('Content-Disposition', `inline; filename="${f.filename}"`);
     res.setHeader('Cache-Control', 'no-store');
     return new StreamableFile(f.buffer);
