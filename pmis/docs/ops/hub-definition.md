@@ -5,4 +5,5 @@ The Data hub and the Finance hub draw their widgets from one shared definition: 
 - Settings: unchanged. Data hub and Finance hub widget switches stay in Settings > Screens.
 - No migration, no API change, no change to rights. Test ids of each hub are unchanged.
 - Adding a widget to a hub: add one entry to its definition.
+- Finance hub widgets today: advances, invoices, budget, outstanding, links, templates.
 - The custom registers hub is a list of registers, not widgets, so it is not part of this.
