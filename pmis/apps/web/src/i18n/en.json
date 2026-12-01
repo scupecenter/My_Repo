@@ -5499,6 +5499,16 @@
     "shifted": "moved by a suspension",
     "no_events": "No gate change recorded yet."
   },
+  "slaAlerts": {
+    "title": "SLA",
+    "note": "Alerts that follow the SLA of each step. Every alert is off until you turn it on.",
+    "start": "Step not started",
+    "start_hint": "When a step is open and nobody has started it after this share of its SLA duration (working days of its SLA rule), an alert is sent once for that opening. It uses the SLA of the step itself, not one limit for all steps.",
+    "after": "Alert after",
+    "pct_bad": "A whole number from 1 to 100.",
+    "to_assignee": "Send to the person holding the step (only if active and in scope of the step's region)",
+    "to_leads": "Send to the Team Leads of the region"
+  },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a number or choice to edit it. Each change saves to the draft; nothing is live until Publish.",

@@ -2122,6 +2122,12 @@ export const settingsHandlers = [
           if (!['filter_header', 'card_csv'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'sla_alerts') {
+        for (const k of Object.keys(o)) {
+          if (k === 'start_after_pct') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 100) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else if (['start_alert', 'to_assignee', 'to_leads'].includes(k)) { if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        }
       } else if (name === 'field_pwa') {
         for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });

@@ -22115,6 +22115,13 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1461: SLA alerts, each one off by default (Settings > Notifications > SLA). `start_alert` alerts the assignee and the Team Leads when a step is still not started after `start_after_pct` percent of its SLA duration (working days of the SLA rule). `to_assignee` and `to_leads` choose who receives it. */
+        UiSlaAlerts: {
+            start_alert?: boolean;
+            start_after_pct?: number;
+            to_assignee?: boolean;
+            to_leads?: boolean;
+        };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
             filter_header?: boolean;
@@ -22171,6 +22178,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            sla_alerts?: components["schemas"]["UiSlaAlerts"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -22192,6 +22200,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            sla_alerts?: components["schemas"]["UiSlaAlerts"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
