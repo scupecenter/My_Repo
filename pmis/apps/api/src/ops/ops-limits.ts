@@ -22,6 +22,7 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.identifier_attempts': 5,
   'media.thumbnails_per_minute': 120,
   'registers.custom_max': 20,
+  'upload.max_mb': 0,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
@@ -49,6 +50,12 @@ export function applyLimits(values: Record<string, unknown>, explicit: string[])
     if ((k as OpsLimitKey) in OPS_LIMIT_DEFAULTS && typeof v === 'number' && Number.isFinite(v)) next[k as OpsLimitKey] = v;
   }
   current = next;
+}
+
+/** upload.max_mb (migration 1581): 0 = no change; above 0 it can only lower a cap, never raise it. */
+export function capUploadBytes(bytes: number): number {
+  const mb = limit('upload.max_mb');
+  return mb > 0 ? Math.min(bytes, mb * 1024 * 1024) : bytes;
 }
 
 export function resetLimits(): void {
