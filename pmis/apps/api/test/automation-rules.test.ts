@@ -15,6 +15,7 @@ interface Handlers {
   snapshot?: unknown;
   previewRecords?: unknown[];
   failQueriesContaining?: string;
+  builder?: Record<string, unknown>;
 }
 
 function fakeDb(handlers: Handlers) {
@@ -26,6 +27,9 @@ function fakeDb(handlers: Handlers) {
     const values = Array.isArray(first) ? args.slice(1) : [...((first as { values: unknown[] }).values ?? [])];
     calls.push({ text, values });
     if (handlers.failQueriesContaining && text.includes(handlers.failQueriesContaining)) throw new Error('db down');
+    if (text.includes('automation_builder_state')) return [{ j: handlers.builder ?? { enabled: true, max_rules_per_register: 50, max_clauses: 10, log_keep_days: 90 } }];
+    if (text.includes('automation_builder_set')) return [{ j: JSON.parse(String(values[0])) }];
+    if (text.includes('automation_log_purge')) return [{ n: 0 }];
     if (text.includes('automation_rules_for')) return [{ j: handlers.rules ?? [] }];
     if (text.includes('automation_snapshot')) return [{ j: handlers.snapshot ?? null }];
     if (text.includes('automation_preview_records')) return [{ j: handlers.previewRecords ?? [] }];
@@ -177,5 +181,29 @@ describe('settings doors', () => {
     await expect(s.save(null, { rule: ruleJson(), reason: 'x' })).rejects.toThrow();
     await expect(s.save(null, { rule: { ...ruleJson(), actions: [{ kind: 'delete_record', params: {} }] }, reason: 'a good reason' })).rejects.toThrow();
     await expect(s.preview({ register_key: 'orders', on: 'created', when: [], actions: [] })).rejects.toThrow();
+  });
+
+  it('refuses a save and a preview with 409 conflict while the builder is off', async () => {
+    const { db } = fakeDb({ builder: { enabled: false, max_rules_per_register: 50, max_clauses: 10, log_keep_days: 90 } });
+    const s = svc(true, db);
+    await expect(s.save(null, { rule: ruleJson(), reason: 'a good reason' })).rejects.toMatchObject({ status: 409 });
+    await expect(s.preview({ register_key: 'orders', on: 'created', when: [], actions: ruleJson().actions })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('reads the switch for a System Admin only, purges old log rows on open, and validates the switch input', async () => {
+    const { db, calls } = fakeDb({});
+    await expect(svc(false, db).builder()).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+    const s = svc(true, db);
+    await s.builder();
+    expect(calls.some((c) => c.text.includes('automation_log_purge'))).toBe(true);
+    const ok = { enabled: true, max_rules_per_register: 50, max_clauses: 10, log_keep_days: 90, reason: 'Start the builder' };
+    await expect(s.setBuilder({ ...ok, reason: 'x' })).rejects.toThrow();
+    await expect(s.setBuilder({ ...ok, max_clauses: 11 })).rejects.toThrow();
+    await expect(s.setBuilder({ ...ok, log_keep_days: 0 })).rejects.toThrow();
+    await expect(s.setBuilder({ ...ok, extra: 1 })).rejects.toThrow();
+    const saved = (await s.setBuilder(ok)) as Record<string, unknown>;
+    expect(saved).toMatchObject({ enabled: true, max_rules_per_register: 50, max_clauses: 10, log_keep_days: 90 });
+    expect(saved).not.toHaveProperty('reason');
   });
 });

@@ -796,6 +796,13 @@ export type AutomationRulesData = import('./schema').components['schemas']['Auto
 export type AutomationPreviewInput = import('./schema').components['schemas']['AutomationRulePreviewInput'];
 export type AutomationPreview = import('./schema').components['schemas']['AutomationRulePreview'];
 export type AutomationLog = import('./schema').components['schemas']['AutomationRuleLogResponse'];
+export type AutomationBuilder = import('./schema').components['schemas']['AutomationBuilder'];
+export type AutomationBuilderInput = import('./schema').components['schemas']['AutomationBuilderInput'];
+export const useAutomationBuilder = () => useQuery({ queryKey: ['automationBuilder'], queryFn: () => api.get<AutomationBuilder>('/settings/automation-builder') });
+export const useSaveAutomationBuilder = () => {
+  const qc = useQueryClient();
+  return useMutation<AutomationBuilder, ApiError, AutomationBuilderInput>({ mutationFn: (body) => api.put('/settings/automation-builder', { body }), onSuccess: () => refresh(qc, 'automationBuilder', 'automationRules', 'automationLog') });
+};
 export const useAutomationRules = () => useQuery({ queryKey: ['automationRules'], queryFn: () => api.get<AutomationRulesData>('/settings/automation-rules') });
 export const useAutomationLog = (id: string | null) => useQuery({ queryKey: ['automationLog', id], enabled: !!id, queryFn: () => api.get<AutomationLog>(`/settings/automation-rules/${id}/log`) });
 export const useSaveAutomationRule = () => {

@@ -38,6 +38,9 @@ const ruleSchema = z
   .strict();
 
 const saveSchema = z.object({ rule: ruleSchema, reason: z.string().trim().min(3).max(1000), version: z.number().int().optional() }).strict();
+const builderSchema = z
+  .object({ enabled: z.boolean(), max_rules_per_register: z.number().int().min(1).max(200), max_clauses: z.number().int().min(1).max(10), log_keep_days: z.number().int().min(1).max(3650), reason: z.string().trim().min(3).max(1000) })
+  .strict();
 const deleteSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 const previewSchema = z
   .object({ id: z.string().uuid().nullable().optional(), register_key: z.string().max(80), on: z.enum(['state_changed', 'field_changed', 'created']), when: z.array(clauseSchema).max(10), actions: z.array(actionSchema).min(1).max(5) })
@@ -49,6 +52,25 @@ export class AutomationRulesService {
 
   private async requireAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin manages the automation rules.' });
+  }
+
+  /** The builder switch and its caps (migration 1778): off by default. While off, rules are neither saved nor run. */
+  async builder(): Promise<unknown> {
+    await this.requireAdmin();
+    const j = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_builder_state() AS j`))[0]!.j;
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT automation_log_purge() AS n`);
+    return j;
+  }
+
+  async setBuilder(raw: unknown): Promise<unknown> {
+    await this.requireAdmin();
+    const { reason, ...cfg } = parse(builderSchema, raw);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_builder_set(${JSON.stringify(cfg)}::jsonb, ${reason}::text) AS j`))[0]!.j;
+  }
+
+  private async requireOn(): Promise<void> {
+    const j = (await this.db.tx.$queryRaw<{ j: { enabled?: boolean } }[]>(Prisma.sql`SELECT automation_builder_state() AS j`))[0]?.j;
+    if (!j?.enabled) throw new ProblemException(409, 'conflict', { detail: 'The automation rule builder is switched off.' });
   }
 
   async get(): Promise<unknown> {
@@ -67,6 +89,7 @@ export class AutomationRulesService {
 
   async save(id: string | null, raw: unknown): Promise<unknown> {
     await this.requireAdmin();
+    await this.requireOn();
     if (id !== null && !uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(saveSchema, raw);
     this.validateActions(b.rule.actions);
@@ -91,6 +114,7 @@ export class AutomationRulesService {
   /** The Test button: "would fire for N records" over the current records of the register, with the dry-run sentences of the first 20. */
   async preview(raw: unknown): Promise<AutomationPreview> {
     await this.requireAdmin();
+    await this.requireOn();
     const b = parse(previewSchema, raw);
     this.validateActions(b.actions);
     const rule: PreviewRule = { id: b.id ?? null, register_key: b.register_key, on: b.on, when: b.when, actions: b.actions };

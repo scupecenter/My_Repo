@@ -280,6 +280,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/alert-rules/:id/log'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
+  ['get', '/settings/automation-builder'],
+  ['put', '/settings/automation-builder'],
   ['get', '/settings/automation-rules'],
   ['post', '/settings/automation-rules'],
   ['post', '/settings/automation-rules/preview'],

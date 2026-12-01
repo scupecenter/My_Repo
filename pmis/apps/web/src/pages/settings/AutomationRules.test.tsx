@@ -14,6 +14,18 @@ describe('Automation rules', () => {
     const u = userEvent.setup();
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/workflow/automation' });
     await screen.findByTestId('automation-rules');
+    // off by default: only the switch and caps are shown, no editor
+    expect(await screen.findByTestId('ab-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('ar-save')).not.toBeInTheDocument();
+    expect(screen.getByTestId('ab-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('ab-max_rules_per_register')).toHaveValue(50);
+    expect(screen.getByTestId('ab-max_clauses')).toHaveValue(10);
+    expect(screen.getByTestId('ab-log_keep_days')).toHaveValue(90);
+    await u.click(screen.getByTestId('ab-enabled'));
+    expect(screen.getByTestId('ab-save')).toBeDisabled();
+    await u.type(screen.getByTestId('ab-reason'), 'Start the builder');
+    await u.click(screen.getByTestId('ab-save'));
+    await screen.findByTestId('ar-save');
     expect(screen.getByTestId('ar-save')).toBeDisabled();
     await u.type(screen.getByTestId('ar-code'), 'notice_created');
     await u.type(screen.getByTestId('ar-name'), 'New issue notice');

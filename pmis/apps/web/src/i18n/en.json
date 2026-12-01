@@ -11062,6 +11062,16 @@
     "followed": "Followed sites changed ({{count}}d)"
 },
   "automationRules": {
+    "builderTitle": "Rule builder switch",
+    "builderOff": "The rule builder is off. No rule is saved or run while it is off. Existing alert rules are not affected.",
+    "builderOn": "The rule builder is on.",
+    "builderSwitch": "Rule builder on",
+    "maxRules": "Rules per register",
+    "maxClauses": "Clauses per rule",
+    "keepDays": "Days the run log is kept",
+    "builderSave": "Save switch and caps",
+    "builderSaved": "Switch and caps saved.",
+    "hourly": "A rule runs when the record is saved, under the saving user's rights. A rule that must act inside the save belongs in the link triggers.",
     "noRules": "No automation rules yet.",
     "recordFilter": "Filter by record ID",
     "title": "Automation rules",

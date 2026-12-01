@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.1778 (2026-12-02): T3, the automation rule builder is off by default, with caps and a log keep time (migration 1778, mirror `db/sql/1778_automation_builder_gate.sql`). Additive. New `GET`, `PUT /settings/automation-builder` (System Admin; PUT with a reason and an audit row): `enabled` (default false), `max_rules_per_register` (50), `max_clauses` (10), `log_keep_days` (90), stored in the settings row `automation.builder`. While `enabled` is false, `POST`, `PUT /settings/automation-rules` and `POST /settings/automation-rules/preview` answer 409 `conflict`, and no rule runs; the rule list, log and delete stay readable. The run log older than `log_keep_days` is deleted when a System Admin opens the builder. No new table, role or permission key.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
@@ -24312,6 +24313,39 @@ paths:
                   status: {type: string, enum: [dismissed]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-builder:
+    get:
+      tags: [settings]
+      operationId: getAutomationBuilder
+      summary: The automation builder switch and caps (0.15.1778)
+      description: 0.15.1778 (T3, migration 1778). System Admin. Opening it also deletes run-log rows older than `log_keep_days`.
+      responses:
+        '200':
+          description: The switch and caps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationBuilder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putAutomationBuilder
+      summary: Switch the automation builder on or off and set the caps (0.15.1778)
+      description: 0.15.1778 (T3, migration 1778). System Admin, with a reason and an audit row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AutomationBuilderInput'}
+      responses:
+        '200':
+          description: The stored switch and caps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationBuilder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/automation-rules:
     get:
       tags: [settings]
@@ -37312,6 +37346,24 @@ components:
       required: [reason]
       additionalProperties: false
       properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    AutomationBuilder:
+      type: object
+      required: [enabled, max_rules_per_register, max_clauses, log_keep_days]
+      properties:
+        enabled: {type: boolean, description: Off by default.}
+        max_rules_per_register: {type: integer, minimum: 1, maximum: 200}
+        max_clauses: {type: integer, minimum: 1, maximum: 10}
+        log_keep_days: {type: integer, minimum: 1, maximum: 3650}
+    AutomationBuilderInput:
+      type: object
+      required: [enabled, max_rules_per_register, max_clauses, log_keep_days, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        max_rules_per_register: {type: integer, minimum: 1, maximum: 200}
+        max_clauses: {type: integer, minimum: 1, maximum: 10}
+        log_keep_days: {type: integer, minimum: 1, maximum: 3650}
         reason: {type: string, minLength: 3, maxLength: 1000}
     AutomationRulesResponse:
       type: object

@@ -15959,6 +15959,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-builder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The automation builder switch and caps (0.15.1778)
+         * @description 0.15.1778 (T3, migration 1778). System Admin. Opening it also deletes run-log rows older than `log_keep_days`.
+         */
+        get: operations["getAutomationBuilder"];
+        /**
+         * Switch the automation builder on or off and set the caps (0.15.1778)
+         * @description 0.15.1778 (T3, migration 1778). System Admin, with a reason and an audit row.
+         */
+        put: operations["putAutomationBuilder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/automation-rules": {
         parameters: {
             query?: never;
@@ -23330,7 +23354,6 @@ export interface components {
         };
         /** @enum {string} */
         RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
         /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
         RegisterColumnAutoNumber: {
             /** @default  */
@@ -28685,6 +28708,20 @@ export interface components {
             version?: number;
         };
         AutomationRuleDelete: {
+            reason: string;
+        };
+        AutomationBuilder: {
+            /** @description Off by default. */
+            enabled: boolean;
+            max_rules_per_register: number;
+            max_clauses: number;
+            log_keep_days: number;
+        };
+        AutomationBuilderInput: {
+            enabled: boolean;
+            max_rules_per_register: number;
+            max_clauses: number;
+            log_keep_days: number;
             reason: string;
         };
         AutomationRulesResponse: {
@@ -58976,6 +59013,55 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getAutomationBuilder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch and caps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationBuilder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putAutomationBuilder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationBuilderInput"];
+            };
+        };
+        responses: {
+            /** @description The stored switch and caps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationBuilder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getAutomationRules: {
