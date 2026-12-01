@@ -10,7 +10,7 @@ export interface ExpiryPackResult { buffer: Buffer; rows: number; sheets: string
  * that implements ExtraPack (reads with the caller's own rights, as the Expiry list does) and one line in MasterExportService.extra(). The schedule spec, the
  * request body, the file name and the job part follow from those three; nothing else changes.
  */
-export const EXTRA_PACKS = ['expiry'] as const;
+export const EXTRA_PACKS = ['expiry', 'overdue', 'sla'] as const;
 export type ExtraPackKind = (typeof EXTRA_PACKS)[number];
 export interface ExtraPack { readonly file: string; readonly part: string; build(): Promise<ExpiryPackResult> }
 interface Entry { register_key: string; field: string; lead: number }

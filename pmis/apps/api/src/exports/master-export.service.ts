@@ -22,6 +22,8 @@ import { loadRegisterMaps, type RegisterMap } from '../master-import/register-sh
 import { RegistersService } from '../registers/registers.service';
 import { SitesService } from '../sites/sites.service';
 import { EXTRA_PACKS, ExpiryPackService, type ExtraPack, type ExtraPackKind } from './expiry-pack.service';
+import { OverduePackService } from './overdue-pack.service';
+import { SlaPackService } from './sla-pack.service';
 import { WeeklyPackService, type PackFormat } from './weekly-pack.service';
 import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
@@ -138,6 +140,8 @@ export class MasterExportService {
     private readonly mail: MailService,
     private readonly pack: WeeklyPackService,
     private readonly expiryPack: ExpiryPackService,
+    private readonly overduePack: OverduePackService,
+    private readonly slaPack: SlaPackService,
   ) {}
 
   /** Waits for the jobs started by this process (tests, shutdown). */
@@ -417,6 +421,8 @@ export class MasterExportService {
   private extra(kind: ExtraPackKind): ExtraPack {
     switch (kind) {
       case 'expiry': return this.expiryPack;
+      case 'overdue': return this.overduePack;
+      case 'sla': return this.slaPack;
     }
   }
 

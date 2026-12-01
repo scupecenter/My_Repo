@@ -61,6 +61,11 @@ describe('scheduled Master export', () => {
     expect((await put({ name: 'Expiry', cadence: 'weekly', weekday: 1, spec: { pack: 'expiry' } })).status).toBe(200);
     expect((await put({ name: 'Expiry x', cadence: 'weekly', weekday: 1, spec: { pack: 'expiry', format: 'xlsx' } })).status).toBe(200);
     expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { pack: 'expiry', format: 'pdf' } })).status).toBe(422);
+    expect((await put({ name: 'Overdue', cadence: 'weekly', weekday: 1, spec: { pack: 'overdue', format: 'xlsx' } })).status).toBe(200);
+    expect((await put({ name: 'SLA', cadence: 'weekly', weekday: 1, spec: { pack: 'sla' } })).status).toBe(200);
+    expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { pack: 'sla', format: 'pdf' } })).status).toBe(422);
+    expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { pack: 'overdue', parts: ['tasks'] } })).status).toBe(422);
+    expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { pack: 'nope' } })).status).toBe(422);
     expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { pack: 'expiry', parts: ['tasks'] } })).status).toBe(422);
     expect((await put({ name: 'Bad', cadence: 'weekly', weekday: 1, spec: { pack: 'other' } })).status).toBe(422);
   });
