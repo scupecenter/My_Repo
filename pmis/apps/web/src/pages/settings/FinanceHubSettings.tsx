@@ -1,3 +1,4 @@
+import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -23,6 +24,8 @@ export function FinanceHubSettings() {
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
+  const inShell = useSettingsPageBar({ id: 'fh', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'fh-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="fh-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
   const saved = q.data.sections as Partial<UiFeatures>;
@@ -58,8 +61,8 @@ export function FinanceHubSettings() {
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="fh-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="fh-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          {inShell ? null : <button type="button" className="btn btn-accent" data-testid="fh-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+          {inShell ? null : <button type="button" className="btn" data-testid="fh-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>}
         </div>
       ) : <p className="text-sm text-mute" data-testid="fh-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
