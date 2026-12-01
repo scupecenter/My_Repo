@@ -1,89 +1,70 @@
-# Calculated columns on registers (XL-6)
+# Calculated columns on registers (XL-6): extending the existing computed columns
 
-A read-only column per register whose value is computed from the same record's other fields: budget remaining, unit price times quantity, days between two dates. Defined once for the register by its manager, computed by the server at read time, never typed and never stored.
+A calculated column computes a value per record from the same record's other fields: budget remaining, unit price times quantity, days between two dates. **The mechanism exists** (migrations 0095 and 0954, contract 0.15.95/0.15.954): the `computed` field type, a validated formula (the two-column form `{op: sum|diff|product|ratio|days_between, a, b}` or the expression tree `{expr: add|sub|mul|div|min|max|round}`), full admin CRUD in the register-columns endpoints, a web formula builder (`components/ColumnDialog.tsx`), and values maintained by the `reg_computed_apply` trigger and stored with the record. This spec extends that mechanism; it builds no parallel one.
 
 ## Principles
 
-- **Read-only and record-local.** A calculated column reads only fields of the same record. It is never an edit target: the one-cell save, the batch edit, the range paste/fill and the import never write it.
-- **Computed at read, inside the caller's scope.** The value is computed in the same SQL read the register list already runs, under the same register read right and region scope. Nothing is stored, so a formula change takes effect everywhere at once and nothing goes stale.
-- **Access rule (ClickUp's):** a reader who may not read a field the formula uses sees no result for the column, never the value.
-- **Reuse, no parallel mechanism.** The server sort of 0.15.1373, the server totals of 0.15.1376, the conditional formatting of 0.15.590/0.15.1380 and the column menu all treat a calculated column like a number column; the grid needs no second path.
-- **Settings for everything (standing owner instruction).** A system switch in Settings > Screens > Tables governs the feature; the definitions live with the register's fields in Settings > Registers.
+- **Reuse, no parallel mechanism** (standing instruction). Every gap below is closed inside the existing computed-column mechanism: same table (`register_fields`), same formula functions, same builder.
+- **Read-only and record-local.** A computed column is `derived` (filled by the system, never typed): the one-cell save, the batch edit, the range paste/fill and the import never write it.
+- **Settings for everything (standing owner instruction).** The definition surface stays Settings > Registers; no new right anywhere.
 
-## Benchmark (2026-12-01)
+## Benchmark (2026-12-01, for the delta decisions)
 
-- **monday.com — Formula Column** (support.monday.com, "The Formula Column"): a board-level read-only column with a formula builder (functions, constants, math symbols); plan-gated; documents which column types are compatible. Takeaway: schema-level, read-only, an explicit builder instead of free text.
-- **ClickUp — Formula Fields** (help.clickup.com, "Create a Formula Field"): custom-field formulas; a reader must have access to every field the formula uses or sees no result; volatile formulas (TODAY()) cannot be sorted, filtered or grouped; guests cannot create fields. Takeaway: the access rule and the no-volatile-functions line.
-- **Jira — formula fields** (support.atlassian.com, "Create a formula field"): native; add/subtract/multiply/divide over number fields, aggregate functions, rounding, date-difference style outputs; usable in the list view, the board and search. Takeaway: basic arithmetic plus a date difference covers the real cases; keep the operator set small.
-- **Linear — no equivalent by design**: Linear refuses custom fields entirely (its "clarity over everything" stance). The counterpoint: a register here is a data grid, so the Monday/ClickUp/Jira direction fits; we keep the v1 operator set deliberately small.
+- **monday.com — Formula Column** (support.monday.com): schema-level read-only column, explicit builder, plan-gated.
+- **ClickUp — Formula Fields** (help.clickup.com): a reader without access to every used field sees no result; volatile (TODAY()) formulas cannot be sorted, filtered or grouped.
+- **Jira — formula fields** (support.atlassian.com): native; arithmetic over number fields plus date differences; usable in list, board and search.
+- **Linear — no custom fields by design**: the counterpoint; the register here is a data grid, so the Monday/ClickUp/Jira direction fits.
 
-## Design
+What the existing mechanism already matches: the operator set (Jira's arithmetic + days_between), the builder (monday.com's explicit builder), no volatile functions (ClickUp's sort/filter caveat does not apply - the values are deterministic over the record). What it does not: the items below.
 
-### S1 - The formula model
+## The gaps and the batches
 
-A formula is a JSON tree, never free text and never SQL:
+### e1 - Recompute when the formula changes (API)
 
-```json
-{ "op": "div", "args": [ { "field": "paid_amount" }, { "field": "contract_value" } ] }
-```
+Today the trigger computes a computed column when a row is written. Two holes: a row written before the column existed keeps an empty value, and a row keeps the OLD value when the formula is edited. Batch e1 adds `reg_computed_recalc(register_key, code)`: recompute one computed column over every current row of the register with the same evaluator the trigger uses (null-safe, division-by-zero null, rounding like 0954). The create and the formula-changing patch of a computed column call it in the same transaction, so a definition is never live with stale values. Additive migration; the patch response gains `recomputed: <count>` (additive contract). Api tests: add a column over existing rows, edit a formula, and an untouched row keeps its other data.
 
-- Operators v1: `add`, `sub`, `mul`, `div`, `round` (with a `decimals` constant 0-4), `days_between` (two date fields; null when either side is empty). Arguments: field references and numeric constants.
-- Field references must be fields of the same register; `add/sub/mul/div/round` take number fields, `days_between` takes date fields. A reference to another register, to a system column or to a calculated column itself is rejected at definition time.
-- Result type is always numeric (a count of days for `days_between`), so every numeric grid feature applies without a type matrix.
-- Division by zero and any empty input give null, never an error.
-- Guards: depth at most 8, at most 12 field references, code `^[a-z][a-z0-9_]{0,40}$` (the register_fields shape). Validation is server-side at definition time; the stored tree is what runs.
+### e2 - The grid features on computed columns (API, stacked on the grid chain)
 
-### S2 - The definition surface
+Computed columns store as `number`, so the 0.15.1373 sort, the 0.15.1374 AutoFilter checklist and the 0.15.1376 totals already accept them through the number whitelist. This batch proves and wires that: api tests for sort, checklist (distinct computed values within the permitted + filtered scope) and totals over a computed column; number-range filtering verified through the same number path; anything found missing is wired through the existing number branch, never a new one. No contract change expected; if one turns out needed it is additive and noted here when the batch lands.
 
-Settings > Registers > the register > Fields gains a "Calculated columns" section: code, English label (required), Arabic label, the formula builder (pick an operator, pick fields, constant inputs; a read-back line in English and Arabic shows the formula in words), order and the active flag. Defining or changing one needs the same right as editing the register's fields today and is recorded like those changes. No new right.
+### e3 - Built-in registers take computed columns (web + api)
 
-### S3 - The read path
+The columns admin screen is reachable only from the custom-registers list (`CustomRegisters.tsx`), so a built-in register (procurement, warehouse, fleet, ...) cannot gain a computed column through Settings even though the endpoints and the db functions are register-agnostic. Batch e3 opens the path with a narrow gate: the built-in registers listed in Settings > Registers gain a Columns link to the same screen, where the register's seeded fields are read-only (they are code-managed) and only computed columns can be added, edited or deactivated. If a db guard turns out to block non-custom registers it is relaxed for computed columns only, in the same batch, with an api test. No new right: the existing fields-admin right (`fields` edit) governs it.
 
-`GET /registers/{register_key}/records` computes the active calculated columns of the register for the returned page, in the same permitted and filtered scope as the list itself. The definition travels in the register definition payload (`calculated: [...]`), the values in a per-record `calc` map keyed by code, so `data` stays exactly the typed fields and every write path is untouched. A formula that references a field the caller may not read yields null for that caller.
+### e4 - Grid wiring sweep (web)
 
-### S4 - The grid and saved views
+Verify the existing computed columns through the grid's own paths and wire what is missing: the column menu (hide/pin/width/order and saved views), the conditional formatting rules (0.15.590/0.15.1380, number rules), the export and the c1 range copy (displayed value; paste and fill-down already skip the column as derived), and the record drawer showing the computed value read-only. Vitest + Playwright EN/AR for each wired path.
 
-A calculated column is a column with the id `c:code` (the `f:`/`c:` split keeps field columns and computed columns unmistakable). The column menu of the grid lists it (show, hide, pin, width, order); saved views may carry `c:code` in `columns.order`/`hidden`/`width` and in `sort` (the 0.15.1373 whitelist extends to active calculated columns, number semantics, blanks last). Conditional formatting rules (0.15.590, the scale/databar kinds of 0.15.1380) accept `c:code`; the totals row (0.15.1376) totals it (sum in the cell, count/sum/average in the tooltip) within the same scope. Export and the c1 range copy carry the displayed (formatted) value; the c2/c3 paste and fill-down skip the column as read-only.
+### e5 - Visibility audit (report only, NO behavior change)
 
-### S5 - Sort and filter boundaries (v1)
-
-- Sort: yes, server-side like a number column.
-- The b2 AutoFilter value checklist: NO for calculated columns in v1 (a distinct scan over computed values is the one expensive read; the checklist simply does not offer the column).
-- Number-range filtering on a calculated column: NO in v1; the advanced filter does not list it.
-
-### S6 - The settings switch
-
-Settings > Screens > Tables gains a "Calculated columns" switch (the `grid_menus` family of 0.15.1373, default ON like the other approved grid features). Off: grids do not offer calculated columns and saved views skip them; the definitions stay manageable in Settings > Registers. Display only; the read path computes them regardless and the switch never changes what a caller may read.
+The computed value is part of the record's data: anyone who may read the record sees it, even when a source field's visibility is restricted for them (ClickUp's rule - no result without access to every source field - is NOT implemented). This batch is an audit only: which registers mix visibility-restricted source fields with computed columns, what a restricted reader can derive from the value, and the options (null like ClickUp, hide the column, or document the current rule). Findings go to the owner channel; nothing changes without an explicit decision.
 
 ## Security notes
 
-- **No injection surface.** A formula is a validated JSON tree with a fixed operator whitelist, compiled by the server's own SQL builder; field codes must match the register's own fields. No raw SQL, no free text, no cross-register reference exists to abuse.
-- **No visibility leak.** Values are computed inside the caller's register read right and region scope; a field the caller may not read makes the column null for that caller (the ClickUp rule), and the definition UI warns when a formula references a visibility-restricted field.
-- **No cross-record leak.** v1 has no aggregate, window or volatile functions (no sum over rows, no row lag, no today/now): a reader can never see another row, another region's data or a moving value through a calculated column.
-- **No permission change.** Defining needs the existing register-fields manage right; reading needs the existing register read right. No grant, role, visibility or audit change.
-- **Cost guard.** Depth and reference caps; the compute joins the existing read query (the same budget as the b1 sort and the b3 totals), so no new endpoint and no new scan shape.
+- The formula model keeps its existing server-side validation (`rcol_check_formula` / `rcol_check_expr`): a fixed operator whitelist, same-register number/date fields only, depth and node caps. No raw SQL, no free text, no cross-register reference.
+- The recalc function touches only the register's own rows' computed key and runs with the same definer rights as the existing trigger; no grant, role, permission or audit change.
+- e3 reuses the existing fields-admin right; the read-only gate for seeded fields of built-in registers is widened for no one.
+- e5 is the visibility question; it changes nothing itself (see above).
 
 ## Inventory (apply / skip)
 
-- Register lists, built-in and custom (the shared Register grid): APPLY (d2).
-- The record drawer: SKIP in v1 (the drawer renders typed fields; showing calculated values there is a later batch).
-- Site Master grid, dashboard, pivot, chart, calendar, timeline layouts: SKIP in v1.
-- Tasks and every non-register list: SKIP.
+- Register lists, built-in and custom (the shared Register grid): APPLY (e2, e4).
+- Settings > Registers: APPLY (e3 for built-in registers; the custom-register path already exists).
+- The record drawer: APPLY read-only display (e4).
+- Site Master grid, dashboards, pivot/chart/calendar/timeline layouts, tasks: SKIP.
 
 ## Rollout
 
-- **d1 (API):** the `register_calc_fields` table (additive; code per register, labels, formula tree, order, active), definition CRUD inside the register-definition endpoints, the read-side compute with the access rule, sort and totals support, the contract (definition payload, `calc` map, `c:code` in saved-view columns/sort/rules), api tests.
-- **d2 (web):** the Calculated columns section of Settings > Registers with the EN/AR formula builder; the grid column (menu, condFormat, totals, export, copy; paste/fill skip); vitest + Playwright EN/AR.
-- **d3 (web/settings):** the Tables switch, the saved-view skip when off, docs polish.
-
-Each batch is its own draft PR, stacked; migration and contract numbers checked free across all remote tips at push; each PR marks its spec rows built.
+- e1 (API) and e3 (web + api) stack on this spec's PR; e2 stacks on the grid Excel chain (it touches the 0.15.1374 checklist code) and lands after it; e4 stacks on e2 or on the merged chain, whichever exists when it starts.
+- Each batch is its own draft PR, stacked; migration and contract numbers checked free across all remote tips at push; each PR marks its spec rows built.
 
 ## Tests
 
-- d1: compute correctness (including division-by-zero and empty-input nulls, `days_between` direction), the access-rule null, definition validation (unknown field, wrong field type, self-reference, depth/reference caps), sort and totals over a calculated column, `register_fields` untouched.
-- d2: builder EN/AR (RTL), grid render with the number format, condFormat and totals over the column, copy carries it and paste skips it, a read-only user sees values but never an editor.
-- d3: the switch off removes the columns from menus and views without breaking saved views that referenced them.
+- e1: recalc on create over existing rows; recalc on formula edit; untouched keys of a record's data preserved; division by zero and empty inputs null.
+- e2: sort, checklist and totals over a computed column, each within the permitted + filtered scope; number-range filter; a restricted-region reader never sees out-of-scope values.
+- e3: a built-in register gains a computed column through the screen; its seeded fields are read-only there; the fields-admin right is required; EN/AR.
+- e4: each wired path covered EN/AR (RTL).
 
 ## Status
 
-- 2026-12-01: spec written. The build follows in the stacked batches d1-d3 above.
+- 2026-12-01: spec written. First version assumed no mechanism existed; rewritten after the code audit found the 0095/0954 computed columns end-to-end (steer from main, 2026-12-01: reuse, no parallel mechanism). The build follows in the batches e1-e4; e5 reports only.
