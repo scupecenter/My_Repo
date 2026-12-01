@@ -88,4 +88,17 @@ describe('recycle bin', () => {
     expect(r.body.retention_days).toBeGreaterThanOrEqual(30);
     expect(Array.isArray(r.body.items)).toBe(true);
   });
+
+  it('restores nothing without a reason, refuses a file that is not withdrawn, and lists merged sites for a System Admin only (0.15.1452)', async () => {
+    const t = await team(app, db, 'hlc', 'hlc', R);
+    const admin = await plainAdmin(app, db);
+    const nope = '00000000-0000-4000-8000-00000000ffff';
+    expect((await t.entry.api.call('post', `/recycle-bin/documents/${nope}/restore`, { reason: 'Withdrawn by mistake' })).status).toBe(403);
+    expect((await admin.api.call('post', `/recycle-bin/documents/${nope}/restore`, {})).status).toBe(422);
+    expect((await admin.api.call('post', `/recycle-bin/documents/${nope}/restore`, { reason: 'Withdrawn by mistake' })).status).toBe(404);
+    expect((await t.entry.api.call('get', '/recycle-bin/sites')).status).toBe(403);
+    const r = await admin.api.call('get', '/recycle-bin/sites');
+    expect(r.status).toBe(200);
+    expect(Array.isArray(r.body.items)).toBe(true);
+  });
 });

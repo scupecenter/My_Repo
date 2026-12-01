@@ -31,6 +31,16 @@ describe('Settings, Recycle bin', () => {
     const row = await screen.findByTestId('rb-doc-00000000-0000-4000-8000-0000000000d1');
     expect(row).toHaveTextContent('site-survey-v2.pdf');
     expect(row).toHaveTextContent('TR101');
+    fireEvent.click(screen.getByTestId('rb-doc-restore-00000000-0000-4000-8000-0000000000d1'));
+    expect(await screen.findByTestId('rb-doc-restore-dialog')).toBeInTheDocument();
+  });
+
+  it('lists the merged-away sites read only, with a link to the kept site and no restore', async () => {
+    await signIn('pm');
+    page();
+    const row = await screen.findByTestId('rb-site-00000000-0000-4000-8000-0000000000e1');
+    expect(row).toHaveTextContent('TR199');
+    expect(screen.getByTestId('rb-site-kept-00000000-0000-4000-8000-0000000000e1')).toHaveAttribute('href', '/sites/00000000-0000-4000-8000-0000000000e2');
     expect(row.querySelector('button')).toBeNull();
   });
 

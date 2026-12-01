@@ -29,6 +29,19 @@ export class RecycleBinService {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT recycle_bin_documents_json() AS r`);
   }
 
+  /** GET /recycle-bin/sites (contract 0.15.1452): the sites hidden by a merge, read only, System Admin only. */
+  sites(auth: AuthContext): Promise<Record<string, unknown>> {
+    return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT recycle_bin_sites_json() AS r`);
+  }
+
+  /** POST /recycle-bin/documents/{id}/restore (contract 0.15.1452): a withdrawn file comes back as the current version; System Admin, step-up, reason, audited. */
+  async restoreFile(auth: AuthContext, id: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const fid = parse(uuid, id);
+    const body = parse(restoreSchema, rawBody ?? {});
+    await this.stepUp.require(auth);
+    return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT admin_restore_document_file(${fid}::uuid, ${body.reason}::text) AS r`);
+  }
+
   async restore(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const rid = parse(uuid, id);
     const version = parseIfMatch(ifMatch);
