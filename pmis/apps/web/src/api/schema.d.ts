@@ -27006,6 +27006,8 @@ export interface components {
             uom: string | null;
             reorder_level: number;
             reorder_qty: number | null;
+            /** @description 0.15.1493: optional top stock level (migration 1491); the suggested order quantity is max_level minus available. Saved with PUT /warehouse/reorder-max/{itemId}. */
+            max_level?: number | null;
             available: number;
             below_reorder: boolean;
             version: number;
