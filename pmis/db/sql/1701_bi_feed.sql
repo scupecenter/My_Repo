@@ -6,7 +6,7 @@
 --    while the feed is on. The owners are ordinary accounts a System Admin names for this (assign them one narrow region with the usual user
 --    admin); region RLS applies to the token as to any account. bi_feed_gate() re-checks on every call, so switching off or removing an
 --    owner stops the feed at once.
--- 3. bi_feed_audit_read(): one audit row for every read of the feed (dataset, rows, page). 0890 audits only refusals and last use.
+-- 3. bi_feed_audit_read(): one audit row for every read of the feed (dataset, rows, page and the id of the API token that made it). 0890 audits only refusals and last use.
 -- No new table, no view, no table grant, no role, no permission key. Function EXECUTE follows the 0890 convention.
 -- ---------------------------------------------------------------------------------------------------------------------
 SELECT set_config('app.region_ids', '*', true);
@@ -123,12 +123,12 @@ BEGIN
 END $$;
 
 -- One audit row per read of the feed.
-CREATE OR REPLACE FUNCTION bi_feed_audit_read(p_dataset text, p_rows integer, p_page integer) RETURNS void
+CREATE OR REPLACE FUNCTION bi_feed_audit_read(p_dataset text, p_rows integer, p_page integer, p_token uuid DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF p_dataset IS NULL OR p_dataset !~ '^[a-z][a-z0-9_.:-]{0,79}$' THEN RAISE EXCEPTION 'bi feed: not a dataset key' USING ERRCODE = 'check_violation'; END IF;
   PERFORM public.log_audit_write('bi_feed_read', 'bi_dataset', p_dataset, NULL,
-    jsonb_build_object('rows', greatest(coalesce(p_rows, 0), 0), 'page', greatest(coalesce(p_page, 1), 1)), 'BI feed read');
+    jsonb_build_object('rows', greatest(coalesce(p_rows, 0), 0), 'page', greatest(coalesce(p_page, 1), 1), 'token_id', p_token), 'BI feed read');
 END $$;
 
 -- Token creation: replaces 0890's door with the same rules plus the BI rule (the scope stands alone, the feed is on, the creator is a named owner).
@@ -169,13 +169,13 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['bi_feed_cfg()', 'bi_feed_require_admin()', 'bi_feed_state()', 'admin_set_bi_feed(boolean,integer,uuid[],text,integer)', 'api_token_scopes()',
-      'bi_feed_gate()', 'bi_feed_audit_read(text,integer,integer)', 'api_token_create(text,text[],timestamptz,text,text,text)'] LOOP
+      'bi_feed_gate()', 'bi_feed_audit_read(text,integer,integer,uuid)', 'api_token_create(text,text[],timestamptz,text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION bi_feed_state(), admin_set_bi_feed(boolean, integer, uuid[], text, integer), bi_feed_gate(), bi_feed_audit_read(text, integer, integer),
+    GRANT EXECUTE ON FUNCTION bi_feed_state(), admin_set_bi_feed(boolean, integer, uuid[], text, integer), bi_feed_gate(), bi_feed_audit_read(text, integer, integer, uuid),
       api_token_create(text, text[], timestamptz, text, text, text) TO pmis_app;
   END IF;
 END $$;
