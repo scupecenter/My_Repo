@@ -20,6 +20,7 @@ import { isAdmin } from '@/lib/perm';
 import { fmtDateTime } from '@/lib/time';
 import { MfaBadge, STATUS_TONE } from './Users';
 import { DateInput } from '@/components/DateInput';
+import { StandardTable } from '@/components/StandardTable';
 
 function EditDialog({ userId, rows, onClose }: { userId: string; rows: Assignment[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -193,24 +194,22 @@ export function UserDetailPage() {
           <button className="btn" data-testid="detail-copy" disabled={!rows.length} onClick={() => setDlg('copy')}><Copy size={16} />{t('users.copy')}</button>
         </div>
         {u.status === 'pending_assignment' && <p className="mb-2 rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="user-pending-note">{t('users.pending_note')}</p>}
-        <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead className="text-mute"><tr><th className="w-8" /><th className="p-2 text-start">{t('users.role')}</th><th className="p-2 text-start">{t('assign.level')}</th><th className="p-2 text-start">{t('assign.team')}</th><th className="p-2 text-start">{t('assign.regions')}</th><th className="p-2 text-start">{t('assign.modules')}</th><th className="p-2 text-start">{t('assign.validity')}</th><th className="p-2 text-start">{t('assign.profile')}</th></tr></thead>
-          <tbody data-testid="assignment-list">
-            {rows.map((a) => (
-              <tr key={a.id} className="border-t border-line" data-testid={`assignment-${a.role.code}`}>
-                <td className="p-2"><input type="checkbox" aria-label={a.role.name_en} data-testid={`assignment-select-${a.role.code}`} checked={sel.has(a.id)} onChange={() => toggle(a.id)} /></td>
-                <td className="p-2 font-semibold">{(ar && a.role.name_ar) || a.role.name_en}</td>
-                <td className="p-2"><span className="chip bg-openBg text-openInk" data-testid={`assignment-level-${a.role.code}`}>{t(`level_name.${a.permission_level}`)}</span></td>
-                <td className="p-2">{t(`team.${a.team ?? 'none'}`)}</td>
-                <td className="p-2">{scope(a.region_ids, rn as never)}</td>
-                <td className="p-2">{scope(a.module_keys, ((m: string) => t(`module.${m}`, m)) as never)}</td>
-                <td className="p-2 mono text-xs">{a.valid_from.slice(0, 10)} → {a.valid_to ? a.valid_to.slice(0, 10) : t('assign.open_ended')}</td>
-                <td className="p-2">{a.profile_ids.length ? a.profile_ids.map(pname).join(', ') : '—'}</td>
-              </tr>
-            ))}
-            {!rows.length && <tr><td colSpan={8} className="p-4 text-center text-mute" data-testid="assignments-empty">{t('users.no_assignments')}</td></tr>}
-          </tbody>
-        </table></div>
+        {!rows.length ? <p className="p-4 text-center text-mute" data-testid="assignments-empty">{t('users.no_assignments')}</p> : (
+          <StandardTable<Assignment> screen="user-assignments" testid="assignment-list" ariaLabel={t('users.assignments')} search={false} export={false} exportName="user-assignments" noun="items"
+            cols={[
+              { id: 'select', label: '', w: 44, action: true, text: () => '', head: <span className="sr-only">{t('assign.select_row')}</span>, cell: (a) => (
+                <input type="checkbox" aria-label={a.role.name_en} data-testid={`assignment-select-${a.role.code}`} checked={sel.has(a.id)} onChange={() => toggle(a.id)} />
+              ) },
+              { id: 'role', label: t('users.role'), w: 200, pinned: true, text: (a) => (ar && a.role.name_ar) || a.role.name_en, cell: (a) => <span className="font-semibold">{(ar && a.role.name_ar) || a.role.name_en}</span> },
+              { id: 'level', label: t('assign.level'), w: 140, text: (a) => t(`level_name.${a.permission_level}`), cell: (a) => <span className="chip bg-openBg text-openInk" data-testid={`assignment-level-${a.role.code}`}>{t(`level_name.${a.permission_level}`)}</span> },
+              { id: 'team', label: t('assign.team'), w: 120, text: (a) => t(`team.${a.team ?? 'none'}`), cell: (a) => t(`team.${a.team ?? 'none'}`) },
+              { id: 'regions', label: t('assign.regions'), w: 200, multi: true, text: (a) => scope(a.region_ids, rn as never), cell: (a) => scope(a.region_ids, rn as never) },
+              { id: 'modules', label: t('assign.modules'), w: 200, multi: true, text: (a) => scope(a.module_keys, ((m: string) => t(`module.${m}`, m)) as never), cell: (a) => scope(a.module_keys, ((m: string) => t(`module.${m}`, m)) as never) },
+              { id: 'validity', label: t('assign.validity'), w: 220, text: (a) => `${a.valid_from.slice(0, 10)} → ${a.valid_to ? a.valid_to.slice(0, 10) : t('assign.open_ended')}`, cell: (a) => <span className="mono text-xs">{a.valid_from.slice(0, 10)} → {a.valid_to ? a.valid_to.slice(0, 10) : t('assign.open_ended')}</span> },
+              { id: 'profile', label: t('assign.profile'), w: 200, multi: true, text: (a) => (a.profile_ids.length ? a.profile_ids.map(pname).join(', ') : ''), cell: (a) => (a.profile_ids.length ? a.profile_ids.map(pname).join(', ') : '—') },
+            ]}
+            rows={rows} rowId={(a) => a.id} rowTestId={(a) => `assignment-${a.role.code}`} />
+        )}
       </section>
       <section className="card p-4" data-testid="org-card">
         <div className="mb-2 flex flex-wrap items-center gap-2">
