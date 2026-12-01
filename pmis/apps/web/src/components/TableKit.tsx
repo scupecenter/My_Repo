@@ -637,7 +637,7 @@ export function BulkBar({
       aria-live="polite"
       aria-label={t("table.bulk")}
       data-testid={testid}
-      className="card sticky bottom-2 z-30 mt-2 flex flex-wrap items-center gap-2 border-accent px-3 py-2 text-sm shadow-lg"
+      className="card sticky bottom-2 z-30 mt-2 flex flex-wrap items-center gap-2 border-accent px-3 py-2 text-sm shadow-pop"
     >
       <b data-testid={`${testid}-count`}>{t("table.selected", { count })}</b>
       <span className="text-mute" data-testid={`${testid}-scope`}>
