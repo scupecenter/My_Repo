@@ -260,6 +260,7 @@ BEGIN
       'admin_save_outbound_channel(text,boolean,text,text,text,boolean,jsonb,integer,integer[],text,integer)', 'admin_outbound_test(uuid,text)', 'admin_outbound_requeue(uuid,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
+    REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM pmis_app;  -- the channels (and their encrypted key) are written only through the admin_*outbound_channel doors (owner pmis_definer)
   END IF;
 END $$;
 
