@@ -14,6 +14,9 @@ One isolated connection from the workspace to a model that speaks the OpenAI-com
 - **Per-use audit.** Every call is one `ai_calls` row (who, feature, model, byte counts, status). Prompt and answer text are stored only while the admin switches `keep_text` on. A redaction list (literal texts) is applied to outgoing prompts.
 - **No new dependency.** Plain HTTPS with a timeout and size caps; no SDK.
 
+## The read-only feed token
+The link's read path uses the existing **personal API tokens** (`docs/spec/personal-api-tokens.md`, migration 0890, off by default): a read-only, scoped token that reads as its owner, with row security still the gate. The AI link needs no new token kind and no new table for reads: an admin creates a token with only the read scopes the feed needs and stores it as the provider key of Settings > AI (encrypted, write-only). Read-only is the default state of the whole link; the write design is a separate spec (`docs/spec/ai-write-link.md`) and stays off unless the owner answers its questions.
+
 ## Feature switches
 draft_text, summarize, nl_search, data_quality, doc_reading. The switches ship with the foundation; each feature's own UI and endpoint lands in its own PR and works only while its switch is on.
 
