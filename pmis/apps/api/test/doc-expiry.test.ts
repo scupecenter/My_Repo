@@ -1,7 +1,8 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeUser, superDb } from './helpers';
-import { makeSite, makeTask } from './wf-helpers';
+import { regCell } from './reg-helpers';
+import { addAssignment, makeSite, makeTask, newRole } from './wf-helpers';
 
 /**
  * Migration 1590 (ENG-1): doc_expiry_notify(). In-app notice to the holder of the task of an approved document slot whose type tracks expiry, once per slot, date and
@@ -99,5 +100,45 @@ describe('doc_expiry_notify', () => {
     await setting({ enabled: true, lead_days: [30], repeat_days: 0, recipients: 'nonsense' });
     const j = (await db.query(`SELECT expiry_documents_json() AS j`).catch(() => null))?.rows[0]?.j as { recipients?: string } | undefined;
     if (j) expect(j.recipients).toBe('matrix');
+  });
+
+  it('recipients (migration 1610): a register slot goes to the Matrix holders, the uploader of the current file, or both, only to people with access', async () => {
+    const roleId = await newRole(db);
+    const holder = await makeUser(db, { status: 'active' });
+    const uploader = await makeUser(db, { status: 'active' });
+    const outsider = await makeUser(db, { status: 'active' });
+    for (const u of [holder, uploader]) await addAssignment(db, u.id, { roleId, regions: [REGION], modules: ['permits_hse'] });
+    await regCell(db, 'permits_hse', REGION, 'entry', { user: [holder.id] });
+    const site = await makeSite(db, REGION, { prefix: 'DRC' });
+    const dt = await db.query(`INSERT INTO document_types (code, name_en, has_expiry, updated_at) VALUES ($1, 'Expiry doc', true, now()) RETURNING id`, [`DRC${Math.floor(Math.random() * 1e9)}`]);
+    const mk = async (uploadedBy: string): Promise<string> => {
+      const s = await db.query(
+        `INSERT INTO document_slots (register_entity_id, register_key, site_id, region_id, doc_type_id, status, valid_to) VALUES (gen_random_uuid(), 'permits_hse', $1, $2, $3, 'approved', cal_today() + 5) RETURNING id`,
+        [site.id, REGION, dt.rows[0].id],
+      );
+      await db.query(
+        `INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, size_bytes, sha256, uploaded_by)
+         VALUES ($1, gen_random_uuid(), 'permit.pdf', 'permit.pdf', $2, 'application/pdf', 10, 'x', $3)`,
+        [s.rows[0].id, `drc/${Date.now()}-${Math.random()}`, uploadedBy],
+      );
+      return s.rows[0].id as string;
+    };
+    const who = async (slotId: string, rule: string): Promise<string[]> => {
+      await setting({ enabled: true, lead_days: [30], repeat_days: 0, recipients: rule });
+      return (await db.query(`SELECT x::text AS u FROM doc_expiry_recipients($1) x`, [slotId])).rows.map((r) => r.u as string);
+    };
+    const s1 = await mk(uploader.id);
+    const matrix = await who(s1, 'matrix');
+    expect(matrix).toContain(holder.id);
+    expect(matrix).not.toContain(uploader.id);
+    expect(await who(s1, 'responsible')).toEqual([uploader.id]);
+    const both = await who(s1, 'both');
+    expect(both).toContain(holder.id);
+    expect(both).toContain(uploader.id);
+    // an uploader with no access to the record is not told; the Matrix holders are
+    const s2 = await mk(outsider.id);
+    const fallback = await who(s2, 'responsible');
+    expect(fallback).not.toContain(outsider.id);
+    expect(fallback).toContain(holder.id);
   });
 });
