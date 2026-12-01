@@ -559,6 +559,8 @@ const obView = () => ({ enabled: obState.enabled, locked: false, version: obStat
 type ObChannel = { channel: 'whatsapp' | 'sms' | 'telegram' | 'mock'; enabled: boolean; provider: 'default'; sender: string; has_key: boolean; to_recipient: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
 const chInit = (): ObChannel[] => (['whatsapp', 'sms', 'telegram', 'mock'] as const).map((channel) => ({ channel, enabled: false, provider: 'default', sender: '', has_key: false, to_recipient: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], version: 1, updated_at: '2026-12-01T09:00:00Z', queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }));
 let chState = chInit();
+/** the channels the organisation sends to the recipient on (0.15.1008); read by the personal notification mock */
+export const recipientChannelsMock = (): ('whatsapp' | 'sms')[] => chState.filter((c) => c.enabled && c.to_recipient && (c.channel === 'whatsapp' || c.channel === 'sms')).map((c) => c.channel as 'whatsapp' | 'sms');
 const chView = () => ({ master_enabled: obState.enabled, locked: false, channels: chState });
 
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */

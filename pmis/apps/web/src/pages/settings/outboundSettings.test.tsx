@@ -45,11 +45,33 @@ describe('outbound notifications', () => {
     expect(ov.event_kinds).toEqual(expect.arrayContaining(['record_created', 'record_status_changed', 'record_approved', 'record_deleted']));
     expect(ov.register_keys.length).toBeGreaterThan(0);
   }, 30_000);
-  it('N-063: lists WhatsApp, SMS and Telegram as webhook routes; no provider setup in the app', async () => {
+  it('N-063: every channel is off with no key; a channel is set up with a reason, the key stays write-only and the switch for the recipient shows only for numbers', async () => {
     await signIn('pm');
+    const u = userEvent.setup();
     open();
-    expect(await screen.findByTestId('outbound-channel-whatsapp')).toHaveTextContent(/webhook/);
-    expect(screen.getByTestId('outbound-channel-sms')).toBeInTheDocument();
-    expect(screen.getByTestId('outbound-channel-telegram')).toBeInTheDocument();
-  });
+    expect(await screen.findByTestId('outbound-channel-whatsapp')).toBeInTheDocument();
+    for (const c of ['whatsapp', 'sms', 'telegram', 'mock']) expect(screen.getByTestId(`outbound-channel-state-${c}`)).toHaveTextContent(/Off|متوقفة/);
+    await u.click(screen.getByTestId('outbound-channel-edit-telegram'));
+    expect(screen.queryByTestId('outbound-channel-to-recipient')).toBeNull();
+    expect(screen.queryByTestId('outbound-channel-sender')).toBeNull();
+    await u.keyboard('{Escape}');
+    await u.click(screen.getByTestId('outbound-channel-edit-sms'));
+    expect(screen.getByTestId('outbound-channel-to-recipient')).not.toBeChecked();
+    await u.type(screen.getByTestId('outbound-channel-sender'), 'Aljeel');
+    await u.type(screen.getByTestId('outbound-channel-key'), 'ACabcdef12345678:token1234567890');
+    await u.click(screen.getByTestId('outbound-channel-enabled'));
+    await u.click(screen.getByTestId('outbound-channel-to-recipient'));
+    await u.type(await screen.findByTestId('outbound-channel-dialog-reason'), 'Owner approved SMS');
+    await u.click(screen.getByTestId('outbound-channel-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('outbound-channel-state-sms')).toHaveTextContent(/On|تعمل/));
+    expect(screen.getByTestId('outbound-channel-state-sms')).toHaveTextContent(/Key saved|المفتاح محفوظ/);
+    const ch = await api.get<{ channels: { channel: string; has_key: boolean; to_recipient: boolean }[] }>('/settings/integrations/outbound/channels');
+    expect(ch.channels.find((c) => c.channel === 'sms')).toMatchObject({ has_key: true, to_recipient: true });
+    expect(JSON.stringify(ch)).not.toContain('token1234567890');
+    const mine = await api.get<{ version: number; recipient_channels: string[]; channel_optout: string[] }>('/me/notification-prefs');
+    expect(mine.recipient_channels).toEqual(['sms']);
+    expect(mine.channel_optout).toEqual([]);
+    const after = await api.put<{ channel_optout: string[] }>('/me/notification-prefs', { version: mine.version, body: { channel_optout: ['sms'] } });
+    expect(after.channel_optout).toEqual(['sms']);
+  }, 30_000);
 });
