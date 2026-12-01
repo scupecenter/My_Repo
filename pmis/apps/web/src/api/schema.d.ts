@@ -4863,6 +4863,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Planned versus actual cost per site and per contractor (0.15.673)
+         * @description 0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only.
+         */
+        get: operations["getFinanceBudget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports/schedules": {
         parameters: {
             query?: never;
@@ -5015,6 +5035,33 @@ export interface paths {
         /** Settings visible to the caller (admin sees all keys) */
         get: operations["listSettings"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fill rules of the register links, with the declared links and the fields to pick from
+         * @description 0.15.648 (migration 0772, automation item 9). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
+         */
+        get: operations["getLinkFills"];
+        /**
+         * Save link fill rules (reason, If-Match, audited)
+         * @description 0.15.648. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
+         *     "when a record of this register gets its final approval, copy this field of it into that field of the record it links to". Only a linked record still in entry is filled,
+         *     only an empty field, never over a value a person typed, and each fill is audited (`register_link_fill`). Seeded empty.
+         *     Field errors: `unknown_link`, `unknown_field`, `type_mismatch`, `duplicate`, `invalid`.
+         */
+        put: operations["setLinkFills"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6442,6 +6489,30 @@ export interface paths {
          * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
          */
         put: operations["setCompanyScoreSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/finance-budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The planned budgets (0.15.673)
+         * @description 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getFinanceBudgets"];
+        /**
+         * Save the planned budgets (reason, If-Match, audited)
+         * @description 0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
+         */
+        put: operations["setFinanceBudgets"];
         post?: never;
         delete?: never;
         options?: never;
@@ -15248,6 +15319,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/link-triggers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The link triggers and the declared links with their copyable fields (0.15.488)
+         * @description 0.15.488 (migration 0629). System Admin. Date and list fields only, same type on both sides, never derived.
+         */
+        get: operations["getLinkTriggers"];
+        put?: never;
+        /**
+         * Declare a link trigger (0.15.488)
+         * @description 0.15.488 (migration 0629). System Admin, with a reason. Off unless `enabled` is true. One trigger per link and target field (422 `duplicate`).
+         */
+        post: operations["createLinkTrigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-triggers/{trigger_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or switch a link trigger (0.15.488)
+         * @description 0.15.488 (migration 0629). System Admin, with a reason. The link and the target field of a trigger never change.
+         */
+        put: operations["updateLinkTrigger"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-triggers/{trigger_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry run of a link trigger (0.15.488)
+         * @description 0.15.488 (migration 0629). System Admin. What a run would propose now (at most 200 rows shown, the total counted). Writes nothing.
+         */
+        post: operations["previewLinkTrigger"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/link-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's proposed updates from link triggers (0.15.488)
+         * @description 0.15.488 (migration 0629). Entry holders of the target row of the Matrix, or an admin of settings. `status` is open (default), applied, dismissed or all.
+         */
+        get: operations["getLinkProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/link-proposals/{proposal_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the proposed new version (0.15.488)
+         * @description 0.15.488 (migration 0629). Makes a new version of the approved target record with the proposed value through the existing new-version and edit calls, as the caller; it stays in entry and goes through the approval chain. 404 for a proposal the caller may not see, 409 when it is closed.
+         */
+        post: operations["applyLinkProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/link-proposals/{proposal_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a proposed update (0.15.488)
+         * @description 0.15.488 (migration 0629). Closes the proposal without changing any record.
+         */
+        post: operations["dismissLinkProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dashboard-layout": {
         parameters: {
             query?: never;
@@ -15402,6 +15597,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        LinkFillField: {
+            code: string;
+            label_en: string;
+            label_ar?: string | null;
+            field_type: string;
+        };
+        LinkFill: {
+            register_key: string;
+            link_field: string;
+            target_field: string;
+            source_field: string;
+            sort_order: number;
+            is_active: boolean;
+        };
+        LinkFills: {
+            rows: components["schemas"]["LinkFill"][];
+            links: {
+                register_key: string;
+                link_field: string;
+                target_register: string;
+                source_fields: components["schemas"]["LinkFillField"][];
+                target_fields: components["schemas"]["LinkFillField"][];
+            }[];
+            version: number;
+            can_edit: boolean;
+        };
+        LinkFillsInput: {
+            reason: string;
+            rows: {
+                register_key: string;
+                link_field: string;
+                target_field: string;
+                source_field: string;
+                sort_order?: number;
+                is_active?: boolean;
+            }[];
+        };
         StartChecklist: {
             done: number;
             total: number;
@@ -15658,6 +15890,16 @@ export interface components {
                 regions?: number[];
                 /** @description 0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts). */
                 view?: Record<string, never>;
+                /**
+                 * @description 0.15.861. The executive weekly pack. Alone: not with parts, view or regions (422).
+                 * @enum {string}
+                 */
+                pack?: "weekly";
+                /**
+                 * @description 0.15.861. File form of the weekly pack (default xlsx); needs pack.
+                 * @enum {string}
+                 */
+                format?: "xlsx" | "pdf";
             };
             enabled?: boolean;
             /** @description 0.15.584. Mail the owner when the export is done or failed. */
@@ -15677,6 +15919,10 @@ export interface components {
                 parts?: string[];
                 regions?: number[];
                 view?: Record<string, never>;
+                /** @enum {string} */
+                pack?: "weekly";
+                /** @enum {string} */
+                format?: "xlsx" | "pdf";
             };
             enabled: boolean;
             /** @description 0.15.584. */
@@ -16771,6 +17017,16 @@ export interface components {
          *     caller cannot read are omitted or nulled; System Admin is the only exception.
          */
         MasterExportRequest: {
+            /**
+             * @description 0.15.861. The executive weekly pack as one file: dashboard KPIs, S-curve, open risks, delay attribution and the warehouse stock summary (received, issued, remaining). Sent alone (422 with parts, view or regions). Needs the dashboard export right.
+             * @enum {string}
+             */
+            pack?: "weekly";
+            /**
+             * @description 0.15.861. With pack: the file form (default xlsx). pdf needs the PDF engine on the server.
+             * @enum {string}
+             */
+            format?: "xlsx" | "pdf";
             /** @description Parts to export. Omitted or empty = whole project (`kind` = `full`). A part the caller may not export is 403 and `errors[]` lists the denied parts. */
             parts?: components["schemas"]["ExportPartKey"][];
             view?: components["schemas"]["ExportView"];
@@ -16793,7 +17049,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -20966,6 +21222,59 @@ export interface components {
             quality_fail_pct: components["schemas"]["PerfPair"];
             contract_expiry_days: components["schemas"]["PerfPair"];
         };
+        FinanceBudgetLine: {
+            /** @enum {string} */
+            scope: "site" | "party";
+            /**
+             * Format: uuid
+             * @description The site id (scope site) or the external party id (scope party).
+             */
+            ref: string;
+            planned: number;
+            note?: string;
+        };
+        FinanceBudgets: {
+            currency: string;
+            lines: components["schemas"]["FinanceBudgetLine"][];
+        };
+        FinanceBudgetsSetting: {
+            budgets: components["schemas"]["FinanceBudgets"];
+            version: number;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        FinanceBudgetReportLine: {
+            /** @enum {string} */
+            scope: "site" | "party";
+            /** Format: uuid */
+            ref: string;
+            label: string;
+            note?: string | null;
+            planned: number;
+            actual: number;
+            paid: number;
+            open: number;
+            variance: number;
+            used_pct: number | null;
+            invoices: number;
+            over: boolean;
+        };
+        FinanceBudgetTotals: {
+            planned: number;
+            actual: number;
+            paid: number;
+        };
+        FinanceBudgetReport: {
+            available: boolean;
+            currency: string;
+            lines: components["schemas"]["FinanceBudgetReportLine"][];
+            totals: {
+                site: components["schemas"]["FinanceBudgetTotals"];
+                party: components["schemas"]["FinanceBudgetTotals"];
+            } | null;
+        };
         ContractorPerformanceThresholds: {
             thresholds: components["schemas"]["ContractorPerformanceSettings"];
             version: number;
@@ -21369,6 +21678,11 @@ export interface components {
             enabled?: boolean;
             banner?: boolean;
         };
+        /** @description 0.15.1074: DB-P10: one Compare with period for all dashboard cards (Settings > Screens > Dashboard). */
+        UiDashCompareAll: {
+            all_cards?: boolean;
+            remember?: boolean;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -21416,6 +21730,7 @@ export interface components {
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
+            dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -21434,6 +21749,7 @@ export interface components {
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
+            dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -22372,7 +22688,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "warranty_dlp";
         RegisterField: {
             code: string;
             label_en: string;
@@ -27261,6 +27577,72 @@ export interface components {
                 [key: string]: unknown;
             };
             position: number;
+        };
+        LinkTriggerInput: {
+            register_key: string;
+            /** @description The declared link (a field of register_key). */
+            field_code: string;
+            source_field: string;
+            target_field: string;
+            enabled?: boolean;
+            reason: string;
+        };
+        LinkTriggerField: {
+            code: string;
+            field_type: string;
+        };
+        LinkTriggersResponse: {
+            links: {
+                register_key: string;
+                field_code: string;
+                target_register: string;
+                source_fields: components["schemas"]["LinkTriggerField"][];
+                target_fields: components["schemas"]["LinkTriggerField"][];
+            }[];
+            triggers: {
+                /** Format: uuid */
+                id: string;
+                register_key: string;
+                field_code: string;
+                target_register: string;
+                source_field: string;
+                target_field: string;
+                enabled: boolean;
+                rev: number;
+                open_proposals: number;
+            }[];
+        };
+        LinkTriggerPreview: {
+            /** @enum {boolean} */
+            dry_run: true;
+            total: number;
+            items: {
+                source_code?: string | null;
+                target_register: string;
+                target_code?: string | null;
+                before?: string | null;
+                after?: string | null;
+            }[];
+        };
+        LinkProposal: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "open" | "applied" | "dismissed";
+            target_register: string;
+            /** Format: uuid */
+            target_record: string;
+            target_version?: number;
+            target_code?: string | null;
+            target_field: string;
+            before?: string | null;
+            after: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: uuid */
+            new_record?: string | null;
         };
         /** @description 0.15.585: the caller's own card order and hidden cards of one dashboard tab, with the version to send back on save. */
         UserDashboardTab: {
@@ -37458,6 +37840,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getFinanceBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     listExportSchedules: {
         parameters: {
             query?: never;
@@ -37722,6 +38125,61 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    getLinkFills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkFills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setLinkFills: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkFillsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkFills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getSiteMergePreview: {
         parameters: {
             query: {
@@ -37781,7 +38239,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinkCatalogue: {
@@ -40468,6 +40925,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getFinanceBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The budgets. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFinanceBudgets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    budgets: components["schemas"]["FinanceBudgets"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getContractorPerformanceThresholds: {
@@ -56237,6 +56749,202 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getLinkTriggers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The triggers and the links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkTriggersResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createLinkTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateLinkTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trigger_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewLinkTrigger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trigger_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposals a run would write. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkTriggerPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getLinkProposals: {
+        parameters: {
+            query?: {
+                status?: "open" | "applied" | "dismissed" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The proposals, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LinkProposal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    applyLinkProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Applied. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "applied";
+                        /** Format: uuid */
+                        new_record: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    dismissLinkProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dismissed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        status: "dismissed";
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMyDashboardLayouts: {
