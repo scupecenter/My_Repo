@@ -790,7 +790,7 @@ export const useSetReminderDays = () => {
 }; 
 
 
-/** 0.15.1632 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
+/** 0.15.1634 (DI-5): who may merge duplicate sites (imports.merge), and the log of the merges. */
 export type ImportsMerge = import('./schema').components['schemas']['ImportsMerge'];
 export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
 export const useImportsMerge = () => useQuery({ queryKey: ['imports-merge'], queryFn: () => api.get<ImportsMerge>('/settings/imports/merge') });

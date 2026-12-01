@@ -535,7 +535,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/imports/match'],
   ['put', '/settings/imports/match'],
   ['post', '/settings/imports/match/test'],
-  // Contract 0.15.1632 (migration 1632): who may merge duplicate sites, and the merge log.
+  // Contract 0.15.1634 (migration 1634): who may merge duplicate sites, and the merge log.
   ['get', '/settings/imports/merge'],
   ['put', '/settings/imports/merge'],
   ['get', '/settings/site-merge/log'],

@@ -138,7 +138,7 @@ export class ImportsSettingsService {
     return r[0]!.j;
   }
 
-  /** GET /settings/imports/merge (DI-5, migration 1632): whether a holder of templates edit may merge duplicate sites. */
+  /** GET /settings/imports/merge (DI-5, migration 1634): whether a holder of templates edit may merge duplicate sites. */
   async getMerge() {
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { updated_by: string | null } }[]>(Prisma.sql`SELECT imports_merge_json() AS j`);
     const j = r[0]!.j;
