@@ -87,12 +87,12 @@ END $$;
 
 -- The result of one attempt. ok: sent with the provider message id. Not ok and not retryable (a wrong key or number): dead at once. Otherwise the next attempt follows the
 -- backoff of the channel, and the delivery is dead when its attempts are used.
-CREATE OR REPLACE FUNCTION outbound_mark_channel(p_id uuid, p_ok boolean, p_retry boolean, p_provider_id text, p_http integer, p_error text) RETURNS void
+CREATE OR REPLACE FUNCTION outbound_mark_channel(p_id uuid, p_ok boolean, p_retry boolean, p_provider_id text, p_http integer, p_error text) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE a integer; ch text; m integer; bo integer[];
 BEGIN
   SELECT l.attempts, l.channel INTO a, ch FROM public.outbound_deliveries l WHERE l.id = p_id FOR UPDATE;
-  IF NOT FOUND THEN RETURN; END IF;
+  IF NOT FOUND THEN RETURN NULL; END IF;
   SELECT c.max_attempts, c.backoff_minutes INTO m, bo FROM public.outbound_channels c WHERE c.channel = ch;
   m := coalesce(m, 3);
   IF p_ok THEN
@@ -103,6 +103,7 @@ BEGIN
     UPDATE public.outbound_deliveries SET last_status = p_http, last_error = left(p_error, 300),
       next_attempt_at = now() + make_interval(mins => coalesce(bo[least(a, cardinality(bo))], 5)) WHERE id = p_id;
   END IF;
+  RETURN NULL;
 END $$;
 
 -- Settings: the channels with their counts (no key, only has_key).
