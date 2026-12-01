@@ -24,6 +24,8 @@ Grouped counts in lists and the other items of the program.
 
 ## Batch 2 (L-A1): the panel in the remaining places
 
+Status: built in this batch's PR (the two APPLY placements; the skips need nothing).
+
 Agreed 2026-11-29: the Related records panel everywhere the six kinds appear, not only where batch 1 placed it. Same endpoint (`GET /entities/{kind}/{id}/related`), same `EntityRelated` component, same security behaviour (a group the caller may not read is left out whole, counts included). Read only; no migration, no contract change.
 
 ### Inventory (apply / skip)
