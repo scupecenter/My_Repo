@@ -38,6 +38,10 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION register_link_warnings(text, jsonb, uuid) TO pmis_app;
   END IF;
+  -- the staging function of the data upload is SECURITY DEFINER (owner pmis_definer, as the other link functions of 0410): the internal owner role may call it, no user role gets more
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT EXECUTE ON FUNCTION register_link_warnings(text, jsonb, uuid) TO pmis_definer;
+  END IF;
 END $$;
 
 -- The data upload (register sheets) reports the same warning on the staged row. Two in-place patches from the stored text (asserted, idempotent), as 0642 did:
