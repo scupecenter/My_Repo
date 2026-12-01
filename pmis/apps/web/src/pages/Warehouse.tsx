@@ -1,3 +1,5 @@
+import { useWarehouseBins } from '@/api/warehouseBins';
+import { ItemBinsButton } from '@/components/ItemBins';
 import { EntityQrButton, entityLink, SerialLabelsButton } from '@/components/EntityQr';
 import { Lock, Pencil, Plus } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
@@ -70,6 +72,10 @@ function Items() {
     setCv(d && d.mode === 'edit' ? Object.fromEntries(Object.entries(d.item.custom ?? {}).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])) : {});
     setFe({}); setErr(null); setDlg(d);
   };
+  // item 10 (migration 1447): the bin per store, only while the setting is on
+  const allBins = useWarehouseBins();
+  const binsOn = allBins.data?.enabled === true;
+  const binText = (id: string) => (allBins.data?.items ?? []).filter((b) => b.item_id === id).map((b) => `${b.site_code}: ${b.bin_location}`).join(', ');
   const colLabel = (c: ItemColumn) => (i18n.language === 'ar' && c.label_ar) || c.label_en;
   const showVal = (c: ItemColumn, v: unknown) => (v === null || v === undefined || v === '' ? '—' : c.data_type === 'bool' ? t(v ? 'wh.yes' : 'wh.no') : String(v));
   const set = (k: keyof Form) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -128,11 +134,12 @@ function Items() {
       cell: (x) => <>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => x.uom },
     { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
+    ...(binsOn ? [{ id: 'bin', label: t('wh.bins_column'), w: 180, multi: true, text: (x: WarehouseItem) => binText(x.id), cell: (x: WarehouseItem) => <span data-testid={`wh-bin-${x.code}`}>{binText(x.id) || '—'}</span> } as StdCol<WarehouseItem>] : []),
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
-    { id: 'qr', label: t('entity_qr.column'), w: 150, multi: true, action: true, text: () => '', cell: (x) => <span className="flex flex-wrap gap-1"><EntityQrButton testid={`wh-qr-${x.code}`} labels={[{ url: entityLink('warehouse_item', { code: x.code }), code: x.code, name: x.name_en, name_ar: x.name_ar, lines: [x.category ?? '', x.uom ?? ''].filter(Boolean) }]} />{x.serial_tracked && <SerialLabelsButton item={{ id: x.id, code: x.code, name_en: x.name_en, name_ar: x.name_ar }} />}</span> },
+    { id: 'qr', label: t('entity_qr.column'), w: 150, multi: true, action: true, text: () => '', cell: (x) => <span className="flex flex-wrap gap-1"><EntityQrButton testid={`wh-qr-${x.code}`} labels={[{ url: entityLink('warehouse_item', { code: x.code }), code: x.code, name: x.name_en, name_ar: x.name_ar, lines: [x.category ?? '', x.uom ?? '', ...(binsOn && binText(x.id) ? [`${t('wh.bins_column')}: ${binText(x.id)}`] : [])].filter(Boolean) }]} />{binsOn && <ItemBinsButton item={{ id: x.id, code: x.code }} admin={admin} />}{x.serial_tracked && <SerialLabelsButton item={{ id: x.id, code: x.code, name_en: x.name_en, name_ar: x.name_ar }} />}</span> },
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
     { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
