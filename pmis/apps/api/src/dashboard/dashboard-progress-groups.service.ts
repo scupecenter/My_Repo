@@ -6,7 +6,7 @@ import { oneParam, type Query } from '../common/query';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { dashboardParams } from './dashboard.service';
-import { progressByGroup, varianceByGroup, type ProgressUnit, type VarianceUnit } from './dashboard-progress-groups.rules';
+import { progressByGroup, type ProgressUnit } from './dashboard-progress-groups.rules';
 
 const GROUPS = ['region', 'contractor'] as const;
 type Group = (typeof GROUPS)[number];
@@ -46,43 +46,6 @@ export class DashboardProgressGroupsService {
     });
     const groups = progressByGroup(units, {}, refDate).map((g) => ({ ...g, name: names.get(g.group_key) ?? '' }));
     return { as_of: new Date().toISOString(), ref_date: refDate, group, scope_regions: scope, groups };
-  }
-
-  /**
-   * GET /dashboard/baseline-variance (contract 0.15.951, R2-2): baseline against actual per group and milestone, with the
-   * baseline version the dates come from and when it was approved (the snapshot taken at approval). Same scope, filters and
-   * grouping as progress-groups; working days from the project calendar (cal_workdays_between, as the site pipeline).
-   */
-  async variance(_auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
-    const { rows, group, refDate, scope } = await this.load(q, true);
-    const names = new Map<string, string>();
-    const units: VarianceUnit[] = rows.flatMap((r) => {
-      const key = r.group_key ?? '';
-      names.set(key, r.group_name ?? '');
-      return r.baseline_date === null ? [] : [{ group_key: key, site_id: r.site_id, milestone_code: r.milestone_code, baseline_date: r.baseline_date, actual_date: r.actual_date, wd: r.wd === null ? null : Number(r.wd) }];
-    });
-    const v = await this.db.tx.$queryRaw<{ version: number; label: string | null; approved_at: string | null }[]>(Prisma.sql`
-      SELECT version, label, approved_at::text AS approved_at FROM baseline_versions WHERE status = 'approved' ORDER BY version DESC LIMIT 1`);
-    const out = varianceByGroup(units, refDate);
-    const keys = [...new Set(out.map((r) => r.group_key))];
-    const groups = keys.map((k) => {
-      const ms = out.filter((r) => r.group_key === k);
-      const ach = ms.reduce((a, r) => a + r.achieved, 0);
-      return {
-        group_key: k,
-        name: names.get(k) ?? '',
-        units: ms.reduce((a, r) => a + r.units, 0),
-        achieved: ach,
-        on_time: ms.reduce((a, r) => a + r.on_time, 0),
-        overdue_open: ms.reduce((a, r) => a + r.overdue_open, 0),
-        milestones: ms.map(({ group_key: _g, ...rest }) => rest),
-      };
-    }).sort((a, b) => b.overdue_open - a.overdue_open || a.group_key.localeCompare(b.group_key));
-    return {
-      as_of: new Date().toISOString(), ref_date: refDate, group, scope_regions: scope,
-      baseline: v[0] ? { version: v[0].version, label: v[0].label, approved_at: v[0].approved_at } : null,
-      groups,
-    };
   }
 
   private async load(q: Query, withWd = false) {

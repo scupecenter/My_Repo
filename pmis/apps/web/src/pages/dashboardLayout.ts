@@ -25,7 +25,7 @@ export function tabRows(
     ...order.filter(known).map((code) => ({ code, shown: true })),
     ...cards
       .filter((c) => !order.includes(c) && !hidden.includes(c))
-      .map((code) => ({ code, shown: true })),
+      .map((code) => ({ code, shown: code !== 'ops_baseline_variance' })),
     ...hidden
       .filter(known)
       .filter((c) => !order.includes(c))

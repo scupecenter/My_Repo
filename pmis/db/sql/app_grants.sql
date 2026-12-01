@@ -125,3 +125,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM pmis_app;  -- 025
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
+
+-- 1440: snapshot rows are append-only through the version capture trigger, region-scoped.
+REVOKE UPDATE, DELETE, TRUNCATE ON baseline_variance_snapshots FROM pmis_app;

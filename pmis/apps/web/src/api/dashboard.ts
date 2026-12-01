@@ -91,14 +91,11 @@ export const useDashboardProgressGroups = (q: DashboardQuery, group: 'region' | 
 };
 
 export type DashboardBaselineVariance = S['DashboardBaselineVariance'];
-/** R2-2, read only: baseline against actual per region or contractor and milestone (contract 0.15.951). */
-export const useDashboardBaselineVariance = (q: DashboardQuery, group: 'region' | 'contractor', enabled = true) => {
-  const query = { ...clean({ region_id: q.region_id, project_phase: q.project_phase }), group };
+/** R2-2, read only: baseline against actual per region or contractor and milestone (contract 0.15.1440). */
+export const useDashboardBaselineVariance = (q: DashboardQuery, group: 'region' | 'contractor', options: { baseline_version?: string; group_key?: string; milestone_code?: string; page?: number } = {}) => {
+  const query = { ...clean({ region_id: q.region_id, project_phase: q.project_phase, ref_date: q.ref_date, view: q.view }), group, ...options };
   return useQuery({
-    queryKey: ['dashboard-baseline-variance', query],
-    staleTime: 30_000,
-    enabled,
-    placeholderData: keepPreviousData,
+    queryKey: ['dashboard-baseline-variance', query], staleTime: 30_000,
     queryFn: () => api.get<DashboardBaselineVariance>('/dashboard/baseline-variance', { query }),
   });
 };

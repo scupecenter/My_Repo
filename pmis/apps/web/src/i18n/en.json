@@ -4226,7 +4226,13 @@
       "avg": "Average variance (days)",
       "worst": "Worst overdue (days)",
       "no_contractor": "No contractor",
-      "empty": "No site has an approved baseline yet."
+      "empty": "No site has an approved baseline yet.",
+      "version": "Baseline version",
+      "legacy": "Legacy baseline: dates captured on {{date}}, not reconstructed from approval history.",
+      "drill": "Show overdue sites for {{group}}, {{milestone}}",
+      "detail": "{{milestone}}: {{count}} overdue sites",
+      "previous": "Previous",
+      "next": "Next"
     },
 "progress_groups": {
       "title": "Progress by region and contractor",

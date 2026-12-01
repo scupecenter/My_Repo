@@ -173,3 +173,6 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-29 (perf fix, migration 0871, contract 0.15.871): the 0593 site-complexity coefficient map `_dscf` is built once per transaction and key instead of per dash_core call (the weekly snapshot rebuilt it per region), the weighting setting is read once per call instead of per site row, and applicability is one pass over task_instances; same figures. Source: `dash_build_items` / `dash_build_items_snap`.
 - 2026-11-29 (N-076, migration 0850, contract 0.15.850): the "My day" strip at the top of My Work (the landing page): late, due today, awaiting my approval and followed sites changed, each a link. On/off and the change window are Settings > Screens > Interface (ui.features section my_day). Source: `my-day.service.ts` `day`, `components/MyDayStrip.tsx`.
 
+
+## R2-2 baseline variance completion (0.15.1440)
+- Draft #950: single-version comparison, scoped approval-time snapshots with legacy-capture labeling, version picker, overdue-site drill-down, EN/AR read states, and default-off Settings > Dashboard card. See `docs/specs/r2-2-baseline-variance.md`. Migration 1440 and its numbered SQL mirror match. Database integration tests and full web typecheck require CI; do not deploy from this change.

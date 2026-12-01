@@ -516,6 +516,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | baseline_entries | Baseline dates per site. |
+| baseline_variance_snapshots | R2-2 approval-time dates; delete with sites before baseline versions (1440). |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |

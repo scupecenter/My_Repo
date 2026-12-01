@@ -64,3 +64,14 @@ describe('varianceByGroup', () => {
     expect(r.map((x) => x.milestone_code)).toEqual(['MS2', 'MS10']);
   });
 });
+
+
+describe('R2-2 variance boundaries', () => {
+  it('does not count a baseline due today as overdue and keeps unknown working days unavailable', () => {
+    const result = varianceByGroup([
+      { group_key: '', site_id: '1', milestone_code: 'MS1', baseline_date: '2026-02-20', actual_date: null, wd: null },
+      { group_key: '', site_id: '2', milestone_code: 'MS1', baseline_date: '2026-02-19', actual_date: '2026-02-20', wd: null },
+    ], '2026-02-20');
+    expect(result[0]).toMatchObject({ units: 2, achieved: 1, on_time: 0, overdue_open: 0, avg_variance_wd: null, max_overdue_wd: null });
+  });
+});

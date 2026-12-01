@@ -20441,15 +20441,30 @@ paths:
     get:
       tags: [dashboard]
       operationId: getDashboardBaselineVariance
-      summary: Baseline against actual per region or contractor and milestone (0.15.951, R2-2)
+      summary: Baseline against actual per region or contractor and milestone (0.15.1440, R2-2)
       description: |
         Read only; not audited. Same rights, scope and filters as `GET /dashboard/progress-groups` (`dashboard.view`, the caller's regions, `region_id`, `project_phase`, `ref_date`).
-        **Baseline snapshot.** `baseline` names the latest approved baseline version the dates come from, with its label and the time it was approved (the plan as frozen at approval); null when none is approved.
+        **Baseline snapshot.** `baseline` names the selected approved or superseded baseline version the dates come from, with its label and the time it was approved (the plan as frozen at approval); null when none is approved.
         A unit is one milestone of one site with an approved baseline date. For an achieved unit `variance` is the working days (project calendar) from the baseline date to the actual date
         (negative = early); an open unit whose baseline date is before `ref_date` is overdue by the working days from the baseline to `ref_date`.
         Per group and milestone: `units`, `achieved`, `on_time` (achieved with variance 0 or less), `overdue_open`, `avg_variance_wd` (achieved units) and `max_overdue_wd`.
         Groups are listed with the most overdue open units first.
+        Dates are copied once at approval and never refreshed. Existing approvals are marked `legacy_capture` with the actual capture time.
+        A selected version never falls back to dates from other versions. Drafts are never returned. Future actual dates count as open at ref_date.
+        Optional group_key plus milestone_code returns the scoped overdue site rows, 50 per page. Site IDs link to existing site detail pages.
       parameters:
+      - name: baseline_version
+        in: query
+        schema: {type: integer, minimum: 1}
+      - name: group_key
+        in: query
+        schema: {type: string, maxLength: 100}
+      - name: milestone_code
+        in: query
+        schema: {type: string, pattern: '^MS([1-9]|10)$'}
+      - name: page
+        in: query
+        schema: {type: integer, minimum: 1, default: 1}
       - name: group
         in: query
         schema: {type: string, enum: [region, contractor], default: region}
@@ -20467,6 +20482,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/DashboardBaselineVariance'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/milestone-pipeline:
@@ -30620,8 +30636,8 @@ components:
                     earned_pct: {type: number}
     DashboardBaselineVariance:
       type: object
-      description: '0.15.951 (R2-2): baseline against actual per group and milestone.'
-      required: [as_of, ref_date, group, scope_regions, baseline, groups]
+      description: '0.15.1440 (R2-2): baseline against actual per group and milestone.'
+      required: [as_of, ref_date, group, scope_regions, baseline, versions, groups, drilldown]
       properties:
         as_of: {type: string, format: date-time}
         ref_date: {type: string, format: date}
@@ -30631,23 +30647,42 @@ components:
           - type: array
             items: {type: integer}
           - type: 'null'
+        versions:
+          type: array
+          items: {$ref: '#/components/schemas/DashboardBaselineVersion'}
         baseline:
           anyOf:
-          - type: object
-            required: [version, label, approved_at]
-            properties:
-              version: {type: integer}
-              label: {type: [string, 'null']}
-              approved_at: {type: [string, 'null']}
+          - {$ref: '#/components/schemas/DashboardBaselineVersion'}
           - type: 'null'
+        drilldown:
+          type: object
+          required: [group_key, milestone_code, page, page_size, total, items]
+          properties:
+            group_key: {type: [string, 'null']}
+            milestone_code: {type: [string, 'null']}
+            page: {type: integer}
+            page_size: {type: integer}
+            total: {type: integer}
+            items:
+              type: array
+              items:
+                type: object
+                required: [site_id, site_code, milestone_code, baseline_date, overdue_wd]
+                properties:
+                  site_id: {type: string, format: uuid}
+                  site_code: {type: string}
+                  milestone_code: {type: string}
+                  baseline_date: {type: string, format: date}
+                  overdue_wd: {type: [integer, 'null']}
         groups:
           type: array
           items:
             type: object
-            required: [group_key, name, units, achieved, on_time, overdue_open, milestones]
+            required: [group_key, name, name_ar, units, achieved, on_time, overdue_open, milestones]
             properties:
               group_key: {type: string}
               name: {type: string}
+              name_ar: {type: [string, 'null']}
               units: {type: integer}
               achieved: {type: integer}
               on_time: {type: integer}
@@ -30665,6 +30700,16 @@ components:
                     overdue_open: {type: integer}
                     avg_variance_wd: {type: [number, 'null']}
                     max_overdue_wd: {type: [integer, 'null']}
+    DashboardBaselineVersion:
+      type: object
+      required: [id, version, label, approved_at, captured_at, source]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer}
+        label: {type: [string, 'null']}
+        approved_at: {type: [string, 'null']}
+        captured_at: {type: [string, 'null'], format: date-time}
+        source: {type: string, enum: [approval, legacy_capture]}
     DashboardOps:
       type: object
       description: '0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26).'
