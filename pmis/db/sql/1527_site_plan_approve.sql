@@ -1,8 +1,8 @@
--- 1527_site_plan_approve: item 28 (owner decision 2026-12-01, option 3) - the "Approve plan" action itself. site_plan_approve freezes the baseline of a
+-- 1527_site_plan_approve: item 28 - the "Approve plan" action itself. site_plan_approve freezes the baseline of a
 -- site: every task that is planned (state not N/A or skipped, a planned date set) takes its planned date as its baseline date, in one statement so the
 -- statement trigger recalculates the site once (the 0086 lesson). The site records who approved and when; re-approval moves the stamp and re-freezes the
 -- tasks whose dates changed since. Right: the 'approve_plan' action of module 'sites' (1526), region-scoped like every site action; a System Admin passes.
--- The record date of a record is its approval date, with the creation date as the fallback (owner decision 13, 2026-12-01) - this freeze sets the dates
+-- The record date of a record is its approval date, with the creation date as the fallback - this freeze sets the dates
 -- that rule reads from. Audited as 'site_plan_approved' with the number of tasks frozen and whether it was a re-approval.
 -- Additive on data. New function; the grants block below is the only permission change (EXECUTE to pmis_app).
 -- Mirror: apps/api/prisma/migrations/1527_site_plan_approve/migration.sql (kept byte-identical).

@@ -1,4 +1,4 @@
--- 1526_plan_approve_action: item 28 (owner decision 2026-12-01, option 3) - an explicit "Approve plan" action per site. Approving the plan of a site
+-- 1526_plan_approve_action: item 28 - an explicit "Approve plan" action per site. Approving the plan of a site
 -- freezes its baseline: the baseline date of every planned task becomes its planned date, and the site records who approved and when (audited).
 -- This migration only adds the permission action value and the two sites columns; the function and its grants follow in 1527, because an enum value
 -- cannot be referenced in the same transaction that added it (the 044 convention).
