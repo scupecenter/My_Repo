@@ -3,7 +3,7 @@
 --   Table warehouse_item_suppliers (item, supplier party of type supplier, is_preferred). At most one preferred supplier per item (partial unique index).
 --   RLS: readable by everyone who reads the item master (configuration, like warehouse_reorder_limits); written only by admin_save_item_supplier (System Admin or a
 --   delegate of warehouse_items.edit for all regions, a reason, audited). The draft purchase request step reads it later. data_reset_plan() is patched in place (KEEP).
--- GRANT BLOCK (marked for the owner's approval): one new function, admin_save_item_supplier, EXECUTE for pmis_app only: the same settings door and role as
+-- GRANT BLOCK: one new function, admin_save_item_supplier, EXECUTE for pmis_app only: the same settings door and role as
 -- admin_save_reorder_limit. No other grant to any role.
 
 CREATE TABLE warehouse_item_suppliers (
@@ -76,7 +76,7 @@ BEGIN
 END $$;
 GRANT SELECT, UPDATE ON public.warehouse_item_suppliers TO pmis_reset_owner;
 
--- GRANT BLOCK (for the owner's approval)
+-- GRANT BLOCK
 DO $$
 DECLARE f text := 'admin_save_item_supplier(uuid,uuid,text,text)';
 BEGIN
