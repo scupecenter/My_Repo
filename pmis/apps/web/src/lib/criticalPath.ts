@@ -102,3 +102,40 @@ export function criticalStages(taskEdges: CpEdge[], stageOf: (task: string) => s
   }
   return crit;
 }
+
+export interface TaskGridTask {
+  task_code: string;
+  name_en: string;
+  name_ar?: string | null;
+  state: string;
+  planned_date?: string | null;
+  actual_date?: string | null;
+  sla?: { start_date?: string | null; due_date?: string | null } | null;
+}
+export interface TaskGridStage { code: string; name_en: string; name_ar?: string | null; tasks: TaskGridTask[] }
+export interface TaskGraph {
+  stageOf: (task: string) => string | null;
+  nodes: CpNode[];
+  cp: CpResult;
+  stageEdges: CpEdge[];
+  criticalStageSet: Set<string>;
+}
+
+/**
+ * Item 28, the grouping consolidation: the ONE grouping mechanism of the site timeline. Every layout (Timeline, Network, Tasks) groups
+ * and orders by the task grid's stages and reads the same graph - nodes from the tasks, edges from the workflow's task_predecessors,
+ * the stage graph rolled up from them, the critical path and the critical stages. Pure, no I/O.
+ */
+export function taskGraph(stages: TaskGridStage[], edges: CpEdge[]): TaskGraph {
+  const map = new Map<string, string>();
+  const nodes: CpNode[] = [];
+  for (const st of stages) {
+    for (const x of st.tasks) {
+      map.set(x.task_code, st.code);
+      nodes.push({ code: x.task_code, start: x.sla?.start_date ?? null, end: x.actual_date ?? x.planned_date ?? x.sla?.due_date ?? null });
+    }
+  }
+  const stageOf = (c: string) => map.get(c) ?? null;
+  const cp = criticalPath(nodes, edges);
+  return { stageOf, nodes, cp, stageEdges: rollUpStageEdges(edges, stageOf), criticalStageSet: criticalStages(edges, stageOf, cp) };
+}
