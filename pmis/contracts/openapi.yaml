@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1485 (2026-12-01): item 3, global Scan (migration 1485, mirror `db/sql/1485_global_scan.sql`). Additive. New `GET /scan-settings` and `GET`/`PUT /settings/scan-everywhere`. No other operation changes.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -15433,6 +15434,66 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DashboardSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /scan-settings:
+    get:
+      tags: [warehouse]
+      operationId: getScanSettings
+      summary: The global Scan switch for the signed-in user (0.15.1485)
+      description: 'Any signed-in user may read it: whether the top bar shows the Scan button. No secret. Off by default.'
+      x-db-path: scan_everywhere_json
+      responses:
+        '200':
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScanEverywherePublic'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/scan-everywhere:
+    get:
+      tags: [settings]
+      operationId: getScanEverywhereSetting
+      summary: The global Scan setting (0.15.1485)
+      description: 'A System Admin only (403 `action_forbidden` otherwise).'
+      x-db-path: scan_everywhere_json
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScanEverywhereSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setScanEverywhereSetting
+      summary: Turn global Scan on or off (reason, step-up, If-Match, audited)
+      description: |
+        A System Admin only (403 `action_forbidden` otherwise). A reason of 3 to 1000 characters, a recent step-up (401
+        `step_up_required`) and `If-Match` (428 / 412) are required. Audited `scan_everywhere_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_save_scan_everywhere
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScanEverywhereInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScanEverywhereSetting'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -33770,6 +33831,27 @@ components:
                     count: {type: integer}
           description: "One entry per ball-in-court role, most waiting tasks first."
         unassigned: {type: [integer, 'null'], description: "The waiting tasks with no ball-in-court role (a group holds them, or nobody yet)."}
+    ScanEverywherePublic:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean, description: 'Off by default: no Scan button in the top bar.'}
+    ScanEverywhereSetting:
+      allOf:
+      - $ref: '#/components/schemas/ScanEverywherePublic'
+      - type: object
+        required: [version, updated_at, updated_by]
+        properties:
+          version: {type: integer}
+          updated_at: {type: string, format: date-time, nullable: true}
+          updated_by: {$ref: '#/components/schemas/UserRef', nullable: true}
+    ScanEverywhereInput:
+      type: object
+      required: [enabled, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     DashboardTargetPolicy:
       type: object
       description: '0.15.367. The target policy (setting `dashboard.target_policy`, migration 0524).'

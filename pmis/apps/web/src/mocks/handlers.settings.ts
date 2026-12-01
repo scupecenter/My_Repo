@@ -96,6 +96,8 @@ export function validateContractorRules(b: Record<string, unknown>) {
   return errs;
 }
 const isAdmin = () => viewer()?.key === 'pm';
+/** Item 3 (0.15.1485): the global Scan switch (off by default). */
+const scanEverywhere = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string } };
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
@@ -750,6 +752,23 @@ export const settingsHandlers = [
   }),
   // ------------------------------------------------------------------ dashboard settings (F20, contract 0.15.24)
   // ------------------------------------------------------------------ 0.15.367: the target policy (manual override of the typed dashboard targets, off by default)
+  http.get(`${B}/scan-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: scanEverywhere.enabled }); }),
+  http.get(`${B}/settings/scan-everywhere`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...scanEverywhere }, tag(scanEverywhere.version)); }),
+  http.put(`${B}/settings/scan-everywhere`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, scanEverywhere.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const v = viewer()!;
+    Object.assign(scanEverywhere, { enabled: b.enabled as boolean, version: scanEverywhere.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    return HttpResponse.json({ ...scanEverywhere }, tag(scanEverywhere.version));
+  }),
   http.get(`${B}/settings/dashboard-target-policy`, () => { const g = guard(); if (g) return g; const j = targetPolicyView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/dashboard-target-policy`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

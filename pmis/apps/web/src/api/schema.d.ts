@@ -10017,6 +10017,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scan-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The global Scan switch for the signed-in user (0.15.1485)
+         * @description Any signed-in user may read it: whether the top bar shows the Scan button. No secret. Off by default.
+         */
+        get: operations["getScanSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/scan-everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The global Scan setting (0.15.1485)
+         * @description A System Admin only (403 `action_forbidden` otherwise).
+         */
+        get: operations["getScanEverywhereSetting"];
+        /**
+         * Turn global Scan on or off (reason, step-up, If-Match, audited)
+         * @description A System Admin only (403 `action_forbidden` otherwise). A reason of 3 to 1000 characters, a recent step-up (401
+         *     `step_up_required`) and `If-Match` (428 / 412) are required. Audited `scan_everywhere_update` with before and after.
+         */
+        put: operations["setScanEverywhereSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard-target-policy": {
         parameters: {
             query?: never;
@@ -25169,6 +25214,20 @@ export interface components {
             }[] | null;
             /** @description The waiting tasks with no ball-in-court role (a group holds them, or nobody yet). */
             unassigned: number | null;
+        };
+        ScanEverywherePublic: {
+            /** @description Off by default: no Scan button in the top bar. */
+            enabled: boolean;
+        };
+        ScanEverywhereSetting: components["schemas"]["ScanEverywherePublic"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"];
+        };
+        ScanEverywhereInput: {
+            enabled: boolean;
+            reason: string;
         };
         /** @description 0.15.367. The target policy (setting `dashboard.target_policy`, migration 0524). */
         DashboardTargetPolicy: {
@@ -47554,6 +47613,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getScanSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanEverywherePublic"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getScanEverywhereSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanEverywhereSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setScanEverywhereSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanEverywhereInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanEverywhereSetting"];
                 };
             };
             401: components["responses"]["Unauthorized"];

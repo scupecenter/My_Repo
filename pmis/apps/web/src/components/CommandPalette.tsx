@@ -3,6 +3,8 @@ import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, ty
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { useScanEverywhereSwitch } from '@/api/scanEverywhere';
+import { ScanButton } from './ScanButton';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -72,6 +74,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const nav = useNavigate();
   const listId = useId();
   const [q, setQ] = useState('');
+  const scanOn = !!useScanEverywhereSwitch().data?.enabled;
   const [active, setActive] = useState(0);
   const term = q.trim();
   const ids = siteIdTokens(term);
@@ -146,10 +149,13 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
         <Dialog.Content data-testid="palette" className="card fixed inset-x-0 top-24 z-50 mx-auto max-h-[70vh] w-[min(560px,92vw)] overflow-y-auto p-3">
           <Dialog.Title className="sr-only">{t('palette.title')}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('palette.placeholder')}</Dialog.Description>
-          <input autoFocus role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
-            aria-label={t('palette.placeholder')} aria-activedescendant={flat[cur] ? `${listId}-${cur}` : undefined}
-            className="input" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
-            onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />
+          <div className="flex items-center gap-1">
+            <input autoFocus role="combobox" aria-expanded={flat.length > 0} aria-controls={listId} aria-autocomplete="list"
+              aria-label={t('palette.placeholder')} aria-activedescendant={flat[cur] ? `${listId}-${cur}` : undefined}
+              className="input flex-1" data-testid="palette-input" placeholder={t('palette.placeholder')} value={q}
+              onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} onPaste={onPaste} />
+            {scanOn && <ScanButton testId="palette-scan" onScan={(v) => { setQ(v); setActive(0); }} />}
+          </div>
           {ids && ids.length >= MAX_IDS && <p className="mt-1 text-xs text-mute">{t('palette.too_many', { max: MAX_IDS })}</p>}
           <p role="status" aria-live="polite" className="mt-1 min-h-4 text-xs text-mute">
             {loading ? t('palette.searching') : search.isError && !ids ? t('palette.error') : ''}

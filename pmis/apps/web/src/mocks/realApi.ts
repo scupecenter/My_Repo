@@ -572,6 +572,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/exports/:id'],
   ['get', '/media/exports/:id/download'],
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
+  ['get', '/scan-settings'],
+  ['get', '/settings/scan-everywhere'],
+  ['put', '/settings/scan-everywhere'],
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
   ['get', '/settings/security-locks'],
