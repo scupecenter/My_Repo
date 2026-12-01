@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1602 (2026-12-01): bin per store (WH-10; migration 1602, mirror `db/sql/1602_wh_item_store_bins.sql`). Additive. New `PUT /warehouse/store-bins/{item_id}/{store_id}` (`saveWarehouseStoreBin`); the pick list reads the bin of the document's store first. New writer `warehouse_item_store_bin_save` (EXECUTE for the app role, held for the owner's approval).
     - 0.15.1595 (2026-12-01): pick list (WH-10). New read-only `GET /warehouse/movements/{id}/pick-list` (`getPickList`): the lines of an issue (or an adjustment that takes stock out) in walking order, by the bin text of the item (bins setting on; items without a bin last), with the store of the document. No migration, no grant, writes nothing.
     - 0.15.1594 (2026-12-01): per-store stock (WH-10, step 2; migration 1594, mirror `db/sql/1594_wh_store_stock.sql`). Additive. `POST /warehouse/movements` takes an optional `store_id` (the store the document moves stock in or out of; the database refuses an unknown, switched-off or not visible store); `StockMovement` gains `store_id` and `store_code` (null = no store named). A line that takes stock out (issue, or a negative adjustment) of a document with a store cannot exceed the available stock of that store (422 `insufficient_stock`). New `GET /warehouse/stock/stores` (`listStoreStock`): on hand, reserved and available per item and store; a row with `store_id` null is the movements that name no store. Stock without a store is unchanged. New read function `wh_store_stock_levels` (EXECUTE for the app role, held for the owner's approval).
     - 0.15.1540 (2026-12-01): warehouse stores, part 1 (WH-10; migration 1540, mirror `db/sql/1540_wh_stores.sql`). Additive. `GET /warehouse/stores` (optional `include_inactive=true`), `POST /warehouse/stores` and `PUT /warehouse/stores/{store_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, If-Match optional on PUT, audited). New schema `WarehouseStore`. Configuration only: no stock moves through a store yet. New admin function `admin_save_store` (same door and role as the reorder limit).
@@ -20509,6 +20510,42 @@ paths:
                         bin_location: {type: string}
                         version: {type: integer}
                         updated_at: {type: string}
+  /warehouse/store-bins/{item_id}/{store_id}:
+    put:
+      tags: [warehouse]
+      operationId: saveWarehouseStoreBin
+      summary: Set or clear the bin of an item in one store (0.15.1602)
+      description: 'Warehouse items admin right, a reason, audited; refused while the bins setting is off and for a locked item. An empty `bin_location` clears the row. Needs the EXECUTE grant of migration 1602 (held for the owner).'
+      x-db-path: warehouse_item_store_bin_save
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: store_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bin_location, reason]
+              properties:
+                bin_location: {type: string, maxLength: 60}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved bin.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  item_id: {type: string, format: uuid}
+                  store_id: {type: string, format: uuid}
+                  bin_location: {type: [string, 'null']}
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/bins/{item_id}/{site_id}:
     put:
       tags: [warehouse]

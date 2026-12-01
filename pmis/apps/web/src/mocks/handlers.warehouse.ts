@@ -303,6 +303,12 @@ export const warehouseHandlers = [
     return HttpResponse.json({ items: [...rows.values()] });
   }),
   // Contract 0.15.1595: pick list (read-only), lines that take stock out, bins are off in the mock.
+  // Contract 0.15.1602: bin per store (the grant is held for the owner; the mock accepts it).
+  http.put(`${B}/warehouse/store-bins/:item/:store`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { bin_location: string };
+    return HttpResponse.json({ item_id: params.item, store_id: params.store, bin_location: b.bin_location || null, version: 1 });
+  }),
   http.get(`${B}/warehouse/movements/:id/pick-list`, ({ params }) => {
     const g = guard(); if (g) return g;
     const m = (W().movements as unknown as { id: string; doc_no?: string | null; record_type?: string; kind: string; status: string; site_code?: string | null; store_id?: string | null; lines?: { item_id: string; item_code?: string; description?: string; uom?: string | null; qty: number }[] }[]).find((x) => x.id === params.id);
