@@ -9402,6 +9402,15 @@
     "save": "Save"
   },
   "recycleBin": {
+    "docs_title": "Withdrawn document files",
+    "docs_hint": "Files that were withdrawn from a document slot. A withdrawn file is kept, never deleted.",
+    "docs_note": "Files withdrawn in the last {{days}} days (the same retention as the records above). Read only for now.",
+    "docs_none": "No withdrawn file inside the retention window.",
+    "docs_file": "File",
+    "docs_type": "Document type",
+    "docs_site": "Site",
+    "docs_withdrawn": "Withdrawn",
+    "docs_until": "Kept at least until",
     "title": "Recycle bin",
     "note": "Voided register records can be restored for {{days}} days after they were voided. A restored record returns as a draft and goes through the workflow again. Nothing is deleted.",
     "register": "Register",

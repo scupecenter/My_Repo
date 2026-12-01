@@ -78,4 +78,14 @@ describe('recycle bin', () => {
     const audit = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'recycle_bin_retention_update'`);
     expect(audit.rows[0].n).toBeGreaterThanOrEqual(2);
   });
+
+  it('lists the withdrawn document files for a System Admin only (read only, 0.15.1451)', async () => {
+    const t = await team(app, db, 'hlc', 'hlc', R);
+    const admin = await plainAdmin(app, db);
+    expect((await t.entry.api.call('get', '/recycle-bin/documents')).status).toBe(403);
+    const r = await admin.api.call('get', '/recycle-bin/documents');
+    expect(r.status).toBe(200);
+    expect(r.body.retention_days).toBeGreaterThanOrEqual(30);
+    expect(Array.isArray(r.body.items)).toBe(true);
+  });
 });

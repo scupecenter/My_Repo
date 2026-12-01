@@ -17,6 +17,11 @@ export class RecycleBinController {
     return r;
   }
 
+  @Get('documents')
+  documents(@Auth() auth: AuthContext) {
+    return this.bin.documents(auth);
+  }
+
   @Put('retention')
   async retention(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.bin.setRetention(auth, ifMatch, body);

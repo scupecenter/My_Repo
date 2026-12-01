@@ -9,6 +9,10 @@ export type RecycleBinItem = RecycleBin['items'][number];
 /** 0.15.98: the recycle bin of voided register records (System Admin only). */
 export const useRecycleBin = () => useQuery({ queryKey: ['recycleBin'], queryFn: () => api.get<RecycleBin>('/recycle-bin') });
 
+/** 0.15.1451: the withdrawn document files in the bin (read only; a restore door is a later step). */
+export type RecycleBinDocuments = S['RecycleBinDocuments'];
+export const useRecycleBinDocuments = () => useQuery({ queryKey: ['recycleBin', 'documents'], queryFn: () => api.get<RecycleBinDocuments>('/recycle-bin/documents') });
+
 const refresh = (qc: ReturnType<typeof useQueryClient>) => { void qc.invalidateQueries({ queryKey: ['recycleBin'] }); void qc.invalidateQueries({ queryKey: ['registers'] }); };
 
 export const useRestoreRecord = () => {

@@ -25,6 +25,15 @@ describe('Settings, Recycle bin', () => {
     expect(await screen.findByTestId('rb-restore-dialog')).toBeInTheDocument();
   });
 
+  it('lists the withdrawn document files, read only, under the records', async () => {
+    await signIn('pm');
+    page();
+    const row = await screen.findByTestId('rb-doc-00000000-0000-4000-8000-0000000000d1');
+    expect(row).toHaveTextContent('site-survey-v2.pdf');
+    expect(row).toHaveTextContent('TR101');
+    expect(row.querySelector('button')).toBeNull();
+  });
+
   it('is in Arabic too', async () => {
     await signIn('pm');
     page({ locale: 'ar' });

@@ -24,6 +24,11 @@ export class RecycleBinService {
     return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT recycle_bin_json() AS r`);
   }
 
+  /** GET /recycle-bin/documents (contract 0.15.1451): the withdrawn document files inside the retention window, read only, System Admin only. */
+  documents(auth: AuthContext): Promise<Record<string, unknown>> {
+    return this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT recycle_bin_documents_json() AS r`);
+  }
+
   async restore(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const rid = parse(uuid, id);
     const version = parseIfMatch(ifMatch);

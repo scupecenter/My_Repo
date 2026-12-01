@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
+import { useRecycleBinDocuments, useRecycleBin, useRestoreRecord, useSetRecycleRetention, type RecycleBinItem } from '@/api/recycleBin';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -57,6 +57,7 @@ export function RecycleBinScreen() {
           </tbody>
         </table>
       )}
+      <Documents />
       <p className="text-xs text-mute"><Link className="link" to="/audit">{t('recycleBin.audit_link')}</Link></p>
       <FormDialog open={!!target} onClose={() => setTarget(null)} title={t('recycleBin.restore_title', { label: target?.label ?? '' })} testid="rb-restore-dialog"
         busy={restore.isPending} error={restore.error ? errText(restore.error, t) : null} submitLabel={t('recycleBin.restore')}
@@ -71,5 +72,36 @@ export function RecycleBinScreen() {
         </label>
       </FormDialog>
     </section>
+  );
+}
+
+/** The withdrawn document files inside the same retention window. Read only: a file is never deleted, and its restore comes with the owner's decision. */
+function Documents() {
+  const { t, i18n } = useTranslation();
+  const q = useRecycleBinDocuments();
+  if (!q.data) return null;
+  const ar = i18n.language.startsWith('ar');
+  const items = q.data.items;
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="rb-documents">
+      <h3 className="font-semibold" title={t('recycleBin.docs_hint')}>{t('recycleBin.docs_title')}</h3>
+      <p className="text-xs text-mute">{t('recycleBin.docs_note', { days: q.data.retention_days })}</p>
+      {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-docs-none">{t('recycleBin.docs_none')}</p> : (
+        <table className="w-full text-sm" data-testid="rb-docs-table">
+          <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.docs_file')}</th><th className="text-start">{t('recycleBin.docs_type')}</th><th className="text-start">{t('recycleBin.docs_site')}</th><th className="text-start">{t('recycleBin.docs_withdrawn')}</th><th className="text-start">{t('recycleBin.docs_until')}</th></tr></thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id} data-testid={`rb-doc-${i.id}`}>
+                <td>{i.original_name} <span className="text-xs text-mute">v{i.version}</span></td>
+                <td>{ar && i.doc_type_name_ar ? i.doc_type_name_ar : i.doc_type_name_en}</td>
+                <td>{i.site_code ?? ''}</td>
+                <td>{new Date(i.withdrawn_at).toLocaleDateString()}{i.withdrawn_by_name ? ` · ${i.withdrawn_by_name}` : ''}</td>
+                <td>{new Date(i.restorable_until).toLocaleDateString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }
