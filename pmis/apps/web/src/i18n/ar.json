@@ -1669,6 +1669,7 @@
     "security_blocked": "إعدادات الأمان مخفية عن دورك. يمكن لمسؤول النظام السماح لدور من الإعدادات، الأمان، صلاحية الصفحات.",
     "section_workflow_simulate": "من يعتمد؟",
     "section_alerts_automation": "مركز الأتمتة",
+    "section_alerts_sla": "تنبيهات اتفاقية الخدمة",
     "section_alerts_rules": "قواعد التنبيه",
     "section_alerts_triggers": "مشغلات الروابط",
     "section_documents_media": "الوسائط",
