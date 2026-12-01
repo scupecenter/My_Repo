@@ -77,3 +77,23 @@ export const toneFor = (m: Record<string, StateKind>, code: string | null | unde
   const k = code ? m[code] : undefined;
   return k ? KIND_TONE[k] : undefined;
 };
+
+/** The overall status of a site (Sites list, Site page, Site Master grid): one map instead of one per page. */
+export const SITE_STATUS_KIND: Record<string, StateKind> = { completed: 'done', in_progress: 'open', on_hold: 'waiting', not_started: 'neutral', cancelled: 'rejected' };
+
+/** The lifecycle status of a Library document (Archive, site documents card). */
+export const LIBRARY_STATUS_KIND: Record<string, StateKind> = {
+  due: 'waiting', generated: 'open', signed_uploaded: 'progress', in_review: 'progress', approved: 'done', rejected: 'rejected', superseded: 'neutral',
+};
+
+/** A suggested kind from the code or label of a list value (shown in Settings > Lists, never applied silently); undefined when nothing matches. */
+export function suggestKind(code: string, label: string): StateKind | undefined {
+  const t = `${code} ${label}`.toLowerCase();
+  if (/(reject|declin|refus|fail|cancel|void)/.test(t)) return 'rejected';
+  if (/(overdue|late|delay|expired|breach)/.test(t)) return 'late';
+  if (/(approv|complet|done|closed|paid|accept|delivered|finish)/.test(t)) return 'done';
+  if (/(wait|pending|hold|blocked|await)/.test(t)) return 'waiting';
+  if (/(progress|review|ongoing|active|started|working)/.test(t)) return 'progress';
+  if (/(open|new|draft|entry|planned|due)/.test(t)) return 'open';
+  return undefined;
+}

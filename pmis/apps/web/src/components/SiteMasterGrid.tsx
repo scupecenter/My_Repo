@@ -1,4 +1,5 @@
 import { EvidenceDot, type EvidenceDotData } from "./EvidenceDot";
+import { KIND_TONE, SITE_STATUS_KIND, toneFor } from "@/lib/stateKinds";
 import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { SiteMasterMenuItem } from "@/api/siteMaster";
@@ -45,13 +46,6 @@ export interface SiteMasterCellEdit {
 
 /** Status columns drawn as pills (Progress: Current Milestone is text, Overall Status is one of five values). */
 const STATUS_ORD = 182;
-const STATUS_TONE: Record<string, string> = {
-  not_started: "bg-hover text-mute",
-  in_progress: "bg-sideOn text-accentText",
-  on_hold: "bg-hover text-mute",
-  completed: "text-done",
-  cancelled: "bg-hover text-mute line-through",
-};
 /** Identity columns that must not be empty: an empty one is tinted. */
 const MANDATORY = [2, 4];
 /** A tint per phase band: the same band always gets the same colour; the group row is the lighter tint of it. */
@@ -619,7 +613,7 @@ export function SiteMasterGrid({
       return (
         <span
           data-testid={`${testid}-status`}
-          className={`rounded px-1.5 py-px text-[11px] font-medium ${STATUS_TONE[text] ?? "bg-hover text-mute"}`}
+          className={`rounded px-1.5 py-px text-[11px] font-medium ${toneFor(SITE_STATUS_KIND, text) ?? KIND_TONE.neutral}`}
         >
           {text.replace(/_/g, " ")}
         </span>

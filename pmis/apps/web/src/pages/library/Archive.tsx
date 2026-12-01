@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { downloadFile, fetchBlob, type ApiError } from '@/api/client';
 import { useDocuments } from '@/api/documents';
+import { KIND_TONE, LIBRARY_STATUS_KIND } from '@/lib/stateKinds';
 import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetting, DOC_STATUSES, type ArchiveQuery, type LibraryArchiveRow, type LibraryDocStatus } from '@/api/library';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { LibraryTabs } from './LibraryTabs';
@@ -20,14 +21,9 @@ import { Tip } from '@/components/Tip';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
 
-/** The colour of a lifecycle status (green is kept for "approved", the completed state). */
-export const STATUS_TONE: Record<LibraryDocStatus, string> = {
-  due: 'bg-waitBg text-waitInk', generated: 'bg-openBg text-openInk', signed_uploaded: 'bg-accentSoft text-accentText', in_review: 'bg-openBg text-openInk',
-  approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', superseded: 'bg-lockBg text-lockInk',
-};
 export function StatusChip({ status }: { status: LibraryDocStatus }) {
   const { t } = useTranslation();
-  return <span className={`chip ${STATUS_TONE[status]}`} data-testid="lib-status" data-status={status}>{t(`lib.status.${status}`)}</span>;
+  return <span className={`chip ${KIND_TONE[LIBRARY_STATUS_KIND[status] ?? 'neutral']}`} data-testid="lib-status" data-status={status}>{t(`lib.status.${status}`)}</span>;
 }
 
 /** Library > Archive (W5): one card per document type with a file or a generated copy, grouped by stream, with the counts approved, waiting review, missing. */
@@ -277,7 +273,7 @@ export function SiteLifecycle({ siteId }: { siteId: string }) {
       <h3 id="site-doc-lifecycle-h" className="font-bold">{t('lib.lifecycle')}</h3>
       <p className="text-xs text-mute">{t('lib.lifecycle_note')}</p>
       <div className="mt-2 flex flex-wrap gap-1" data-testid="site-doc-lifecycle-counts">
-        {DOC_STATUSES.filter((s) => by.get(s)).map((s) => <span key={s} className={`chip ${STATUS_TONE[s]}`} data-testid={`site-doc-lifecycle-${s}`}>{t(`lib.status.${s}`)} · {by.get(s)}</span>)}
+        {DOC_STATUSES.filter((s) => by.get(s)).map((s) => <span key={s} className={`chip ${KIND_TONE[LIBRARY_STATUS_KIND[s] ?? 'neutral']}`} data-testid={`site-doc-lifecycle-${s}`}>{t(`lib.status.${s}`)} · {by.get(s)}</span>)}
       </div>
       <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
         {items.map((r) => (

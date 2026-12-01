@@ -6159,7 +6159,8 @@
     "kind_done": "Done",
     "kind_late": "Late",
     "kind_rejected": "Rejected",
-    "kind_neutral": "Neutral"
+    "kind_neutral": "Neutral",
+    "kind_suggest": "Suggested kind: {{kind}} (not applied)"
   },
   "listErrors": {
     "critical_closed": "A critical list accepts only its own values.",

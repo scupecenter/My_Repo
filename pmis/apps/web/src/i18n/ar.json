@@ -6203,7 +6203,8 @@
     "kind_done": "منجز",
     "kind_late": "متأخر",
     "kind_rejected": "مرفوض",
-    "kind_neutral": "محايد"
+    "kind_neutral": "محايد",
+    "kind_suggest": "النوع المقترح: {{kind}} (غير مطبّق)"
   },
   "listErrors": {
     "critical_closed": "القائمة الحاسمة لا تقبل إلا خياراتها.",

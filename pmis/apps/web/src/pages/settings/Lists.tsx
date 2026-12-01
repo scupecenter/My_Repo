@@ -19,7 +19,7 @@ import { StateChip } from "@/components/StateChip";
 import { StateKindColoursCard } from "@/components/StateKindColoursCard";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { STATE_KINDS, type StateKind } from "@/lib/stateKinds";
+import { STATE_KINDS, type StateKind, suggestKind } from "@/lib/stateKinds";
 
 const split = (s: string) =>
   s
@@ -360,6 +360,11 @@ export function Lists() {
                   </td>
                   <td className="p-2" data-testid={`lists-kind-${v.code}`}>
                     <StateChip kind={(v.kind ?? "neutral") as StateKind} label={t(`lists.kind_${v.kind ?? "neutral"}`)} colour={v.colour} />
+                    {(v.kind ?? "neutral") === "neutral" && suggestKind(v.code, v.label_en ?? "") && (
+                      <span className="ms-2 text-xs text-mute" data-testid={`lists-kind-suggest-${v.code}`}>
+                        {t("lists.kind_suggest", { kind: t(`lists.kind_${suggestKind(v.code, v.label_en ?? "")}`) })}
+                      </span>
+                    )}
                   </td>
                   <td className="p-2 mono text-mute">
                     {v.parent_code ?? "-"}

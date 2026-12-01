@@ -46,9 +46,8 @@ import { useTablePrefs } from '@/components/TableKit';
 import { loadPref, savePref } from '@/lib/localPref';
 import { phaseEmpty, phaseFromUrl, phaseQuery, sitePhases, type SitePhase } from '@/lib/sitePhases';
 import { statusOf } from '@/lib/streams';
-import { toneFor, type StateKind } from '@/lib/stateKinds';
+import { SITE_STATUS_KIND, toneFor, type StateKind } from '@/lib/stateKinds';
 
-const SITE_STATUS_KIND: Record<string, StateKind> = { completed: 'done', in_progress: 'open', on_hold: 'waiting', not_started: 'neutral', cancelled: 'rejected' };
 const STREAM_KIND: Record<string, StateKind> = { done: 'done', in_progress: 'open', not_started: 'neutral', na: 'neutral' };
 
 // ExportColumnCode values (stable codes of the `tasks` part).
