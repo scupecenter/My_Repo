@@ -19,3 +19,6 @@ From the FR-6 spec (follows, tags, locks, activity). Stacked on the activity fee
 ## Tests
 - Database: off by default, lock and unlock, the guard refuses a locked record for a non-admin only while the switch is on, an excluded kind is not refused, a System Admin is not refused, audit rows, no app grant on the table.
 - Web: the settings flow and the lock routes in the mock.
+
+## Database-security test
+`apps/api/test/record-lock-guard.test.ts` runs a real write (PATCH on a site) and checks: nothing is refused while the switch is off; a locked record is refused with `register_locked` for a non-admin only while the switch is on; another record, a System Admin, a system job and an excluded kind are not refused; only a System Admin can lock; a reason is required; one audit row per change; no grant on `record_locks` for the application role; `user` has no lock route. It must pass in CI before the switch is turned on.
