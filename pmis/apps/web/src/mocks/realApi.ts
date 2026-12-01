@@ -90,6 +90,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/sites'],
   ['get', '/sites/:id'],
   ['get', '/sites/:id/tasks'],
+  ['get', '/sites/:id/weekly-status-draft'],
   ['get', '/tasks/:id'],
   ['patch', '/tasks/:id'],
   ['post', '/tasks/:id/start'],
