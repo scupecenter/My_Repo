@@ -18,6 +18,15 @@ describe('SiteTaskGantt (ENG-11)', () => {
     expect(screen.getByTestId('tgantt-today')).toBeInTheDocument();
   });
 
+  it('draws a dashed suggested bar from the SLA days, never written (item 28)', async () => {
+    await signIn('pm');
+    renderApp(<SiteTaskGantt siteId={siteMeta(0).id} canCritical={false} today="2026-10-25" />);
+    await screen.findByTestId('site-task-gantt');
+    const n = document.querySelectorAll('[data-testid^="tgantt-sla-"]').length;
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThanOrEqual(document.querySelectorAll('[data-testid^="tgantt-bar-"]').length);
+  });
+
   it('links a task bar to the register record it reads from (item 28)', async () => {
     await signIn('pm');
     renderApp(<SiteTaskGantt siteId={siteMeta(0).id} canCritical={false} today="2026-10-25" />);

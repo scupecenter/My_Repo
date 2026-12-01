@@ -9281,6 +9281,7 @@
     "critical": "Critical path",
     "critical_hint": "Mark the longest chain of dependent tasks, the one that sets the end date",
     "critical_note": "{{count}} tasks on the critical path",
+    "sla_hint": "Suggested by the SLA: start to its due date. Never written.",
     "slack": "slack {{count}} days"
   },
   "gantt": {
