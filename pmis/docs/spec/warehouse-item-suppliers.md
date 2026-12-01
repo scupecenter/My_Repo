@@ -1,6 +1,6 @@
 # Suppliers per warehouse item (WH-10)
 
-Migration 1541 (mirror `db/sql/1541_wh_item_suppliers.sql`), API 0.15.1541. Additive. Owner decision (relayed 2026-12-01): a preferred supplier per item plus an optional list.
+Migration 1541 (mirror `db/sql/1541_wh_item_suppliers.sql`), API 0.15.1541. Additive. A preferred supplier per item plus an optional list.
 
 ## Built
 - Table `warehouse_item_suppliers` (item, supplier party, `is_preferred`). At most one preferred per item (partial unique index). Only active parties of type supplier. KEEP in the data reset (patched in place).
