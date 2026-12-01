@@ -10315,7 +10315,11 @@ paths:
       tags: [reports]
       operationId: getBiDictionary
       summary: The metric dictionary of the BI feed (0.15.1707)
-      description: 0.15.1707. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+      description: >-
+        0.15.1707. One entry per dataset the caller may read: its curated metrics
+        (code, EN/AR description, unit; [] until the dictionary grows one) and whether
+        it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token
+        scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
       responses:
         '200':
           description: The dictionary.
