@@ -30484,7 +30484,6 @@ components:
                     overdue_advances: { type: integer }
                     oldest_days: { type: [integer, 'null'] }
                     open_balance: { type: [number, 'null'] }
-            outstanding: { type: boolean }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
         aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
     FinanceHubOutstandingRow:
