@@ -26,6 +26,7 @@ import { RegisterActivity } from './RegisterActivity';
 import { DrawerFrame, DrawerTabs, panelProps, useDrawerSettled, useReportDirty } from './DrawerFrame';
 import { DraftBar, useDraft } from './DraftBar';
 import { FollowButton } from './FollowButton';
+import { RegisterRecordQr } from './QrLabels';
 import { DocumentsPanel } from './RecordTools';
 import { RelatedRecords } from './RelatedRecords';
 import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
@@ -321,6 +322,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             {record ? <><span className={`chip ${STATE_TONE[record.state]}`} data-testid="reg-state">{t(`regState.${record.state}`)}</span>{t('drawer.level', { level: record.current_level ?? 1, total: n })}</> : t('registers.new_hint')}
           </Dialog.Description>
         </div>
+        {record && <RegisterRecordQr def={def} record={record} />}
         {record?.entity_id && <FollowButton target={{ kind: 'record', key, id: record.id }} entityId={record.entity_id} />}
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="reg-close"><X size={16} /></button></Dialog.Close>
       </header>

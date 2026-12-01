@@ -12991,6 +12991,50 @@ export interface paths {
         patch: operations["updateWarehouseItemColumn"];
         trace?: never;
     };
+    "/qr-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch and display choices of the QR labels (0.15.1449)
+         * @description 0.15.1449. Any signed-in user. `enabled` is false until a System Admin turns it on. Non-secret: the labels carry only the ordinary page address of a record.
+         */
+        get: operations["getQrLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/qr-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The QR labels setting (0.15.1449)
+         * @description 0.15.1449. System Admin only (403 `action_forbidden`).
+         */
+        get: operations["getQrLabelsSetting"];
+        /**
+         * Change the QR labels setting (0.15.1449)
+         * @description 0.15.1449. System Admin, reason, step-up, If-Match; audited as `qr_labels_update`. 422 `validation_failed` (`/enabled`, `/size`, `/register_keys[/i]` `unknown_register` or `duplicate`, `unknown_key`).
+         */
+        put: operations["setQrLabelsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/items": {
         parameters: {
             query?: never;
@@ -15782,20 +15826,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/api-tokens/{token_id}/revoke": {
+    "/settings/api-tokens": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Stop an API token at once (its owner or a System Admin, reason) (0.15.731)
-         * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
+         * The API token setting (System Admin only) (0.15.731)
+         * @description System Admin only (403 otherwise). `enabled` is `false` until a System Admin turns it on. `scopes` lists the scopes a token may have.
          */
-        post: operations["revokeApiToken"];
+        get: operations["getApiTokenSetting"];
+        /**
+         * Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731)
+         * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
+         */
+        put: operations["setApiTokenSetting"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15826,24 +15874,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/api-tokens": {
+    "/me/api-tokens/{token_id}/revoke": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * The API token setting (System Admin only) (0.15.731)
-         * @description System Admin only (403 otherwise). `enabled` is `false` until a System Admin turns it on. `scopes` lists the scopes a token may have.
+         * Stop an API token at once (its owner or a System Admin, reason) (0.15.731)
+         * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
          */
-        get: operations["getApiTokenSetting"];
-        /**
-         * Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731)
-         * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
-         */
-        put: operations["setApiTokenSetting"];
-        post?: never;
+        post: operations["revokeApiToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15854,6 +15898,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
+        ApiTokenSetting: {
+            enabled: boolean;
+            max_days: number;
+            max_per_user: number;
+            scopes: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
         /** @description 0.15.731. A personal API token. The secret is never part of it. */
         ApiToken: {
             /** Format: uuid */
@@ -15874,18 +15931,29 @@ export interface components {
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
         };
-        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
-        ApiTokenSetting: {
+        QrLabelsPublic: {
             enabled: boolean;
-            max_days: number;
-            max_per_user: number;
-            scopes: string[];
+            register_keys: string[];
+            warehouse_items: boolean;
+            show_names: boolean;
+            /** @enum {string} */
+            size: "small" | "medium" | "large";
+        };
+        QrLabelsSetting: {
+            enabled: boolean;
+            register_keys: string[];
+            warehouse_items: boolean;
+            show_names: boolean;
+            /** @enum {string} */
+            size: "small" | "medium" | "large";
+            version: number;
             /** Format: date-time */
             updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
         };
         LinkFillField: {
             code: string;
@@ -53084,6 +53152,90 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getQrLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch and the display choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsPublic"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getQrLabelsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setQrLabelsSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    register_keys: string[];
+                    warehouse_items: boolean;
+                    show_names: boolean;
+                    /** @enum {string} */
+                    size: "small" | "medium" | "large";
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QrLabelsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     listWarehouseItems: {
         parameters: {
             query?: {
@@ -58034,97 +58186,23 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    revokeApiToken: {
+    getApiTokenSetting: {
         parameters: {
             query?: never;
-            header?: never;
-            path: {
-                token_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"];
-            };
-        };
-        responses: {
-            /** @description Revoked. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiToken"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    createApiToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & {
-                    name: string;
-                    scopes: string[];
-                    days: number;
-                };
-            };
-        };
-        responses: {
-            /** @description Created. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        token: components["schemas"]["ApiToken"];
-                        /** @description Shown once. */
-                        secret: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listApiTokens: {
-        parameters: {
-            query?: {
-                all?: "1";
-            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Tokens. */
+            /** @description The setting. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        enabled: boolean;
-                        max_days: number;
-                        scopes: string[];
-                        items: components["schemas"]["ApiToken"][];
-                    };
+                    "application/json": components["schemas"]["ApiTokenSetting"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -58169,27 +58247,101 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getApiTokenSetting: {
+    listApiTokens: {
         parameters: {
-            query?: never;
+            query?: {
+                all?: "1";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The setting. */
+            /** @description Tokens. */
             200: {
                 headers: {
-                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiTokenSetting"];
+                    "application/json": {
+                        enabled: boolean;
+                        max_days: number;
+                        scopes: string[];
+                        items: components["schemas"]["ApiToken"][];
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    createApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    name: string;
+                    scopes: string[];
+                    days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        token: components["schemas"]["ApiToken"];
+                        /** @description Shown once. */
+                        secret: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokeApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

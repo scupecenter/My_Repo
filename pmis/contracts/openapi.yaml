@@ -32,6 +32,7 @@ info:
 
     ## Versions
 
+    - 0.15.1449 (ENG-5, migration 1449, mirror `db/sql/1449_qr_labels.sql`): printable QR labels for tools and equipment records and warehouse items, and scan-to-open. A DRAFT: the setting `qr.labels` is off by default. New `GET /qr-labels` (any signed-in user: the switch and display choices) and `GET/PUT /settings/qr-labels` (System Admin, reason, step-up, If-Match, audited as `qr_labels_update`). The code is the ordinary page address of the record, drawn in the browser; a scan gives only the rights the person already has. Additive; new rights are EXECUTE on two new functions for the application role, no table, no existing role, row-level rule or grant changes.
     - 0.15.1448 (ENG-6, migration 1448, mirror `db/sql/1448_field_warehouse_outbox.sql`): Field mode takes warehouse delivery and return notes through its offline queue. One optional key `warehouse_outbox` (boolean, default false) in the section `field_pwa` of `ui.features`; `POST /warehouse/movements` takes the optional `Idempotency-Key` header (a replay within 24 hours returns the first answer; kept in memory like the other idempotent routes). No new route, no permission change. Additive.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -20097,6 +20098,68 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /qr-labels:
+    get:
+      tags: [settings]
+      operationId: getQrLabels
+      summary: The switch and display choices of the QR labels (0.15.1449)
+      description: '0.15.1449. Any signed-in user. `enabled` is false until a System Admin turns it on. Non-secret: the labels carry only the ordinary page address of a record.'
+      responses:
+        '200':
+          description: The switch and the display choices.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsPublic'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/qr-labels:
+    get:
+      tags: [settings]
+      operationId: getQrLabelsSetting
+      summary: The QR labels setting (0.15.1449)
+      description: '0.15.1449. System Admin only (403 `action_forbidden`).'
+      responses:
+        '200':
+          description: The setting.
+          headers: {ETag: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setQrLabelsSetting
+      summary: Change the QR labels setting (0.15.1449)
+      description: '0.15.1449. System Admin, reason, step-up, If-Match; audited as `qr_labels_update`. 422 `validation_failed` (`/enabled`, `/size`, `/register_keys[/i]` `unknown_register` or `duplicate`, `unknown_key`).'
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, enabled, register_keys, warehouse_items, show_names, size]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                enabled: {type: boolean}
+                register_keys: {type: array, maxItems: 20, items: {type: string}}
+                warehouse_items: {type: boolean}
+                show_names: {type: boolean}
+                size: {type: string, enum: [small, medium, large]}
+      responses:
+        '200':
+          description: The saved setting.
+          headers: {ETag: {schema: {type: string}}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /warehouse/items:
     get:
       tags: [warehouse]
@@ -24587,6 +24650,27 @@ components:
         revoke_reason: { type: [string, 'null'] }
         owner: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         state: { type: string, enum: [active, expired, revoked] }
+    QrLabelsPublic:
+      type: object
+      required: [enabled, register_keys, warehouse_items, show_names, size]
+      properties:
+        enabled: {type: boolean}
+        register_keys: {type: array, items: {type: string}}
+        warehouse_items: {type: boolean}
+        show_names: {type: boolean}
+        size: {type: string, enum: [small, medium, large]}
+    QrLabelsSetting:
+      type: object
+      required: [enabled, register_keys, warehouse_items, show_names, size, version]
+      properties:
+        enabled: {type: boolean}
+        register_keys: {type: array, items: {type: string}}
+        warehouse_items: {type: boolean}
+        show_names: {type: boolean}
+        size: {type: string, enum: [small, medium, large]}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
     LinkFillField:
       type: object
       required: [code, label_en, field_type]
