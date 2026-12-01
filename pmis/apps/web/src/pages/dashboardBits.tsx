@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { CardStamp } from "./dashboardStamp";
 
 /**
  * The shared card primitives of the dashboard (extracted from Dashboard.tsx unchanged, 0.15.98), so the follow-up
@@ -69,6 +70,7 @@ export function Card({
         </p>
       )}
       {children}
+      <CardStamp testid={testid} />
     </section>
   );
 }

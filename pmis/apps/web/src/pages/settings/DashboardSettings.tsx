@@ -23,6 +23,7 @@ import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
 import { HealthBands } from "./HealthBands";
+import { DashStampSettings } from "./DashStampSettings";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
@@ -163,6 +164,7 @@ export function DashboardSettings() {
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
+      <DashStampSettings />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset

@@ -3643,7 +3643,15 @@
       "auto": "Auto refresh",
       "auto_hint": "The live cards refresh by themselves while this tab is open and visible. Snapshot cards (weekly curve, sparklines) keep their saved values.",
       "off": "Off",
-      "every": "Every {{n}} min"
+      "every": "Every {{n}} min",
+      "stamp": "Updated {{at}} · Source: {{src}}",
+      "stamp_dash": "dashboard figures",
+      "stamp_ops": "operations figures (dashboard ops)",
+      "stamp_map": "site map",
+      "stamp_phase": "project status by phase",
+      "stamp_show": "Show the last updated time and number source on each card",
+      "stamp_note": "Personal choice of this browser. On by default.",
+      "prefs_title": "Refresh and card stamp (this browser)"
     },
     "tabs": {
       "label": "Dashboard sections",
