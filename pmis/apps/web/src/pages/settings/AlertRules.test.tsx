@@ -154,6 +154,13 @@ describe('Settings, alert rules', () => {
     await u.selectOptions(screen.getByTestId('ar-register'), 'issues');
     expect(screen.getByTestId('ar-fail-values')).toBeInTheDocument();
     expect(screen.getByTestId('ar-snag-field')).toBeInTheDocument();
+    // automatic snag: off by default, its fields appear only when switched on, and the type and severity are then required
+    expect(screen.getByTestId('ar-auto-snag')).not.toBeChecked();
+    expect(screen.queryByTestId('ar-as-type')).toBeNull();
+    await u.click(screen.getByTestId('ar-auto-snag'));
+    expect(screen.getByTestId('ar-as-type')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-as-severity')).toBeInTheDocument();
+    expect(screen.getByTestId('ar-auto-snag-note')).toBeInTheDocument();
   });
 
   it('offers the three anomaly kinds with their own params and sends them', async () => {
