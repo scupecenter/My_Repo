@@ -16625,6 +16625,18 @@ export interface components {
             company_id?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            /** @description 0.15.611. Join the report with a second register source: rows are matched in memory on one column of each side (equal text, ignoring case and spaces). Right columns are added as `r_<code>`. Both sides are read under the own access of the caller. */
+            join?: {
+                /** @description A report key that reads a register (a source `src_<register>` or a ready report; not the ranking). */
+                source: string;
+                left: string;
+                right: string;
+                /**
+                 * @default left
+                 * @enum {string}
+                 */
+                type: "inner" | "left";
+            };
             /** @description 0.15.608. Calculated columns, added as `calc_1`.. after the report columns (kind number, with group and total figures). Operands are number columns of the report; an unknown operand is ignored; a divide by zero gives an empty cell. */
             calc?: {
                 label_en: string;
@@ -16751,6 +16763,7 @@ export interface components {
             to?: string;
             /** @enum {string} */
             group_by?: "state" | "region" | "record_type" | "site_code";
+            join?: components["schemas"]["ReportRunInput"]["join"];
             calc?: components["schemas"]["ReportRunInput"]["calc"];
             colours?: components["schemas"]["ReportRunInput"]["colours"];
         };
