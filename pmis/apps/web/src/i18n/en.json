@@ -6479,6 +6479,11 @@
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
   },
+  "searchComments": {
+    "title": "Comments in the global search",
+    "note": "Include comments in the global search box. Off by default. A person finds only the comments on tasks and records they can already open. Own save, reason and audit row.",
+    "hint": "When on, the global search also looks inside comments, for people who can already read the item they belong to."
+  },
   "forecastWindow": {
     "title": "Forecast window",
     "note": "How many of the last real weeks the progress curve forecast averages the weekly gain over (2 to 12, default 4). A longer window smooths the forecast, a shorter one follows the recent pace. The forecast is drawn from the saved snapshots when the card opens, so nothing stored is recomputed. Own save, reason and audit row.",
