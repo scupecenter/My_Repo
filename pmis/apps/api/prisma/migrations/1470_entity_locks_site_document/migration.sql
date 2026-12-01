@@ -1,4 +1,4 @@
--- Migration 1470 (ENG-10, approved by Ahmed 2026-12-01 17:15 EET: "locks with existing rights, migration, writer patches, 2 settings keys"):
+-- Migration 1470 (ENG-10: locks with existing rights, migration, writer patches, 2 settings keys):
 -- record and column locks for SITES, and record locks for DOCUMENT SLOTS, on the engine of 0565. Additive. OFF by default, per kind, in Settings.
 --   1. entity_locks / entity_column_locks: the target_kind CHECK is widened ('site', 'document'; columns: 'site' only).
 --   2. ent_lock_require: site = administer on sites in the site's region (wf_require_grant); document = administer in the slot's region for a task slot
