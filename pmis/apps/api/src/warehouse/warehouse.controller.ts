@@ -181,6 +181,31 @@ export class WarehouseController {
     return this.wh.deleteItem(auth, id, ifMatch, reason);
   }
 
+  // 1361: the valuation switch and the serial lookup.
+  @Get("valuation")
+  async valuation(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.wh.getValuation(auth);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("valuation")
+  async putValuation(
+    @Auth() auth: AuthContext,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.wh.setValuation(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Get("serials/:serial")
+  serial(@Auth() auth: AuthContext, @Param("serial") serial: string) {
+    return this.wh.serialLookup(auth, serial);
+  }
+
   @Get("stock")
   stock(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.wh.stock(auth, q);

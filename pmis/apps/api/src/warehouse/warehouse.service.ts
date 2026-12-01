@@ -18,6 +18,7 @@ import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { TaskViewService } from "../workflow/task-view.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
+import { averageCosts, stockValueTotals, valuationState, type ValuationState } from "./valuation";
 
 const reason = z.string().trim().min(3).max(1000);
 // Q107 (migration 0053): a need rule is confirmed only when the owner gave its quantity; otherwise it is pending configuration and never counts.
@@ -152,6 +153,19 @@ const itemPatch = z
     path: [],
   });
 
+const valuationBody = z.object({ enabled: z.boolean(), reason }).strict();
+interface SerialRow {
+  id: string; serial_no: string; status: string | null; pl_invoice_no: string | null; dn_no: string | null; rn_no: string | null; return_condition: string | null;
+  dispatch_date: string | null; item_id: string; item_code: string; item_name: string; site_code: string | null;
+}
+/** The statuses warehouse_serials already holds, in the words of the serial control: in stock, issued, faulty, scrapped (plus returned to supplier). */
+const SERIAL_STATE: Record<string, string> = {
+  "In Stock": "in_stock",
+  Dispatched: "issued",
+  Returned: "faulty",
+  "Written Off": "scrapped",
+  "Returned to Supplier": "returned_to_supplier",
+};
 const MOVEMENT_TYPES = [
   "te_dn",
   "cw_dn",
@@ -168,6 +182,8 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
+    // 1361: the price of one unit, receipt lines (PL, OPEN) only and only while the valuation setting is on; the database refuses it otherwise
+    unit_cost: z.number().min(0).max(999999999).nullable().optional(),
   })
   .strict();
 const movementInput = z
@@ -283,7 +299,7 @@ const MOVEMENT_SELECT = Prisma.sql`
     coalesce(m.doc_date::text, (SELECT r.data ->> 'doc_date' FROM register_records r WHERE r.entity_id = m.entity_id ORDER BY r.version_no DESC LIMIT 1)) AS doc_date,
     (m.status = 'pending' AND (m.kind = 'issue' OR (m.kind = 'adjustment' AND EXISTS (SELECT 1 FROM wh_movement_lines x WHERE x.movement_id = m.id AND x.qty < 0)))) AS reserved,
     coalesce((SELECT jsonb_agg(jsonb_build_object('item_id', l.item_id, 'item_code', w.item_code, 'description', w.name, 'uom', w.unit, 'qty', l.qty::float8,
-                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials)) ORDER BY l.sort_order)
+                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials), 'unit_cost', l.unit_cost::float8) ORDER BY l.sort_order)
               FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id WHERE l.movement_id = m.id), '[]'::jsonb) AS lines,
     ${Prisma.raw(TS_TEXT("m.created_at"))} AS ts
   FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id`;
@@ -517,6 +533,7 @@ export class WarehouseService {
     q: Query,
   ): Promise<{
     items: unknown[];
+    valuation: { enabled: boolean; total_value: number | null };
     page: { limit: number; next_cursor: string | null };
   }> {
     const regs = await this.access.requireRegions("warehouse", "view");
@@ -571,13 +588,112 @@ export class WarehouseService {
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY i.item_code COLLATE "C" LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
+    // 1361: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
+    const val = await valuationState(this.db);
+    const costs = val.enabled && !site ? await averageCosts(this.db, page.map((r) => r.item_id)) : new Map<string, number>();
+    const totals = val.enabled && !site ? await stockValueTotals(this.db) : null;
     return {
-      items: page.map((r) => ({ ...r, site_id: site ?? null })),
+      items: page.map((r) => ({
+        ...r,
+        site_id: site ?? null,
+        ...(val.enabled && !site ? { avg_unit_cost: costs.get(r.item_id) ?? null, stock_value: costs.has(r.item_id) ? r.on_hand * costs.get(r.item_id)! : null } : {}),
+      })),
+      valuation: { enabled: val.enabled, total_value: totals ? totals.total : null },
       page: {
         limit,
         next_cursor:
           rows.length > limit && last ? encodeCursor([last.item_code]) : null,
       },
+    };
+  }
+
+  // ------------------------------------------------------------------ valuation (1361)
+  /** GET /warehouse/valuation: whether unit costs and the stock value are on (any user of the Warehouse module). */
+  async getValuation(auth: AuthContext): Promise<ValuationState> {
+    await this.access.requireModuleView(auth, "warehouse");
+    return valuationState(this.db);
+  }
+
+  /** PUT /warehouse/valuation: System Admin, reason, If-Match; the database writes the audit row. */
+  async setValuation(
+    auth: AuthContext,
+    ifMatch: string | undefined,
+    raw: unknown,
+  ): Promise<ValuationState> {
+    const b = parse(valuationBody, raw);
+    const version = parseIfMatch(ifMatch);
+    return this.call<ValuationState>(
+      auth,
+      Prisma.sql`SELECT admin_set_wh_valuation(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`,
+    );
+  }
+
+  // ------------------------------------------------------------------ serial lookup (1361)
+  /**
+   * GET /warehouse/serials/{serial}: one serial with its status, its per-serial history (every non-cancelled document that names it, from the movement lines
+   * themselves: no second history table) and the Tools & Equipment record with the same serial number, when the caller may see that register.
+   */
+  async serialLookup(auth: AuthContext, rawSerial: string): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, "warehouse");
+    const serial = rawSerial.trim();
+    if (serial === "" || serial.length > 80)
+      throw problems.validation([{ path: "/serial", code: "invalid", message: "Give the serial number." }]);
+    const rows = await this.db.tx.$queryRaw<SerialRow[]>(Prisma.sql`
+      SELECT w.id::text AS id, w.serial_no, w.status, w.pl_invoice_no, w.dn_no, w.rn_no, w.return_condition, w.dispatch_date::text AS dispatch_date,
+        i.id::text AS item_id, i.item_code, i.name AS item_name, s.site_code
+      FROM warehouse_serials w JOIN warehouse_items i ON i.id = w.item_id LEFT JOIN sites s ON s.id = w.site_id
+      WHERE lower(w.serial_no) = lower(${serial}) LIMIT 1`);
+    const w = rows[0];
+    if (!w) throw problems.notFound("No such serial number, or it is not visible to you.");
+    const history = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT m.id::text AS movement_id, m.record_type, m.kind, m.status, s.site_code, li.condition,
+        (SELECT r.data ->> 'doc_no' FROM register_records r WHERE r.entity_id = m.entity_id ORDER BY r.version_no DESC LIMIT 1) AS doc_no,
+        coalesce(m.posted_at, m.created_at) AS at
+      FROM wh_movement_lines li JOIN wh_movements m ON m.id = li.movement_id LEFT JOIN sites s ON s.id = m.site_id
+      WHERE li.item_id = ${w.item_id}::uuid AND ${w.serial_no}::text = ANY(li.serials) AND m.status <> 'cancelled'
+      ORDER BY coalesce(m.posted_at, m.created_at), m.created_at`);
+    return {
+      serial_no: w.serial_no,
+      state: SERIAL_STATE[w.status ?? ""] ?? "other",
+      status: w.status,
+      item: { id: w.item_id, code: w.item_code, name: w.item_name },
+      site_code: w.site_code,
+      pl_invoice_no: w.pl_invoice_no,
+      dn_no: w.dn_no,
+      rn_no: w.rn_no,
+      return_condition: w.return_condition,
+      dispatch_date: w.dispatch_date,
+      history,
+      equipment: await this.equipmentOf(auth, w.serial_no),
+    };
+  }
+
+  /** The Tools & Equipment record (register tools_equipment, the one in force) whose Serial No. is this serial; null when none or when the caller may not see that register. */
+  private async equipmentOf(auth: AuthContext, serial: string): Promise<Record<string, unknown> | null> {
+    let regs: number[] | null;
+    try {
+      regs = await this.access.requireRegions("tools_equipment", "view");
+    } catch (e) {
+      if (e instanceof ProblemException) return null;
+      throw e;
+    }
+    const rows = await this.db.tx.$queryRaw<{ id: string; equipment_no: string | null; custodian: string | null; next_due_date: string | null; site_code: string | null; site_id: string | null }[]>(Prisma.sql`
+      SELECT r.id::text AS id, r.data ->> 'equipment_no' AS equipment_no, r.data ->> 'custodian' AS custodian, r.data ->> 'next_due_date' AS next_due_date,
+        s.site_code, r.site_id::text AS site_id
+      FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
+      WHERE r.register_key = 'tools_equipment' AND r.is_current AND r.state <> 'voided' AND lower(r.data ->> 'serial_no') = lower(${serial})
+        ${regs === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${regs}::int[])`}
+      ORDER BY r.id LIMIT 1`);
+    const e = rows[0];
+    if (!e) return null;
+    const refs = e.custodian && uuidSchema.safeParse(e.custodian).success ? await this.view.userRefs([e.custodian]) : new Map();
+    return {
+      record_id: e.id,
+      equipment_no: e.equipment_no,
+      site_id: e.site_id,
+      site_code: e.site_code,
+      next_due_date: e.next_due_date,
+      custodian: e.custodian ? refs.get(e.custodian) ?? null : null,
     };
   }
 

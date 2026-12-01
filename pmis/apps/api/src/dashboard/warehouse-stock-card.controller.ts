@@ -7,6 +7,7 @@ import { Auth } from "../auth/decorators";
 import { mapDbError } from "../common/db-errors";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
+import { stockValueTotals, valuationState } from "../warehouse/valuation";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const querySchema = z.object({ from: day.optional(), to: day.optional() }).strict();
@@ -31,7 +32,14 @@ export class WarehouseStockCardController {
       const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT wh_stock_summary(${q.from ?? null}::date, ${q.to ?? null}::date, ${regs}::int[]) AS r`,
       );
-      return r[0]!.r;
+      const out = r[0]!.r as { totals: Record<string, unknown>; groups: { group: string; [k: string]: unknown }[] };
+      // 1361: with the warehouse valuation on, the stock value (average unit cost times on hand, costed items only; null when none is costed)
+      if ((await valuationState(this.db)).enabled) {
+        const v = await stockValueTotals(this.db);
+        out.totals.stock_value = v.total;
+        for (const g of out.groups) g.stock_value = v.groups.get(g.group) ?? null;
+      }
+      return out;
     } catch (e) {
       const p = mapDbError(e);
       if (p) throw p;
