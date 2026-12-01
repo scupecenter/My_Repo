@@ -201,7 +201,7 @@ BEGIN
   IF NOT FOUND THEN
     INSERT INTO public.ai_write_requests (user_id, client_id, scope, kind, target, payload, dry_run, instruction, approval_required, provider, model)
     VALUES (a, p_client_id, p_scope, p_kind, coalesce(p_target, '{}'::jsonb), coalesce(p_payload, '{}'::jsonb), coalesce(p_dry, '{}'::jsonb),
-            left(p_instruction, 4000), (g ->> 'approval_required')::boolean, p_provider, left(p_model, 120))
+            CASE WHEN (public.ai_cfg() ->> 'keep_text')::boolean THEN left(p_instruction, 4000) END, (g ->> 'approval_required')::boolean, p_provider, left(p_model, 120))
     RETURNING * INTO r;
     PERFORM public.log_audit_write('ai_write_proposed', 'ai_write', r.id::text, NULL, jsonb_build_object('scope', r.scope, 'kind', r.kind, 'target', r.target, 'approval_required', r.approval_required), 'AI write proposal');
   END IF;
@@ -278,6 +278,21 @@ BEGIN
      ORDER BY q.created_at DESC LIMIT 100) x), '[]'::jsonb);
 END $$;
 
+-- Retention (the same retention_days as the per-use audit, default 365): the daily sweep also deletes SETTLED write requests older than that.
+-- A proposal still waiting or running is never deleted. The instruction text is stored only while keep_text is on (like the prompt text of ai_calls).
+CREATE OR REPLACE FUNCTION ai_retention_tick() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE days int; n int; m int;
+BEGIN
+  days := coalesce((public.ai_cfg() ->> 'retention_days')::int, 365);
+  days := greatest(7, least(3650, days));
+  DELETE FROM public.ai_calls WHERE created_at < now() - make_interval(days => days);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  DELETE FROM public.ai_write_requests WHERE status IN ('applied', 'failed', 'rejected') AND created_at < now() - make_interval(days => days);
+  GET DIAGNOSTICS m = ROW_COUNT;
+  RETURN n + m;
+END $$;
+
 -- admin_set_ai_config keeps the stored write block (the connection screen does not send it), patched in place.
 DO $$
 DECLARE def text; anchor text := 'UPDATE public.settings SET value = p_body, updated_by';
@@ -312,7 +327,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ai_write_cfg()', 'ai_write_state()', 'admin_set_ai_write_config(jsonb,text,integer)', 'admin_set_ai_write_key(text,text,text)',
                            'ai_write_key_enc(text)', 'ai_write_gate(text,boolean)', 'ai_write_propose(text,text,text,jsonb,jsonb,jsonb,text,text,text)',
-                           'ai_write_decide(uuid,boolean,text)', 'ai_write_second(uuid,text)', 'ai_write_finish(uuid,boolean,text,jsonb)', 'ai_write_list(boolean,boolean)', 'admin_set_ai_config(jsonb,text,integer)'] LOOP
+                           'ai_write_decide(uuid,boolean,text)', 'ai_write_second(uuid,text)', 'ai_write_finish(uuid,boolean,text,jsonb)', 'ai_write_list(boolean,boolean)', 'ai_retention_tick()', 'admin_set_ai_config(jsonb,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
