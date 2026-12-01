@@ -252,3 +252,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
 | 2026-12-02 | AI integration foundation | Setting `ai.config`, tables `ai_provider`/`ai_calls`, API `apps/api/src/ai/`, Settings > AI; off by default; migration 1661 | docs/spec/ai-foundation.md |
+| 2026-12-02 | AI answer streaming | OpenAI-compatible SSE in `ai.client` (accumulate + per-token hook); same timeouts/caps, no new dependency | docs/spec/ai-foundation.md |

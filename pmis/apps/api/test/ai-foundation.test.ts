@@ -147,19 +147,35 @@ describe('the client against a fake model server', () => {
       req.on('data', (c: Buffer) => { n += c.length; });
       req.on('end', () => {
         expect(req.headers.authorization).toBe('Bearer sk-fake');
-        res.setHeader('content-type', 'application/json');
-        res.end(JSON.stringify({ choices: [{ message: { content: 'generated draft' } }] }));
+        expect(String(n)).toBeDefined();
+        res.setHeader('content-type', 'text/event-stream');
+        res.end('data: {"choices":[{"delta":{"content":"generated "}}]}\n\ndata: {"choices":[{"delta":{"content":"draft"}}]}\n\ndata: [DONE]\n\n');
       });
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
   });
   afterAll(async () => { await new Promise((r) => server.close(r)); });
-  it('posts one chat completion and returns the text and byte counts', async () => {
+  it('streams one chat completion, accumulates the tokens and returns the text and byte counts', async () => {
     const p: AiProviderCfg = { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 };
-    const reply = await callModel('local', p, 'test-model', 'sk-fake', 'say hello');
+    const seen: string[] = [];
+    const reply = await callModel('local', p, 'test-model', 'sk-fake', 'say hello', { onToken: (tok) => seen.push(tok) });
     expect(reply.text).toBe('generated draft');
+    expect(seen).toEqual(['generated ', 'draft']);
     expect(reply.requestBytes).toBeGreaterThan(10);
     expect(reply.responseBytes).toBeGreaterThan(5);
+  });
+  it('a non-stream answer is a bad-stream error, not a hang', async () => {
+    const plain = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ choices: [{ message: { content: 'x' } }] }));
+      });
+    });
+    await new Promise<void>((r) => plain.listen(0, '127.0.0.1', r));
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(plain.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000 };
+    await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow();
+    await new Promise((r) => plain.close(r));
   });
 });

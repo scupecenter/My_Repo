@@ -71,12 +71,54 @@ export function redactText(text: string, redact: string[]): string {
 }
 
 export interface AiReply { text: string; requestBytes: number; responseBytes: number }
+export interface AiCallOpts { onToken?: (token: string) => void }
 
-/** One chat completion against one provider. Throws Error with a short code on any failure. */
-export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string): Promise<AiReply> {
+/** Reads one server-sent-events body (OpenAI-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
+async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
+  if (!res.body) throw new Error("empty reply");
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") { buf = ""; break; }
+      try {
+        const j = JSON.parse(data) as { choices?: { delta?: { content?: unknown }; message?: { content?: unknown } }[] };
+        const piece = String(j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? "");
+        if (piece) {
+          text = (text + piece).slice(0, MAX_RESPONSE_CHARS);
+          onToken?.(piece);
+        }
+      } catch {
+        throw new Error("bad stream");
+      }
+    }
+    if (buf === "" && text) {
+      // [DONE] consumed; keep reading until the stream closes, harmless if it already ended
+    }
+  }
+  return text;
+}
+
+/**
+ * One chat completion against one provider, streamed (stream: true, the OpenAI-compatible de facto standard; every
+ * Ollama/vLLM/llama.cpp server speaks it): the tokens are accumulated and the full text returned; onToken, when given,
+ * sees each piece as it arrives (the feature endpoints use it to show progress). Throws Error with a short code on any
+ * failure.
+ */
+export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const body = JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: false });
+  const body = JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: true });
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {
@@ -86,8 +128,7 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
       body, signal: ac.signal,
     });
     if (!res.ok) throw new Error(`http ${res.status}`);
-    const json = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
-    const text = String(json.choices?.[0]?.message?.content ?? "").slice(0, MAX_RESPONSE_CHARS);
+    const text = (await readStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
     if (!text) throw new Error("empty reply");
     return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
   } finally {
