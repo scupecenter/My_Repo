@@ -4,9 +4,9 @@
 # wrapper of data_reset_core (migration 0146). With two or more System Admins the same reset is also offered in Settings > Data reset (four eyes).
 #
 # Run as root on the server:
-#   sudo bash pmis/infra/scripts/reset-project-data.sh                       dry run (the default): counts per table, changes nothing
-#   sudo bash pmis/infra/scripts/reset-project-data.sh --execute --reason "Start the real data load"
-#   sudo bash pmis/infra/scripts/reset-project-data.sh --parts issues,risks        dry run of a chosen scope (migration 0152)
+#   sudo bash pmis/tools/data-reset/reset-project-data.sh                       dry run (the default): counts per table, changes nothing
+#   sudo bash pmis/tools/data-reset/reset-project-data.sh --execute --reason "Start the real data load"
+#   sudo bash pmis/tools/data-reset/reset-project-data.sh --parts issues,risks        dry run of a chosen scope (migration 0152)
 #
 # --parts a,b,c resets only the chosen parts (codes of data_reset_parts(), docs/ops/data-reset.md "Parts"); the database adds every part that depends
 # on them and prints the scope. Without --parts the script resets everything as before (every project part, no identity part). The identity parts

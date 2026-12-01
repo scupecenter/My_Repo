@@ -2,7 +2,7 @@
 -- The reviewable contract of this file is docs/ops/data-reset.md: every table of the public schema is listed there as KEEP, DELETE or MIXED with
 -- its reason. Since migration 0146 the plan (data_reset_plan) and the reset itself (data_reset_core: counts, deletes, checks, end of the sessions, the
 -- audit row) live in the database, and the Settings page (Settings > Data reset, two System Admins) calls the same function: there is one copy of the
--- table list. This file is the operator's wrapper. Run it only through infra/scripts/reset-project-data.sh, as the superuser, while the API is stopped:
+-- table list. This file is the operator's wrapper. Run it only through tools/data-reset/reset-project-data.sh, as the superuser, while the API is stopped:
 --
 --   psql -X -v ON_ERROR_STOP=1 -At -F '|' -v execute=false -v reason='...' -v operator='...' -v backup='...' [-v parts=a,b] -d pmis -f reset-project-data.sql
 --
@@ -71,7 +71,7 @@ SELECT public.data_reset_core(current_setting('pmis.reset_execute')::boolean, cu
   CASE WHEN current_setting('pmis.reset_execute')::boolean THEN jsonb_build_object(
     'operator', nullif(current_setting('pmis.reset_operator'), ''),
     'backup', nullif(current_setting('pmis.reset_backup'), ''),
-    'via', 'infra/scripts/reset-project-data.sh') END,
+    'via', 'tools/data-reset/reset-project-data.sh') END,
   NULL, NULL, string_to_array(nullif(current_setting('pmis.reset_parts'), ''), ','), NULL) AS r;
 
 SELECT 'SCOPE', array_to_string(ARRAY(SELECT jsonb_array_elements_text(r -> 'scope' -> 'parts')), ','),
