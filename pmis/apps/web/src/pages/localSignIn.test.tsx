@@ -383,6 +383,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.97: Settings, Screens, Login page and its public read
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/training-mode', 'PUT /settings/training-mode',       // contract 0.15.1661: the AI connection
       'GET /settings/ai', 'PUT /settings/ai', 'PUT /settings/ai/key', 'GET /settings/ai/calls',
+      'GET /ai/write', 'PUT /settings/ai/write', 'PUT /settings/ai/write/key', 'GET /ai/write/requests', 'POST /ai/write/propose', 'POST /ai/write/requests/:id/approve', 'POST /ai/write/requests/:id/reject',
       'POST /ai/draft-text', 'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading', 'POST /ai/summarize',
 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
       // contract 0.15.292: the media gallery
