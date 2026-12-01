@@ -34,6 +34,7 @@
 | [shortage-draft-purchase-request.md](shortage-draft-purchase-request.md) | Draft purchase request from a material shortage line |
 | [automation-centre.md](automation-centre.md) | Automation centre: when/then view of the alert rules, templates and runs |
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
+| [assignment-rules.md](assignment-rules.md) | Assignment rules: auto-assign by region, task or register on top of the Responsibility Matrix |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
