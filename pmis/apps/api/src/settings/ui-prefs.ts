@@ -17,8 +17,8 @@ export const UI_PREF_OPTIONS = {
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings shows every tab (advanced, today) or hides the rarely used ones (basic)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
-  show_confirmations: ['on', 'off'], // 1621: the short success messages after an action (an error always shows)
-  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 1621: seconds OK waits on a high-risk confirmation (0 = no wait)
+  show_confirmations: ['on', 'off'], // 1623: the short success messages after an action (an error always shows)
+  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 1623: seconds OK waits on a high-risk confirmation (0 = no wait)
 } as const;
 
 export type UiPrefKey = keyof typeof UI_PREF_OPTIONS;
