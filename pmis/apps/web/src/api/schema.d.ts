@@ -22990,6 +22990,8 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "webhook" | "email";
+            /** @enum {string} */
+            format: "signed" | "slack" | "teams";
             label: string;
             /** @description The https URL or the email address. */
             target: string;
@@ -23006,6 +23008,11 @@ export interface components {
         OutboundDestinationInput: {
             /** @enum {string} */
             kind: "webhook" | "email";
+            /**
+             * @default signed
+             * @enum {string}
+             */
+            format?: "signed" | "slack" | "teams";
             label: string;
             target: string;
             /** @description Webhook only. Write-only. */

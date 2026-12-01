@@ -39,4 +39,26 @@ describe('outbound notifications', () => {
     expect(screen.getByTestId('outbound-channel-sms')).toBeInTheDocument();
     expect(screen.getByTestId('outbound-channel-telegram')).toBeInTheDocument();
   });
+
+  it('N-094: a Slack destination takes only a hooks.slack.com URL and shows the host, never the URL', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('outbound-add'));
+    await u.selectOptions(await screen.findByTestId('outbound-kind'), 'slack');
+    expect(screen.queryByTestId('outbound-secret')).toBeNull();
+    await u.type(screen.getByTestId('outbound-label'), 'Ops channel');
+    await u.type(screen.getByTestId('outbound-target'), 'https://evil.example/services/T0/B0/XXXX');
+    await u.click(screen.getByTestId('outbound-event-task_assigned'));
+    await u.type(screen.getByTestId('outbound-dest-dialog-reason'), 'Ops channel notices');
+    await u.click(screen.getByTestId('outbound-dest-dialog-submit'));
+    expect(await screen.findByTestId('outbound-dest-dialog-error')).toBeInTheDocument();
+    await u.clear(screen.getByTestId('outbound-target'));
+    await u.type(screen.getByTestId('outbound-target'), 'https://hooks.slack.com/services/T0/B0/XXXX');
+    await u.click(screen.getByTestId('outbound-dest-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('outbound-dest-dialog')).toBeNull());
+    expect(await screen.findByText('Ops channel')).toBeInTheDocument();
+    expect(screen.getByText('hooks.slack.com')).toBeInTheDocument();
+    expect(screen.queryByText(/XXXX/)).toBeNull();
+  }, 30_000);
 });

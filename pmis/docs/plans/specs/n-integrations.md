@@ -17,9 +17,12 @@ Status: DRAFT SPEC, no code. Requested via Main (N list, 2026-11-29). Status che
 - Security review needed before build: sender trust (spoofing), reply loops, size limits. Question: which register may receive a draft, and who approves it.
 
 ## N-094 Connectors: Slack and Teams, SMS, calendars, map link
-- Map link: done in this PR (a `geo:` link on the site identity panel).
-- Slack and Teams: an incoming webhook URL per channel stored in the vault, used by the existing outbound webhook mechanism (#496); the text is the in-app notice only. Question: which channels and which notice kinds.
-- SMS and calendars: as N-063 and N-087.
+- Map link: done (a `geo:` link on the site identity panel, #791).
+- Slack and Teams: BUILT as a draft (migration 1703, contract 0.15.1822). A webhook destination gets a `format` (`signed`, `slack`, `teams`). A chat destination posts `{"text": "<product name>: <kind> - <title>"}` only: the product name (the `ui.product_name` setting, default PMIS), the notice kind and title, never the body, an amount, a recipient or a link. Same Settings page, same off-by-default switch, same notice kinds (the existing list), same audit and export lock, same address checks, 3 attempts. No new permission key.
+  - The incoming-webhook URL is the credential. It is stored encrypted with the existing key (the destination id is the authenticated data), never returned (the list shows the host), and accepted only on the product's own hosts: `hooks.slack.com`; for Teams `*.webhook.office.com`, `outlook.office.com`, `*.logic.azure.com`, `*.api.powerplatform.com`; https, no credentials, no port.
+  - The format cannot change after create. Rotating the URL is an edit with a new URL; an edit that keeps it sends the host back.
+  - Not tested against a live Slack or Teams endpoint (no workspace here). Teams workflow hosts vary by tenant; if a legitimate host is refused it is one line to add to the list in `outbound.schema.ts`.
+- SMS and calendars (Google, Outlook): still spec only, same as N-063 and N-087. They need a provider account (SMS: provider, sender id, cost per message) or an OAuth app per calendar provider with the consent, token store and conflict rule described above. Recommendation to the owner: SMS through one provider he names, limited to "approvals due" and "SLA breach"; calendar one-way first (already there as the .ics feed) and two-way only after the OAuth apps exist. Row stays open until those are chosen.
 
 ## Not decided by this spec (needs the owner)
 Providers, costs, which notice kinds leave the app, the sync write-back rule, the email-in register and approver.

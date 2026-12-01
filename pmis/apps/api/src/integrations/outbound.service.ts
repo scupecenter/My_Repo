@@ -13,7 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
-import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { chatText, chatUrlError, outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -127,15 +127,30 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(outboundDestinationSchema, raw);
     const did = id ? parse(uuidSchema, id) : randomUUID();
-    if (b.kind === "webhook") {
+    if (b.format !== "signed" && b.kind !== "webhook") throw problems.validation([{ path: "/format", code: "invalid", message: "Webhook only." }]);
+    let target = b.target;
+    let enc: string | null = null;
+    if (b.kind === "webhook" && b.format !== "signed") {
+      // A chat destination: the URL is the credential. Keep it encrypted; show only the host.
+      if (id && b.target.startsWith("host:")) {
+        target = b.target.slice(5); // an update that keeps the stored URL sends host:<host>
+      } else {
+        const badChat = chatUrlError(b.format, b.target);
+        if (badChat) throw problems.validation([{ path: "/target", code: "invalid", message: badChat }]);
+        const bad = await checkWebhookUrl(b.target);
+        if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
+        enc = encryptSecret(this.key(), did, Buffer.from(b.target, "utf8"));
+        target = new URL(b.target).hostname.toLowerCase();
+      }
+    } else if (b.kind === "webhook") {
       if (!b.target.startsWith("https://")) throw problems.validation([{ path: "/target", code: "invalid", message: "An https URL." }]);
       const bad = await checkWebhookUrl(b.target);
       if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
+      if (b.secret) enc = encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8"));
     }
-    const enc = b.kind === "webhook" && b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
-      SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${b.target}::text, ${enc}::text,
-        ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text) AS j`);
+      SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
+        ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.format}::text) AS j`);
     return r[0]!.j;
   }
 
@@ -170,11 +185,11 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {
     const out = { claimed: 0, sent: 0, failed: 0 };
-    let claimed: { id: string; destination_id: string; url: string; secret_enc: string; payload: unknown }[];
+    let claimed: { id: string; destination_id: string; url: string; secret_enc: string; payload: unknown; format: string }[];
     try {
       claimed = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("outbound_send"));
-        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, url, secret_enc, payload FROM outbound_claim(10::int)`);
+        return tx.$queryRaw<typeof claimed>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, url, secret_enc, payload, format FROM outbound_claim(10::int)`);
       });
     } catch (e) {
       this.log.warn(`outbound claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
@@ -200,21 +215,37 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     return out;
   }
 
-  /** One attempt. Never throws. The URL is checked again here (the DNS answer may have changed); redirects are not followed. */
-  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+  /** The neutral product name for the chat text prefix: migration 1821's ui_product_name(), PMIS until that migration lands. */
+  private async productName(): Promise<string> {
     try {
-      const bad = await checkWebhookUrl(d.url);
+      const r = await this.db.client.$queryRaw<{ r: string }[]>`SELECT ui_product_name() AS r`;
+      return r[0]?.r ?? "PMIS";
+    } catch {
+      return "PMIS";
+    }
+  }
+
+  /** One attempt. Never throws. The URL is checked again here (the DNS answer may have changed); redirects are not followed. */
+  private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; format?: string }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
+    try {
+      const chat = d.format === "slack" || d.format === "teams" ? d.format : null;
+      // A chat destination keeps its incoming-webhook URL encrypted; the column the claim returns is only the host.
+      const url = chat ? decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8") : d.url;
+      if (chat) { const badChat = chatUrlError(chat, url); if (badChat) return { ok: false, http: null, error: badChat }; }
+      const bad = await checkWebhookUrl(url);
       if (bad) return { ok: false, http: null, error: bad };
-      const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
-      const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
-      const res = await fetch(d.url, {
-        method: "POST",
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` },
-        body,
-      });
+      let body: string;
+      let headers: Record<string, string>;
+      if (chat) {
+        body = JSON.stringify({ text: chatText(d.payload as { event?: unknown; title?: unknown }, await this.productName()) });
+        headers = { "content-type": "application/json" };
+      } else {
+        const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
+        body = JSON.stringify(d.payload);
+        headers = { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` };
+      }
+      const res = await fetch(url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers, body });
       return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
     } catch (e) {
       return { ok: false, http: null, error: e instanceof Error ? e.name === "TimeoutError" ? "timeout" : "request failed" : "request failed" };

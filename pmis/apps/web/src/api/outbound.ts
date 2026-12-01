@@ -5,6 +5,8 @@ import { api, ApiError } from "./client";
 export interface OutboundDestination {
   id: string;
   kind: "webhook" | "email";
+  /** 0.15.1822: "signed" is the HMAC webhook; "slack" and "teams" post a text line to an incoming-webhook URL (the URL is never returned; target is its host). */
+  format: "signed" | "slack" | "teams";
   label: string;
   target: string;
   has_secret: boolean;
@@ -36,6 +38,7 @@ export interface OutboundDelivery {
 }
 export interface OutboundDestinationInput {
   kind: "webhook" | "email";
+  format?: "signed" | "slack" | "teams";
   label: string;
   target: string;
   secret?: string;
