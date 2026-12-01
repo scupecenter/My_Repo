@@ -32,6 +32,8 @@ export const OUTBOUND_EVENT_KINDS = [
   "alert_rule",
   "snag_raised",
   "snag_closed",
+  "risk_raised",
+  "risk_changed",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);

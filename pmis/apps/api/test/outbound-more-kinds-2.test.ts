@@ -18,7 +18,7 @@ afterAll(async () => {
   await app.close();
 });
 
-const NEW = ["team_safety_cert", "alert_rule", "snag_raised", "snag_closed"];
+const NEW = ["team_safety_cert", "alert_rule", "snag_raised", "snag_closed", "risk_raised", "risk_changed"];
 
 describe("outbound more kinds 2 (contract 0.15.1601)", () => {
   it("the database list holds the new kinds and keeps the older ones", async () => {
@@ -37,5 +37,13 @@ describe("outbound more kinds 2 (contract 0.15.1601)", () => {
     } finally {
       await admin.api.call("post", `/settings/integrations/outbound/destinations/${dest.id}/archive`, { reason: "test cleanup", archived: true });
     }
+  });
+
+  it("the register_records trigger function writes the risk kinds", async () => {
+    const rows = await q<{ d: string }>(db, `SELECT pg_get_functiondef('public.outbound_on_register_record()'::regprocedure) AS d`);
+    expect(rows[0]!.d).toContain("risk_raised");
+    expect(rows[0]!.d).toContain("risk_changed");
+    const trg = await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM pg_trigger WHERE tgrelid = 'register_records'::regclass AND tgname = 'z_outbound_record'`);
+    expect(trg[0]!.n).toBe("1");
   });
 });

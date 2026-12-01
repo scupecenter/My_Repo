@@ -6480,6 +6480,8 @@
     "event_alert_rule": "Alert rule (date approaching, SLA breach)",
     "event_snag_raised": "Issue raised",
     "event_snag_closed": "Issue closed",
+    "event_risk_raised": "Risk raised",
+    "event_risk_changed": "Risk changed",
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },

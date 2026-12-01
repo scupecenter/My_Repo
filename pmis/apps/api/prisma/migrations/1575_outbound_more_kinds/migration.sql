@@ -1,4 +1,4 @@
--- 1575_outbound_more_kinds: R7 (REN-1b) outbound webhook and email event kinds for SLA, expiry and due dates. No new queue, signing or log: the existing outbound engine (0612, 0860).
+-- 1575_outbound_more_kinds: R7 (REN-1b) outbound webhook and email event kinds for SLA, expiry and due dates. Ahmed approved 2026-12-01 16:31:13; design = Instinct as tech lead. No new queue, signing or log: the existing outbound engine (0612, 0860).
 --   outbound_event_kinds() is patched in place and gains: sla_not_started, sla_missing_attachment, sla_escalation, sla_near_max, sla_exceeded, sla_record_breach, sla_record_warning, sla_record_overdue, sla_task_warning, sla_task_overdue, due_date, expiry_radar.
 --   A destination chooses them like the older kinds (Settings > Integrations > Outbound); a destination that lists none of them gets nothing, so this changes nothing until someone picks a kind. The payload is the existing one (kind, notification title, link, time).
 -- Mirror: apps/api/prisma/migrations/1575_outbound_more_kinds/migration.sql (byte-identical).
