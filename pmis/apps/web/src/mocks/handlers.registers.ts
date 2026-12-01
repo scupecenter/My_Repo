@@ -233,7 +233,7 @@ export const registerHandlers = [
   http.get(`${B}/registers/new-counts`, () => {
     const g = guard(); if (g) return g;
     const nav = viewer()!.nav;
-    return HttpResponse.json({ items: REGISTER_DEFS.filter((d) => nav.includes(d.module_key)).map((d) => ({ register_key: d.register_key, count: SEEN_REGISTERS.has(d.register_key) ? 0 : 2 })) });
+    return HttpResponse.json({ items: REGISTER_DEFS.filter((d) => nav.includes(d.module_key)).map((d) => ({ register_key: d.register_key, count: SEEN_REGISTERS.has(d.register_key) ? 0 : 2, seen_at: SEEN_REGISTERS.has(d.register_key) ? new Date().toISOString() : '2026-10-15T00:00:00Z' })) });
   }),
   http.post(`${B}/registers/:key/seen`, ({ params }) => {
     const g = guard(); if (g) return g;
