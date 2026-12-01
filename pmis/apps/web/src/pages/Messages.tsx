@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
@@ -128,8 +129,8 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
         </label>
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
-      <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
-      <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-message-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <label className="block text-sm font-semibold">{t('messages.subject')}<PlainInput type="text" code="subject" value={subject} onChange={setSubject} extra={{ testid: 'new-message-subject', className: 'input mt-1 font-normal', maxLength: SUBJECT_MAX }} /></label>
+      <label className="block text-sm font-semibold">{t('messages.body')}<PlainInput type="longtext" code="body" value={body} onChange={setBody} extra={{ testid: 'new-message-body', className: 'input mt-1 min-h-28 font-normal', maxLength: BODY_MAX }} /></label>
     </FormDialog>
   );
 }

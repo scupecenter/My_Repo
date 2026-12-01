@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { BellOff } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -92,11 +93,11 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
       <fieldset className="space-y-2 rounded-md border border-line p-3" disabled={off || !p.org.allow_dnd} data-testid="npp-dnd">
         <legend className="px-1 text-sm font-semibold">{t('npp.dnd')}</legend>
         <p className="text-xs text-mute">{p.org.allow_dnd ? t('npp.dnd_note') : t('npp.dnd_locked')}</p>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="npp-dnd-enabled" checked={draft.dnd.enabled} onChange={(e) => setDnd({ enabled: e.target.checked })} />{t('npp.dnd_on')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="dnd_enabled" value={draft.dnd.enabled ? 'true' : ''} onChange={(v) => setDnd({ enabled: v === 'true' })} extra={{ testid: 'npp-dnd-enabled' }} />{t('npp.dnd_on')}</label>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm">{t('npp.from')}<input type="time" className="input mt-1 block" data-testid="npp-dnd-start" value={draft.dnd.start} onChange={(e) => setDnd({ start: e.target.value })} /></label>
           <label className="text-sm">{t('npp.to')}<input type="time" className="input mt-1 block" data-testid="npp-dnd-end" value={draft.dnd.end} onChange={(e) => setDnd({ end: e.target.value })} /></label>
-          <label className="text-sm">{t('npp.tz')}<input className="input mt-1 block" data-testid="npp-dnd-tz" placeholder={p.dnd.effective_timezone} value={draft.dnd.timezone} onChange={(e) => setDnd({ timezone: e.target.value })} /></label>
+          <label className="text-sm">{t('npp.tz')}<PlainInput type="text" code="timezone" value={draft.dnd.timezone} onChange={(v) => setDnd({ timezone: v })} extra={{ testid: 'npp-dnd-tz', className: 'input mt-1 block', placeholder: p.dnd.effective_timezone }} /></label>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('npp.days')}>
           {[0, 1, 2, 3, 4, 5, 6].map((d) => (

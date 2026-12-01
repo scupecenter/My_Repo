@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -149,14 +150,12 @@ function Details({ p }: { p: MyProfile }) {
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-details-form">
         <div>
           <label className="block text-sm font-semibold" htmlFor="pf-name">{t('profile.display_name')}</label>
-          <input id="pf-name" data-testid="pf-name" className="input mt-1" value={f.name} maxLength={200} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={bad.name} />
+          <PlainInput type="text" code="name" value={f.name} onChange={(v) => setF({ ...f, name: v })} extra={{ id: 'pf-name', testid: 'pf-name', className: 'input mt-1', maxLength: 200, 'aria-invalid': bad.name }} />
           <Err id="pf-name-error" msg={bad.name ? t('profile.err_name') : null} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block text-sm font-semibold">{t('profile.locale')}
-            <select className="input mt-1 font-normal" data-testid="pf-locale" value={f.locale} onChange={(e) => setF({ ...f, locale: e.target.value as 'en' | 'ar' })}>
-              <option value="en">English</option><option value="ar">العربية</option>
-            </select></label>
+            <PlainInput type="list" code="locale" value={f.locale} onChange={(v) => setF({ ...f, locale: v as 'en' | 'ar' })} extra={{ testid: 'pf-locale', className: 'input mt-1 font-normal' }} options={[{ value: 'en', label: 'English' }, { value: 'ar', label: 'العربية' }]} /></label>
           <label className="block text-sm font-semibold">{t('profile.theme')}
             <select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
               onChange={(e) => { if (e.target.value === 'system') { setThemeFollowsDevice(true); setFollow(true); } else { setThemeFollowsDevice(false); setFollow(false); setF({ ...f, theme: e.target.value as 'light' | 'dark' }); } }}>

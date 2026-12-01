@@ -1,3 +1,4 @@
+import { PlainInput } from '@/components/fieldTypeLibrary';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
@@ -331,8 +332,8 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
             <label key={k} className={`text-sm font-semibold ${multi ? 'sm:col-span-2' : ''}`}>
               {t(`dailyPlan.col.${k}`)}
               {multi
-                ? <textarea className="input mt-1 min-h-16 font-normal" data-testid={`daily-plan-field-${k}`} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-                : <input className="input mt-1 font-normal" data-testid={`daily-plan-field-${k}`} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
+                ? <PlainInput type="longtext" code={k} value={f[k]} onChange={(v) => setF({ ...f, [k]: v })} extra={{ testid: `daily-plan-field-${k}`, className: 'input mt-1 min-h-16 font-normal' }} />
+                : <PlainInput type="text" code={k} value={f[k]} onChange={(v) => setF({ ...f, [k]: v })} extra={{ testid: `daily-plan-field-${k}`, className: 'input mt-1 font-normal' }} />}
               {(f[k] ?? '') !== (auto[k] ?? '') && (
                 <button type="button" className="mt-0.5 text-xs font-normal text-accentText hover:underline" data-testid={`daily-plan-reset-${k}`} onClick={() => setF({ ...f, [k]: auto[k] ?? '' })}>
                   {t('dailyPlan.reset_auto', { auto: auto[k] ?? t('dailyPlan.empty_value') })}
@@ -346,30 +347,22 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           {below && !reason.trim() && <span role="alert" className="text-xs font-normal text-lateInk" data-testid="daily-plan-reason-required">{t('dailyPlan.reason_required')}</span>}
         </label>
         <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type" value={planType} onChange={(e) => setPlanType(e.target.value)}>
-            <option value="">{t('dailyPlan.empty_value')}</option>
-            {types.map((v) => <option key={v.code} value={v.code}>{typeLabel(v)}</option>)}
-            {planType && !types.some((v) => v.code === planType) && <option value={planType}>{vals.plan_type ?? planType}</option>}
-          </select>
+          <PlainInput type="list" code="plan_type" value={planType} onChange={setPlanType} extra={{ testid: 'daily-plan-field-plan_type', className: 'input mt-1 font-normal' }} options={[{ value: '', label: t('dailyPlan.empty_value') }, ...types.map((v) => ({ value: v.code, label: typeLabel(v) })), ...(planType && !types.some((v) => v.code === planType) ? [{ value: planType, label: vals.plan_type ?? planType }] : [])]} />
         </label>
         {planType === 'other' && (
           <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type_other')}
-            <input className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type_other" maxLength={300} value={planOther} onChange={(e) => setPlanOther(e.target.value)} />
+            <PlainInput type="text" code="plan_type_other" value={planOther} onChange={setPlanOther} extra={{ testid: 'daily-plan-field-plan_type_other', className: 'input mt-1 font-normal', maxLength: 300 }} />
           </label>
         )}
         <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
-          <select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>
-            <option value="">{t('dailyPlan.empty_value')}</option>
-            {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            {company && !(companies.data ?? []).some((c) => c.id === company) && <option value={company}>{vals.company ?? company}</option>}
-          </select>
+          <PlainInput type="list" code="company" value={company} disabled={companies.isError} onChange={setCompany} extra={{ testid: 'daily-plan-field-company', className: 'input mt-1 font-normal' }} options={[{ value: '', label: t('dailyPlan.empty_value') }, ...(companies.data ?? []).map((c) => ({ value: c.id, label: c.name })), ...(company && !(companies.data ?? []).some((c) => c.id === company) ? [{ value: company, label: vals.company ?? company }] : [])]} />
           {companies.isError && <span className="text-xs font-normal text-mute">{t('dailyPlan.company_unavailable')}</span>}
         </label>
         <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
           <div className="mt-1 font-normal"><PeoplePicker id="daily-plan-assignee" single value={assignee} onChange={setAssignee} /></div>
         </div>
         <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.remark')}
-          <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-remark" value={remark} onChange={(e) => setRemark(e.target.value)} />
+          <PlainInput type="longtext" code="remark" value={remark} onChange={setRemark} extra={{ testid: 'daily-plan-field-remark', className: 'input mt-1 min-h-12 font-normal' }} />
         </label>
       </div>
     </FormDialog>
@@ -386,12 +379,10 @@ function AddDialog({ plans, name, onClose, onAdd, busy, error }: {
     <FormDialog open withReason={false} onClose={onClose} testid="daily-plan-add-dialog" title={t('dailyPlan.add_site')} busy={busy} error={error} disabled={!code.trim() || !region}
       submitLabel={t('dailyPlan.add')} onSubmit={() => onAdd(region, code.trim())}>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.region')}
-        <select className="input mt-1 font-normal" data-testid="daily-plan-add-region" value={region} onChange={(e) => setRegion(Number(e.target.value))}>
-          {plans.map((p) => <option key={p.region_id} value={p.region_id}>{name(p)}</option>)}
-        </select>
+        <PlainInput type="list" code="region" value={String(region)} onChange={(v) => setRegion(Number(v))} extra={{ testid: 'daily-plan-add-region', className: 'input mt-1 font-normal' }} options={plans.map((p) => ({ value: String(p.region_id), label: name(p) }))} />
       </label>
       <label className="block text-sm font-semibold">{t('dailyPlan.col.site_code')}
-        <input className="input mt-1 font-normal" data-testid="daily-plan-add-code" value={code} onChange={(e) => setCode(e.target.value)} />
+        <PlainInput type="text" code="site_code" value={code} onChange={setCode} extra={{ testid: 'daily-plan-add-code', className: 'input mt-1 font-normal' }} />
       </label>
     </FormDialog>
   );
