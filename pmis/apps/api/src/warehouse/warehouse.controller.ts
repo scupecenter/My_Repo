@@ -76,6 +76,16 @@ export class WarehouseController {
     return this.cfg.listRma(auth, q);
   }
 
+  @Get("rma/suppliers")
+  rmaSuppliers(@Auth() auth: AuthContext) {
+    return this.cfg.rmaSuppliers(auth);
+  }
+
+  @Get("rma/prefill")
+  rmaPrefill(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.rmaPrefill(auth, q);
+  }
+
   @Post("rma")
   rmaCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.cfg.createRma(auth, body);
