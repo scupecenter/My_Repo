@@ -39,6 +39,7 @@ info:
 
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
+    - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -768,6 +769,54 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NotificationPersonalSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /admin/notification-escalation:
+    get:
+      tags: [notifications]
+      operationId: getNotificationEscalation
+      summary: Notify-only escalation steps (System Admin)
+      description: 0.15.1010. Unread notices of a kind are passed up the manager line (`to_manager`, one person per step up to `max_steps`) or to the holders of a role (`to_role`, one step), only to people whose role assignment covers the record. Empty by default (off). The ETag is the version.
+      responses:
+        '200':
+          description: The steps.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationEscalation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationEscalation
+      summary: Replace the escalation steps (audited, reason required)
+      description: 0.15.1010. Send `If-Match`. The whole list is replaced; an empty list turns escalation off.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [steps, reason]
+              properties:
+                steps:
+                  type: array
+                  maxItems: 20
+                  items: {$ref: '#/components/schemas/NotificationEscalationStep'}
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationEscalation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -25401,6 +25450,22 @@ components:
             allow_personal: { type: boolean }
             allow_dnd: { type: boolean }
             dedupe_minutes: { type: integer }
+    NotificationEscalationStep:
+      type: object
+      additionalProperties: false
+      required: [kind, after_hours]
+      properties:
+        kind: { type: string, pattern: '^[a-z][a-z0-9_]{0,60}$' }
+        after_hours: { type: integer, minimum: 1, maximum: 720 }
+        to_manager: { type: boolean, description: 'The default target: the manager line (users.manager_id).' }
+        to_role: { type: string, maxLength: 80, description: 'A role code or English name; one step.' }
+        max_steps: { type: integer, minimum: 1, maximum: 5 }
+    NotificationEscalation:
+      type: object
+      required: [version, steps]
+      properties:
+        version: { type: integer }
+        steps: { type: array, items: {$ref: '#/components/schemas/NotificationEscalationStep'} }
     NotificationPersonalSettings:
       type: object
       required: [allow_personal, allow_dnd, dedupe_minutes, decision_retention_days, version]
