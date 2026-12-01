@@ -10484,6 +10484,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/company-contacts/preview-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The PDF a send would attach (sends nothing)
+         * @description 0.15.1114. Body as the preview with `format` pdf. 409 `feature_off`; 422 `format_off`, `pdf_unavailable`, `contact_not_allowed`.
+         */
+        post: operations["previewReportFileToContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/company-contacts/send": {
         parameters: {
             query?: never;
@@ -24896,6 +24916,9 @@ export interface components {
         ReportContactsSetting: {
             enabled: boolean;
             reports: string[];
+            text_enabled: boolean;
+            pdf_enabled: boolean;
+            max_attachment_kb: number;
             /** @description The report codes that can be allowed. */
             catalogue: string[];
             version: number;
@@ -24910,6 +24933,10 @@ export interface components {
         ReportContactOptions: {
             enabled: boolean;
             reports: string[];
+            text_enabled: boolean;
+            pdf_enabled: boolean;
+            pdf_available: boolean;
+            max_attachment_kb: number;
             contacts: {
                 /** Format: uuid */
                 id: string;
@@ -24924,8 +24951,19 @@ export interface components {
             party_id: string;
             report: string;
             contact_ids: string[];
+            /**
+             * @default text
+             * @enum {string}
+             */
+            format: "text" | "pdf";
         };
         ReportContactPreview: {
+            /** @enum {string} */
+            format: "text" | "pdf";
+            attachment: {
+                filename: string;
+                size_bytes: number;
+            } | null;
             subject: string;
             body: string;
             recipients: {
@@ -48317,6 +48355,9 @@ export interface operations {
                 "application/json": components["schemas"]["WithReason"] & {
                     enabled: boolean;
                     reports: string[];
+                    text_enabled?: boolean;
+                    pdf_enabled?: boolean;
+                    max_attachment_kb?: number;
                 };
             };
         };
@@ -48383,6 +48424,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportContactPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewReportFileToContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportContactSend"];
+            };
+        };
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
             401: components["responses"]["Unauthorized"];
