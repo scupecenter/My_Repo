@@ -56,10 +56,10 @@ function NewAnnouncementDialog({ onClose }: { onClose: () => void }) {
         { onSuccess: (a) => { toast(t('annNew.sent', { count: a.recipient_count })); onClose(); } })}>
       <p className="flex gap-2 rounded-md bg-waitBg p-2 text-sm text-waitInk" role="note" data-testid="ann-warning"><TriangleAlert size={16} className="mt-0.5 shrink-0" /><span>{t('annNew.warning')}</span></p>
       <label className="block text-sm font-semibold">{t('annNew.field_title')}<PlainInput type="text" code="title" value={title} onChange={setTitle} extra={{ id: 'ann-title', testid: 'ann-title', className: 'input mt-1 font-normal', maxLength: TITLE_MAX }} /></label>
-      <label className="block text-sm font-semibold">{t('annNew.field_body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="ann-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      <label className="block text-sm font-semibold">{t('annNew.field_body')}<PlainInput type="longtext" code="body" value={body} onChange={setBody} extra={{ testid: 'ann-body', className: 'input mt-1 min-h-28 font-normal', maxLength: BODY_MAX }} /></label>
       <div className="space-y-2 rounded-md border border-line p-3">
         <div className="text-sm font-semibold">{t('annNew.audience')}</div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ann-all" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('annNew.everyone')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="all" value={all ? 'true' : ''} onChange={(v) => setAll(v === 'true')} extra={{ testid: 'ann-all' }} />{t('annNew.everyone')}</label>
         {!all && (
           <div className="space-y-2">
             <div><span className="text-sm font-semibold">{t('annNew.users')}</span><PeoplePicker id="ann-users" value={users} onChange={setUsers} /></div>
