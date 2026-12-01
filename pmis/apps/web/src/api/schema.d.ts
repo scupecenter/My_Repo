@@ -21949,6 +21949,7 @@ export interface components {
                 overall_status: string;
                 why: ("open_work" | "open_problem")[];
                 open_problems: number;
+                blockers?: components["schemas"]["FieldTripBlockers"];
                 cw: boolean;
                 te: boolean;
             }[];
@@ -22119,6 +22120,13 @@ export interface components {
             /** @description The CW/TE default view of the Create-plan dialog (0826): a view default, never a permission. */
             discipline_view: {
                 enabled: boolean;
+            };
+            /** @description 1077 (decX10). Optional (absent keeps the stored value): which prerequisites block a field-trip request. Both true by default; false lets the request through for that prerequisite. The site stays visible in the Plan page and the Create-plan list either way. */
+            request_gate?: {
+                /** @description Block while the site has procurement records and none is approved (422 procurement_pending). */
+                procurement?: boolean;
+                /** @description Block while the site has no registered access permit or permit request (422 permit_missing). */
+                access?: boolean;
             };
         };
         DailyPlanSettings: components["schemas"]["DailyPlanSettingsInput"] & {
@@ -23225,6 +23233,11 @@ export interface components {
             driver_user_id?: string | null;
             driver_name?: string | null;
         };
+        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
+        FieldTripBlockers: {
+            procurement?: boolean;
+            access?: boolean;
+        };
         FieldTripKindStatus: {
             /** Format: uuid */
             record_id?: string;
@@ -23235,6 +23248,7 @@ export interface components {
             engineer?: string | null;
         };
         FieldTripStatus: {
+            blockers?: components["schemas"]["FieldTripBlockers"];
             vehicle?: components["schemas"]["FieldTripKindStatus"] | null;
             advance?: components["schemas"]["FieldTripKindStatus"] | null;
             letter?: components["schemas"]["FieldTripKindStatus"] | null;
