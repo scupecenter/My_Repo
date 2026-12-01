@@ -1,0 +1,81 @@
+# Grid Excel features: sort, column filters, totals, number format, formatting scales
+
+Owner request 2026-12-01 (Ahmed): bring Excel's table/rule features into the system tables, close to Excel's feel, without clutter or
+complexity. From the read-only survey of the same day, approved for build (Ahmed's pick: the ones that cause no problems for the
+system), in this order: (1) server-side multi-column sort on register grids, (2) a per-column value-checklist filter in the same
+header menu, (3) an opt-in totals row + (8) the existing number format applied to grid numeric cells, then (5) color scales and data
+bars in conditional formatting. **Not approved**: range copy/paste on registers (later), calculated columns (deferred), row grouping
+(deferred). Nothing in this spec changes permissions, visibility or stored data: every piece is read-side and advisory, computed
+server-side inside the read scope the caller already has.
+
+## Principles
+
+- **No new read right, no permission change.** The sort key, the checklist values and the totals all come from the same rows the
+  register list may already show the caller (register read right + region scope, `app_region_read`). A column the caller cannot read
+  is not sortable, not filterable, not totaled.
+- **Server-side, before pagination.** The list pages at 100 rows; sorting, distinct values or totals over the loaded page alone would
+  lie, so all three run in SQL over the permitted + filtered set.
+- **Reuse.** The header menu of the Site Master grid (N-083, `lib/multiSort.ts`), the conditional-formatting engine
+  (`lib/condFormat.ts`, 2026-11-28), the existing advanced filter the checklist selection maps onto, the existing
+  `dash_number_format` setting, the Layout panel sections.
+- **Settings for everything.** One `ui.features` section `grid_menus` {`sort`, `filter`, `totals`} (migration 1373, in-place
+  seed/validate patch like 1371/1372), switched in Settings > Screens > Tables, **default ON**: a menu that only appears on hover and
+  changes nothing until used is not an automatic behavior. An off switch removes the menu (and the totals option) and the web never
+  calls the endpoint.
+- **EN/AR**, RTL included; every icon button has tip + aria-label; per-device choices stay in the Layout panel (this browser), global
+  switches in Settings with reason + If-Match + audit like every interface setting.
+
+## S1 - Multi-column sort on register grids
+
+- `GET /registers/:key/records` gains `sort`: a comma list of `<col>.<dir>` (`asc`/`desc`), max 4 keys, applied before pagination;
+  final tie-break `created_at DESC, id DESC` (the current fixed order stays the default when no `sort` is sent).
+- Whitelist: the register's own field codes of type `number`, `date`, `text`, `list`, plus `site_code`, `state`, `record_type`,
+  `created_at`, `updated_at`. Anything else (unknown code, bad direction, a field the caller cannot read) -> 422 `validation_failed`.
+- Blank cells sort last in both directions (numbers/dates); text sorts by the caller's language (ICU collation like the Site Master
+  menu's `localeCompare`), numbers and dates by value.
+- Web: the register grid header gains the N-083 menu (`lib/multiSort`): plain click replaces the key list, "then by" appends or
+  flips, max 4; the header shows the direction arrows and the order numbers like Site Master.
+
+## S2 - Column value checklist (Excel AutoFilter)
+
+- `GET /registers/:key/columns/:col/values` with the list's own filters: the distinct values of one column **within the permitted +
+  filtered rows**, top 50 by count with their counts, plus a `more` flag. Same whitelist as S1. 422 on anything else.
+- Choosing values maps onto the existing advanced filter (`adv`, equality set), so no new filter param and the active-filter chips,
+  saved views and undo keep working unchanged.
+- Web: the same header menu: sort on top, a search box and the value checklist below (the Site Master checklist layout); fetching on
+  menu open only, never polled.
+
+## S3 - Totals row + grid number format
+
+- `GET /registers/:key/records/totals?cols=a,b,c` with the list's own filters: per numeric column `{ count, sum, avg }` over the
+  permitted + filtered rows; the whitelist is the register's `number` fields. 422 otherwise.
+- Web: one opt-in footer row on the register grid, per-device Display option in the Layout panel ("Totals row", default off per
+  device); availability gated by `grid_menus.totals`. The first cell carries the filtered row count (the number TableCount already
+  shows); non-numeric columns stay blank.
+- Item 8 of the survey rides along: grid numeric cells and the totals format with the existing `dash_number_format` setting
+  (grouping, Arabic digits) - one existing switch applied wider, no new setting.
+
+## S4 - Color scales and data bars (conditional formatting)
+
+- `lib/condFormat.ts` gains two rule kinds beside the discrete ops: `scale` (a two-tone gradient across the column's value range) and
+  `databar` (an in-cell bar with a chosen tone). Per-person rules in the Layout panel Formatting section, saved with views, display
+  only, `MAX_RULES` unchanged. No server change, no migration, no contract change.
+
+## Rollout
+
+- Every register grid gets S1-S3 at once: they all render through `pages/Register.tsx` (built-in and custom registers, and the pages
+  that embed a register, like the Companies list). The switches are global (per system), the totals row per device.
+- The Site Master grid keeps its client-side sort/checklist (N-083/N-054); unifying it onto these server endpoints is a later
+  cleanup, explicitly out of scope. Other tables (tasks, users, logs) are unchanged.
+
+## Batches
+
+- **b1** (S1): migration 1373 (`ui.features` section `grid_menus`, in-place patch), the `sort` param, contract 0.15.1373, the header
+  sort menu. API tests (order, nulls last, whitelist 422, tie-break) + web vitest + Playwright EN/AR.
+- **b2** (S2): the values endpoint + checklist in the menu, contract 0.15.1374. Scope test: a region-limited user sees only values of
+  rows they may read.
+- **b3** (S3 + item 8): the totals endpoint + footer row + number-format application, contract 0.15.1375.
+- **b4** (S4): scale + databar rule kinds in `condFormat`, no contract change.
+
+Each batch: HANDOVER row, relations-map entry, plan doc, changelog fragment, vitest + Playwright EN/AR; README bullet with b1, the
+customer doc with b3.
