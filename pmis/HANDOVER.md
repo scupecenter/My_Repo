@@ -245,3 +245,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-11-30 (decX10, migration 1077, contract 0.15.1077): the field-trip request prerequisites (procurement approved, access request registered) are two switches in Settings > My Work > Daily Plan (`daily_plan.settings.request_gate`, both on by default). A site that misses one stays visible in the Plan page and the Create plan list with a warning that says why; only its field-trip request is blocked. `field_trip_status()` and `dp_needs_action()` return `blockers`; spec `docs/spec/site-requests-gate.md`.
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
+
+- 2026-12-01 (item 12, migration 1580): `contract_end_drift()` read-only definer function lists parties whose `external_parties.contract_end` differs from the company row of `external_party_contracts.end_date`; test `alerts-quiet-drift.test.ts` (quiet time and digest hour gates, drift).
