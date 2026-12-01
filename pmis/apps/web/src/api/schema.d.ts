@@ -21971,7 +21971,6 @@ export interface components {
             inbox: components["schemas"]["UiInbox"];
             data_hub: components["schemas"]["UiDataHub"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
-
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
@@ -22962,6 +22961,8 @@ export interface components {
             /** @description 0.12.5. Only for `child_list`: the columns of a row, in order. */
             columns?: components["schemas"]["RegisterFieldColumn"][];
             in_list?: boolean;
+            /** @description 0956. Currency code (ISO, three capitals) of a number column with the format `currency`; a label for screens and exports, nothing is converted. */
+            currency?: string | null;
             /** @description 0.15.154. Prefilled on a new record by the form (absent = none). */
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */

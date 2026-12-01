@@ -260,7 +260,7 @@
     "budget_used": "Used",
     "budget_scope_site": "Site",
     "budget_scope_party": "Contractor",
-    "budget_note": "Amounts in {{currency}}. Actual = invoices not cancelled; Left = planned minus actual, in red when the budget is exceeded.",
+    "budget_note": "Actual = invoices not cancelled; Left = planned minus actual, in red when the budget is exceeded.",
     "title": "Finance hub",
     "subtitle": "Advances and invoices in one place",
     "all_hidden": "All cards are hidden. Turn them on in Settings > Screens > Finance hub.",
@@ -5728,6 +5728,8 @@
   },
   "regcols": {
     "import_aliases": "Import aliases",
+      "currency": "Currency code (ISO)",
+      "currency_invalid": "Three capitals, such as LYD. Empty clears the code.",
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a name, type or section to edit it here. The pencil still opens the full form. A column that already holds values changes type only in the form (it shows the conversion first).",
     "inline_need_reason": "Write the reason first (3+ characters).",

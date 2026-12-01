@@ -53,17 +53,17 @@ function BudgetCard() {
             {r.lines.map((l) => (
               <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
                 <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.planned, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.actual, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
-                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.planned, i18n.language, cur)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.actual, i18n.language, cur)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.paid, i18n.language, cur)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtMoney(l.variance, i18n.language, cur)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
+      <p className="text-xs text-mute">{t('fhub.budget_note')}</p>
     </section>
   );
 }
@@ -126,7 +126,7 @@ export function FinanceHubPage() {
                   {r.site_code && <span className="text-xs"> · {r.site_code}{i18n.language === 'ar' && r.site_name_ar ? ` ${r.site_name_ar}` : r.site_name ? ` ${r.site_name}` : ''}</span>}
                 </span>
                 <span className="shrink-0 text-sm font-bold" data-testid={`fh-out-amt-${i}`}>
-                  {r.open_amount != null ? `${fmtAmount(r.open_amount, i18n.language)} ${outstanding.data.currency ?? 'LYD'}` : t('fhub.amounts_hidden')}
+                  {r.open_amount != null ? fmtMoney(r.open_amount, i18n.language, outstanding.data.currency ?? 'LYD') : t('fhub.amounts_hidden')}
                 </span>
                 <span className="shrink-0 text-xs text-mute" data-testid={`fh-out-cnt-${i}`}>{t('fhub.out_count', { count: r.open_count })}</span>
               </div>
