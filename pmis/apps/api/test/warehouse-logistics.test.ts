@@ -1,10 +1,10 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 import { G } from "./reg-helpers";
-import { Actor, actor, plainAdmin } from "./wf-helpers";
+import { Actor, actor, makeSite, plainAdmin, taskDef } from "./wf-helpers";
 
 /** Migration 0413, contract 0.15.342: reorder limits (admin only, audited, versioned) and supplier returns (RMA: warehouse create right, tracking only). */
 let app: NestExpressApplication;
@@ -89,5 +89,80 @@ describe("Supplier returns (RMA)", () => {
     const pre = await viewer.api.call("get", `/warehouse/rma/prefill?item_id=${itemId}`);
     expect(pre.status).toBe(200);
     expect(pre.body.supplier_party_id).toBe(sup.id);
+  });
+});
+
+describe("WH-10 field note links, last line and RMA order/region prefill (migration 1592, contract 0.15.1592)", () => {
+  it("returns the unit and the last quantity of an item, filtered by type and site; 404 on an unknown item, 422 on a bad type", async () => {
+    const site = await makeSite(db, 1, { prefix: "FN" });
+    const probe = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name, unit) VALUES ($1, 'WL', 'Field note probe', 'pcs') RETURNING id`, [`FN-${randomBytes(3).toString("hex").toUpperCase()}`])).rows[0];
+    const ent = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at)
+       VALUES (gen_random_uuid(), 'warehouse', 'te_dn', $1, 1, 1, '{}'::jsonb, '{}'::jsonb, $2, now()) RETURNING id, entity_id`,
+      [site.id, admin.user.id])).rows[0];
+    const mv = (await db.query(
+      `INSERT INTO wh_movements (entity_id, record_id, record_type, kind, status, site_id, region_id, created_by, posted_at)
+       VALUES ($1, $2, 'te_dn', 'issue', 'posted', $3, 1, $4, now()) RETURNING id`,
+      [ent.entity_id, ent.id, site.id, admin.user.id])).rows[0];
+    await db.query(`INSERT INTO wh_movement_lines (movement_id, item_id, qty) VALUES ($1, $2, 7)`, [mv.id, probe.id]);
+    const r = await viewer.api.call("get", `/warehouse/movements/last-line?item_id=${probe.id}&record_type=te_dn&site_id=${site.id}`);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ qty: 7, record_type: "te_dn", uom: "pcs" });
+    const otherType = await viewer.api.call("get", `/warehouse/movements/last-line?item_id=${probe.id}&record_type=cw_dn`);
+    expect(otherType.body.qty).toBeNull();
+    const missing = await viewer.api.call("get", `/warehouse/movements/last-line?item_id=${randomUUID()}`);
+    expect(missing.status).toBe(404);
+    const badType = await viewer.api.call("get", `/warehouse/movements/last-line?item_id=${probe.id}&record_type=nope`);
+    expect(badType.status).toBe(422);
+  });
+
+  it("prefill adds the supplier of the order on the item's latest document and the region vendor of its latest site movement", async () => {
+    const site = await makeSite(db, 1, { prefix: "FO" });
+    const probe = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name, unit) VALUES ($1, 'WL', 'Order prefill probe', 'pcs') RETURNING id`, [`FO-${randomBytes(3).toString("hex").toUpperCase()}`])).rows[0];
+    const sup = (await db.query(`INSERT INTO external_parties (name, type) VALUES ('Order Supplier ' || gen_random_uuid()::text, 'supplier') RETURNING id::text AS id, name`)).rows[0];
+    const order = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at, external_party_id)
+       VALUES (gen_random_uuid(), 'procurement', 'po', $1, 1, 1, '{}'::jsonb, '{}'::jsonb, $2, now(), $3) RETURNING entity_id::text AS entity_id`,
+      [site.id, admin.user.id, sup.id])).rows[0];
+    const ent = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at)
+       VALUES (gen_random_uuid(), 'warehouse', 'te_dn', $1, 1, 1, $3::jsonb, '{}'::jsonb, $2, now()) RETURNING id, entity_id`,
+      [site.id, admin.user.id, JSON.stringify({ procurement_order_id: order.entity_id })])).rows[0];
+    const mv = (await db.query(
+      `INSERT INTO wh_movements (entity_id, record_id, record_type, kind, status, site_id, region_id, created_by, posted_at)
+       VALUES ($1, $2, 'te_dn', 'issue', 'posted', $3, 1, $4, now()) RETURNING id`,
+      [ent.entity_id, ent.id, site.id, admin.user.id])).rows[0];
+    await db.query(`INSERT INTO wh_movement_lines (movement_id, item_id, qty) VALUES ($1, $2, 4)`, [mv.id, probe.id]);
+    await db.query(`INSERT INTO warehouse_region_vendors (region_id, wl_vendor) VALUES (1, 'Cambium') ON CONFLICT (region_id) DO UPDATE SET wl_vendor = 'Cambium'`);
+    const pre = await viewer.api.call("get", `/warehouse/rma/prefill?item_id=${probe.id}`);
+    expect(pre.status).toBe(200);
+    expect(pre.body.supplier).toBeNull();
+    expect(pre.body.order_supplier).toBe(sup.name);
+    expect(pre.body.order_supplier_party_id).toBe(sup.id);
+    expect(pre.body.region_vendor).toBe("Cambium");
+  });
+
+  it("refuses an unknown or other-site task or snag on a new document (unknown_task, task_other_site, unknown_snag, snag_other_site)", async () => {
+    const site = await makeSite(db, 1, { prefix: "FT" });
+    const other = await makeSite(db, 1, { prefix: "FU" });
+    const td = await taskDef(db, "A2");
+    const task = (await db.query(`INSERT INTO task_instances (site_id, region_id, task_def_id, updated_at) VALUES ($1, 1, $2, now()) RETURNING id::text AS id`, [other.id, td.id])).rows[0];
+    const st = (await db.query(`SELECT id FROM snag_types LIMIT 1`)).rows[0];
+    const snag = (await db.query(
+      `INSERT INTO snags (site_id, region_id, snag_type_id, scope, description, status, raised_by) VALUES ($1, 1, $2, 'CW', 'Field note probe snag', 'open', $3) RETURNING id::text AS id`,
+      [other.id, st.id, admin.user.id])).rows[0];
+    const base = { record_type: "te_dn", site_id: site.id, doc_date: "2026-12-01", lines: [{ item_id: itemId, qty: 1 }] };
+    const unknownTask = await admin.api.call("post", "/warehouse/movements", { ...base, task_id: randomUUID() });
+    expect(unknownTask.status).toBe(422);
+    expect(unknownTask.body.errors[0].code).toBe("unknown_task");
+    const otherTask = await admin.api.call("post", "/warehouse/movements", { ...base, task_id: task.id });
+    expect(otherTask.status).toBe(422);
+    expect(otherTask.body.errors[0].code).toBe("task_other_site");
+    const unknownSnag = await admin.api.call("post", "/warehouse/movements", { ...base, snag_id: randomUUID() });
+    expect(unknownSnag.status).toBe(422);
+    expect(unknownSnag.body.errors[0].code).toBe("unknown_snag");
+    const otherSnag = await admin.api.call("post", "/warehouse/movements", { ...base, snag_id: snag.id });
+    expect(otherSnag.status).toBe(422);
+    expect(otherSnag.body.errors[0].code).toBe("snag_other_site");
   });
 });
