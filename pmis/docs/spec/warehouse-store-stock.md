@@ -18,3 +18,6 @@ Delivery notes and return notes created from the register form do not yet offer 
 
 ## Not run
 SQL and the DB test need Postgres 16 with the full schema and were not run locally. The DB test cannot show the per-store trigger on its own because the central check answers first; it checks the store column, the refusals and the listing.
+
+## Reversal keeps the store
+A reversal of a posted delivery or return note (Movements > Reverse) is sent with the store of the posted document, so the stock per store stays right. Delivery and return notes made in the register form carry no lines and no stock, so they have no store; documents with lines are created through POST /warehouse/movements (the receipt dialog and the reversal), which both take a store.
