@@ -274,6 +274,9 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.269: the manual partial-credit entries of the progress editor (apps/api: settings; migration 0543).
   ['get', '/settings/partial-credit'],
   ['put', '/settings/partial-credit'],
+  // Contract 0.15.1444: the switches for locks of sites and documents (apps/api: settings; migration 1444).
+  ['get', '/settings/entity-locks'],
+  ['put', '/settings/entity-locks/:x'],
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
