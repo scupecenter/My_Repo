@@ -18,6 +18,6 @@ No new table, right, policy or role. `pmis_app` executes only the two new functi
 ## Rollout
 Applies to every register that has a schedule once a System Admin turns the switch on and gives a schedule an owner. Does not apply to schedules without an owner, to schedules switched off, or to the button, which works as before. Off by default; nothing changes until the switch is turned on.
 
-## Follow-ups (approved with the 30-item list, Ahmed 17:58:01)
+## Follow-ups
 - Placeholders: text values of a schedule's template may use `{site}` (site code), `{date}` (the day the draft is made) and `{owner}` (the person it is made as). Filled in the button path and in the timer path by one function (`fillTemplate`); a value with no placeholder is untouched.
 - Merged-away site: the schedule list returns `site_merged: true` when the schedule's site was merged into another site; Settings shows a "Site merged" chip with a hover hint. Display only, no new rule or column; the schedule keeps working until the admin picks the kept site.

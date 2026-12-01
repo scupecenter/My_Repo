@@ -1,6 +1,6 @@
 # Timer notices and "next due after previous closed" (ENG-4 follow-up, item 29)
 
-Status: built locally (notices: migration 1472; after-close field: migration 1474, `pm_schedule_gates_json`, setting `after_close_days`). Approved by Ahmed 2026-12-01 17:58:01 (30-item list, item 29) and 17:59:28 (held parts), relayed by Main. Local branch, no push until ordered. Migration number from 1472 upward, re-scanned at push.
+Status: built locally (notices: migration 1472; after-close field: migration 1474, `pm_schedule_gates_json`, setting `after_close_days`). Local branch, no push until ordered. Migration number from 1472 upward, re-scanned at push.
 
 ## 1. Notices (off by default)
 - Setting: `pm.auto.notify` beside the `pm.auto` switch (Settings > Screens > Preventive maintenance), own EN/AR label and hover hint, default OFF. Saved by the existing `admin_save_pm_auto` (patched in place: same signature, same grant, no new EXECUTE).
