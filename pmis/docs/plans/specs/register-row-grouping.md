@@ -84,5 +84,5 @@ Migration range 1411-1414 and contract numbers 0.15.1411+ re-scanned across all 
 - **Keys**: `grp` in the URL (up to 2 keys), list layout. UI group columns are text, list and date fields and site, type and state (numbers and timestamps are left out because their cell text can differ from the server's group value); the endpoint still accepts number fields.
 - **Settings**: `ui.features.grid_groups` {`enabled`}, default off (migration 1411, contract 0.15.1413; 0.15.1411 is the endpoint; 0.15.1412 is used on `feat/calc-columns-contract`). The migration issues no owner, revoke or grant statement.
 - **`GroupSummary` / `display.groupbar`** is not used: its status bar counts the loaded rows only, which section 3.2 rules out.
-- **Range selection** is off while rows are grouped (a range cannot cross a group header).
+- **Range selection, copy, paste and fill-down** work inside one group (shift-click extends only within the group; a fold or a change of the group keys ends the selection), as section 3.2 says.
 - **Saved views**: the view carries `grp` like the other layout keys (the server stores view filters as an opaque object, so no migration or contract change). A column the reader cannot see is not in their field list, so the grouping falls away on their side; the endpoint answers 422 for such a column.
