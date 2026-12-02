@@ -3075,9 +3075,10 @@ function orderBlocks(
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
+  const renderBlock = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
   if (!codes.some((c) => half.has(c) || sections[c]))
-    return codes.map((code) => <Fragment key={code}>{wrap ? wrap(code, blocks[code]) : blocks[code]}</Fragment>);
+    return codes.map((code) => <Fragment key={code}>{renderBlock(code)}</Fragment>);
   return [
     <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
       {codes.map((code) => (
@@ -3088,7 +3089,7 @@ function orderBlocks(
             </h2>
           )}
           <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
-            {wrap ? wrap(code, blocks[code]) : blocks[code]}
+            {renderBlock(code)}
           </div>
         </Fragment>
       ))}
