@@ -23,6 +23,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import type { ColDef } from '@/lib/tablePrefs';
 import { IntegrityCard } from '../SecurityLog';
 import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLarge';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const DEFS: ColDef[] = [
   { id: 'at', w: 160, min: 110, pinned: true }, { id: 'actor', w: 210, min: 120 }, { id: 'action', w: 150, min: 90 }, { id: 'entity', w: 130, min: 80 }, { id: 'site', w: 90, min: 60 }, { id: 'region', w: 100, min: 60 },
@@ -34,22 +35,28 @@ export function Diff({ before, after }: { before?: Record<string, unknown> | nul
   const { t } = useTranslation();
   const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
   if (!keys.length) return <p className="text-mute" data-testid="diff-empty">{t('logs.no_diff')}</p>;
+  const rows = keys.map((k) => ({ k, changed: JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]) }));
+  const cols: StdCol<(typeof rows)[number]>[] = [
+    { id: 'field', label: t('logs.d_field'), w: 180, pinned: true, card: 'title', text: (r) => r.k, cell: (r) => (
+      <span className={`mono ${r.changed ? 'rounded bg-waitBg px-1' : ''}`} dir="ltr">{r.k}{r.changed && <span className="sr-only"> ({t('logs.d_changed')})</span>}</span>
+    ) },
+    { id: 'before', label: t('logs.d_before'), w: 300, multi: true, card: 'line', text: (r) => valueText(before?.[r.k]), cell: (r) => (
+      <span className={`mono ${r.changed ? 'text-lateInk line-through' : ''}`} dir="auto" data-testid={`diff-before-${r.k}`}>{valueText(before?.[r.k])}</span>
+    ) },
+    { id: 'after', label: t('logs.d_after'), w: 300, multi: true, card: 'line', text: (r) => valueText(after?.[r.k]), cell: (r) => (
+      <span className={`mono ${r.changed ? 'font-bold text-doneInk' : ''}`} dir="auto" data-testid={`diff-after-${r.k}`}>{valueText(after?.[r.k])}</span>
+    ) },
+  ];
   return (
-    <table className="w-full text-sm" data-testid="audit-diff">
-      <thead className="text-mute"><tr><th className="p-1 text-start">{t('logs.d_field')}</th><th className="p-1 text-start">{t('logs.d_before')}</th><th className="p-1 text-start">{t('logs.d_after')}</th></tr></thead>
-      <tbody>
-        {keys.map((k) => {
-          const changed = JSON.stringify(before?.[k]) !== JSON.stringify(after?.[k]);
-          return (
-            <tr key={k} data-testid={`diff-row-${k}`} data-changed={changed} className={changed ? 'bg-waitBg' : ''}>
-              <td className="mono p-1" dir="ltr">{k}{changed && <span className="sr-only"> ({t('logs.d_changed')})</span>}</td>
-              <td className={`mono p-1 ${changed ? 'text-lateInk line-through' : ''}`} dir="auto" data-testid={`diff-before-${k}`}>{valueText(before?.[k])}</td>
-              <td className={`mono p-1 ${changed ? 'font-bold text-doneInk' : ''}`} dir="auto" data-testid={`diff-after-${k}`}>{valueText(after?.[k])}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <StandardTable
+      screen="audit-diff"
+      testid="audit-diff"
+      cols={cols}
+      rows={rows}
+      rowId={(r) => r.k}
+      rowTestId={(r) => `diff-row-${r.k}`}
+      rowAttrs={(r) => ({ 'data-changed': String(r.changed) })}
+    />
   );
 }
 
