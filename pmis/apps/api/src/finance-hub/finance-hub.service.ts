@@ -22,6 +22,23 @@ export interface FinanceHubSummary {
   invoices: FinanceHubInvoices | null;
 }
 
+/** One row of the outstanding-advances money tile (contract 0.15.1004, migration 0816): the money in the field of one custodian on one site. */
+export interface FinanceHubOutstandingRow {
+  custodian_user_id: string | null;
+  custodian_name: string | null;
+  site_id: string | null;
+  site_code: string | null;
+  site_name: string | null;
+  site_name_ar: string | null;
+  open_count: number;
+  /** Total open balance of the advances fin_amounts_visible shows the caller amounts of; null when that is none. */
+  open_amount: number | null;
+}
+export interface FinanceHubOutstanding {
+  rows: FinanceHubOutstandingRow[] | null;
+  currency: string;
+}
+
 const INV_STATES = ['Received', 'UnderReview', 'Approved', 'Disputed'] as const;
 const DEFAULTS = { settle_warn_days: 30, aging_days: [30, 60] as number[] };
 
@@ -51,6 +68,24 @@ export class FinanceHubService {
     const aging = raw.length >= 2 && raw.length <= 6 && raw.every((n, i) => Number.isInteger(n) && n >= 1 && (i === 0 || n > raw[i - 1]!)) ? raw : DEFAULTS.aging_days;
     const warn = typeof s?.settle_warn_days === 'number' && s.settle_warn_days >= 1 ? s.settle_warn_days : DEFAULTS.settle_warn_days;
     return { settle_warn_days: warn, aging_days: aging };
+  }
+
+  /**
+   * The outstanding-advances money tile (B4): the open advances grouped by custodian and site, read only. The counted rows
+   * are the rows the register screen would show the caller (module and region visibility like the registers list, latest version only); each row's
+   * amount covers only the advances whose amounts fin_amounts_visible() already shows the caller and is null when there is no such advance in the
+   * row. Null rows = the financial_advances module is not the caller's.
+   */
+  async outstanding(): Promise<FinanceHubOutstanding> {
+    const regs = await this.access.regions('financial_advances', 'view');
+    if (regs !== null && regs.length === 0) return { rows: null, currency: 'LYD' };
+    const rows = await this.db.tx.$queryRaw<
+      { custodian_user_id: string | null; custodian_name: string | null; site_id: string | null; site_code: string | null; site_name: string | null; site_name_ar: string | null; open_count: bigint; open_amount: string | null }[]
+    >(Prisma.sql`SELECT custodian_user_id, custodian_name, site_id, site_code, site_name, site_name_ar, open_count, open_amount FROM finance_hub_outstanding()`);
+    return {
+      rows: rows.map((r) => ({ ...r, open_count: Number(r.open_count), open_amount: r.open_amount == null ? null : Number(r.open_amount) })),
+      currency: 'LYD',
+    };
   }
 
   /** Latest-version rows of one register, with the region visibility of the register list screen. Null = the module is not the caller's. */
