@@ -39,6 +39,15 @@ export const SCREEN_SETTINGS = {
   my_work: { tab: 'workflow', section: 'board' },
   site: { tab: 'workflow', section: 'freeze' },
   profile: { tab: 'security', section: 'newdevice' },
+  // settings review item 12: the screens that had no gear
+  job_runs: { tab: 'data', section: 'health', adminOnly: true },
+  deployments: { tab: 'data', section: 'health', adminOnly: true },
+  system_log: { tab: 'data', section: 'health', adminOnly: true },
+  integrity_runs: { tab: 'data', section: 'health', adminOnly: true },
+  mail_delivery: { tab: 'alerts', section: 'mail', adminOnly: true },
+  media_library: { tab: 'documents', section: 'media' },
+  field_changes: { tab: 'security', section: 'retention' },
+  report_builder: { tab: 'data', section: 'export' },
 } as const satisfies Record<string, ScreenSettingsTarget>;
 
 export type ScreenKey = keyof typeof SCREEN_SETTINGS;

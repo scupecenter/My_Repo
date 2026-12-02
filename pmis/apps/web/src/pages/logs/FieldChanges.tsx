@@ -74,7 +74,7 @@ export function FieldChanges() {
   };
   return (
     <div data-testid="page-field-changes">
-      <PageHeader title={t('nav.logs.field_changes')} subtitle={t('logs.fc_subtitle')} />
+      <PageHeader title={t('nav.logs.field_changes')} subtitle={t('logs.fc_subtitle')} settings="field_changes" />
       <Toolbar filters={<SavedViews screen="field-changes" value={f} onApply={setF} empty={EMPTY_FILTER} table={tbl} />}
         count={<span className="text-sm text-mute" data-testid="fc-count">{t('logs.shown', { count: q.items.length })}</span>} tools={<><LayoutPanel testid="field-changes-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`logs.c_${id}`)} /></>} />
       <LogFilters kind="field" f={f} set={setF} />
