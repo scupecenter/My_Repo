@@ -8,15 +8,18 @@ import { downloadFile } from '@/api/client';
 import { useMe, useMyTasks } from '@/api/hooks';
 import type { TaskSummary } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
+import { MyDayStrip } from '@/components/MyDayStrip';
 import { MyWorkCalendar } from '@/components/MyWorkCalendar';
 import { PersonTag } from '@/components/PersonTag';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from '@/components/TaskTiming';
 import { TasksBoard } from '@/components/TasksBoard';
 import { SavedViews } from '@/components/SavedViews';
+import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
-import { displayAttrs, ExportCsvButton, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
+import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
+import { ExportMenu } from '@/components/RecordTools';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import type { ColDef } from '@/lib/tablePrefs';
 
@@ -45,6 +48,9 @@ export function TaskCard({ task, onOpen }: { task: TaskSummary; onOpen?: (id: st
 // W8: My Work as a table like the Site Master lists: #, Site ID, Task, SLA, Ball in court, Since, grouped under the three buckets
 const DEFS: ColDef[] = [ROWNO_COL, { id: 'site', w: 110, min: 80, pinned: true }, { id: 'task', w: 300, min: 140 }, { id: 'sla', w: 220, min: 120 }, { id: 'ball', w: 220, min: 120 }, { id: 'since', w: 200, min: 120 }];
 const LABEL: Record<string, string> = { rowno: 'tstd.rowno', site: 'sites.code', task: 'grid.task', sla: 'grid.sla', ball: 'grid.ball', since: 'tstd.since' };
+const SLA_KEYS = ['red', 'amber', 'green', 'none'] as const;
+const SLA_TONE: Record<string, string> = { red: 'bg-lateInk', amber: 'bg-waitInk', green: 'bg-doneInk', none: 'bg-lockInk' };
+const slaOf = (x: TaskSummary): string => (x.sla?.colour && SLA_KEYS.includes(x.sla.colour as (typeof SLA_KEYS)[number]) ? x.sla.colour : 'none');
 const BUCKETS = [['late', AlertTriangle], ['do_now', Pencil], ['waiting', Clock]] as const;
 
 function Row({ task, n, tbl, onOpen }: { task: TaskSummary; n: number; tbl: TableApi; onOpen: (id: string) => void }) {
@@ -82,6 +88,8 @@ export function MyWork() {
   const board = sp.get('layout') === 'board';
   const mine = sp.get('mine') === 'true';
   const adv = sp.get('adv') ?? '';
+  // Item 9: the segment of the group summary bars that filters every group (kept in the URL, like the other filters of the screen)
+  const slaPick = SLA_KEYS.find((k) => k === sp.get('sla')) ?? null;
   const advTree = decodeFilter(adv);
   // W8: the search (one word, or a pasted list of Site IDs) goes to the server with the + Filter tree; the counts come back from it
   const q = sp.get('q') ?? '';
@@ -102,7 +110,7 @@ export function MyWork() {
     { id: 'board', label: t('board.board'), hint: t('view.mywork_board_hint'), icon: <Columns3 size={14} />, testid: 'my-work-layout-board' },
   ];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
-  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} />;
+  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
   let n = 0;
   return (
     <div className="space-y-4" data-testid="page-my-work">
@@ -115,6 +123,7 @@ export function MyWork() {
         <button type="button" className="btn" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => undefined); }}><CalendarDays size={16} />{t('myWork.ics')}</button>
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
+      <MyDayStrip />
       <MyWorkCalendar late={late.data?.items ?? []} doNow={doNow.data?.items ?? []} onOpen={setOpen} />
       {board ? (
         <div className="space-y-2">
@@ -137,19 +146,22 @@ export function MyWork() {
         count={<TableCount testid="my-work-count" noun="tasks" total={screenTotal} filtered={filtered} active={active} onClear={clearAll} />}
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
         layout={switcher}
-        exporter={<ExportCsvButton testid="my-work-export" name="my-work" head={['#', t('approvals.bucket'), label('site'), t('grid.code'), label('task'), label('sla')]}
-          rows={() => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); }} />} />
-      <div className="card gx overflow-auto" {...displayAttrs(tbl.display)} data-testid="my-work-table">
+        exporter={<ExportMenu testid="my-work-export-menu" csv={{ testid: 'my-work-export', name: 'my-work', head: ['#', t('approvals.bucket'), label('site'), t('grid.code'), label('task'), label('sla')],
+          rows: () => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); } }} />} />
+      <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="my-work-table">
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>
-        <div role="list" style={{ minWidth: totalWidth(tbl.cols, false) }}>
+        <div style={{ minWidth: totalWidth(tbl.cols, false) }}>
           {BUCKETS.map(([id, Icon]) => {
-            const items = qs[id].data?.items ?? [];
+            const all = qs[id].data?.items ?? [];
+            const items = slaPick ? all.filter((x) => slaOf(x) === slaPick) : all;
+            const segments: SummarySegment[] = SLA_KEYS.map((k) => ({ key: k, label: t(`gsum.sla_${k}`), count: all.filter((x) => slaOf(x) === k).length, tone: SLA_TONE[k] }));
             return (
               <Fragment key={id}>
                 <section data-testid={`my-work-bucket-${id}`} aria-label={t(`myWork.${id}`)}>
                   <h2 className="flex items-center gap-2 border-b border-line bg-card2 px-3 py-2 text-sm font-bold"><Icon size={16} />{t(`myWork.${id}`)}
-                    <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{qs[id].data?.counts?.filtered ?? items.length}</span></h2>
-                  {items.length ? items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />) : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
+                    <span className="chip border border-line" data-testid={`my-work-count-${id}`}>{slaPick ? items.length : (qs[id].data?.counts?.filtered ?? items.length)}</span>
+                    <GroupSummary testid={`my-work-summary-${id}`} group={t(`myWork.${id}`)} segments={segments} active={slaPick} onPick={(k) => setParams({ sla: k ?? '' })} show={tbl.display.groupbar} /></h2>
+                  {items.length ? <div role="list">{items.map((x) => <Row key={x.id} task={x} n={++n} tbl={tbl} onOpen={setOpen} />)}</div> : <p className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</p>}
                 </section>
               </Fragment>
             );
