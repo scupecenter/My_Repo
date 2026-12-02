@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
+import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
+  AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
-import type { DuplicateRowsSettings, MaintenanceWindow } from './types';
+import type { DuplicateRowsSettings, MaintenanceWindow, SecurityPagesAccess, SecurityRoleAccess } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -102,6 +103,15 @@ export const useSetUiIdentity = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/identity', { version, body }), onSettled: () => refresh(qc, 'ui-identity', 'me', 'my-profile'),
   });
 };
+/** 0.15.595 (migration 0666): resource capacity planning. The settings (skills, crews, efforts) and the weekly plan computed from the open tasks. */
+export const useCapacitySettings = () => useQuery({ queryKey: ['capacity-settings'], queryFn: () => api.get<CapacityPlanSettings>('/settings/capacity-plan') });
+export const useCapacityPlan = (regionId: string) => useQuery({ queryKey: ['capacity-plan', regionId], queryFn: () => api.get<CapacityPlan>('/capacity/plan', { query: { region_id: regionId || undefined } }) });
+export const useSetCapacitySettings = () => {
+  const qc = useQueryClient();
+  return useMutation<CapacityPlanSettings, ApiError, { version: number; skills: CapacityPlanSettings['skills']; crews: CapacityPlanSettings['crews']; efforts: CapacityPlanSettings['efforts']; days_per_week: number; utilization_pct: number; horizon_weeks: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/capacity-plan', { version, body }), onSettled: () => refresh(qc, 'capacity-settings', 'capacity-plan'),
+  });
+};
 /** 0.15.97 (migration 0197): Settings, Screens, Login page. The public read answers only what the signed-out pages render. */
 export const useLoginPage = () => useQuery({ queryKey: ['login-page'], queryFn: () => api.get<LoginPage>('/settings/login-page') });
 export const useLoginPagePublic = () => useQuery({ queryKey: ['login-page-public'], queryFn: () => api.get<LoginPagePublic>('/settings/login-page/public'), staleTime: 30_000, retry: 1 });
@@ -143,6 +153,15 @@ export const useSetMaintenanceWindow = () => {
   const qc = useQueryClient();
   return useMutation<MaintenanceWindow, ApiError, { version: number; starts_at: string | null; ends_at: string | null; text_en: string; text_ar: string; announce: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/maintenance-window', { version, body }), onSettled: () => refresh(qc, 'maintenance-window'),
+  });
+};
+/** 0.15.893 (migration 0893, N-050): may the signed-in user open the security settings pages, and the per-role allowlist a System Admin manages. */
+export const useSecurityPagesAccess = () => useQuery({ queryKey: ['security-pages-access'], queryFn: () => api.get<SecurityPagesAccess>('/settings/security-pages-access') });
+export const useSecurityRoleAccess = () => useQuery({ queryKey: ['security-role-access'], queryFn: () => api.get<SecurityRoleAccess>('/settings/security-role-access') });
+export const useSetSecurityRoleAccess = () => {
+  const qc = useQueryClient();
+  return useMutation<SecurityRoleAccess, ApiError, { version: number; allowed_role_ids: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/security-role-access', { version, body }), onSettled: () => refresh(qc, 'security-role-access', 'security-pages-access'),
   });
 };
 /** 0.15.193 (migration 0293): the download lock categories (setting security.download_locks): templates, uploaded files, generated documents. */
@@ -259,6 +278,29 @@ export const useSetOpsLimits = () => {
 };
 /** 0.15.829 (migration 0829): the training mode banner (setting ui.training_mode). Every signed-in user reads it; a System Admin changes it. */
 export const useTrainingMode = () => useQuery({ queryKey: ['training-mode'], queryFn: () => api.get<TrainingMode>('/settings/training-mode'), staleTime: 60_000 });
+
+/** 0.15.899 (N-092, read-only part; migration 0899): access transparency. */
+export const useAccessExplanation = (userId: string | null, module: string, action: string) => useQuery({
+  queryKey: ['access-explanation', userId, module, action],
+  queryFn: () => api.get<AccessExplanation>('/settings/access-explanation', { query: { user_id: userId!, module, action } }),
+  enabled: !!userId && !!module && !!action,
+});
+export const useAccessReview = (module: string | null) => useQuery({
+  queryKey: ['access-review', module],
+  queryFn: () => api.get<AccessReview>('/settings/access-review', { query: { module: module! } }),
+  enabled: !!module,
+});
+export const useViewLogSettings = () => useQuery({ queryKey: ['view-log-settings'], queryFn: () => api.get<ViewLogSettings>('/settings/view-log-settings') });
+export const useSetViewLogSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<ViewLogSettings, ApiError, { version: number; entity_types: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/view-log-settings', { version, body }), onSettled: () => refresh(qc, 'view-log-settings', 'view-log'),
+  });
+};
+export const useViewLog = (entityType: string | null) => useQuery({
+  queryKey: ['view-log', entityType],
+  queryFn: () => api.get<ViewLog>('/settings/view-log', { query: { entity_type: entityType ?? undefined } }),
+});
 export const useSetTrainingMode = () => {
   const qc = useQueryClient();
   return useMutation<TrainingMode, ApiError, { version: number; on: boolean; text_en: string; text_ar: string; reason: string }>({
@@ -667,6 +709,10 @@ export const useSaveIssueTaskMap = () => {
 export const useIssueStoppedRows = () => useQuery({ queryKey: ['issueStoppedRows'], queryFn: () => api.get<IssueStoppedRowList>('/issues/stopped-rows') });
 export const useAlertRules = () => useQuery({ queryKey: ['alertRules'], queryFn: () => api.get<AlertRulesResponse>('/settings/alert-rules') });
 export const useAlertRuleRuns = () => useQuery({ queryKey: ['alertRuleRuns'], queryFn: () => api.get<{ runs: AlertRuleRun[] }>('/settings/alert-rules/runs') });
+export interface AlertRuleDryRun { rule_id: string; would_fire: number; notifications: number; targets: { period_key: string; target: string }[] }
+export interface AlertRuleLog { runs: { run_at: string; fired: number }[]; fires: { fired_at: string; period_key: string; target: string }[] }
+export const getAlertRuleDryRun = (id: string) => api.get<AlertRuleDryRun>(`/settings/alert-rules/${id}/dry-run`);
+export const getAlertRuleLog = (id: string) => api.get<AlertRuleLog>(`/settings/alert-rules/${id}/log`);
 export const useCreateAlertRule = () => {
   const qc = useQueryClient();
   return useMutation<AlertRuleSaved, ApiError, AlertRuleInput & { reason: string }>({
@@ -725,6 +771,27 @@ export const useSetDuplicateRowsSettings = () => {
   });
 };
 
+/** Personal API tokens (migration 0890, setting security.api_tokens): read-only tokens on chosen scopes with an end date. The setting is System Admin only; making and ending a token asks a reason and a fresh step-up. */
+export const useApiTokenSetting = () => useQuery({ queryKey: ['api-token-setting'], retry: false, queryFn: () => api.get<ApiTokenSetting>('/settings/api-tokens') });
+export const useSetApiTokenSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<ApiTokenSetting, ApiError, { version: number; enabled: boolean; max_days: number; max_per_user: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/api-tokens', { version, body }), onSettled: () => { void refresh(qc, 'api-token-setting'); void refresh(qc, 'api-tokens'); },
+  });
+};
+export const useApiTokens = (all = false) => useQuery({ queryKey: ['api-tokens', all], queryFn: () => api.get<{ enabled: boolean; max_days: number; scopes: string[]; items: ApiToken[] }>(`/me/api-tokens${all ? '?all=1' : ''}`) });
+export const useCreateApiToken = () => {
+  const qc = useQueryClient();
+  return useMutation<{ token: ApiToken; secret: string }, ApiError, { name: string; scopes: string[]; days: number; reason: string }>({
+    mutationFn: (body) => api.post('/me/api-tokens', { body }), onSettled: () => refresh(qc, 'api-tokens'),
+  });
+};
+export const useRevokeApiToken = () => {
+  const qc = useQueryClient();
+  return useMutation<ApiToken, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
+  });
+};
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
