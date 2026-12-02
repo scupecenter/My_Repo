@@ -132,6 +132,7 @@ function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string)
 
 /** The comparison form of a name (p4b_norm of migration 0061): lower case, spaces and punctuation removed. */
 let reminderDays = 14;
+const calEngine = { enabled: false, version: 1 };
 export const specNorm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 type Cat = TeamSpecialization & { is_active?: boolean };
 /** A name (code, label or alias) as its catalogue code. */
@@ -1089,6 +1090,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     reminderDays = b.reminder_days as number;
     return HttpResponse.json({ reminder_days: reminderDays });
+  }),
+  // 0.15.3150 (ENG-28): the switch of the shared calendar engine
+  http.get(`${B}/settings/calendar/engine`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...calEngine, can_edit: true }, tag(calEngine.version)); }),
+  http.put(`${B}/settings/calendar/engine`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, calEngine.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (errs.length) return fields(...errs);
+    calEngine.enabled = b.enabled as boolean; calEngine.version += 1;
+    return HttpResponse.json({ ...calEngine, can_edit: true }, tag(calEngine.version));
   }),
   http.get(`${B}/settings/calendar-confirmation`, () => { const g = guard(); if (g) return g; const j = confirmation(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/calendar-confirmation`, async ({ request }) => {

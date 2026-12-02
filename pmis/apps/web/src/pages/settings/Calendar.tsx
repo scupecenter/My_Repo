@@ -1,7 +1,7 @@
 import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useSetReminderDays, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
+import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useCalendarEngine, useSetCalendarEngine, useSetReminderDays, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
 import type { Holiday } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -111,6 +111,30 @@ function ReminderDays() {
   );
 }
 
+/** 0.15.3150 (ENG-28): the switch of the one shared calendar engine (setting calendar.engine, off by default; audited with a reason). */
+function CalendarEngineSwitch() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useCalendarEngine(), set = useSetCalendarEngine();
+  const [open, setOpen] = useState(false);
+  if (!q.data) return null;
+  const next = !q.data.enabled;
+  return (
+    <section className="card space-y-2 p-4" data-testid="cal-engine">
+      <h2 className="font-bold">{t('cal.engine_title')}</h2>
+      <p className="text-sm text-mute" data-testid="cal-engine-state">{t(q.data.enabled ? 'cal.engine_on' : 'cal.engine_off')}</p>
+      <p className="text-sm text-mute">{t('cal.engine_note')}</p>
+      {q.data.can_edit && <button className="btn" data-testid="cal-engine-edit" onClick={() => setOpen(true)}>{t(next ? 'cal.engine_turn_on' : 'cal.engine_turn_off')}</button>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="cal-engine-dialog" title={t('cal.engine_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: q.data.version, enabled: next, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
+          <p className="text-sm">{t(next ? 'cal.engine_confirm_on' : 'cal.engine_confirm_off')}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
 export function Calendar() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -160,6 +184,7 @@ export function Calendar() {
       {sum?.official_calendar_pending && <div role="status" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="cal-banner-official"><AlertTriangle size={16} />{t('cal.banner_official')}</div>}
       <Confirmation />
       <ReminderDays />
+      <CalendarEngineSwitch />
       <section className="card p-4" data-testid="cal-weekend">
         <h2 className="mb-2 font-bold">{t('cal.weekend')}</h2>
         <div className="flex flex-wrap gap-3 text-sm">
