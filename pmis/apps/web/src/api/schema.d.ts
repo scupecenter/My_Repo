@@ -16548,6 +16548,11 @@ export interface components {
         };
         NotificationPrefs: {
             version: number;
+            /**
+             * @description default keeps the daily digest and the weekly summary (0.15.1009).
+             * @enum {string}
+             */
+            digest_frequency?: "default" | "daily" | "weekly" | "off";
             types: {
                 code: string;
                 kind: string;
@@ -24282,6 +24287,12 @@ export interface components {
             register_key: string;
             /** @description The link field (a key of the record data) that holds the id. */
             field: string;
+            /** @description 0.15.1000. The records of this group the caller may read, counted before paging (the reader returns at most 200 per group). */
+            total: number;
+            /** @description 0.15.1000. The first item of this page. */
+            offset: number;
+            /** @description 0.15.1000. True when the group holds the 200-record maximum of the reader, so `total` may be higher. */
+            capped: boolean;
             items: {
                 /** Format: uuid */
                 entity_id: string;
@@ -30846,6 +30857,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    digest_frequency?: "default" | "daily" | "weekly" | "off";
                     types?: {
                         [key: string]: {
                             in_app?: boolean;
@@ -47783,7 +47796,14 @@ export interface operations {
     };
     listRelatedRecords: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 0.15.1000. Page size of each group, 1 to 100, default 10. */
+                limit?: number;
+                /** @description 0.15.1000. With `group`: the first item of the page (0 to 100000). */
+                offset?: number;
+                /** @description 0.15.1000. `direction:register_key:field` of one group: only that group is returned, from `offset`. */
+                group?: string;
+            };
             header?: never;
             path: {
                 register_key: string;
