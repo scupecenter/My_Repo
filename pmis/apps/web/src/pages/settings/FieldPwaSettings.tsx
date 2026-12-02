@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Tip } from '@/components/Tip';
 
 const NUMS: { key: 'cache_hours' | 'max_queue' | 'max_photo_mb' | 'sync_seconds'; min: number; max: number }[] = [
   { key: 'cache_hours', min: 1, max: 168 }, { key: 'max_queue', min: 5, max: 200 }, { key: 'max_photo_mb', min: 1, max: 25 }, { key: 'sync_seconds', min: 15, max: 600 },
@@ -43,6 +44,14 @@ export function FieldPwaSettings() {
           <input type="checkbox" disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
           {t('fps.show_distance')}
         </label>
+        <Tip text={t('fps.q_equipment_custody_hint')}>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid="fps-q-equipment-custody" checked={(v.queue_kinds ?? []).includes('equipment_custody')}
+              onChange={(e) => setF({ ...v, queue_kinds: e.target.checked ? [...new Set([...(v.queue_kinds ?? []), 'equipment_custody'])] : (v.queue_kinds ?? []).filter((k) => k !== 'equipment_custody') })} />
+            {t('fps.q_equipment_custody')}
+          </label>
+        </Tip>
+        <FieldErr errs={errs} path="/sections/field_pwa/queue_kinds" />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
           <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
