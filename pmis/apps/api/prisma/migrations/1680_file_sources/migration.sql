@@ -1,4 +1,4 @@
--- 0923 (FR-4, F4 one stored-file model, step 1: the catalogue and the one reader). Additive only: no existing column, policy, grant or permission rule changes,
+-- 1680 (FR-4, F4 one stored-file model, step 1: the catalogue and the one reader). Additive only: no existing column, policy, grant or permission rule changes,
 -- no upload or download path is touched, no stored object is moved.
 -- Stored objects already share one protection layer (stored_object_meta: envelope key, SHA-256, size, scan state, 0047). What is still separate is WHICH record
 -- owns a file: document_files (slot), snag_photos (snag), company_documents (company) each keep their own columns and each screen its own query.
@@ -34,7 +34,7 @@ CREATE TABLE file_sources (
   updated_at    timestamptz(6) NOT NULL DEFAULT now(),
   updated_by    uuid
 );
-COMMENT ON TABLE file_sources IS '0923 (FR-4): the owner tables of stored files. Seeded by migration; labels, active flag and order are edited in Settings > Registers > File sources through admin_save_file_source.';
+COMMENT ON TABLE file_sources IS '1680 (FR-4): the owner tables of stored files. Seeded by migration; labels, active flag and order are edited in Settings > Registers > File sources through admin_save_file_source.';
 
 INSERT INTO file_sources (source, name_en, name_ar, source_table, id_column, owner_kind, owner_column, key_column, name_column, mime_column, size_column, sha_column, at_column, live_where, module_key, sort_order) VALUES
   ('document_file',    'Document file',    'ملف مستند',   'document_files',    'id', 'document', 'slot_id',  'storage_key', 'original_name', 'mime_type', 'size_bytes', 'sha256', 'uploaded_at', 't.withdrawn_at IS NULL AND t.is_current',        'sites',       10),
