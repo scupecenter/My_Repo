@@ -14,6 +14,8 @@ import {
 export interface UserLayout {
   order: string[];
   hidden: string[];
+  half: string[];
+  sections: Record<string, string>;
   version: number;
 }
 export interface UserTemplate {
@@ -63,7 +65,7 @@ export class DashboardUserWidgetsService {
     const t = parse(tabSchema, tab);
     const b = parse(layoutSaveSchema, raw);
     return this.run<UserLayout & { tab: string }>(
-      Prisma.sql`SELECT dash_my_layout_save(${t}::text, ${b.order}::text[], ${b.hidden}::text[], ${b.version}::int) AS r`,
+      Prisma.sql`SELECT dash_my_layout_save(${t}::text, ${b.order}::text[], ${b.hidden}::text[], ${b.version}::int, ${b.half}::text[], ${JSON.stringify(b.sections)}::jsonb) AS r`,
     );
   }
 

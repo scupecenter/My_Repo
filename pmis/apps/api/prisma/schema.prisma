@@ -2478,6 +2478,7 @@ model WarehouseItem {
   name       String
   unit       String?
   serialised Boolean           @default(false)
+  expiry_date DateTime?        @db.Date // 1367: optional; feeds the expiry radar (setting expiry.radar, entry warehouse)
   serials    WarehouseSerial[]
 
   custom Json @default("{}") @db.JsonB // admin-defined fields, validated by trigger
