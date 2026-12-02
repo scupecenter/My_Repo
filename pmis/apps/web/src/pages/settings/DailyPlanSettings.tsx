@@ -10,14 +10,16 @@ import { FieldErr } from './Calendar';
 import { Select } from '@/components/Select';
 
 type Tab = 'progress' | 'tomorrow';
-interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean }
+interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
 const toForm = (c: Cfg): Form => ({
   progress: [...c.columns.progress], tomorrow: [...c.columns.tomorrow], scope: c.default_region_scope, lock: c.auto_lock_time ?? '', hour: c.reminder_hour === null || c.reminder_hour === undefined ? '' : String(c.reminder_hour),
   discipline: c.discipline_view?.enabled ?? true,
+  gateProc: c.request_gate?.procurement ?? true, gateAccess: c.request_gate?.access ?? true,
 });
 const bodyOf = (f: Form, q: { version: number }, reason: string) => ({
   version: q.version, reason, columns: { progress: f.progress, tomorrow: f.tomorrow }, default_region_scope: f.scope,
   auto_lock_time: f.lock || null, reminder_hour: f.hour === '' ? null : Number(f.hour), discipline_view: { enabled: f.discipline },
+  request_gate: { procurement: f.gateProc, access: f.gateAccess },
 });
 
 /** The visible columns of one tab and their order: a checkbox per known column, up and down for the shown ones. Site ID is always shown. */
@@ -101,6 +103,19 @@ export function DailyPlanSettings() {
           {t('dailyPlanSettings.discipline_view')}
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span>
         </label>
+        <fieldset className="space-y-1" data-testid="dps-gate">
+          <legend className="text-sm font-semibold">{t('dailyPlanSettings.request_gate')}</legend>
+          <span className="block text-xs text-mute">{t('dailyPlanSettings.request_gate_hint')}</span>
+          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement">
+            <input type="checkbox" checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} />
+            {t('dailyPlanSettings.gate_procurement')}
+          </label>
+          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-access">
+            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} />
+            {t('dailyPlanSettings.gate_access')}
+          </label>
+          <FieldErr errs={errs} path="/request_gate" />
+        </fieldset>
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="dps-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
