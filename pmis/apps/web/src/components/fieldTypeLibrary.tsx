@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { KeyboardEvent, ReactElement } from 'react';
+import type { KeyboardEvent, ReactElement, Ref } from 'react';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
+import { ScanButton } from './ScanButton';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
 export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; raw?: boolean; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
@@ -111,7 +112,14 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
 // fall-through types share the input of the first one
 FIELD_INPUTS.external_party = FIELD_INPUTS.list!;
 const TEXT_INPUT = (p: InputProps) => {
-    const { value, onChange, common } = p;
+    const { field, value, onChange, common, id, ro } = p;
+    // main: a scannable text field gets a scan button next to the input
+    if (field.scan && !ro) return (
+      <div className="flex items-center gap-2">
+        <input className="input flex-1" dir="ltr" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />
+        <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
+      </div>
+    );
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   };
 
@@ -121,7 +129,7 @@ export const FIELD_TYPE_CODES = Object.keys(FIELD_INPUTS);
 
 /** One input for one register field, from its contract type. `has_expiry` and other yes/no fields are switches (Q63c). */
 /** R3-1: what a screen may add to the input of one field without leaving the library: its own test id and id, the limits and the hint of the control. Nothing here changes the type or the stored value. */
-export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string; dir?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'data-input'?: string; autoComplete?: string; name?: string; rows?: number; list?: string; title?: string; 'aria-required'?: boolean; 'aria-describedby'?: string; onKeyDown?: (e: KeyboardEvent) => void;
+export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string; dir?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'data-input'?: string; autoComplete?: string; accept?: string; tabIndex?: number; name?: string; rows?: number; list?: string; title?: string; 'aria-required'?: boolean; 'aria-describedby'?: string; onKeyDown?: (e: KeyboardEvent) => void;
   /** a number control keeps the text as typed (a screen that holds the text, so a half-typed 0.0 is not turned into 0) */
   raw?: boolean };
 
@@ -160,4 +168,11 @@ export function PlainInput({ type, code, value, onChange, extra, options, disabl
   }
   const field = { code, label_en: code, type } as RegisterField;
   return <FieldInput field={field} value={value} disabled={disabled} onChange={(v) => onChange(v === null || v === undefined ? '' : String(v))} extra={type === 'number' ? { raw: true, ...extra } : extra} />;
+}
+
+/** R3-1: the library file control for a screen that holds its own file. `onFile` gets the chosen file (or null) and a reset that clears the control so the same file can be chosen again. */
+export function PlainFile({ onFile, extra, disabled, inputRef }: { onFile: (f: File | null, reset: () => void) => void; extra?: FieldExtra; disabled?: boolean; inputRef?: Ref<HTMLInputElement> }) {
+  const e = extra ?? {};
+  return <input ref={inputRef} type="file" id={e.id} data-testid={e.testid ?? e.id} className={e.className} accept={e.accept} tabIndex={e.tabIndex} disabled={disabled} aria-label={e['aria-label']}
+    onChange={(ev) => { const el = ev.target; onFile(el.files?.[0] ?? null, () => { el.value = ''; }); }} />;
 }
