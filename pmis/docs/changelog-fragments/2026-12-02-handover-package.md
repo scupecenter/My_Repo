@@ -7,3 +7,6 @@
 
 ### مفتوح
 - قوالب PDF، وتأكيد أن TI تعني مجرى TE.
+
+### المنفّذ
+- مسارات: ‏`/settings/handover-autogen` و`/library/handover/:siteId` و`/library/generated/:id/edit`. التعديل اليدوي يُحفظ ولا يُستبدل. لم تُجرَّب الهجرة على قاعدة بيانات بعد.

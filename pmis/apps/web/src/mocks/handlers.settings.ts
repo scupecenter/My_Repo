@@ -105,6 +105,8 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
+const HOA = { enabled: false, since: null as string | null, rules: [] as { template_code: string; on: string; streams: string[]; kinds?: string[] }[], version: 1, updated_at: null as string | null };
+const hoaView = () => ({ enabled: HOA.enabled, since: HOA.since, rules: HOA.rules.map((r) => ({ ...r, template_status: 'approved', pending: 0, generated: 0 })), updated_at: HOA.updated_at, updated_by: null, version: HOA.version, can_edit: isAdmin() });
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
@@ -1242,6 +1244,29 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.41: Settings, Identity & themes (the organization default UI design)
+  // ------------------------------------------------------------------ 0.15.3620 (G-14): handover package auto-generation
+  http.get(`${B}/settings/handover-autogen`, () => { const g = guard(); if (g) return g; return HttpResponse.json(hoaView(), tag(HOA.version)); }),
+  http.put(`${B}/settings/handover-autogen`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, HOA.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; rules?: { template_code: string; on: string; streams: string[]; kinds?: string[] }[]; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (!Array.isArray(b.rules)) errs.push({ path: '/rules', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    Object.assign(HOA, { since: b.enabled && !HOA.enabled ? new Date().toISOString() : HOA.since, enabled: b.enabled as boolean, rules: b.rules ?? [], version: HOA.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(hoaView(), tag(HOA.version));
+  }),
+  http.get(`${B}/library/handover/:siteId`, ({ params }) => { const g = guard(); if (g) return g; return HttpResponse.json({ site_id: String(params.siteId), site_code: 'S', items: [] }); }),
+  http.put(`${B}/library/generated/:id/edit`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ html?: string; reason?: string }>(request);
+    if (!b.html || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ id: String(params.id), number: 'DOC-1', edit_count: 1, sha256: 'x' });
+  }),
+
   http.get(`${B}/settings/identity`, () => { const g = guard(); if (g) return g; const j = identityView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/identity`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
