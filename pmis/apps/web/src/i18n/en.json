@@ -8786,6 +8786,7 @@
     "display_zebra": "Zebra rows",
     "display_groupbar": "Group summary: count and status bar on each group header",
     "display_rangeedit": "Spreadsheet editing: copy, paste and fill down a range of cells",
+    "display_pastemax": "Most cells one paste or fill down may write (10 to 5000)",
     "display_colors": "Value colours",
     "display_card": "Card size",
     "display_reset": "Back to the defaults",
@@ -10203,7 +10204,8 @@
     "err_bad_number": "Not a number",
     "err_bad_date": "Not a date",
     "err_bad_list": "Not in the list",
-    "err_bad_boolean": "Not yes or no"
+    "err_bad_boolean": "Not yes or no",
+    "err_rule": "Does not meet the rules of the field"
   },
   "ui": {
     "behaviour_title": "Refresh and display",
