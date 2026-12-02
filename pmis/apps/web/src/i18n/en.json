@@ -1,5 +1,13 @@
 {
   "currencies": {
+    "rates_title": "Exchange rates",
+    "rates_note": "Manual rates only, no outside feed. One unit of the first currency in the second. Rates are never changed or deleted: a correction is a new rate, and the newest of a day counts. Totals across currencies show in {{base}} only where every rate exists.",
+    "rate_date": "Date",
+    "rate_from": "From",
+    "rate_to": "To",
+    "rate_value": "Rate",
+    "rate_add": "Add rate",
+    "rates_empty": "No rates yet.",
     "title": "Currencies",
     "note": "The currencies the organisation uses and the base currency. Money on every screen is shown with them. Display only: amounts are stored as entered and nothing is converted.",
     "base": "Base",
@@ -268,6 +276,8 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "budget_base_total": "Total in {{currency}}: planned {{planned}}, actual {{actual}}",
+    "budget_rate_missing": "Total in the base currency: rate missing for {{list}}",
     "budget_other": "Also in {{list}}",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",

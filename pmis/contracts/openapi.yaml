@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2781 (2026-12-03): settings review item 19, stage 3, manual exchange rates (migration 2781, mirror `db/sql/2781_currency_rates.sql`). Additive. NEW TABLE `currency_rates` (append-only, row level security on, written only by `admin_add_currency_rate`). `GET` and `POST /settings/currencies/rates`. The budget report gains `base_totals`: every currency in the base currency at today's rate, or `available: false` with `rate_missing` while a rate is absent. No external feed, no new key, permission or role.
     - 0.15.2779 (2026-12-03): settings review item 19, stage 2b, a currency per budget line and per invoice (migration 2779, mirror `db/sql/2779_budget_line_currency.sql`). Additive. A budget line takes an optional `currency`. The budget report counts each invoice in its own currency (new optional invoice column `currency_code`; empty = the Amount column's fixed code) and never mixes them: report lines carry `currency` and `other_currencies`, the report carries `by_currency`, and `totals` is the lines in the budget currency. Invoices and Financial Advances get the optional `currency_code` text column and their money columns take their code from it. No table, key, permission or role.
     - 0.15.2777 (2026-12-03): settings review item 19, stage 2a, a currency per row (migration 2777, mirror `db/sql/2777_register_currency_field.sql`). Additive. A currency column takes an optional `currency_field` option, the code of another text or list column of the register; the column save bodies and the column and field objects carry it. The record validator, the stored amounts and the exports are unchanged (the CSV keeps the raw number). No table, key, permission or role.
     - 0.15.2775 (2026-12-03): settings review item 19, stage 1, the currencies and the base currency (migration 2775, mirror `db/sql/2775_currencies.sql`). Additive. The setting `org.currencies` (list of code, symbol, decimals, active, symbol_after, and the base) with `GET` and `PUT /settings/currencies`. Functions `currencies_json` and `admin_save_currencies`. Display only, nothing is converted. No table, permission key or role.
@@ -14421,6 +14422,47 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/currencies/rates:
+    get:
+      tags: [settings]
+      operationId: getCurrencyRates
+      summary: The manual exchange rates, newest first (0.15.2781)
+      description: 0.15.2781. Every signed-in user reads it. `limit` 1 to 500, default 100. The history is append-only; the newest row of a day wins.
+      x-db-path: currency_rates_json
+      parameters:
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200':
+          description: The rates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CurrencyRates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [settings]
+      operationId: addCurrencyRate
+      summary: Add a manual exchange rate (reason, audited)
+      description: |
+        0.15.2781. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both codes must be listed in the currencies and differ; the rate is above 0;
+        the date is not in the future. Rows are never changed or deleted: a correction is a new row. One audit row `currency_rate_add`. New table `currency_rates` (row level security on).
+      x-db-path: admin_add_currency_rate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/CurrencyRateInput'}
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CurrencyRate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/ops-limits:
     get:
       tags: [settings]
@@ -29702,6 +29744,31 @@ components:
         properties:
           version: {type: integer, minimum: 0}
           updated_at: {type: string, format: date-time, nullable: true}
+    CurrencyRateInput:
+      type: object
+      required: [rate_date, from, to, rate]
+      properties:
+        rate_date: {type: string, format: date}
+        from: {type: string, pattern: '^[A-Z]{3}$'}
+        to: {type: string, pattern: '^[A-Z]{3}$'}
+        rate: {type: number, exclusiveMinimum: 0, description: 'How many units of `to` one unit of `from` is worth.'}
+    CurrencyRate:
+      type: object
+      required: [id, rate_date, from, to, rate]
+      properties:
+        id: {type: string, format: uuid}
+        rate_date: {type: string, format: date}
+        from: {type: string}
+        to: {type: string}
+        rate: {type: number}
+        reason: {type: string}
+        created_at: {type: string, format: date-time}
+        created_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+    CurrencyRates:
+      type: object
+      required: [rates]
+      properties:
+        rates: {type: array, items: {$ref: '#/components/schemas/CurrencyRate'}}
     WithReason:
       type: object
       required: [reason]
@@ -31027,6 +31094,18 @@ components:
             properties:
               site: {$ref: '#/components/schemas/FinanceBudgetTotals'}
               party: {$ref: '#/components/schemas/FinanceBudgetTotals'}
+          - type: 'null'
+        base_totals:
+          anyOf:
+          - type: object
+            description: '0.15.2781. The totals of every currency in the base currency at today''s manual rates. `available` is false, and site and party null, while any currency lacks a rate (`rate_missing` lists them). Null when there is one currency, the base.'
+            required: [currency, available, rate_missing, site, party]
+            properties:
+              currency: {type: string}
+              available: {type: boolean}
+              rate_missing: {type: array, items: {type: string}}
+              site: {anyOf: [{$ref: '#/components/schemas/FinanceBudgetTotals'}, {type: 'null'}]}
+              party: {anyOf: [{$ref: '#/components/schemas/FinanceBudgetTotals'}, {type: 'null'}]}
           - type: 'null'
         by_currency:
           type: array

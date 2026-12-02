@@ -55,6 +55,13 @@ function BudgetCard() {
           {(r.by_currency ?? []).map((c) => <li key={c.currency}>{c.currency}: {t('fhub.budget_planned')} {fmtMoney(c.site.planned + c.party.planned, i18n.language, c.currency)} · {t('fhub.budget_actual')} {fmtMoney(c.site.actual + c.party.actual, i18n.language, c.currency)}</li>)}
         </ul>
       )}
+      {r.base_totals && (
+        <p className="text-xs" data-testid="fh-budget-base-total">
+          {r.base_totals.available && r.base_totals.site && r.base_totals.party
+            ? t('fhub.budget_base_total', { currency: r.base_totals.currency, planned: fmtMoney(r.base_totals.site.planned + r.base_totals.party.planned, i18n.language, r.base_totals.currency), actual: fmtMoney(r.base_totals.site.actual + r.base_totals.party.actual, i18n.language, r.base_totals.currency) })
+            : <span className="text-waitInk">{t('fhub.budget_rate_missing', { list: r.base_totals.rate_missing.join(', ') })}</span>}
+        </p>
+      )}
       <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
     </section>
   );

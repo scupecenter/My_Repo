@@ -66,7 +66,7 @@ export class FinanceBudgetService {
     const regs = await this.access.regions('invoices', 'view');
     const cfg = await this.json();
     const currency = cfg.budgets.currency;
-    if (regs !== null && regs.length === 0) return { available: false, currency, lines: [], totals: null, by_currency: [] };
+    if (regs !== null && regs.length === 0) return { available: false, currency, lines: [], totals: null, by_currency: [], base_totals: null };
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
     // 2778: each invoice counts in its own currency (the Currency column; empty = the fixed code of the Amount column, else the budget currency). Currencies are never mixed.
     const fixed = (await this.db.tx.$queryRaw<{ c: string | null }[]>(Prisma.sql`SELECT options ->> 'currency' AS c FROM public.register_fields WHERE register_key = 'invoices' AND code = 'amount'`))[0]?.c;
@@ -128,6 +128,20 @@ export class FinanceBudgetService {
     });
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid', cur: string) => Math.round(lines.filter((l) => l.scope === s && l.currency === cur).reduce((t, l) => t + l[k], 0) * 100) / 100;
     const curs = [...new Set(lines.map((l) => l.currency))].sort();
+    // 2781: the sum of every currency in the base currency, only when every rate exists (today's rate, manual); otherwise the codes that lack one
+    const base = (await this.db.tx.$queryRaw<{ b: string }[]>(Prisma.sql`SELECT currencies_json() ->> 'base' AS b`))[0]?.b ?? currency;
+    const missing: string[] = [];
+    const conv: Record<string, number> = {};
+    for (const c of curs) {
+      const rr = (await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT currency_rate(${c}::text, ${base}::text, NULL) AS r`))[0]?.r;
+      if (rr === null || rr === undefined) missing.push(c); else conv[c] = Number(rr);
+    }
+    const inBase = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(curs.reduce((t, c) => t + sum(s, k, c) * (conv[c] ?? 0), 0) * 100) / 100;
+    const base_totals = curs.length > 1 || (curs.length === 1 && curs[0] !== base)
+      ? (missing.length > 0
+        ? { currency: base, available: false, rate_missing: missing, site: null, party: null }
+        : { currency: base, available: true, rate_missing: [] as string[], site: { planned: inBase('site', 'planned'), actual: inBase('site', 'actual'), paid: inBase('site', 'paid') }, party: { planned: inBase('party', 'planned'), actual: inBase('party', 'actual'), paid: inBase('party', 'paid') } })
+      : null;
     return {
       available: true, currency, lines,
       // the totals are of the lines in the budget currency; every other currency has its own row in by_currency
@@ -135,6 +149,7 @@ export class FinanceBudgetService {
         site: { planned: sum('site', 'planned', currency), actual: sum('site', 'actual', currency), paid: sum('site', 'paid', currency) },
         party: { planned: sum('party', 'planned', currency), actual: sum('party', 'actual', currency), paid: sum('party', 'paid', currency) },
       },
+      base_totals,
       by_currency: curs.map((c) => ({ currency: c, site: { planned: sum('site', 'planned', c), actual: sum('site', 'actual', c), paid: sum('site', 'paid', c) }, party: { planned: sum('party', 'planned', c), actual: sum('party', 'actual', c), paid: sum('party', 'paid', c) } })),
     };
   }

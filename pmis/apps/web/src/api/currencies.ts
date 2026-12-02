@@ -19,6 +19,21 @@ export function useSyncCurrencies(enabled: boolean): void {
   useEffect(() => { setCurrencies(d); }, [d]);
 }
 
+/** 0.15.2781 (stage 3): the manual exchange rates, newest first. Manual only, no external feed. */
+export type CurrencyRates = components["schemas"]["CurrencyRates"];
+export type CurrencyRateInput = components["schemas"]["CurrencyRateInput"];
+
+export const useCurrencyRates = (enabled = true) =>
+  useQuery({ queryKey: ["currency-rates"], queryFn: () => api.get<CurrencyRates>("/settings/currencies/rates"), enabled, staleTime: 60_000 });
+
+export function useAddCurrencyRate() {
+  const qc = useQueryClient();
+  return useMutation<components["schemas"]["CurrencyRate"], ApiError, CurrencyRateInput & { reason: string }>({
+    mutationFn: (body) => api.post("/settings/currencies/rates", { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["currency-rates"] }); void qc.invalidateQueries({ queryKey: ["finance-hub"] }); },
+  });
+}
+
 export function useSetCurrencies() {
   const qc = useQueryClient();
   return useMutation<Currencies, ApiError, { version: number; body: CurrenciesInput & { reason: string } }>({

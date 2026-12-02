@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { currenciesPutSchema } from './currencies.schema';
+import { currenciesPutSchema, currencyRatePostSchema } from './currencies.schema';
 
 interface CurrenciesJson {
   base: string;
@@ -34,6 +34,22 @@ export class CurrenciesService {
     const { reason, ...body } = parse(currenciesPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: CurrenciesJson }[]>(Prisma.sql`
       SELECT admin_save_currencies(${JSON.stringify(body)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /settings/currencies/rates: the newest rates, any signed-in user (stage 3, contract 0.15.2781). */
+  async rates(limit?: number) {
+    const n = Number.isInteger(limit) && limit! > 0 ? Math.min(limit!, 500) : 100;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT currency_rates_json(${n}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /settings/currencies/rates: adds one manual rate (append-only history, a reason, audited). */
+  async addRate(raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(currencyRatePostSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_add_currency_rate(${b.rate_date}::date, ${b.from}::text, ${b.to}::text, ${b.rate}::numeric, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 }

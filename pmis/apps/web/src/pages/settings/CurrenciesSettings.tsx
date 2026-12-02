@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCurrencies, useSetCurrencies, type Currencies } from "@/api/currencies";
+import { useAddCurrencyRate, useCurrencies, useCurrencyRates, useSetCurrencies, type Currencies } from "@/api/currencies";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -22,6 +22,11 @@ export function CurrenciesSettings() {
   const save = useSetCurrencies();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
+  const rates = useCurrencyRates();
+  const addRate = useAddCurrencyRate();
+  const [rate, setRate] = useState({ rate_date: new Date().toISOString().slice(0, 10), from: "USD", to: "", rate: "" });
+  const [rateOpen, setRateOpen] = useState(false);
+  const rateErrs = fieldErrors(addRate.error);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="cur-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="cur-loading" />;
@@ -68,6 +73,33 @@ export function CurrenciesSettings() {
           <button type="button" className="btn" data-testid="cur-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
         </div>
       </section>
+      <section className="card space-y-3 p-4" data-testid="cur-rates">
+        <div><h3 className="font-semibold">{t("currencies.rates_title")}</h3><p className="text-sm text-mute">{t("currencies.rates_note", { base: s.base })}</p></div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">{t("currencies.rate_date")}<input type="date" dir="ltr" className="input mt-1 block" data-testid="cur-rate-date" value={rate.rate_date} onChange={(e) => setRate({ ...rate, rate_date: e.target.value })} /></label>
+          <label className="text-sm">{t("currencies.rate_from")}<select dir="ltr" className="input mt-1 block w-24" data-testid="cur-rate-from" value={rate.from} onChange={(e) => setRate({ ...rate, from: e.target.value })}>{s.list.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select></label>
+          <label className="text-sm">{t("currencies.rate_to")}<select dir="ltr" className="input mt-1 block w-24" data-testid="cur-rate-to" value={rate.to || s.base} onChange={(e) => setRate({ ...rate, to: e.target.value })}>{s.list.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select></label>
+          <label className="text-sm">{t("currencies.rate_value")}<input type="number" min="0" step="any" dir="ltr" className="input mt-1 block w-32" data-testid="cur-rate-value" value={rate.rate} onChange={(e) => setRate({ ...rate, rate: e.target.value })} /></label>
+          <button type="button" className="btn btn-accent" data-testid="cur-rate-add" disabled={!(Number(rate.rate) > 0) || (rate.to || s.base) === rate.from} onClick={() => setRateOpen(true)}>{t("currencies.rate_add")}</button>
+        </div>
+        <FieldErr errs={rateErrs} path="/rate" /><FieldErr errs={rateErrs} path="/to" /><FieldErr errs={rateErrs} path="/from" /><FieldErr errs={rateErrs} path="/rate_date" />
+        {(rates.data?.rates ?? []).length === 0
+          ? <p className="text-sm text-mute" data-testid="cur-rates-empty">{t("currencies.rates_empty")}</p>
+          : (
+            <table className="w-full text-sm"><tbody>
+              {(rates.data?.rates ?? []).slice(0, 20).map((r) => (
+                <tr key={r.id} className="border-t border-line" data-testid={`cur-rate-row-${r.id}`}>
+                  <td className="p-1" dir="ltr">{r.rate_date}</td><td className="p-1" dir="ltr">1 {r.from} = {r.rate} {r.to}</td>
+                  <td className="p-1 text-mute">{r.created_by?.display_name ?? ""}</td><td className="p-1 text-mute">{r.reason}</td>
+                </tr>
+              ))}
+            </tbody></table>
+          )}
+      </section>
+      {rateOpen && (
+        <FormDialog open onClose={() => setRateOpen(false)} testid="cur-rate-dialog" title={t("currencies.rate_add")} busy={addRate.isPending} error={addRate.isError && !Object.keys(rateErrs).length ? errText(addRate.error, t) : null}
+          onSubmit={(reason) => addRate.mutate({ rate_date: rate.rate_date, from: rate.from, to: rate.to || s.base, rate: Number(rate.rate), reason }, { onSuccess: () => { toast(t("settings.audited")); setRateOpen(false); setRate({ ...rate, rate: "" }); } })} />
+      )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cur-dialog" title={t("currencies.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: s.version, body: { base: d.base, list: d.list, reason } }, { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } })} />

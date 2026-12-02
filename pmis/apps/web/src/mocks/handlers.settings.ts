@@ -657,6 +657,9 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 const CUR_DEFAULT = [{ code: 'LYD', symbol: '', decimals: 3, active: true, symbol_after: false }, { code: 'USD', symbol: '', decimals: 2, active: true, symbol_after: false }, { code: 'EUR', symbol: '', decimals: 2, active: true, symbol_after: false }];
 let curState = { base: 'LYD', list: CUR_DEFAULT, version: 0, updated_at: null as string | null };
 
+type CurRate = { id: string; rate_date: string; from: string; to: string; rate: number; reason: string; created_at: string; created_by: { id: string; display_name: string } | null };
+let curRates: CurRate[] = [];
+
 export const settingsHandlers = [
   // ------------------------------------------------------------------ currencies (contract 0.15.2775)
   http.get(`${B}/settings/currencies`, () => { const g = guard(); if (g) return g; return HttpResponse.json(curState, tag(curState.version)); }),
@@ -681,6 +684,22 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     curState = { base: b.base as string, list, version: curState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(curState, tag(curState.version));
+  }),
+  http.get(`${B}/settings/currencies/rates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ rates: curRates }); }),
+  http.post(`${B}/settings/currencies/rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; rate_date?: string; from?: string; to?: string; rate?: number };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const codes = curState.list.map((r) => r.code);
+    if (!codes.includes(b.from ?? '')) errs.push({ path: '/from', code: 'invalid' });
+    if (!codes.includes(b.to ?? '')) errs.push({ path: '/to', code: 'invalid' });
+    if (b.from && b.from === b.to) errs.push({ path: '/to', code: 'invalid' });
+    if (typeof b.rate !== 'number' || !(b.rate > 0)) errs.push({ path: '/rate', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    const row = { id: `00000000-0000-4000-8000-${String(curRates.length + 1).padStart(12, '0')}`, rate_date: b.rate_date as string, from: b.from as string, to: b.to as string, rate: b.rate as number, reason: (b.reason as string).trim(), created_at: new Date().toISOString(), created_by: { id: 'u-admin', display_name: 'Admin' } };
+    curRates = [row, ...curRates];
+    return HttpResponse.json(row, { status: 201 });
   }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {

@@ -9240,6 +9240,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/currencies/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The manual exchange rates, newest first (0.15.2781)
+         * @description 0.15.2781. Every signed-in user reads it. `limit` 1 to 500, default 100. The history is append-only; the newest row of a day wins.
+         */
+        get: operations["getCurrencyRates"];
+        put?: never;
+        /**
+         * Add a manual exchange rate (reason, audited)
+         * @description 0.15.2781. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both codes must be listed in the currencies and differ; the rate is above 0;
+         *     the date is not in the future. Rows are never changed or deleted: a correction is a new row. One audit row `currency_rate_add`. New table `currency_rates` (row level security on).
+         */
+        post: operations["addCurrencyRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -20699,6 +20724,30 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
         };
+        CurrencyRateInput: {
+            /** Format: date */
+            rate_date: string;
+            from: string;
+            to: string;
+            /** @description How many units of `to` one unit of `from` is worth. */
+            rate: number;
+        };
+        CurrencyRate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            rate_date: string;
+            from: string;
+            to: string;
+            rate: number;
+            reason?: string;
+            /** Format: date-time */
+            created_at?: string;
+            created_by?: components["schemas"]["UserRef"] | null;
+        };
+        CurrencyRates: {
+            rates: components["schemas"]["CurrencyRate"][];
+        };
         WithReason: {
             reason: components["schemas"]["Reason"];
         };
@@ -22176,6 +22225,13 @@ export interface components {
             totals: {
                 site: components["schemas"]["FinanceBudgetTotals"];
                 party: components["schemas"]["FinanceBudgetTotals"];
+            } | null;
+            base_totals?: {
+                currency: string;
+                available: boolean;
+                rate_missing: string[];
+                site: components["schemas"]["FinanceBudgetTotals"] | null;
+                party: components["schemas"]["FinanceBudgetTotals"] | null;
             } | null;
             /** @description 0.15.2779. The totals of each currency of the lines. `totals` stays the lines in the budget currency. */
             by_currency?: {
@@ -47350,6 +47406,56 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCurrencyRates: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrencyRates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    addCurrencyRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["CurrencyRateInput"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrencyRate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getOpsLimits: {
