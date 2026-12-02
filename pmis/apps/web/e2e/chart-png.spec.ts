@@ -8,11 +8,16 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
     await login(page, 'pm');
     await answerAnnouncements(page, 'agree');
-    await page.goto('/');
-    const btn = page.locator('[data-testid$="-png"]').first();
+
+    await page.getByTestId('nav-dashboard').click();
+    await expect(page.getByTestId('page-dashboard')).toBeVisible();
+    const chart = page.getByTestId('dash-status-chart');
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart.locator('svg')).toBeVisible();
+    const btn = page.getByTestId('dash-status-chart-png');
     await expect(btn).toBeVisible();
-    await expect(page.locator('[data-testid$="-png"] >> nth=0')).toHaveAttribute('aria-label', /.+/);
-    await page.locator('svg').first().waitFor();
+    await expect(btn).toHaveAttribute('aria-label', /.+/);
+
     const [dl] = await Promise.all([page.waitForEvent('download'), btn.click()]);
     expect(dl.suggestedFilename()).toMatch(/\.png$/);
     await page.screenshot({ path: `test-results/chart-png-${c.locale}-${c.w}.png` });
