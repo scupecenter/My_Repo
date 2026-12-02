@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const MAX_LINES = 40;
 
@@ -88,6 +89,8 @@ export function OrderLinesPanel({ entityId }: { entityId: string }) {
           <button type="button" className="btn btn-accent" data-testid="order-lines-save" disabled={!dirty || badRow >= 0 || rows.length > MAX_LINES} onClick={() => setOpen(true)}>{t('common.save')}</button>
         </div>
       )}
+      <UnsavedGuard scope="inline" dirty={dirty && badRow < 0 && rows.length <= MAX_LINES} needsReason label={t('poLines.title')}
+        onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: st.version, reason, lines: rows.map((r) => ({ ...r, item_code: r.item_code.trim() })) }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && dirty && (
         <FormDialog open onClose={() => setOpen(false)} testid="order-lines-dialog" title={t('poLines.title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: st.version, reason, lines: rows.map((r) => ({ ...r, item_code: r.item_code.trim() })) }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>

@@ -19,7 +19,7 @@ interface SettingJson { enabled: boolean; version: number; updated_at: string | 
  * (System Admin, reason, step-up, If-Match, audit).
  */
 @Injectable()
-export class StockCountService {
+export class PoReceiptCheckService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,

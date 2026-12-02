@@ -30,6 +30,7 @@ const EXCLUDED: Record<string, string> = {
   // OPEN GAPS found by this scan, still to be wired (listed so the test stays honest; remove the entry when wired). None left: SlaRules and NavLayoutEditor are wired.
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
   'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
+  'pages/settings/PoReceiptCheckSettings.tsx': 'one switch flip, redone in one click; saving goes through a FormDialog with a reason',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /unsavedGuard|useReportDirty/;
