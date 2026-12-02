@@ -35,11 +35,11 @@
 .pipe{position:relative;padding:8px 6px 4px;overflow-x:auto}
 .pipe-track{display:grid;align-items:start;position:relative;min-width:880px}
 .pipe-line{position:absolute;inset-inline:0;top:34px;height:6px;border-radius:6px;background:var(--pipe)}
-.pipe-line i{position:absolute;inset-inline-start:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,var(--open),var(--done));transition:width .6s ease}
+.pipe-line i{position:absolute;inset-inline-start:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,var(--open),var(--done));transition:width var(--motion-slow) var(--ease-out)}
 [dir=rtl] .pipe-line i{background:linear-gradient(270deg,var(--open),var(--done))}
 .pipe-line u{position:absolute;inset-inline-start:0;top:-5px;bottom:-5px;border-inline-end:2px dashed var(--accentText);text-decoration:none}
 .st{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;padding:0 2px;z-index:1;background:none;border:0}
-.st .node{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--line);position:relative;transition:transform .15s,border-color .15s}
+.st .node{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:2px solid var(--line);position:relative;transition:transform var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out)}
 .st:hover .node{transform:translateY(-2px);border-color:var(--mute)}
 .st .node svg.rg{position:absolute;inset:-2px;width:70px;height:70px;transform:rotate(-90deg)}
 [dir=rtl] .st .node svg.rg{transform:rotate(-90deg) scaleY(-1)}
@@ -66,7 +66,7 @@
    Every layer is opaque, so frozen (sticky) columns never show scrolled cells through. */
 .gx{--gx-head:color-mix(in oklab,var(--accent) 8%,var(--card2));--gx-zebra:color-mix(in oklab,var(--ink) 3.5%,var(--card));--gx-hover:color-mix(in oklab,var(--accent) 11%,var(--card));--gx-pick:var(--accentSoft)}
 .gx-head{background:var(--gx-head);color:var(--ink);box-shadow:0 1px 0 var(--line)}
-.gx-row{background:var(--card);transition:background-color .12s}
+.gx-row{background:var(--card);transition:background-color var(--motion-micro) var(--ease-out)}
 .gx-row[data-zebra='1']{background:var(--gx-zebra)}
 .gx-row:hover{background:var(--gx-hover)}
 .gx-row[data-picked],.gx-row[data-picked]:hover{background:var(--gx-pick)}
@@ -146,7 +146,7 @@
 .auth-brand-art .hub{fill:currentColor}
 .auth-brand-art .link{stroke:currentColor;stroke-dasharray:5 7;fill:none;opacity:.55}
 .auth-brand-art .wave{stroke:currentColor;fill:none;opacity:.4}
-.auth-card input,.auth-card textarea{transition:border-color .15s,box-shadow .15s}
+.auth-card input,.auth-card textarea{transition:border-color var(--motion-micro) var(--ease-out),box-shadow var(--motion-micro) var(--ease-out)}
 .auth-card input:focus,.auth-card textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accentSoft);outline:none}
 @media (prefers-reduced-motion:no-preference){
   .auth-shell[data-anim='1'] .glow-a{animation:auth-drift-a 26s ease-in-out infinite alternate}
@@ -155,7 +155,7 @@
   .auth-shell[data-anim='1'] .auth-backdrop .pulse{animation:auth-pulse 5.5s ease-in-out infinite}
   .auth-shell[data-anim='1'] .auth-brand-art .link{animation:auth-flow 9s linear infinite}
   .auth-shell[data-anim='1'] .auth-brand-art .pulse{animation:auth-pulse 6s ease-in-out infinite}
-  .auth-shell[data-anim='1'] .auth-enter{animation:auth-enter .5s cubic-bezier(.2,.7,.3,1) both}
+  .auth-shell[data-anim='1'] .auth-enter{animation:auth-enter var(--motion-panel) cubic-bezier(.2,.7,.3,1) both}
   .auth-shell[data-anim='1'] .auth-enter-d1{animation-delay:.08s}
   .auth-shell[data-anim='1'] .auth-enter-d2{animation-delay:.16s}
   /* The sign-in button is the main call to action (visual review 2026-11-27, item 9): a deeper shade of the design's accent (toward its own text-accent, so it
@@ -163,9 +163,9 @@
   .auth-card .btn-accent{background-color:color-mix(in srgb,var(--accent) 55%,var(--accentText));font-weight:700}
   .auth-card .btn-accent:not(:disabled):hover{background-color:color-mix(in srgb,var(--accent) 42%,var(--accentText));opacity:1}
   .auth-card .btn-accent:disabled{opacity:.85}
-  .auth-shell[data-anim='1'] .auth-card .btn-accent{transition:transform .12s ease,opacity .12s ease}
+  .auth-shell[data-anim='1'] .auth-card .btn-accent{transition:transform var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
   .auth-shell[data-anim='1'] .auth-card .btn-accent:not(:disabled):hover{transform:translateY(-1px)}
-  .postlogin .postlogin-bar i{animation:postlogin-fill 2.4s cubic-bezier(.2,.6,.3,1) both}
+  .postlogin .postlogin-bar i{animation:postlogin-fill calc(2.4s * var(--motion-speed)) cubic-bezier(.2,.6,.3,1) both}
 }
 @keyframes auth-drift-a{from{transform:translate(0,0)}to{transform:translate(3rem,2rem)}}
 @keyframes auth-drift-b{from{transform:translate(0,0)}to{transform:translate(-2.5rem,-2rem)}}
@@ -203,7 +203,7 @@
   body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
 }
 /* 0828: the background images of the sign-in page */
-.auth-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s ease,transform .9s ease}
+.auth-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity calc(.9s * var(--motion-speed)) var(--ease-out),transform calc(.9s * var(--motion-speed)) var(--ease-out)}
 .auth-bg-img[data-active='1']{opacity:1}
 .auth-bg-slide{transform:translateX(6%)}
 .auth-bg-slide[data-active='1']{transform:none}
