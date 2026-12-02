@@ -334,3 +334,6 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+
+**Security-fix behaviour tests (no migration).** `apps/api/test/import-batch-counts-region.test.ts` pins the region rule of the import batches list counts (0114/0115): per-page counts scoped by the caller's region, invisible batches for out-of-region teams, NULL for an unknown id. Case (h) of `apps/api/test/historical-gates-dates.test.ts` pins the 0128 stop-work rule: a stop work in force holds a gate against the historical open rule, before the load and after the gate is open. Spec: `docs/specs/security-fix-behaviour-tests.md`.
