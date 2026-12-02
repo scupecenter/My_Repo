@@ -393,6 +393,18 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { more_menu: 'cards' })).status).toBe(422);
   });
 
+  // 0842 (N-051): Settings Basic / Advanced mode is one more appearance dimension of the same framework.
+  it('settings_mode: in the options, advanced by default, chosen personally, validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    expect(p.body.identity.pref_options.settings_mode).toEqual(['basic', 'advanced']);
+    expect(p.body.appearance).toMatchObject({ settings_mode: 'advanced' });
+    const r = await patchPrefs(api, { settings_mode: 'basic' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ settings_mode: 'basic' });
+    expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
+  });
   // 0654: the app banner and the first-use tour are two more appearance dimensions of the same framework.
   it('app_banner and first_use_tour: in the options, defaults shown and auto, changed by personal choice, validated', async () => {
     const u = await makeUser(db, { assigned: true });

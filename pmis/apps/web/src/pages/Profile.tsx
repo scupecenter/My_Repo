@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { fieldErrors } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
+import { useRegions } from '@/api/sites';
 import type { TwoFactorEnrolment } from '@/api/types';
 import {
   type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
@@ -31,10 +32,9 @@ import { visibleNavItems } from '@/lib/visibleNav';
 import { useNavLayout } from '@/api/settings';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@/api/types';
-import { applyTheme, currentTheme } from '@/i18n';
+import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
 import { loadPref, savePref as storePref } from '@/lib/localPref';
 
-const REGION_NAMES: Record<number, string> = { 1: 'Tripoli', 2: 'Middle', 3: 'WM', 4: 'Zawia', 5: 'Benghazi', 6: 'GM', 7: 'Sebha' };
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -127,6 +127,7 @@ function Details({ p }: { p: MyProfile }) {
   const [f, setF] = useState<{ name: string; locale: 'en' | 'ar'; theme: 'light' | 'dark'; brand: Brand | '' }>({ name: p.display_name, locale: p.locale, theme: p.theme, brand: p.ui_brand ?? '' });
   // 0130: the personal design; '' = follow the organization default. Locked when the admin set one design for everyone.
   const choice = p.identity.allow_user_choice;
+  const [follow, setFollow] = useState(themeFollowsDevice());
   const bad = { name: !f.name.trim() || f.name.trim().length > 200 };
   const patch = {
     ...(f.name.trim() !== p.display_name ? { display_name: f.name.trim() } : {}),
@@ -142,7 +143,9 @@ function Details({ p }: { p: MyProfile }) {
   };
   const ar = i18n.language === 'ar';
   const ro = p.admin_owned;
-  const regions = ro.region_ids === 'all' ? t('profile.all_regions') : ro.region_ids.length ? ro.region_ids.map((r) => REGION_NAMES[r] ?? String(r)).join(', ') : t('profile.none');
+  const regionList = useRegions().data;
+  const regionName = (r: number) => { const x = regionList?.find((q) => q.id === r); return (x && ((ar && x.name_ar) || x.name_en)) || String(r); };
+  const regions = ro.region_ids === 'all' ? t('profile.all_regions') : ro.region_ids.length ? ro.region_ids.map(regionName).join(', ') : t('profile.none');
   return (
     <Section id="details" icon={<UserRound size={18} aria-hidden />} title={t('profile.details')}>
       <UnsavedGuard scope="inline" dirty={dirty && !bad.name} label={t('profile.details')} onSave={() => new Promise<boolean>((res) => { if (!dirty || bad.name) { res(false); return; } save.mutate({ version: p.version, patch }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
@@ -158,8 +161,9 @@ function Details({ p }: { p: MyProfile }) {
               <option value="en">English</option><option value="ar">العربية</option>
             </select></label>
           <label className="block text-sm font-semibold">{t('profile.theme')}
-            <select className="input mt-1 font-normal" data-testid="pf-theme" value={f.theme} onChange={(e) => setF({ ...f, theme: e.target.value as 'light' | 'dark' })}>
-              <option value="light">{t('profile.theme_light')}</option><option value="dark">{t('profile.theme_dark')}</option>
+            <select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
+              onChange={(e) => { if (e.target.value === 'system') { setThemeFollowsDevice(true); setFollow(true); } else { setThemeFollowsDevice(false); setFollow(false); setF({ ...f, theme: e.target.value as 'light' | 'dark' }); } }}>
+              <option value="light">{t('profile.theme_light')}</option><option value="dark">{t('profile.theme_dark')}</option><option value="system">{t('profile.theme_system')}</option>
             </select></label>
         </div>
         <div>
@@ -235,7 +239,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   const preset = (name: keyof typeof APPEARANCE_PRESETS) => {
     const pr = APPEARANCE_PRESETS[name];
     // a look does not move the notification panel: the personal inbox_* choices stay
-    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.app_banner ? { app_banner: draft.app_banner } : {}), ...(draft.first_use_tour ? { first_use_tour: draft.first_use_tour } : {}) });
+    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}) });
     setTheme(pr.theme);
   };
   const dimLabel = (k: AppearanceKey) => t(`appearance.dim.${k}`);
