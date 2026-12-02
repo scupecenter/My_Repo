@@ -319,6 +319,14 @@ export class WorkflowEditorService {
       ${b.weight_group ?? null}::text, ${b.reason}::text) AS r`);
   }
 
+  /** Migration 4383: counts in project weight, the percent and the weight group of a milestone (draft only; stored and shown, no progress calculation reads it). */
+  async setMilestoneWeight(auth: AuthContext, version: number, milestone: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(weightBody, raw);
+    const etag = await this.gate(auth, 'weights', 'edit', ifMatch);
+    return this.one(Prisma.sql`SELECT admin_wf_milestone_weight(${version}::int, ${etag}::int, ${milestone}::text, ${b.counts_in_weight}::boolean, ${b.weight_value ?? 0}::numeric,
+      ${b.weight_group ?? null}::text, ${b.reason}::text) AS r`);
+  }
+
   /** Migration 0542: estimated man-days and planned duration of a task (draft only). The suggested weight they produce is advice, never auto-applied. */
   async setEstimate(auth: AuthContext, version: number, task: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(estimateBody, raw);

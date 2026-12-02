@@ -789,6 +789,7 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.269: estimated man-days and planned duration of a task in a draft (migration 0542).
   ['put', '/workflow/versions/:version/tasks/:task/estimate'],
   ['put', '/workflow/versions/:version/tasks/:task/weight'],
+  ['put', '/workflow/versions/:version/milestones/:milestone/weight'],
   ['put', '/workflow/versions/:version/tasks/:task/closing'],
   ['put', '/workflow/versions/:version/tasks/:task/successors'],
   ['patch', '/workflow/versions/:version/tasks/:task'],
