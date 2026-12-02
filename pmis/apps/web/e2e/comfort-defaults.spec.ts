@@ -11,7 +11,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await expect(page.getByTestId('ui-comfort-defaults')).toBeVisible();
     await page.getByTestId('ui-comfort-skip_link').uncheck();
     await page.getByTestId('ui-comfort-save').click();
-    await page.getByTestId('ui-comfort-dialog-reason').fill('Owner decision');
+    await page.getByTestId('ui-comfort-dialog-reason').fill('Change reason');
     await page.getByTestId('ui-comfort-dialog-submit').click();
     await stepUp(page);
     await expect(page.getByTestId('toast').first()).toBeVisible();
@@ -23,7 +23,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await expect(page.getByTestId('skip-link')).toHaveCount(0);
     await page.getByTestId('ui-comfort-skip_link').check();
     await page.getByTestId('ui-comfort-save').click();
-    await page.getByTestId('ui-comfort-dialog-reason').fill('Owner decision');
+    await page.getByTestId('ui-comfort-dialog-reason').fill('Change reason');
     await page.getByTestId('ui-comfort-dialog-submit').click();
     await expect(page.getByTestId('toast').first()).toBeVisible();
     await page.screenshot({ path: `test-results/comfort-defaults-${c.locale}-${c.w}.png` });

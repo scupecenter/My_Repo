@@ -35,7 +35,7 @@ describe('comfort switches: admin default and own choice', () => {
     expect(screen.getByTestId('ui-comfort-save')).toBeDisabled();
     await u.click(screen.getByTestId('ui-comfort-skip_link'));
     await u.click(screen.getByTestId('ui-comfort-save'));
-    await u.type(await screen.findByTestId('ui-comfort-dialog-reason'), 'Owner decision 2026-11-29');
+    await u.type(await screen.findByTestId('ui-comfort-dialog-reason'), 'Change reason');
     await u.click(screen.getByTestId('ui-comfort-dialog-submit'));
     await waitFor(async () => expect((await api.get<ComfortDefaults>('/settings/comfort-defaults')).values.skip_link).toBe(false));
     expect((await api.get<ComfortDefaults>('/settings/comfort-defaults')).values).toMatchObject({ skip_link: false, peek_keys: true });
@@ -45,7 +45,7 @@ describe('comfort switches: admin default and own choice', () => {
     await u.click(screen.getByTestId('ui-extra-peek_keys-reset'));
     expect(screen.queryByTestId('ui-extra-peek_keys-reset')).toBeNull();
     const now = await api.get<ComfortDefaults>('/settings/comfort-defaults');
-    await api.put('/settings/comfort-defaults', { version: now.version, body: { values: { skip_link: true }, reason: 'Owner decision 2026-11-29' } });
+    await api.put('/settings/comfort-defaults', { version: now.version, body: { values: { skip_link: true }, reason: 'Change reason' } });
   });
 
   it('a person who is not an admin sees the default read only', async () => {
