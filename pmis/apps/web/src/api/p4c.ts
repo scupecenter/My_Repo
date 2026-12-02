@@ -122,6 +122,13 @@ export type RegisterLink = { field: string; target_register: string; target_sour
 export const useRegisterLinks = (key: string) =>
   useQuery({ queryKey: ['register-links', key], staleTime: 5 * 60_000, queryFn: () => api.get<{ items: RegisterLink[] }>(`/registers/${key}/links`).then((r) => r.items) });
 
+/** L2: GET /registers/{key}/link-suggest/{field}: up to 3 closest records for an empty link field (exact number, contains, same site, recent). */
+export type LinkSuggestion = { entity_id: string; label: string; reason: 'exact' | 'contains' | 'same_site' | 'recent'; site_id?: string };
+export const useRegisterLinkSuggest = (key: string, field: string, siteId: string | null | undefined, hint: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['register-link-suggest', key, field, siteId ?? null, hint], enabled, staleTime: 30_000,
+    queryFn: () => api.get<{ items: LinkSuggestion[] }>(`/registers/${key}/link-suggest/${field}`, { query: { ...(siteId ? { site_id: siteId } : {}), ...(hint ? { hint } : {}) } }).then((r) => r.items),
+  });
 /** D60 follow-up: orphan counts per declared link (GET /registers/links/orphans, System Admin only). */
 export type RegisterLinkOrphan = { register_key: string; field_code: string; target_register: string; rows_with_value: number; orphan_rows: number };
 export const useRegisterLinkOrphans = (enabled = true) =>
@@ -140,7 +147,7 @@ export const useSiteRelations = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-relations', siteId], enabled, queryFn: () => api.get<SiteRelations>(`/registers/site-relations/${siteId}`) });
 
 /** D60 phase 3: GET /registers/site-linked/{site_id}: the records of a site per register with the records they point to. */
-export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string }[] };
+export type SiteLinkedItem = { entity_id: string; record_id?: string; record_type?: string; state?: string; title?: string; links: { field: string; target_register: string; entity_id: string; label: string; state?: string }[] };
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
