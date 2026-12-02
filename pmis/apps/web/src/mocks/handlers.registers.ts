@@ -507,6 +507,18 @@ export const registerHandlers = [
     advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
     invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 1 },
   })),
+  http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
+    tolerance_pct: 5, grace_days: 30, currency: 'LYD',
+    match: { orders_checked: 0, flagged: 0, rows: [], truncated: false }, duplicates: { groups: 0, rows: [], truncated: false }, custody: { people: 0, rows: [] },
+  })),
+  http.get(`${B}/finance-hub/budget`, () => HttpResponse.json({
+    available: true, currency: 'LYD',
+    lines: [
+      { scope: 'site', ref: '00000000-0000-4000-8000-000000000a01', label: 'TRP-001 Tripoli Central', note: null, planned: 100000, actual: 82500, paid: 40000, open: 42500, variance: 17500, used_pct: 82.5, invoices: 4, over: false },
+      { scope: 'party', ref: '00000000-0000-4000-8000-000000000b01', label: 'Al Noor Contracting', note: null, planned: 50000, actual: 61000, paid: 61000, open: 0, variance: -11000, used_pct: 122, invoices: 3, over: true },
+    ],
+    totals: { site: { planned: 100000, actual: 82500, paid: 40000 }, party: { planned: 50000, actual: 61000, paid: 61000 } },
+  })),
   http.get(`${B}/import-batches/limits`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ max_bytes: 5 * 1024 * 1024, max_rows: 2000 }); }),
   http.get(`${B}/import-batches`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -704,6 +716,19 @@ export const registerHandlers = [
     }
     b.status = 'sent'; b.version += 1; save();
     return HttpResponse.json({ ...toBatch(b), outcome }, { headers: { ETag: `"${b.version}"` } });
+  }),
+  http.post(`${B}/import-batches/:id/undo`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = R().batches.find((x) => x.id === params.id);
+    if (!b) return problem(404, 'not_found', 'Batch not found');
+    const bad = batchMatch(request, b); if (bad) return bad;
+    const body = (await request.json()) as { reason?: string };
+    const v = viewer()!, me = v.employee_id ?? '9999';
+    if (b.uploaded_by !== me && v.key !== 'pm') return problem(403, 'not_eligible_holder', 'Only the person who uploaded the file or a System Admin can undo it.');
+    if (b.status !== 'applied') return problem(409, 'invalid_transition', `Only an applied batch can be undone (it is ${b.status}).`);
+    if ((body.reason?.trim().length ?? 0) < 3) return problem(422, 'validation_failed', 'A reason is required.', { errors: [{ path: '/reason', code: 'required' }] });
+    b.status = 'undone'; b.version += 1; save();
+    return HttpResponse.json({ ...toBatch(b), outcome: { voided: 0, corrected: 0, held: [] } }, { headers: { ETag: `"${b.version}"` } });
   }),
   http.post(`${B}/import-batches/:id/decisions`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

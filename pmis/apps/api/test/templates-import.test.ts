@@ -432,8 +432,8 @@ describe('upload: staging, classification and the preview', () => {
     const path = `/import-batches/${up.body.id}/rows/${bad.id}`;
     const body = { patch: { data: { request_date: '2026-01-06' } }, reason: 'typed again' };
     // not the uploader: refused; a reason is needed; an unknown part of the row is refused
-    const other = await tplTeam(app, db, 'gecol', 'gecol', R);
-    expect((await other.entry.api.call('patch', path, body)).status).toBeGreaterThanOrEqual(403);
+    const other = await actor(app, db, { level: 'entry', grants: [...G('gecol', 'view', 'create', 'edit'), ...TPL()], regions: [R], modules: null });
+    expect((await other.api.call('patch', path, body)).status).toBeGreaterThanOrEqual(403);
     expect((await t.entry.api.call('patch', path, { ...body, reason: 'x' })).status).toBe(422);
     expect((await t.entry.api.call('patch', path, { patch: { nope: 1 }, reason: 'typed again' })).status).toBe(422);
     // one cell fixed, the other still refused: the row stays an error with the remaining cell

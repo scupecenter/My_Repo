@@ -165,7 +165,7 @@ describe('catalogue and download', () => {
     const row = [...Array(ws.rowCount).keys()].map((i) => i + 1).find((n) => ws.getRow(n).getCell(1).value === t.site.code)!;
     const cell = (header: string): ExcelJS.CellValue => ws.getRow(row).getCell(h.indexOf(header) + 1).value;
     expect(cell('Site Name')).toBe(`Site ${t.site.code}`);
-    expect(cell('Region')).toBe('Sebha');
+    expect(cell('Region')).toBe('Region 7');
     expect(cell('Delivery Scenario')).toBe('New Build');
     expect(cell('B4 CW Survey Planned')).toEqual(day('2026-02-01'));
     expect(cell('B4 CW Survey Actual')).toEqual(day('2026-02-02'));
