@@ -1,6 +1,6 @@
 # I1: invoice-receipt (3-way) match shown in the invoice form
 
-Status: draft. Contract 0.15.3290. API and web only: no migration, no table, no stored flag.
+Status: draft. Contract 0.15.3280. API and web only: no migration, no table, no stored flag.
 
 ## What the approver sees
 Inside the invoice record (Invoices register, existing form), a panel with: ordered value, received value, invoiced before (the other invoices of the same order, not Cancelled), this invoice, and a verdict:

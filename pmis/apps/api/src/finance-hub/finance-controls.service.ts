@@ -138,12 +138,17 @@ export class FinanceControlsService {
    * I2 (finance.invoice_match, block_approval, OFF by default): refuses approving an invoice whose invoice-receipt match says over_billed beyond the tolerance.
    * Switch OFF: nothing is refused. A part the approver may not view makes the match a "not visible" state, which never refuses.
    */
-  async assertApprovalAllowed(entityId: string): Promise<void> {
-    const on = (await this.db.tx.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT (invoice_match_rule_cfg() ->> 'block_approval')::boolean AS b`))[0]?.b === true;
+  async assertApprovalAllowed(entityId: string, overrideReason?: string): Promise<void> {
+    const on = (await this.db.tx.$queryRaw<{ s: { block_approval?: boolean } }[]>(Prisma.sql`SELECT invoice_match_rule_state() AS s`))[0]?.s?.block_approval === true;
     if (!on) return;
     const m = await this.invoiceMatch(entityId);
     if (m.state !== 'over_billed') return;
-    throw problems.validation([{ path: '/note', code: 'approval_blocked', message: `The total billed for this order is above what was received by ${m.over_billed_by ?? ''} (tolerance ${m.tolerance_pct}%). Fix the invoice, or ask an admin to switch the approval rule off.` }]);
+    if (overrideReason && overrideReason.trim() !== '') {
+      // Q7: a manual override is kept, with its reason, in the audit log; the database refuses a caller who is not a System Admin or settings delegate
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT invoice_match_override_log(${entityId}::uuid, ${overrideReason}::text)`);
+      return;
+    }
+    throw problems.validation([{ path: '/note', code: 'approval_blocked', message: `The total billed for this order is above what was received by ${m.over_billed_by ?? ''} (tolerance ${m.tolerance_pct}%). Fix the invoice, or a System Admin can approve with an override reason.` }]);
   }
 
   /**

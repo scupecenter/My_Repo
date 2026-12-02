@@ -66,6 +66,8 @@ const noteSchema = z
   .object({
     note: z.string().max(2000).optional(),
     via: viaSchema.optional(),
+    /** I2/Q7: approving an over-billed invoice while the block is ON, with a reason (System Admin or settings delegate only, logged). */
+    match_override_reason: z.string().trim().min(1).max(500).optional(),
     // Q131: a rejection may name document slots of the record, as for a task (RejectRequest.rejected_slots)
     rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
   })
@@ -978,7 +980,7 @@ export class RegistersService {
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
     }
-    if (action === 'approve' && key === 'invoices') await this.finance.assertApprovalAllowed(id); // I2: off by default
+    if (action === 'approve' && key === 'invoices') await this.finance.assertApprovalAllowed(id, body.match_override_reason); // I2: off by default
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
     const info = await this.call<TransitionInfo>(

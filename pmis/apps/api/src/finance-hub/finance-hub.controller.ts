@@ -13,7 +13,7 @@ export class FinanceHubController {
     return this.controls.controls();
   }
 
-  /** I1 (0.15.3290): the invoice-receipt match of one invoice (order, received, invoiced before, this invoice), derived and read only. */
+  /** I1 (0.15.3280): the invoice-receipt match of one invoice (order, received, invoiced before, this invoice), derived and read only. */
   @Get('invoice-match/:entity_id')
   invoiceMatch(@Param('entity_id') entityId: string) {
     return this.controls.invoiceMatch(entityId);

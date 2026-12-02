@@ -4895,7 +4895,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The invoice-receipt (3-way) match of one invoice (0.15.3290)
+         * The invoice-receipt (3-way) match of one invoice (0.15.3280)
          * @description Order value, received value, invoiced before and this invoice, and the verdict, derived on read. Each figure is null when the caller cannot view its register. Nothing is stored or refused here.
          */
         get: operations["getInvoiceMatch"];
@@ -22518,7 +22518,7 @@ export interface components {
             block_payment?: boolean;
         };
         /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
-        /** @description 0.15.3290 (I1). The invoice-receipt match of one invoice; derived, read only. */
+        /** @description 0.15.3280 (I1). The invoice-receipt match of one invoice; derived, read only. */
         InvoiceMatch: {
             /** @enum {string} */
             state: "matched" | "over_billed" | "under_billed" | "no_order" | "no_baseline" | "received_not_visible" | "not_visible";
@@ -27300,8 +27300,6 @@ export interface components {
             };
             /** @description True when nothing points to the item, so it can be deleted for real (0160). */
             readonly deletable?: boolean;
-            /** @description 0.15.3290. Where `contract_qty` comes from: `boq` (total of the item's approved Contract Quantities lines, when `finance.invoice_match` is on and the caller may view them), `item` (typed on the item) or null. */
-            readonly contract_qty_source?: "boq" | "item" | null;
             version: number;
         };
         WarehouseItemInput: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & {
