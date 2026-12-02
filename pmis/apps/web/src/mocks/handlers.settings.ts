@@ -1387,6 +1387,31 @@ export const settingsHandlers = [
     const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.post(`${B}/settings/ai/key/clear`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string; reason?: string }>(request);
+    if (!['local', 'external'].includes(String(b.provider))) return fields({ path: '/provider', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    if (!cur.has_key?.[String(b.provider) as 'local' | 'external']) return fields({ path: '/provider', code: 'invalid' });
+    Object.assign(cur, { has_key: { ...cur.has_key, [String(b.provider)]: false }, updated_at: new Date().toISOString() });
+    save();
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.post(`${B}/settings/ai/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string }>(request);
+    if (!['local', 'external'].includes(String(b.provider))) return fields({ path: '/provider', code: 'invalid' });
+    const kind = String(b.provider) as 'local' | 'external';
+    const c = aiConfig();
+    const p = c.providers[kind];
+    const model = p.default_model || p.models[0] || '';
+    if (!p.endpoint_url) return HttpResponse.json({ ok: false, provider: kind, model, ms: 0, error: 'not configured' });
+    if (kind === 'external' && !c.external_allowed) return HttpResponse.json({ ok: false, provider: kind, model, ms: 0, error: 'external provider is locked' });
+    return HttpResponse.json({ ok: true, provider: kind, model, ms: 120 });
+  }),
   http.get(`${B}/settings/ai/calls`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });

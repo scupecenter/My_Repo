@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.1708
+  version: 0.15.3812
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
@@ -33,6 +33,7 @@ info:
 
     ## Versions
     - 0.15.1662 (2026-12-02): AI audit retention (migration 1662, mirror `db/sql/1662_ai_retention.sql`). `AiConfig` gains `retention_days` (7..3650, default 365 while unconfigured); the daily scheduler sweep `ai_retention` (job_registry, switched off in Settings like every tick) deletes `ai_calls` rows older than that. Additive, no new table, no permission change.
+    - 0.15.3812 (2026-12-02): AI provider keys can be cleared and a provider can be tested (migrations 3811 and 3812, mirrors `db/sql/3811_ai_key_clear.sql` and `db/sql/3812_ai_test_connection.sql`). Additive. New `POST /settings/ai/key/clear` (`clearAiKey`; admin of `ai`, reason, step-up, audited `ai_key_clear` without a value): the key row stays, `has_key` turns false. New `POST /settings/ai/test` (`testAiConnection`; admin of `ai`): sends one fixed message with no company data to the provider as saved, works while AI is off, honours the endpoint rules and the external lock, returns `ok`, `model`, `ms` and a short `error` code, audited as `ai_connection_test`; no ai_calls row. The model call now connects only to an address that passes the endpoint rule at connection time (closes the gap between the check and the call) and never follows a redirect. No new table, permission key, role or grant.
     - 0.15.1661 (2026-12-02): AI integration foundation (migration 1661, mirror `db/sql/1661_ai_foundation.sql`). Access mode off/read/read_write, off by default (no read, no write), admin-only, every mode change audited. Provider abstraction: a local model server on the internal network (Ollama or any OpenAI-compatible endpoint) or an external provider, each with its own endpoint, model list, default model and timeout; a failed call may fall back to the other provider; nothing leaves the network while `external_allowed` is off. Provider keys are write-only and stored encrypted; per-feature switches, daily limits and a per-use audit. Additive: `GET`/`PUT /settings/ai`, `PUT /settings/ai/key`, `GET /settings/ai/calls`.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -13059,6 +13060,30 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
       responses:
         '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/key/clear:
+    post:
+      operationId: clearAiKey
+      summary: Clear one provider key (0.15.3812)
+      description: Removes the stored key of one provider. Reason and step-up, audited without a value. 422 when the provider has no key.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, reason], properties: { provider: { type: string, enum: [local, external] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Cleared., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/test:
+    post:
+      operationId: testAiConnection
+      summary: Send one fixed test message to a provider as saved (0.15.3812)
+      description: Admin of `ai`. Works while access is off. The message carries no company data and no ai_calls row is written. The external provider stays locked while external_allowed is off. The answer is a short code, never the provider's text; the outcome is audited as ai_connection_test.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
+      responses:
+        '200': { description: The outcome., content: { application/json: { schema: { type: object, required: [ok, provider, model, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, model: { type: string }, ms: { type: integer }, error: { type: string } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }

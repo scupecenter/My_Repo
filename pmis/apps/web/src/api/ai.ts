@@ -16,6 +16,17 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
+export const useClearAiKey = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { provider: 'local' | 'external'; reason: string }>({
+    mutationFn: (body) => api.post('/settings/ai/key/clear', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+/** POST /settings/ai/test: one fixed message to the provider as saved (works while AI is off). `error` is a short code. */
+export interface AiTestResult { ok: boolean; provider: 'local' | 'external'; model: string; ms: number; error?: string }
+export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
+  mutationFn: (body) => api.post('/settings/ai/test', { body }),
+});
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),
 });

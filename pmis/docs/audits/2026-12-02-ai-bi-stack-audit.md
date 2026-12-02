@@ -19,11 +19,13 @@ Scope: the AI stack (`apps/api/src/ai`, foundation 1661, retention 1662, masking
 2. Unbounded stream line: a server that never sent a newline could grow the buffer. A line over 1,000,000 characters is now a bad-stream error, with a test.
 3. Unbounded `$filter` on the BI feed: the parser is recursive. A filter over 2000 characters is now a 400, with a test.
 
-## Gaps not fixed here
+## Gaps fixed in the follow-up PR (stacked on this one)
 
-- Test connection for an admin before activation. A complete build needs an audited door (a function in its own migration, no new table or key). Needs its own PR and number.
-- A provider key can be replaced but not cleared. Minor.
-- DNS re-resolution between the endpoint check and the call (the webhook sender has the same gap). Needs a pinned-address dispatcher.
+4. Test connection: `POST /settings/ai/test` sends one fixed message with no company data to a provider as saved, works while AI is off, keeps the external lock, writes no `ai_calls` row, returns a short code only. Audited through `admin_ai_test_audit` (migration 3812: a function only). Settings > AI has a Test button per provider.
+5. Clearing a provider key: `POST /settings/ai/key/clear` (reason, step-up, audit without a value). Migration 3811 makes `ai_provider.key_enc` nullable and `ai_state` reads has_key as "key present"; the row stays, so no DELETE grant is needed.
+6. DNS re-resolution: the model call now uses `node:http(s)` with a guarded lookup. The connection resolves the name itself, applies the address rule (public only for external, private only for local) to every answer and connects to an address it just checked. This closes the gap between the endpoint check and the connection. It also never follows a redirect.
+
+The webhook sender (`integrations/outbound.service.ts`) has the same check-then-connect gap. It is outside the AI and BI scope and is not changed here.
 
 ## Not verified
 

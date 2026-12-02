@@ -63,4 +63,25 @@ describe('Settings > AI', () => {
     await u.click(within(d2).getByTestId('aiset-kill-dialog-submit'));
     await waitFor(() => expect(aiConfig().access).toBe('off'));
   });
+
+  it('tests a provider as saved (also while AI is off), and clears a provider key with a reason', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    Object.assign(aiConfig(), { has_key: { local: true, external: false }, providers: { ...aiConfig().providers, local: { endpoint_url: 'http://gpu-box:11434/v1', models: ['m1'], default_model: 'm1', timeout_ms: 30000 } } });
+    renderSettings();
+    await u.click(await screen.findByTestId('aiset-test-local'));
+    expect(await screen.findByTestId('aiset-test-result-local')).toHaveTextContent('m1');
+    await u.click(screen.getByTestId('aiset-test-external'));
+    expect(await screen.findByTestId('aiset-test-result-external')).toHaveTextContent('not configured');
+    // an unsaved edit disables the test: it uses the saved settings
+    await u.type(screen.getByTestId('aiset-endpoint-external'), 'https://api.example.com/v1');
+    expect(screen.getByTestId('aiset-test-external')).toBeDisabled();
+    await u.click(screen.getByTestId('aiset-key-clear-local'));
+    const d = await screen.findByTestId('aiset-clear-dialog');
+    await u.type(within(d).getByTestId('aiset-clear-dialog-reason'), 'Rotating the key');
+    await u.click(within(d).getByTestId('aiset-clear-dialog-submit'));
+    await waitFor(() => expect(aiConfig().has_key.local).toBe(false));
+    await waitFor(() => expect(screen.queryByTestId('aiset-key-state-local')).not.toBeInTheDocument());
+  });
 });

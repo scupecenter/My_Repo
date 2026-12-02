@@ -1,4 +1,7 @@
+import { lookup as dnsLookupCb, type LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import { isIP } from "node:net";
 import { isBlockedAddress } from "../integrations/outbound.service";
 
@@ -29,6 +32,27 @@ export interface AiConfig {
 /** The model a provider serves: its default, else the first of its list, else nothing configured. */
 export function providerModel(p: AiProviderCfg): string {
   return p.default_model || p.models[0] || "";
+}
+
+/** The address rule of one provider kind: an external provider may only reach public addresses, a local one only loopback or private ones. */
+function addressAllowed(kind: AiProviderKind, address: string): boolean {
+  return kind === "external" ? !isBlockedAddress(address) : isBlockedAddress(address);
+}
+
+/**
+ * The DNS lookup the call connects with. The endpoint is checked before the call, but a name can answer differently a moment
+ * later (DNS rebinding); the connection therefore resolves the name itself, applies the same address rule to every answer and
+ * connects to an address it has just checked, so the check and the connection cannot disagree.
+ */
+export function guardedLookup(kind: AiProviderKind) {
+  return (hostname: string, options: { all?: boolean; family?: number }, cb: (err: Error | null, address?: string | LookupAddress[], family?: number) => void): void => {
+    dnsLookupCb(hostname, { all: true, family: options?.family ?? 0 }, (err, all) => {
+      if (err) return cb(err);
+      if (all.length === 0 || all.some((a) => !addressAllowed(kind, a.address))) return cb(new Error("address not allowed"));
+      if (options?.all) return cb(null, all);
+      cb(null, all[0]!.address, all[0]!.family);
+    });
+  };
 }
 
 /** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind. */
@@ -78,15 +102,11 @@ export interface AiImage { mime: string; data_base64: string }
 export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[] }
 
 /** Reads one server-sent-events body (OpenAI-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
-async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
-  if (!res.body) throw new Error("empty reply");
-  const reader = res.body.getReader();
+async function readStream(body: AsyncIterable<Uint8Array>, onToken: ((token: string) => void) | undefined): Promise<string> {
   const dec = new TextDecoder();
   let buf = "";
   let text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  for await (const value of body) {
     buf += dec.decode(value, { stream: true });
     if (buf.length > MAX_STREAM_LINE_CHARS && buf.indexOf("\n") < 0) throw new Error("bad stream");
     let nl: number;
@@ -129,19 +149,28 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
   const body = JSON.stringify({ model, messages: [{ role: "user", content }], stream: true });
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  let res: http.IncomingMessage | undefined;
   try {
-    const res = await fetch(`${p.endpoint_url.replace(/\/$/, "")}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-      body, signal: ac.signal,
-      // never follow a redirect: the endpoint was checked, a redirect target was not (it could be an internal address, or leave the network), and the key would travel with it
-      redirect: "error",
+    // node:http(s) instead of fetch: it never follows a redirect (the endpoint was checked, a redirect target was not, and the key would travel with it)
+    // and it lets the connection use the guarded lookup above.
+    const url = new URL(`${p.endpoint_url.replace(/\/$/, "")}/chat/completions`);
+    res = await new Promise<http.IncomingMessage>((resolve, reject) => {
+      const rq = (url.protocol === "https:" ? https : http).request(url, {
+        method: "POST", signal: ac.signal, lookup: guardedLookup(kind) as http.RequestOptions["lookup"],
+        headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      }, resolve);
+      rq.on("error", reject);
+      rq.end(body);
     });
-    if (!res.ok) throw new Error(`http ${res.status}`);
+    if (!res.statusCode || res.statusCode < 200 || res.statusCode > 299) throw new Error(`http ${res.statusCode ?? 0}`);
     const text = (await readStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
     if (!text) throw new Error("empty reply");
     return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  } catch (e) {
+    if (ac.signal.aborted) throw new Error("timeout");
+    throw e;
   } finally {
     clearTimeout(t);
+    res?.destroy();
   }
 }

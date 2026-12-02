@@ -554,6 +554,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/ai'],
   ['put', '/settings/ai'],
   ['put', '/settings/ai/key'],
+  ['post', '/settings/ai/key/clear'],
+  ['post', '/settings/ai/test'],
   ['get', '/settings/ai/calls'],
   ['get', '/ai/write'],
   ['put', '/settings/ai/write'],
