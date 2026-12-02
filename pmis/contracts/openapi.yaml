@@ -5956,6 +5956,44 @@ paths:
               schema: {$ref: '#/components/schemas/LevelOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /matrix/levels/resolve:
+    get:
+      tags: [matrix]
+      operationId: resolveLevel
+      summary: Which cell, rule and people hold one level of one record (read only, admin)
+      description: >-
+        0.15.3913 (FR-7 phases 2 and 3, migration 3913). For a workflow task, a register record or a snag and a level (entry, review, approve): the deciding
+        cell, its rule and the eligible people, answered by calling the functions that already decide. Read only, changes nothing, adds no table or key.
+        Same gate as `GET /matrix/levels`.
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [task, register, snag] } }
+        - { name: ref, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: level, in: query, required: true, schema: { type: string, enum: [entry, review, approve] } }
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, ref, level, rule, people]
+                properties:
+                  kind: { type: string }
+                  ref: { type: string, format: uuid }
+                  level: { type: string }
+                  cell_id: { type: string, format: uuid, nullable: true }
+                  rule: { type: string }
+                  people:
+                    type: array
+                    items:
+                      type: object
+                      required: [user_id]
+                      properties:
+                        user_id: { type: string, format: uuid }
+                        via_group: { type: string, format: uuid, nullable: true }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /matrix/coverage:
     get:
       tags: [matrix]

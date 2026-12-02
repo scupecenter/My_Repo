@@ -29,6 +29,12 @@ export class MatrixController {
     return this.matrix.levelOverview();
   }
 
+  /** GET /matrix/levels/resolve (FR-7 phases 2 and 3, migration 3913): the cell, rule and people of one level of a task, a register record or a snag. Read only, admin only. */
+  @Get('levels/resolve')
+  resolveLevel(@Query() q: Record<string, unknown>) {
+    return this.matrix.resolveLevel(q);
+  }
+
   /** GET /matrix/simulate (0.15.100): who would hold L1 and L2 for a site and a task or register. Read only, admin only. */
   @Get('simulate')
   simulate(@Query() q: Record<string, unknown>) {
