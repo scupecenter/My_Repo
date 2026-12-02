@@ -751,9 +751,9 @@ esac
 
 # ---------------------------------------------------------------- nginx
 say "Configuring nginx"
-# SEC-3: Content-Security-Policy. report-only (default) sends the policy as a report: nothing is blocked, and browsers send violations to the API, which logs them.
-# enforce blocks what the policy does not allow. off sends nothing. Choose with CSP_MODE=enforce (or off) on the command line; the choice is kept in install.conf.
-CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
+# SEC-3: Content-Security-Policy. enforce (default on a fresh server) blocks what the policy does not allow. report-only only logs violations to the API.
+# off sends nothing. Choose with CSP_MODE=report-only (or off) on the command line; the choice is kept in install.conf, so an upgrade keeps the mode the server already had.
+CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
@@ -781,6 +781,14 @@ if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE";
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
   REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
   CSP_DIRECTIVE="$CSP_DIRECTIVE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
+# S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
+# The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
+# also covers a flooded address before the API spends work on it.
+cat > /etc/nginx/conf.d/gsdn-pmis-limits.conf <<EOF
+limit_req_zone \$binary_remote_addr zone=gsdn_api:10m rate=30r/s;
+limit_req_zone \$binary_remote_addr zone=gsdn_auth:10m rate=10r/m;
+limit_conn_zone \$binary_remote_addr zone=gsdn_conn:10m;
+EOF
 ln -sf "$SITE" /etc/nginx/sites-enabled/gsdn-pmis
 rm -f /etc/nginx/sites-enabled/default
 # nginx before 1.25 does not know "http2 on;": fall back to the old syntax.
