@@ -24,7 +24,7 @@ function Checklist({ id, label, options, value, onChange }: { id: string; label:
         {options.length === 0 && <p className="text-sm text-mute">{t('annNew.none_defined')}</p>}
         {options.map((o) => (
           <label key={o.id} className="flex items-center gap-2 py-0.5 text-sm font-normal">
-            <input type="checkbox" data-testid={o.testid} checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />{o.name}
+            <PlainInput type="yes_no" code={o.id} value={value.includes(o.id) ? 'true' : ''} onChange={(v) => onChange(v === 'true' ? [...value, o.id] : value.filter((x) => x !== o.id))} extra={{ testid: o.testid }} />{o.name}
           </label>
         ))}
       </div>

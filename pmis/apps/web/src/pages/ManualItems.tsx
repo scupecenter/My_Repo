@@ -77,7 +77,7 @@ function SetPlan({ item, onDone }: { item: ManualItem; onDone: () => void }) {
     <form className="mt-2 grid gap-2 rounded-md border border-line bg-card2 p-3" data-testid={`plan-form-${item.item_code}`} onSubmit={(e) => { e.preventDefault(); if (ok) submit(); }}>
       <div role="radiogroup" aria-label={t('manual.plan')} className="flex gap-2 text-sm">
         {(['target', 'points'] as const).map((m) => (
-          <label key={m} className="flex items-center gap-1"><input type="radio" name={`plan-mode-${item.item_code}`} data-testid={`plan-mode-${m}`} checked={mode === m} onChange={() => setMode(m)} />{t(m === 'target' ? 'manual.plan_mode_target' : 'manual.plan_mode_points')}</label>
+          <label key={m} className="flex items-center gap-1"><PlainInput type="radio" code={`plan_mode_${m}`} value={mode === m ? 'true' : ''} onChange={() => setMode(m)} extra={{ testid: `plan-mode-${m}`, name: `plan-mode-${item.item_code}` }} />{t(m === 'target' ? 'manual.plan_mode_target' : 'manual.plan_mode_points')}</label>
         ))}
       </div>
       {mode === 'target' ? (
