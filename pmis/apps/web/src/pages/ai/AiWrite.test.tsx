@@ -7,7 +7,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { AiSettings } from '../settings/AiSettings';
 import { AiPage } from './AiPage';
 
-/** AI write side (migration 1663): off by default; the model proposes, the asker approves; the settings switch it on per scope with a token. */
+/** AI write side (migration 2002): off by default; the model proposes, the asker approves; the settings switch it on per scope with a token. */
 const renderAi = () => renderApp(<Routes><Route path="/ai" element={<AiPage />} /></Routes>, { route: '/ai' });
 
 describe('AI write', () => {

@@ -13078,7 +13078,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /ai/write:
     get:
-      summary: What AI writing allows this user right now (0.15.1663)
+      summary: What AI writing allows this user right now (0.15.2002)
       description: "can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage."
       tags: [AI]
       responses:
@@ -13087,7 +13087,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /settings/ai/write:
     put:
-      summary: Save the AI write block (admin) (0.15.1663)
+      summary: Save the AI write block (admin) (0.15.2002)
       description: "Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default."
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteConfigPut' } } } }
@@ -13099,7 +13099,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/write/key:
     put:
-      summary: Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.1663)
+      summary: Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2002)
       description: "A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value."
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, key, reason], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
@@ -13110,7 +13110,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/write/requests:
     get:
-      summary: The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.1663)
+      summary: The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2002)
       tags: [AI]
       parameters:
         - { name: all, in: query, schema: { type: string, enum: ['1', 'true'] } }
@@ -13121,7 +13121,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /ai/write/propose:
     post:
-      summary: Ask the model for one write proposal (0.15.1663)
+      summary: Ask the model for one write proposal (0.15.2002)
       description: "The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id."
       tags: [AI]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [scope, client_id, instruction], properties: { scope: { type: string, enum: [draft_records, comments, status_moves, documents] }, client_id: { type: string, minLength: 8, maxLength: 80 }, instruction: { type: string, minLength: 3, maxLength: 4000 }, target: { type: object, properties: { register_key: { type: string }, record_id: { type: string, format: uuid }, task_id: { type: string, format: uuid }, slot_id: { type: string, format: uuid } } } } } } } }
@@ -13133,7 +13133,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /ai/write/requests/{id}/approve:
     post:
-      summary: Approve a proposal; it runs once as the person who asked (0.15.1663)
+      summary: Approve a proposal; it runs once as the person who asked (0.15.2002)
       description: "Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused."
       tags: [AI]
       parameters:
@@ -13147,7 +13147,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /ai/write/requests/{id}/second:
     post:
-      summary: Second approval of a proposal by another holder of ai.write (0.15.1663)
+      summary: Second approval of a proposal by another holder of ai.write (0.15.2002)
       description: "Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker."
       tags: [AI]
       parameters:
@@ -13161,7 +13161,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /ai/write/requests/{id}/reject:
     post:
-      summary: Reject a proposal (0.15.1663)
+      summary: Reject a proposal (0.15.2002)
       tags: [AI]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }

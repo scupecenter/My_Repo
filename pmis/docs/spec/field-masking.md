@@ -26,6 +26,6 @@ The list is read at serve time, so a change applies to the very next read with n
 
 ## Rules
 - One list only; no per-dataset or per-role copies. A field masked for `feed` is omitted for every feed reader, owners included.
-- No new permission key: the System Admin manages it exactly like the other guarded settings.
+- The code adds no new permission key: the System Admin manages it like the other guarded settings (open owner question, see ai-field-masking.md).
 - Field codes are lower snake case (`^[a-z][a-z0-9_]{0,59}$`), at most 200 entries, unique on `(field, scope)`.
 - A field that does not exist in a dataset masks nothing there; the list is a ceiling, not a schema.

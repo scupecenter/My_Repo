@@ -1,6 +1,6 @@
--- 1663: AI write side (stacked on 1661/1662). Off by default. Additive: two door tables, new doors, one in-place patch of
+-- 2002: AI write side (stacked on 1661/1662). Off by default. Additive: two door tables, new doors, one in-place patch of
 -- admin_set_ai_config() so that a save of the connection keeps the stored write block. No existing grant, role or default changes.
--- Mirror of this file: apps/api/prisma/migrations/1663_ai_write/migration.sql (kept byte-identical).
+-- Mirror of this file: apps/api/prisma/migrations/2002_ai_write/migration.sql (kept byte-identical).
 -- Design: docs/spec/ai-write-link.md (a record of the design, not an approval).
 --
 -- WHAT.
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS ai_write_keys (
   updated_by  uuid,
   updated_at  timestamptz(6) NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE ai_write_keys IS 'AI write (1663): one write token per scope as AES-256-GCM ciphertext (API-side encryption, AAD ai_write_keys). The plaintext never reaches the database.';
+COMMENT ON TABLE ai_write_keys IS 'AI write (2002): one write token per scope as AES-256-GCM ciphertext (API-side encryption, AAD ai_write_keys). The plaintext never reaches the database.';
 
 CREATE TABLE IF NOT EXISTS ai_write_requests (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS ai_write_requests (
   created_at    timestamptz(6) NOT NULL DEFAULT now(),
   UNIQUE (user_id, client_id)
 );
-COMMENT ON TABLE ai_write_requests IS 'AI write (1663): the audit of every write proposal and its outcome. Rows are never deleted by the product; the model only proposes, an approved proposal runs through the existing doors as the user.';
+COMMENT ON TABLE ai_write_requests IS 'AI write (2002): the audit of every write proposal and its outcome. Rows are never deleted by the product; the model only proposes, an approved proposal runs through the existing doors as the user.';
 CREATE INDEX IF NOT EXISTS ai_write_requests_user_idx ON ai_write_requests (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS ai_write_requests_day_idx ON ai_write_requests (created_at DESC);
 
@@ -341,4 +341,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ai_write_applied_migration', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_write_keys', 'ai_write_requests'),
                            'doors', jsonb_build_array('ai_write_cfg', 'ai_write_state', 'admin_set_ai_write_config', 'admin_set_ai_write_key', 'ai_write_key_enc', 'ai_write_gate', 'ai_write_propose', 'ai_write_decide', 'ai_write_second', 'ai_write_finish', 'ai_write_list')),
-        'AI write side (migration 1663). Off by default.');
+        'AI write side (migration 2002). Off by default.');

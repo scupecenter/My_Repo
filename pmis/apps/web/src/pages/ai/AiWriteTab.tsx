@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 const IDS = ['register_key', 'record_id', 'task_id', 'slot_id'] as const;
 
 /**
- * AI write tab (migration 1663). The model only proposes: it turns the instruction into one request of a closed kind. The
+ * AI write tab (migration 2002). The model only proposes: it turns the instruction into one request of a closed kind. The
  * screen shows what would change before anything runs; the person who asked approves or rejects; an approved proposal runs
  * through the existing screens' own checks as that person. Nothing changes permissions, roles, settings, security or locks.
  */

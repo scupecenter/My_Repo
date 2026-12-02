@@ -144,7 +144,7 @@ export const RIGHT_GRANTS: Record<string, Grant[]> = {
   // P10 (Q117): share saved views with others (sv_share_scope), and manage everyone's shared views (sv_is_manager).
   'views.share': [['views', 'create']],
   'views.manage': [['views', 'administer']],
-  // 1663: ai.write = (ai, create), may ask the AI to propose a write (default: no role). The settings stay ai.edit.
+  // 2002: ai.write = (ai, create), may ask the AI to propose a write (default: no role). The settings stay ai.edit.
   'ai.write': [['ai', 'create']],
 };
 
