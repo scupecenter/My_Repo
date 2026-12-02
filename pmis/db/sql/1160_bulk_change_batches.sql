@@ -1,5 +1,5 @@
 -- 1160 (FR-13): undo of a bulk change on a register (bulk edit of one field, find and replace), audit based.
--- Mirror: db/sql/1159_bulk_change_batches.sql (kept byte-identical to apps/api/prisma/migrations/1160_bulk_change_batches/migration.sql).
+-- Mirror: db/sql/1160_bulk_change_batches.sql (kept byte-identical to apps/api/prisma/migrations/1160_bulk_change_batches/migration.sql).
 --   Additive: four functions, no table, no grant or permission change, nothing deleted. The reset plan is unchanged (no new table).
 --   A batch is one audit row (action register_bulk_batch) written through log_audit_write: the register, the kind and the list of
 --   { id, field, before, after } of the records the bulk change really changed. The undo itself is done by the API record by record through
