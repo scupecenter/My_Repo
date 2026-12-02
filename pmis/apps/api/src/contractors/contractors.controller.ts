@@ -51,6 +51,20 @@ export class ContractorsController {
     return this.svc.gecolHlcCounts();
   }
 
+  @Get('settings/party-type-map')
+  async partyTypeMap(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.svc.partyTypeMap(auth)) as { version?: number };
+    res.setHeader('ETag', etagHeader(r.version ?? 0));
+    return r;
+  }
+
+  @Put('settings/party-type-map')
+  async setPartyTypeMap(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.svc.setPartyTypeMap(ifMatch, body)) as { version?: number };
+    res.setHeader('ETag', etagHeader(r.version ?? 0));
+    return r;
+  }
+
   @Get('settings/contractor-rules')
   async rules(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.rules(auth);

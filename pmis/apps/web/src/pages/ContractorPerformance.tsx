@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useContractorPerformance } from '@/api/settings';
@@ -39,7 +40,8 @@ export function ContractorPerformance() {
             onClick={() => { const n = new URLSearchParams(sp); n.delete('region_id'); setSp(n, { replace: true }); }}>×</button>
         </span>
       )}
-      {q.data && !q.data.items.length && <p className="text-sm">{t('contractorPerf.none')}</p>}
+            {!q.data && <QueryFallback queries={[q]} testid="cr-perf-loading" />}
+      {q.data && !q.data.items.length && <EmptyState testid="cr-perf-empty" title={t('contractorPerf.none')} hint={t('contractorPerf.none_hint')} />}
       {!!q.data?.items.length && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

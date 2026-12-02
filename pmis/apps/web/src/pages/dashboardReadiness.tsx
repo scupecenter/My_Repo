@@ -3,6 +3,7 @@ import { RegLink } from "./dashboardLinks";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Part = NonNullable<NonNullable<Ops>["gecol_hlc"]["gecol"]>;
@@ -25,9 +26,7 @@ function UtilityPart({
   const { t } = useTranslation();
   if (!part.available) {
     return (
-      <p className="text-mute" data-testid={`${testid}-unavailable`}>
-        {t(`dash.ops.unavailable_${kind}`)}
-      </p>
+      <NoAccess testid={`${testid}-unavailable`} reason={t(`dash.ops.unavailable_${kind}`)} />
     );
   }
   return (
