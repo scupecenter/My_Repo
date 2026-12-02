@@ -1,6 +1,6 @@
 # U-02 step 1: one pending-decisions list over the request tables
 
-Authority: main's assignment of 2026-12-03 01:25 relaying Ahmed's approval of all 27 unification items (00:10). Step 1 is read only and needs no table.
+Scope: complete, safest, nothing lost, full Settings. Step 1 is read only and needs no table.
 
 ## What it is
 - `pending_decisions(p_kinds text[], p_limit int)` (migration 4385, mirrored in `db/sql`): one shape (kind, ref, title, requester, requested_at, door) over eight request kinds. SECURITY DEFINER because most of the tables are definer-only, but each kind is read through the door that already exists for it, so the gate is exactly that door's gate. A kind the caller may not read is skipped, never an error.
