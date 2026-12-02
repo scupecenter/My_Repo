@@ -1,6 +1,6 @@
 -- 0064_reconcile_owner_answers: makes the work packages of the owner answers of 2026-11-04 agree where two of them touch the same rule. Each package was
 -- built on its own; these are the points where the later one changed what the earlier one decided, settled by the owner's answers. Mirrored
--- byte-identically as db/sql/063_reconcile_owner_answers.sql. No contract change.
+-- byte-identically as db/sql/64_reconcile_owner_answers.sql. No contract change.
 --
 --   1. Q180 (P1 0052 and P4a 0062): a suspension pairs with the resumption that names it (change_requests.paired_change_id, written by P4a) and,
 --      without one, with the first approved resumption on or after its start. A suspension and a resumption on the same day leave an empty window

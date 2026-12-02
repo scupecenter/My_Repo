@@ -1,5 +1,5 @@
 -- 0034_totp_enrol_code: a one-time enrolment code, so a password alone can never enrol a phone (owner decision 2026-11-02, ADR 0014 amendment).
--- Mirror: db/sql/033_totp_enrol_code.sql (kept identical to prisma/migrations/0034_totp_enrol_code/migration.sql).
+-- Mirror: db/sql/34_totp_enrol_code.sql (kept identical to prisma/migrations/0034_totp_enrol_code/migration.sql).
 --
 -- The gap this closes (trust on first use). In 0033 a user whose two-factor is on but not set up yet enrols with nothing but the password:
 -- someone who knows the password and signs in before the user's first enrolment would put their own authenticator on the account.

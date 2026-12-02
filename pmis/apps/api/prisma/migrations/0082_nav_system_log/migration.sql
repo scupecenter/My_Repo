@@ -1,5 +1,5 @@
 -- 0082_nav_system_log: the System Log screen under "Logs & monitoring" (owner request of 2026-11-09; CHANGELOG 121, contract 0.15.2).
--- Mirror: db/sql/081_nav_system_log.sql (kept byte-identical).
+-- Mirror: db/sql/82_nav_system_log.sql (kept byte-identical).
 --
 -- WHAT.
 --   1. The side-menu catalogue of 0081 gains the key logs.system (default heading logs), so a saved layout that holds the new screen is valid. Until a layout

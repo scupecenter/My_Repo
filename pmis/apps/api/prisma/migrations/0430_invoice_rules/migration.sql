@@ -1,5 +1,5 @@
 -- 0430_invoice_rules: Settings > Register rules and the order's PR / PO on an invoice (decisions L1 and L2 of the 2026-11-27 relations review, on top of D58 / 0407).
--- Mirror: db/sql/429_invoice_rules.sql (kept identical).
+-- Mirror: db/sql/430_invoice_rules.sql (kept identical).
 --
 --   0407 (D58) already checks the order link and the supplier company (`supplier_party_id`, the Contractors list) of an invoice in entry. This migration adds, on that
 --   same trigger (invoice_links_rules(), patched in place and idempotent, never redefined):

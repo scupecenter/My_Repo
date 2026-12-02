@@ -1,6 +1,6 @@
 -- 0050_levels_convert_permits: two owner decisions of 2026-11-02 (docs/spec/owner-answers-2026-10-29.md rows "Three-level paths -> L1/L2" and "Who enters
 -- permits (L1)", Q85, Q90).
--- Mirror: db/sql/049_levels_convert_permits.sql (kept identical to prisma/migrations/0050_levels_convert_permits/migration.sql).
+-- Mirror: db/sql/50_levels_convert_permits.sql (kept identical to prisma/migrations/0050_levels_convert_permits/migration.sql).
 --
 --   1. Old 3-level paths become the two fixed levels. 0032 left every task and register record that was already submitted on its 3-level snapshot (B7).
 --      The owner decided: the old final approver becomes L2 and the old review level is dropped. levels_convert_two() converts every OPEN item

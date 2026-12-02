@@ -1,6 +1,6 @@
 -- 0051_templates_streams_master: the Site Register stream templates (TPL-SITE-DA, TPL-SITE-CW, TPL-SITE-TE, TPL-SITE-CL, Q73) and the full Master template
 -- (TPL-MASTER). CLAUDE.md "Approved templates only", "Two entry ways everywhere", "Site Register and streams", "Full project export to a Master file".
--- Mirror: db/sql/050_templates_streams_master.sql (kept identical).
+-- Mirror: db/sql/51_templates_streams_master.sql (kept identical).
 --
 -- What it builds
 --   1. Data, not code. `master_columns` is the Master sheet (187 columns, from GSDN_Site_Master.xlsx) with the owner of each column; `template_task_fields`

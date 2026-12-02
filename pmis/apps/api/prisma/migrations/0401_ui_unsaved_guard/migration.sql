@@ -1,5 +1,5 @@
 -- 0401_ui_unsaved_guard: Decision 11 (the unsaved-changes guard for the whole system) joins the guarded ui.features setting as the section
--- "unsaved_guard". Mirror: db/sql/400_ui_unsaved_guard.sql (kept byte-identical). Additive: only ui_features_seed() and ui_features_validate() are replaced,
+-- "unsaved_guard". Mirror: db/sql/401_ui_unsaved_guard.sql (kept byte-identical). Additive: only ui_features_seed() and ui_features_validate() are replaced,
 -- with the bodies of 0400 (the Data hub) plus the new section (nothing of an earlier section is dropped). No table, no new function, no permission change, nothing public.
 -- A stored value without the section takes the seed, so nothing has to be backfilled.
 --

@@ -1,5 +1,5 @@
 -- 0055_p9_logs_mail: logs, monitoring and the mail service (work package P9; owner answers Q165, Q167 to Q171 of 2026-11-04; contract 0.12.3;
--- CHANGELOG 81). Mirrored byte-identically as db/sql/054_p9_logs_mail.sql.
+-- CHANGELOG 81). Mirrored byte-identically as db/sql/55_p9_logs_mail.sql.
 --   1. Q165: roles get managed capabilities (`audit_full_reader`, `team_lead`). The Audit Log reader scope (B4) reads them; the role-code settings
 --      `logs.audit.full_reader_roles` and `logs.audit.team_lead_roles` are the fallback only while no role carries the capability. Team Lead reading
 --      stays bounded by the modules, regions and validity dates of the assignment, and gives no security log. Set by a System Admin with step-up.

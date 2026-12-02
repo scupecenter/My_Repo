@@ -1,6 +1,6 @@
 -- 0554_daily_delay: the daily delay log. A "Daily delay" is a type (a value of the list IssueCategory) of the Issues register: the site it hit (the record's site), the day
 -- (new optional field delay_date), the reason (the existing list BlockerReason, edited in Settings > Registers > Lists: add, rename, merge, hide, never delete) and, when it
--- stopped one task, that task (the existing field blocked_gate_or_task). Mirror: db/sql/553_daily_delay.sql (kept identical to prisma/migrations/0554_daily_delay/migration.sql).
+-- stopped one task, that task (the existing field blocked_gate_or_task). Mirror: db/sql/554_daily_delay.sql (kept identical to prisma/migrations/0554_daily_delay/migration.sql).
 --
 -- Nothing is rebuilt: the register, its rights, search, filters, saved views, export, audit of every save, the data reset plan and the dashboard breakdown (by_category and by_reason of
 -- dash_sec_issues) already read the register fields, so a delay shows in all of them with no code change. Additive and idempotent: a second run changes nothing.

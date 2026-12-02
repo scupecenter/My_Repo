@@ -1,5 +1,5 @@
 -- 0038_documents: the document upload module (owner rules "Document Library" and "Documents and QC", ADR 0007 section 4, ADR 0008).
--- Mirror: db/sql/037_documents.sql (kept identical to prisma/migrations/0038_documents/migration.sql).
+-- Mirror: db/sql/38_documents.sql (kept identical to prisma/migrations/0038_documents/migration.sql).
 --
 -- What this adds.
 --   1. The Document Library as versioned data. document_types holds the PUBLISHED (live) definition of a library-managed document and what tasks

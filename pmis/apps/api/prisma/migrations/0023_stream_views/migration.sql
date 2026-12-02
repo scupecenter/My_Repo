@@ -1,5 +1,5 @@
 -- 0023_stream_views: the CW / TE / O&M views of the Site Register (owner decision 2026-10-31, Q98 answered 2026-11-01).
--- Mirror: db/sql/022_stream_views.sql (kept identical).
+-- Mirror: db/sql/23_stream_views.sql (kept identical).
 --
 -- The four seed streams stay the filter (0015). A view is a second, task-level grouping shown as a tab: it is seed data, admin-configurable and
 -- versioned with the workflow definition, like a stream. Membership is by stage code or task code of the workflow version.

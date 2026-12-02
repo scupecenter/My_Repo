@@ -1,6 +1,6 @@
 -- 0124_historical_ms1: Site Release (MS1) of the historical Master load: A3 from the Acquisition sheet (Master T "Acquisition Date"), and A5 not applicable
 -- on a site that is not HUB or Terminal (owner request 2026-11-18; CHANGELOG 163; contract 0.15.37).
--- Mirror: db/sql/123_historical_ms1.sql (kept byte-identical).
+-- Mirror: db/sql/124_historical_ms1.sql (kept byte-identical).
 --
 -- WHY. After 0123 every one of the 469 sites still stops at Site Release (MS1), which waits for A2, A3, A4 and A5. The re-apply of the historical file (0122)
 -- feeds A2 and A4 (and A5 for a HUB or Terminal site) from the RF & Design sheet. Two blockers stay after it (0123 investigation, CHANGELOG 162 "open"):

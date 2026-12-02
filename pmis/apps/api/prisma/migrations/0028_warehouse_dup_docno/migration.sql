@@ -1,4 +1,4 @@
--- 0028_warehouse_dup_docno. Mirror: db/sql/027_warehouse_dup_docno.sql (kept identical).
+-- 0028_warehouse_dup_docno. Mirror: db/sql/28_warehouse_dup_docno.sql (kept identical).
 -- wh_create_movement checks a duplicate Doc No. only after reg_save_record's
 -- grant and region checks, and no longer returns the existing record id
 -- (it may be outside the caller's regions). Replaces the 0026 text; owner,

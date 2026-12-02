@@ -4,7 +4,7 @@
 -- (pm.schedules, 0261). LOE items earn over time and never produce schedule variance, so they are excluded from the planned /
 -- SPI denominator. Activation happens through a new weight-set version in the existing admin flow (Settings > Weights);
 -- published sets and frozen snapshots are untouched (all patches are additive and keyed on method = 'register', which no
--- published set uses). Mirror: db/sql/539_progress_register_method.sql (kept byte-identical).
+-- published set uses). Mirror: db/sql/540_progress_register_method.sql (kept byte-identical).
 --
 --   measure_rule: {"method":"register","register":"<register_key>","loe":true,"central":false}
 --     - A site-scoped register is measured per site (central false): each active PM schedule of the register on the site

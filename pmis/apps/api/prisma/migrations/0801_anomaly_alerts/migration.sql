@@ -1,5 +1,5 @@
 -- 0801_anomaly_alerts: three anomaly kinds for the generic alert rules (0342), notifications only (dashboard item 6 of the 20-item list, contract 0.15.801).
--- Mirror: db/sql/800_anomaly_alerts.sql (kept identical to prisma/migrations/0801_anomaly_alerts/migration.sql).
+-- Mirror: db/sql/801_anomaly_alerts.sql (kept identical to prisma/migrations/0801_anomaly_alerts/migration.sql).
 --
 --   region_progress_drop        {points 0.1..100 default 2, days 1..90 default 7}  fires for every region whose latest regional progress snapshot
 --                               (progress_snapshots, same weight set) is at least `points` percentage points below the snapshot `days` days earlier.

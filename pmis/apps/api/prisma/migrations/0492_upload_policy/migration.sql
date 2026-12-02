@@ -1,5 +1,5 @@
 -- 0492_upload_policy: the upload policy of the imports, Enforce or Accept incomplete (D49 part 3, owner approval relayed 2026-11-27). Additive.
--- Mirror: db/sql/491_upload_policy.sql (kept identical to prisma/migrations/0492_upload_policy/migration.sql).
+-- Mirror: db/sql/492_upload_policy.sql (kept identical to prisma/migrations/0492_upload_policy/migration.sql).
 --
 -- WHY. An upload follows the sequencing locks of the site (0085): a row that breaks the sequence is held. The owner wants to choose, in Settings, what the
 -- Master import apply does with sites whose data is incomplete: keep the locks (Enforce, as today) or accept the incomplete data (Accept incomplete).

@@ -1,5 +1,5 @@
 -- 0022_dismantle_rules_v2: two more Dismantle rules in the existing trigger function dismantle_rules (0021 is merged and stays untouched).
--- Mirror: db/sql/021_dismantle_rules_v2.sql (kept identical).
+-- Mirror: db/sql/22_dismantle_rules_v2.sql (kept identical).
 --
 -- Owner decisions 2026-11-01 (Q101, spec registers-and-streams.md 3.16):
 --   a. the work start date must be on or after the RFD date;

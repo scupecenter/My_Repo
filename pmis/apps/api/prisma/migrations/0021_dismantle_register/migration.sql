@@ -1,5 +1,5 @@
 -- 0021_dismantle_register: the Dismantle register on the generic register framework of 0019 (no new endpoint, no new table).
--- Mirror: db/sql/020_dismantle_register.sql (kept identical).
+-- Mirror: db/sql/21_dismantle_register.sql (kept identical).
 --
 -- Owner decision 2026-10-31 (docs/plans/2026-10-31-dismantle-stream-views-documents.md section 1, spec registers-and-streams.md 3.16):
 --   * Dismantle has two parts per site, CW Dismantle and TE Dismantle: record types 'cw' and 'te', one logical record per site per part

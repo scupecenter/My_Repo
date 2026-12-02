@@ -1,5 +1,5 @@
 -- 0524_dash_ops_phase (contract 0.15.367): the dashboard card "Phase scope" (sites per project phase with progress and derived targets;
--- approved by Ahmed 2026-11-27 20:28, relayed by the main agent). Mirror: db/sql/523_dash_ops_phase.sql (kept identical).
+-- approved by Ahmed 2026-11-27 20:28, relayed by the main agent). Mirror: db/sql/524_dash_ops_phase.sql (kept identical).
 --
 -- Additive: one card code, ops_phase, is added to the dashboard settings catalogue, so the card can be shown, hidden and ordered per
 -- tab in Settings > Dashboard like every other card. A card in the catalogue that no saved list names is shown at the end, so the card

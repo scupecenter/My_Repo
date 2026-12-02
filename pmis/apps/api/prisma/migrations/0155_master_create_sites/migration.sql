@@ -1,6 +1,6 @@
 -- 0155_master_create_sites: the Master import creates the sites of its file that are not in GSDN Workspace, then enters their task dates and register rows,
 -- in one apply (owner request 2026-11-25, open question Q350; CHANGELOG 210; contract 0.15.73).
--- Mirror: db/sql/154_master_create_sites.sql (kept byte-identical).
+-- Mirror: db/sql/155_master_create_sites.sql (kept byte-identical).
 --
 -- WHY. After a project data reset (0146 .. 0154) the sites are gone, so applying the owner's Master answers 422 "No typed task column of this file belongs to
 -- a site of GSDN Workspace: nothing can be entered": every row of the file is "Not in GSDN Workspace". Until now the sites had to be created first with the

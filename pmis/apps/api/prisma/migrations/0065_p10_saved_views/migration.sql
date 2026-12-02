@@ -1,6 +1,6 @@
 -- 0065_p10_saved_views: server-side saved views, shared with roles, groups, users or everyone, and server-side drafts (P10, owner answers
 -- Q115 and Q117 of 2026-11-04, binding by D0).
--- Mirror: db/sql/064_p10_saved_views.sql (kept identical to prisma/migrations/0065_p10_saved_views/migration.sql).
+-- Mirror: db/sql/65_p10_saved_views.sql (kept identical to prisma/migrations/0065_p10_saved_views/migration.sql).
 --
 -- Q117 (who may share). Every user keeps private views of their own; nobody else reads a private view (not even a System Admin: the
 -- functions answer "not found"). Sharing a view with others needs the right views.share, stored as the grant (views, create): seeded on
