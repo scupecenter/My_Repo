@@ -1,3 +1,4 @@
+import { hasRiskMatrix } from '@/components/RegisterRiskMatrix';
 import { Lock, PanelRightOpen, CalendarRange } from 'lucide-react';
 import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +12,8 @@ import { fieldLabel, showValue } from '@/components/RegisterFields';
 import { STATE_TONE } from '@/components/RegisterDrawer';
 import { SiteMap } from '@/components/SiteMap';
 import { ChartView, type ChartKind } from '@/components/ChartView';
+import { useChartTones } from '@/lib/chartTones';
+import { FieldValue } from '@/components/FieldValue';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
 import { StatusChip } from '@/components/TableKit';
@@ -21,15 +24,15 @@ import { measureBreakdown } from '@/lib/viewAnalytics';
 import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivot';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import type { FilterTree } from '@/api/views';
-import type { Display } from '@/lib/tablePrefs';
+import type { Display, CardSize } from '@/lib/tablePrefs';
 
 /**
  * W2 of plan 2026-11-23-next-ui-cleanup: the view options of Site Master on every register and log. The list stays the default; the wide table,
  * the board and the map are the same shared components as Site Master (WideTable, BoardGrid, SiteMap), fed by the register's own list
  * (GET /registers/{key}/records with the same filters, so every layout shows the same records, with the caller's rights and field rules).
  */
-export type RegisterLayout = 'list' | 'wide' | 'board' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot';
-export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot'];
+export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot' | 'matrix';
+export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot', 'matrix'];
 
 /** The board's grouping on the approval state of the records (entry, in review, in approval, approved, voided), which every register has. */
 export const BY_STATE = 'state';
@@ -61,13 +64,14 @@ export const numericFields = (def: RegisterDefinition): RegisterField[] => def.f
 /** The date fields a register has: a date-typed field of the definition. */
 export const dateFields = (def: RegisterDefinition): RegisterField[] => def.fields.filter((f) => f.type === 'date');
 
-/** The layouts a register offers: list, wide table, board and chart on every register; the map only where the records carry a site (and its coordinates);
+/** The layouts a register offers: list, wide table, board, gallery (V9) and chart on every register; the map only where the records carry a site (and its coordinates);
     the calendar (decision V2) and the timeline (decision V3) where the definition has at least one date field. */
 export const layoutsOf = (def: RegisterDefinition): RegisterLayout[] => [
-  'list', 'wide', 'board', 'feed',
+  'list', 'wide', 'board', 'gallery', 'feed',
   ...(def.site_scoped ? (['map'] as const) : []),
   ...(dateFields(def).length ? (['calendar', 'timeline'] as const) : []),
   'chart', 'pivot',
+  ...(hasRiskMatrix(def) ? (['matrix'] as const) : []),
 ];
 
 /** A key that is safe in a test id and an id attribute, unique among the keys already given. */
@@ -176,7 +180,7 @@ export type RegisterLane = 'none' | 'region' | 'type';
  * the order of its list (values outside the list and "Not set" after them), or one per approval state. Swimlanes by region or by record type.
  * Read only, as the Site Master board: a card opens the record, and a record moves only through its own form and actions.
  */
-export function RegisterBoard({ def, records, by, lane, regionName, onOpen, partial, admin, onMove, onRefused, onPreview }: {
+export function RegisterBoard({ def, records, by, lane, regionName, onOpen, partial, admin, onMove, onRefused, onPreview, size = 'md' }: {
   def: RegisterDefinition; records: RegisterRecord[]; by: string; lane: RegisterLane;
   regionName: (id: number | null | undefined) => string; onOpen: (id: string) => void;
   /** the board holds only the first records of a larger filtered set */
@@ -188,6 +192,8 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
   onRefused?: (reason: string) => void;
   /** Space on a focused card */
   onPreview?: (id: string) => void;
+  /** V6 (0.15.574): the card size (Display option of the screen) */
+  size?: CardSize;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -239,7 +245,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
         {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-board-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
         <span className="ms-auto text-xs text-mute" data-testid="register-board-note">{onMove && field ? t('regviews.board_drag_note') : t('regviews.board_read_only')}</span>
       </div>
-      <BoardGrid<RegisterRecord> testid="register-board-scroll" emptyTestid="register-board-empty" empty={t('registers.empty')} total={records.length} showLanes={lane !== 'none'}
+      <BoardGrid<RegisterRecord> size={size} testid="register-board-scroll" emptyTestid="register-board-empty" empty={t('registers.empty')} total={records.length} showLanes={lane !== 'none'}
         columns={columns} lanes={laneIds.map((l) => ({ key: laneKey.get(l)!, name: laneName(l), count: records.filter((r) => laneOf(r) === l).length }))}
         label={(c, l) => `${c.name} · ${l.name}`}
         {...(onMove ? {
@@ -267,7 +273,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
             <button type="button" onClick={() => onOpen(r.id)} data-testid={`board-record-${r.id}`} data-state={r.state}
               {...(onMove && field ? { draggable: true, onDragStart: (e: DragEvent) => { e.dataTransfer.setData('text/plain', r.id); e.dataTransfer.effectAllowed = 'move'; setDragId(r.id); }, onDragEnd: () => setDragId(null) } : {})}
               {...(onPreview ? { onKeyDown: (e: KeyboardEvent) => { if (e.key === ' ') { e.preventDefault(); onPreview(r.id); } }, onKeyUp: (e: KeyboardEvent) => { if (e.key === ' ') e.preventDefault(); } } : {})}
-              className="block w-full rounded-md border border-line bg-card p-2 text-start text-sm hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              className={`block w-full rounded-md border border-line bg-card ${size === 'sm' ? 'p-1 text-xs' : size === 'lg' ? 'p-3 text-base' : 'p-2 text-sm'} text-start hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
               aria-label={t('regviews.card', { code: r.site_code ?? '', title: tt })}>
               <div className="flex items-baseline gap-2">{r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}<span className="truncate">{tt}</span></div>
               <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
@@ -352,7 +358,75 @@ export function RegisterCalendar({ def, records, field, onOpen, partial }: {
   );
 }
 
-const TL_TONES = ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'];
+/** Fields a gallery card lists under the title: the register's in_list fields after the title field, at most three, with a value. */
+function galleryFields(def: RegisterDefinition, r: RegisterRecord, titleCode: string | undefined): RegisterField[] {
+  const out: RegisterField[] = [];
+  for (const f of def.fields) {
+    if (!f.in_list || f.code === titleCode) continue;
+    const v = r.data[f.code];
+    if (v === undefined || v === null || v === '') continue;
+    out.push(f);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/**
+ * Decision V9 (2026-11-28, 0.15.576): the gallery, a flat grid of record cards on every register — no grouping, the records of the current
+ * filters in the list's order (up to ALL_CAP, like the board and the map). A card shows the site code, the title (the first listed field with a
+ * value), up to three more listed fields as label: value (their cells honour the V8 value-colours switch), the state, the region and the record
+ * type. Read only: a card opens its record (drawer or page, per V5). The V6 card-size option extends here when both land (separate PRs).
+ */
+export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
+  def: RegisterDefinition; records: RegisterRecord[]; regionName: (id: number | null | undefined) => string;
+  onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const titleOf = (r: RegisterRecord) => {
+    const f = def.fields.find((y) => y.in_list && r.data[y.code] !== undefined && r.data[y.code] !== null && r.data[y.code] !== '');
+    return { code: f?.code, text: f ? valueText(f, r.data[f.code], lang, t) : '' };
+  };
+  return (
+    <section className="space-y-2" data-testid="register-gallery" aria-label={t('view.gallery')}>
+      <div className="flex flex-wrap items-center gap-2">
+        {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-gallery-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
+        <span className="ms-auto text-xs text-mute">{t('regviews.board_read_only')}</span>
+      </div>
+      {!records.length ? <EmptyState testid="register-gallery-empty" title={t('registers.empty')} /> : (
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="register-gallery-grid">
+          {records.map((r) => {
+            const tt = titleOf(r);
+            return (
+              <li key={r.id}>
+                <button type="button" onClick={() => onOpen(r.id)} data-testid={`register-gallery-card-${r.id}`} data-state={r.state}
+                  className="block h-full w-full rounded-md border border-line bg-card p-2 text-start text-sm hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  aria-label={t('regviews.card', { code: r.site_code ?? '', title: tt.text })}>
+                  <div className="flex items-baseline gap-2">{r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}<span className="truncate font-medium" data-testid={`register-gallery-title-${r.id}`}>{tt.text}</span></div>
+                  <dl className="mt-1 space-y-0.5 text-xs text-mute">
+                    {galleryFields(def, r, tt.code).map((f) => (
+                      <div key={f.code} className="flex items-baseline gap-1" data-testid={`register-gallery-field-${r.id}-${f.code}`}>
+                        <dt className="shrink-0">{fieldLabel(f, lang)}:</dt>
+                        <dd className="truncate"><FieldValue f={f} v={r.data[f.code]} testid={`register-gallery-value-${r.id}-${f.code}`} /></dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
+                    <span className={`chip ${STATE_TONE[r.state] ?? ''}`} data-testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
+                    {r.region_id ? <span data-testid={`register-gallery-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
+                    {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
+                    {r.locked && <span className="chip bg-hover" data-testid={`register-gallery-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 const TL_MAX = 8;
 const TL_DEFAULT = 4;
 
@@ -366,6 +440,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
   def: RegisterDefinition; records: RegisterRecord[]; onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
 }) {
   const { t, i18n } = useTranslation();
+  const tones = useChartTones();
   const [sp, setSp] = useSearchParams();
   const dates = dateFields(def);
   const chosen = useMemo(() => {
@@ -399,7 +474,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
           return (
             <label key={f.code} className="inline-flex items-center gap-1.5 text-xs">
               <input type="checkbox" checked={on} disabled={!on && chosen.length >= TL_MAX} onChange={() => toggle(f.code)} data-testid={`timeline-col-${f.code}`} className="accent-[var(--accent)]" />
-              {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: TL_TONES[i % TL_TONES.length] }} />}
+              {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
               {fieldLabel(f, i18n.language)}
             </label>
           );
@@ -423,7 +498,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
                     <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded bg-line" style={{ left: `${posPct(model, r.from)}%`, width: `${Math.max(posPct(model, r.to) - posPct(model, r.from), 0.4)}%` }} />
                     {r.points.map((p) => (
                       <span key={p.key} role="img" aria-label={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`} title={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`}
-                        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: TL_TONES[chosen.indexOf(p.key) % TL_TONES.length] }} />
+                        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: tones[chosen.indexOf(p.key) % tones.length] }} />
                     ))}
                   </div>
                 </li>

@@ -18,6 +18,7 @@ const EXACT: Record<string, string> = {
   "No holder for a snag level": "t_no_holder_for_a_snag_level",
   "No holder for a permit draft": "t_no_holder_for_a_permit_draft",
   "You were mentioned": "t_you_were_mentioned",
+  "Reply to your comment": "t_reply_to_your_comment",
   "A task is ready to start": "t_a_task_is_ready_to_start",
   "A followed site changed": "t_a_followed_site_changed",
   "A followed record changed": "t_a_followed_record_changed",
@@ -50,6 +51,9 @@ const EXACT: Record<string, string> = {
   "A running order no longer matches its team or contract": "t_a_running_order_no_longer_matches_its_team_or_contract",
   "An email could not be delivered": "t_an_email_could_not_be_delivered",
   "Assignment requested": "t_assignment_requested",
+  "Access requested": "t_access_requested",
+  "Access granted": "t_access_granted",
+  "Access request declined": "t_access_request_declined",
   "Confirm a tentative holiday": "t_confirm_a_tentative_holiday",
   "Email change to approve": "t_email_change_to_approve",
   "Phone change to approve": "t_phone_change_to_approve",
@@ -57,7 +61,9 @@ const EXACT: Record<string, string> = {
   "Tomorrow Plan is empty": "t_tomorrow_plan_is_empty",
   "You are exempt from the GSDN Workspace MFA requirement": "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement",
   "Your MFA exemption was revoked": "t_your_mfa_exemption_was_revoked",
+  "New-device code not sent": "t_new_device_code_not_sent",
   "Your upload was approved by a System Admin": "t_your_upload_was_approved_by_a_system_admin",
+  "Your upload was reverted": "t_your_upload_was_reverted",
   "Rows of your upload were returned": "t_rows_of_your_upload_were_returned",
   "Rows of your upload were decided": "t_rows_of_your_upload_were_decided",
   "Your email change was approved": "t_your_email_change_was_approved",
@@ -66,20 +72,33 @@ const EXACT: Record<string, string> = {
   "Your phone change was rejected": "t_your_phone_change_was_rejected",
   "A team safety certificate has expired": "t_a_team_safety_certificate_has_expired",
   "A team safety certificate expires soon": "t_a_team_safety_certificate_expires_soon",
-  "Holiday dates are tentative": "t_holiday_dates_are_tentative"
+  "Holiday dates are tentative": "t_holiday_dates_are_tentative",
+  "You are assigned to a field visit: the work is in progress": "t_you_are_assigned_to_a_field_visit_the_work_is_in_progress",
+  "The vehicle for the field trip is issued": "t_the_vehicle_for_the_field_trip_is_issued",
+  "The field advance is issued: go collect it": "t_the_field_advance_is_issued_go_collect_it",
+  "Your assignment letter is issued: open it and see the copy": "t_your_assignment_letter_is_issued_open_it_and_see_the_copy",
+  "The assignment letter of the field trip is issued": "t_the_assignment_letter_of_the_field_trip_is_issued",
+  "A company document has expired": "t_a_company_document_has_expired",
+  "A company document expires soon": "t_a_company_document_expires_soon",
+  "New photo on a followed site": "t_new_photo_on_a_followed_site",
+  "Your photo export is ready": "t_your_photo_export_is_ready",
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
 };
 
 const PATTERNS: [RegExp, string][] = [
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Reminder: (.+)$/, 'p_reminder'],
+  [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
   [/^Absence recorded: (.+)$/, 'p_absence_recorded'],
   [/^Saved view alert: (.+)$/, 'p_saved_view_alert'],
   [/^Module without permissions: (.+)$/, 'p_module_no_grants'],
   [/^Weekly summary, week of (.+)$/, 'p_weekly_summary'],
+  [/^Daily digest for (.+)$/, 'p_daily_digest'],
   [/^(.+) waits for your approval$/, 'p_waits_approval'],
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
+  [/^A field trip request needs attention: (.+)$/, 'p_field_trip_needs_attention'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {

@@ -175,7 +175,7 @@ describe('Q12 and Q111: Meetings with structured fields', () => {
     expect(f('linked_site_ids')).toMatchObject({ type: 'multi_site' });
     expect(f('minutes_file')).toMatchObject({ type: 'file' });
     expect(f('action_items_list').type).toBe('child_list');
-    expect(f('action_items_list').columns.map((c: { code: string }) => c.code)).toEqual(['description', 'owner', 'due_date', 'status', 'closed_date', 'task_id']);
+    expect(f('action_items_list').columns.map((c: { code: string }) => c.code)).toEqual(['description', 'owner', 'due_date', 'status', 'closed_date', 'task_id', 'issue_id', 'risk_id']);
     expect(f('action_items_list').columns[3]).toMatchObject({ type: 'list', list: { code: 'ActionStatus' } });
     for (const c of ['attendees', 'linked_sites', 'minutes_ref', 'action_items']) expect(f(c)).toMatchObject({ read_only: true });
     const ab = defs.find((d: { register_key: string }) => d.register_key === 'as_built');

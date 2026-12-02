@@ -29,7 +29,7 @@ describe('Pinned views card (0.15.245, item 16)', () => {
     expect(card).toHaveTextContent('Pinned views');
     const row = await screen.findByTestId(`pin-row-${id}`);
     expect(row).toHaveTextContent('Late issues');
-    expect(screen.getByTestId(`pin-count-${id}`)).toHaveTextContent(/[0-9]/);
+    await waitFor(() => expect(screen.getByTestId(`pin-count-${id}`)).toHaveTextContent(/[0-9]/));
     expect(screen.getByTestId(`pin-link-${id}`).getAttribute('href')).toBe(`/registers/issues?view_id=${id}`);
   }, 30_000);
 
@@ -80,6 +80,9 @@ describe('Pinned views card (0.15.245, item 16)', () => {
     await userEvent.click(toggle);
     await waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('false'));
     expect((await api.get<{ items: { view_id: string }[] }>('/me/home-pins')).items.map((p) => p.view_id)).not.toContain(id);
+    // UX-3: the notice carries an Undo that pins it again
+    await userEvent.click((await screen.findAllByTestId('toast-action')).at(-1)!);
+    await waitFor(() => expect(toggle.getAttribute('aria-pressed')).toBe('true'));
   }, 30_000);
 
   it('is registered in Settings > Dashboard (visibility and order per tab)', async () => {
