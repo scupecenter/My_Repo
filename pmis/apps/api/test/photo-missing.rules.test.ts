@@ -75,7 +75,7 @@ describe("N-100 named shots (1611)", () => {
     const gaps = photoGapsFromRows([row({ dt_photo_rules: rules, shot_type: "wide" })]);
     expect(gaps).toHaveLength(1);
     expect(gaps[0]!.missing_shots).toEqual(["close"]);
-    expect(photoGapLabels(gaps)).toEqual(["P1: shots: close"]);
+    expect(photoGapLabels(gaps)).toEqual(["P1: shot: close"]);
     expect(photoGapsFromRows([row({ dt_photo_rules: rules, shot_type: "wide" }), row({ dt_photo_rules: rules, shot_type: "close" })])).toEqual([]);
   });
   it("keeps the count minimum next to the shots when the type sets both", () => {

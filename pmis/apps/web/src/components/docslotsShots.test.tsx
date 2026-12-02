@@ -6,7 +6,7 @@ import type { DocumentSlot } from '@/api/documents';
 import { SlotList } from './DocSlots';
 
 /** N-100 part 2: named shots on a photo slot. */
-const upload = vi.fn(async () => ({}));
+const upload = vi.fn(async (_a?: { shot?: string }) => ({}));
 vi.mock('@/api/documents', () => ({
   downloadDocument: vi.fn(),
   suggestSlots: vi.fn(async () => []),
