@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3913 (2026-12-03): settings deep review item 23, the organization default language (migration 3913, mirror `db/sql/3913_language_default.sql`). Additive. `UiPrefs` gains one dimension: `language` (`default` default = as before, `ar` or `en`). The organization default (Settings > Identity) and the personal choice (My profile > Appearance, or the top-bar button) use the existing doors. No table, endpoint, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -33715,6 +33716,7 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        language: { type: string, enum: [default, ar, en], description: '0.15.3913 (3913): the interface language and direction (default = as before: the own saved language, else the code language).' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'

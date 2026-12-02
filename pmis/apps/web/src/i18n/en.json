@@ -5065,7 +5065,8 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "language": "Language"
     },
     "opt": {
       "density": {
@@ -5129,6 +5130,12 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "language": {
+        "default": "As before (the own saved language)",
+        "ar": "العربية",
+        "en": "English",
+        "standard": "as before"
       }
     }
   },
