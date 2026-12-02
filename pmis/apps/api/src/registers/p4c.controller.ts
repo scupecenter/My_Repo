@@ -110,6 +110,12 @@ export class P4cController {
     return this.p4c.registerLinkOptions(auth, key, field, q);
   }
 
+  /** L2: the closest records to propose for an empty link field (same rights as the picker). */
+  @Get(':key/link-suggest/:field')
+  registerLinkSuggest(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkSuggest(auth, key, field, q);
+  }
+
   @Get('issues/risk-options')
   issueRiskOptions(@Auth() auth: AuthContext) {
     return this.p4c.issueRiskOptions(auth);
