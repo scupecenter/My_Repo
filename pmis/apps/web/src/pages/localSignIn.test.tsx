@@ -320,10 +320,11 @@ describe('hybrid mode list', () => {
       'GET /sites/:id/applicability', 'POST /sites/:id/applicability/apply', 'POST /sites/:id/scope-exceptions', 'POST /sites/:id/scope-exceptions/:exceptionId/revoke', 'GET /sites/:id/gate-events', 'GET /settings/scope-flags',
       'PUT /settings/scope-flags', 'GET /settings/scenario-rules', 'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns',
       // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
-      'GET /warehouse/dispatch-status', 'GET /warehouse/dispatch-status/:id', 'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id', 'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id',
-      'GET /warehouse/rma', 'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'POST /warehouse/rma', 'POST /warehouse/rma/:id/status', 'GET /warehouse/config-gaps',
-      'POST /warehouse/quarantine-exits', 'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/registry', 'GET /number-sequences', 'POST /number-sequences',
-      'PATCH /number-sequences/:id', 'POST /snags/:id/photos/:photoId/evidence', 'GET /snag-severities', 'PUT /snag-severities', 'GET /settings/documents-qc', 'PUT /settings/documents-qc',
+      'GET /warehouse/dispatch-status', 'GET /warehouse/materials-flow', 'GET /warehouse/dispatch-status/:id', 'GET /warehouse/region-vendors', 'PUT /warehouse/region-vendors/:id', 'GET /warehouse/reorder-limits',
+      'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma', 'GET /warehouse/rma/suppliers', 'GET /warehouse/rma/prefill', 'POST /warehouse/rma', 'POST /warehouse/rma/:id/status',
+      'GET /warehouse/config-gaps', 'POST /warehouse/quarantine-exits', 'GET /settings/job-registry', 'PUT /settings/job-registry', 'GET /settings/registry', 'GET /number-sequences',
+      'POST /number-sequences', 'PATCH /number-sequences/:id', 'POST /snags/:id/photos/:photoId/evidence', 'GET /snag-severities', 'PUT /snag-severities', 'GET /settings/documents-qc',
+      'PUT /settings/documents-qc',
       // contract 0.12.5 (P5): the list catalogue and the conversion of the old text of a meeting
       'GET /list-catalogues', 'POST /list-catalogues', 'GET /list-catalogues/:code', 'PATCH /list-catalogues/:code', 'POST /list-catalogues/:code/values', 'PATCH /list-catalogues/:code/values/:valueId',
       'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion',
