@@ -379,7 +379,7 @@ export class WorkflowService {
 
   async comments(auth: AuthContext, taskId: string, q: Record<string, unknown>): Promise<{ items: CommentDto[]; page: { limit: number; next_cursor: string | null } }> {
     await this.visible(auth, taskId);
-    const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'task', id: taskId }, q);
+    const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'task', id: taskId }, q, null);
     return { items: await this.commentDtos(page, auth.user.id), page: { limit, next_cursor } };
   }
 

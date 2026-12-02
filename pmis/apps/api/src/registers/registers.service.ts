@@ -1121,8 +1121,9 @@ export class RegistersService {
 
   // ------------------------------------------------------------------ comments (X3)
   async comments(auth: AuthContext, key: string, id: string, q: Record<string, unknown>) {
-    const { row } = await this.rowFor(auth, key, id);
-    const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'register_record', id: row.id, key }, q);
+    const { row, def } = await this.rowFor(auth, key, id);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const { page, limit, next_cursor } = await listCommentRows(this.db.tx, { kind: 'register_record', id: row.id, key }, q, regs);
     return { items: await this.workflow.commentDtos(page, auth.user.id), page: { limit, next_cursor } };
   }
 

@@ -37,15 +37,15 @@ export type CommentTarget = { kind: 'task'; id: string } | { kind: 'register_rec
 
 const COLS = Prisma.raw('c.id::text AS id, c.author_id::text AS author_id, c.body, c.is_rejection_note, c.created_at, c.resolved_at, c.resolved_by::text, c.parent_id::text, c.cell_key');
 
-/** One page of a thread, oldest first, keyset-paged on (created_at, id). */
-export async function listCommentRows(tx: Tx, target: CommentTarget, q: Record<string, unknown>): Promise<{ page: CommentRow[]; limit: number; next_cursor: string | null }> {
+/** One page of a thread, oldest first, keyset-paged on (created_at, id). A register-record read stays inside the caller's regions (null = every region). */
+export async function listCommentRows(tx: Tx, target: CommentTarget, q: Record<string, unknown>, regions: number[] | null): Promise<{ page: CommentRow[]; limit: number; next_cursor: string | null }> {
   const limit = parseLimit(oneParam(q, 'limit'));
   const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
   const after = cursor ? Prisma.sql`AND (c.created_at, c.id) > (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty;
   const scope =
     target.kind === 'task'
       ? Prisma.sql`FROM comments c WHERE c.task_id = ${target.id}::uuid`
-      : Prisma.sql`FROM comments c JOIN register_records r ON r.id = ${target.id}::uuid WHERE c.entity_type = 'register_record' AND c.entity_id = r.entity_id`;
+      : Prisma.sql`FROM comments c JOIN register_records r ON r.id = ${target.id}::uuid ${regions === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${regions}::int[])`} WHERE c.entity_type = 'register_record' AND c.entity_id = r.entity_id`;
   const rows = await tx.$queryRaw<(CommentRow & { ts: string })[]>(Prisma.sql`
     SELECT ${COLS}, ${Prisma.raw(TS_TEXT('c.created_at'))} AS ts
     ${scope} ${after} ORDER BY c.created_at, c.id LIMIT ${limit + 1}`);
