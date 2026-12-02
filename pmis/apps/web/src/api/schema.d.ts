@@ -2637,6 +2637,25 @@ export interface paths {
         patch: operations["updateSite"];
         trace?: never;
     };
+    "/sites/{site_id}/pending-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /** Open Change Control drafts of the site, with the return note (0.15.4631) */
+        get: operations["listSitePendingChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/admin-edits": {
         parameters: {
             query?: never;
@@ -35400,6 +35419,44 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listSitePendingChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One item per field with an open draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        count: number;
+                        items: {
+                            /** Format: uuid */
+                            record_id: string;
+                            /** @example site.name */
+                            field_item: string;
+                            /** @enum {string} */
+                            state: "entry" | "in_review" | "in_approval";
+                            old_value?: unknown;
+                            new_value?: unknown;
+                            returned: boolean;
+                            return_note?: string | null;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listSiteAdminEdits: {

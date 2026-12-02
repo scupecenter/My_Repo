@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4631 (2026-12-03): DAY1-4, `GET /sites/{site_id}/pending-changes` (`listSitePendingChanges`). Additive, read only, no migration. The open Change Control drafts of one site, one per field: `count` and `items[]` with `record_id`, `field_item`, `state` (entry, in_review, in_approval), `old_value`, `new_value`, `returned` and `return_note` (the L2 note of a return). It reads the `change_control` register, so the region and register rules are those of the register list; 404 when the site is not visible. The site page shows a pending badge with the count and the list with the note. No new permission, no grant, no RLS change.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -4381,6 +4382,38 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /sites/{site_id}/pending-changes:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: listSitePendingChanges
+      summary: Open Change Control drafts of the site, with the return note (0.15.4631)
+      responses:
+        '200':
+          description: One item per field with an open draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count, items]
+                properties:
+                  count: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [record_id, field_item, state, returned]
+                      properties:
+                        record_id: { type: string, format: uuid }
+                        field_item: { type: string, example: site.name }
+                        state: { type: string, enum: [entry, in_review, in_approval] }
+                        old_value: { nullable: true }
+                        new_value: { nullable: true }
+                        returned: { type: boolean }
+                        return_note: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /sites/{site_id}/admin-edits:
     parameters:
       - $ref: '#/components/parameters/SiteId'

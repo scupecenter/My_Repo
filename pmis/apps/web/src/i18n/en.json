@@ -9565,6 +9565,8 @@
     "pending_chip": "Pending"
   },
   "pendingChanges": {
+    "badge": "Pending: {{count}}",
+    "badge_hint": "Changes of this site waiting for approval (see the list below).",
     "title": "Changes waiting for approval",
     "draft": "Draft",
     "waiting": "Waiting for L2",
