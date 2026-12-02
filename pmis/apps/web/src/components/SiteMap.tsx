@@ -9,6 +9,7 @@ import { useRegions, useSite, useSiteTasks } from '@/api/sites';
 import type { TaskSummary } from '@/api/types';
 import { DrawerFrame } from './DrawerFrame';
 import { EChart } from './EChart';
+import { LoadingSkeleton } from './States';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { TileMap } from './TileMap';
 import { tilesOn, useMapSettings } from '@/api/mapSettings';
@@ -240,7 +241,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
 
       <RoutePlanner stops={route} onChange={setRoute} regionName={regionName} />
 
-      {q.isLoading ? <div className="animate-pulse rounded bg-lockBg" style={{ height }} data-testid="map-loading" /> : layout === 'map' ? (
+      {q.isLoading ? <div style={{ height }} data-testid="map-loading"><LoadingSkeleton variant="chart" testid="map-loading-bars" /></div> : layout === 'map' ? (
         <div className="overflow-hidden rounded border border-line" style={{ background: 'var(--map-sea)' }}>
           {drawn.length === 0 && (
             <p className="m-0 bg-bg p-3 text-sm text-mute" role="status" data-testid="map-empty">{shown.length === 0 ? t('siteMap.empty') : t('siteMap.map_empty')}</p>

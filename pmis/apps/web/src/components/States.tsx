@@ -7,12 +7,13 @@ import { errText } from './FormDialog';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
-export type SkeletonVariant = 'list' | 'table' | 'text';
+export type SkeletonVariant = 'list' | 'table' | 'text' | 'chart';
 
 /**
  * Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry.
- * 0.15.1940 (LP): the loading skeleton has three shapes - `list` (the bars it always drew, default), `table` (a header
- * row and grid rows) and `text` (lines of mixed widths) - and the shimmer sweep follows the loading polish level of
+ * 0.15.1940 (LP): the loading skeleton has four shapes - `list` (the bars it always drew, default), `table` (a header
+ * row and grid rows), `text` (lines of mixed widths) and `chart` (a row of bars of mixed heights on a baseline, the shape
+ * of the chart that is coming) - and the shimmer sweep follows the loading polish level of
  * Settings > Screens > Interface (level subtle, or the switch off: static blocks; reduced motion kills the sweep by CSS).
  */
 export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-loading' }: { rows?: number; variant?: SkeletonVariant; testid?: string }) {
@@ -20,7 +21,12 @@ export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-lo
   const { shimmer } = useLoadingPolish();
   const block = `motion-safe rounded-md bg-card2${shimmer ? ' motion-shimmer' : ''}`;
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} className="space-y-2 p-4">
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} className={variant === 'chart' ? 'h-full w-full p-4' : 'space-y-2 p-4'}>
+      {variant === 'chart' && (
+        <div className="flex h-full min-h-24 items-end gap-2">
+          {[46, 72, 58, 84, 64, 92, 76].map((h, i) => <div key={i} className={`${block} min-h-3 flex-1`} style={{ height: `${h}%` }} />)}
+        </div>
+      )}
       {variant === 'text' &&
         Array.from({ length: rows }, (_, i) => (
           <div key={i} className={`${block} h-4`} style={{ width: `${[92, 100, 78, 88, 60][i % 5]}%` }} />

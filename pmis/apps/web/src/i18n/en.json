@@ -10034,7 +10034,7 @@
     "my_day_enabled": "Show the strip",
     "my_day_change_days": "Followed sites changed within (days)",
     "loading_title": "Loading polish",
-    "loading_note": "KPI and dashboard totals count up once when they first load, and text, tables and lists show a skeleton with a shimmer sweep until data arrives. A refresh keeps the old figures and swaps them quietly. The reduced-motion choice (Settings > Screens > Motion) always wins.",
+    "loading_note": "KPI and dashboard totals count up once when they first load, charts draw up to their values once and slide to the new values on a refresh, and text, tables and lists show a skeleton with a shimmer sweep until data arrives. A refresh keeps the old figures and swaps them quietly. The reduced-motion choice (Settings > Screens > Motion) always wins.",
     "loading_enabled": "Count-up numbers and skeleton loading",
     "loading_level": "Animation level",
     "loading_level_full": "Full (shimmer, 0.6 s count-up)",

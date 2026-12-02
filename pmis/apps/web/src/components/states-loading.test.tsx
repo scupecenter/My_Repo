@@ -35,6 +35,16 @@ describe('LoadingSkeleton variants (UX-14)', () => {
     expect(table.querySelectorAll('.motion-shimmer').length).toBe(1 + 2 * 4);
   });
 
+  it('chart draws a row of bars of mixed heights, the shape of the chart that is coming', () => {
+    render(<LoadingSkeleton variant="chart" testid="sk-chart" />);
+    const el = screen.getByTestId('sk-chart');
+    expect(el).toHaveAttribute('data-variant', 'chart');
+    const barsEls = el.querySelectorAll('.motion-shimmer');
+    expect(barsEls.length).toBe(7);
+    const heights = Array.from(barsEls).map((b) => (b as HTMLElement).style.height);
+    expect(new Set(heights).size).toBeGreaterThan(3);
+  });
+
   it('level subtle (or the switch off) keeps static blocks without the shimmer sweep', () => {
     polish = { enabled: true, countUpMs: 300, shimmer: false };
     render(<LoadingSkeleton rows={2} testid="sk" />);
