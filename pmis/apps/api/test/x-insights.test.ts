@@ -237,7 +237,7 @@ describe('X5 workload', () => {
     expect(asked.status).toBe(200);
     expect(row(asked, h6.user.id)).toBeUndefined();
     expect(asked.body.items).toEqual([]);
-    expect(asked.body.no_holder).toEqual({ open: 0, late: 0 });
+    expect(asked.body.no_holder).toEqual({ open: 0, late: 0, days: 0, unestimated: 0 });
     // Sites in one region and Reports in another: nothing
     const split = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [R7], modules: null });
     await addAssignment(db, split.user.id, { roleId: await newRole(db), level: 'view', grants: G('reports', 'view'), regions: [R6], modules: null });
