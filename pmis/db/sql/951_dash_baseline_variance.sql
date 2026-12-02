@@ -1,5 +1,5 @@
 -- 0951_dash_baseline_variance (R2-2, contract 0.15.951): the dashboard card "Baseline variance by region and contractor".
--- Mirror: db/sql/950_dash_baseline_variance.sql (kept identical).
+-- Mirror: db/sql/951_dash_baseline_variance.sql (kept identical).
 --
 -- WHAT THIS ADDS (additive; no table, setting, grant or other function changes).
 --   The card code ops_baseline_variance in the dashboard settings catalogue (migration 0108), so it is shown, hidden and ordered per tab in

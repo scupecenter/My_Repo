@@ -1,5 +1,5 @@
 -- 0950_dash_progress_groups (R2-3, contract 0.15.950): the dashboard card "Progress by region and contractor" (planned against earned).
--- Mirror: db/sql/949_dash_progress_groups.sql (kept identical).
+-- Mirror: db/sql/950_dash_progress_groups.sql (kept identical).
 --
 -- WHAT THIS ADDS (additive; no table, setting, grant or other function changes).
 --   The card code ops_progress_groups in the dashboard settings catalogue (migration 0108), so it is shown, hidden and ordered per tab in

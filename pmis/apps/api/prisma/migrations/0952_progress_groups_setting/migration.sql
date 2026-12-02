@@ -1,5 +1,5 @@
 -- 0952_progress_groups_setting (R2-3 follow-up, contract 0.15.952): the default grouping and the milestone weights of the progress cards are
--- editable in Settings > Dashboard. Mirror: db/sql/951_progress_groups_setting.sql (kept byte-identical).
+-- editable in Settings > Dashboard. Mirror: db/sql/952_progress_groups_setting.sql (kept byte-identical).
 --
 -- Setting dashboard.progress_groups = {"group": "region"|"contractor", "weights": {"<milestone code>": number}}. An empty weights object means equal
 -- weights (the behaviour of GET /dashboard/progress-groups before this setting). Only a guarded reader and a guarded writer are added:
