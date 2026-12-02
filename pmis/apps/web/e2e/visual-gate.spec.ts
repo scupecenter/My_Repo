@@ -8,9 +8,9 @@ import { login } from './helpers';
  * Every screen gets two hard checks: axe (serious and critical only, same rules as a11y.spec.ts) and no horizontal page scroll at 390.
  * It can also save the images (SHOTS_DIR) and compare them with reference images (VISUAL_COMPARE=1).
  *
- * CI cost: by default a small subset runs, en-light at 1440 and ar-dark at 390 (together they cover phone, RTL and dark).
- *   VISUAL_FULL=1            all four looks at both widths (8 tests).
- *   VISUAL_LOOKS=en-dark,... pick looks; VISUAL_WIDTHS=1440,390 pick widths (both override the default subset).
+ * Default (CI and local): all 8 combinations, the four looks at both widths.
+ *   VISUAL_SUBSET=1          a small local run only: en-light at 1440 and ar-dark at 390. CI never sets it.
+ *   VISUAL_LOOKS=en-dark,... pick looks; VISUAL_WIDTHS=1440,390 pick widths (both override the default).
  *   SHOTS_DIR=<dir>          save every screen as <look>-<width>-<NN>-<screen>.png (default: none).
  *   VISUAL_COMPARE=1         compare with the reference images in e2e/visual-gate.spec.ts-snapshots (write them with --update-snapshots).
  *                            References depend on the browser and fonts of the machine, so create them where they will be compared.
@@ -25,14 +25,13 @@ interface Finding { key: string; msg: string }
  *   color-contrast          the small "back to sites" link on Site Master and its tabs.
  *   sideways / edge         the 390 px page is wider than the screen: Dashboard risk matrix card, Home in Arabic, and the Site Master section tab strip in Arabic.
  */
-const KNOWN_FINDINGS = new Set([
-]);
+const KNOWN_FINDINGS = new Set<string>();
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const ALL_LOOKS = ['en-light', 'en-dark', 'ar-light', 'ar-dark'];
 const ALL_WIDTHS = [1440, 390];
-const FULL = !!process.env.VISUAL_FULL;
+const SUBSET = !!process.env.VISUAL_SUBSET;
 const pick = (env: string | undefined, all: string[]) => (env ? env.split(',').map((x) => x.trim()).filter(Boolean) : all);
-const COMBOS: Array<[string, number]> = FULL || process.env.VISUAL_LOOKS || process.env.VISUAL_WIDTHS
+const COMBOS: Array<[string, number]> = !SUBSET || process.env.VISUAL_LOOKS || process.env.VISUAL_WIDTHS
   ? pick(process.env.VISUAL_LOOKS, ALL_LOOKS).flatMap((l) => pick(process.env.VISUAL_WIDTHS, ALL_WIDTHS.map(String)).map((w) => [l, Number(w)] as [string, number]))
   : [['en-light', 1440], ['ar-dark', 390]];
 
