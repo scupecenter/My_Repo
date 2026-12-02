@@ -138,6 +138,30 @@ describe('the gate and the token', () => {
   });
 });
 
+describe('the feed stops at once', () => {
+  it('refuses the gate the moment the owner is removed or the feed is switched off', async () => {
+    await as(adminId, async () => {
+      await setFeed(true, 300, [ownerId]);
+      await beginAs(db, ownerId);
+      expect((await q<{ g: number }>(db, 'SELECT bi_feed_gate() AS g'))[0]!.g).toBe(300);
+      await beginAs(db, adminId);
+      await setFeed(true, 300, [otherId]);                                     // the owner is replaced
+      await refusedAs(ownerId, 'action_forbidden', 'SELECT bi_feed_gate()');
+      await beginAs(db, adminId);
+      await setFeed(false, 300, []);
+      await refusedAs(otherId, 'invalid_transition', 'SELECT bi_feed_gate()');
+    });
+  });
+
+  it('refuses a plain database write of the setting, and an owner list over 20 accounts', async () => {
+    await as(adminId, async () => {
+      await refusedAs(adminId, null, `UPDATE settings SET value = '{"enabled": true, "row_cap": 1000, "owner_ids": []}'::jsonb WHERE key = 'integrations.bi_feed'`);
+      const many = Array.from({ length: 21 }, () => '00000000-0000-4000-8000-0000000000aa');
+      await refusedAs(adminId, 'validation_failed', SET_FEED, [true, 1000, many, REASON]);
+    });
+  });
+});
+
 describe('the audit of a read', () => {
   it('writes one bi_feed_read row with the dataset, the rows, the page and the token id', async () => {
     await as(ownerId, async () => {
