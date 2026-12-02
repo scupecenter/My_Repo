@@ -22,7 +22,10 @@ const fieldItem = z.object({
   note_en: z.string().max(200).default(''),
   note_ar: z.string().max(200).default(''),
 }).strict();
-const putBody = z.object({ fields: z.array(fieldItem).max(200), reason: z.string().trim().min(3).max(900) }).strict();
+const putBody = z.object({
+  fields: z.array(fieldItem).max(200).refine((l) => new Set(l.map((f) => `${f.field}|${f.scope}`)).size === l.length, { message: 'Each field and scope pair is listed once.' }),
+  reason: z.string().trim().min(3).max(900),
+}).strict();
 
 /**
  * The one masking list (migration 1843, spec docs/spec/field-masking.md): the AI side and the BI feed read the same door,
