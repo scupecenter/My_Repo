@@ -28484,6 +28484,18 @@ export interface components {
             last_error?: string | null;
             /** Format: date-time */
             sent_at?: string | null;
+            /** @description 0.15.4285. The register of the record the mail is about, when the caller named one. */
+            register_key?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.4285. The register_records.id row the mail is about (the id the record links use); never without register_key.
+             */
+            record_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.4285. The workflow task the mail is about, when the caller named one.
+             */
+            task_id?: string | null;
         };
         MailTestResult: {
             /** Format: uuid */
@@ -39136,6 +39148,12 @@ export interface operations {
             query?: {
                 status?: "queued" | "retrying" | "sending" | "sent" | "dead" | "logged" | "suppressed";
                 kind?: string;
+                /** @description 0.15.4285: only mails about a record of this register. */
+                register_key?: string;
+                /** @description 0.15.4285: only mails about this record. */
+                record_id?: string;
+                /** @description 0.15.4285: only mails about this task. */
+                task_id?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];

@@ -5664,6 +5664,7 @@
     "due_date": "Due date"
   },
   "mail": {
+    "ctx_task": "Task",
     "subtitle": "Outbound mail: security alerts to the System Admins and the notices that are sent by email.",
     "channel": "Mail channel",
     "test": "Send a test mail to me",
