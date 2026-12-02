@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2300 (2026-12-02): N-125, the HSE incident module on the Incidents & Security register (migration 2300, mirror `db/sql/2300_hse_incident_module.sql`). Additive. New setting `hse.incidents` (off by default), new table `hse_exposure_hours` (row level security by region), two list values, two register fields (`lost_days`, `corrective_actions`), seven routes under `/hse/incidents`. No new permission key and no grant.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -16269,6 +16270,141 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /hse/incidents/config:
+    get:
+      tags: [registers]
+      operationId: getHseIncidentsConfig
+      summary: The HSE incident module switch and its rate settings (0.15.2300)
+      description: Needs the `incidents` view right. `enabled` is false until a system admin switches the module on in Settings.
+      responses:
+        '200':
+          description: The switch and the rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HseIncidentsConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /hse/incidents/rates:
+    get:
+      tags: [registers]
+      operationId: getHseIncidentRates
+      summary: Incident rates by month, site, region, severity or type (0.15.2300)
+      description: Approved, current records of Incidents & Security inside the caller's regions. Recordable = type and severity both in the Settings lists. rate = recordable x rate_base_hours / hours (null without hours). 404 while the module is off.
+      x-db-path: hse_incident_rates
+      parameters:
+      - {name: from, in: query, required: true, schema: {type: string, format: date}}
+      - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      - {name: group_by, in: query, required: false, schema: {type: string, enum: [site, region, month, severity, type], default: month}}
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HseRates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /hse/incidents/exposure:
+    get:
+      tags: [registers]
+      operationId: listHseExposure
+      summary: Hours worked per site and month (0.15.2300)
+      parameters:
+      - {name: from, in: query, required: true, schema: {type: string, format: date}}
+      - {name: to, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The rows inside the caller's regions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HseExposureList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [registers]
+      operationId: setHseExposure
+      summary: Set the hours of a site and month (0.15.2300)
+      description: System admin, or data entry on Incidents & Security in the region of the site (403 `action_forbidden` otherwise). One row per site and month; a second call replaces it.
+      x-db-path: hse_exposure_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HseExposureInput'}
+      responses:
+        '200':
+          description: The row id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties: {id: {type: string, format: uuid}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /hse/incidents/exposure/{id}:
+    delete:
+      tags: [registers]
+      operationId: removeHseExposure
+      summary: Remove an hours row (0.15.2300)
+      x-db-path: hse_exposure_remove
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Removed.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /hse/incidents/settings:
+    get:
+      tags: [settings]
+      operationId: getHseIncidentsSettings
+      summary: The setting hse.incidents (0.15.2300)
+      description: Needs `admin.settings` view. `version` is the ETag.
+      x-db-path: hse_settings_get
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HseIncidentsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setHseIncidentsSettings
+      summary: Save the setting hse.incidents (reason, If-Match, audited)
+      description: System Admin, or a delegation of `admin.settings` edit. Only the keys sent change. `recordable_*` and `lost_time_types` must be codes of the lists IncidentType and IncidentSeverity. One audit row `hse_incidents_settings_update`.
+      x-db-path: hse_settings_set
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/HseIncidentsConfig'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HseIncidentsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/warranty-default-months:
     get:
       tags: [settings]
@@ -25304,6 +25440,72 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    HseIncidentsConfig:
+      type: object
+      properties:
+        enabled: {type: boolean}
+        rate_base_hours: {type: number, minimum: 1, maximum: 100000000}
+        recordable_types: {type: array, maxItems: 40, items: {type: string}}
+        recordable_severities: {type: array, maxItems: 40, items: {type: string}}
+        lost_time_types: {type: array, maxItems: 40, items: {type: string}}
+        overdue_notice:
+          type: object
+          properties:
+            warn_days: {type: integer, minimum: 0, maximum: 60}
+            repeat_days: {type: integer, minimum: 1, maximum: 60}
+    HseIncidentsSettings:
+      allOf:
+      - {$ref: '#/components/schemas/HseIncidentsConfig'}
+      - type: object
+        required: [version]
+        properties: {version: {type: integer}}
+    HseRates:
+      type: object
+      required: [from, to, group_by, rate_base_hours, items]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        group_by: {type: string, enum: [site, region, month, severity, type]}
+        rate_base_hours: {type: number}
+        items:
+          type: array
+          items:
+            type: object
+            required: [group_key, label, incidents, recordable, injured, lost_days, hours, rate]
+            properties:
+              group_key: {type: string}
+              label: {type: string}
+              incidents: {type: integer}
+              recordable: {type: integer}
+              injured: {type: integer}
+              lost_days: {type: integer}
+              hours: {type: number}
+              rate: {type: [number, 'null']}
+    HseExposureInput:
+      type: object
+      required: [site_id, month, hours]
+      additionalProperties: false
+      properties:
+        site_id: {type: string, format: uuid}
+        month: {type: string, format: date}
+        hours: {type: number, minimum: 0, maximum: 100000000}
+        note: {type: string, maxLength: 500}
+    HseExposureList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, site_id, site_code, month, hours, note]
+            properties:
+              id: {type: string, format: uuid}
+              site_id: {type: string, format: uuid}
+              site_code: {type: string}
+              month: {type: string, format: date}
+              hours: {type: number}
+              note: {type: [string, 'null']}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
