@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -34,6 +34,41 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
 
 const fmtAmount = (n: number, lang: string) => fmtNumber(n, lang, { maximumFractionDigits: 2 });
 
+/** Planned against actual cost per site and per contractor (0.15.673): the actual is the Invoices register, the planned is the setting finance.budgets. */
+function BudgetCard() {
+  const { t, i18n } = useTranslation();
+  const q = useFinanceBudget();
+  const r = q.data;
+  if (!r || !r.available || r.lines.length === 0) return null;
+  const cur = r.currency;
+  return (
+    <section className="card flex flex-col gap-2 p-4 md:col-span-2" data-testid="fh-card-budget" aria-labelledby="fh-c-budget">
+      <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{t('fhub.budget_title')}</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm" data-testid="fh-budget-table">
+          <thead><tr className="text-start text-xs text-mute">
+            <th className="p-1 text-start">{t('fhub.budget_for')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
+            <th className="p-1 text-end">{t('fhub.budget_paid')}</th><th className="p-1 text-end">{t('fhub.budget_variance')}</th><th className="p-1 text-end">{t('fhub.budget_used')}</th>
+          </tr></thead>
+          <tbody>
+            {r.lines.map((l) => (
+              <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
+                <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</td>
+                <td className="p-1 text-end tnum">{fmtAmount(l.planned, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtAmount(l.actual, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
+    </section>
+  );
+}
+
 /**
  * The Finance hub landing page (owner decision D57, contract 0.15.361): read-only summary cards over the two separate registers Financial Advances and
  * Invoices, quick links into them, and their templates. A card a caller cannot see (no module) is left out; advance amounts appear only where the
@@ -44,10 +79,12 @@ export function FinanceHubPage() {
   const cfg = useFinanceHubSettings();
   const w = cfg.widgets;
   const summary = useFinanceHubSummary(w.advances || w.invoices);
+  const outstanding = useFinanceHubOutstanding(w.outstanding);
   const s: FinanceHubSummary | undefined = summary.data;
   const [b0, b1] = cfg.aging_days ?? FINANCE_HUB_SEED.aging_days;
-  const anyCard = w.advances || w.invoices || w.quick_links || w.templates;
-  const noAccess = s && s.advances == null && s.invoices == null;
+  const ctl = useFinanceControls(!!w.controls).data;
+  const anyCard = w.advances || w.invoices || w.controls || w.quick_links || w.templates || w.outstanding;
+  const noAccess = s && s.advances == null && s.invoices == null && outstanding.data?.rows == null;
   return (
     <div className="space-y-4" data-testid="page-finance-hub">
       <PageHeader title={t('fhub.title')} subtitle={t('fhub.subtitle')} settings="finance_hub" />
@@ -78,6 +115,56 @@ export function FinanceHubPage() {
               <Stat label={t('fhub.inv_age_second', { from: b0 + 1, to: b1 })} value={s.invoices.aging.second} testid="fh-inv-age-second" />
               <Stat label={t('fhub.inv_age_third', { days: b1 })} value={s.invoices.aging.third} testid="fh-inv-age-third" />
             </div>
+          </Card>
+        )}
+        {w.controls && ctl && (ctl.match != null || ctl.duplicates != null || ctl.custody != null) && (
+          <Card id="controls" icon="financeHub" title={t('fhub.ctl_title')}>
+            <p className="text-xs text-mute">{t('fhub.ctl_note', { pct: ctl.tolerance_pct, days: ctl.grace_days })}</p>
+            {ctl.match != null && (
+              <div data-testid="fh-ctl-match">
+                <Stat label={t('fhub.ctl_match')} value={`${ctl.match.flagged}/${ctl.match.orders_checked}`} testid="fh-ctl-match-count" tone={ctl.match.flagged > 0 ? 'late' : undefined} />
+                <ul className="text-xs">{ctl.match.rows.map((r) => (
+                  <li key={r.order_id} className="flex flex-wrap justify-between gap-2 border-t border-line py-1" data-testid="fh-ctl-match-row">
+                    <span className="mono">{r.po_wo_no ?? r.order_id.slice(0, 8)}</span>
+                    <span>{r.flags.map((x) => t(`fhub.ctl_flag_${x}`)).join(', ')}</span>
+                    <span className="mono">{fmtAmount(r.invoiced ?? 0, i18n.language)} / {fmtAmount(r.ordered_value, i18n.language)}</span>
+                  </li>))}</ul>
+                {ctl.match.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
+              </div>)}
+            {ctl.duplicates != null && (
+              <div className="mt-1 border-t border-line pt-2" data-testid="fh-ctl-dup">
+                <Stat label={t('fhub.ctl_dup')} value={ctl.duplicates.groups} testid="fh-ctl-dup-count" tone={ctl.duplicates.groups > 0 ? 'late' : undefined} />
+                <ul className="text-xs">{ctl.duplicates.rows.map((r) => (
+                  <li key={`${r.supplier}|${r.invoice_no}`} className="flex justify-between gap-2 py-0.5" data-testid="fh-ctl-dup-row"><span>{r.supplier ?? '-'}</span><span className="mono">{r.invoice_no} x{r.count}</span></li>))}</ul>
+              </div>)}
+            {ctl.custody != null && (
+              <div className="mt-1 border-t border-line pt-2" data-testid="fh-ctl-custody">
+                <Stat label={t('fhub.ctl_custody')} value={ctl.custody.people} testid="fh-ctl-custody-count" />
+                <ul className="text-xs">{ctl.custody.rows.map((r) => (
+                  <li key={r.custodian_user_id} className="flex flex-wrap justify-between gap-2 py-0.5" data-testid="fh-ctl-custody-row">
+                    <span>{r.name ?? r.custodian_user_id.slice(0, 8)}</span>
+                    <span>{t('fhub.ctl_custody_line', { open: r.open_advances, overdue: r.overdue_advances })}</span>
+                    <span className="mono">{r.open_balance != null ? fmtAmount(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
+                  </li>))}</ul>
+              </div>)}
+          </Card>
+        )}
+        {w.invoices && s?.invoices && <BudgetCard />}
+        {w.outstanding && outstanding.data?.rows && (
+          <Card id="outstanding" icon="financeHub" title={t('fhub.out_title')} link={{ to: '/registers/financial_advances?record_type=advance', label: t('fhub.open_register') }}>
+            {outstanding.data.rows.length === 0 && <p className="text-sm text-mute" data-testid="fh-out-empty">{t('fhub.out_empty')}</p>}
+            {outstanding.data.rows.map((r, i) => (
+              <div key={r.custodian_user_id ?? `none-${r.site_id ?? i}`} className="flex items-baseline justify-between gap-2 border-t border-line pt-1 first:border-t-0 first:pt-0" data-testid={`fh-out-row-${i}`}>
+                <span className="min-w-0 flex-1 truncate text-sm text-mute">
+                  {r.custodian_name ?? t('fhub.out_no_custodian')}
+                  {r.site_code && <span className="text-xs"> · {r.site_code}{i18n.language === 'ar' && r.site_name_ar ? ` ${r.site_name_ar}` : r.site_name ? ` ${r.site_name}` : ''}</span>}
+                </span>
+                <span className="shrink-0 text-sm font-bold" data-testid={`fh-out-amt-${i}`}>
+                  {r.open_amount != null ? `${fmtAmount(r.open_amount, i18n.language)} ${outstanding.data.currency ?? 'LYD'}` : t('fhub.amounts_hidden')}
+                </span>
+                <span className="shrink-0 text-xs text-mute" data-testid={`fh-out-cnt-${i}`}>{t('fhub.out_count', { count: r.open_count })}</span>
+              </div>
+            ))}
           </Card>
         )}
         {w.quick_links && (s?.advances != null || s?.invoices != null) && (

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { QueryFallback } from './States';
 import type { SiteDispatch as Dispatch } from '@/api/types';
 import { useSiteDispatch } from '@/api/warehouse';
 import { StandardTable, type StdCol } from './StandardTable';
@@ -35,7 +36,7 @@ export function DispatchSummary({ d }: { d: Dispatch }) {
 export function SiteDispatchPanel({ siteId }: { siteId: string }) {
   const { t, i18n } = useTranslation();
   const q = useSiteDispatch(siteId);
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <QueryFallback queries={[q]} />;
   if (q.isError || !q.data) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
   const d = q.data;
   const num = (v: number | null | undefined) => (v === null || v === undefined ? '—' : fmtNumber(v, i18n.language));

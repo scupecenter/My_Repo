@@ -1,7 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { DERIVED_OFF, derive, resolveTokens } from '@/lib/derivedDates';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -10,7 +13,7 @@ import { useHandoverOpenCounts, useCancelSnagRecord, useCreateRecord, useNewVers
 import { useMatrix } from '@/api/sites';
 import { EditingNotice } from './EditingNotice';
 import { useAddRegisterComment, useCommentReaction, useCommentResolved, useRegisterComments } from '@/api/x';
-import type { RegisterDefinition, RegisterRecord } from '@/api/types';
+import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
 import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } from '@/lib/registerDuplicate';
@@ -37,6 +40,7 @@ import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
+import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
@@ -173,10 +177,41 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
   const [party, setParty] = useState<string>((record ?? copyOf)?.external_party?.id ?? '');
   const companies = useContractorCompanies(rawDef.register_key === 'procurement');
-  const [site, setSite] = useState<SiteSel>(fromShortage && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
+  const [site, setSite] = useState<SiteSel>((fromShortage || (!record && !copyOf)) && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
   const [rtype, setRtype] = useState<string>((record ?? copyOf)?.record_type ?? (fromShortage ? 'pr' : ''));
   // 0.15.103: the columns prefilled from the admin's defaults on a new record; a column leaves the set when the person edits it
   const [prefilled, setPrefilled] = useState<Set<string>>(() => (record || copyOf ? new Set() : new Set(Object.keys(columnDefaults(rawDef)))));
+  // B3 (0.15.731): a NEW record with a chosen site prefills the flagged columns (register_fields.prefill_from_last, seeded on the team columns) and, on the
+  // registers whose form picks the contractor, the contractor itself, from the site's latest record; the values are marked prefilled, stay editable and are
+  // never saved by themselves (the server never fills them: an API call or a template import stays as sent)
+  const qc = useQueryClient();
+  const dataRef = useRef(data);
+  const partyRef = useRef(party);
+  useEffect(() => { dataRef.current = data; partyRef.current = party; });
+  useEffect(() => {
+    const id = record || copyOf ? null : (site?.id ?? null);
+    if (!id) return;
+    let live = true;
+    void qc.fetchQuery({
+      queryKey: ['register-last-site-record', key, id], staleTime: 60_000,
+      queryFn: () => api.get<Page<RegisterRecord>>(`/registers/${key}/records`, { query: { site_id: id, limit: 1 } }).then((r) => r.items[0] ?? null),
+    }).then((lr) => {
+      if (!live || !lr?.data) return;
+      const fill: Record<string, unknown> = {};
+      for (const f of rawDef.fields) {
+        if (!(f as { prefill_from_last?: boolean }).prefill_from_last) continue;
+        const cur = dataRef.current[f.code]; const nv = (lr.data as Record<string, unknown>)[f.code];
+        if ((cur === undefined || cur === null || cur === '') && nv !== undefined && nv !== null && nv !== '') fill[f.code] = nv;
+      }
+      if (Object.keys(fill).length) {
+        setData((prev) => ({ ...prev, ...fill }));
+        setPrefilled((p) => new Set([...p, ...Object.keys(fill)]));
+      }
+      if (hasContractor && !partyRef.current && lr.external_party?.id) setParty(lr.external_party.id);
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [site?.id, key]);
   // a copy starts dirty: it is unsaved input, so leaving it asks first and the draft keeps it
   const [dirty, setDirty] = useState(!!copyOf && !record);
   const [tried, setTried] = useState(false);
@@ -209,8 +244,38 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const labelOf = (code: string) => { if (code === 'record_type') return t('registers.record_type'); const f = def.fields.find((x) => x.code === code); return f ? fieldLabel(f, lang) : code; };
   /** The values sent: those of the chosen record type only. */
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
+  // item 14: derived dates (off by default). A value is filled only into an empty field or one that still holds the value derived earlier, so a typed date always wins.
+  const dd = { ...DERIVED_OFF, ...useUiFeatures().derived_dates };
+  const derivedRef = useRef<Record<string, string>>({});
+  const [derivedNow, setDerivedNow] = useState<string[]>([]);
+  useEffect(() => {
+    if (!editable) return;
+    const fill: Record<string, string> = {};
+    for (const d of derive(key, data, dd)) {
+      const cur = data[d.target];
+      if ((cur === undefined || cur === null || cur === '' || cur === derivedRef.current[d.target]) && cur !== d.value) { fill[d.target] = d.value; derivedRef.current[d.target] = d.value; }
+    }
+    const active = derive(key, { ...data, ...fill }, dd).filter((d) => ({ ...data, ...fill })[d.target] === derivedRef.current[d.target]).map((d) => d.target);
+    setDerivedNow((p) => (p.join() === active.join() ? p : active));
+    if (Object.keys(fill).length) setData((x) => ({ ...x, ...fill }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, editable, key, dd.warranty_end, dd.equipment_next_due, dd.equipment_interval_months]);
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
+  const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
+  const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
+  const wdmMonths = wdm.data?.months ?? null;
+  const [wdmSeen, setWdmSeen] = useState<number | null>(null);
+  if (wdmMonths !== null && wdmMonths !== wdmSeen) {
+    // adjusted while rendering (no effect): applied once per looked-up value, and never over a value the person typed
+    setWdmSeen(wdmMonths);
+    const empty = data.months === undefined || data.months === null || data.months === '';
+    if ((empty || prefilled.has('months')) && data.months !== wdmMonths) {
+      setPrefilled((p) => new Set(p).add('months'));
+      setData((d) => ({ ...d, months: wdmMonths }));
+    }
+  }
   const nav = useNavigate();
   /** A copy is traced on the new record: one comment names the source (shown in the Comments tab and the Activity list). The create itself already wrote the step and the field history. */
   const afterCopy = (r: RegisterRecord) => {
@@ -349,7 +414,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
 
         {record && <LabelPicker kind="register_record" refId={record.id} context={rk} />}
-        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...d })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
+        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...(dd.template_tokens ? resolveTokens(d, { today: new Date().toLocaleDateString('en-CA'), me: session?.user?.id ?? null }) : d) })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
+        {derivedNow.length > 0 && <p className="text-xs text-mute" data-testid="derived-note">{t('ui.dd_suggested', { fields: derivedNow.map((c) => rawDef.fields.find((f) => f.code === c)?.label_en ?? c).join(', ') })}</p>}
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
           {def.site_scoped && (
             <section aria-labelledby="rs-site" className="space-y-2">
