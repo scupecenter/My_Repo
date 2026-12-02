@@ -46,7 +46,7 @@ const LOT_LEVELS = Prisma.sql`
   GROUP BY i.id, i.item_code, i.name, i.unit, lo.lot_no, lo.expiry_date`;
 
 /**
- * Warehouse lots with expiry per lot and first-expiry-first (migration 1510, contract 0.15.1510). The option is off by default (setting warehouse.lots):
+ * Warehouse lots with expiry per lot and first-expiry-first (migration 3822, contract 0.15.3822). The option is off by default (setting warehouse.lots):
  * while it is off the lots of a line are refused by the database and the screens show nothing about lots. Everyone who may see the stock reads the lots;
  * only a System Admin changes the option, with a reason, a step-up and If-Match, and the database audits it (wh_lots_update).
  */

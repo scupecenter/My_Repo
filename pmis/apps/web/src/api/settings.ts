@@ -798,7 +798,7 @@ export const useSetReminderDays = () => {
   });
 }; 
 
-/** 0.15.1510 (migration 1510): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
+/** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
   const qc = useQueryClient();

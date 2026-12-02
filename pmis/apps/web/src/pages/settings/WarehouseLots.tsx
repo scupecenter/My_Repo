@@ -6,9 +6,10 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings, Registers, Warehouse lots (migration 1510, contract 0.15.1510): lots with an expiry date per lot and first-expiry-first. Off by default. While it is off
+ * Settings, Registers, Warehouse lots (migration 3822, contract 0.15.3822): lots with an expiry date per lot and first-expiry-first. Off by default. While it is off
  * the warehouse screens show nothing about lots and the database refuses the lots of a line. Everyone reads the state; only a System Admin changes it, with a reason and a
  * step-up, and the change is audited. Turning it off keeps the recorded lots; they are hidden until it is on again.
  */
@@ -25,6 +26,7 @@ export function WarehouseLots() {
   const ro = !cur.can_edit;
   return (
     <section className="card space-y-4 p-4" data-testid="page-warehouse-lots">
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
       <div>
         <h2 className="flex items-center gap-2 font-bold"><Boxes size={16} aria-hidden />{t('whlots.title')}</h2>
         <p className="text-sm text-mute">{t('whlots.note')}</p>

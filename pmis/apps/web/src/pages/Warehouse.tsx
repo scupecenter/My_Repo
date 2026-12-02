@@ -388,7 +388,7 @@ function Stock() {
   );
 }
 
-/** 1510: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
+/** 3822: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
 function StockLots() {
   const [cutoffs] = useState(() => {
     const now = Date.now();

@@ -9,7 +9,7 @@ type Snap = { rollback: () => void };
 export const useWhItems = (f: { q: string; include_inactive: boolean }, enabled = true) =>
   useQuery({ queryKey: ['wh-items', f], enabled, queryFn: () => api.get<Page<WarehouseItem>>('/warehouse/items', { query: { ...f, limit: 200 } }) });
 export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], queryFn: () => api.get<Page<StockLevel>>('/warehouse/stock', { query: { q, limit: 200 } }) });
-/** 0.15.1510: the stock per lot, oldest expiry first. `enabled` is false while the option is off (then nothing is listed and the screen shows nothing about lots). */
+/** 0.15.3822: the stock per lot, oldest expiry first. `enabled` is false while the option is off (then nothing is listed and the screen shows nothing about lots). */
 export const useStockLots = (itemId?: string) => useQuery({ queryKey: ['wh-lots', itemId ?? ''], queryFn: () => api.get<{ enabled: boolean; items: LotLevel[] }>('/warehouse/stock/lots', { query: { item_id: itemId } }) });
 export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });

@@ -174,7 +174,7 @@ export const warehouseHandlers = [
     const q = new URL(request.url).searchParams.get('q') ?? '';
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
-  // Contract 0.15.1510: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
+  // Contract 0.15.3822: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
   http.get(`${B}/warehouse/stock/lots`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ enabled: whLotsEnabled(), items: whLotsEnabled() ? mockLots() : [] });

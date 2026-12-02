@@ -168,7 +168,7 @@ const line = z
     qty_approved: z.number().positive().nullable().optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).nullable().optional(),
     serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
-    /** 1510: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
+    /** 3822: optional lots of the line (only while the warehouse lots option is on; the database refuses them otherwise). */
     lots: z
       .array(
         z

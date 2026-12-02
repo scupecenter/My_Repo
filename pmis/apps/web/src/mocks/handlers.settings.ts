@@ -326,7 +326,7 @@ const opsView = () => ({
 const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
-/** 0.15.1510: the warehouse lots option, in memory, off by default. The warehouse mock reads it (`whLotsEnabled`). */
+/** 0.15.3822: the warehouse lots option, in memory, off by default. The warehouse mock reads it (`whLotsEnabled`). */
 const whLots: { enabled: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } = { enabled: false, version: 1, updated_at: null, updated_by: null };
 export const whLotsEnabled = () => whLots.enabled;
 const whLotsView = () => ({ ...whLots, can_edit: isAdmin() });
@@ -1471,7 +1471,7 @@ export const settingsHandlers = [
     secPagesBy = { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id };
     return HttpResponse.json(secPagesView(), tag(secPages.version));
   }),
-  // ------------------------------------------------------------------ 0.15.1510: the warehouse lots option, off by default
+  // ------------------------------------------------------------------ 0.15.3822: the warehouse lots option, off by default
   http.get(`${B}/settings/warehouse-lots`, () => { const g = guard(); if (g) return g; const j = whLotsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/warehouse-lots`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

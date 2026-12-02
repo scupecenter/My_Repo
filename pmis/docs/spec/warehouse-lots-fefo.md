@@ -1,6 +1,6 @@
 # Warehouse lots with expiry per lot, first-expiry-first (item 7)
 
-Status: built locally, not pushed. Migration 1510 (number re-scanned at push), mirror `db/sql/1510_warehouse_lots.sql`, contract 0.15.1510.
+Status: built locally, not pushed. Migration 3822 (number re-scanned at push), mirror `db/sql/3822_warehouse_lots.sql`, contract 0.15.3822.
 
 ## What it does
 - A receipt line (PL, OPEN) can name lots: lot number, optional expiry date, quantity. A delivery note (DN) line can name the lots that leave.

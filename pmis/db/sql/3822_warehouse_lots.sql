@@ -1,4 +1,4 @@
--- 1510: lots with expiry per lot and first-expiry-first (FEFO), an option in Settings > Warehouse, OFF by default.
+-- 3822: lots with expiry per lot and first-expiry-first (FEFO), an option in Settings > Warehouse, OFF by default.
 --
 -- WHAT THIS ADDS (all additive; with the option off nothing changes anywhere).
 --   1. The setting warehouse.lots = {"enabled": false}, guarded by settings_guarded_keys like security.locks (0290): it changes only through admin_set_wh_lots.
@@ -11,13 +11,13 @@
 --      from what a posted receipt brought, and not more than the lot holds (posted receipts minus deliveries, pending ones included).
 --   6. expiry_radar_notify: 1367 text plus a branch: with the option on, lots with stock left are noticed like items (same steps, holders and dedupe).
 --   The stock per lot and the first-expiry-first suggestion are read by the API from wh_movement_lots (no new function). wh_stock_levels is not changed: the item totals stay as before.
--- Mirror: db/sql/1510_warehouse_lots.sql (same number, byte-identical). Idempotent where it can be.
+-- Mirror: db/sql/3822_warehouse_lots.sql (same number, byte-identical). Idempotent where it can be.
 SELECT set_config('app.region_ids', '*', true);
 
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('warehouse.lots', '{"enabled": false}'::jsonb, 'Lots with expiry per lot and first-expiry-first (1510), off by default. Changed only through admin_set_wh_lots.', now())
+VALUES ('warehouse.lots', '{"enabled": false}'::jsonb, 'Lots with expiry per lot and first-expiry-first (3822), off by default. Changed only through admin_set_wh_lots.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_wh_lots ON settings;
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS wh_movement_lots (
   qty         numeric(14,3) NOT NULL CHECK (qty > 0),
   created_at  timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE wh_movement_lots IS '1510: the lots of a movement line (receipt or delivery note). Written only by wh_create_movement; read per lot by the stock screen and the expiry radar.';
+COMMENT ON TABLE wh_movement_lots IS '3822: the lots of a movement line (receipt or delivery note). Written only by wh_create_movement; read per lot by the stock screen and the expiry radar.';
 CREATE UNIQUE INDEX IF NOT EXISTS wh_movement_lots_line_lot ON wh_movement_lots (line_id, lower(lot_no), (coalesce(expiry_date, 'infinity'::date)));
 CREATE INDEX IF NOT EXISTS wh_movement_lots_item_idx ON wh_movement_lots (item_id, expiry_date);
 CREATE INDEX IF NOT EXISTS wh_movement_lots_movement_idx ON wh_movement_lots (movement_id);
@@ -84,7 +84,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF p_enabled IS NULL THEN PERFORM public.wfe_err1('/enabled', 'required', 'Say whether lots are on.'); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('warehouse.lots', '{"enabled": false}'::jsonb, 'Lots with expiry per lot and first-expiry-first (1510), off by default. Changed only through admin_set_wh_lots.', now())
+  VALUES ('warehouse.lots', '{"enabled": false}'::jsonb, 'Lots with expiry per lot and first-expiry-first (3822), off by default. Changed only through admin_set_wh_lots.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'warehouse.lots' FOR UPDATE;
   cur := public.wh_lots_state();
@@ -206,7 +206,7 @@ BEGIN
     INSERT INTO public.wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, serials, sort_order)
     VALUES (mid, iid, q, qa, ln ->> 'condition', sers, i) RETURNING id INTO lid;
 
-    -- 1510: optional lots of the line (receipt: lot and expiry as received; delivery note: which lots leave). Only while the setting warehouse.lots is on.
+    -- 3822: optional lots of the line (receipt: lot and expiry as received; delivery note: which lots leave). Only while the setting warehouse.lots is on.
     lots := CASE WHEN ln ? 'lots' AND jsonb_typeof(ln -> 'lots') <> 'null' THEN ln -> 'lots' END;
     IF lots IS NOT NULL THEN
       IF NOT lots_on THEN errs := errs || public.reg_err_item('/lines/' || (i - 1) || '/lots', 'lots_off', 'Lots are switched off in Settings > Warehouse.'); CONTINUE; END IF;
@@ -303,7 +303,7 @@ BEGIN
           END LOOP;
         END LOOP;
       END LOOP;
-      -- 1510: lots with stock left, when the setting warehouse.lots is on: one notice per lot, date and step, same dedupe and the same holders.
+      -- 3822: lots with stock left, when the setting warehouse.lots is on: one notice per lot, date and step, same dedupe and the same holders.
       IF public.wh_lots_enabled() THEN
         FOR wrec IN
           SELECT t.item_id AS id, i.item_code, t.lot_no, t.expiry_date AS dt FROM (

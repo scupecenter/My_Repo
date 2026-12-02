@@ -13642,12 +13642,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The warehouse lots option (0.15.1510)
+         * The warehouse lots option (0.15.3822)
          * @description Every signed-in user may read it. `can_edit` is true for a System Admin only. `enabled` is `false` until a System Admin turns it on.
          */
         get: operations["getWarehouseLots"];
         /**
-         * Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.1510)
+         * Turn the warehouse lots on or off (System Admin, reason, step-up, If-Match, audited) (0.15.3822)
          * @description System Admin only (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required.
          *     Saving the value already in force is 409 `invalid_transition`. Audited `wh_lots_update`. Turning it off keeps the lots already recorded; they are hidden until it is on again.
          */
@@ -13667,7 +13667,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stock per lot, oldest expiry first (0.15.1510)
+         * Stock per lot, oldest expiry first (0.15.3822)
          * @description Needs the warehouse view right. `enabled` false (the option is off) returns no items. By default only lots with stock left, `include_empty=true` lists all.
          */
         get: operations["listStockLots"];
@@ -13687,7 +13687,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * First-expiry-first suggestion for a quantity (0.15.1510)
+         * First-expiry-first suggestion for a quantity (0.15.3822)
          * @description Covers `qty` from the lots of the item, the oldest expiry first (a lot without a date last). A suggestion only, nothing is reserved. `short` is what the lots cannot cover.
          */
         get: operations["suggestStockLots"];
@@ -27462,17 +27462,17 @@ export interface components {
             condition?: "Good" | "Faulty" | "Damaged" | null;
             /** @description One serial per unit for a serial-tracked item on PL, DN and RN lines. */
             serials?: string[];
-            /** @description 0.15.1510: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
+            /** @description 0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`). */
             lots?: components["schemas"]["StockMovementLot"][];
         };
-        /** @description 0.15.1510. One lot of a movement line. */
+        /** @description 0.15.3822. One lot of a movement line. */
         StockMovementLot: {
             lot_no: string;
             /** Format: date */
             expiry_date?: string | null;
             qty: number;
         };
-        /** @description 0.15.1510. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default. */
+        /** @description 0.15.3822. The warehouse lots option (setting `warehouse.lots`, migration 3822). Off by default. */
         WarehouseLots: {
             /** @description false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots. */
             enabled: boolean;
@@ -27487,7 +27487,7 @@ export interface components {
         WarehouseLotsInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
         };
-        /** @description 0.15.1510. The stock of one lot of an item. */
+        /** @description 0.15.3822. The stock of one lot of an item. */
         LotLevel: {
             /** Format: uuid */
             item_id: string;
