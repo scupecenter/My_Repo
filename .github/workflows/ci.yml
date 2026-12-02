@@ -22,7 +22,7 @@ env:
   # CI-only test values for the postgres:16 service container. Never reused outside CI.
   CI_PG_SUPERUSER_PASSWORD: ci-only-postgres-test-value
   CI_PMIS_APP_PASSWORD: ci-only-pmis-app-test-value
-  NODE_VERSION: '22'
+  NODE_VERSION: '24'
 
 jobs:
   api:
@@ -232,6 +232,10 @@ jobs:
       - name: Neutral names in live docs
         working-directory: pmis
         run: bash tools/checks/check-neutral-docs.sh
+
+      - name: Register read-visibility report (report only)
+        working-directory: pmis
+        run: node tools/check-register-visibility.mjs
 
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
