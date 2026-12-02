@@ -17872,10 +17872,12 @@ export interface components {
             from_register: string;
             field: string;
             to_register: string;
-            /** @description Read only. */
+            /** @description A record type of the target register; null = any type. Writable since 0.15.4332. */
             target_record_type?: string | null;
             /** @description Read only: the state a record must have to be picked or accepted. */
             target_state?: string;
+            /** @description 0.15.4332: the label fields of the picker, in order (a|b alternates, field>key, @party); a plain token is a field of the target register. */
+            label_fields?: string[];
             same_site?: boolean;
             /** @description Check the id in entry (D60). */
             enforce?: boolean;

@@ -13,6 +13,8 @@ const key = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 const linkBody = z.object({
   from_register: key, field: key, to_register: key,
   enforce: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
+  // 4332: the record type (null = any) and the label fields of the picker are edited on the same screen; the database validates them against the target register.
+  target_record_type: key.nullable().optional(), label_fields: z.array(z.string().trim().min(1).max(80)).min(1).max(6).optional(),
 }).strip();
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.
