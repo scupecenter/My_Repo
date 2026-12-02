@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3270 (2026-12-02): B1, one contract baseline (migration 3270, mirror `db/sql/3270_contract_baseline.sql`). Additive. New setting `warehouse.contract_baseline` (`GET` and `PUT /warehouse/contract-baseline/settings`: `boq_wins`, ON by default; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `contract_baseline_update`). ON: the contract quantity of a warehouse item (`contract_qty` in the item list) is the total of its Contract Quantities (BOQ) lines when it has any, with `contract_qty_source` `boq`; with no BOQ line it is the quantity typed on the item (`item`). The typed quantity is never deleted or changed. OFF: the item's own quantity as before. No new table, column, policy, role or permission key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -12885,6 +12886,50 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MediaGeoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/contract-baseline/settings:
+    get:
+      tags: [warehouse]
+      operationId: getContractBaselineSettings
+      summary: The contract baseline switch (0.15.3270)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `boq_wins` is on by default.
+      x-db-path: contract_baseline_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractBaselineSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setContractBaselineSettings
+      summary: Set the contract baseline switch (reason, step-up, If-Match, audited) (0.15.3270)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Saving the values in force is 409 `invalid_transition`. Audited `contract_baseline_update`.
+      x-step-up: true
+      x-db-path: admin_set_contract_baseline
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractBaselineSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractBaselineSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -33927,6 +33972,23 @@ components:
         updated_by: { type: [object, 'null'] }
         version: { type: integer }
         can_edit: { type: boolean }
+    ContractBaselineSettingsInput:
+      type: object
+      required: [boq_wins, reason]
+      additionalProperties: false
+      properties:
+        boq_wins: { type: boolean, description: "When true, an item with BOQ lines takes the BOQ total as its contract quantity; off keeps the item's own quantity." }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ContractBaselineSettings:
+      type: object
+      description: '0.15.3270. Setting `warehouse.contract_baseline` (migration 3270).'
+      required: [boq_wins, version, can_edit]
+      properties:
+        boq_wins: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
     MediaGeoStatus:
       type: object
       required: [scanned, with_location, panorama, drone, pending]
@@ -36213,6 +36275,7 @@ components:
             as_built_item_code: { type: [string, 'null'], readOnly: true, description: 'The As-Built item linked to this item (Q74).' }
             custom: { type: object, additionalProperties: true, description: 'Values of the extra columns (P6).' }
             deletable: { type: boolean, readOnly: true, description: 'True when nothing points to the item, so it can be deleted for real (0160).' }
+            contract_qty_source: { type: [string, 'null'], enum: [boq, item, null], readOnly: true, description: "0.15.3270. Where `contract_qty` comes from: `boq` (total of the item's approved Contract Quantities lines, when `warehouse.contract_baseline` is on and the caller may view them), `item` (typed on the item) or null." }
             version: { type: integer }
     WarehouseItemInput:
       allOf:
