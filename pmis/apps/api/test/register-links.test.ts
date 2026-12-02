@@ -100,6 +100,8 @@ describe('register links (migration 0409)', () => {
     const regs = r.rows[0].j as { register_key: string; count: number }[];
     expect(Array.isArray(regs)).toBe(true);
     expect(regs.find((x) => x.register_key === 'procurement')?.count).toBe(1);
+    const def = await db.query(`SELECT pg_get_functiondef('public.site_linked_records(uuid)'::regprocedure) AS d`);
+    expect(String(def.rows[0].d)).toContain("'state', t.state");
     await db.query('ROLLBACK');
   });
 });
