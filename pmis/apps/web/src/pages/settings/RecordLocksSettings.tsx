@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 interface Draft { enabled: boolean; excluded_kinds: string[] }
 
@@ -28,6 +29,7 @@ export function RecordLocksSettings() {
   const toggle = (kind: string, on: boolean) => setDraft({ ...d, excluded_kinds: on ? d.excluded_kinds.filter((x) => x !== kind) : [...d.excluded_kinds.filter((x) => x !== kind), kind] });
   return (
     <section className="card space-y-3 p-4" data-testid="page-record-locks">
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
       <h2 className="font-bold">{t('recordLocks.title')}</h2>
       <p className="text-sm text-mute">{t('recordLocks.note')}</p>
       <p className="mono text-xs text-mute" data-testid="record-locks-version">{t('scopeMatch.version', { version: cur.version })}{dirty && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
