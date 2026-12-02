@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2770 (2026-12-02): N-136, the weather overlay (migration 2770, mirror `db/sql/2770_weather_overlay.sql`). Additive. The setting `weather.config` (off by default) with `GET`/`PUT /settings/weather`, and `GET /weather/forecast` (cached days per site, only sites the caller can see). One new table `site_weather` (cache, no direct grant). Free sources only: Open-Meteo and MET Norway.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -16318,6 +16319,74 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/weather:
+    get:
+      tags: [settings]
+      operationId: getWeatherConfig
+      summary: The weather overlay setting (0.15.2770)
+      description: |
+        0.15.2770 (N-136). The setting `weather.config`: `enabled` (false until an admin turns it on), `provider` (`open_meteo` or `met_no`, both free), forecast `days` 1 to 7, `refresh_minutes` 60 to 1440, and the alert
+        thresholds `rain_mm`, `wind_kmh`, `heat_c`. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setWeatherConfig
+      summary: Save the weather overlay setting (reason, If-Match, audited)
+      description: |
+        0.15.2770. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`, code `invalid`): provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c.
+        One audit row `weather_config_update` with before and after values and the reason. Turning it on starts the refresh job within about ten minutes; turning it off hides the overlay and stops the calls.
+      x-db-path: admin_save_weather_config
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/WeatherConfigInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /weather/forecast:
+    get:
+      tags: [dashboard]
+      operationId: getWeatherForecast
+      summary: The cached forecast per site (0.15.2770)
+      description: |
+        0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
+        A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
+        The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
+      x-db-path: weather_forecast_json
+      parameters:
+      - {name: site_ids, in: query, required: false, schema: {type: string}, description: 'Comma list of site ids.'}
+      responses:
+        '200':
+          description: The forecast.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherForecast'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /warranty-dlp/default-months:
     get:
       tags: [registers]
@@ -35541,6 +35610,64 @@ components:
           max: { type: number }
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
+    WeatherConfigInput:
+      type: object
+      required: [enabled, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [open_meteo, met_no] }
+        days: { type: integer, minimum: 1, maximum: 7 }
+        refresh_minutes: { type: integer, minimum: 60, maximum: 1440 }
+        rain_mm: { type: integer, minimum: 1, maximum: 500 }
+        wind_kmh: { type: integer, minimum: 10, maximum: 300 }
+        heat_c: { type: integer, minimum: 20, maximum: 60 }
+    WeatherConfig:
+      description: '0.15.2770. The setting weather.config (off by default).'
+      allOf:
+      - $ref: '#/components/schemas/WeatherConfigInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    WeatherDay:
+      type: object
+      required: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh]
+      properties:
+        date: { type: string, format: date }
+        cond: { type: string, enum: [clear, partly, cloudy, fog, rain, storm, snow, dust] }
+        tmax: { type: [number, 'null'] }
+        tmin: { type: [number, 'null'] }
+        rain_mm: { type: [number, 'null'] }
+        rain_prob: { type: [number, 'null'], description: 'Percent. Null for MET Norway.' }
+        wind_kmh: { type: [number, 'null'] }
+        gust_kmh: { type: [number, 'null'] }
+    WeatherForecast:
+      type: object
+      required: [enabled, provider, days, thresholds, sites]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [open_meteo, met_no] }
+        days: { type: integer }
+        thresholds:
+          type: object
+          required: [rain_mm, wind_kmh, heat_c]
+          properties:
+            rain_mm: { type: integer }
+            wind_kmh: { type: integer }
+            heat_c: { type: integer }
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site_id, provider, fetched_at, days]
+            properties:
+              site_id: { type: string, format: uuid }
+              provider: { type: string, enum: [open_meteo, met_no] }
+              fetched_at: { type: string, format: date-time }
+              days: { type: array, items: { $ref: '#/components/schemas/WeatherDay' } }
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]

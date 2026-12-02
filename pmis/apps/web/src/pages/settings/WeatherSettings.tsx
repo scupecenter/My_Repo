@@ -1,0 +1,79 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useWeatherConfig, useSetWeatherConfig, type WeatherConfigInput } from "@/api/weather";
+import { errText, FormDialog } from "@/components/FormDialog";
+import { QueryFallback } from "@/components/States";
+import { useToast } from "@/components/Toast";
+import { WeatherCredit } from "@/components/WeatherBadge";
+import { fieldErrors } from "@/lib/fields";
+import { FieldErr } from "./Calendar";
+
+const NUM: { key: "days" | "refresh_minutes" | "rain_mm" | "wind_kmh" | "heat_c"; min: number; max: number; step: number }[] = [
+  { key: "days", min: 1, max: 7, step: 1 },
+  { key: "refresh_minutes", min: 60, max: 1440, step: 30 },
+  { key: "rain_mm", min: 1, max: 500, step: 1 },
+  { key: "wind_kmh", min: 10, max: 300, step: 5 },
+  { key: "heat_c", min: 20, max: 60, step: 1 },
+];
+
+/**
+ * Settings, Screens, Weather (contract 0.15.2770, N-136): the weather forecast per site on the Site Map and the Daily Plan. OFF by default. Two free sources, no key and no cost.
+ * The server asks the source (never the browser), so the pages' security policy is unchanged. The thresholds mark a day as a risk (heavy rain, strong wind, heat).
+ * Own save, reason, If-Match and audit row.
+ */
+export function WeatherSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useWeatherConfig();
+  const save = useSetWeatherConfig();
+  const [draft, setDraft] = useState<WeatherConfigInput | null>(null);
+  const [open, setOpen] = useState(false);
+  const errs = fieldErrors(save.error);
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="weather-settings-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="weather-settings-loading" />;
+  const s = q.data;
+  const v: WeatherConfigInput = draft ?? { enabled: s.enabled, provider: s.provider, days: s.days, refresh_minutes: s.refresh_minutes, rain_mm: s.rain_mm, wind_kmh: s.wind_kmh, heat_c: s.heat_c };
+  const bad = NUM.some((n) => !Number.isInteger(v[n.key]) || v[n.key] < n.min || v[n.key] > n.max);
+  return (
+    <div className="space-y-4" data-testid="page-weather-settings">
+      <section className="card space-y-3 p-4">
+        <div><h2 className="font-bold">{t("weatherSettings.title")}</h2><p className="text-sm text-mute">{t("weatherSettings.note")}</p></div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="weather-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
+          {t("weatherSettings.enabled")}
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("weatherSettings.provider")}</span>
+          <select className="input mt-1 w-full max-w-xl" data-testid="weather-provider" value={v.provider} onChange={(e) => setDraft({ ...v, provider: e.target.value as WeatherConfigInput["provider"] })}>
+            <option value="open_meteo">{t("weatherSettings.p_open_meteo")}</option>
+            <option value="met_no">{t("weatherSettings.p_met_no")}</option>
+          </select>
+          <span className="block text-xs text-mute" data-testid="weather-provider-note">{t(`weatherSettings.n_${v.provider}`)}</span>
+          <span className="mt-1 block"><WeatherCredit provider={v.provider} /></span>
+          <FieldErr errs={errs} path="/provider" />
+        </label>
+        <div className="flex flex-wrap gap-4">
+          {NUM.map((n) => (
+            <label key={n.key} className="block text-sm">
+              <span className="font-semibold">{t(`weatherSettings.${n.key}`)}</span>
+              <input type="number" dir="ltr" className="input mt-1 w-28" min={n.min} max={n.max} step={n.step} aria-invalid={v[n.key] < n.min || v[n.key] > n.max || undefined} data-testid={`weather-${n.key}`} value={Number.isFinite(v[n.key]) ? v[n.key] : ""}
+                onChange={(e) => setDraft({ ...v, [n.key]: e.target.value === "" ? NaN : Number(e.target.value) })} />
+              <span className="block text-xs text-mute">{t(`weatherSettings.${n.key}_hint`, { min: n.min, max: n.max })}</span>
+              <FieldErr errs={errs} path={`/${n.key}`} />
+            </label>
+          ))}
+        </div>
+        {bad && <p role="alert" className="text-xs text-lateInk" data-testid="weather-invalid">{t("weatherSettings.invalid")}</p>}
+      </section>
+      {s.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: s.updated_by.display_name, at: s.updated_at ?? "" })}</p>}
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-accent" data-testid="weather-save" disabled={!draft || bad} onClick={() => setOpen(true)}>{t("common.save")}</button>
+        <button type="button" className="btn" data-testid="weather-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
+      </div>
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="weather-dialog" title={t("weatherSettings.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } })} />
+      )}
+    </div>
+  );
+}

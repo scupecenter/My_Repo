@@ -1695,6 +1695,7 @@
     "section_screens_interface": "Interface",
     "section_screens_field-mode": "Field mode",
     "section_screens_map": "Map",
+    "section_screens_weather": "Weather",
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
@@ -6661,6 +6662,50 @@
     "method": "Method",
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
+  },
+  "weather": {
+    "title": "Weather",
+    "none_yet": "No forecast for this site yet. It appears after the next refresh.",
+    "panel_title": "Weather risk",
+    "panel_count": "{{risk}} of {{covered}} sites with a forecast cross a limit",
+    "all_clear": "No site crosses a rain, wind or heat limit in the next {{days}} days.",
+    "more": "{{n}} more sites not shown.",
+    "cond": {
+      "clear": "Clear",
+      "partly": "Partly cloudy",
+      "cloudy": "Cloudy",
+      "fog": "Fog",
+      "rain": "Rain",
+      "storm": "Thunderstorm",
+      "snow": "Snow",
+      "dust": "Dust"
+    },
+    "risk": {
+      "rain": "Heavy rain",
+      "wind": "Strong wind",
+      "heat": "Heat"
+    }
+  },
+  "weatherSettings": {
+    "title": "Weather overlay",
+    "note": "Shows the weather forecast of each site on the site map and in the Daily Plan, because weather is a common reason a task is not finished or a plan is postponed. Off by default. Free sources only, no key and no cost. The server asks the source; the browser never does.",
+    "enabled": "Show the weather forecast",
+    "provider": "Free source",
+    "p_open_meteo": "Open-Meteo",
+    "p_met_no": "MET Norway",
+    "n_open_meteo": "Free for non-commercial use only (under 10,000 calls a day, credit required). If the workspace counts as commercial use, choose MET Norway or ask Open-Meteo for a plan.",
+    "n_met_no": "Free, no key. Credit required. Asks clients to call rarely; the cache keeps calls low.",
+    "days": "Forecast days",
+    "days_hint": "{{min}} to {{max}}",
+    "refresh_minutes": "Refresh every (minutes)",
+    "refresh_minutes_hint": "{{min}} to {{max}}; the forecast of a site is fetched again after this time.",
+    "rain_mm": "Heavy rain from (mm a day)",
+    "rain_mm_hint": "{{min}} to {{max}}",
+    "wind_kmh": "Strong wind from (km/h)",
+    "wind_kmh_hint": "{{min}} to {{max}}; gusts count too.",
+    "heat_c": "Heat from (°C)",
+    "heat_c_hint": "{{min}} to {{max}}; the day's high.",
+    "invalid": "Check the highlighted numbers: each must be a whole number inside its range."
   },
   "warrantyMonths": {
     "title": "Default warranty months",
