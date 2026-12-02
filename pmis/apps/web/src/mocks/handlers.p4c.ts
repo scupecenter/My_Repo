@@ -138,6 +138,20 @@ export const p4cHandlers = [
       .map((o: MockRecord) => ({ entity_id: o.entity_id, record_id: o.id, state: o.state, pending_issue: o.data.pending_issue, issue_status: o.data.issue_status, raised_date: o.data.raised_date }));
     return HttpResponse.json({ items });
   }),
+  // LNK-S3: the chain of an order (one step in the mock: the records whose link field names the order)
+  http.get(`${B}/registers/procurement/:entity_id/chain`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const root = R().records.find((o: MockRecord) => o.register_key === 'procurement' && o.entity_id === params.entity_id && o.state !== 'voided');
+    if (!root) return HttpResponse.json({ type: 'about:blank', title: 'Not found', status: 404, code: 'not_found' }, { status: 404 });
+    const linked = R().records.filter((o: MockRecord) => o.state !== 'voided' && o.register_key !== 'procurement' && (o.data.procurement_order_id === params.entity_id || o.data.procurement_record_id === params.entity_id));
+    const node = (o: MockRecord, depth: number) => ({ register_key: o.register_key, entity_id: o.entity_id, record_id: o.id, record_type: o.record_type ?? null, state: o.state, site_id: null, title: String(o.data.doc_no ?? o.data.po_wo_no ?? o.entity_id.slice(0, 8)), depth });
+    return HttpResponse.json({
+      root: { register_key: 'procurement', entity_id: params.entity_id },
+      nodes: [node(root, 0), ...linked.map((o: MockRecord) => node(o, 1))],
+      edges: linked.map((o: MockRecord) => ({ from: { register_key: o.register_key, entity_id: o.entity_id }, to: { register_key: 'procurement', entity_id: params.entity_id }, field: o.data.procurement_order_id === params.entity_id ? 'procurement_order_id' : 'procurement_record_id', direction: 'to' })),
+      capped: false,
+    });
+  }),
   http.get(`${B}/registers/procurement/:entity_id/receipts`, ({ params }) => {
     const g = guard(); if (g) return g;
     const items = R().records

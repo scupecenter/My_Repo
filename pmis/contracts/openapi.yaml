@@ -15169,6 +15169,27 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/procurement/{entity_id}/chain:
+    get:
+      tags: [registers]
+      operationId: getProcurementOrderChain
+      summary: The chain of one Procurement order (LNK-S3)
+      description: |
+        Read only, no table. The records linked to the order, then the records linked to those, up to 3 steps, each record once, with the link between each pair
+        (built on the related-records reader, so the view right and the region of every register apply: a record the caller cannot read is not a node).
+        At most 150 records; `capped` is true when more exist. Needs the Procurement view right; an order the caller cannot see answers 404.
+      parameters:
+      - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The chain.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProcurementOrderChain'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/{entity_id}/related:
     get:
       tags: [registers]
@@ -33273,6 +33294,37 @@ components:
         issue_status: { type: string }
         raised_date: { type: string }
         resolution_date: { type: string }
+    ProcurementOrderChain:
+      type: object
+      description: 'LNK-S3. The chain of one Procurement order: the linked records (up to 3 steps), each once, and the links between them.'
+      required: [root, nodes, edges, capped]
+      properties:
+        root: { type: object, required: [register_key, entity_id], properties: { register_key: { type: string }, entity_id: { type: string, format: uuid } } }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [register_key, entity_id, record_id, record_type, state, site_id, title, depth]
+            properties:
+              register_key: { type: string }
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              record_type: { type: string, nullable: true }
+              state: { type: string }
+              site_id: { type: string, format: uuid, nullable: true }
+              title: { type: string }
+              depth: { type: integer, minimum: 0, maximum: 3, description: 'Steps from the order (0 is the order).' }
+        edges:
+          type: array
+          items:
+            type: object
+            required: [from, to, field, direction]
+            properties:
+              from: { type: object, required: [register_key, entity_id], properties: { register_key: { type: string }, entity_id: { type: string, format: uuid } } }
+              to: { type: object, required: [register_key, entity_id], properties: { register_key: { type: string }, entity_id: { type: string, format: uuid } } }
+              field: { type: string, description: 'The link field.' }
+              direction: { type: string, enum: [to, from], description: 'As in the related-records reader, seen from `from`: to = `from` names `to`; from = `to` names `from`.' }
+        capped: { type: boolean, description: 'True when the 150-record limit stopped the walk.' }
     ProcurementOrderReceipt:
       type: object
       description: '0.15.91. A warehouse receipt (PL or OPEN) against a Procurement order.'

@@ -334,3 +334,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Order chain (LNK-S3).** `orderChain` repeats `record_related` from a Procurement order (3 steps, 150 records); view right and region come from the reader. A new declared link shows in the chain with no new code.

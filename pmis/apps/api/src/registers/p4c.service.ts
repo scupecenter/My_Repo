@@ -18,6 +18,12 @@ const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().
  * Work package P4c (migration 0063, contract 0.12.11): the HLC record names its purchase requests (Q150), the Dismantle order picker (Q114) and the one-time
  * migration of the legacy HLC requests into Procurement drafts (Q139). The database decides every rule; the API checks the module and the region first.
  */
+export const CHAIN_DEPTH = 3;
+export const CHAIN_MAX_NODES = 150;
+export interface OrderChainNode { register_key: string; entity_id: string; record_id: string; record_type: string | null; state: string; site_id: string | null; title: string; depth: number }
+export interface OrderChainEdge { from: { register_key: string; entity_id: string }; to: { register_key: string; entity_id: string }; field: string; direction: string }
+export interface OrderChain { root: { register_key: string; entity_id: string }; nodes: OrderChainNode[]; edges: OrderChainEdge[]; capped: boolean }
+
 @Injectable()
 export class P4cService {
   constructor(
@@ -217,6 +223,52 @@ export class P4cService {
         return { ...g, items: g.items.slice(start, start + limit), total: g.items.length, offset: start, capped: g.items.length >= 200 };
       });
     return { groups };
+  }
+
+  /**
+   * LNK-S3. GET /registers/procurement/{entity_id}/chain : the chain of one order. The linked records of the order, then the records linked to those (up to 3 steps),
+   * each record once, with the link between each pair. Built on record_related, so the view right and region of every register apply inside the database: a record
+   * the caller may not read is neither a node nor counted. No table; read only. At most 150 records (`capped` says so).
+   */
+  async orderChain(auth: AuthContext, entityId: string): Promise<OrderChain> {
+    if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    await this.access.requireRegions('procurement', 'view');
+    type Item = { entity_id: string; record_id: string; record_type?: string; state?: string; site_id?: string; title?: string };
+    const read = (key: string, id: string) => this.registers.call<{ direction: string; register_key: string; field: string; items: Item[] }[]>(auth, Prisma.sql`SELECT record_related(${key}::text, ${id}::uuid) AS r`);
+    const first = await read('procurement', entityId);
+    const nodes = new Map<string, OrderChainNode>();
+    const edges: OrderChainEdge[] = [];
+    const edgeSeen = new Set<string>();
+    let capped = false;
+    // the order itself: found as a node only when the caller can read it (record_related returns nothing otherwise)
+    const rootRows = await this.registers.call<{ record_id: string; record_type: string | null; state: string; site_id: string | null; title: string | null }[]>(auth, Prisma.sql`
+      SELECT r.id::text AS record_id, r.record_type, r.state::text AS state, r.site_id::text AS site_id,
+             coalesce(nullif(r.data ->> 'po_wo_no', ''), nullif(r.data ->> 'pr_no', ''), left(r.entity_id::text, 8)) AS title
+        FROM register_records r WHERE r.register_key = 'procurement' AND r.entity_id = ${entityId}::uuid AND r.is_current AND r.state <> 'voided'`);
+    if (rootRows.length === 0) throw problems.notFound();
+    const root = rootRows[0]!;
+    nodes.set(`procurement:${entityId}`, { register_key: 'procurement', entity_id: entityId, record_id: root.record_id, record_type: root.record_type, state: root.state, site_id: root.site_id, title: root.title ?? entityId.slice(0, 8), depth: 0 });
+    let frontier: { key: string; id: string }[] = [{ key: 'procurement', id: entityId }];
+    for (let depth = 1; depth <= CHAIN_DEPTH && frontier.length > 0; depth += 1) {
+      const next: { key: string; id: string }[] = [];
+      for (const f of frontier) {
+        const groups = depth === 1 && f.id === entityId ? first : await read(f.key, f.id);
+        for (const g of groups) {
+          for (const it of g.items) {
+            const nk = `${g.register_key}:${it.entity_id}`;
+            const ek = [`${f.key}:${f.id}`, nk, g.field].sort().join('|');
+            if (!nodes.has(nk)) {
+              if (nodes.size >= CHAIN_MAX_NODES) { capped = true; continue; }
+              nodes.set(nk, { register_key: g.register_key, entity_id: it.entity_id, record_id: it.record_id, record_type: it.record_type ?? null, state: it.state ?? '', site_id: it.site_id ?? null, title: it.title ?? it.entity_id.slice(0, 8), depth });
+              next.push({ key: g.register_key, id: it.entity_id });
+            }
+            if (!edgeSeen.has(ek)) { edgeSeen.add(ek); edges.push({ from: { register_key: f.key, entity_id: f.id }, to: { register_key: g.register_key, entity_id: it.entity_id }, field: g.field, direction: g.direction }); }
+          }
+        }
+      }
+      frontier = next;
+    }
+    return { root: { register_key: 'procurement', entity_id: entityId }, nodes: [...nodes.values()], edges, capped };
   }
 
   /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason and step-up). */

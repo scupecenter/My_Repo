@@ -1,7 +1,8 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
+import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useOrderChain, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
@@ -220,6 +221,33 @@ export function OrderReceipts({ entityId }: { entityId: string }) {
             ))}
           </ul>
         )}
+    </section>
+  );
+}
+
+/** LNK-S3: the chain of an approved Procurement order, the linked records grouped by the number of steps from the order. */
+export function OrderChain({ entityId }: { entityId: string }) {
+  const { t } = useTranslation();
+  const q = useOrderChain(entityId);
+  if (q.isError || !q.data) return null;
+  const nodes = q.data.nodes.filter((n) => n.depth > 0);
+  return (
+    <section aria-labelledby="rs-chain" data-testid="reg-section-chain" className="space-y-2">
+      <h3 id="rs-chain" className="font-semibold">{t('p4c.chain_title')}</h3>
+      {nodes.length === 0
+        ? <p className="text-sm text-mute" data-testid="reg-chain-empty">{t('p4c.chain_none')}</p>
+        : (
+          <ul className="space-y-1 text-sm" data-testid="reg-chain">
+            {nodes.map((n) => (
+              <li key={`${n.register_key}:${n.entity_id}`} className="flex flex-wrap gap-x-3" style={{ paddingInlineStart: `${(n.depth - 1) * 16}px` }} data-testid={`reg-chain-${n.register_key}-${n.entity_id}`}>
+                <span className="text-mute">{t(`related.register.${n.register_key}`, { defaultValue: n.register_key })}</span>
+                <Link className="mono underline" to={`/registers/${n.register_key}?record=${n.record_id}`}>{n.title}</Link>
+                <span className="text-mute">{n.state}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      {q.data.capped && <p className="text-xs text-mute" data-testid="reg-chain-capped">{t('p4c.chain_capped')}</p>}
     </section>
   );
 }
