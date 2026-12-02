@@ -27,7 +27,9 @@ The system models the standard telecom site-delivery pipeline:
 - **Regional, row-level security**: every query is filtered by the user's regions and role directly in the database.
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
 - **Generic register framework**: typed records with validation, child lists, file references, list catalogues, and governed import/export templates — new registers are defined by configuration, not new code.
+- **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide table, board, feed, map, calendar, chart) chosen from one View menu, remembered per user and register, with saved views.
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
+- **Pinned records and sites follow you**: record and site pins are kept in your profile pin list instead of one browser's storage, so they show on every device; the browser keeps the name, path and changed-since-you-opened-it dot, and a pin it has not seen fills in from the live read.
 - **Dashboard screen settings**: Settings > Screens > Dashboard opens with a card that gathers the dashboard display options: a preview written with the saved format, the state of each option, a reset of all options to their defaults (with a reason), and a reset of the dashboard choices kept in this browser.
 - **Dashboard print and export**: a printed dashboard or card can carry the filter it shows (tab, date, region, cluster, scenario, phase, stream, view), and cards that hold a table get a one-card CSV; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard keyboard and still page**: J and K move between the dashboard cards, and a still dashboard turns every transition, counter and chart animation off while it is open; reduced motion of the device or of Settings > Screens > Motion is always respected. Both options are off by default in Settings > Screens > Dashboard.
@@ -78,6 +80,7 @@ The full map, with diagrams, is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 - **Files**: pluggable storage (local or S3-compatible) with per-file encryption keys and virus scanning on upload.
 - **Design system**: shared tokens (`pmis/design/tokens.*`) synced into the web app.
 - **Whiteboards**: a canvas of sticky notes with mind-map branches for rollout planning sessions; drag or use the arrow keys, colour, hide (never delete), internal only. Menu Library > Whiteboards; switch and note limit in Settings > Screens > Whiteboard (EN/AR). Plan `pmis/docs/plans/2026-11-29-whiteboards.md`.
+- **On-Air board of the regions**: a dashboard card that ranks the regions by the sites they took On-Air this month, with the streak in months; read only, switch in Settings > Screens > Motion (EN/AR). Spec `pmis/docs/spec/on-air-board.md`.
 
 Design principles: contract-first, database-enforced authorization, immutable history, configuration over code, and no deletions (records are withdrawn, never erased).
 
