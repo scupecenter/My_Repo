@@ -35163,7 +35163,7 @@ components:
           minProperties: 2
     StockLevel:
       type: object
-      required: [item_id, on_hand, reserved, pending_issue, pending_return, available]
+      required: [item_id, item_code, item_name, uom, on_hand, reserved, pending_issue, pending_return, available]
       properties:
         item_id: { type: string, format: uuid }
         item_code: { type: string }

@@ -26453,9 +26453,9 @@ export interface components {
         StockLevel: {
             /** Format: uuid */
             item_id: string;
-            item_code?: string;
-            item_name?: string;
-            uom?: string;
+            item_code: string;
+            item_name: string;
+            uom: string;
             /**
              * Format: uuid
              * @description null = central warehouse; set = net quantity on that site.
