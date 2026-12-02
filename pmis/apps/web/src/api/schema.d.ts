@@ -13863,6 +13863,140 @@ export interface paths {
         patch: operations["updateSnag"];
         trace?: never;
     };
+    "/voice-notes/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The voice notes setting
+         * @description 0.15.2520. Readable by every signed-in person. Voice notes are off by default.
+         */
+        get: operations["getVoiceConfig"];
+        /**
+         * Change the voice notes setting (audited, reason required)
+         * @description 0.15.2520. Send `If-Match`. Only the fields sent change. `retention_days` null keeps every note for ever. admin.settings.
+         */
+        put: operations["setVoiceConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The voice notes of a site, a task or a snag
+         * @description 0.15.2520. Follows the read scope of the record. `can_add` says whether the caller has the edit right in its region. Withdrawn and purged notes are not listed.
+         */
+        get: operations["listVoiceNotes"];
+        put?: never;
+        /**
+         * Add a voice note
+         * @description 0.15.2520. Needs the switch on and the edit right in the region of the record (sites for a site or task, quality for a snag). The type is decided from the bytes (webm, m4a, ogg, wav, mp3). The file is virus scanned before it is stored; a refused file is 422 file_rejected and nothing is stored. Over the size limit is 413; longer than the limit is 422.
+         */
+        post: operations["addVoiceNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The audio of a note
+         * @description 0.15.2520. Streams the stored audio; answers a single Range request (206) so a phone can seek. Follows the read scope of the record.
+         */
+        get: operations["getVoiceNoteAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Type or clear the transcript of a note
+         * @description 0.15.2520. A person types it; nothing is sent to any service. Needs the edit right in the region of the record and the transcript option on. Empty or null clears it.
+         */
+        put: operations["setVoiceNoteTranscript"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice-notes/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a note (hide it)
+         * @description 0.15.2520. The author, or admin.settings. The audio stays in the store; it is hidden. Audited with the reason.
+         */
+        post: operations["withdrawVoiceNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/voice-notes/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the notes older than the retention (admin run)
+         * @description 0.15.2520. admin.settings. Refused (422) while `retention_days` is null. Marks the old notes purged and removes their objects from the store. No background job runs this.
+         */
+        post: operations["purgeVoiceNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/snags/{snag_id}/photos": {
         parameters: {
             query?: never;
@@ -16369,6 +16503,49 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        VoiceConfig: {
+            version: number;
+            enabled: boolean;
+            max_seconds: number;
+            max_mb: number;
+            /** @description null = no auto-delete (the default). */
+            retention_days: number | null;
+            transcript: boolean;
+        };
+        VoiceConfigInput: {
+            enabled?: boolean;
+            max_seconds?: number;
+            max_mb?: number;
+            retention_days?: number | null;
+            transcript?: boolean;
+            reason: string;
+        };
+        VoiceNote: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            target_type: "site" | "task" | "snag";
+            /** Format: uuid */
+            target_id: string;
+            mime_type: string;
+            size_bytes: number;
+            duration_ms: number;
+            transcript?: string | null;
+            /** Format: uuid */
+            created_by?: string;
+            author_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            mine: boolean;
+            purged?: boolean;
+        };
+        VoiceNotes: {
+            enabled: boolean;
+            transcript: boolean;
+            max_seconds: number;
+            can_add: boolean;
+            items: components["schemas"]["VoiceNote"][];
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -55755,6 +55932,254 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getVoiceConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setVoiceConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVoiceNotes: {
+        parameters: {
+            query: {
+                target_type: "site" | "task" | "snag";
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notes, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNotes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addVoiceNote: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @enum {string} */
+                    target_type: "site" | "task" | "snag";
+                    /** Format: uuid */
+                    target_id: string;
+                    duration_ms: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getVoiceNoteAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The audio. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/*": string;
+                };
+            };
+            /** @description A part of the audio. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description The range cannot be served. */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setVoiceNoteTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceNote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    withdrawVoiceNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    purgeVoiceNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        purged: number;
+                        removed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     uploadSnagPhoto: {

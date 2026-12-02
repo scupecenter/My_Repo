@@ -1,0 +1,115 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { mapDbError } from '../common/db-errors';
+import { ProblemException } from '../common/problem';
+import { parse } from '../common/zod';
+import { DbService } from '../db/db.service';
+import { StorageService, newObjectKey } from '../documents/storage.service';
+import { sniffAudio } from './voice-sniff';
+
+type Json = Record<string, unknown>;
+
+const target = z.object({ target_type: z.enum(['site', 'task', 'snag']), target_id: z.string().uuid() }).strict();
+const upload = target.extend({ duration_ms: z.coerce.number().int().min(500).max(600000) }).strict();
+const configSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    transcript: z.boolean().optional(),
+    max_seconds: z.number().int().min(10).max(600).optional(),
+    max_mb: z.number().int().min(1).max(25).optional(),
+    retention_days: z.number().int().min(30).max(3650).nullable().optional(),
+    reason: z.string().min(3).max(500),
+  })
+  .strict();
+const transcriptSchema = z.object({ text: z.string().max(4000).nullable() }).strict();
+const reasonSchema = z.object({ reason: z.string().min(3).max(500) }).strict();
+
+/** Voice notes (migration 2520, contract 0.15.2520). The database decides every rule (setting, region, right, size, length); this carries the call and the audio. */
+@Injectable()
+export class VoiceService {
+  constructor(private readonly db: DbService, private readonly storage: StorageService) {}
+
+  private async run<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]?.r as T;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The settings changed since you read them. Reload and try again.' });
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  config(): Promise<Json> {
+    return this.run<Json>(Prisma.sql`SELECT voice_config_get() AS r`);
+  }
+
+  saveConfig(version: number | null, raw: unknown): Promise<Json> {
+    const { reason, ...cfg } = parse(configSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT voice_config_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+  }
+
+  list(q: unknown): Promise<Json> {
+    const t = parse(target, q);
+    return this.run<Json>(Prisma.sql`SELECT voice_list(${t.target_type}::text, ${t.target_id}::uuid) AS r`);
+  }
+
+  /** The audio is checked, scanned and stored first; the row follows. A row that the database refuses removes the object again. */
+  async add(file: { buffer: Buffer } | undefined, fields: unknown): Promise<Json> {
+    const b = parse(upload, fields);
+    if (!file) throw new ProblemException(422, 'validation_failed', { detail: 'Send the recording as the multipart field "file".', errors: [{ path: '/file', code: 'required', message: 'Send the recording as the multipart field "file".' }] });
+    // the read and write checks, the switch and the limits come before anything is stored
+    const state = await this.run<{ enabled: boolean; can_add: boolean }>(Prisma.sql`SELECT voice_list(${b.target_type}::text, ${b.target_id}::uuid) AS r`);
+    if (!state.enabled) throw new ProblemException(403, 'action_forbidden', { detail: 'Voice notes are off.' });
+    if (!state.can_add) throw new ProblemException(403, 'action_forbidden', { detail: 'You need the edit right in the region of this record.' });
+    const cfg = await this.config();
+    if (file.buffer.length > Number(cfg.max_mb) * 1048576) throw new ProblemException(413, 'file_too_large', { detail: `A voice note may be ${String(cfg.max_mb)} MB at most.`, extra: { max_mb: cfg.max_mb } });
+    if (b.duration_ms > Number(cfg.max_seconds) * 1000) throw new ProblemException(422, 'validation_failed', { detail: `A voice note may be ${String(cfg.max_seconds)} seconds at most.`, errors: [{ path: '/duration_ms', code: 'too_long', message: `At most ${String(cfg.max_seconds)} seconds.` }] });
+    const sn = sniffAudio(file.buffer);
+    if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: 'format_not_allowed' }, errors: [{ path: '/file', code: 'format_not_allowed', message: sn.detail }] });
+    const key = newObjectKey('docs');
+    await this.storage.store.put(key, file.buffer); // clamd scans first; an infected file is refused with 422 and never stored
+    try {
+      const meta = { storage_key: key, mime_type: sn.mime, ext: sn.ext, size_bytes: file.buffer.length, sha256: createHash('sha256').update(file.buffer).digest('hex'), duration_ms: b.duration_ms };
+      return await this.run<Json>(Prisma.sql`SELECT voice_add(${b.target_type}::text, ${b.target_id}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`);
+    } catch (e) {
+      await this.storage.store.remove(key).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  async audio(id: string): Promise<{ buffer: Buffer; mime: string }> {
+    const r = await this.run<{ storage_key: string; mime_type: string }>(Prisma.sql`SELECT voice_get(${id}::uuid) AS r`);
+    return { buffer: await this.storage.store.get(r.storage_key), mime: r.mime_type };
+  }
+
+  setTranscript(id: string, raw: unknown): Promise<Json> {
+    const b = parse(transcriptSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT voice_transcript_set(${id}::uuid, ${b.text}::text) AS r`);
+  }
+
+  async withdraw(id: string, raw: unknown): Promise<void> {
+    const b = parse(reasonSchema, raw);
+    await this.run<unknown>(Prisma.sql`SELECT true AS r FROM (SELECT voice_withdraw(${id}::uuid, ${b.reason}::text)) x`);
+  }
+
+  /** The retention run: the database purges the rows and returns the keys; the objects are removed after. Refused while retention_days is null. */
+  async purge(raw: unknown): Promise<Json> {
+    const b = parse(reasonSchema, raw);
+    const r = await this.run<{ count: number; keys: string[] }>(Prisma.sql`SELECT voice_purge(${b.reason}::text) AS r`);
+    let removed = 0;
+    for (const k of r.keys) {
+      try {
+        await this.storage.store.remove(k);
+        removed++;
+      } catch {
+        /* an object that is already gone is not an error */
+      }
+    }
+    return { purged: r.count, removed };
+  }
+}

@@ -775,6 +775,8 @@
     "tab_unread": "Unread",
     "tab_priority": "Priority"
   },
+  "voice": {"title": "Voice notes", "none": "No voice notes yet.", "record": "Record a voice note", "record_phone": "Record with the phone", "recording": "Recording", "stop": "Stop", "save": "Save note", "discard": "Discard", "saved": "Voice note saved", "mic_denied": "The microphone is not available. Allow it in the browser and try again.", "unreadable": "This recording cannot be read.", "too_long": "A voice note may be {{n}} seconds at most.", "add_transcript": "Add transcript", "edit_transcript": "Edit transcript", "withdraw": "Withdraw", "withdrawn": "Voice note withdrawn"},
+  "vns": {"title": "Voice notes", "note": "A short voice recording on a site, a task or a snag, stored with the virus scan like any file. Off by default. Nothing is sent to any outside service; a transcript is typed by a person.", "enabled": "Voice notes are on", "transcript": "Allow a typed transcript", "secs": "Longest note (seconds)", "mb": "Largest file (MB)", "days": "Retention (days)", "days_none": "Never", "days_note": "Leave retention empty to keep every note for ever (the default). With a number, nothing is removed by itself: an administrator runs the removal below.", "purge_title": "Remove old notes", "purge_off": "Retention is empty, so nothing is removed.", "purge_note": "Removes the notes older than {{n}} days from the store. This cannot be undone.", "purge_run": "Remove old notes now", "purged": "{{n}} note(s) removed"},
   "common": {
     "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",

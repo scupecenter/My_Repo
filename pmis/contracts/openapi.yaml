@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2520 (2026-12-02): Voice notes (migration 2520, mirror `db/sql/2520_voice_notes.sql`; spec `docs/plans/specs/voice-notes.md`). Additive, default OFF. A short audio recording on a site, a task or a snag, stored in the existing encrypted store with the virus scan; an optional transcript typed by a person; no external service. New paths `/voice-notes` (config, list, add, audio, transcript, withdraw) and `/admin/voice-notes/purge`.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -594,6 +595,8 @@ tags:
     description: "Read-only System/Error Log, separate from the Audit Log."
   - name: dashboard
     description: "Dashboard KPIs (P3 shapes, refined against the legacy dashboard)."
+  - name: voice
+    description: "Voice notes: short audio recordings on a site, a task or a snag (0.15.2520). Off by default."
   - name: project-status
     description: "Project Status with the weight-set version, and weekly snapshots."
   - name: record-templates
@@ -21575,6 +21578,186 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /voice-notes/config:
+    get:
+      tags: [voice]
+      operationId: getVoiceConfig
+      summary: The voice notes setting
+      description: 0.15.2520. Readable by every signed-in person. Voice notes are off by default.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [voice]
+      operationId: setVoiceConfig
+      summary: Change the voice notes setting (audited, reason required)
+      description: 0.15.2520. Send `If-Match`. Only the fields sent change. `retention_days` null keeps every note for ever. admin.settings.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VoiceConfigInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voice-notes:
+    get:
+      tags: [voice]
+      operationId: listVoiceNotes
+      summary: The voice notes of a site, a task or a snag
+      description: 0.15.2520. Follows the read scope of the record. `can_add` says whether the caller has the edit right in its region. Withdrawn and purged notes are not listed.
+      parameters:
+        - { name: target_type, in: query, required: true, schema: { type: string, enum: [site, task, snag] } }
+        - { name: target_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The notes, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceNotes'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [voice]
+      operationId: addVoiceNote
+      summary: Add a voice note
+      description: 0.15.2520. Needs the switch on and the edit right in the region of the record (sites for a site or task, quality for a snag). The type is decided from the bytes (webm, m4a, ogg, wav, mp3). The file is virus scanned before it is stored; a refused file is 422 file_rejected and nothing is stored. Over the size limit is 413; longer than the limit is 422.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, target_type, target_id, duration_ms]
+              properties:
+                file: {type: string, format: binary}
+                target_type: {type: string, enum: [site, task, snag]}
+                target_id: {type: string, format: uuid}
+                duration_ms: {type: integer, minimum: 500, maximum: 600000}
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voice-notes/{id}/audio:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [voice]
+      operationId: getVoiceNoteAudio
+      summary: The audio of a note
+      description: 0.15.2520. Streams the stored audio; answers a single Range request (206) so a phone can seek. Follows the read scope of the record.
+      responses:
+        '200': { description: The audio., content: { 'audio/*': { schema: { type: string, format: binary } } } }
+        '206': { description: A part of the audio. }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '416': { description: The range cannot be served. }
+  /voice-notes/{id}/transcript:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [voice]
+      operationId: setVoiceNoteTranscript
+      summary: Type or clear the transcript of a note
+      description: 0.15.2520. A person types it; nothing is sent to any service. Needs the edit right in the region of the record and the transcript option on. Empty or null clears it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              additionalProperties: false
+              properties:
+                text: { type: [string, 'null'], maxLength: 4000 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoiceNote'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /voice-notes/{id}/withdraw:
+    parameters:
+    - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [voice]
+      operationId: withdrawVoiceNote
+      summary: Withdraw a note (hide it)
+      description: 0.15.2520. The author, or admin.settings. The audio stays in the store; it is hidden. Audited with the reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '204': { description: Withdrawn. }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/voice-notes/purge:
+    post:
+      tags: [voice]
+      operationId: purgeVoiceNotes
+      summary: Remove the notes older than the retention (admin run)
+      description: 0.15.2520. admin.settings. Refused (422) while `retention_days` is null. Marks the old notes purged and removes their objects from the store. No background job runs this.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [purged, removed]
+                properties:
+                  purged: { type: integer }
+                  removed: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /snags/{snag_id}/photos:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -25304,6 +25487,52 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    VoiceConfig:
+      type: object
+      required: [version, enabled, max_seconds, max_mb, retention_days, transcript]
+      properties:
+        version: { type: integer }
+        enabled: { type: boolean }
+        max_seconds: { type: integer, minimum: 10, maximum: 600 }
+        max_mb: { type: integer, minimum: 1, maximum: 25 }
+        retention_days: { type: [integer, 'null'], minimum: 30, maximum: 3650, description: 'null = no auto-delete (the default).' }
+        transcript: { type: boolean }
+    VoiceConfigInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        enabled: { type: boolean }
+        max_seconds: { type: integer, minimum: 10, maximum: 600 }
+        max_mb: { type: integer, minimum: 1, maximum: 25 }
+        retention_days: { type: [integer, 'null'], minimum: 30, maximum: 3650 }
+        transcript: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    VoiceNote:
+      type: object
+      required: [id, target_type, target_id, mime_type, size_bytes, duration_ms, created_at, mine]
+      properties:
+        id: { type: string, format: uuid }
+        target_type: { type: string, enum: [site, task, snag] }
+        target_id: { type: string, format: uuid }
+        mime_type: { type: string }
+        size_bytes: { type: integer }
+        duration_ms: { type: integer }
+        transcript: { type: [string, 'null'] }
+        created_by: { type: string, format: uuid }
+        author_name: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        mine: { type: boolean }
+        purged: { type: boolean }
+    VoiceNotes:
+      type: object
+      required: [enabled, transcript, max_seconds, can_add, items]
+      properties:
+        enabled: { type: boolean }
+        transcript: { type: boolean }
+        max_seconds: { type: integer }
+        can_add: { type: boolean }
+        items: { type: array, items: {$ref: '#/components/schemas/VoiceNote'} }
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
