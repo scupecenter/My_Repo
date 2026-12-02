@@ -57,7 +57,7 @@ export function useNarrow(): boolean {
   return n;
 }
 
-export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, ariaLabel, views, filter, rowExpand, headTestId, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
+export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId, rowAttrs, ariaLabel, views, filter, rowExpand, headTestId, groupBy, noun = 'items', loading, error, onRetry, empty, onOpen, activeId, extra, primary, more, exportName, query, onQuery, searchTestId, hasMore, onMore, loadingMore, total, children }: {
   screen: string;
   testid: string;
   cols: StdCol<T>[];
@@ -82,6 +82,8 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   filter?: ReactNode;
   /** a test id for the header cell of a column */
   headTestId?: (id: string) => string | undefined;
+  /** the screen pins grouping to this column (TA-2): the group menu is hidden and the person's saved group choice is ignored */
+  groupBy?: string;
   /** a panel opened in place under a row (an inline edit); null for the rows that have none */
   rowExpand?: (r: T) => ReactNode;
   primary?: ReactNode;
@@ -113,7 +115,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
   const gKey = `tbl-group:${screen}`;
   const [groupId, setGroupId] = useState<string>(() => loadPref<string>(gKey, ''));
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
-  const groupCol = cols.find((c) => c.id === groupId && !c.action);
+  const groupCol = cols.find((c) => c.id === (groupBy ?? groupId) && !c.action);
   const pickGroup = (id: string) => { setGroupId(id); setFolded(new Set()); savePref(gKey, id); };
   const groups = useMemo(() => {
     if (!groupCol) return null;
@@ -122,7 +124,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     return [...m.entries()];
   }, [shown, groupCol]);
   const groupable = cols.filter((c) => !c.action);
-  const groupMenu = (
+  const groupMenu = groupBy ? null : (
     <label className="flex items-center gap-1 text-xs text-mute" title={t('tstd.group_hint')}>
       <span>{t('tstd.group_by')}</span>
       <select className="input w-auto py-1" data-testid={`${testid}-group`} aria-label={t('tstd.group_by')} value={groupCol ? groupCol.id : ''} onChange={(e) => pickGroup(e.target.value)}>
