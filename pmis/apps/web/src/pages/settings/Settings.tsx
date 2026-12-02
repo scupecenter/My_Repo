@@ -42,6 +42,7 @@ import { ApprovalLevelsScreen } from './ApprovalLevels';
 import { GecolHlcCounts } from './GecolHlcCounts';
 import { Lists } from './Lists';
 import { RegisterColumns } from './RegisterColumns';
+import { AssetLabelsCard } from './AssetLabelsCard';
 import { CustomRegisters } from './CustomRegisters';
 import { HistoricalWaiver } from './HistoricalWaiver';
 import { SequenceSettings } from './SequenceSettings';
@@ -354,7 +355,7 @@ export function SettingsRoutes() {
         </Route>
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
-          <Route path="columns" element={<RegisterColumns />} />
+          <Route path="columns" element={<><RegisterColumns /><AssetLabelsCard /></>} />
           <Route path="custom" element={<CustomRegisters />} />
           <Route path="lists" element={<Lists />} />
           <Route path="recycle" element={<RecycleBinScreen />} />

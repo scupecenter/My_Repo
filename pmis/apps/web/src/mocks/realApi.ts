@@ -553,6 +553,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/imports/match/test'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
+  // Contract 0.15.2450 (migration 2451; apps/api: settings, warehouse): the Asset QR labels switch and the scan lookups.
+  ['get', '/settings/asset-labels-module'],
+  ['put', '/settings/asset-labels-module'],
+  ['get', '/warehouse/asset-lookup'],
+  ['get', '/warehouse/serials'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
   ['get', '/settings/nav-layout'],
   ['put', '/settings/nav-layout'],

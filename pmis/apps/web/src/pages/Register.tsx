@@ -21,6 +21,8 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { AssetQrButton, assetLabelLinks } from "@/components/AssetQr";
+import { useAssetLabelsModule } from "@/api/settings";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -1610,11 +1612,19 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
   const nav = useNavigate();
   const q = useRegisterRecord(def.register_key, id);
   const name = (i18n.language === "ar" && def.name_ar) || def.name_en;
+  const labelsOn = useAssetLabelsModule().data?.enabled === true && def.register_key === "tools_equipment";
+  const rdata = (q.data?.data ?? {}) as Record<string, unknown>;
+  const eqNo = String(rdata.equipment_no ?? "").trim();
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-4" data-testid="register-record-page">
-      <Link className="text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
-        {t("openrec.back", { name })}
-      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link className="text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
+          {t("openrec.back", { name })}
+        </Link>
+        {labelsOn && q.data && eqNo && (
+          <AssetQrButton testId="record-qr" label={{ code: eqNo, name: String(rdata.name ?? eqNo), url: assetLabelLinks.record(def.register_key, id) }} />
+        )}
+      </div>
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>
           <div className="card p-4">
