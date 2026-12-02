@@ -1,6 +1,6 @@
 # 3400 Support tickets
 
-Migration 3400 (prisma 3401), contract 0.15.3400. The module is OFF by default and completes no stage.
+Migration 3400, contract 0.15.3400. The module is OFF by default and completes no stage.
 
 ## What it does
 - Register `support_tickets` on the register engine (not listed in the hub). Category: bug, data_error, access, slow, suggestion. Free text. Optional screenshot.
