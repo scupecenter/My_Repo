@@ -797,3 +797,29 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+// U-11 (contract 0.15.3952): one draft, publish and restore contract for configuration kinds without their own version table.
+type CvSchemas = import('./schema').components['schemas'];
+export type ConfigVersionCatalogue = CvSchemas['ConfigVersionCatalogue'];
+export type ConfigVersionList = CvSchemas['ConfigVersionList'];
+export type ConfigVersionFull = CvSchemas['ConfigVersionFull'];
+export type ConfigVersionDiff = CvSchemas['ConfigVersionDiff'];
+export type ConfigVersionResult = CvSchemas['ConfigVersionResult'];
+const cvPath = (kind: string, key: string) => `/settings/config-versions/${encodeURIComponent(kind)}/${encodeURIComponent(key)}`;
+export const useConfigVersionCatalogue = () => useQuery({ queryKey: ['configVersions'], queryFn: () => api.get<ConfigVersionCatalogue>('/settings/config-versions') });
+export const useConfigVersionList = (kind: string, key: string) => useQuery({ queryKey: ['configVersions', kind, key], enabled: !!kind && !!key, queryFn: () => api.get<ConfigVersionList>(cvPath(kind, key)) });
+export const useConfigVersion = (kind: string, key: string, version: number | null) => useQuery({ queryKey: ['configVersions', kind, key, 'v', version], enabled: !!kind && !!key && version !== null, queryFn: () => api.get<ConfigVersionFull>(`${cvPath(kind, key)}/versions/${version}`) });
+export const useConfigVersionDiff = (kind: string, key: string, from: number | null, to: number | null) => useQuery({ queryKey: ['configVersions', kind, key, 'diff', from, to], enabled: !!kind && !!key && from !== null && to !== null, queryFn: () => api.get<ConfigVersionDiff>(`${cvPath(kind, key)}/diff`, { query: { from, to } }) });
+type CvAct = { kind: string; key: string; head: number } & ({ op: 'draft'; payload: Record<string, unknown>; reason: string } | { op: 'publish' | 'discard'; reason: string } | { op: 'restore'; version: number; reason: string });
+export const useConfigVersionAct = () => {
+  const qc = useQueryClient();
+  return useMutation<ConfigVersionResult, ApiError, CvAct>({
+    mutationFn: (a) => {
+      const p = cvPath(a.kind, a.key);
+      if (a.op === 'draft') return api.put(`${p}/draft`, { version: a.head, body: { payload: a.payload, reason: a.reason } });
+      if (a.op === 'restore') return api.post(`${p}/restore`, { version: a.head, body: { version: a.version, reason: a.reason } });
+      return api.post(`${p}/${a.op}`, { version: a.head, body: { reason: a.reason } });
+    },
+    onSettled: () => refresh(qc, 'configVersions'),
+  });
+};

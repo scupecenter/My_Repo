@@ -41,6 +41,7 @@ info:
 
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
+    - 0.15.3952 (2026-12-03): U-11, one draft, publish, archive and restore contract for configuration kinds without their own version table (migration 3952, mirror `db/sql/3952_config_versions.sql`). Additive. New table `config_versions` (state draft, published or archived; one draft and one published version per kind and key; nothing deleted; closed by row level security; KEEP in the data reset). Routes under `/settings/config-versions`: `GET` the catalogue, `GET /{kind}/{key}` the versions, `GET /{kind}/{key}/versions/{version}` one version with its payload, `GET /{kind}/{key}/diff?from=&to=` a path-level diff, `PUT /{kind}/{key}/draft`, `POST /{kind}/{key}/publish`, `POST /{kind}/{key}/discard`, `POST /{kind}/{key}/restore`. Every write needs `If-Match` with the `head_version` last read (428 missing, 412 stale) and a reason, and is audited. System Admin or admin.settings (every region to write). The typed version tables are not moved. No new role or permission key.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
@@ -8321,6 +8322,206 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/config-versions:
+    get:
+      tags: [settings]
+      operationId: getConfigVersionCatalogue
+      summary: Every versioned configuration key
+      description: |
+        0.15.3952 (migration 3952): System Admin or admin.settings. One row per kind and key: head, published and draft version, last change.
+      x-db-path: config_version_catalogue
+      parameters:
+      - {name: kind, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigVersionCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/config-versions/{kind}/{key}:
+    get:
+      tags: [settings]
+      operationId: getConfigVersions
+      summary: The versions of one key
+      description: |
+        0.15.3952 (migration 3952): System Admin or admin.settings. Newest first, without payloads. `head_version` is the value to send in If-Match.
+      x-db-path: config_version_list
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigVersionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/config-versions/{kind}/{key}/versions/{version}:
+    get:
+      tags: [settings]
+      operationId: getConfigVersion
+      summary: One version with its payload
+      description: |
+        0.15.3952 (migration 3952): System Admin or admin.settings.
+      x-db-path: config_version_get
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigVersionFull'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/config-versions/{kind}/{key}/diff:
+    get:
+      tags: [settings]
+      operationId: getConfigVersionDiff
+      summary: Path-level diff of two versions
+      description: |
+        0.15.3952 (migration 3952): System Admin or admin.settings. Objects by key, arrays by index; a changed value lists before and after.
+      x-db-path: config_version_get
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: from, in: query, required: true, schema: {type: integer, minimum: 1}}
+      - {name: to, in: query, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigVersionDiff'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/config-versions/{kind}/{key}/draft:
+    put:
+      tags: [settings]
+      operationId: saveConfigVersionDraft
+      summary: Save the draft
+      description: |
+        0.15.3952 (migration 3952): System Admin or an all-regions admin.settings delegate, a reason, If-Match. The first save opens the next version in state draft; later saves replace its payload. Audited (`config_version_draft`).
+      x-db-path: admin_config_version_draft
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}, description: The head_version last read.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfigVersionDraftInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigVersionResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/config-versions/{kind}/{key}/publish:
+    post:
+      tags: [settings]
+      operationId: publishConfigVersion
+      summary: Publish the draft
+      description: |
+        0.15.3952 (migration 3952): System Admin or an all-regions admin.settings delegate, a reason, If-Match. The draft becomes published and the previous published version is archived. Audited (`config_version_publish`).
+      x-db-path: admin_config_version_publish
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}, description: The head_version last read.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfigVersionReasonInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigVersionResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/config-versions/{kind}/{key}/discard:
+    post:
+      tags: [settings]
+      operationId: discardConfigVersionDraft
+      summary: Discard the draft
+      description: |
+        0.15.3952 (migration 3952): System Admin or an all-regions admin.settings delegate, a reason, If-Match. The draft becomes archived; nothing is deleted. Audited (`config_version_discard`).
+      x-db-path: admin_config_version_discard
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}, description: The head_version last read.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfigVersionReasonInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigVersionResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/config-versions/{kind}/{key}/restore:
+    post:
+      tags: [settings]
+      operationId: restoreConfigVersion
+      summary: Restore an older version into the draft
+      description: |
+        0.15.3952 (migration 3952): System Admin or an all-regions admin.settings delegate, a reason, If-Match. Copies the payload of `version` into the draft (replacing an open one); the old version is not touched. Audited (`config_version_restore`).
+      x-db-path: admin_config_version_restore
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string}}
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}, description: The head_version last read.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfigVersionRestoreInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigVersionResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/sla-rules:
     get:
       tags: [settings]
@@ -31780,6 +31981,107 @@ components:
         version: { type: integer, description: 'The If-Match of PUT /settings/alert-rules/{id}.' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ConfigVersionState:
+      type: string
+      enum: [draft, published, archived]
+    ConfigVersionCatalogue:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, key, head_version, published_version, draft_version, changed_at]
+            properties:
+              kind: {type: string}
+              key: {type: string}
+              head_version: {type: integer}
+              published_version: {type: [integer, 'null']}
+              draft_version: {type: [integer, 'null']}
+              changed_at: {type: [string, 'null'], format: date-time}
+    ConfigVersionList:
+      type: object
+      required: [kind, key, head_version, items]
+      properties:
+        kind: {type: string}
+        key: {type: string}
+        head_version: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [version, state, reason, created_at, published_at, created_by]
+            properties:
+              version: {type: integer}
+              state: {$ref: '#/components/schemas/ConfigVersionState'}
+              reason: {type: string}
+              created_at: {type: string, format: date-time}
+              published_at: {type: [string, 'null'], format: date-time}
+              created_by: {type: [string, 'null']}
+    ConfigVersionFull:
+      type: object
+      required: [kind, key, version, state, reason, created_at, published_at, created_by, payload, head_version]
+      properties:
+        kind: {type: string}
+        key: {type: string}
+        version: {type: integer}
+        state: {$ref: '#/components/schemas/ConfigVersionState'}
+        reason: {type: string}
+        created_at: {type: string, format: date-time}
+        published_at: {type: [string, 'null'], format: date-time}
+        created_by: {type: [string, 'null']}
+        payload: {type: object, additionalProperties: true}
+        head_version: {type: integer}
+    ConfigVersionDiff:
+      type: object
+      required: [kind, key, from, to, changes]
+      properties:
+        kind: {type: string}
+        key: {type: string}
+        from: {type: integer}
+        to: {type: integer}
+        changes:
+          type: array
+          items:
+            type: object
+            required: [path, change]
+            properties:
+              path: {type: string}
+              change: {type: string, enum: [added, removed, changed]}
+              before: {}
+              after: {}
+    ConfigVersionDraftInput:
+      type: object
+      required: [payload, reason]
+      additionalProperties: false
+      properties:
+        payload: {type: object, additionalProperties: true}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ConfigVersionReasonInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ConfigVersionRestoreInput:
+      type: object
+      required: [version, reason]
+      additionalProperties: false
+      properties:
+        version: {type: integer, minimum: 1}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ConfigVersionResult:
+      type: object
+      required: [kind, key, version, state, head_version]
+      properties:
+        kind: {type: string}
+        key: {type: string}
+        version: {type: integer}
+        state: {$ref: '#/components/schemas/ConfigVersionState'}
+        head_version: {type: integer}
+        archived_version: {type: [integer, 'null']}
+        from_version: {type: integer}
     AlertRuleInput:
       type: object
       required: [code, kind, params, audience, title_en, title_ar, body_en, body_ar]

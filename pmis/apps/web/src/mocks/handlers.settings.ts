@@ -104,6 +104,9 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const CONFIG_VERSIONS: { kind: string; key: string; version: number; state: 'draft' | 'published' | 'archived'; payload: Record<string, unknown>; reason: string }[] = [
+  { kind: 'report_layout', key: 'weekly', version: 1, state: 'published', payload: { columns: ['site', 'status'], page_size: 25 }, reason: 'first layout' },
+];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -2519,6 +2522,80 @@ export const settingsHandlers = [
     return HttpResponse.json({ items: items.map(([key, done, count, l]) => ({ key, done, count, link: `/admin/settings/${l}` })), done: 2, total: items.length });
   }),
   http.get(`${B}/reports/contractors-completeness`, () => { const g = guard(); if (g) return g; return HttpResponse.json(COMPLETENESS); }),
+
+  // ------------------------------------------------------------------ the shared versions contract (0.15.3952, U-11)
+  http.get(`${B}/settings/config-versions`, () => {
+    const g = needAdmin(); if (g) return g;
+    const keys = Array.from(new Set(CONFIG_VERSIONS.map((v) => `${v.kind}\u0000${v.key}`)));
+    return HttpResponse.json({ items: keys.map((x) => { const [kind, key] = x.split('\u0000'); const vs = CONFIG_VERSIONS.filter((v) => v.kind === kind && v.key === key); return { kind, key, head_version: Math.max(...vs.map((v) => v.version)), published_version: vs.find((v) => v.state === 'published')?.version ?? null, draft_version: vs.find((v) => v.state === 'draft')?.version ?? null, changed_at: '2026-12-03T00:00:00.000Z' }; }) });
+  }),
+  http.get(`${B}/settings/config-versions/:kind/:key`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const vs = CONFIG_VERSIONS.filter((v) => v.kind === params.kind && v.key === params.key).sort((a, b) => b.version - a.version);
+    return HttpResponse.json({ kind: params.kind, key: params.key, head_version: vs.length ? vs[0].version : 0, items: vs.map((v) => ({ version: v.version, state: v.state, reason: v.reason, created_at: '2026-12-03T00:00:00.000Z', published_at: v.state === 'draft' ? null : '2026-12-03T00:00:00.000Z', created_by: 'Admin' })) });
+  }),
+  http.get(`${B}/settings/config-versions/:kind/:key/versions/:version`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const v = CONFIG_VERSIONS.find((x) => x.kind === params.kind && x.key === params.key && x.version === Number(params.version));
+    if (!v) return problem(404, 'not_found', 'Version not found');
+    const head = Math.max(...CONFIG_VERSIONS.filter((x) => x.kind === v.kind && x.key === v.key).map((x) => x.version));
+    return HttpResponse.json({ ...v, created_at: '2026-12-03T00:00:00.000Z', published_at: v.state === 'draft' ? null : '2026-12-03T00:00:00.000Z', created_by: 'Admin', head_version: head });
+  }),
+  http.get(`${B}/settings/config-versions/:kind/:key/diff`, ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url); const from = Number(u.searchParams.get('from')); const to = Number(u.searchParams.get('to'));
+    const a = CONFIG_VERSIONS.find((x) => x.kind === params.kind && x.key === params.key && x.version === from);
+    const b = CONFIG_VERSIONS.find((x) => x.kind === params.kind && x.key === params.key && x.version === to);
+    if (!a || !b) return problem(404, 'not_found', 'Version not found');
+    const changes = Object.keys({ ...a.payload, ...b.payload }).sort().filter((k) => JSON.stringify(a.payload[k]) !== JSON.stringify(b.payload[k])).map((k) => (k in a.payload ? (k in b.payload ? { path: `/${k}`, change: 'changed', before: a.payload[k], after: b.payload[k] } : { path: `/${k}`, change: 'removed', before: a.payload[k] }) : { path: `/${k}`, change: 'added', after: b.payload[k] }));
+    return HttpResponse.json({ kind: params.kind, key: params.key, from, to, changes });
+  }),
+  http.put(`${B}/settings/config-versions/:kind/:key/draft`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { payload: Record<string, unknown>; reason: string };
+    const vs = CONFIG_VERSIONS.filter((v) => v.kind === params.kind && v.key === params.key);
+    const head = vs.length ? Math.max(...vs.map((v) => v.version)) : 0;
+    if (request.headers.get('if-match') !== `"${head}"`) return problem(412, 'precondition_failed', 'Stale');
+    const d = vs.find((v) => v.state === 'draft');
+    if (d) { d.payload = b.payload; d.reason = b.reason; return HttpResponse.json({ kind: params.kind, key: params.key, version: d.version, state: 'draft', head_version: d.version }); }
+    CONFIG_VERSIONS.push({ kind: String(params.kind), key: String(params.key), version: head + 1, state: 'draft', payload: b.payload, reason: b.reason });
+    return HttpResponse.json({ kind: params.kind, key: params.key, version: head + 1, state: 'draft', head_version: head + 1 });
+  }),
+  http.post(`${B}/settings/config-versions/:kind/:key/publish`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const vs = CONFIG_VERSIONS.filter((v) => v.kind === params.kind && v.key === params.key);
+    const head = vs.length ? Math.max(...vs.map((v) => v.version)) : 0;
+    if (request.headers.get('if-match') !== `"${head}"`) return problem(412, 'precondition_failed', 'Stale');
+    const d = vs.find((v) => v.state === 'draft');
+    if (!d) return problem(404, 'not_found', 'No draft');
+    const prev = vs.find((v) => v.state === 'published');
+    if (prev) prev.state = 'archived';
+    d.state = 'published';
+    return HttpResponse.json({ kind: params.kind, key: params.key, version: d.version, state: 'published', archived_version: prev?.version ?? null, head_version: head });
+  }),
+  http.post(`${B}/settings/config-versions/:kind/:key/discard`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const vs = CONFIG_VERSIONS.filter((v) => v.kind === params.kind && v.key === params.key);
+    const head = vs.length ? Math.max(...vs.map((v) => v.version)) : 0;
+    if (request.headers.get('if-match') !== `"${head}"`) return problem(412, 'precondition_failed', 'Stale');
+    const d = vs.find((v) => v.state === 'draft');
+    if (!d) return problem(404, 'not_found', 'No draft');
+    d.state = 'archived';
+    return HttpResponse.json({ kind: params.kind, key: params.key, version: d.version, state: 'archived', head_version: head });
+  }),
+  http.post(`${B}/settings/config-versions/:kind/:key/restore`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { version: number; reason: string };
+    const vs = CONFIG_VERSIONS.filter((v) => v.kind === params.kind && v.key === params.key);
+    const head = vs.length ? Math.max(...vs.map((v) => v.version)) : 0;
+    if (request.headers.get('if-match') !== `"${head}"`) return problem(412, 'precondition_failed', 'Stale');
+    const src = vs.find((v) => v.version === b.version);
+    if (!src) return problem(404, 'not_found', 'Version not found');
+    const d = vs.find((v) => v.state === 'draft');
+    if (d) { d.payload = { ...src.payload }; d.reason = b.reason; return HttpResponse.json({ kind: params.kind, key: params.key, version: d.version, state: 'draft', from_version: b.version, head_version: d.version }); }
+    CONFIG_VERSIONS.push({ kind: String(params.kind), key: String(params.key), version: head + 1, state: 'draft', payload: { ...src.payload }, reason: b.reason });
+    return HttpResponse.json({ kind: params.kind, key: params.key, version: head + 1, state: 'draft', from_version: b.version, head_version: head + 1 });
+  }),
 
   // ------------------------------------------------------------------ link triggers (0.15.488, migration 0629): proposals only
   http.get(`${B}/settings/link-triggers`, () => {
