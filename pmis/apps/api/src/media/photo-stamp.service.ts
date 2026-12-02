@@ -19,7 +19,7 @@ import { burnStamp, stampTexts, type StampCfg, type StampCorner, type StampLine 
  * the evidence. The device point, its accuracy and whether the photo came from the in-app camera are recorded on the photo's media_geo row. A photo taken outside
  * the radius of its site is flagged (warn) or refused (block). Nothing here changes a right: it reads the same site and file rows the upload already saw.
  */
-const LINES = ['site_name', 'site_code', 'coordinates', 'date_time', 'gps_accuracy', 'uploader', 'task'] as const;
+const LINES = ['site_name', 'site_name_ar', 'site_code', 'coordinates', 'date_time', 'gps_accuracy', 'uploader', 'task'] as const;
 const putBody = z.object({
   enabled: z.boolean(), corner: z.enum(['top_left', 'top_right', 'bottom_left', 'bottom_right']), lines: z.array(z.enum(LINES)).max(4),
   radius_m: z.number().int(), outside_radius: z.enum(['warn', 'block']), reason: z.string().trim().min(3).max(1000),
@@ -30,7 +30,7 @@ export interface StampSettings extends StampCfg {
 }
 /** What the camera (or the form fields of an upload) says about where and when the photo was taken. */
 export interface DeviceInfo { lat: number | null; lon: number | null; accuracy_m: number | null; at: Date | null; in_app: boolean }
-export interface SiteFacts { site_name: string | null; site_code: string | null; site_lat: number | null; site_lon: number | null; task: string | null }
+export interface SiteFacts { site_name: string | null; site_name_ar?: string | null; site_code: string | null; site_lat: number | null; site_lon: number | null; task: string | null }
 export interface StampCheck { cfg: StampCfg; distance_m: number | null; outside: boolean | null }
 
 const num = (v: unknown, lo: number, hi: number): number | null => {
@@ -106,7 +106,7 @@ export class PhotoStampService {
       };
       if (chk.cfg.enabled && /^image\/(jpeg|png)$/i.test(mime)) {
         const texts = stampTexts(chk.cfg.lines as StampLine[], {
-          site_name: site.site_name, site_code: site.site_code, lat: device.lat, lon: device.lon, at: device.at ?? new Date(), accuracy_m: device.accuracy_m,
+          site_name: site.site_name, site_name_ar: site.site_name_ar ?? null, site_code: site.site_code, lat: device.lat, lon: device.lon, at: device.at ?? new Date(), accuracy_m: device.accuracy_m,
           uploader: (await this.db.tx.$queryRaw<{ n: string | null }[]>(Prisma.sql`SELECT display_name AS n FROM users WHERE id = app_actor()`))[0]?.n ?? null, task: site.task,
         });
         const burned = await burnStamp(bytes, mime, texts, chk.cfg.corner as StampCorner);

@@ -11038,6 +11038,7 @@
     "outside_block": "منع (تُرفض الصورة)",
     "lines": "أسطر الختم (حتى {{max}})",
     "line_site_name": "اسم الموقع",
+    "line_site_name_ar": "اسم الموقع بالعربية (إن وُجد)",
     "line_site_code": "رمز الموقع",
     "line_coordinates": "الإحداثيات",
     "line_date_time": "التاريخ والوقت",

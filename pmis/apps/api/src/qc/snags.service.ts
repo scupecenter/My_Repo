@@ -521,9 +521,9 @@ export class SnagsService {
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
     // N-132: the camera record and the photo stamp check (distance to the site) before any byte is stored
     const device = parseDevice(body);
-    const sr = await this.db.tx.$queryRaw<{ n: string | null; c: string | null; la: number | null; lo: number | null }[]>(Prisma.sql`
-      SELECT si.name AS n, si.site_code AS c, si.latitude::float8 AS la, si.longitude::float8 AS lo FROM snags s JOIN sites si ON si.id = s.site_id WHERE s.id = ${id}::uuid`);
-    const siteFacts: SiteFacts = { site_name: sr[0]?.n ?? null, site_code: sr[0]?.c ?? null, site_lat: sr[0]?.la ?? null, site_lon: sr[0]?.lo ?? null, task: 'SNAG' };
+    const sr = await this.db.tx.$queryRaw<{ n: string | null; na: string | null; c: string | null; la: number | null; lo: number | null }[]>(Prisma.sql`
+      SELECT si.name AS n, si.name_ar AS na, si.site_code AS c, si.latitude::float8 AS la, si.longitude::float8 AS lo FROM snags s JOIN sites si ON si.id = s.site_id WHERE s.id = ${id}::uuid`);
+    const siteFacts: SiteFacts = { site_name: sr[0]?.n ?? null, site_name_ar: sr[0]?.na ?? null, site_code: sr[0]?.c ?? null, site_lat: sr[0]?.la ?? null, site_lon: sr[0]?.lo ?? null, task: 'SNAG' };
     const stampChk = sn.image ? await this.stamp.check(device, siteFacts) : null;
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');

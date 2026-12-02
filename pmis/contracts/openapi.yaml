@@ -7,7 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.2570 (2026-12-02): N-132, the photo stamp and the in-app photo camera (migration 2570, mirror `db/sql/2570_photo_stamp.sql`). Additive. New setting `media.photo_stamp` (`GET` and `PUT /media/stamp/settings`: `enabled` OFF by default, `corner`, up to 4 `lines` of site_name, site_code, coordinates, date_time, gps_accuracy, uploader, task, `radius_m`, `outside_radius` warn or block; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `media_stamp_update`). When it is on, a photo uploaded to a document slot or a QC snag gets the text burned into a COPY; the original is stored as uploaded and stays the evidence, and `GET /files/{file_id}/download?variant=stamped` returns the copy. The slot and snag photo uploads accept `in_app_camera`, `device_lat`, `device_lon`, `device_accuracy_m` and `captured_at`; `photo_rules.camera_only` is now enforced at slot upload (422 `file_rejected`, `reason` `camera_only`); the radius refuses in block mode (`outside_radius`, or `location_required` when the phone sent no point). Nine columns are added to `media_geo` (accuracy, in-app flag, distance, outside-radius flag, the stamped copy). No new table, policy, role or permission key.
+    - 0.15.2570 (2026-12-02): N-132, the photo stamp and the in-app photo camera (migration 2570, mirror `db/sql/2570_photo_stamp.sql`). Additive. New setting `media.photo_stamp` (`GET` and `PUT /media/stamp/settings`: `enabled` OFF by default, `corner`, up to 4 `lines` of site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task, `radius_m`, `outside_radius` warn or block; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `media_stamp_update`). When it is on, a photo uploaded to a document slot or a QC snag gets the text burned into a COPY; the original is stored as uploaded and stays the evidence, and `GET /files/{file_id}/download?variant=stamped` returns the copy. The slot and snag photo uploads accept `in_app_camera`, `device_lat`, `device_lon`, `device_accuracy_m` and `captured_at`; `photo_rules.camera_only` is now enforced at slot upload (422 `file_rejected`, `reason` `camera_only`); the radius refuses in block mode (`outside_radius`, or `location_required` when the phone sent no point). Nine columns are added to `media_geo` (accuracy, in-app flag, distance, outside-radius flag, the stamped copy). No new table, policy, role or permission key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -34085,7 +34085,7 @@ components:
       properties:
         enabled: { type: boolean }
         corner: { type: string, enum: [top_left, top_right, bottom_left, bottom_right] }
-        lines: { type: array, maxItems: 4, uniqueItems: true, items: { type: string, enum: [site_name, site_code, coordinates, date_time, gps_accuracy, uploader, task] } }
+        lines: { type: array, maxItems: 4, uniqueItems: true, items: { type: string, enum: [site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task] } }
         radius_m: { type: integer, minimum: 50, maximum: 100000 }
         outside_radius: { type: string, enum: [warn, block] }
         reason: { type: string, minLength: 3, maxLength: 1000 }
@@ -34096,7 +34096,7 @@ components:
       properties:
         enabled: { type: boolean }
         corner: { type: string, enum: [top_left, top_right, bottom_left, bottom_right] }
-        lines: { type: array, items: { type: string, enum: [site_name, site_code, coordinates, date_time, gps_accuracy, uploader, task] } }
+        lines: { type: array, items: { type: string, enum: [site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task] } }
         radius_m: { type: integer }
         outside_radius: { type: string, enum: [warn, block] }
         updated_at: { type: [string, 'null'], format: date-time }

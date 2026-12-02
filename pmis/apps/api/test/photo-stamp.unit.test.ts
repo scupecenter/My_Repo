@@ -30,3 +30,18 @@ describe('photo stamp', () => {
     expect(await burnStamp(src, 'image/jpeg', [], 'top_left')).toBeNull();
   });
 });
+
+describe('photo stamp, Arabic site name', () => {
+  it('prints the Arabic site name as its own line and leaves it out when the site has none', () => {
+    expect(stampTexts(['site_name', 'site_name_ar'], { ...facts, site_name_ar: 'موقع طرابلس' })).toEqual(['Site A', 'موقع طرابلس']);
+    expect(stampTexts(['site_name_ar'], { ...facts, site_name_ar: null })).toEqual([]);
+  });
+  it('draws Arabic letters (joined, with the bundled font) on the copy', async () => {
+    const src = await sharp({ create: { width: 800, height: 400, channels: 3, background: '#556' } }).jpeg().toBuffer();
+    const out = await burnStamp(src, 'image/jpeg', ['Site A', 'موقع طرابلس الغربية'], 'bottom_right');
+    expect(out).not.toBeNull();
+    const plain = await sharp(src).jpeg({ quality: 90 }).toBuffer();
+    expect(out!.buffer.equals(plain)).toBe(false);
+    if (process.env.STAMP_PREVIEW) await sharp(out!.buffer).toFile(process.env.STAMP_PREVIEW);
+  });
+});

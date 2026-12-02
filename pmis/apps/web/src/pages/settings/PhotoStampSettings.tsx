@@ -8,7 +8,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 type Draft = Pick<MediaStampSettings, 'enabled' | 'corner' | 'lines' | 'radius_m' | 'outside_radius'>;
 const CORNERS = ['top_left', 'top_right', 'bottom_left', 'bottom_right'] as const;
-const LINES = ['site_name', 'site_code', 'coordinates', 'date_time', 'gps_accuracy', 'uploader', 'task'] as const;
+const LINES = ['site_name', 'site_name_ar', 'site_code', 'coordinates', 'date_time', 'gps_accuracy', 'uploader', 'task'] as const;
 
 /** Settings > Documents > Media, third card (N-132): the text burned into a copy of a photo at upload, where it sits, which lines it shows, and what happens to a photo taken outside the site radius. The original is never changed. */
 export function PhotoStampSettingsCard() {

@@ -25168,7 +25168,7 @@ export interface components {
             enabled: boolean;
             /** @enum {string} */
             corner: "top_left" | "top_right" | "bottom_left" | "bottom_right";
-            lines: ("site_name" | "site_code" | "coordinates" | "date_time" | "gps_accuracy" | "uploader" | "task")[];
+            lines: ("site_name" | "site_name_ar" | "site_code" | "coordinates" | "date_time" | "gps_accuracy" | "uploader" | "task")[];
             radius_m: number;
             /** @enum {string} */
             outside_radius: "warn" | "block";
@@ -25179,7 +25179,7 @@ export interface components {
             enabled: boolean;
             /** @enum {string} */
             corner: "top_left" | "top_right" | "bottom_left" | "bottom_right";
-            lines: ("site_name" | "site_code" | "coordinates" | "date_time" | "gps_accuracy" | "uploader" | "task")[];
+            lines: ("site_name" | "site_name_ar" | "site_code" | "coordinates" | "date_time" | "gps_accuracy" | "uploader" | "task")[];
             radius_m: number;
             /** @enum {string} */
             outside_radius: "warn" | "block";

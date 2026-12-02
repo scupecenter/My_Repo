@@ -14,6 +14,6 @@ Status: draft for review. Migration 2570, contract 0.15.2570.
 1. Migration 2570 (setting, functions, nine `media_geo` columns). 2. API: `photo-stamp.ts` (pure), service, controller, wiring in `documents.service` and `snags.service`. 3. Contract and generated types. 4. Web: settings card, `PhotoCamera`, DocSlots and SiteSnags, offline sync sends `capture_source`. 5. Tests and docs.
 
 ## Limits
-- The site name is printed in English only (no Arabic fonts on the server).
+- The Arabic site name is its own line option (`site_name_ar`, printed only when the site has one). It is drawn with a bundled Noto Sans Arabic (OFL, `apps/api/assets/fonts`) so the letters are joined and right-to-left on every server; if the folder is not deployed the stamp falls back to the server's fonts. The Dockerfile or build must ship `apps/api/assets`.
 - Stamped copies are not listed by storage maintenance; they go with the file's data reset.
 - Photos already stored are never stamped.

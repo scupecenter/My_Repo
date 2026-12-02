@@ -819,9 +819,9 @@ export class DocumentsService {
     let siteFacts: SiteFacts = { site_name: null, site_code: owner.site_code, site_lat: null, site_lon: null, task: owner.name_code };
     let stampChk: Awaited<ReturnType<PhotoStampService['check']>> | null = null;
     if (sn.image && slot.kind === 'photo') {
-      const sr = await this.db.tx.$queryRaw<{ n: string | null; c: string | null; la: number | null; lo: number | null }[]>(Prisma.sql`
-        SELECT si.name AS n, si.site_code AS c, si.latitude::float8 AS la, si.longitude::float8 AS lo FROM document_slots s JOIN sites si ON si.id = s.site_id WHERE s.id = ${slotId}::uuid`);
-      if (sr[0]) siteFacts = { site_name: sr[0].n, site_code: sr[0].c ?? owner.site_code, site_lat: sr[0].la, site_lon: sr[0].lo, task: owner.name_code };
+      const sr = await this.db.tx.$queryRaw<{ n: string | null; na: string | null; c: string | null; la: number | null; lo: number | null }[]>(Prisma.sql`
+        SELECT si.name AS n, si.name_ar AS na, si.site_code AS c, si.latitude::float8 AS la, si.longitude::float8 AS lo FROM document_slots s JOIN sites si ON si.id = s.site_id WHERE s.id = ${slotId}::uuid`);
+      if (sr[0]) siteFacts = { site_name: sr[0].n, site_name_ar: sr[0].na, site_code: sr[0].c ?? owner.site_code, site_lat: sr[0].la, site_lon: sr[0].lo, task: owner.name_code };
       stampChk = await this.stamp.check(device, siteFacts);
     }
     const current = slot.files.filter((f) => f.is_current).length;

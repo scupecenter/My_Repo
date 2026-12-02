@@ -1,4 +1,25 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import sharp from 'sharp';
+
+// The Arabic site name needs an Arabic font. A bundled Noto Sans Arabic (apps/api/assets/fonts) is added to fontconfig before the first stamp is
+// drawn, so the text is shaped and joined the same on every server. No folder, or no fontconfig file: the server's own fonts are used.
+function useBundledFonts(): void {
+  try {
+    if (process.env.FONTCONFIG_FILE?.includes('pmis-stamp-fonts')) return;
+    const dir = [resolve(__dirname, '../../assets/fonts'), resolve(process.cwd(), 'assets/fonts'), resolve(process.cwd(), 'apps/api/assets/fonts')].find((d) => existsSync(join(d, 'NotoSansArabic-Bold.ttf')));
+    if (!dir) return;
+    const cache = join(tmpdir(), 'pmis-stamp-fonts');
+    mkdirSync(cache, { recursive: true });
+    const conf = join(cache, 'fonts.conf');
+    writeFileSync(conf, `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include><dir>${dir}</dir><cachedir>${cache}</cachedir></fontconfig>`);
+    process.env.FONTCONFIG_FILE = conf;
+  } catch {
+    /* the server's own fonts */
+  }
+}
+useBundledFonts();
 
 /**
  * The photo stamp (N-132, contract 0.15.2570): a few lines of text burned into a COPY of a photo at upload. Pure functions: the lines from the setting and
@@ -6,10 +27,10 @@ import sharp from 'sharp';
  * the burn with sharp. The uploaded original is never touched; the caller stores the copy under its own key.
  */
 export type StampCorner = 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right';
-export type StampLine = 'site_name' | 'site_code' | 'coordinates' | 'date_time' | 'gps_accuracy' | 'uploader' | 'task';
+export type StampLine = 'site_name' | 'site_name_ar' | 'site_code' | 'coordinates' | 'date_time' | 'gps_accuracy' | 'uploader' | 'task';
 export interface StampCfg { enabled: boolean; corner: StampCorner; lines: StampLine[]; radius_m: number; outside_radius: 'warn' | 'block' }
 export interface StampFacts {
-  site_name: string | null; site_code: string | null; lat: number | null; lon: number | null; at: Date; accuracy_m: number | null; uploader: string | null; task: string | null;
+  site_name: string | null; site_name_ar?: string | null; site_code: string | null; lat: number | null; lon: number | null; at: Date; accuracy_m: number | null; uploader: string | null; task: string | null;
 }
 
 const TZ = 'Africa/Tripoli';
@@ -26,6 +47,7 @@ export function stampTexts(lines: StampLine[], f: StampFacts): string[] {
   for (const l of lines) {
     let v: string | null = null;
     if (l === 'site_name') v = f.site_name;
+    else if (l === 'site_name_ar') v = f.site_name_ar ?? null;
     else if (l === 'site_code') v = f.site_code;
     else if (l === 'coordinates') v = f.lat !== null && f.lon !== null ? `${f.lat.toFixed(6)}, ${f.lon.toFixed(6)}` : null;
     else if (l === 'date_time') v = stampTime(f.at);
@@ -51,7 +73,7 @@ export function stampSvg(texts: string[], corner: StampCorner, w: number, h: num
     const y = top ? pad + size + i * gap : h - pad - (texts.length - 1 - i) * gap;
     return `<text x="${x}" y="${y}" text-anchor="${anchor}">${esc(t)}</text>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="${size}" font-weight="700" fill="#ffffff" stroke="#000000" stroke-width="${(size / 8).toFixed(2)}" stroke-linejoin="round" paint-order="stroke">${rows}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g font-family="DejaVu Sans, Noto Sans Arabic, Arial, Helvetica, sans-serif" font-size="${size}" font-weight="700" fill="#ffffff" stroke="#000000" stroke-width="${(size / 8).toFixed(2)}" stroke-linejoin="round" paint-order="stroke">${rows}</g></svg>`;
 }
 
 /** The stamped copy of an image (JPEG stays JPEG, PNG stays PNG). The orientation of the original is applied first so the text is upright. Null when the bytes are not a readable image. */

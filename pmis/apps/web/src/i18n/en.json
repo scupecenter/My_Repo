@@ -10946,6 +10946,7 @@
     "outside_block": "Block (the photo is refused)",
     "lines": "Lines on the stamp (up to {{max}})",
     "line_site_name": "Site name",
+    "line_site_name_ar": "Site name in Arabic (when the site has one)",
     "line_site_code": "Site code",
     "line_coordinates": "Coordinates",
     "line_date_time": "Date and time",

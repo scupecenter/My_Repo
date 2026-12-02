@@ -3,7 +3,7 @@
 --
 -- Additive: one setting, nine columns on media_geo, five functions. No new table, no new policy, no new role, no new permission key.
 --   Setting media.photo_stamp (Settings > Documents > Media): enabled (OFF by default), corner (top_left, top_right, bottom_left, bottom_right), lines (up to 4 of
---     site_name, site_code, coordinates, date_time, gps_accuracy, uploader, task), radius_m, outside_radius (warn or block). Changed only through
+--     site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task), radius_m, outside_radius (warn or block). Changed only through
 --     admin_set_media_stamp (System Admin or a delegate of settings edit for all regions, a reason, If-Match, strict validation, one audit row
 --     media_stamp_update); read by media_stamp_state() (any signed-in user). The same guarded-setting pattern as media.geotag (0477).
 --   media_geo (0477, derived data, rows go with the file) gains what the stamped copy and the camera record need: the GPS accuracy the device reported, whether
@@ -46,7 +46,7 @@ CREATE OR REPLACE FUNCTION media_stamp_normalize(p jsonb, p_strict boolean) RETU
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   d jsonb := '{"enabled": false, "corner": "bottom_left", "lines": ["site_code", "date_time"], "radius_m": 1000, "outside_radius": "warn"}'::jsonb;
-  allowed text[] := ARRAY['site_name', 'site_code', 'coordinates', 'date_time', 'gps_accuracy', 'uploader', 'task'];
+  allowed text[] := ARRAY['site_name', 'site_name_ar', 'site_code', 'coordinates', 'date_time', 'gps_accuracy', 'uploader', 'task'];
   bad text; out jsonb := '{}'::jsonb; arr jsonb := '[]'::jsonb; el jsonb; ok boolean := true;
 BEGIN
   IF p IS NULL OR jsonb_typeof(p) <> 'object' THEN
@@ -76,7 +76,7 @@ BEGIN
       IF jsonb_typeof(el) = 'string' AND (el #>> '{}') = ANY (allowed) AND NOT arr @> jsonb_build_array(el) THEN arr := arr || jsonb_build_array(el);
       ELSE ok := false; END IF;
     END LOOP;
-    IF NOT ok AND p_strict THEN PERFORM public.wfe_err1('/lines', 'invalid', 'Each line is one of site_name, site_code, coordinates, date_time, gps_accuracy, uploader, task, once.'); END IF;
+    IF NOT ok AND p_strict THEN PERFORM public.wfe_err1('/lines', 'invalid', 'Each line is one of site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task, once.'); END IF;
     IF NOT ok AND NOT p_strict THEN arr := d -> 'lines'; END IF;
   ELSIF p_strict THEN PERFORM public.wfe_err1('/lines', 'invalid', 'lines is a list of up to 4 lines.');
   ELSE arr := d -> 'lines'; END IF;
