@@ -1644,6 +1644,7 @@
     "section_security_dlp": "DLP months",
     "section_screens_dashboard": "Dashboard",
     "section_screens_tables": "Tables (Display)",
+    "section_screens_numbers": "Number format",
     "section_screens_records": "Records",
     "section_screens_daily-plan": "My Work (Daily Plan)",
     "section_screens_pm-schedules": "Preventive maintenance",
@@ -8214,6 +8215,19 @@
     "empty": "No active roles.",
     "never": "Never changed: no role is allowed.",
     "confirm": "Allowed roles after saving: {{count}}. Your password is asked again and the change is written to the audit log."
+  },
+  "numberFormat": {
+    "title": "Number format",
+    "note": "The one number format of the organization, shared by the dashboard and the tables. The defaults are what the screens showed before, so nothing changes until you save. The dashboard keeps its own choice under Screens > Dashboard.",
+    "grouping": "Thousands separator",
+    "grouping_hint": "12,345 with it, 12345 without. Default: {{def}}.",
+    "arabic_digits": "Arabic-Indic digits (١٢٣)",
+    "arabic_digits_hint": "On: every figure uses Arabic-Indic digits. Off: each screen keeps the digits it always used. Default: {{def}}.",
+    "na_label": "Not-available word",
+    "na_label_hint": "Shown for a figure that is not available; empty shows a dash. At most 20 characters.",
+    "preview": "Preview: {{n}} · not available: {{na}}",
+    "on": "on",
+    "off": "off"
   },
   "identity": {
     "title": "Identity & themes",

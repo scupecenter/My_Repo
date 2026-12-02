@@ -326,6 +326,14 @@ const opsView = () => ({
 const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
+/** 0.15.3914 (item 22): the organization number format, in memory, defaults are the behavior the screens had before. */
+const displayNumbers: { grouping: boolean; arabic_digits: boolean; na_label: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { grouping: true, arabic_digits: false, na_label: '', version: 1, updated_at: null, updated_by: null };
+const displayNumbersView = () => ({
+  grouping: displayNumbers.grouping, arabic_digits: displayNumbers.arabic_digits, na_label: displayNumbers.na_label,
+  defaults: { grouping: true, arabic_digits: false, na_label: '' },
+  updated_at: displayNumbers.updated_at, updated_by: displayNumbers.updated_by, version: displayNumbers.version, can_edit: isAdmin(),
+});
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
 /** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
 const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -1856,6 +1864,28 @@ export const settingsHandlers = [
     const v = viewer()!;
     Object.assign(opsLimits, { stored: clean, version: opsLimits.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = opsView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+
+
+  http.get(`${B}/settings/display-numbers`, () => { const g = guard(); if (g) return g; const j = displayNumbersView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/display-numbers`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ grouping?: boolean; arabic_digits?: boolean; na_label?: string; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['grouping', 'arabic_digits', 'na_label', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.grouping !== 'boolean') errs.push({ path: '/grouping', code: 'required' });
+    if (typeof b.arabic_digits !== 'boolean') errs.push({ path: '/arabic_digits', code: 'required' });
+    if (typeof b.na_label !== 'string') errs.push({ path: '/na_label', code: 'required' });
+    else if (b.na_label.length > 20) errs.push({ path: '/na_label', code: 'too_long' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, displayNumbers.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (displayNumbers.grouping === b.grouping && displayNumbers.arabic_digits === b.arabic_digits && displayNumbers.na_label === b.na_label) return problem(409, 'invalid_transition', 'This is already the number format in force.');
+    const v = viewer()!;
+    Object.assign(displayNumbers, { grouping: b.grouping, arabic_digits: b.arabic_digits, na_label: b.na_label, version: displayNumbers.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = displayNumbersView();
     return HttpResponse.json(j, tag(j.version));
   }),
 

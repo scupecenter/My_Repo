@@ -181,6 +181,8 @@ import { MailKindsService } from './settings/mail-kinds.service';
 import { StructuralFreezeController } from './settings/structural-freeze.controller';
 import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
+import { DisplayNumbersController } from './display-numbers/display-numbers.controller';
+import { DisplayNumbersService } from './display-numbers/display-numbers.service';
 import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
@@ -338,6 +340,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       CustomWidgetsController, // 0.15.594 (own line)
+      DisplayNumbersController, // 0.15.3914 (own line)
       CustomRegistersController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
@@ -421,6 +424,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      DisplayNumbersService, // 0.15.3914 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,

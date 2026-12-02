@@ -9214,6 +9214,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/display-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization number format (0.15.3914)
+         * @description 0.15.3914. The setting `display.numbers`: `grouping` (default true), `arabic_digits` (default false = the digits each screen used) and `na_label`
+         *     (default empty = the dash). `defaults` repeats the built-in values. `version` is 0 until the first save and moves on every save (the ETag).
+         *     Every signed-in user reads it: the dashboard (when its own section of `ui.features` has no choice) and the tables format their figures with it.
+         */
+        get: operations["getDisplayNumbers"];
+        /**
+         * Save the organization number format (reason, If-Match, audited)
+         * @description 0.15.3914. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All three fields are sent.
+         *     Field errors (422 `validation_failed`, code `invalid` or `unknown_key`) name the path. One audit row `display_numbers_update` with before and
+         *     after values and the reason.
+         */
+        put: operations["setDisplayNumbers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -25745,6 +25773,26 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             minutes?: number;
+        };
+        /** @description 0.15.3914 (3914): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters). */
+        DisplayNumbersInput: {
+            grouping: boolean;
+            arabic_digits: boolean;
+            na_label: string;
+        };
+        DisplayNumbers: components["schemas"]["DisplayNumbersInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            /** @description The built-in values (the behavior the screens had before the first save). */
+            defaults: {
+                grouping: boolean;
+                arabic_digits: boolean;
+                na_label: string;
+            };
+            /** @description The caller holds admin.settings edit for all regions. */
+            can_edit: boolean;
         };
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
@@ -47361,6 +47409,61 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDisplayNumbers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayNumbers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDisplayNumbers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DisplayNumbersInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayNumbers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

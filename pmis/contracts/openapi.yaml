@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3914 (2026-12-03): settings deep review item 22, the organization number format (migration 3914, mirror `db/sql/3914_display_numbers.sql`). Additive. The setting `display.numbers` (`grouping`, `arabic_digits`, `na_label`; defaults are the former screen behavior) with `GET`/`PUT /settings/display-numbers`. Every signed-in user reads it; a change needs `admin.settings` edit for all regions, a reason, a step-up and If-Match (audit `display_numbers_update`). The dashboard keeps its own section of `ui.features` as the more specific choice and follows this setting when it has none. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -14376,6 +14377,56 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/display-numbers:
+    get:
+      tags: [settings]
+      operationId: getDisplayNumbers
+      summary: The organization number format (0.15.3914)
+      description: |
+        0.15.3914. The setting `display.numbers`: `grouping` (default true), `arabic_digits` (default false = the digits each screen used) and `na_label`
+        (default empty = the dash). `defaults` repeats the built-in values. `version` is 0 until the first save and moves on every save (the ETag).
+        Every signed-in user reads it: the dashboard (when its own section of `ui.features` has no choice) and the tables format their figures with it.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DisplayNumbers'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDisplayNumbers
+      summary: Save the organization number format (reason, If-Match, audited)
+      description: |
+        0.15.3914. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All three fields are sent.
+        Field errors (422 `validation_failed`, code `invalid` or `unknown_key`) name the path. One audit row `display_numbers_update` with before and
+        after values and the reason.
+      x-db-path: admin_save_display_numbers
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DisplayNumbersInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DisplayNumbers'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -34577,6 +34628,33 @@ components:
           properties:
             user_id: { type: string, format: uuid }
             minutes: { type: integer, minimum: 1, maximum: 60 }
+    DisplayNumbersInput:
+      type: object
+      description: '0.15.3914 (3914): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters).'
+      required: [grouping, arabic_digits, na_label]
+      additionalProperties: false
+      properties:
+        grouping: {type: boolean}
+        arabic_digits: {type: boolean}
+        na_label: {type: string, maxLength: 20}
+    DisplayNumbers:
+      allOf:
+      - {$ref: '#/components/schemas/DisplayNumbersInput'}
+      - type: object
+        required: [version, updated_at, updated_by, defaults, can_edit]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: string, format: date-time, nullable: true}
+          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          defaults:
+            type: object
+            description: The built-in values (the behavior the screens had before the first save).
+            required: [grouping, arabic_digits, na_label]
+            properties:
+              grouping: {type: boolean}
+              arabic_digits: {type: boolean}
+              na_label: {type: string}
+          can_edit: {type: boolean, description: 'The caller holds admin.settings edit for all regions.'}
     OpsLimitItem:
       type: object
       description: '0.15.312. One operational limit.'
