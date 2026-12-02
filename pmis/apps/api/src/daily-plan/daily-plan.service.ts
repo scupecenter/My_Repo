@@ -103,6 +103,24 @@ export class DailyPlanService {
     return this.one(Prisma.sql`SELECT dp_save_row(${region(r)}::integer, ${date(d)}::date, ${site}::uuid, ${JSON.stringify(body)}::jsonb, ${version}::integer) AS j`);
   }
 
+  /** PUT /daily-plans/{date}/regions/{region_id}/sites/{site_id}/link: the register record the row works on (LNK-16, migration 4681); record_id
+      null clears the link. The door checks the feature switch, the L1 right, the lock, the If-Match version, the site and the record. */
+  setRowLink(d: string, r: string, site: string, ifMatch: string | undefined, body: unknown): Promise<J> {
+    const version = parseIfMatch(ifMatch);
+    if (!uuidSchema.safeParse(site).success) throw problems.notFound('The site is not in this plan.');
+    const b = (body ?? {}) as J;
+    if (typeof b !== 'object' || Array.isArray(b) || Object.keys(b).some((k) => k !== 'register_key' && k !== 'record_id')) {
+      throw problems.validation([{ path: '/', code: 'unknown_key', message: 'The body is {register_key, record_id}; record_id null clears the link.' }]);
+    }
+    if (b.record_id !== null && b.record_id !== undefined && !uuidSchema.safeParse(b.record_id).success) {
+      throw problems.validation([{ path: '/record_id', code: 'invalid', message: 'The id of the register record, or null to clear the link.' }]);
+    }
+    if (b.record_id != null && (typeof b.register_key !== 'string' || b.register_key.trim() === '')) {
+      throw problems.validation([{ path: '/register_key', code: 'required', message: 'The register of the record.' }]);
+    }
+    return this.one(Prisma.sql`SELECT dp_set_row_link(${region(r)}::integer, ${date(d)}::date, ${site}::uuid, ${typeof b.register_key === 'string' ? b.register_key : null}::text, ${(b.record_id as string | null | undefined) ?? null}::uuid, ${version}::integer) AS j`);
+  }
+
   /** POST /daily-plans/{date}/regions/{region_id}/sites */
   addSite(d: string, r: string, ifMatch: string | undefined, body: unknown): Promise<J> {
     const version = parseIfMatch(ifMatch);

@@ -56,6 +56,12 @@ export class DailyPlanController {
     return this.svc.saveRow(d, r, s, ifMatch, body);
   }
 
+  /** LNK-16 (4681): the register record the row works on; record_id null clears the link. */
+  @Put(':date/regions/:regionId/sites/:siteId/link')
+  setRowLink(@Param('date') d: string, @Param('regionId') r: string, @Param('siteId') s: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.svc.setRowLink(d, r, s, ifMatch, body);
+  }
+
   @Delete(':date/regions/:regionId/sites/:siteId')
   removeSite(@Param('date') d: string, @Param('regionId') r: string, @Param('siteId') s: string, @Headers('if-match') ifMatch: string | undefined) {
     return this.svc.removeSite(d, r, s, ifMatch);

@@ -6346,6 +6346,26 @@ export interface paths {
         patch: operations["saveDailyPlanRow"];
         trace?: never;
     };
+    "/daily-plans/{date}/regions/{region_id}/sites/{site_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the register record the row works on (LNK-16, 0.15.4681)
+         * @description Off until Settings > Screens > Interface switches on `daily_plan_links.enabled` (403 `feature_off`). L1 of the Matrix row `daily_plan` in the region, or a System Admin; unlocked day (409 `plan_locked`). The record must be a current, not voided record of the named register, of the site of the plan row or global, and readable by the caller (422 otherwise). `record_id` null clears the link. Audited with before and after.
+         */
+        put: operations["setDailyPlanRowLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/daily-plans/{date}/regions/{region_id}/history": {
         parameters: {
             query?: never;
@@ -23068,12 +23088,23 @@ export interface components {
             label: string;
             label_ar?: string;
         };
+        DailyPlanRowLinkInput: {
+            /** @description The register of the record (required when record_id is set). */
+            register_key?: string | null;
+            /**
+             * Format: uuid
+             * @description The logical id (entity_id) of the register record; null clears the link.
+             */
+            record_id: string | null;
+        };
         DailyPlanRow: {
             /**
              * Format: uuid
              * @description The stored row (null until the row is saved or added); the target of a row lock (0.15.409).
              */
             row_id?: string | null;
+            /** @description 0.15.4681: the register record the row works on (register_key, id; label and href when the caller may read the record, null when unset). */
+            link?: Record<string, never> | null;
             region_id: number;
             /** Format: uuid */
             site_id: string;
@@ -42235,6 +42266,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DailyPlanRowInput"];
+            };
+        };
+        responses: {
+            /** @description The plan of the region after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPlanDay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setDailyPlanRowLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                date: string;
+                region_id: number;
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DailyPlanRowLinkInput"];
             };
         };
         responses: {

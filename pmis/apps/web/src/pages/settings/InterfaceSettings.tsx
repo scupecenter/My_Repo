@@ -155,6 +155,17 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-daily-plan-links">
+        <div>
+          <h2 className="font-bold">{t('ui.dpl_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.dpl_note')}</p>
+        </div>
+        <label className="flex items-start gap-2 text-sm font-semibold" title={t('ui.dpl_enabled_hint')}>
+          <input type="checkbox" disabled={!can} data-testid="ui-dpl-enabled" checked={v.daily_plan_links?.enabled === true} onChange={(e) => set('daily_plan_links', { enabled: e.target.checked })} />
+          <span>{t('ui.dpl_enabled')}<span className="block text-xs font-normal text-mute">{t('ui.dpl_enabled_hint')}</span></span>
+        </label>
+        <FieldErr errs={errs} path="/sections/daily_plan_links" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-gadgets">
         <div>
           <h2 className="font-bold">{t('ui.gadgets_title')}</h2>

@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4681 (2026-12-03): LNK-16, a typed link from a Daily Plan row to a register record (migration 4681, mirror `db/sql/4681_dp_row_record_link.sql`). Additive and off by default: the interface features setting gains the section `daily_plan_links` (`enabled`, off). `PUT /daily-plans/{date}/regions/{region_id}/sites/{site_id}/link` (`setDailyPlanRowLink`, door `dp_set_row_link`) sets the record the row works on (`register_key` + `record_id`; `record_id` null clears; L1 of the region, unlocked day, If-Match, the record must be of the row's site or global and readable by the caller; audited with before and after). `DailyPlanRow` gains the optional `link` (label and page of the record; bare id when the caller may not read it). The Related records panel gains the source `daily_plan` / `record_link` while the feature is on. No existing row, panel group or operation changes.
     - 0.15.4580 (2026-12-03): LNK-20, a custom field can be a link (migration 4580, mirror `db/sql/4580_custom_field_link_type.sql`). Additive. `data_type` gains `link`; the field's `validation` gains `link_target` (site, task, record), `register_key` and `number_field` (for record). The value is the id of the target. `SiteDetail` gains the optional `custom_links`; `RegisterField` gains the type `link` with `link`; `GET /custom-links/label` and `GET /custom-links/find` (label of a value; lookup by Site ID, `SITE:TASK` or record number). Imports resolve a link cell by the same lookup (row error `link_not_found`). No existing field, value or operation changes.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -10063,6 +10064,37 @@ paths:
       - {name: region_id, in: path, required: true, schema: {type: integer}}
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
       - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '200':
+          description: The plan of the region after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyPlanDay'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /daily-plans/{date}/regions/{region_id}/sites/{site_id}/link:
+    put:
+      tags: [daily-plan]
+      operationId: setDailyPlanRowLink
+      summary: Set or clear the register record the row works on (LNK-16, 0.15.4681)
+      description: |
+        Off until Settings > Screens > Interface switches on `daily_plan_links.enabled` (403 `feature_off`). L1 of the Matrix row `daily_plan` in the region, or a System Admin; unlocked day (409 `plan_locked`). The record must be a current, not voided record of the named register, of the site of the plan row or global, and readable by the caller (422 otherwise). `record_id` null clears the link. Audited with before and after.
+      x-db-path: dp_set_row_link
+      parameters:
+      - {name: date, in: path, required: true, schema: {type: string, format: date}}
+      - {name: region_id, in: path, required: true, schema: {type: integer}}
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DailyPlanRowLinkInput'}
       responses:
         '200':
           description: The plan of the region after the change.
@@ -32016,11 +32048,19 @@ components:
         code: {type: string}
         label: {type: string}
         label_ar: {type: string}
+    DailyPlanRowLinkInput:
+      type: object
+      required: [record_id]
+      properties:
+        register_key: {type: [string, 'null'], description: 'The register of the record (required when record_id is set).'}
+        record_id: {type: [string, 'null'], format: uuid, description: 'The logical id (entity_id) of the register record; null clears the link.'}
+      additionalProperties: false
     DailyPlanRow:
       type: object
       required: [region_id, site_id, site_code, origin, values, auto, overridden, planned_count, actual_count, below_target, reason_missing, frozen]
       properties:
         row_id: {type: [string, 'null'], format: uuid, description: 'The stored row (null until the row is saved or added); the target of a row lock (0.15.409).'}
+        link: {type: [object, 'null'], description: '0.15.4681: the register record the row works on (register_key, id; label and href when the caller may read the record, null when unset).'}
         region_id: {type: integer}
         site_id: {type: string, format: uuid}
         site_code: {type: string}

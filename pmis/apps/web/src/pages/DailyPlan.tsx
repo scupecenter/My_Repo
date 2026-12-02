@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, Link2, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,8 @@ import { isAdmin } from '@/lib/perm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
 import { useListCatalogues } from '@/api/lists';
-import { useContractorCompanies } from '@/api/registers';
+import { useContractorCompanies, useRegisterDefs } from '@/api/registers';
+import { useUiFeatures } from '@/api/uiFeatures';
 import type { UserPickerItem } from '@/api/types';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
@@ -82,6 +83,8 @@ export function DailyPlan() {
   const opt = (xs: string[]) => xs.map((x) => ({ value: x, label: x }));
 
   const [edit, setEdit] = useState<DailyPlanRow | null>(null);
+  const [linkFor, setLinkFor] = useState<DailyPlanRow | null>(null);
+  const linkOn = useUiFeatures().daily_plan_links?.enabled === true;
   const [requestsFor, setRequestsFor] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -217,6 +220,9 @@ export function DailyPlan() {
                         <td key={id} className={`${table.density === 'compact' ? 'p-1' : 'p-2'} whitespace-pre-line`} data-testid={`daily-plan-cell-${r.site_code}-${id}`}>
                           {id === 'site_code' ? <Link className="mono font-semibold text-accentText hover:underline" to={`/sites/${r.site_id}`}>{v}</Link> : v}
                           {id === 'site_code' && <TripDots siteId={r.site_id} testid={`daily-plan-dots-${r.site_code}`} />}
+                          {id === 'site_code' && linkOn && r.link != null && (() => { const l = r.link as { register_key?: string; id?: string; label?: string | null; href?: string | null };
+                            return l.href ? <Link className="ms-1 inline-flex align-middle text-accentText hover:underline" to={l.href} title={l.label ?? undefined} data-testid={`daily-plan-link-${r.site_code}`}><Link2 size={11} aria-label={t('dailyPlan.link_record')} /></Link>
+                              : <span className="ms-1 inline-flex align-middle text-mute" title={l.id} data-testid={`daily-plan-link-${r.site_code}`}><Link2 size={11} aria-label={t('dailyPlan.link_record_unreadable')} /></span>; })()}
                           {manual && <span className="ms-1 inline-block align-middle text-accentText" title={t('dailyPlan.manual_value', { auto: (r.auto as Record<string, string | null>)[id] ?? '' })} data-testid={`daily-plan-manual-${r.site_code}-${id}`}><Pencil size={11} aria-label={t('dailyPlan.manual')} /></span>}
                           {id === 'reason' && r.reason_missing && <span className="chip ms-1 bg-lateBg text-lateInk" data-testid={`daily-plan-reason-missing-${r.site_code}`}>{t('dailyPlan.reason_needed')}</span>}
                         </td>
@@ -228,6 +234,7 @@ export function DailyPlan() {
                         onClick={() => setRequestsFor(requestsFor === r.site_id ? null : r.site_id)}>{t('trip.requests')}</button>
                       {p?.can_edit && <>
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
+                        {linkOn && <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.link_record')} data-testid={`daily-plan-link-btn-${r.site_code}`} onClick={() => setLinkFor(r)}><Link2 size={14} aria-hidden /></button>}
                         {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
                           onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button>
@@ -263,6 +270,8 @@ export function DailyPlan() {
           <p className="mt-2 text-sm text-mute">{t('dailyPlan.import_note')}</p>
         </FormDialog>
       )}
+      {linkFor && <RowLinkDialog row={linkFor} onClose={() => setLinkFor(null)} busy={ops.setLink.isPending} error={ops.setLink.isError ? errText(ops.setLink.error, t) : null}
+        onSave={(register_key, record_id) => { const p = planOf(linkFor.region_id); if (p) ops.setLink.mutate({ date: shownDate, region: linkFor.region_id, site: linkFor.site_id, version: p.version, register_key, record_id }, { onSuccess: () => { setLinkFor(null); toast(t('dailyPlan.link_saved')); } }); }} />}
       {edit && <RowDialog row={edit} tab={tab} onClose={() => setEdit(null)} busy={ops.save.isPending} error={ops.save.isError ? errText(ops.save.error, t) : null}
         onSave={(body) => { const p = planOf(edit.region_id); if (p) ops.save.mutate({ date: shownDate, region: edit.region_id, site: edit.site_id, version: p.version, body }, { onSuccess: () => { setEdit(null); toast(t('dailyPlan.saved')); } }); }} />}
       {adding && <AddDialog plans={plans.filter((p) => p.can_edit)} name={regionName} onClose={() => setAdding(false)} busy={ops.add.isPending} error={ops.add.isError ? errText(ops.add.error, t) : null}
@@ -286,6 +295,37 @@ export function DailyPlan() {
       )}
       </>}
     </div>
+  );
+}
+
+/** LNK-16 (0.15.4681): the register record the row works on. The register from the list; the record by its id (a number picker is not part of this
+    version). An empty record id clears the link. */
+function RowLinkDialog({ row, onClose, onSave, busy, error }: {
+  row: DailyPlanRow; onClose: () => void; onSave: (registerKey: string | null, recordId: string | null) => void; busy: boolean; error: string | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const defs = useRegisterDefs();
+  const cur = (row.link ?? null) as { register_key?: string; id?: string; label?: string | null; href?: string | null } | null;
+  const [registerKey, setRegisterKey] = useState(cur?.register_key ?? '');
+  const [recordId, setRecordId] = useState(cur?.id ?? '');
+  return (
+    <FormDialog open withReason={false} onClose={onClose} testid="daily-plan-link-dialog" title={t('dailyPlan.link_title', { site: row.site_code })}
+      submitLabel={t('dailyPlan.link_save')} busy={busy} error={error}
+      onSubmit={() => onSave(recordId.trim() ? registerKey : null, recordId.trim() || null)}>
+      {cur?.id && <p className="text-sm text-mute" data-testid="daily-plan-link-current">
+        {t('dailyPlan.link_current')}: {cur.href ? <Link className="text-accentText hover:underline" to={cur.href}>{cur.label ?? cur.id}</Link> : <span className="mono" dir="ltr">{cur.id}</span>}
+      </p>}
+      <label className="block text-sm font-semibold">{t('dailyPlan.link_register')}
+        <select className="input mt-1 w-full font-normal" data-testid="daily-plan-link-register" value={registerKey} onChange={(e) => setRegisterKey(e.target.value)}>
+          <option value="">{t('dailyPlan.link_register_pick')}</option>
+          {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language.startsWith('ar') && d.name_ar ? d.name_ar : d.name_en)}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm font-semibold">{t('dailyPlan.link_record_id')}
+        <input className="input mono mt-1 w-full font-normal" dir="ltr" data-testid="daily-plan-link-record" value={recordId} onChange={(e) => setRecordId(e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" />
+        <span className="block text-xs font-normal text-mute">{t('dailyPlan.link_record_id_hint')}</span>
+      </label>
+    </FormDialog>
   );
 }
 
