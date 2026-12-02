@@ -13,7 +13,7 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
 ON CONFLICT (register_key, code) DO NOTHING;
 
 -- A company record may carry the two new fields, and Suspended or Blacklisted needs a reason and a date. Patched in place, anchored on two lines of the
--- current definition; the migration stops loudly when an anchor is missing.
+-- current definition (0061 renamed the 0025 body reg_validate_catalog_base and wraps it; the anchors live in the base). The migration stops loudly when an anchor is missing.
 DO $$
 DECLARE def text;
   m1 text := '''contract_end'', ''company_status'']';
@@ -23,9 +23,9 @@ DECLARE def text;
     || E'          IF nullif(btrim(coalesce(d ->> ''status_date'', '''')), '''') IS NULL THEN errs := errs || public.reg_err_item(''/data/status_date'', ''required'', ''A date is required for this status.''); END IF;\n'
     || E'        END IF;\n        ';
 BEGIN
-  def := pg_get_functiondef('public.reg_validate_catalog(uuid)'::regprocedure);
+  def := pg_get_functiondef('public.reg_validate_catalog_base(uuid)'::regprocedure);
   IF position('status_reason' IN def) = 0 THEN
-    IF position(m1 IN def) = 0 OR position(m2 IN def) = 0 THEN RAISE EXCEPTION 'reg_validate_catalog(uuid) lacks the anchors to patch'; END IF;
+    IF position(m1 IN def) = 0 OR position(m2 IN def) = 0 THEN RAISE EXCEPTION 'reg_validate_catalog_base(uuid) lacks the anchors to patch'; END IF;
     def := replace(def, m1, '''contract_end'', ''company_status'', ''status_reason'', ''status_date'']');
     def := replace(def, m2, blk || m2);
     EXECUTE def;
