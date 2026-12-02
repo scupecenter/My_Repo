@@ -72,6 +72,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Range copy, paste and fill-down | `docs/plans/2026-11-29-range-edit.md` | Spreadsheet editing of a range on the Site Master grid, a Display option, default on (migration 0832, contract 0.15.832) |
 | Find and replace | `docs/specs/n058-find-replace.md` | Selection bar of a register list: preview, apply and undo on one text field (web only) |
 | Roadmap and dependency network | `docs/specs/c091-c092-roadmap-network.md` | Read only roadmap lanes in Settings > Sequence; Network layout on the site timeline (web only) |
+| Quality inspection snag, same site (F5) | `docs/specs/f5-quality-snag-site.md` | Migration 0882: a trigger refuses a snag of another site; old rows untouched. |
 | Meeting actions linked to issue or risk (F3) | `docs/specs/f3-meeting-action-links.md` | Migration 0883: action items get issue and risk links like the task link; read-only follow-up function. |
 | Arabic key guard (N-117) | `apps/web/src/i18n/arOrphans.test.ts` | CI test: an Arabic key with no English key fails; the Arabic plural forms (_zero, _two, _few, _many) are ignored. Nothing is deleted. |
 | Site relations map | `docs/specs/l8-site-relations-map.md` | Read-only map of the declared links of a site with linked and broken counts (migration 0859, contract 0.15.859) |

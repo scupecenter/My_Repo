@@ -70,7 +70,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 | Daily plans, rows and columns | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565, used by 0566) | `entity_kind`, `target_id` | set with a reason; checked by `dp_for_change` |
 | Warehouse items and movements | Entity locks (`entity_locks`, `entity_column_locks`) | lock table (0565) | `entity_kind`, `target_id` | set with a reason; System Admins exempt |
 | Procurement | Contractor team (`external_teams`) | foreign key (0182, `_idfk`) | `team_id` | chosen |
-| Quality inspection | Snag | foreign key (0182, `_idfk`, ON DELETE SET NULL) | `quality_inspections.snag_id` | not checked in the catalogue |
+| Quality inspection | Snag | foreign key (0182, `_idfk`, ON DELETE SET NULL) | `quality_inspections.snag_id` | not checked in the catalogue. Same site: a row trigger refuses a snag of another site on insert or on a change of snag_id or site_id (0882, F5) |
 | Issues card (dashboard) | Issues register records of the caller regions | read only, computed | `issues_weekly_trend()`; Pareto from `by_category` and `by_reason` | derived from `raised_date` and `resolution_date` (0869) |
 | Car dispatcher, Financial advances | Procurement order | register link | `procurement_record_id` | typed (text) |
 | Warehouse stock card (dashboard) | Warehouse movements and lines, items, stock levels | read only, computed | `wh_stock_summary()`; link to Warehouse > Stock | derived; flows by posted date, on hand and available from `wh_stock_levels` (0716) |
