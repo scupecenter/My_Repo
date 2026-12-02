@@ -1,4 +1,17 @@
 {
+  "currencies": {
+    "title": "Currencies",
+    "note": "The currencies the organisation uses and the base currency. Money on every screen is shown with them. Display only: amounts are stored as entered and nothing is converted.",
+    "base": "Base",
+    "code": "Code",
+    "symbol": "Symbol (empty = the usual mark)",
+    "decimals": "Decimals",
+    "after": "Symbol after",
+    "active": "Active",
+    "sample": "Sample",
+    "add": "Add a currency",
+    "updated": "Last saved {{at}}"
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
@@ -278,7 +291,7 @@
     "budget_used": "Used",
     "budget_scope_site": "Site",
     "budget_scope_party": "Contractor",
-    "budget_note": "Amounts in {{currency}}. Actual = invoices not cancelled; Left = planned minus actual, in red when the budget is exceeded.",
+    "budget_note": "Actual = invoices not cancelled; Left = planned minus actual, in red when the budget is exceeded.",
     "title": "Finance hub",
     "subtitle": "Advances and invoices in one place",
     "all_hidden": "All cards are hidden. Turn them on in Settings > Screens > Finance hub.",
@@ -1716,6 +1729,7 @@
     "section_screens_interface": "Interface",
     "section_screens_field-mode": "Field mode",
     "section_screens_map": "Map",
+    "section_screens_currencies": "Currencies",
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
@@ -3270,6 +3284,8 @@
     "rc_pick_item": "Choose an item",
     "rc_add_line": "Add a line",
     "rc_done": "Receipt {{doc_no}} created.",
+    "cost_currency": "Cost currency",
+    "cost_hint": "Optional. Empty cost means none; the currency defaults to the base currency. Nothing is converted.",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
     "gate_note": "Every time a posted delivery or return note passes the gate of its site, it is logged here.",
@@ -4758,10 +4774,10 @@
       "finance_advances": "Advances",
       "finance_open": "Open",
       "finance_hidden": "Amounts hidden: {{n}}",
-      "finance_approved": "Approved (LYD)",
-      "finance_disbursed": "Disbursed (LYD)",
-      "finance_returned": "Returned (LYD)",
-      "finance_open_disbursed": "Disbursed, still open (LYD)",
+      "finance_approved": "Approved",
+      "finance_disbursed": "Disbursed",
+      "finance_returned": "Returned",
+      "finance_open_disbursed": "Disbursed, still open",
       "finance_open_age": "Open advances by age since disbursement",
       "finance_invoices": "Invoices",
       "finance_invoices_open": "Open invoices",
@@ -4770,8 +4786,8 @@
       "finance_achievement": "Disbursed against completion",
       "finance_assignments": "Assignments with an advance",
       "finance_completed": "Completed",
-      "finance_on_done": "Disbursed on completed work (LYD)",
-      "finance_on_open": "Disbursed on open work (LYD)"
+      "finance_on_done": "Disbursed on completed work",
+      "finance_on_open": "Disbursed on open work"
     },
     "scurve": {
       "title": "Progress curve",
@@ -5943,6 +5959,8 @@
   },
   "regcols": {
     "import_aliases": "Import aliases",
+      "currency": "Currency code (ISO)",
+      "currency_invalid": "Three capitals, such as LYD. Empty clears the code.",
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a name, type or section to edit it here. The pencil still opens the full form. A column that already holds values changes type only in the form (it shows the conversion first).",
     "inline_need_reason": "Write the reason first (3+ characters).",

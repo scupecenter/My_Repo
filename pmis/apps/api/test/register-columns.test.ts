@@ -142,9 +142,13 @@ describe('a currency code', () => {
     const ch = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: 'EUR' });
     expect(ch.status, JSON.stringify(ch.body)).toBe(200);
     expect(await field('cc_amt')).toMatchObject({ currency: 'EUR' });
+    // the record-facing catalogue carries the label as well (screens and exports read it from there), the column stays a number there
+    const def = async () => (await t.entry.api.call('get', '/registers')).body.items.find((d: Record<string, any>) => d.register_key === 'gecol');
+    expect((await def()).fields.find((f: Record<string, any>) => f.code === 'cc_amt')).toMatchObject({ type: 'number', currency: 'EUR' });
     const clr = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: null });
     expect(clr.status).toBe(200);
     expect((await field('cc_amt'))?.currency).toBeUndefined();
+    expect((await def()).fields.find((f: Record<string, any>) => f.code === 'cc_amt')?.currency).toBeUndefined();
   });
 });
 

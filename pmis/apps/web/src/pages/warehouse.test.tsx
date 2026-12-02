@@ -52,6 +52,26 @@ describe('Warehouse item master', () => {
     expect(screen.queryByTestId('wh-dialog')).not.toBeInTheDocument();
   }, 15_000);
 
+  it('2782: an item can carry a unit cost in a listed currency; no cost means a dash, and the currency select is off until a cost is typed', async () => {
+    await signIn('pm');
+    show('/warehouse');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-new'));
+    expect(screen.getByTestId('wh-f-cost_currency')).toBeDisabled();
+    await u.type(screen.getByTestId('wh-f-code'), 'CST-1');
+    await u.type(screen.getByTestId('wh-f-name_en'), 'Costed');
+    await u.type(screen.getByTestId('wh-f-uom'), 'pcs');
+    await u.type(screen.getByTestId('wh-f-unit_cost'), '12.5');
+    await waitFor(() => expect(screen.getByTestId('wh-f-cost_currency')).toBeEnabled());
+    await u.selectOptions(screen.getByTestId('wh-f-cost_currency'), 'USD');
+    await u.type(screen.getByTestId('wh-dialog-reason'), 'new item');
+    await u.click(screen.getByTestId('wh-dialog-submit'));
+    const cell = await screen.findByTestId('wh-cost-CST-1');
+    expect(cell.textContent).toMatch(/12\.5/);
+    expect(cell.textContent).toMatch(/\$|USD/);
+    expect(screen.getByTestId('wh-cost-ANT-900')).toHaveTextContent('—');
+  }, 15_000);
+
   it('shows item_in_use under the unit field and puts the list back', async () => {
     await signIn('pm');
     show('/warehouse', 'ar', 'dark');

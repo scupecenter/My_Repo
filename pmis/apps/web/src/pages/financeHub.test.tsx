@@ -22,7 +22,7 @@ describe('Finance hub landing', () => {
     renderApp(<Routed />, { route: '/finance-hub' });
     expect(await screen.findByTestId('fh-card-advances')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('fh-adv-open')).toHaveTextContent('3'));
-    expect(screen.getByTestId('fh-adv-amount')).toHaveTextContent('12,500');
+    expect(screen.getByTestId('fh-adv-amount')).toHaveTextContent('LYD 12,500');
     expect(screen.getByTestId('fh-inv-open')).toHaveTextContent('4');
     expect(screen.getByTestId('fh-inv-state-Received')).toHaveTextContent('2');
     expect(screen.getByTestId('fh-inv-age-second')).toHaveTextContent('1');
@@ -121,9 +121,9 @@ describe('Finance hub landing', () => {
     renderApp(<Routed />, { route: '/finance-hub' });
     expect(await screen.findByTestId('fh-card-budget')).toBeInTheDocument();
     const site = '00000000-0000-4000-8000-000000000a01', party = '00000000-0000-4000-8000-000000000b01';
-    expect(screen.getByTestId(`fh-budget-var-site-${site}`)).toHaveTextContent('17,500');
+    expect(screen.getByTestId(`fh-budget-var-site-${site}`)).toHaveTextContent('LYD 17,500');
     expect(screen.getByTestId(`fh-budget-var-site-${site}`).className).not.toContain('text-lateInk');
-    expect(screen.getByTestId(`fh-budget-var-party-${party}`)).toHaveTextContent('-11,000');
+    expect(screen.getByTestId(`fh-budget-var-party-${party}`)).toHaveTextContent('-LYD 11,000');
     expect(screen.getByTestId(`fh-budget-var-party-${party}`).className).toContain('text-lateInk');
   });
 

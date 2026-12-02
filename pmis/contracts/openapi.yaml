@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2775 (2026-12-03): settings review item 19, stage 1, the currencies and the base currency (migration 2775, mirror `db/sql/2775_currencies.sql`). Additive. The setting `org.currencies` (list of code, symbol, decimals, active, symbol_after, and the base) with `GET` and `PUT /settings/currencies`. Functions `currencies_json` and `admin_save_currencies`. Display only, nothing is converted. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -44,6 +45,7 @@ info:
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
+    - 0.15.1417 (2026-12-01): the shared currency formatter reaches the rest of the money on screen (SUP-54; migration 1417, mirror `db/sql/1416_money_columns_currency.sql`). Additive. (1) `RegisterField.currency` (0956's code) is returned on the record definition, so every register screen renders a currency column through the shared formatter (the CSV export keeps the raw number). (2) The money columns of Financial Advances, Invoices and Procurement (`invoiced_total`) are marked format `currency` + LYD. (3) The Finance hub budget table and outstanding card use the formatter. (4) Settings > Register columns edits the ISO code of a currency column. Display only: no value, validation or permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -471,6 +473,7 @@ info:
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
+    - 0.15.2782 (2026-12-03): settings review item 19, stage 2c, an optional unit cost and its currency on the warehouse item (migration 2782, mirror `db/sql/2782_warehouse_item_cost.sql`). Additive. `unit_cost` (0 to 1e12) and `cost_currency` (an active listed currency; null = base) join the item fields; the writer, history and restore carry them. Nothing is converted. No table, key, permission or role.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
@@ -14377,6 +14380,54 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/currencies:
+    get:
+      tags: [settings]
+      operationId: getCurrencies
+      summary: The currencies and the base currency (0.15.2775)
+      description: |
+        0.15.2775. The setting `org.currencies`: `base` (a code in the list) and `list` of `code` (three capital letters), `symbol` (up to 8 characters, empty = the mark the language gives), `decimals` (0 to 3),
+        `active` and `symbol_after`. Defaults: LYD (3 decimals, base), USD and EUR (2). Every signed-in user reads it. `version` is 0 until the first save and moves on every save (the ETag). Display only: nothing is converted.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Currencies'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setCurrencies
+      summary: Save the currencies (reason, If-Match, audited)
+      description: |
+        0.15.2775. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The whole list is sent. 422 `validation_failed` names the path (a bad or duplicate code, decimals outside 0 to 3,
+        a base that is not in the list or not active). One audit row `currencies_update` with the old and new setting and the reason.
+      x-db-path: admin_save_currencies
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/CurrenciesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Currencies'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -29807,6 +29858,35 @@ components:
         claimed_by: {type: [object, 'null'], additionalProperties: true}
         claimed_at: {type: [string, 'null']}
         can_triage: {type: boolean}
+    CurrencyItem:
+      type: object
+      required: [code, symbol, decimals, active, symbol_after]
+      additionalProperties: false
+      properties:
+        code: {type: string, pattern: '^[A-Z]{3}$'}
+        symbol: {type: string, maxLength: 8}
+        decimals: {type: integer, minimum: 0, maximum: 3}
+        active: {type: boolean}
+        symbol_after: {type: boolean}
+    CurrenciesInput:
+      type: object
+      required: [base, list]
+      additionalProperties: false
+      properties:
+        base: {type: string, pattern: '^[A-Z]{3}$'}
+        list:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: {$ref: '#/components/schemas/CurrencyItem'}
+    Currencies:
+      allOf:
+      - {$ref: '#/components/schemas/CurrenciesInput'}
+      - type: object
+        required: [version, updated_at]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: string, format: date-time, nullable: true}
     WithReason:
       type: object
       required: [reason]
@@ -32758,6 +32838,7 @@ components:
           description: '0.12.5. Only for `child_list`: the columns of a row, in order.'
           items: { $ref: '#/components/schemas/RegisterFieldColumn' }
         in_list: { type: boolean }
+        currency: { type: [string, 'null'], description: '0956. Currency code (ISO, three capitals) of a number column with the format `currency`; a label for screens and exports, nothing is converted.' }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         is_custom: { type: boolean }
@@ -36428,6 +36509,8 @@ components:
         contract_qty: { type: [number, 'null'], minimum: 0 }
         planned_delivery_date: { type: [string, 'null'], format: date }
         expiry_date: { type: [string, 'null'], format: date, description: 'Optional expiry date of the item (1367). The expiry radar notices the Warehouse Matrix holders 30, 14 and 7 days before it.' }
+        unit_cost: { type: [number, 'null'], minimum: 0, maximum: 1000000000000, description: '0.15.2782. Optional cost of one unit, in `cost_currency`. Nothing is converted.' }
+        cost_currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: '0.15.2782. An active currency of Settings > Currencies; null = the base currency.' }
         progress_item_code: { type: [string, 'null'], description: 'The Project Status item code the received quantity feeds (D65).' }
         need_rules: { type: array, items: { $ref: '#/components/schemas/NeedRule' } }
         code_source: { type: string, enum: [master, internal_provisional], description: 'Q107: master = the code of the Master WH sheet; internal_provisional = an internal code (CW-01..28, generated TE codes), not a confirmed manufacturer code.' }
