@@ -38738,6 +38738,18 @@ components:
                   task_code: {type: string}
                   name_en: {type: string}
                   state: {type: string}
+        linked_pending:
+          type: array
+          description: 'LNK-S4. Information only, never a blocker (`blocked` and `items` ignore it). The current register records of the task''s site, in registers that take part in a declared link, still in entry, review or approval, that the caller may read. At most 50, newest change first.'
+          items:
+            type: object
+            required: [register_key, entity_id, record_id, state, title]
+            properties:
+              register_key: {type: string}
+              entity_id: {type: string, format: uuid}
+              record_id: {type: string, format: uuid}
+              state: {type: string}
+              title: {type: string}
     StatusHealth:
       type: string
       enum: [on_track, at_risk, off_track]

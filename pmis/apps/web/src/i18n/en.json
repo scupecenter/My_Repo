@@ -3948,6 +3948,7 @@
     "average": "average"
   },
   "blocked": {
+    "linked_pending": "Information only, not blocking: records of this site still in entry or approval.",
     "title": "Blocked by",
     "kind_predecessor_not_approved": "Earlier task",
     "kind_gate_closed": "Gate",
