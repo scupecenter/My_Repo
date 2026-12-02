@@ -14,7 +14,7 @@ import { customModuleKeys } from '../permissions/custom-modules';
 
 const STATES = ['active', 'scheduled', 'expired', 'revoked', 'all'] as const;
 const reason = z.string().trim().min(3).max(1000);
-const regionId = z.number().int().min(1).max(7);
+const regionId = z.number().int().min(1).max(99);
 const instant = z.string().datetime({ offset: true });
 
 const inputSchema = z.object({
@@ -23,7 +23,7 @@ const inputSchema = z.object({
   target_id: z.guid().optional(),
   scope: z.enum(['full', 'partial']),
   rights: z.array(z.enum(DELEGABLE_RIGHTS as [string, ...string[]])).min(1).max(DELEGABLE_RIGHTS.length).optional(),
-  region_codes: z.array(regionId).max(7).default([]),
+  region_codes: z.array(regionId).max(99).default([]),
   module_codes: z.array(z.string().min(1).max(60)).max(100).default([]),
   allow_redelegate: z.boolean().default(false),
   valid_from: instant,
