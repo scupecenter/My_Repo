@@ -3,6 +3,7 @@ import { roleMeaning, roleMeaningOn } from '@/lib/roleMeaning';
 import { ROLE_CODE_RE, isBuiltInRoleCode } from '@/lib/roleCodes';
 import { Copy, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useCreateRole, useProfiles, useRolePatch, useRoles } from '@/api/admin';
 import { useMe } from '@/api/hooks';
@@ -156,6 +157,8 @@ export function Roles() {
           ))}
         </tbody>
       </table></div>
+      {!roles.data && <QueryFallback queries={[roles]} testid="roles-loading" />}
+      {roles.data && !roles.data.length && <EmptyState testid="roles-empty" title={t('roles.empty')} hint={t('roles.empty_hint')} action={<button type="button" className="btn btn-accent" data-testid="roles-empty-new" onClick={() => setDlg('new')}>{t('roles.new')}</button>} />}
       {copy && <RoleForm key={`copy-${copy.id}`} from={copy} onClose={() => setCopy(null)} />}
       {dlg && <RoleForm key={dlg === 'new' ? 'new' : dlg.id} role={dlg === 'new' ? undefined : dlg} onClose={() => setDlg(null)} />}
     </div>
