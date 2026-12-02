@@ -84,7 +84,10 @@ export class VoiceService {
 
   async audio(id: string): Promise<{ buffer: Buffer; mime: string }> {
     const r = await this.run<{ storage_key: string; mime_type: string }>(Prisma.sql`SELECT voice_get(${id}::uuid) AS r`);
-    return { buffer: await this.storage.store.get(r.storage_key), mime: r.mime_type };
+    // a voice note is small (the limit is in the setting), so it is read whole
+    const chunks: Buffer[] = [];
+    for await (const c of await this.storage.store.get(r.storage_key)) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
+    return { buffer: Buffer.concat(chunks), mime: r.mime_type };
   }
 
   setTranscript(id: string, raw: unknown): Promise<Json> {

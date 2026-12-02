@@ -26,7 +26,7 @@ export function sniffAudio(b: Buffer): VoiceSniff {
   }
   if (ascii(b, 0, 4) === 'OggS') return { ok: true, mime: 'audio/ogg', ext: 'ogg' };
   if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 12) === 'WAVE') return { ok: true, mime: 'audio/wav', ext: 'wav' };
-  if (ascii(b, 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x06) !== 0)) return { ok: true, mime: 'audio/mpeg', ext: 'mp3' };
+  if (ascii(b, 0, 3) === 'ID3' || (b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0 && ((b[1] ?? 0) & 0x06) !== 0)) return { ok: true, mime: 'audio/mpeg', ext: 'mp3' };
   return { ok: false, detail: 'This file type is not an audio recording. Send webm, m4a, ogg, wav or mp3.' };
 }
 
