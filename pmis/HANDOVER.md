@@ -250,4 +250,6 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-01 (REN-1 step 1, migration 1450, contract 0.15.1450): expiry radar per-source options (`enabled`, `recipients`, `repeat_days`, default off or as before), the visibility check `reminder_recipients_checked` (access to the record, else Matrix holders, else System Admins; no right created), and five new sources added off (contractor contract end, vehicle insurance, permit, inspection, lease termination notice). Settings > Alerts > Expiry. Local, not pushed.
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
+
+- 2026-12-01 (R3, migration 1570, contract 0.15.1570): Due dates reminders for snag, issue, risk, meeting action and document due dates (`due_date_alerts`, hourly tick, from 07:00, notify only, off by default). Settings: `ui.features` section `due_dates`; tab file `apps/web/src/pages/settings/DueDatesTab.tsx`.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
