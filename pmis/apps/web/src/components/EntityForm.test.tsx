@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import '@/i18n';
+import i18n from '@/i18n';
 import type { RegisterField } from '@/api/types';
 import { EntityForm } from './EntityForm';
 import { FIELD_TYPE_CODES, fieldInputFor } from './fieldTypeLibrary';
@@ -29,6 +29,12 @@ describe('EntityForm and the field-type library (E1)', () => {
     render(<EntityForm fields={fields} data={{}} onChange={() => undefined} issues={{ title: { code: 'required' } as never }} readOnly />);
     expect(screen.getByTestId('entity-error-title')).toBeInTheDocument();
     expect(screen.getByTestId('reg-field-title')).toBeDisabled();
+  });
+  it('labels the fields in Arabic when the language is Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    render(<EntityForm fields={fields} data={{}} onChange={() => undefined} />);
+    expect(screen.getByText('العنوان')).toBeInTheDocument();
+    await i18n.changeLanguage('en');
   });
   it('has one input for every contract type and a text input for an unknown one', () => {
     for (const c of ['date', 'number', 'yes_no', 'list', 'external_party', 'user', 'multi_user', 'multi_site', 'file', 'child_list', 'multi_list', 'warehouse_item']) expect(FIELD_TYPE_CODES).toContain(c);
