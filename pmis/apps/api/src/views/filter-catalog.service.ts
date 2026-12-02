@@ -685,6 +685,28 @@ export class FilterCatalogService {
       }
       out.push(field(k, f.label_en, f.label_ar ?? f.label_en, t, typed(expr, t), undefined, group));
     }
+    // links review gap 4: one hop through a declared register link. A field of the linked record (`lk_<link field>__<target field>`) filters this
+    // register's records by what the record they point at says. Read only: the value is read from the current linked record under the caller's own row
+    // security, so a linked record the caller may not read gives an empty value. Only registers the caller may view, filterable active fields, and caps.
+    const links = await this.db.tx.$queryRaw<{ field_code: string; target_register: string; flabel_en: string | null; flabel_ar: string | null; tname_en: string; tname_ar: string | null }[]>`
+      SELECT l.field_code, l.target_register, f.label_en AS flabel_en, f.label_ar AS flabel_ar, d.name_en AS tname_en, d.name_ar AS tname_ar
+      FROM register_links l JOIN register_definitions d ON d.register_key = l.target_register AND d.is_active
+      JOIN register_fields f ON f.register_key = l.register_key AND f.code = l.field_code AND f.is_active
+      WHERE l.register_key = ${key} AND l.is_active AND app_has_permission(app_actor(), d.module_key, 'view'::"PermissionAction")
+      ORDER BY l.sort_order, l.field_code LIMIT 5`;
+    for (const l of links) {
+      const tf = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; field_type: string }[]>`
+        SELECT code, label_en, label_ar, field_type FROM register_fields WHERE register_key = ${l.target_register} AND is_active AND in_filter ORDER BY sort_order, code LIMIT 30`;
+      const grp: FilterGroupInfo = { key: `g:link_${l.field_code}`.slice(0, 60), label_en: `Through ${l.flabel_en ?? l.field_code}: ${l.tname_en}`, label_ar: `عبر ${l.flabel_ar ?? l.flabel_en ?? l.field_code}: ${l.tname_ar ?? l.tname_en}` };
+      for (const f of tf) {
+        const t = typeOf(f.field_type);
+        const k = `lk_${l.field_code}__${f.code}`;
+        if (!t || !CODE.test(f.code) || !CODE.test(l.field_code) || !CODE.test(k)) continue;
+        const expr = Prisma.sql`(SELECT reg_data_for(lt.id, lt.register_key, lt.record_type, lt.entity_id, lt.data) ->> ${f.code} FROM register_records lt
+          WHERE lt.register_key = ${l.target_register} AND lt.is_current AND lt.entity_id::text = (${data} ->> ${l.field_code}) LIMIT 1)`;
+        out.push(field(k, f.label_en, f.label_ar ?? f.label_en, t, typed(expr, t), undefined, grp));
+      }
+    }
     const entity = REGISTER_ENTITY[key];
     if (entity) {
       const custom = await this.db.tx.$queryRaw<
