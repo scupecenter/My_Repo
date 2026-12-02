@@ -3275,6 +3275,8 @@ model RegisterHeaderAlias {
 
   @@id([register, alias])
   @@map("register_header_aliases")
+}
+
 // DI-3 (1629): a name from a file waiting for a reviewer, with the engine candidates; decided rows stay. Written only by intake_stage and intake_decide.
 model IntakeStaged {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
