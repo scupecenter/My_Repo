@@ -17,8 +17,8 @@ This page is the reviewable contract of the reset, both ways. Both say the same 
 | `apps/api/prisma/migrations/0146_settings_data_reset/migration.sql` (mirror `db/sql/145_settings_data_reset.sql`) | The reset role, the request tables, the guards and the Settings doors `admin_data_reset_*`. |
 | `apps/api/prisma/migrations/0152_data_reset_scope/migration.sql` (mirror `db/sql/151_data_reset_scope.sql`) | The latest plan `data_reset_plan()` (every table with its decision, its part and the parts of its rows), the catalogue `data_reset_parts()` and the closure `data_reset_closure()`, the reset `data_reset_core()` (counts per table and per part, deletes, checks, session end, audit row), the identity writes `idm_data_reset_identity()`, the scope of a request and its hash. |
 | `apps/api/prisma/migrations/0154_data_reset_no_backup/migration.sql` (mirror `db/sql/153_data_reset_no_backup.sql`) | The backup choice of a request (`require_backup`), its binding hash `data_reset_request_hash()`, and the doors that read it (request, approve, start, execute, the row guard). |
-| `infra/scripts/reset-project-data.sh` | The operator way. Run as root on the server. Dry run by default; `--execute` backs up, stops the API, resets, quarantines the files. |
-| `infra/scripts/reset-project-data.sql` | The operator's database wrapper: one transaction around `data_reset_core`, printing the plan, the files and the result. |
+| `tools/data-reset/reset-project-data.sh` | The operator way. Run as root on the server. Dry run by default; `--execute` backs up, stops the API, resets, quarantines the files. |
+| `tools/data-reset/reset-project-data.sql` | The operator's database wrapper: one transaction around `data_reset_core`, printing the plan, the files and the result. |
 | Settings > Data > Data reset (`apps/web/src/pages/settings/DataReset.tsx`, `apps/api/src/settings/data-reset.*`) | The in-app way (contract 0.15.62, scope 0.15.71): choose the parts, request, approve, run, progress, result. |
 | `tests/ops/reset-project-data.test.mjs` | Test of the operator way on a scratch database built from every migration, with synthetic data (`tests/ops/reset-seed.sql`); it also checks that this page lists every table of `data_reset_plan()` with the same decision. |
 | `apps/api/test/settings-data-reset.test.ts`, `tests/db-security/cases/E10_settings_data_reset.sql` | Tests of the Settings way (the API on the same synthetic data) and the database refusals. |
@@ -202,9 +202,9 @@ audit row and anything written after the target time.
 ## How to run the operator script
 
 ```bash
-sudo bash pmis/infra/scripts/reset-project-data.sh                 # dry run: per table, rows to delete and rows kept; changes nothing
-sudo bash pmis/infra/scripts/reset-project-data.sh --execute --reason "Owner request 2026-11-23: start the real data load"
-sudo bash pmis/infra/scripts/reset-project-data.sh --parts issues,risks             # dry run of a chosen scope (the database adds the dependent parts)
+sudo bash pmis/tools/data-reset/reset-project-data.sh                 # dry run: per table, rows to delete and rows kept; changes nothing
+sudo bash pmis/tools/data-reset/reset-project-data.sh --execute --reason "Owner request 2026-11-23: start the real data load"
+sudo bash pmis/tools/data-reset/reset-project-data.sh --parts issues,risks             # dry run of a chosen scope (the database adds the dependent parts)
 ```
 
 `--parts a,b` (codes of "Parts", separated by commas) resets only the closure of those parts; the dry run prints the scope and what the dependencies
@@ -229,7 +229,7 @@ Steps of `--execute`, stopping at the first failure (nothing changes before step
    `<STORAGE_DIR>-pre-reset-<timestamp>`, with a manifest `<...>.manifest` (MOVED / MISSING / REFUSED per key). The script stops before the
    backup if `STORAGE_DIR` is a mount point (the quarantine would be a copy, not a rename), if `STORAGE_DIR` or its parent is a symbolic link
    or `STORAGE_DIR` resolves elsewhere, or if the parent is not owned by root or is writable by group or others. The move itself
-   (`infra/scripts/reset-project-data-quarantine.sh`) runs as the owner of the store through `runuser`, never as root, and refuses a key that is
+   (`tools/data-reset/reset-project-data-quarantine.sh`) runs as the owner of the store through `runuser`, never as root, and refuses a key that is
    empty, absolute, has an empty, `.` or `..` component or is not in the API's key format, a key with a symbolic link on any component under the
    store, a target that is not a regular file, and a target whose resolved path leaves the store. A refused key is listed in the manifest and the
    summary and left in place, never deleted;
@@ -297,6 +297,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 
 | Table | Decision | Reason |
 |---|---|---|
+| api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
+| guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
 | user_recovery_codes | KEEP | Two-factor recovery codes. |
@@ -362,9 +364,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
+| register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
+| job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
+| link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
+| link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |
@@ -415,6 +421,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
+| scope_flags | KEEP | Workflow scope flags (Settings > Workflow). |
+| scope_flag_state | KEEP | Scope flags version. |
+| company_score_custom | KEEP | Custom company score factors (settings). |
 | external_party_type_map | KEEP | Company Type to party type map. |
 | team_specializations | KEEP | Team specializations. |
 | team_scope_match | KEEP | Team scope rules. |
@@ -559,6 +568,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | notifications | Inbox. |
 | watches | Follows. |
 | progress_snapshots | Project Status snapshots. |
+| company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
