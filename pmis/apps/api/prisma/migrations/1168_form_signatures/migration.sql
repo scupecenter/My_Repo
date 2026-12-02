@@ -1,4 +1,4 @@
--- 1168_form_signatures (FR-14): signature capture on a generated document. Mirror: db/sql/1167_form_signatures.sql (kept identical to
+-- 1168_form_signatures (FR-14): signature capture on a generated document. Mirror: db/sql/1168_form_signatures.sql (kept identical to
 -- prisma/migrations/1168_form_signatures/migration.sql).
 --
 -- A signed-in internal user signs a generated document of Library > Forms by drawing or typing, from a phone or a desk. One row records who signed, in which
