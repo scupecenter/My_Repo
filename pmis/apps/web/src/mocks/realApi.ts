@@ -822,6 +822,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/warranty-default-months'],
   ['put', '/settings/warranty-default-months'],
   ['get', '/warranty-dlp/default-months'],
+  // Contract 0.15.3640 (G-16): warehouse stock follows handover.
+  ['get', '/settings/warehouse-handover-close'],
+  ['put', '/settings/warehouse-handover-close'],
+  ['get', '/warehouse/handover-close'],
   ['get', '/settings/dashboard/curve-source'],
   ['put', '/settings/dashboard/curve-source'],
   ['get', '/dashboard/progress-curve'],

@@ -11302,5 +11302,23 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "handoverClose": {
+      "title": "Stock follows handover",
+      "note": "When the handover task of a site is approved, the materials issued to the site are closed against what was used: issued minus returned plus manual adjustments, against the As-Built quantity of the linked item. The difference is shown on the site as a surplus or a shortfall. Nothing is written to a movement or a register. A site adjustment movement or a corrected As-Built record is the manual correction.",
+      "enabled": "Close the site stock when its handover task is approved",
+      "enabled_note": "Off by default. While off, nothing is derived or shown.",
+      "task": "Handover task code",
+      "tolerance": "Variance tolerance (quantity)",
+      "readonly": "Only a System Admin can change this.",
+      "confirm": "Save the stock handover setting. The change is audited.",
+      "site_title": "Stock at handover",
+      "net": "Net issued",
+      "used": "Used",
+      "variance": "Variance",
+      "state_closed": "Closed",
+      "state_surplus": "Surplus",
+      "state_shortfall": "Shortfall",
+      "state_no_usage": "No As-Built quantity"
+  }
 }
