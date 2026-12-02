@@ -17,6 +17,7 @@ vi.mock('@/api/documents', () => ({
   useSlotUpload: () => ({ mutateAsync: upload, isPending: false }),
   useWithdrawFile: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock('./LabelPicker', () => ({ LabelPicker: () => null }));
 vi.mock('./Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/api/admin', () => ({ usePicker: () => ({ data: [] }) }));
 
