@@ -80,6 +80,12 @@ export class P4cController {
     return this.p4c.invoiceSupplierOptions(auth);
   }
 
+  /** L8: the relations map of a site (read only). */
+  @Get('site-relations/:site_id')
+  siteRelations(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
+    return this.p4c.siteRelations(auth, siteId);
+  }
+
   /** D60 phase 3: the Linked records view of a site. */
   @Get('site-linked/:site_id')
   siteLinked(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
@@ -102,6 +108,12 @@ export class P4cController {
   @Get(':key/link-options/:field')
   registerLinkOptions(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
     return this.p4c.registerLinkOptions(auth, key, field, q);
+  }
+
+  /** L2: the closest records to propose for an empty link field (same rights as the picker). */
+  @Get(':key/link-suggest/:field')
+  registerLinkSuggest(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkSuggest(auth, key, field, q);
   }
 
   @Get('issues/risk-options')
