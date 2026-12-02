@@ -112,7 +112,7 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
 // fall-through types share the input of the first one
 FIELD_INPUTS.external_party = FIELD_INPUTS.list!;
 const TEXT_INPUT = (p: InputProps) => {
-    const { field, value, onChange, id, ro, common } = p;
+    const { field, value, onChange, common, id, ro } = p;
     if (field.scan && !ro) {
       return (
         <div className="flex items-center gap-2">
