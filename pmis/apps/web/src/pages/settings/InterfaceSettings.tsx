@@ -177,6 +177,14 @@ export function InterfaceSettings() {
           <span className="block text-xs font-normal text-mute">{t('ui.loading_level_hint')}</span>
           <FieldErr errs={errs} path="/sections/loading/level" />
         </label>
+        {(['count_up', 'skeleton', 'charts'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can || v.loading?.enabled === false} data-testid={`ui-loading-${k}`} checked={v.loading?.[k] !== false} onChange={(e) => set('loading', { ...v.loading, [k]: e.target.checked })} />{t(`ui.loading_${k}`)}</label>
+        ))}
+        <label className="block text-sm font-semibold">{t('ui.loading_count_up_ms')}
+          <input type="number" min={100} max={2000} step={50} className="input mt-1 w-32 font-normal" dir="ltr" disabled={!can || v.loading?.enabled === false || v.loading?.count_up === false} data-testid="ui-loading-count-up-ms" value={v.loading?.count_up_ms ?? 600} onChange={(e) => set('loading', { ...v.loading, count_up_ms: Number(e.target.value) })} />
+          <span className="block text-xs font-normal text-mute">{t('ui.loading_count_up_ms_hint')}</span>
+          <FieldErr errs={errs} path="/sections/loading/count_up_ms" />
+        </label>
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-behaviour">
         <div>

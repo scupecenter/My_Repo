@@ -2214,8 +2214,9 @@ export const settingsHandlers = [
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'loading') {
-        for (const k of Object.keys(o)) if (!['enabled', 'level'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
-        if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
+        for (const k of Object.keys(o)) if (!['enabled', 'level', 'count_up', 'skeleton', 'charts', 'count_up_ms'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const b of ['enabled', 'count_up', 'skeleton', 'charts']) if (o[b] !== undefined && typeof o[b] !== 'boolean') errs.push({ path: `${path}/${b}`, code: 'invalid' });
+        if (o.count_up_ms !== undefined && (!Number.isInteger(o.count_up_ms) || (o.count_up_ms as number) < 100 || (o.count_up_ms as number) > 2000)) errs.push({ path: `${path}/count_up_ms`, code: 'invalid' });
         if (o.level !== undefined && !['full', 'subtle'].includes(o.level as string)) errs.push({ path: `${path}/level`, code: 'invalid' });
       } else if (name === 'my_day') {
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

@@ -119,7 +119,7 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  */
 export function QueryFallback({ queries, testid = 'state-loading', variant = 'list', rows = 3 }: { queries: QueryLike[]; testid?: string; variant?: SkeletonVariant; rows?: number }) {
   const { t } = useTranslation();
-  const { enabled } = useLoadingPolish();
+  const { skeleton: enabled } = useLoadingPolish();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
   // 0.15.1940 (LP): with the loading polish on, a short skeleton in the shape of the content (list, table, text) stands in for the plain "Loading..." line.

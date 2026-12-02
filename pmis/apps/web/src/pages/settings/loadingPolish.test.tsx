@@ -34,4 +34,31 @@ describe('Loading polish settings', () => {
     await u.click(screen.getByTestId('ui-dialog-submit'));
     await waitFor(async () => expect((await api.get<UiFeaturesSetting>('/settings/ui-features')).sections.loading).toMatchObject({ enabled: true, level: 'subtle' }));
   });
+
+  it('the separate switches and the count-up length are saved with a reason, and the length is checked', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/x" element={<InterfaceSettings />} /></Routes>, { route: '/x' });
+    await screen.findByTestId('ui-loading');
+    expect(screen.getByTestId('ui-loading-count_up')).toBeChecked();
+    expect(screen.getByTestId('ui-loading-count-up-ms')).toHaveValue(600);
+    await u.click(screen.getByTestId('ui-loading-charts'));
+    await u.click(screen.getByTestId('ui-loading-skeleton'));
+    await u.clear(screen.getByTestId('ui-loading-count-up-ms'));
+    await u.type(screen.getByTestId('ui-loading-count-up-ms'), '900');
+    await u.click(screen.getByTestId('ui-save'));
+    await u.type(await screen.findByTestId('ui-dialog-reason'), 'Own switches');
+    await u.click(screen.getByTestId('ui-dialog-submit'));
+    await waitFor(async () => expect((await api.get<UiFeaturesSetting>('/settings/ui-features')).sections.loading).toMatchObject({ enabled: true, charts: false, skeleton: false, count_up: true, count_up_ms: 900 }));
+  });
+
+  it('the master switch greys the separate controls', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/x" element={<InterfaceSettings />} /></Routes>, { route: '/x' });
+    await screen.findByTestId('ui-loading');
+    await u.click(screen.getByTestId('ui-loading-enabled'));
+    for (const k of ['count_up', 'skeleton', 'charts']) expect(screen.getByTestId(`ui-loading-${k}`)).toBeDisabled();
+    expect(screen.getByTestId('ui-loading-count-up-ms')).toBeDisabled();
+  });
 });
