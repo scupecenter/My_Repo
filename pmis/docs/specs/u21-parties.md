@@ -7,15 +7,14 @@ Source: unification proposal U-21 (unification-opportunities-2026-12-02). Approv
 - Companies: `external_parties` (+ `external_teams`, `external_team_specializations` (team_id, code) over the catalogue `team_specializations` (060)); `company_contacts` (744); `company_documents`; `company_onboarding`; `external_party_type_map`.
 - Names for matching: `entity_aliases` kinds user and contractor, and the match engine (0931) already searches users, contractors and sites by one scored function.
 
-## What the proposal wants, and the order
-1. Read model, no table, no rights change (first, safe): a picker function for "a person or a company" used by forms, aliases and the match engine, returning one shape (`party_kind` person, company or guest, id, display name, code). Each branch keeps the check its own reader already makes (a company list only for who may list companies, people only through the staff registry card rules). Nothing is shown that the caller cannot see today.
-2. Visibility: one mechanism instead of `hidden_fields` on the row plus three tables. NOT started: first an exact reading of how the three tables relate to `hidden_fields` (proposal marks this Check; unverified). Any change to who sees a phone or email is a permission decision, so it needs the owner.
-3. Twin specialization tables: the proposal says staff and company specializations share a shape. What was read here is the company side only (`external_team_specializations`); the staff twin was not found under that name, so the claim stays unverified until the staff table is named. If it exists, the merge into one table with `party_kind` is the held item (a new table that replaces two).
+## What the proposal wanted, and what the code shows (verified 2026-12-03)
+1. A parties read model (no table): built as `GET /parties/picker` (PR #2050, contract 0.15.4033). People come from the `/users/picker` reader, companies for a caller with `view` on `contractors`; a kind the caller may not read is left out. Guests are shown as people: `guest_accounts` is readable only by the definer role, so a separate guest kind would need a definer reader (a rights decision, not taken).
+2. Twin specialization tables: **no staff twin exists.** `team_specializations` is the single catalogue (Q292, 065) and `external_team_specializations` (team_id, code) is the join table of external teams only. Searched db/sql, the Prisma schema and `apps/api/src` for another specialization table and found none. Nothing to merge; the "merged table with party_kind" is dropped. The claim in the proposal was an inference that the code does not support.
+3. Visibility: the three tables and `hidden_fields` are not duplicates, they are the layers of one documented rule (141): for viewer V and field F of employee E, a registry administrator sees all; otherwise F is hidden when E hides it for himself (`hidden_fields`), or V matches a deny entry (`staff_registry_visibility_entries`), else shown when the default (`..._fields.default_visible`) is on or V matches an allow entry. `..._state` is the singleton version (ETag) of the settings. The rule already lives in one function family (`people_staff_sees`, `people_staff_visibility_json`). Folding `hidden_fields` into the entries would change who sees a phone or email, so it is not done: no change.
 
-## Held for the owner's yes (via main)
-- The merged specialization table (new table, replaces two, with a data copy and a switch).
-- Any change to the visibility rule.
-Step 1 needs neither and is the next build.
+## Remaining U-21 work (nothing held)
+- Web: use the picker where a form asks for "a person or a company" and in the alias screens (later step, after #2050 is merged and its contract is on main).
+- Nothing to build for the specialization merge or the visibility rule (see 2 and 3).
 
 ## Not changed by this PR
 Everything. It adds this file, a changelog fragment and one HANDOVER line.
