@@ -670,7 +670,8 @@ describe('batch: into the normal flow, row by row and all at once', () => {
   it('a GECOL file row is not approved by the file alone: the approval needs the party, chosen by id (the contractor column is derived, 1090)', async () => {
     const { ok, rec } = await selfApproval('gecol', 'TPL-GECOL', (site) => ({ [H.site]: site, [H.pr]: 'GP-S', [H.req]: day('2026-01-06') }));
     expect(ok.body.status).not.toBe('approved');
-    expect(rec[0]!.state).not.toBe('approved');
+    // the row may be refused outright (no record) or kept for a person to approve; what must not happen is an approved record
+    expect(rec.every((r) => r.state !== 'approved')).toBe(true);
   });
 });
 
