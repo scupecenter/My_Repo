@@ -529,6 +529,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
+| what_if_scenarios | Saved what-if scenarios (part sites, deleted with the plan freezes they may name). |
+| what_if_adjustments | The adjustments of a saved what-if scenario (part sites, deleted first). |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |

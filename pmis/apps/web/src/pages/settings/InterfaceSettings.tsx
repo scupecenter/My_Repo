@@ -153,6 +153,17 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-what-if">
+        <div>
+          <h2 className="font-bold">{t('ui.wi_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.wi_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" disabled={!can} data-testid="ui-wi-enabled" checked={v.what_if?.enabled === true} onChange={(e) => set('what_if', { enabled: e.target.checked })} />
+          {t('ui.wi_enabled')}
+        </label>
+        <FieldErr errs={errs} path="/sections/what_if" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>
