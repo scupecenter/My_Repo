@@ -15,6 +15,7 @@ import { useRegisterDefs } from "@/api/registers";
 import { downloadFile } from "@/api/client";
 import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch } from "@/api/types";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { DataTable } from "@/components/DataTable";
 import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
