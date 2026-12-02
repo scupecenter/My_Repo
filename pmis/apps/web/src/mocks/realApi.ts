@@ -677,6 +677,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-suggest/:field'],
   ['get', '/registers/:key/link-options/:field'],
+  ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
   ['get', '/settings/register-rules'],
