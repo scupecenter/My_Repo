@@ -14469,9 +14469,9 @@ paths:
     get:
       tags: [settings]
       operationId: getJobLateAfter
-      summary: How long a job may go without a good run, and which jobs are late (0.15.2777)
+      summary: How long a job may go without a good run, and which jobs are late (0.15.2778)
       description: |
-        0.15.2777. The setting `jobs.late_after`: `daily`, `notification_policy`, `storage_purge`, `malware_rescan` and `integrity`, each a whole number of hours 1 to 168 (defaults 26, 3, 26, 26, 26, repeated in `defaults`).
+        0.15.2778. The setting `jobs.late_after`: `daily`, `notification_policy`, `storage_purge`, `malware_rescan` and `integrity`, each a whole number of hours 1 to 168 (defaults 26, 3, 26, 26, 26, repeated in `defaults`).
         `status` has one row per job: `state` is `late` when the last run with outcome ok finished more than the limit ago, `never` when there is no good run yet, `switched_off` when the job is off in the job registry,
         otherwise `ok`. The check only reports. `version` is 0 until the first save (the ETag). Reads need `admin.settings` view.
       responses:
@@ -14489,7 +14489,7 @@ paths:
       operationId: setJobLateAfter
       summary: Save the lateness limits (reason, If-Match, audited)
       description: |
-        0.15.2777. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All five limits are sent. Field errors (422 `validation_failed`, code `invalid` or `unknown_key`)
+        0.15.2778. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All five limits are sent. Field errors (422 `validation_failed`, code `invalid` or `unknown_key`)
         name the path. One audit row `job_late_after_update` with before and after values and the reason.
       x-db-path: admin_save_job_late_after
       parameters:

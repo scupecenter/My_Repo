@@ -28,7 +28,7 @@ export function useRunNow() {
   });
 }
 
-/** 0.15.2777 (settings review item 26): how long a job may go without a good run, and the state of each job. The setting is `jobs.late_after`. */
+/** 0.15.2778 (settings review item 26): how long a job may go without a good run, and the state of each job. The setting is `jobs.late_after`. */
 export type JobLateAfter = S["JobLateAfter"];
 export type JobLateAfterInput = S["JobLateAfterInput"];
 

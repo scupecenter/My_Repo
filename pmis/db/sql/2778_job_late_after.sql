@@ -1,5 +1,5 @@
--- 2777_job_late_after (contract 0.15.2777, settings review item 26): how long a scheduled job may go without a good run before the Schedules page calls it late.
--- Mirror: apps/api/prisma/migrations/2777_job_late_after/migration.sql (kept identical).
+-- 2778_job_late_after (contract 0.15.2778, settings review item 26): how long a scheduled job may go without a good run before the Schedules page calls it late.
+-- Mirror: apps/api/prisma/migrations/2778_job_late_after/migration.sql (kept identical).
 --
 -- Why: the page showed when a job starts but never whether it did run. A job is late when its last run with outcome ok finished more than N hours ago. The setting
 -- jobs.late_after = {daily, notification_policy, storage_purge, malware_rescan, integrity}, each a whole number of hours 1 to 168. Defaults: 26 for the four nightly jobs

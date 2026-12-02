@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { JOB_LATE_DEFAULTS, JOB_LATE_KEYS, JOB_LATE_MAX, JOB_LATE_MIN } from '../src/schedules/job-late';
 import { jobLatePutSchema } from '../src/schedules/schedules.schema';
 
-/** Settings review item 26 (migration 2777): the job lateness limits. Pure checks, no database. */
-const dir = join(__dirname, '..', 'prisma', 'migrations', '2777_job_late_after');
+/** Settings review item 26 (migration 2778): the job lateness limits. Pure checks, no database. */
+const dir = join(__dirname, '..', 'prisma', 'migrations', '2778_job_late_after');
 const sql = readFileSync(join(dir, 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '2777_job_late_after.sql'), 'utf8');
+const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '2778_job_late_after.sql'), 'utf8');
 
 describe('job lateness limits', () => {
   it('the SQL mirror is identical and the SQL defaults match the code', () => {
