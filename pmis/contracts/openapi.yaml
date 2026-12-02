@@ -15498,7 +15498,7 @@ paths:
         - { name: menu, in: path, required: true, description: 'The Site Master menu.', schema: { type: string, enum: [master, design_acq, sow, cw, te, hoto, dismantle, om] } }
         - $ref: '#/components/parameters/SiteSearch'
         - { name: site_code, in: query, required: false, description: 'Site IDs, comma-separated (multi Site ID search, exact match).', schema: { type: string, maxLength: 4000 } }
-        - { name: region_id, in: query, required: false, description: 'Region numbers 1 to 7, comma-separated.', schema: { type: string, maxLength: 40 } }
+        - { name: region_id, in: query, required: false, description: 'Region ids (as listed by GET /regions), comma-separated.', schema: { type: string, maxLength: 40 } }
         - { name: sub_region, in: query, required: false, schema: { type: string, maxLength: 4000 } }
         - { name: phase, in: query, required: false, description: 'Project phase, comma-separated.', schema: { type: string, maxLength: 4000 } }
         - { name: batch, in: query, required: false, description: 'Delivery batch, comma-separated.', schema: { type: string, maxLength: 4000 } }
