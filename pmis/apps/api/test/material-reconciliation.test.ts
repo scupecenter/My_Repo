@@ -5,7 +5,7 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
-/** Migration 1144: GR-5, the Site Material Reconciliation & Delivery register. */
+/** Migration 4531: GR-5, the Site Material Reconciliation & Delivery register. */
 let app: NestExpressApplication;
 let db: PgClient;
 let t: Team;

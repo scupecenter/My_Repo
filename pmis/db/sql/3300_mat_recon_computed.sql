@@ -1,5 +1,5 @@
 -- 3300_mat_recon_computed: computed material reconciliation per site, with a per-site BOQ breakdown switch (B2; contract 0.15.3300).
--- Mirror: db/sql/3300_mat_recon_computed.sql (kept identical to prisma/migrations/3300_mat_recon_computed/migration.sql). Stacked on #980 (GR-5, migration 1144).
+-- Mirror: db/sql/3300_mat_recon_computed.sql (kept identical to prisma/migrations/3300_mat_recon_computed/migration.sql). Stacked on #980 (GR-5, migration 4531).
 --
 -- Additive: one setting and four functions. No table, column, policy, role or permission key.
 --   Setting warehouse.reconciliation: computed (ON by default) and per_site_boq (OFF by default: the Contract Quantities stay at package x site type x contractor; ON adds the site's own lines).

@@ -6,7 +6,7 @@ the manual value stays as a logged override. Stacked on #1959 (B2, head 6cfdbbe2
 ## What is built
 
 A computed delivery confirmation per site and warehouse item, beside the typed delivery fields of the
-`material_reconciliation` register (1144: received, shortage, damage, carrier, proof — those stay typed, they are
+`material_reconciliation` register (4531: received, shortage, damage, carrier, proof — those stay typed, they are
 physical observations):
 
 - **delivered** per item: the posted issue (DN) lines to the site — the `issued` figure of `mat_recon_computed` (3300),

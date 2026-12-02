@@ -1,6 +1,6 @@
 # B2: computed material reconciliation
 
-Status: draft. Contract 0.15.3300 (migration 3300). Stacked on #980 (GR-5, migration 1144): merge #980 first, then retarget this to main.
+Status: draft. Contract 0.15.3300 (migration 3300). Stacked on #980 (GR-5, migration 4531): merge #980 first, then retarget this to main.
 
 ## What it does
 Per site and item, the figures are derived, never typed (Q7):
