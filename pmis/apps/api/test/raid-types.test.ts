@@ -5,6 +5,22 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { Team, approveFlex, createRec, recPath, team } from './reg-helpers';
 
 /** Contract 0.15.910 (migration 0910): assumptions inside the Risks register and external dependencies inside the Issues register. */
+
+/** Risks and Issues are global rows (0025: no site); migration 0020 seeds the global Matrix cells. Add this team's holders to them. */
+async function globalHolder(db: PgClient, key: string, level: number, userId: string): Promise<void> {
+  const existed = await db.query('SELECT id FROM matrix_cells WHERE register_key = $1 AND level = $2 AND region_id IS NULL', [key, level]);
+  if (existed.rows.length === 0) await db.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ($1, $2, 'any_one', NULL, true, now())`, [key, level]);
+  const cell = await db.query('SELECT id FROM matrix_cells WHERE register_key = $1 AND level = $2 AND region_id IS NULL', [key, level]);
+  await db.query('INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, $2::"AssigneeKind", $3)', [cell.rows[0].id, 'user', userId]);
+}
+
+/** Creates a record in a global register (no site_id) as the team's entry holder and returns its body. */
+async function createGlobal(t: Team, data: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<Record<string, any>> {
+  const res = await t.entry.api.call('post', recPath(t.key), { data, ...extra });
+  if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body as Record<string, any>;
+}
+
 let app: NestExpressApplication;
 let db: PgClient;
 let risks: Team;
@@ -15,6 +31,11 @@ beforeAll(async () => {
   db = await superDb();
   risks = await team(app, db, 'risks', 'risks', 5);
   issues = await team(app, db, 'issues', 'issues', 5);
+  for (const t of [risks, issues]) {
+    await globalHolder(db, t.key, 1, t.entry.user.id);
+    await globalHolder(db, t.key, 2, t.review.user.id);
+    await globalHolder(db, t.key, 3, t.approve.user.id);
+  }
 });
 afterAll(async () => {
   await db.end();
@@ -41,20 +62,20 @@ describe('RAID: assumption and dependency record types', () => {
   });
 
   it('keeps a record without a type: an ordinary risk and an ordinary issue still save', async () => {
-    const risk = await createRec(risks, { risk_id: 'R-RAID-1', risk_statement: 'Delay', probability: 3, impact: 3 });
+    const risk = await createGlobal(risks, { risk_id: 'R-RAID-1', risk_statement: 'Delay', probability: 3, impact: 3 });
     expect(risk.record_type ?? null).toBeNull();
-    const issue = await createRec(issues, { pending_issue: 'Access road', raised_date: '2026-11-01', issue_status: 'Open' });
+    const issue = await createGlobal(issues, { pending_issue: 'Access road', raised_date: '2026-11-01', issue_status: 'Open' });
     expect(issue.record_type ?? null).toBeNull();
   });
 
   it('saves an assumption and approves it', async () => {
-    const rec = await createRec(risks, { risk_id: 'A-1', risk_statement: 'Grid power is on site by March', assumption_status: 'Open', assumption_validate_by: '2027-02-01' }, { record_type: 'assumption' });
+    const rec = await createGlobal(risks, { risk_id: 'A-1', risk_statement: 'Grid power is on site by March', assumption_status: 'Open', assumption_validate_by: '2027-02-01' }, { record_type: 'assumption' });
     expect(rec.record_type).toBe('assumption');
     expect((await approveFlex(risks, rec.id, rec.version)).state).toBe('approved');
   });
 
   it('saves a dependency with no site and links the issue it blocks', async () => {
-    const blocked = await createRec(issues, { pending_issue: 'Equipment held', raised_date: '2026-11-01', issue_status: 'Open' });
+    const blocked = await createGlobal(issues, { pending_issue: 'Equipment held', raised_date: '2026-11-01', issue_status: 'Open' });
     const res = await issues.entry.api.call('post', recPath('issues'), {
       record_type: 'dependency',
       data: { pending_issue: 'Customs clearance of the radios', raised_date: '2026-11-02', issue_status: 'Open', dependency_kind: 'Customs', dependency_needed_by: '2027-01-15', blocking_issue_entity_id: blocked.entity_id },
@@ -65,7 +86,7 @@ describe('RAID: assumption and dependency record types', () => {
   });
 
   it('refuses a type the register does not have', async () => {
-    const res = await risks.entry.api.call('post', recPath('risks'), { site_id: risks.site.id, record_type: 'dependency', data: { risk_id: 'X', risk_statement: 'x' } });
+    const res = await risks.entry.api.call('post', recPath('risks'), { record_type: 'dependency', data: { risk_id: 'X', risk_statement: 'x' } });
     expect(res.status).toBe(422);
   });
 });
