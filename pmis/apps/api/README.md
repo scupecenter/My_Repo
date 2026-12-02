@@ -2,7 +2,7 @@
 
 NestJS 11, TypeScript strict, Prisma 6 client, PostgreSQL 16. The API has one module folder per area under `src/` (the list is in section 4 of `../../../ARCHITECTURE.md`). Contract: `../../contracts/openapi.yaml`; the `version:` line at its top is the current contract version. Every route not in the contract answers problem+json 404 `not_found`.
 
-## Commands (Node 22, npm)
+## Commands (Node 24, npm)
 
 ```
 npm ci                 # installs and generates the Prisma client (postinstall)
