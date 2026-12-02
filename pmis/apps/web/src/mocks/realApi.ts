@@ -833,6 +833,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
   ['get', '/settings/change-log'],
+  ['get', '/settings/register-page-size'],
+  ['put', '/settings/register-page-size'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
   ['get', '/goals/progress'],
