@@ -3371,6 +3371,7 @@
     "flow_installed_over_issued": "installed more than issued",
     "flow_not_installed": "issued to sites, not yet installed",
     "tab_gaps": "Missing configuration",
+    "tab_handover": "Stock at handover",
     "quarantine": "Quarantine",
     "quarantine_hint": "Faulty or damaged returns: not available for issue.",
     "code_source": "Code source",
@@ -11596,6 +11597,15 @@
       "state_closed": "Closed",
       "state_surplus": "Surplus",
       "state_shortfall": "Shortfall",
-      "state_no_usage": "No As-Built quantity"
+      "state_no_usage": "No As-Built quantity",
+    "off": "The stock handover switch is off (Settings, Registers, Contractors).",
+    "state": "State",
+    "col_site": "Site",
+    "col_item": "Item",
+    "col_handover_date": "Handover",
+    "col_net": "Net issued",
+    "col_used": "Used",
+    "col_variance": "Variance",
+    "col_state": "State"
   }
 }
