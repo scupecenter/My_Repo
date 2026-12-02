@@ -65,7 +65,7 @@ export class PortfolioService {
   }
 
   /** GET /portfolio/rollup */
-  async rollup(_auth: AuthContext) {
+  async rollup() {
     const regions = await this.access.requireRegions("dashboard", "view");
     const s = await this.db.tx.$queryRaw<{ j: SettingJson }[]>`SELECT portfolio_json() AS j`;
     if (!s[0]!.j.enabled) throw problems.notFound("The portfolio rollup is off.");
