@@ -124,4 +124,21 @@ export class TemplateMappingController {
   saveHeaderAlias(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.mapping.saveHeaderAlias(auth, body);
   }
+
+  @Get('import-intake')
+  intakeQueue(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.mapping.intakeQueue(auth, q);
+  }
+
+  @Post('import-intake/stage')
+  @HttpCode(200)
+  intakeStage(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.mapping.intakeStage(auth, body);
+  }
+
+  @Post('import-intake/decide')
+  @HttpCode(200)
+  intakeDecide(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.mapping.intakeDecide(auth, body);
+  }
 }
