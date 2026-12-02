@@ -244,6 +244,7 @@ describe('hybrid mode list', () => {
       // contract 0.4.0
       'GET /departments', 'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org',
       'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies', 'POST /messages/threads/:id/read',
+      'PUT /messages/:id/reactions', 'DELETE /messages/:id/reactions',
       'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses', 'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond',
       'GET /me/announcements/pending',
       'GET /me/conversations/unread',

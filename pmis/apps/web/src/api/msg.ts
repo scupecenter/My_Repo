@@ -46,6 +46,18 @@ export const useConversationsUnread = (enabled = true) => {
 
 export const useThread = (id: string | undefined) => useQuery({ queryKey: ['thread', id], enabled: !!id, queryFn: () => api.get<MessageThread>(`/messages/threads/${id}`) });
 
+/** 0.15.3995 (U-16): the 👍 toggle on a message, like the comment acknowledgement. The thread reloads after the toggle. */
+export function useMessageReaction(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { messageId: string; emoji: string; on: boolean }>({
+    mutationFn: ({ messageId, emoji, on }) => {
+      const url = `/messages/${messageId}/reactions`;
+      return on ? api.put<void>(url, { body: { emoji } }) : api.del<void>(url, { body: { emoji } });
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['thread', threadId] }),
+  });
+}
+
 const refreshLists = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey: ['threads'] }); void qc.invalidateQueries({ queryKey: ['messages-unread'] }); };
 
 export const useStartThread = () => {
@@ -64,7 +76,7 @@ export function useReply(threadId: string) {
       const k = ['thread', threadId];
       await qc.cancelQueries({ queryKey: k });
       const before = qc.getQueryData<MessageThread>(k);
-      if (before) qc.setQueryData<MessageThread>(k, { ...before, replies: [{ id: `pending-${Date.now()}`, author, body, created_at: new Date().toISOString() }, ...before.replies] });
+      if (before) qc.setQueryData<MessageThread>(k, { ...before, replies: [{ id: `pending-${Date.now()}`, author, body, created_at: new Date().toISOString(), reactions: [] }, ...before.replies] });
       return { rollback: () => qc.setQueryData(k, before) };
     },
     onError: (_e, _v, c) => c?.rollback(),

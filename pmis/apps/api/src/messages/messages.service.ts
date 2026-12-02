@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
+import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { boolParam, oneParam, Query, TS_TEXT } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -14,10 +15,12 @@ const startSchema = z.object({
   subject: z.string().trim().min(1).max(200),
   body: z.string().trim().min(1).max(5000),
 }).strict();
+const reactionSchema = z.object({ emoji: z.string().min(1).max(16) }).strict();
 const replySchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
 
 export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean }
-export interface MessageItemDto { id: string; author: UserRef; body: string; created_at: Date }
+export interface MessageReactionDto { emoji: string; count: number; mine: boolean }
+export interface MessageItemDto { id: string; author: UserRef; body: string; created_at: Date; reactions: MessageReactionDto[] }
 export interface MessageThreadDto {
   id: string;
   subject: string;
@@ -148,7 +151,20 @@ export class MessagesService {
       SELECT m.id::text AS id, m.body, m.created_at, m.is_original, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
       FROM messages m JOIN users u ON u.id = m.author_id WHERE m.thread_id = ${id}::uuid
       ORDER BY m.is_original DESC, m.created_at DESC, m.id DESC`;
-    const item = (m: (typeof msgs)[number]): MessageItemDto => ({ id: m.id, author: ref(m.aid, m.aname, m.aemp), body: m.body, created_at: m.created_at });
+    // U-16 (migration 3995): thumbs-up reactions per message, counted by emoji, with whether the caller's own is among them.
+    const ids = msgs.map((m) => m.id);
+    const rx = ids.length === 0 ? [] : await this.db.tx.$queryRaw<{ message_id: string; emoji: string; user_id: string }[]>`
+      SELECT message_id::text AS message_id, emoji, user_id::text AS user_id FROM message_reactions WHERE message_id = ANY(${ids}::uuid[])`;
+    const reactionsOf = (id: string): MessageReactionDto[] => {
+      const by = new Map<string, MessageReactionDto>();
+      for (const r of rx.filter((x) => x.message_id === id)) {
+        const cur = by.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false };
+        cur.count += 1; if (r.user_id === auth.user.id) cur.mine = true;
+        by.set(r.emoji, cur);
+      }
+      return [...by.values()];
+    };
+    const item = (m: (typeof msgs)[number]): MessageItemDto => ({ id: m.id, author: ref(m.aid, m.aname, m.aemp), body: m.body, created_at: m.created_at, reactions: reactionsOf(m.id) });
     const original = msgs.find((m) => m.is_original);
     if (!original) return null;
     return {
@@ -179,6 +195,20 @@ export class MessagesService {
     if (!(await this.thread(auth, id))) throw problems.notFound();
     await this.db.tx.$executeRaw`SELECT msg_reply(${id}::uuid, ${b.body}::text)`;
     return this.get(auth, id);
+  }
+
+  /** U-16: the caller's thumbs-up on one message (the database refuses a message of a thread they are not in: 404). */
+  async react(auth: AuthContext, messageId: string, raw: unknown, on: boolean): Promise<void> {
+    void auth;
+    if (!uuidSchema.safeParse(messageId).success) throw problems.notFound();
+    const b = parse(reactionSchema, raw);
+    try {
+      await this.db.tx.$executeRaw(on ? Prisma.sql`SELECT message_react(${messageId}::uuid, ${b.emoji}::text)` : Prisma.sql`SELECT message_unreact(${messageId}::uuid, ${b.emoji}::text)`);
+    } catch (e) {
+      const m = mapDbError(e);
+      if (m) throw m;
+      throw e;
+    }
   }
 
   async markRead(auth: AuthContext, id: string): Promise<void> {

@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3995 (2026-12-03): U-16, reactions on messages (migration 3995, mirror `db/sql/3995_message_reactions.sql`). New table `message_reactions`, doors `message_react` and `message_unreact`, routes `PUT` and `DELETE /messages/{message_id}/reactions`; `MessageItem.reactions` is new and always present. Thumbs-up only, like comment reactions. No permission key or role change.
     - 0.15.3990 (2026-12-03): U-16, one unread answer over conversations (no migration, no table, no key). New read `GET /me/conversations/unread` ({messages, announcements, mentions, total}), each number from its own store's rule. Additive.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -1810,6 +1811,41 @@ paths:
       x-db-path: msg_mark_read
       responses:
         '204': { description: 'Marked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /messages/{message_id}/reactions:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: reactToMessage
+      summary: React to a message (0.15.3995, U-16)
+      description: Adds the caller's reaction to a message of a thread they are in. The emoji travels in the body (the same list as comment reactions, thumbs-up only). 404 for a message of a thread the caller is not in. Idempotent. Not audited.
+      x-db-path: message_react
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentReactionInput' }
+      responses:
+        '204': { description: 'Reaction recorded (also when it was already there).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: unreactToMessage
+      summary: Remove the caller's reaction from a message (0.15.3995)
+      description: Removes the caller's own reaction, named in the body like the PUT. 404 for a message of a thread the caller is not in. Idempotent.
+      x-db-path: message_unreact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentReactionInput' }
+      responses:
+        '204': { description: 'Reaction removed (also when it was not there).' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -29610,12 +29646,13 @@ components:
         unread: { type: boolean }
     MessageItem:
       type: object
-      required: [id, author, body, created_at]
+      required: [id, author, body, created_at, reactions]
       properties:
         id: { type: string, format: uuid }
         author: { $ref: '#/components/schemas/UserRef' }
         body: { type: string }
         created_at: { type: string, format: date-time }
+        reactions: { type: array, items: { $ref: '#/components/schemas/CommentReaction' }, description: '0.15.3995. One entry per emoji used on the message (count, and whether the caller reacted). Empty when nobody reacted.' }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
