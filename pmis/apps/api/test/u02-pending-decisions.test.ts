@@ -1,6 +1,8 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { regCell } from './reg-helpers';
+import { addAssignment, makeSite, makeTask, newRole, setCell } from './wf-helpers';
 
 /** Migration 4385 (U-02 step 1): pending_decisions reads each request table through that table's own door, so an administrator sees the open rows and a plain user sees none. */
 let db: PgClient;
@@ -34,14 +36,72 @@ describe('pending_decisions_work (4530)', () => {
     await db.query('ROLLBACK');
   });
 
-  it('every row is a task or record that waits at review or approval, with its own door', async () => {
+  const as = async (u: string): Promise<{ kind: string; ref: string; door: string }[]> => {
     await db.query('BEGIN');
-    await beginAs(db, adminId);
+    await beginAs(db, u);
     const rows = (await db.query(`SELECT kind, ref, door FROM pending_decisions_work(NULL, 200)`)).rows as { kind: string; ref: string; door: string }[];
-    for (const r of rows) {
-      if (r.kind === 'task_approval') expect(r.door).toBe('/approvals');
-      else expect(r.door).toBe(`/registers/${r.door.split('/')[2]}/records/${r.ref}`);
-    }
+    await db.query('ROLLBACK');
+    return rows;
+  };
+
+  it('a task at review shows for its reviewer only, with the Approvals door; not for an outsider, a region outside the right, or a task at entry', async () => {
+    const reg = 3;
+    const roleId = await newRole(db);
+    const reviewer = await makeUser(db, { status: 'active' });
+    const outsider = await makeUser(db, { status: 'active' });
+    const wrongRegion = await makeUser(db, { status: 'active' });
+    await addAssignment(db, reviewer.id, { roleId, regions: [reg], modules: ['sites', 'approvals'], level: 'approve' });
+    await addAssignment(db, outsider.id, { roleId, regions: [reg], modules: ['sites', 'approvals'], level: 'approve' });
+    await addAssignment(db, wrongRegion.id, { roleId, regions: [reg + 1], modules: ['sites', 'approvals'], level: 'approve' });
+    await setCell(db, 'A1', reg, 'review', { user: [reviewer.id, wrongRegion.id] });
+    const site = await makeSite(db, reg, { prefix: 'PDW' });
+    const waiting = await makeTask(db, site, 'A1', 'in_review');
+    const entry = await makeTask(db, site, 'A1', 'entry');
+    const mine = (await as(reviewer.id)).filter((r) => r.kind === 'task_approval');
+    expect(mine.map((r) => r.ref)).toContain(waiting);
+    expect(mine.map((r) => r.ref)).not.toContain(entry);
+    expect(mine.find((r) => r.ref === waiting)!.door).toBe('/approvals');
+    expect((await as(outsider.id)).filter((r) => r.ref === waiting)).toEqual([]);
+    expect((await as(wrongRegion.id)).filter((r) => r.ref === waiting)).toEqual([]);
+  });
+
+  it('a task claimed by another eligible person shows only for the claimant', async () => {
+    const reg = 3;
+    const roleId = await newRole(db);
+    const a = await makeUser(db, { status: 'active' });
+    const b = await makeUser(db, { status: 'active' });
+    for (const u of [a, b]) await addAssignment(db, u.id, { roleId, regions: [reg], modules: ['sites', 'approvals'], level: 'approve' });
+    await setCell(db, 'A1', reg, 'review', { user: [a.id, b.id] });
+    const id = await makeTask(db, await makeSite(db, reg, { prefix: 'PDC' }), 'A1', 'in_review');
+    await db.query('UPDATE task_instances SET ball_in_court_user_id = $1 WHERE id = $2', [a.id, id]);
+    expect((await as(a.id)).map((r) => r.ref)).toContain(id);
+    expect((await as(b.id)).map((r) => r.ref)).not.toContain(id);
+  });
+
+  it('a register record at review shows for its reviewer with the record door, not at entry, not when it is not the current version', async () => {
+    const reg = 3;
+    const roleId = await newRole(db);
+    const reviewer = await makeUser(db, { status: 'active' });
+    const outsider = await makeUser(db, { status: 'active' });
+    for (const u of [reviewer, outsider]) await addAssignment(db, u.id, { roleId, regions: [reg], modules: ['permits_hse'], level: 'approve', grants: [['permits_hse', 'view']] });
+    await regCell(db, 'permits_hse', reg, 'review', { user: [reviewer.id] });
+    const site = await makeSite(db, reg, { prefix: 'PDR' });
+    const rec = async (state: string, level: number, current: boolean): Promise<string> => (await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, current_level, level_opened_at, level_round)
+       VALUES (gen_random_uuid(), 1, 'permits_hse', $1, $2, $3, $4, '{}'::jsonb, $5, now(), 1) RETURNING id`, [site.id, reg, state, current, level])).rows[0].id as string;
+    const waiting = await rec('in_review', 2, true);
+    const entry = await rec('entry', 1, true);
+    const old = await rec('in_review', 2, false);
+    const mine = (await as(reviewer.id)).filter((r) => r.kind === 'register_approval');
+    expect(mine.map((r) => r.ref)).toContain(waiting);
+    expect(mine.map((r) => r.ref)).not.toContain(entry);
+    expect(mine.map((r) => r.ref)).not.toContain(old);
+    expect(mine.find((r) => r.ref === waiting)!.door).toBe(`/registers/permits_hse/records/${waiting}`);
+    expect((await as(outsider.id)).filter((r) => r.ref === waiting)).toEqual([]);
+    // the kind filter narrows to register approvals
+    await db.query('BEGIN');
+    await beginAs(db, reviewer.id);
+    expect((await db.query(`SELECT DISTINCT kind FROM pending_decisions_work(ARRAY['register_approval'], 200)`)).rows).toEqual([{ kind: 'register_approval' }]);
     await db.query('ROLLBACK');
   });
 });
