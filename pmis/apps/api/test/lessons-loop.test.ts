@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Migration 1145: GR-10, Lessons loop. */
+/** Migration 1144: GR-10, Lessons loop. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
