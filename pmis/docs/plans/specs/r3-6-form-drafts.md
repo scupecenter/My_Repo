@@ -21,3 +21,6 @@ No browser storage, no table, role, permission, API route or security setting. C
 
 ## Tests
 formDraft.test.tsx (collect and key, restore, dialog saves to the server and never to localStorage, offers it again) and DraftRegion.test.tsx (save, reload, restore, save drops it), against the mock server.
+
+## Retention (replaces the earlier local version)
+The earlier browser-only version (PR 1003) kept a draft in `localStorage` for 24 hours. That local expiry is replaced by the retention of the server draft store (P10): 30 days, 200 drafts per user, 64 KB each. Nothing about drafts remains in the browser.

@@ -35,4 +35,19 @@ describe('form drafts (server side, P10/Q115)', () => {
     await u.click(await screen.findByTestId('dlg-draft-restore'));
     expect(screen.getByTestId('nm')).toHaveValue('abc');
   });
+  it('an inline panel saves its draft on the server, shows when it was saved, offers it again with the time and restores it', async () => {
+    await signIn('engineer');
+    const u = userEvent.setup();
+    function P() { const [v, setV] = useState(''); return <FormDialog inline open onClose={() => undefined} title="P" testid="pnl" withReason={false} onSubmit={() => undefined}><input data-testid="nm2" value={v} onChange={(e) => setV(e.target.value)} /></FormDialog>; }
+    const first = renderApp(<P />);
+    await u.type(screen.getByTestId('nm2'), 'kept text');
+    await waitFor(async () => expect((await getDraft('form.pnl'))?.payload).toEqual({ nm2: 'kept text' }), { timeout: 4000 });
+    expect(await screen.findByTestId('pnl-draft-saved')).toHaveTextContent('Draft saved');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('kept text');
+    first.unmount();
+    renderApp(<P />);
+    expect(await screen.findByTestId('pnl-draft')).toHaveTextContent('unsaved draft from');
+    await u.click(await screen.findByTestId('pnl-draft-restore'));
+    expect(screen.getByTestId('nm2')).toHaveValue('kept text');
+  });
 });
