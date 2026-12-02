@@ -1,6 +1,6 @@
 # ENG-23 Approval flows: audit of current implementations (read only)
 
-Status: audit only. No code, migration or behavior change in this PR. Read at main as of this branch.
+Status: the audit that the engine (docs/specs/eng23-approval-engine.md) was built from. Read at main as of this branch.
 Migration range reserved for ENG-23: 3000-3029 (prisma migration N, db/sql N-1, byte-identical).
 
 ## Implementations found
@@ -24,8 +24,8 @@ Migration range reserved for ENG-23: 3000-3029 (prisma migration N, db/sql N-1, 
 | 15 | Identity changes | db/sql/043, 057, 065 idm_decide_email_change, idm_decide_phone_change, idm_email_change_deciders | decide | Single decision | |
 | 16 | Direct and historical approval | db/sql/091 hda_approve_task, 092 and 122 hda_approve_record, 086 aap_approve_task | approve | Bypass of levels for admins and historical loads | Must stay as defined. |
 | 17 | Procurement guard | db/sql/062 hlc_approval_guard | trigger | Guard | |
-| 18 | Weight sets, and me/* decide routes | me/me.controller.ts (two :id/decide routes) | decide | Single decision | To be confirmed in the next audit pass. |
-| 19 | Notifications | db/sql/164, 713 approval_digest_notify; notification_decisions table | digest | n/a | Reads approvals, not a decision path. |
+| 18 | Profile change routes | me/me.controller.ts (email-change-requests and phone-change-requests :id/decide), same functions as row 15 | decide | Single decision | Second pass: same area as 15, not a separate system. |
+| 19 | Notifications | db/sql/164, 713 approval_digest_notify; notification_decisions table | digest | n/a | Second pass: reads approvals and writes none, so it is not an engine area. |
 
 Web: Settings > Workflow > Approval levels (ApprovalLevels.tsx, read only), Approvals (approvals.service.ts feed), register and task detail screens.
 
