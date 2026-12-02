@@ -2,9 +2,9 @@
 -- (kept identical to prisma/migrations/1778_automation_builder_gate/migration.sql). Needs 1169 and 1170.
 -- Data only: one settings row `automation.builder` = { enabled false, max_rules_per_register 50, max_clauses 10, log_keep_days 90 }. No new table, RLS, policy,
 -- role or permission key. Functions: automation_builder_state / _set (System Admin, reason, audit), automation_builder_on / _int (internal readers),
--- automation_log_purge (deletes log rows older than the keep time), and redefinitions of automation_rule_save (switch and caps), automation_rules_for (no rules
--- while off) and automation_rule_log_json (keep window). EXECUTE: pmis_definer and pmis_app, revoked from PUBLIC. The log keeps its append-only writer; purge is
--- the only delete.
+-- and redefinitions of automation_rule_save (switch and caps), automation_rules_for (no rules
+-- while off) and automation_rule_log_json (keep window). EXECUTE: pmis_definer and pmis_app, revoked from PUBLIC. The run log stays append-only and immutable: nothing here deletes or
+-- updates a log row and no DELETE grant is given on automation_rule_log; the keep time only limits what the log reader shows.
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('automation.builder', '{"enabled": false, "max_rules_per_register": 50, "max_clauses": 10, "log_keep_days": 90}'::jsonb,
@@ -50,16 +50,6 @@ BEGIN
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
   PERFORM public.log_audit_write('automation_builder_set', 'setting', 'automation.builder', before, after, btrim(p_reason));
   RETURN after;
-END $$;
-
-CREATE OR REPLACE FUNCTION automation_log_purge() RETURNS integer
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n integer;
-BEGIN
-  PERFORM public.calc_require_admin('admin.settings', false);
-  DELETE FROM public.automation_rule_log WHERE at < now() - make_interval(days => public.automation_builder_int('log_keep_days', 90));
-  GET DIAGNOSTICS n = ROW_COUNT;
-  RETURN n;
 END $$;
 
 CREATE OR REPLACE FUNCTION automation_rule_save(p_id uuid, p_rule jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
@@ -136,12 +126,10 @@ BEGIN
     FROM (SELECT * FROM public.automation_rule_log l WHERE l.rule_id = p_rule AND l.at >= now() - make_interval(days => public.automation_builder_int('log_keep_days', 90)) ORDER BY l.at DESC LIMIT 50) q));
 END $$;
 
-GRANT DELETE ON automation_rule_log TO pmis_definer;
-
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['automation_builder_cfg()', 'automation_builder_on()', 'automation_builder_int(text,integer)', 'automation_builder_state()', 'automation_builder_set(jsonb,text)', 'automation_log_purge()',
+  FOREACH f IN ARRAY ARRAY['automation_builder_cfg()', 'automation_builder_on()', 'automation_builder_int(text,integer)', 'automation_builder_state()', 'automation_builder_set(jsonb,text)',
     'automation_rule_save(uuid,jsonb,text,integer)', 'automation_rules_for(text,text)', 'automation_rule_log_json(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

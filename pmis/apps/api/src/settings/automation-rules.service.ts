@@ -58,7 +58,6 @@ export class AutomationRulesService {
   async builder(): Promise<unknown> {
     await this.requireAdmin();
     const j = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_builder_state() AS j`))[0]!.j;
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT automation_log_purge() AS n`);
     return j;
   }
 

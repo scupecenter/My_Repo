@@ -8,7 +8,7 @@ Settings > Workflow > Automation rules (`AutomationRules.tsx`): When (register, 
 ## What this change adds
 1. Off by default. Settings row `automation.builder` (data only) with `enabled` false. `GET` and `PUT /settings/automation-builder` (System Admin, reason, audit). While off: the screen shows only the explanation and the switch; `POST`/`PUT /settings/automation-rules` and the preview answer 409 `conflict`; `automation_rules_for` returns no rules, so nothing runs on a record save. List, log and delete stay available. Existing alert rules are not touched either way.
 2. Caps in the same setting: rules per register (default 50) and clauses per rule (default 10), enforced by `automation_rule_save` and by the screen. The old flat cap of 200 rules is replaced by the per-register cap.
-3. Log keep time: `log_keep_days` (default 90). `automation_rule_log_json` shows only that window; `automation_log_purge()` deletes older rows and runs when a System Admin opens the builder.
+3. Log keep time: `log_keep_days` (default 90). `automation_rule_log_json` shows only that window; older rows stay in the table: the run log is immutable audit, so there is no purge function and no DELETE grant on `automation_rule_log`; the keep time only limits what the reader shows.
 4. Log tab: System Admin only, as before (`calc_require_admin` in the log function, 403 from the service). Nobody else sees it.
 5. Both pages kept: the existing Automation page (Alerts > Automation) is not changed.
 
@@ -16,7 +16,7 @@ Settings > Workflow > Automation rules (`AutomationRules.tsx`): When (register, 
 No new rule engine, no new table, no new permission key, role, RLS or grant on a table other than DELETE on `automation_rule_log` for the definer role (needed by the purge). No `idle` event, no `create_task` adapter (open decision in the plan doc), no action on permissions, roles or approval states, no external call.
 
 ## Functions (EXECUTE to pmis_definer and pmis_app, revoked from PUBLIC; `automation_builder_cfg` to pmis_definer only)
-`automation_builder_state`, `automation_builder_set`, `automation_builder_on`, `automation_builder_int`, `automation_log_purge`; redefined: `automation_rule_save`, `automation_rules_for`, `automation_rule_log_json`.
+`automation_builder_state`, `automation_builder_set`, `automation_builder_on`, `automation_builder_int`; redefined: `automation_rule_save`, `automation_rules_for`, `automation_rule_log_json`.
 
 ## Tests
 API (fake database): non-admin refused; save and preview refused with 409 `conflict` while off; builder set validates ranges and needs a reason; the log read purges. Web: off by default shows only the switch and defaults 50 / 10 / 90, switching on with a reason shows the editor, the rest of the editor round trip. SQL is covered by CI.
