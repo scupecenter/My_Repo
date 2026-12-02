@@ -210,6 +210,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the base ref for the mirror-name check
+        if: github.event_name == 'pull_request'
+        run: git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+
+      - name: SQL mirror names match migration numbers
+        working-directory: pmis
+        run: bash tools/install/check-mirror-names.sh "${{ github.event.pull_request.base.sha || 'HEAD~1' }}"
 
       - name: Ensure shellcheck is installed
         run: command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
