@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
 import { useDelegations } from '@/api/admin';
+import { usePendingDecisions } from '@/api/pendingDecisions';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
@@ -62,6 +63,8 @@ export function Approvals() {
   const [adv, setAdv] = useState('');
   const advTree = decodeFilter(adv);
   const tbl = useTablePrefs('approvals', NO_COLS);
+  const requests = usePendingDecisions();
+  const requestsTotal = requests.data?.items.length ?? 0;
   const list = useApprovals(tab, q, { colours, stale, filter: adv || undefined });
   const decide = useDecide();
   const bulk = useBulk();
@@ -117,6 +120,10 @@ export function Approvals() {
                 {t(`approvals.tab_${k}`)}
               </button>
             ))}
+            {/* U-02 step 1: the requests of every other kind that wait for you (read only list; each is decided on its own screen) */}
+            <Link to="/approvals/requests" data-testid="approvals-tab-requests" className="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-mute">
+              {t('approvals.tab_requests')}{requestsTotal > 0 ? <b className="tnum text-waitInk">{requestsTotal}</b> : null}
+            </Link>
           </div>
           <div role="toolbar" aria-label={t('timing.filters')} className="flex flex-wrap items-center gap-2 p-2 ms-auto" data-testid="approvals-timing">
             {COLOURS.map((c) => <QuickFilter key={c} testid={`approvals-colour-${c}`} on={colours.includes(c)} onClick={() => setColours((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{t(`timing.filter_${c}`)}</QuickFilter>)}

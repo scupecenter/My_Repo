@@ -1,0 +1,35 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { renderApp, signIn } from '@/test/utils';
+import { PendingDecisions } from './PendingDecisions';
+
+/** U-02 step 1 on the mock layer: the requests of several kinds in one list with a door link each; a viewer with no right sees none; the kind chip narrows. */
+const page = () => renderApp(<Routes><Route path="/approvals/requests" element={<PendingDecisions />} /></Routes>, { route: '/approvals/requests' });
+
+describe('Requests (U-02)', () => {
+  it('lists every kind the viewer may decide, each with the link to its own screen', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('request-access_request');
+    expect(screen.getByTestId('request-email_change')).toBeInTheDocument();
+    expect(screen.getByTestId('request-site_draft')).toBeInTheDocument();
+    expect(screen.getByTestId('request-open-00000000-0000-4000-8000-0000000007a1')).toHaveAttribute('href', '/admin/profiles');
+  });
+
+  it('a viewer with no right sees an empty list', async () => {
+    await signIn('engineer');
+    page();
+    await screen.findByTestId('requests-empty');
+  });
+
+  it('the kind chip narrows the list', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('request-email_change');
+    await userEvent.click(screen.getByTestId('requests-kind-access_request'));
+    await waitFor(() => expect(screen.queryByTestId('request-email_change')).toBeNull());
+    expect(screen.getByTestId('request-access_request')).toBeInTheDocument();
+  });
+});
