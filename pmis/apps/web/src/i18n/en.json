@@ -259,6 +259,7 @@
     "view_compact": "Compact list"
   },
   "fbudget": {
+    "line_currency": "Currency of this line (the budget currency when left as is)",
     "title": "Budgets (planned cost)",
     "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
     "empty": "No budget set yet.",
@@ -267,6 +268,7 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "budget_other": "Also in {{list}}",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",
     "ctl_match": "Orders outside the 3-way match",

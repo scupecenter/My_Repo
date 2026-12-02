@@ -125,6 +125,8 @@ describe('Finance hub landing', () => {
     expect(screen.getByTestId(`fh-budget-var-site-${site}`).className).not.toContain('text-lateInk');
     expect(screen.getByTestId(`fh-budget-var-party-${party}`)).toHaveTextContent('-LYD 11,000');
     expect(screen.getByTestId(`fh-budget-var-party-${party}`).className).toContain('text-lateInk');
+    // 2778: an invoice in another currency is listed under its contractor and never added to the line
+    expect(screen.getByTestId(`fh-budget-other-party-${party}`).textContent).toMatch(/1,200/);
   });
 
   it('leaves the budget card out when the report has no lines', async () => {

@@ -11,13 +11,14 @@ const line = z.object({
   ref: z.string().uuid(),
   planned: z.number().min(0).max(1_000_000_000_000),
   note: z.string().trim().max(200).optional(),
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
 }).strict();
 const budgetsSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   budgets: z.object({ currency: z.string().regex(/^[A-Z]{3}$/), lines: z.array(line).max(500) }).strict(),
 }).strict();
 
-interface BudgetLine { scope: 'site' | 'party'; ref: string; planned: number; note?: string }
+interface BudgetLine { scope: 'site' | 'party'; ref: string; planned: number; note?: string; currency?: string }
 interface BudgetsJson { budgets: { currency: string; lines: BudgetLine[] }; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
 
 const AMOUNT = Prisma.sql`CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric ELSE 0 END`;
@@ -65,29 +66,35 @@ export class FinanceBudgetService {
     const regs = await this.access.regions('invoices', 'view');
     const cfg = await this.json();
     const currency = cfg.budgets.currency;
-    if (regs !== null && regs.length === 0) return { available: false, currency, lines: [], totals: null };
+    if (regs !== null && regs.length === 0) return { available: false, currency, lines: [], totals: null, by_currency: [] };
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
-    const rows = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; actual: unknown; paid: unknown; cnt: bigint }[]>(Prisma.sql`
+    // 2778: each invoice counts in its own currency (the Currency column; empty = the fixed code of the Amount column, else the budget currency). Currencies are never mixed.
+    const fixed = (await this.db.tx.$queryRaw<{ c: string | null }[]>(Prisma.sql`SELECT options ->> 'currency' AS c FROM public.register_fields WHERE register_key = 'invoices' AND code = 'amount'`))[0]?.c;
+    const dflt = fixed && /^[A-Z]{3}$/.test(fixed) ? fixed : currency;
+    const rows = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; cur: string; actual: unknown; paid: unknown; cnt: bigint }[]>(Prisma.sql`
       SELECT r.site_id::text AS site_id, nullif(r.data ->> 'supplier_party_id', '') AS party_id,
+             coalesce(nullif(upper(btrim(r.data ->> 'currency_code')), ''), ${dflt}::text) AS cur,
              coalesce(sum(${AMOUNT}) FILTER (WHERE coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'), 0) AS actual,
              coalesce(sum(${AMOUNT}) FILTER (WHERE r.data ->> 'invoice_state' = 'Paid'), 0) AS paid,
              count(*) FILTER (WHERE coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled') AS cnt
       FROM public.register_records r
       WHERE r.register_key = 'invoices' AND ${vis}
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
-      GROUP BY 1, 2`);
-    const bySite = new Map<string, { actual: number; paid: number; count: number }>();
-    const byParty = new Map<string, { actual: number; paid: number; count: number }>();
-    const add = (m: Map<string, { actual: number; paid: number; count: number }>, k: string | null, x: { actual: number; paid: number; count: number }) => {
+      GROUP BY 1, 2, 3`);
+    type Acc = { actual: number; paid: number; count: number };
+    const bySite = new Map<string, Acc>();
+    const byParty = new Map<string, Acc>();
+    const add = (m: Map<string, Acc>, k: string | null, cur: string, x: Acc) => {
       if (!k) return;
-      const c = m.get(k.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
+      const key = `${k.toLowerCase()}|${cur}`;
+      const c = m.get(key) ?? { actual: 0, paid: 0, count: 0 };
       c.actual += x.actual; c.paid += x.paid; c.count += x.count;
-      m.set(k.toLowerCase(), c);
+      m.set(key, c);
     };
     for (const r of rows) {
       const x = { actual: Number(r.actual), paid: Number(r.paid), count: Number(r.cnt) };
-      add(bySite, r.site_id, x);
-      add(byParty, r.party_id, x);
+      add(bySite, r.site_id, r.cur, x);
+      add(byParty, r.party_id, r.cur, x);
     }
     const sites = cfg.budgets.lines.filter((l) => l.scope === 'site').map((l) => l.ref);
     const parties = cfg.budgets.lines.filter((l) => l.scope === 'party').map((l) => l.ref);
@@ -98,28 +105,37 @@ export class FinanceBudgetService {
       ? await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text, name FROM external_parties WHERE id = ANY(${parties}::uuid[])`)
       : [];
     const lines = cfg.budgets.lines.map((l) => {
-      const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
+      const cur = l.currency ?? currency;
+      const m = l.scope === 'site' ? bySite : byParty;
+      const a = m.get(`${l.ref.toLowerCase()}|${cur}`) ?? { actual: 0, paid: 0, count: 0 };
+      // invoices of this site or contractor in other currencies: listed, never added to the line
+      const other = [...m.entries()].filter(([k]) => k.startsWith(`${l.ref.toLowerCase()}|`) && !k.endsWith(`|${cur}`))
+        .map(([k, v]) => ({ currency: k.split('|')[1]!, actual: Math.round(v.actual * 100) / 100, invoices: v.count })).sort((x, y) => x.currency.localeCompare(y.currency));
       const label = l.scope === 'site'
         ? (() => { const s = siteNames.find((x) => x.id === l.ref.toLowerCase()); return s ? `${s.code} ${s.name}` : l.ref; })()
         : (partyNames.find((x) => x.id === l.ref.toLowerCase())?.name ?? l.ref);
       const actual = Math.round(a.actual * 100) / 100;
       const paid = Math.round(a.paid * 100) / 100;
       return {
-        scope: l.scope, ref: l.ref, label, note: l.note ?? null,
+        scope: l.scope, ref: l.ref, label, note: l.note ?? null, currency: cur,
         planned: l.planned, actual, paid, open: Math.round((actual - paid) * 100) / 100,
         variance: Math.round((l.planned - actual) * 100) / 100,
         used_pct: l.planned > 0 ? Math.round((actual / l.planned) * 1000) / 10 : null,
         invoices: a.count,
         over: actual > l.planned,
+        other_currencies: other,
       };
     });
-    const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
+    const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid', cur: string) => Math.round(lines.filter((l) => l.scope === s && l.currency === cur).reduce((t, l) => t + l[k], 0) * 100) / 100;
+    const curs = [...new Set(lines.map((l) => l.currency))].sort();
     return {
       available: true, currency, lines,
+      // the totals are of the lines in the budget currency; every other currency has its own row in by_currency
       totals: {
-        site: { planned: sum('site', 'planned'), actual: sum('site', 'actual'), paid: sum('site', 'paid') },
-        party: { planned: sum('party', 'planned'), actual: sum('party', 'actual'), paid: sum('party', 'paid') },
+        site: { planned: sum('site', 'planned', currency), actual: sum('site', 'actual', currency), paid: sum('site', 'paid', currency) },
+        party: { planned: sum('party', 'planned', currency), actual: sum('party', 'actual', currency), paid: sum('party', 'paid', currency) },
       },
+      by_currency: curs.map((c) => ({ currency: c, site: { planned: sum('site', 'planned', c), actual: sum('site', 'actual', c), paid: sum('site', 'paid', c) }, party: { planned: sum('party', 'planned', c), actual: sum('party', 'actual', c), paid: sum('party', 'paid', c) } })),
     };
   }
 }

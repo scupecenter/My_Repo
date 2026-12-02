@@ -9,3 +9,7 @@ Next stages (separate PRs): 2 per-amount currency on finance, warehouse and regi
 ## Stage 2a (migration 2777): a currency per row
 
 A currency column can take its code from another text or list column of the same register (option `currency_field`, set in the column dialog). Per row: a listed, active code wins; else the column's fixed code; else the base currency. The validator, the stored amount and the CSV export are unchanged. No table, key or permission. Invoices and advances use it once the admin adds a Currency column and points the amount column at it. Stage 2b (budget lines and per-currency totals) and 2c (warehouse items) follow.
+
+## Stage 2b (migration 2778): budget lines and invoices
+
+A budget line may carry its own currency (none = the budget currency). Invoices and Financial Advances get an optional text column `currency_code` (not in the list by default); their money columns take their code from it (2a). The budget report counts each invoice in its own currency and never mixes them: a line shows its own currency, invoices of the same site or contractor in other currencies are listed under it, and the Finance hub card lists totals per currency when there is more than one. `totals` stays the lines in the budget currency. Base-currency totals across currencies wait for stage 3 (rates).

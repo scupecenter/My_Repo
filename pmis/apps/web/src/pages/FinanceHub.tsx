@@ -38,17 +38,23 @@ function BudgetCard() {
           <tbody>
             {r.lines.map((l) => (
               <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
-                <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</td>
-                <td className="p-1 text-end tnum">{fmtMoney(l.planned, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtMoney(l.actual, i18n.language)}</td>
-                <td className="p-1 text-end tnum">{fmtMoney(l.paid, i18n.language)}</td>
-                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtMoney(l.variance, i18n.language)}</td>
+                <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}
+                  {(l.other_currencies ?? []).length > 0 && <span className="block text-xs text-mute" data-testid={`fh-budget-other-${l.scope}-${l.ref}`}>{t('fhub.budget_other', { list: (l.other_currencies ?? []).map((o) => fmtMoney(o.actual, i18n.language, o.currency)).join(' + ') })}</span>}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.planned, i18n.language, l.currency)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.actual, i18n.language, l.currency)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.paid, i18n.language, l.currency)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtMoney(l.variance, i18n.language, l.currency)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {(r.by_currency ?? []).length > 1 && (
+        <ul className="text-xs text-mute" data-testid="fh-budget-by-currency">
+          {(r.by_currency ?? []).map((c) => <li key={c.currency}>{c.currency}: {t('fhub.budget_planned')} {fmtMoney(c.site.planned + c.party.planned, i18n.language, c.currency)} · {t('fhub.budget_actual')} {fmtMoney(c.site.actual + c.party.actual, i18n.language, c.currency)}</li>)}
+        </ul>
+      )}
       <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
     </section>
   );
