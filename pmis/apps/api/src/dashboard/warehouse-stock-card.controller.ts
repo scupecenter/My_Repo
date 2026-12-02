@@ -34,10 +34,7 @@ export class WarehouseStockCardController {
       );
       const out = r[0]!.r as { totals: Record<string, unknown>; groups: { group: string; [k: string]: unknown }[] };
       // 1497: with the warehouse valuation on, the stock value (average unit cost times on hand, costed items only; null when none is costed)
-      const val = await valuationState(this.db);
-      out.totals.stock_value_currency = val.currency;
-      for (const g of out.groups) g.stock_value_currency = val.currency;
-      if (val.enabled) {
+      if ((await valuationState(this.db)).enabled) {
         const v = await stockValueTotals(this.db);
         out.totals.stock_value = v.total;
         for (const g of out.groups) g.stock_value = v.groups.get(g.group) ?? null;

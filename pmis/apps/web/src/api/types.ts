@@ -103,7 +103,6 @@ export type HolidayPatch = S['HolidayPatch'];
 export type HolidayChangeResult = S['HolidayChangeResult'];
 export type HolidaySummary = S['HolidaySummary'];
 export type CalendarConfirmation = S['CalendarConfirmation'];
-export type WarehouseCurrency = S['WarehouseCurrency'];
 export type MailNotificationKinds = S['MailNotificationKinds'];
 export type ImportsSettings = S['ImportsSettings'];
 export type TemplateChangeNotice = S['TemplateChangeNotice'];

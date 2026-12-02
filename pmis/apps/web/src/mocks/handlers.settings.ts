@@ -18,7 +18,6 @@ import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
-import { WHCUR } from './handlers.warehouse';
 
 const B = API_BASE;
 const TODAY = '2026-10-25';
@@ -1090,21 +1089,6 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     reminderDays = b.reminder_days as number;
     return HttpResponse.json({ reminder_days: reminderDays });
-  }),
-  // 0.15.3823 (migration 3823): the warehouse currency labelling the warehouse unit costs and stock values; it converts nothing.
-  http.get(`${B}/settings/warehouse-currency`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ code: WHCUR.code, updated_at: null, updated_by: null, version: WHCUR.v, can_edit: isAdmin() }, tag(WHCUR.v)); }),
-  http.put(`${B}/settings/warehouse-currency`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, WHCUR.v); if (p) return p;
-    const b = await body<{ code?: unknown; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['code', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
-    if (typeof b.code !== 'string' || !/^[A-Z]{3}$/.test(b.code.trim())) errs.push({ path: '/code', code: 'invalid' });
-    if (errs.length) return fields(...errs);
-    if (WHCUR.code === (b.code as string).trim()) return problem(409, 'invalid_transition', 'This is already the warehouse currency in force.');
-    WHCUR.code = (b.code as string).trim(); WHCUR.v += 1;
-    return HttpResponse.json({ code: WHCUR.code, updated_at: null, updated_by: null, version: WHCUR.v, can_edit: true }, tag(WHCUR.v));
   }),
   http.get(`${B}/settings/calendar-confirmation`, () => { const g = guard(); if (g) return g; const j = confirmation(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/calendar-confirmation`, async ({ request }) => {

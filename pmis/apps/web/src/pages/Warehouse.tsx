@@ -420,7 +420,7 @@ function ValuationSwitch({ enabled, version }: { enabled: boolean; version: numb
 /** One line of a receipt. Extra per-line fields (for example a lot) are added as keys of the line and one input each here. */
 type RLine = { item_id: string; qty: string; unit_cost: string; serials: string };
 const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '' };
-function ReceiptLineFields({ line, items, costOn, cur, onChange, idx }: { line: RLine; items: StockLevel[]; costOn: boolean; cur?: string; onChange: (p: Partial<RLine>) => void; idx: number }) {
+function ReceiptLineFields({ line, items, costOn, onChange, idx }: { line: RLine; items: StockLevel[]; costOn: boolean; onChange: (p: Partial<RLine>) => void; idx: number }) {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-1 gap-2 rounded border border-line p-2 sm:grid-cols-4" data-testid={`wh-rc-line-${idx}`}>
@@ -429,7 +429,7 @@ function ReceiptLineFields({ line, items, costOn, cur, onChange, idx }: { line: 
         {items.map((i) => <option key={i.item_id} value={i.item_id}>{i.item_code} {i.item_name}</option>)}
       </select>
       <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} data-testid={`wh-rc-qty-${idx}`} value={line.qty} onChange={(e) => onChange({ qty: e.target.value })} />
-      {costOn && <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} title={t('wh.unit_cost_hint')} placeholder={cur ? `${t('wh.unit_cost')} (${cur})` : t('wh.unit_cost')} data-testid={`wh-rc-cost-${idx}`} value={line.unit_cost} onChange={(e) => onChange({ unit_cost: e.target.value })} />}
+      {costOn && <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} title={t('wh.unit_cost_hint')} placeholder={t('wh.unit_cost')} data-testid={`wh-rc-cost-${idx}`} value={line.unit_cost} onChange={(e) => onChange({ unit_cost: e.target.value })} />}
       <textarea className="input min-h-10" dir="ltr" aria-label={t('wh.qx_serials')} placeholder={t('wh.qx_serials')} data-testid={`wh-rc-serials-${idx}`} value={line.serials} onChange={(e) => onChange({ serials: e.target.value })} />
     </div>
   );
@@ -438,7 +438,6 @@ function ReceiptLineFields({ line, items, costOn, cur, onChange, idx }: { line: 
 /** Receive stock (1497): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements, with an optional unit cost per line while the valuation is on. */
 function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const cur = useValuation().data?.currency;
   const toast = useToast();
   const save = useReceive();
   const [type, setType] = useState<'pl' | 'open'>('pl');
@@ -465,7 +464,7 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
         <label className="block text-sm font-semibold">{t('wh.doc_no')}
           <input className="input mt-1 font-normal" data-testid="wh-rc-docno" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
       </div>
-      {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} cur={cur} onChange={(p) => setLines(lines.map((x, j) => (j === i ? { ...x, ...p } : x)))} />)}
+      {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} onChange={(p) => setLines(lines.map((x, j) => (j === i ? { ...x, ...p } : x)))} />)}
       <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
     </FormDialog>
   );
@@ -502,7 +501,7 @@ function Stock() {
     <div data-testid="wh-stock">
       <SerialPanel />
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        {on && <span className="chip border border-line" data-testid="wh-stock-total-value" title={t('wh.stock_value_hint')}>{t('wh.stock_value_total')} <b className="ms-1 tnum">{money(list.data?.valuation?.total_value)} {list.data?.valuation?.currency}</b></span>}
+        {on && <span className="chip border border-line" data-testid="wh-stock-total-value" title={t('wh.stock_value_hint')}>{t('wh.stock_value_total')} <b className="ms-1 tnum">{money(list.data?.valuation?.total_value)}</b></span>}
         {val?.can_edit && <ValuationSwitch enabled={on} version={val.version} />}
         {canExit && <button className="btn" data-testid="wh-rc-open" onClick={() => setReceiving(true)}><Plus size={14} />{t('wh.rc_open')}</button>}
       </div>

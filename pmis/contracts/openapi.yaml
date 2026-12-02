@@ -471,7 +471,6 @@ info:
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
-    - 0.15.3823 (2026-12-03): warehouse currency (migration 3823, mirror `db/sql/3823_warehouse_currency.sql`; spec `docs/plans/specs/warehouse-currency.md`). The setting `warehouse.currency`, default `LYD`, the ISO 4217 code labelling the warehouse unit costs and values. New `GET` and `PUT /settings/warehouse-currency` (any signed-in user reads, System Admin to change, a reason, If-Match, audited). `GET /warehouse/valuation` and the `GET /warehouse/stock` `valuation` object carry the `currency`; `GET /dashboard/warehouse-stock` totals and groups carry `stock_value_currency`. Labels only: no amount is converted or re-stored. No new table, role or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
@@ -21213,48 +21212,6 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/warehouse-currency:
-    get:
-      tags: [settings]
-      operationId: getWarehouseCurrency
-      summary: The currency labelling the warehouse costs and values (0.15.3823)
-      description: '0.15.3823. Any signed-in user reads it. `LYD` until a System Admin changes it.'
-      x-db-path: wh_currency_state
-      responses:
-        '200':
-          description: Setting.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/WarehouseCurrency'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [settings]
-      operationId: setWarehouseCurrency
-      summary: Set the warehouse currency (System Admin, reason, If-Match, audited) (0.15.3823)
-      description: '0.15.3823. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force. 422 `invalid_value` when the code is not three upper-case letters. Labels only: the value labels every warehouse cost and value in the whole history; no amount is converted or re-stored.'
-      x-db-path: admin_set_wh_currency
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/WarehouseCurrencyInput'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/WarehouseCurrency'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/valuation:
     get:
       tags: [warehouse]
@@ -21348,12 +21305,11 @@ paths:
                       items: {$ref: '#/components/schemas/StockLevel'}
                     valuation:
                       type: object
-                      required: [enabled, total_value, currency]
-                      description: '0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. `currency` (0.15.3823) is the currency of the costs and the value.'
+                      required: [enabled, total_value]
+                      description: '0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed.'
                       properties:
                         enabled: { type: boolean }
                         total_value: { type: [number, 'null'] }
-                        currency: { type: string }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -34631,14 +34587,13 @@ components:
     WarehouseValuation:
       type: object
       description: '0.15.1497. The warehouse valuation setting (`warehouse.valuation`, migration 1497).'
-      required: [enabled, version, can_edit, currency]
+      required: [enabled, version, can_edit]
       properties:
         enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
-        currency: { type: string, description: '0.15.3823. The currency of the costs and the value (the setting `warehouse.currency`, migration 3823).' }
     WarehouseValuationInput:
       allOf:
         - $ref: '#/components/schemas/WithReason'
@@ -34646,23 +34601,6 @@ components:
           required: [enabled]
           properties:
             enabled: { type: boolean }
-    WarehouseCurrency:
-      type: object
-      description: '0.15.3823. The warehouse currency setting (`warehouse.currency`, migration 3823).'
-      required: [code, version, can_edit]
-      properties:
-        code: { type: string, pattern: '^[A-Z]{3}$', description: 'ISO 4217 code, default LYD.' }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-        version: { type: integer, description: The ETag value. }
-        can_edit: { type: boolean }
-    WarehouseCurrencyInput:
-      allOf:
-        - $ref: '#/components/schemas/WithReason'
-        - type: object
-          required: [code]
-          properties:
-            code: { type: string, pattern: '^[A-Z]{3}$' }
     SerialLookup:
       type: object
       description: '0.15.1497. One serial: its status, its history and its Tools & Equipment record.'
@@ -35691,7 +35629,6 @@ components:
         reserved: { type: number }
         available: { type: number }
         stock_value: { type: [number, 'null'], description: '0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed.' }
-        stock_value_currency: { type: string, description: '0.15.3823. The currency `stock_value` is in (the setting `warehouse.currency`).' }
     DashboardWarehouseStock:
       type: object
       required: [from, to, totals, groups]

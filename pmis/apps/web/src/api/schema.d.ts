@@ -13694,30 +13694,6 @@ export interface paths {
         patch: operations["updateWarehouseItem"];
         trace?: never;
     };
-    "/settings/warehouse-currency": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The currency labelling the warehouse costs and values (0.15.3823)
-         * @description 0.15.3823. Any signed-in user reads it. `LYD` until a System Admin changes it.
-         */
-        get: operations["getWarehouseCurrency"];
-        /**
-         * Set the warehouse currency (System Admin, reason, If-Match, audited) (0.15.3823)
-         * @description 0.15.3823. System Admin only (403 `action_forbidden`), a reason of at least 3 characters, step-up (401 `step_up_required`) and If-Match. 409 `invalid_transition` when it already is the value in force. 422 `invalid_value` when the code is not three upper-case letters. Labels only: the value labels every warehouse cost and value in the whole history; no amount is converted or re-stored.
-         */
-        put: operations["setWarehouseCurrency"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/warehouse/valuation": {
         parameters: {
             query?: never;
@@ -25769,25 +25745,9 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
-            /** @description 0.15.3823. The currency of the costs and the value (the setting `warehouse.currency`, migration 3823). */
-            currency: string;
         };
         WarehouseValuationInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
-        };
-        /** @description 0.15.3823. The warehouse currency setting (`warehouse.currency`, migration 3823). */
-        WarehouseCurrency: {
-            /** @description ISO 4217 code, default LYD. */
-            code: string;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-        };
-        WarehouseCurrencyInput: components["schemas"]["WithReason"] & {
-            code: string;
         };
         /** @description 0.15.1497. One serial: its status, its history and its Tools & Equipment record. */
         SerialLookup: {
@@ -26688,8 +26648,6 @@ export interface components {
             available: number;
             /** @description 0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed. */
             stock_value?: number | null;
-            /** @description 0.15.3823. The currency `stock_value` is in (the setting `warehouse.currency`). */
-            stock_value_currency?: string;
         };
         DashboardWarehouseStock: {
             /** Format: date */
@@ -55643,61 +55601,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getWarehouseCurrency: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WarehouseCurrency"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setWarehouseCurrency: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WarehouseCurrencyInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WarehouseCurrency"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getWarehouseValuation: {
         parameters: {
             query?: never;
@@ -55804,11 +55707,10 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["StockLevel"][];
-                        /** @description 0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. `currency` (0.15.3823) is the currency of the costs and the value. */
+                        /** @description 0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. */
                         valuation?: {
                             enabled: boolean;
                             total_value: number | null;
-                            currency: string;
                         };
                     };
                 };

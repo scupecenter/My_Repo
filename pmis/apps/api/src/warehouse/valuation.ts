@@ -8,8 +8,6 @@ import type { DbService } from '../db/db.service';
  */
 export interface ValuationState {
   enabled: boolean;
-  /** 3823: the warehouse currency labelling the costs and the value (default LYD). */
-  currency: string;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
@@ -17,7 +15,7 @@ export interface ValuationState {
 }
 
 export async function valuationState(db: DbService): Promise<ValuationState> {
-  const rows = await db.tx.$queryRaw<{ r: ValuationState }[]>(Prisma.sql`SELECT wh_valuation_state() || jsonb_build_object('currency', public.wh_currency()) AS r`);
+  const rows = await db.tx.$queryRaw<{ r: ValuationState }[]>(Prisma.sql`SELECT wh_valuation_state() AS r`);
   return rows[0]!.r;
 }
 
