@@ -22,6 +22,9 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'deliverables', to: '/registers/deliverables', icon: 'handover', group: 'registers' },
   { key: 'site_contacts', to: '/registers/site_contacts', icon: 'handover', group: 'registers' },
   { key: 'tools_equipment', to: '/registers/tools_equipment', icon: 'handover', group: 'registers' },
+  { key: 'site_leases', to: '/registers/site_leases', icon: 'handover', group: 'registers' },
+  { key: 'contract_boq', to: '/registers/contract_boq', icon: 'handover', group: 'registers' },
+  { key: 'warranty_dlp', to: '/registers/warranty_dlp', icon: 'handover', group: 'registers' },
   { key: 'warehouse', to: '/warehouse', icon: 'warehouse', group: 'registers' },
   { key: 'quality', to: '/registers/quality', icon: 'quality', group: 'registers' },
   { key: 'issues', to: '/registers/issues', icon: 'issue', group: 'registers' },
@@ -50,6 +53,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'admin.roles', to: '/admin/roles', icon: 'role', group: 'admin' },
   { key: 'admin.groups', to: '/admin/groups', icon: 'group', group: 'admin' },
   { key: 'admin.delegation', to: '/admin/delegation', icon: 'delegation', group: 'admin' },
+  // 0666: resource capacity planning (crews and skills against the planned tasks)
+  { key: 'capacity', to: '/capacity', icon: 'capacity', group: 'work' },
   { key: 'absence', to: '/absence', icon: 'absence', group: 'work' },
   // 0411: Work > Field mode (the narrow offline screen of the site teams; the entry shows only while the setting is on)
   { key: 'field', to: '/field', icon: 'camera', group: 'work' },
