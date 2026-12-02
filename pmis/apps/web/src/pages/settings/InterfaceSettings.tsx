@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
+import { useRegisterDefs } from '@/api/registers';
+import { fieldLabel } from '@/components/RegisterFields';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { Avatar } from '@/components/Avatar';
 import { DisplayExtrasCard } from '@/components/DisplayExtrasCard';
@@ -17,6 +20,41 @@ const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_return
 
 const SAMPLE = ['Demo Person A', 'سالم المصراتي', 'Demo Person B', 'خالد الزاوي', 'Demo CW Team'];
 
+/** The per-field hint texts: pick a register and a field, type the English and Arabic text, add; the list below edits or removes. */
+function FieldHintsEditor({ items, disabled, onChange }: { items: Record<string, { en?: string; ar?: string }>; disabled: boolean; onChange: (items: Record<string, { en?: string; ar?: string }>) => void }) {
+  const { t, i18n } = useTranslation();
+  const defs = useRegisterDefs();
+  const [reg, setReg] = useState(''), [code, setCode] = useState(''), [en, setEn] = useState(''), [ar, setAr] = useState('');
+  const def = (defs.data ?? []).find((d) => d.register_key === reg);
+  const nameOf = (k: string) => { const [r, c] = k.split('.'); const d = (defs.data ?? []).find((x) => x.register_key === r); const f = d?.fields.find((x) => x.code === c); return `${d ? (i18n.language.startsWith('ar') && d.name_ar ? d.name_ar : d.name_en) : r}: ${f ? fieldLabel(f, i18n.language) : c}`; };
+  const add = () => { if (!reg || !code || (!en.trim() && !ar.trim())) return; onChange({ ...items, [`${reg}.${code}`]: { ...(en.trim() ? { en: en.trim() } : {}), ...(ar.trim() ? { ar: ar.trim() } : {}) } }); setCode(''); setEn(''); setAr(''); };
+  return (
+    <div className="space-y-2" data-testid="ui-hints-editor">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <select className="input" aria-label={t('ui.field_hints_register')} data-testid="ui-hint-register" disabled={disabled} value={reg} onChange={(e) => { setReg(e.target.value); setCode(''); }}>
+          <option value="">{t('ui.field_hints_register')}</option>
+          {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{i18n.language.startsWith('ar') && d.name_ar ? d.name_ar : d.name_en}</option>)}
+        </select>
+        <select className="input" aria-label={t('ui.field_hints_field')} data-testid="ui-hint-field" disabled={disabled || !def} value={code} onChange={(e) => setCode(e.target.value)}>
+          <option value="">{t('ui.field_hints_field')}</option>
+          {(def?.fields ?? []).map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
+        </select>
+        <input className="input" maxLength={300} aria-label={t('ui.field_hints_en')} placeholder={t('ui.field_hints_en')} data-testid="ui-hint-en" disabled={disabled} value={en} onChange={(e) => setEn(e.target.value)} />
+        <input className="input" dir="rtl" maxLength={300} aria-label={t('ui.field_hints_ar')} placeholder={t('ui.field_hints_ar')} data-testid="ui-hint-ar" disabled={disabled} value={ar} onChange={(e) => setAr(e.target.value)} />
+      </div>
+      <button type="button" className="btn" data-testid="ui-hint-add" disabled={disabled || !reg || !code || (!en.trim() && !ar.trim())} onClick={add}>{t('ui.field_hints_add')}</button>
+      <ul className="space-y-1 text-sm" data-testid="ui-hint-list">
+        {Object.entries(items).map(([k, h]) => (
+          <li key={k} className="flex items-center gap-2" data-testid={`ui-hint-${k}`}>
+            <span className="min-w-0 flex-1"><b>{nameOf(k)}</b>: {i18n.language.startsWith('ar') ? (h.ar || h.en) : (h.en || h.ar)}</span>
+            <button type="button" className="btn px-2 py-1" aria-label={t('ui.field_hints_remove')} title={t('ui.field_hints_remove')} data-testid={`ui-hint-remove-${k}`} disabled={disabled} onClick={() => { const n = { ...items }; delete n[k]; onChange(n); }}>×</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * Administration > Settings > Screens > Interface (migration 0280): the interface features in one place. Now: generated avatars (style, shape, palette, in lists)
  * and the "New" badge (on or off, how many days). Later features add their own section here. Saved by a System Admin or an all-regions delegate of
@@ -32,7 +70,7 @@ export function InterfaceSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ui-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...q.data.sections };
   const set = <K extends keyof UiFeatures>(k: K, patch: Partial<UiFeatures[K]>) => setF({ ...v, [k]: { ...v[k], ...patch } });
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, on: (x: T) => void) => (
@@ -120,6 +158,28 @@ export function InterfaceSettings() {
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />{t('ui.panel_tabs')}</label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-bulk_entry">
+        <div>
+          <h2 className="font-bold">{t('ui.bulk_entry_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.bulk_entry_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-approve_selected" checked={v.bulk_entry.approve_selected} onChange={(e) => set('bulk_entry', { approve_selected: e.target.checked })} />{t('ui.bulk_entry_approve_selected')}</label>
+        <FieldErr errs={errs} path="/sections/bulk_entry/approve_selected" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-preview_counts" checked={v.bulk_entry.preview_counts} onChange={(e) => set('bulk_entry', { preview_counts: e.target.checked })} />{t('ui.bulk_entry_preview_counts')}</label>
+        <FieldErr errs={errs} path="/sections/bulk_entry/preview_counts" />
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-bulk_entry-select_matching" checked={v.bulk_entry.select_matching} onChange={(e) => set('bulk_entry', { select_matching: e.target.checked })} />{t('ui.bulk_entry_select_matching')}</label>
+        <FieldErr errs={errs} path="/sections/bulk_entry/select_matching" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-field_hints">
+        <div>
+          <h2 className="font-bold">{t('ui.field_hints_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.field_hints_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="ui-field_hints-enabled" checked={v.field_hints.enabled} onChange={(e) => set('field_hints', { enabled: e.target.checked })} />{t('ui.field_hints_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/field_hints/enabled" />
+        <FieldHintsEditor items={v.field_hints.items} disabled={!can} onChange={(items) => set('field_hints', { items })} />
+        <FieldErr errs={errs} path="/sections/field_hints/items" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>
@@ -133,6 +193,25 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
+        <div>
+          <h2 className="font-bold">{t('ui.dd_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.dd_note')}</p>
+        </div>
+        {(['warranty_end', 'equipment_next_due', 'template_tokens'] as const).map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.dd_${k}_hint`)}>
+            <input type="checkbox" disabled={!can} data-testid={`ui-dd-${k}`} checked={v.derived_dates?.[k] === true} onChange={(e) => set('derived_dates', { [k]: e.target.checked })} />
+            <span>{t(`ui.dd_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.dd_${k}_hint`)}</span></span>
+          </label>
+        ))}
+        <label className="block text-sm font-semibold" title={t('ui.dd_interval_hint')}>{t('ui.dd_interval')}
+          <input type="number" min={1} max={120} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-dd-interval" value={v.derived_dates?.equipment_interval_months ?? 12}
+            onChange={(e) => set('derived_dates', { equipment_interval_months: Number(e.target.value) })} />
+          <span className="block text-xs font-normal text-mute">{t('ui.dd_interval_hint')}</span>
+          <FieldErr errs={errs} path="/sections/derived_dates/equipment_interval_months" />
+        </label>
+        <FieldErr errs={errs} path="/sections/derived_dates" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>
@@ -143,6 +222,46 @@ export function InterfaceSettings() {
           <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
+        <div>
+          <h2 className="font-bold">{t('ui.cf_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.cf_note')}</p>
+        </div>
+        {(['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'] as const).map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.cf_${k}_hint`)}>
+            <input type="checkbox" disabled={!can} data-testid={`ui-cf-${k}`} checked={v.calendar_feed?.[k] === true} onChange={(e) => set('calendar_feed', { [k]: e.target.checked })} />
+            <span>{t(`ui.cf_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.cf_${k}_hint`)}</span></span>
+          </label>
+        ))}
+        <FieldErr errs={errs} path="/sections/calendar_feed" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-behaviour">
+        <div>
+          <h2 className="font-bold">{t('ui.behaviour_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.behaviour_note')}</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const).map((k) => (
+            <label key={k} className="block text-sm font-semibold">{t(`ui.poll_${k}`)}
+              <input type="number" min={5} max={600} className="input mt-1 w-28 font-normal" disabled={!can} data-testid={`ui-poll-${k}`} value={v.polling?.[k] ?? ''} onChange={(e) => set('polling', { ...v.polling, [k]: Number(e.target.value) })} />
+              <FieldErr errs={errs} path={`/sections/polling/${k}`} />
+            </label>
+          ))}
+        </div>
+        <label className="block text-sm font-semibold">{t('ui.records_recent_max')}
+          <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-records-recent-max" value={v.records?.recent_max ?? ''} onChange={(e) => set('records', { ...v.records, recent_max: Number(e.target.value) })} />
+          <FieldErr errs={errs} path="/sections/records/recent_max" />
+        </label>
+        <fieldset className="border-0 p-0" disabled={!can}>
+          <legend className="text-sm font-semibold">{t('ui.charts_tones')}</legend>
+          <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="ui-charts-tones">
+            {(v.charts?.tones ?? []).map((c, i) => (
+              <input key={i} type="color" aria-label={t('ui.charts_tone_n', { n: i + 1 })} data-testid={`ui-charts-tone-${i}`} value={c} className="h-8 w-10 cursor-pointer rounded border border-line p-0.5" onChange={(e) => set('charts', { tones: (v.charts?.tones ?? []).map((x, j) => (j === i ? e.target.value : x)) })} />
+            ))}
+          </div>
+          <FieldErr errs={errs} path="/sections/charts/tones" />
+        </fieldset>
       </section>
       <HomeScreenCard />
       <DisplayExtrasCard />

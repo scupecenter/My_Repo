@@ -47,6 +47,7 @@ import {
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
@@ -70,6 +71,8 @@ import {
 import { HlcLegacyDialog } from "@/components/P4cPanels";
 import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
+import { BulkConfirmDialog } from "@/components/BulkConfirmDialog";
+import { useUiFeatures } from "@/api/uiFeatures";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
@@ -441,6 +444,43 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [loadingAll, setLoadingAll] = useState(false);
+  const be = useUiFeatures().bulk_entry;
+  // contract 0.15.1103: how many of the selected records the server lets this action run on (the preview of a bulk approve and a bulk void)
+  const eligibleCount = (action: "approve" | "void") => real.filter((r) => picked.has(r.id) && !!r.allowed_actions?.includes(action)).length;
+  const previewText = (action: "approve" | "void") => {
+    const n = picked.size, ok = eligibleCount(action);
+    return t("registers.bulk_preview", { ok, total: n, skipped: n - ok });
+  };
+  const runBulkApprove = async () => {
+    const rows = real.filter((r) => picked.has(r.id) && !!r.allowed_actions?.includes("approve"));
+    let done = 0;
+    const notDone: string[] = [];
+    for (const r of picked.size ? real.filter((x) => picked.has(x.id)) : []) if (!rows.includes(r)) notDone.push(r.site_code ?? r.id.slice(0, 8));
+    for (const r of rows) {
+      try { await voidRec.mutateAsync({ record: r, op: "approve" }); done += 1; }
+      catch { notDone.push(r.site_code ?? r.id.slice(0, 8)); }
+    }
+    toast(t("registers.bulk_result", { done, refused: notDone.length }));
+    if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+    setApproveOpen(false);
+  };
+  // select every record that matches the filters, on every page: the remaining pages are loaded (up to ALL_CAP), then all are selected
+  const selectAllMatching = async () => {
+    setLoadingAll(true);
+    try {
+      let pages = list.data?.pages ?? [];
+      let more = !!list.hasNextPage;
+      let guard = 0;
+      while (more && guard++ < 200 && pages.reduce((n, p) => n + p.items.length, 0) < ALL_CAP) {
+        const r = await list.fetchNextPage();
+        pages = r.data?.pages ?? pages;
+        more = !!r.hasNextPage;
+      }
+      setPicked(new Set(pages.flatMap((p) => p.items).filter((r) => !r.id.startsWith("tmp-")).map((r) => r.id)));
+    } finally { setLoadingAll(false); }
+  };
   const [frOpen, setFrOpen] = useState(false); // N-058
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
@@ -578,6 +618,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {
         onError: (e) => toast(registerErrorMessage(t, e), "err"),
         onSuccess: (saved) => savedToast(t("regviews.moved"), saved, code, before),
+      },
+    );
+  };
+  // N-061: a record dragged to another day of the register calendar: the chosen date field is saved through the normal edit path (If-Match: a stale copy gets the
+  // usual conflict message; locks, field rules and the audit row are the server's); undo for 8 seconds
+  const moveDate = (r: RegisterRecord, date: string) => {
+    if (!calField) return;
+    const code = calField.code;
+    const before = r.data[code];
+    save.mutate(
+      { record: r, patch: { data: { [code]: date } } },
+      {
+        onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        onSuccess: (saved) => savedToast(t("regviews.rescheduled", { date }), saved, code, before),
       },
     );
   };
@@ -770,44 +824,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </p>
       )}
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
-      <Dialog.Root open={pickOpen} onOpenChange={setPickOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-          <Dialog.Content data-testid="register-column-locks" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
-            <Dialog.Title className="font-bold">{t("registers.column_lock")}</Dialog.Title>
-            <Dialog.Description className="sr-only">{t("registers.column_lock_select")}</Dialog.Description>
-            <select
-              className="input w-full"
-              aria-label={t("registers.column_lock_select")}
-              data-testid="register-column-lock-select"
-              value={colPick}
-              onChange={(e) => setColPick(e.target.value)}
-            >
-              <option value="">{t("registers.column_lock_select")}</option>
-              {def.fields
-                .filter((x) => !x.read_only && !x.locked)
-                .map((x) => (
-                  <option key={x.code} value={x.code}>
-                    {fieldLabel(x, i18n.language)}
-                  </option>
-                ))}
-            </select>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn" onClick={() => setPickOpen(false)}>{t("common.cancel")}</button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={!colPick}
-                data-testid="register-column-lock-continue"
-                onClick={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}
-              >
-                <Lock size={16} aria-hidden />
-                {t("registers.column_lock")}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
+        submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
+        <select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onChange={(e) => setColPick(e.target.value)}>
+          <option value="">{t("registers.column_lock_select")}</option>
+          {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
+        </select>
+      </FormDialog>
       <RejectDialog
         open={colDlg !== null}
         title={
@@ -1318,7 +1341,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onDrill={(conds) => setParams({ adv: encodeFilter(pivotDrillTree(conds, advTree)), layout: "", view: "" })} />
           )}
           {layout === "calendar" && (
-            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} />
+            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} admin={admin} onMove={calField ? moveDate : undefined} />
           )}
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
@@ -1444,6 +1467,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             total={total}
             onClear={() => setPicked(new Set())}
           >
+            {be.select_matching && total > picked.size && (
+              <button type="button" className="btn" data-testid="register-bulk-select-all" disabled={loadingAll} onClick={() => void selectAllMatching()}>
+                {loadingAll ? t("common.loading") : t("registers.select_matching", { count: total })}
+              </button>
+            )}
+            {be.approve_selected && real.some((r) => picked.has(r.id) && r.allowed_actions?.includes("approve")) && (
+              <button type="button" className="btn btn-primary" data-testid="register-bulk-approve" onClick={() => setApproveOpen(true)}>
+                {t("registers.approve_selected")}
+              </button>
+            )}
             <button
               type="button"
               className="btn"
@@ -1553,7 +1586,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             onClose={() => setPreviewId(null)}
             onOpen={setRecord}
           />
+          <BulkConfirmDialog
+            open={approveOpen}
+            title={t("registers.bulk_title_approve", { count: picked.size })}
+            preview={be.preview_counts ? previewText("approve") : ""}
+            confirmLabel={t("registers.approve_selected")}
+            onClose={() => setApproveOpen(false)}
+            onConfirm={() => void runBulkApprove()}
+          />
           <RejectDialog
+            hint={be.preview_counts && bulk === "void" ? previewText("void") : undefined}
             open={bulk !== null}
             title={
               bulk

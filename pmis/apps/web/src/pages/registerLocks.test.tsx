@@ -47,4 +47,15 @@ describe('Register locks (F16, contract 0.15.22)', () => {
     await u.click(screen.getByTestId('reject-submit'));
     expect(await screen.findByText('Column locked.')).toBeInTheDocument();
   });
+
+  it('bulk void shows how many of the selected records can be voided before the reason (1103)', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    renderApp(<Routed />, { route: '/registers/procurement' });
+    await screen.findByTestId(`reg-row-${recId(1)}`);
+    const u = userEvent.setup();
+    await u.click(screen.getByTestId('register-select-all'));
+    await u.click(screen.getByTestId('register-bulk-void'));
+    expect((await screen.findByTestId('reject-hint')).textContent).toMatch(/selected can be done now/);
+  });
 });
