@@ -32,7 +32,7 @@ describe('iCalendar writer', () => {
     expect(ics).toContain('Pour\\, cure\\; check');
     expect(ics).not.toContain('No date');
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
-    // 1821: the calendar is named from the product name (default PMIS; the setting ui.product_name)
+    // 4731: the calendar is named from the product name (default PMIS; the setting ui.product_name)
     expect(ics).toContain('PRODID:-//PMIS//My Work//EN');
     expect(ics).toContain('X-WR-CALNAME:PMIS My Work');
     const named = buildIcs([], new Date('2026-11-26T00:00:00Z'), 'North PMIS');

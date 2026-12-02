@@ -8,7 +8,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
-    - 0.15.1821 (2026-12-02): the product name is a setting (migration 1821, mirror `db/sql/1821_ui_product_name.sql`). Additive. The neutral name PMIS replaces the hardcoded name in user-visible text; the calendar feeds name their calendar from it. New `GET /settings/product-name` (`getUiProductName`, every signed-in user) and `PUT /settings/product-name` (`setUiProductName`, System Admin or a delegate of `admin.settings` edit for all regions, reason, If-Match, audited `ui_product_name_update`): the guarded setting `ui.product_name`, default `PMIS`, 1 to 60 characters. 422 `invalid`, `unknown_key`. No new table; no grant, role or permission change.
+    - 0.15.1821 (2026-12-02): the product name is a setting (migration 4731, mirror `db/sql/4731_ui_product_name.sql`). Additive. The neutral name PMIS replaces the hardcoded name in user-visible text; the calendar feeds name their calendar from it. New `GET /settings/product-name` (`getUiProductName`, every signed-in user) and `PUT /settings/product-name` (`setUiProductName`, System Admin or a delegate of `admin.settings` edit for all regions, reason, If-Match, audited `ui_product_name_update`): the guarded setting `ui.product_name`, default `PMIS`, 1 to 60 characters. 422 `invalid`, `unknown_key`. No new table; no grant, role or permission change.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
     - **Auth**: session cookie `pmis_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
@@ -9314,7 +9314,7 @@ paths:
       tags: [settings]
       operationId: getUiProductName
       summary: The product name shown in user-visible text (0.15.1821)
-      description: '0.15.1821 (migration 1821). The setting `ui.product_name`, default `PMIS`. Every signed-in user reads it; the public calendar feeds name their calendar from it. `version` is 0 until the first save.'
+      description: '0.15.1821 (migration 4731). The setting `ui.product_name`, default `PMIS`. Every signed-in user reads it; the public calendar feeds name their calendar from it. `version` is 0 until the first save.'
       responses:
         '200':
           description: The name and its version.

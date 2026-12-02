@@ -5923,7 +5923,7 @@ export interface paths {
         };
         /**
          * The product name shown in user-visible text (0.15.1821)
-         * @description 0.15.1821 (migration 1821). The setting `ui.product_name`, default `PMIS`. Every signed-in user reads it; the public calendar feeds name their calendar from it. `version` is 0 until the first save.
+         * @description 0.15.1821 (migration 4731). The setting `ui.product_name`, default `PMIS`. Every signed-in user reads it; the public calendar feeds name their calendar from it. `version` is 0 until the first save.
          */
         get: operations["getUiProductName"];
         /**

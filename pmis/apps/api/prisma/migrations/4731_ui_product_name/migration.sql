@@ -1,4 +1,4 @@
--- 1821_ui_product_name: the product name as a setting (owner decision 2026-12-02, contract 0.15.1821). Mirror: db/sql/1821_ui_product_name.sql
+-- 4731_ui_product_name: the product name as a setting (owner decision 2026-12-02, contract 0.15.1821). Mirror: db/sql/4731_ui_product_name.sql
 -- (kept byte-identical).
 --
 -- The neutral product name (default PMIS) replaces the hardcoded name in user-visible text. It is a general setting (owner rule: settings live in
@@ -48,7 +48,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('ui.product_name', jsonb_build_object('product_name', public.ui_product_name_seed(), 'version', 0),
-          'The product name in user-visible text (migration 1821).', now())
+          'The product name in user-visible text (migration 4731).', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'ui.product_name' FOR UPDATE;
   cur := public.ui_product_name_json();
@@ -84,7 +84,7 @@ CREATE TRIGGER b_settings_upname_delete BEFORE DELETE ON settings FOR EACH ROW
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ui_product_name_applied', 'workflow', NULL,
         jsonb_build_object('product_name', 'ui.product_name with admin_set_ui_product_name; plain reader for feeds and generated files'),
-        'The product name as a setting (migration 1821, contract 0.15.1821).');
+        'The product name as a setting (migration 4731, contract 0.15.1821).');
 
 DO $$
 DECLARE f text;

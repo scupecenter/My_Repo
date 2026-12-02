@@ -2081,7 +2081,7 @@ export const settingsHandlers = [
     return HttpResponse.json(v, { status: 201 });
   }),
   // 0.15.64 (W8 item 4, migration 0148): the defaults of the Display menu; read by every signed-in user, saved by an admin with a reason and If-Match
-  // migration 1821: the product name (default PMIS)
+  // migration 4731: the product name (default PMIS)
   http.get(`${B}/settings/product-name`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PN(), tag(PN().version)); }),
   http.put(`${B}/settings/product-name`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

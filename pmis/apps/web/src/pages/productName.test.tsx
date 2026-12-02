@@ -6,8 +6,8 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
-/** The product name as a setting (migration 1821, contract 0.15.1821): Settings > Identity, default PMIS; the calendar feeds name their calendar from it. */
-describe('product name setting (1821)', () => {
+/** The product name as a setting (migration 4731, contract 0.15.1821): Settings > Identity, default PMIS; the calendar feeds name their calendar from it. */
+describe('product name setting (4731)', () => {
   it('shows PMIS by default and an admin saves a new name with a reason (If-Match)', async () => {
     await signIn('pm');
     const u = userEvent.setup();

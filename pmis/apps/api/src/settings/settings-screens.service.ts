@@ -91,7 +91,7 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_table_display(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
-  // ------------------------------------------------------------------ product name (migration 1821)
+  // ------------------------------------------------------------------ product name (migration 4731)
   /** GET /settings/product-name (every signed-in user) */
   productName(): Promise<{ version: number }> {
     return this.one(Prisma.sql`SELECT ui_product_name_json() AS j`);
