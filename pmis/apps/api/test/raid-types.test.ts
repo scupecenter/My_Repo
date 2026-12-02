@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
-import { Team, approveFlex, createRec, recPath, team } from './reg-helpers';
+import { Team, approveFlex, recPath, team } from './reg-helpers';
 
 /** Contract 0.15.910 (migration 0910): assumptions inside the Risks register and external dependencies inside the Issues register. */
 
