@@ -14807,6 +14807,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/on-air-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The On-Air board of the regions (0.15.896)
+         * @description 0.15.896, read only, no migration. One row per region of the caller's sites view scope, ranked by the sites that reached On-Air this month, then the total On-Air, then the streak. A site is On-Air when its MS6 task is approved; the month is that of the approved date (Africa/Tripoli calendar date). `streak_months` counts the months in a row up to this month with at least one site On-Air (a running month with none does not break it until it ends); `best_streak_months` is the longest run on record. Needs `dashboard.view` (403 `module_forbidden`). `available` is false and `items` empty when the caller has no sites region.
+         */
+        get: operations["getOnAirBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/ops": {
         parameters: {
             query?: never;
@@ -26488,6 +26508,27 @@ export interface components {
                     returned: number;
                 }[];
             })[];
+        };
+        OnAirBoard: {
+            available: boolean;
+            /** Format: date */
+            as_of: string;
+            /** @description The current month, YYYY-MM. */
+            month: string;
+            items: {
+                rank: number;
+                region_id: number;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                sites: number;
+                on_air_total: number;
+                on_air_pct: number | null;
+                this_month: number;
+                last_month: number;
+                streak_months: number;
+                best_streak_months: number;
+            }[];
         };
         IssuesTrend: {
             available: boolean;
@@ -57376,6 +57417,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOnAirBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The board. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnAirBoard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getDashboardOps: {

@@ -71,6 +71,7 @@ info:
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
     - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
+    - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
@@ -22802,6 +22803,22 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/on-air-board:
+    get:
+      tags: [dashboard]
+      operationId: getOnAirBoard
+      summary: The On-Air board of the regions (0.15.896)
+      description: |
+        0.15.896, read only, no migration. One row per region of the caller's sites view scope, ranked by the sites that reached On-Air this month, then the total On-Air, then the streak. A site is On-Air when its MS6 task is approved; the month is that of the approved date (Africa/Tripoli calendar date). `streak_months` counts the months in a row up to this month with at least one site On-Air (a running month with none does not break it until it ends); `best_streak_months` is the longest run on record. Needs `dashboard.view` (403 `module_forbidden`). `available` is false and `items` empty when the caller has no sites region.
+      x-db-path: task_instances
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OnAirBoard'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/ops:
     get:
       tags: [dashboard]
@@ -35458,6 +35475,31 @@ components:
                       region_id: { type: integer }
                       issued: { type: number }
                       returned: { type: number }
+    OnAirBoard:
+      type: object
+      required: [available, as_of, month, items]
+      properties:
+        available: { type: boolean }
+        as_of: { type: string, format: date }
+        month: { type: string, description: 'The current month, YYYY-MM.' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [rank, region_id, code, name_en, name_ar, sites, on_air_total, on_air_pct, this_month, last_month, streak_months, best_streak_months]
+            properties:
+              rank: { type: integer, minimum: 1 }
+              region_id: { type: integer }
+              code: { type: string }
+              name_en: { type: string }
+              name_ar: { type: [string, 'null'] }
+              sites: { type: integer, minimum: 0 }
+              on_air_total: { type: integer, minimum: 0 }
+              on_air_pct: { type: [number, 'null'] }
+              this_month: { type: integer, minimum: 0 }
+              last_month: { type: integer, minimum: 0 }
+              streak_months: { type: integer, minimum: 0 }
+              best_streak_months: { type: integer, minimum: 0 }
     IssuesTrend:
       type: object
       required: [available, weeks, items]

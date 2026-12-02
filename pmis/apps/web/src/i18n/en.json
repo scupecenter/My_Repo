@@ -9899,6 +9899,16 @@
     "unattended": "Run when due without me signed in",
     "unattended_off": "Unattended runs are off in this system: this schedule starts when you open Exports until a System Admin turns them on."
   },
+  "onairboard": {
+    "title": "On-Air board of the regions",
+    "note": "Sites that reached On-Air in {{month}}, and the months in a row each region has taken at least one site On-Air.",
+    "month": "{{n}} this month",
+    "month_tip": "Sites whose On-Air task was approved this month",
+    "total": "{{n}} of {{sites}} On-Air",
+    "streak": "Streak: {{n}} months",
+    "no_streak": "No streak",
+    "streak_tip": "Months in a row with at least one site On-Air. Best so far: {{best}}"
+  },
   "motion": {
     "title": "Motion",
     "note": "One motion system for the whole app: dialogs, messages, cards, progress bars, charts and the map. This choice is saved in this browser, like the theme and the language.",
@@ -9910,6 +9920,8 @@
     "replay": "Replay",
     "link_display": "Tables (Display) settings",
     "celebrate_label": "Celebrate when a site reaches On-Air",
+    "onair_board_label": "Show the On-Air board of the regions on the dashboard",
+    "onair_board_note": "Which region took the most sites On-Air this month, and the months in a row each region has taken at least one. Read only; saved in this browser.",
     "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser.",
     "swipe_label": "Swipe on cards (phones and tablets)",
     "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."

@@ -78,6 +78,7 @@ The full map, with diagrams, is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 - **Web**: React + TypeScript + Vite + Tailwind, generated API types, MSW-mocked e2e tests.
 - **Files**: pluggable storage (local or S3-compatible) with per-file encryption keys and virus scanning on upload.
 - **Design system**: shared tokens (`pmis/design/tokens.*`) synced into the web app.
+- **On-Air board of the regions**: a dashboard card that ranks the regions by the sites they took On-Air this month, with the streak in months; read only, switch in Settings > Screens > Motion (EN/AR). Spec `pmis/docs/spec/on-air-board.md`.
 
 Design principles: contract-first, database-enforced authorization, immutable history, configuration over code, and no deletions (records are withdrawn, never erased).
 
