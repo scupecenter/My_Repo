@@ -65,7 +65,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
         with:
           node-version: '24'
-          node-version: '22'
       # S-5: audit the production dependency trees (high and above fails, same bar as grype).
       - name: npm audit (production dependencies)
         working-directory: pmis
