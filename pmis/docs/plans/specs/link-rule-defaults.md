@@ -1,6 +1,6 @@
 # Link rule engines ship a proposed set, switched off (gap 10 of the links review)
 
-Ahmed's approval for all gaps is relayed by the main agent (01:03 and 01:07 on 2026-12-03): complete, safest, nothing lost, full Settings.
+Scope: complete, safest, nothing lost, full Settings.
 
 Both engines were seeded empty: `register_link_fills` (0772) and `link_triggers` (0629). Migration 4380 adds a proposed set to each, all OFF (`is_active = false`, `enabled = false`):
 - hlc.procurement_record_id: hlc_approval_date to procurement.hlc_approval_date.
