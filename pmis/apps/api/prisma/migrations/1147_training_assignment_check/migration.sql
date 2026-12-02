@@ -1,5 +1,5 @@
 -- 1147_training_assignment_check: G-8 follow-up. Handing a task to a person without valid training shows a warning first; a full block is a Settings switch, OFF by default.
--- Mirror: db/sql/1146_training_assignment_check.sql (kept identical).
+-- Mirror: db/sql/1147_training_assignment_check.sql (kept identical).
 -- Additive. No permission or eligibility rule changes: rsn_eligible_users and ops_reassign_tasks are untouched. The check is a read the API asks before it calls them.
 --   1. Setting training.assignment: warn (default true), block (default false), required_types (default Induction; list codes of TrainingType).
 --   2. training_gaps(user): the required types for which the person has no valid record. Valid means a current, approved Training & Competency record of that
