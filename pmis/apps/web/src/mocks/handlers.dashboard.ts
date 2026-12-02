@@ -3,6 +3,7 @@ import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
+import { customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
@@ -50,14 +51,15 @@ const fields = (path: string, code: string) => problem(422, 'validation_failed',
 // ---------------------------------------------------------------- mock state (per mock database, so resetDb() starts it again)
 type Value = { id: string; item_code: string; version: number; value_pct: number; effective_date: string; reason: string; created_at: string; by: string; source: string; historical_correction: boolean };
 type Plan = { id: string; item_code: string; version: number; points: ManualPlanPoint[]; reason: string; source: string; created_at: string; by: string };
-type MineTab = { order: string[]; hidden: string[]; version: number };
+type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
 type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
-type State = { values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
+type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
+type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
 const states = new WeakMap<Db, State>();
 const S = (): State => {
   const d = db();
   let s = states.get(d);
-  if (!s) { s = { values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
+  if (!s) { s = { checklists: {}, values: [], plans: [], periods: {}, variant: 'A', mine: {}, tpls: {} }; states.set(d, s); }
   return s;
 };
 
@@ -119,11 +121,11 @@ const widgetHandlers = [
     if (!canUse()) return problem(403, 'forbidden', 'No access');
     const tab = String(params.tab);
     if (!['pmo', 'cw', 'te'].includes(tab)) return fields('/tab', 'unknown_tab');
-    const b = (await request.json()) as { order: string[]; hidden: string[]; version: number };
+    const b = (await request.json()) as { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
     if (dupCards(b.order, b.hidden)) return fields('/cards', 'duplicate');
     const cur = mineOf()[tab];
     if ((cur?.version ?? 0) !== b.version) return problem(412, 'precondition_failed', 'The layout changed since you read it.');
-    const next = { order: b.order, hidden: b.hidden, version: (cur?.version ?? 0) + 1 };
+    const next = { order: b.order, hidden: b.hidden, half: b.half ?? [], sections: b.sections ?? {}, version: (cur?.version ?? 0) + 1 };
     mineOf()[tab] = next;
     return HttpResponse.json({ tab, ...next });
   }),
@@ -246,7 +248,37 @@ export const dashboardHandlers = [
     });
     return HttpResponse.json({ available: true, weeks, as_of: tripoliToday(), items });
   }),
+  // 0.15.593: warehouse stock per item group, a fixed demo set (flows scale with the period)
+  http.get(`${B}/dashboard/warehouse-stock`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const u = new URL(request.url);
+    const to = u.searchParams.get('to') ?? tripoliToday(), from = u.searchParams.get('from') ?? to;
+    if (from > to) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/from', code: 'invalid_range' }] });
+    const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+    const k = days / 30;
+    const mk = (group: string, items: number, mixed: boolean, rec: number, iss: number, ret: number, oh: number, res: number) => ({
+      group, items, mixed_units: mixed, received: Math.round(rec * k), issued: Math.round(iss * k), returned: Math.round(ret * k), on_hand: oh, reserved: res, available: oh - res,
+      by_region: [{ region_id: 1, issued: Math.round(iss * k * 0.6), returned: Math.round(ret * k * 0.5) }, { region_id: 5, issued: Math.round(iss * k * 0.4), returned: Math.round(ret * k * 0.5) }],
+    });
+    const groups = [mk('Antennas', 6, false, 120, 80, 6, 340, 20), mk('Cables', 12, true, 4000, 2500, 120, 9200, 300), mk('Power', 9, false, 60, 45, 3, 150, 10)];
+    const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
+    return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
+  }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
+  // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API
+  http.get(`${B}/dashboard/custom-widgets/:code`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const w = customWidgetItems().find((x) => x.code === params.code);
+    if (!w) return problem(404, 'not_found', 'There is no such widget');
+    const by_state = w.chart && w.chart !== 'none' ? [{ state: 'active', count: 12 }, { state: 'draft', count: 5 }] : [];
+    const value = w.measure === 'count' ? 17 : w.measure === 'share' ? 42.5 : 6.3;
+    return HttpResponse.json({
+      code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
+      available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+    });
+  }),
   http.get(`${B}/dashboard/ops`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
@@ -385,6 +417,15 @@ export const dashboardHandlers = [
           { role_id: '00000000-0000-4000-8000-000000000303', name_en: 'Finance Officer', name_ar: 'مسؤول المالية', count: 5, oldest_days: 12, buckets: [{ key: 'd0_7', count: 2 }, { key: 'd8_14', count: 2 }, { key: 'd15_30', count: 1 }, { key: 'over_30', count: 0 }] },
         ],
       },
+    });
+  }),
+  http.get(`${B}/dashboard/alerts-strip`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({
+      expiries: [{ register_key: 'permits_hse', name_en: 'Permits and HSE', name_ar: null, field: 'valid_to', expired: 1, soon: 3, lead_days: 30 }],
+      failed_jobs: { count: 0, names: [] },
+      link_health: { links: 0, orphan_rows: 0 },
+      team_certs: { expired: 0, soon: 2, lead_days: 30 },
     });
   }),
   http.get(`${B}/dashboard/sparklines`, () => {
@@ -532,6 +573,46 @@ export const dashboardHandlers = [
       created_at: new Date().toISOString(), by: viewer()?.key ?? 'pm' };
     S().plans.push(pl);
     return HttpResponse.json({ id: pl.id, item_code: code, version: pl.version, points: pl.points, reason: pl.reason, source: pl.source, created_at: pl.created_at }, { status: 201 });
+  }),
+
+  // ---------------------------------------------------------------- N-067 part 2: the checklist of a task (the mock account `pm` and the site engineer edit)
+  http.get(`${B}/tasks/:id/checklist`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const items = S().checklists[params.id as string] ?? [];
+    return HttpResponse.json({ task_id: params.id, can_edit: canPropose(), done: items.filter((i) => i.done).length, total: items.length, items });
+  }),
+  http.post(`${B}/tasks/:id/checklist`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this task');
+    const b = (await request.json()) as { label?: string };
+    const label = (b.label ?? '').trim();
+    if (!label || label.length > 200) return fields('/label', 'invalid_length');
+    const list = (S().checklists[params.id as string] ??= []);
+    if (list.length >= 50) return fields('/label', 'too_many');
+    const it: CheckItem = { id: crypto.randomUUID(), position: list.length, label, done: false, done_by: null, done_at: null };
+    list.push(it);
+    return HttpResponse.json(it, { status: 201 });
+  }),
+  http.patch(`${B}/tasks/:id/checklist/:iid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this task');
+    const it = (S().checklists[params.id as string] ?? []).find((x) => x.id === params.iid);
+    if (!it) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { done?: boolean };
+    it.done = b.done === true;
+    it.done_by = it.done ? { id: me().id, display_name: me().display_name } : null;
+    it.done_at = it.done ? new Date().toISOString() : null;
+    return HttpResponse.json(it);
+  }),
+  http.delete(`${B}/tasks/:id/checklist/:iid`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canPropose()) return problem(403, 'action_forbidden', 'You may not edit this task');
+    const list = S().checklists[params.id as string] ?? [];
+    const at = list.findIndex((x) => x.id === params.iid);
+    if (at < 0) return problem(404, 'not_found', 'Not found');
+    list.splice(at, 1);
+    list.forEach((x, n) => { x.position = n; });
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // ---------------------------------------------------------------- Q122
