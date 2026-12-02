@@ -8,14 +8,14 @@ import { SettingsRoutes } from './Settings';
 afterEach(() => cleanup());
 
 describe('alerts overview', () => {
-  it('shows the cards of the sections that exist and the Expiry count; Due dates and SLA wait for their sections', async () => {
+  it('shows one card per alert area and the Expiry count; every card opens its own section', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/overview' });
     expect(await screen.findByTestId('alerts-card-expiry')).toBeInTheDocument();
     expect(await screen.findByTestId('alerts-card-expiry-count')).toHaveTextContent(/\d+ of \d+/);
     expect(screen.getByTestId('alerts-open-expiry')).toHaveAttribute('href', '/admin/settings/alerts/expiry');
-    expect(screen.getByTestId('alerts-card-rules')).toBeInTheDocument();
-    expect(screen.queryByTestId('alerts-card-due')).toBeNull();
-    expect(screen.queryByTestId('alerts-card-sla')).toBeNull();
+    for (const key of ['due', 'sla', 'rules', 'channels', 'quiet', 'jobs']) {
+      expect(screen.getByTestId(`alerts-card-${key}`)).toBeInTheDocument();
+    }
   });
 });

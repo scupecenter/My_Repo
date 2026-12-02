@@ -2180,6 +2180,7 @@ export const settingsHandlers = [
           if (bools.includes(k)) { if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
           else if (k === 'lead_days') { if (!Array.isArray(o[k]) || (o[k] as unknown[]).length > 6 || !(o[k] as unknown[]).every((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 90)) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
           else errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        }
       } else if (name === 'sla_alerts') {
         const bools = ['start_alert', 'to_assignee', 'to_leads', 'missing_attachment', 'warn_before_breach', 'overdue_escalate'];
         const ranges: Record<string, [number, number]> = { start_after_pct: [1, 100], missing_after_pct: [1, 100], warn_at_pct: [1, 100], overdue_after_days: [1, 30] };

@@ -4,7 +4,7 @@ import { useExpiryRadar } from '@/api/expiryRadar';
 
 /**
  * Settings > Alerts > Overview (REN-1). One card per alert area with what it does and where it is set. Each card links to the section that already holds the setting, so nothing is
- * copied here; only the Expiry card reads live counts (the sources switched on). A card whose section does not exist yet (Due dates, SLA) is not shown.
+ * copied here; only the Expiry card reads live counts (the sources switched on). All seven sections exist on the combined alerts shell.
  */
 export const ALERT_AREAS: readonly { key: string; section: string }[] = [
   { key: 'expiry', section: 'expiry' },
@@ -12,8 +12,8 @@ export const ALERT_AREAS: readonly { key: string; section: string }[] = [
   { key: 'sla', section: 'sla' },
   { key: 'rules', section: 'rules' },
   { key: 'channels', section: 'mail' },
-  { key: 'quiet', section: 'policy' },
-  { key: 'jobs', section: 'automation' },
+  { key: 'quiet', section: 'quiet-time' },
+  { key: 'jobs', section: 'jobs' },
 ];
 
 export function AlertsOverview({ sections }: { sections: readonly string[] }) {
