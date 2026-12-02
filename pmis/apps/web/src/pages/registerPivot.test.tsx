@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import { pickChoice } from '@/test/chooser';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -39,10 +40,11 @@ describe('register pivot table', () => {
     expect(Number(table.getAttribute('data-total'))).toBeGreaterThan(0);
     expect(screen.getByTestId('register-pivot-grand')).toBeInTheDocument();
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-pivot-cols'), 'none');
+    await screen.findByTestId('register-pivot-cols');
+    await pickChoice('register-pivot-cols', 'none');
     expect(where()).toContain('pvc=none');
     expect(screen.queryAllByTestId(/register-pivot-coltotal-/)).toHaveLength(0);
-    await u.selectOptions(screen.getByTestId('register-pivot-cols'), 'scope');
+    await pickChoice('register-pivot-cols', 'scope');
     expect(where()).toContain('pvc=scope');
     const cell = (await screen.findAllByTestId(/^register-pivot-cell-/)).find((c) => c.tagName === 'BUTTON' && !(c as HTMLButtonElement).disabled);
     expect(cell).toBeTruthy();
