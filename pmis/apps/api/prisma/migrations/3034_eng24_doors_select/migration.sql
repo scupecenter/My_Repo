@@ -8,7 +8,7 @@ DECLARE def text; anchor text := $E24$INSERT INTO public.notifications (user_id,
     JOIN public.users x ON x.id = gm.user_id AND x.status = 'active';$E24$; repl text := $E24$PERFORM public.notify_emit((SELECT array_agg(DISTINCT gm.user_id) FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
     JOIN public.users x ON x.id = gm.user_id AND x.status = 'active'), 'system', 'An email could not be delivered', 'See Mail delivery in the System Log screens.', '/admin/mail', NULL, NULL, 'admin.system_log');$E24$;
 BEGIN
-  def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'mail_mark' LIMIT 1));
+  def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'mail_mark' ORDER BY length(pg_get_functiondef(p.oid)) DESC LIMIT 1));
   IF def IS NULL THEN RAISE EXCEPTION 'eng24 3034: function mail_mark not found'; END IF;
   IF position(anchor IN def) = 0 THEN
     IF position($E24$PERFORM public.notify_emit((SELECT array_agg(DISTINCT gm.user_id) FROM$E24$ IN def) > 0 THEN RETURN; END IF;
@@ -26,7 +26,7 @@ DECLARE def text; anchor text := $E24$INSERT INTO public.notifications (user_id,
               'Changed by ' || coalesce(who, 'a System Admin') || '. Reason: ' || left(btrim(p_reason), 500), '/admin/settings/alerts');$E24$; repl text := $E24$PERFORM public.notify_emit(ARRAY[u], 'security_alert', 'Notification policy: a protected setting changed',
               'Changed by ' || coalesce(who, 'a System Admin') || '. Reason: ' || left(btrim(p_reason), 500), '/admin/settings/alerts', NULL, NULL, NULL);$E24$;
 BEGIN
-  def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'admin_set_notification_policy' LIMIT 1));
+  def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'admin_set_notification_policy' ORDER BY length(pg_get_functiondef(p.oid)) DESC LIMIT 1));
   IF def IS NULL THEN RAISE EXCEPTION 'eng24 3034: function admin_set_notification_policy not found'; END IF;
   IF position(anchor IN def) = 0 THEN
     IF position($E24$PERFORM public.notify_emit(ARRAY[u], 'security_alert', 'Notification p$E24$ IN def) > 0 THEN RETURN; END IF;
@@ -48,7 +48,7 @@ DECLARE def text; anchor text := $E24$INSERT INTO public.notifications (user_id,
               || '. Information only: orders and assignments are not blocked (D145b).'
               || CASE WHEN nth > 1 THEN ' Weekly reminder ' || (nth - 1)::text || ': it repeats until the expiry date is renewed (Q330).' ELSE '' END, lnk, NULL, NULL, NULL);$E24$;
 BEGIN
-  def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'contractors_daily_alerts' LIMIT 1));
+  def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'contractors_daily_alerts' ORDER BY length(pg_get_functiondef(p.oid)) DESC LIMIT 1));
   IF def IS NULL THEN RAISE EXCEPTION 'eng24 3034: function contractors_daily_alerts not found'; END IF;
   IF position(anchor IN def) = 0 THEN
     IF position($E24$PERFORM public.notify_emit(ARRAY[u], 'team_safety_cert', CASE WHEN nth$E24$ IN def) > 0 THEN RETURN; END IF;
@@ -68,7 +68,7 @@ DECLARE def text; anchor text := $E24$INSERT INTO public.notifications (user_id,
                 coalesce((SELECT s.site_code FROM public.sites s WHERE s.id = o.site_id), '?') || ' / ' || coalesce(o.scope, '?') || ': ' || (pr ->> 'message')
                 || ' See Reports, team / scope mismatch.', '/registers/procurement/records/' || o.record_id::text, NULL, NULL, NULL);$E24$;
 BEGIN
-  def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'contractors_daily_alerts' LIMIT 1));
+  def := pg_get_functiondef((SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'contractors_daily_alerts' ORDER BY length(pg_get_functiondef(p.oid)) DESC LIMIT 1));
   IF def IS NULL THEN RAISE EXCEPTION 'eng24 3034: function contractors_daily_alerts not found'; END IF;
   IF position(anchor IN def) = 0 THEN
     IF position($E24$PERFORM public.notify_emit(ARRAY[u], 'order_team_mismatch', 'A running$E24$ IN def) > 0 THEN RETURN; END IF;

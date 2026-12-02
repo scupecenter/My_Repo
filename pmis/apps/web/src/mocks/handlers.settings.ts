@@ -2677,10 +2677,10 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     for (const k of Object.keys(b)) if (!['reason', 'enabled'].includes(k)) return fields({ path: `/${k}`, code: 'unknown_key' });
     if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'invalid' });
-    const r = reasonErr(b.reason); if (r) return r;
+    const r = reasonErr(typeof b.reason === 'string' ? b.reason : undefined); if (r) return r;
     if (C().actingDelegate) return problem(403, 'delegate_forbidden', 'Only a System Admin acting without delegation may change this');
     if (!stepUpValid()) return stepUp();
-    C().notificationsModule = { enabled: b.enabled, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: me() }; save();
+    C().notificationsModule = { enabled: b.enabled, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: me().id }; save();
     return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version));
   }),
 
