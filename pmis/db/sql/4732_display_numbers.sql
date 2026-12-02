@@ -1,5 +1,5 @@
--- 3914_display_numbers (contract 0.15.3914, settings deep review item 22): one organization number format, shared by the dashboard and the tables.
--- Mirror of this file: db/sql/3914_display_numbers.sql (kept byte-identical).
+-- 4732_display_numbers (contract 0.15.3914, settings deep review item 22): one organization number format, shared by the dashboard and the tables.
+-- Mirror of this file: db/sql/4732_display_numbers.sql (kept byte-identical).
 --
 -- WHY. Plain figures grouped and read differently per screen: the dashboard had its own number format (1071), the tables each formatted
 -- their own way, and there was no organization-wide choice. The setting display.numbers = {grouping, arabic_digits, na_label} holds the
