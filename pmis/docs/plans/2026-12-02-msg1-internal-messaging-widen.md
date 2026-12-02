@@ -1,3 +1,5 @@
+> SUPERSEDED (2026-12-02): the design below was split into the modules M1 (#1916) and M2 (#1918). The current scope, module map, coverage and gaps are in `2026-12-02-msg1-integrated-communication.md`. Kept for history only.
+
 # MSG-1: widen internal messaging — spec and build plan (decision draft, nothing built)
 
 Status: **spec only**. Owner-approved scope (2026-12-02, ~14:02–14:03), no code, no migration, no contract line yet.
