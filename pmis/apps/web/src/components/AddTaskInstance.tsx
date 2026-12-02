@@ -12,8 +12,9 @@ export function AddTaskInstance({ task }: { task: TaskDetail }) {
   const add = useAddTaskInstance(task.site_id);
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
-  if (!task.can_add_instance) return null;
-  const run = () => add.mutate({ task_def_id: task.task_def_id, reason: reason.trim() }, {
+  const defId = task.task_def_id;
+  if (!task.can_add_instance || !defId) return null;
+  const run = () => add.mutate({ task_def_id: defId, reason: reason.trim() }, {
     onSuccess: () => { toast(t('repeatTask.added')); setOpen(false); setReason(''); },
     onError: (e: unknown) => { const m = taskErrorMessage(t as never, e); if (m) toast(m, 'err'); },
   });
