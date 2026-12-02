@@ -51,8 +51,8 @@ const fields = (path: string, code: string) => problem(422, 'validation_failed',
 // ---------------------------------------------------------------- mock state (per mock database, so resetDb() starts it again)
 type Value = { id: string; item_code: string; version: number; value_pct: number; effective_date: string; reason: string; created_at: string; by: string; source: string; historical_correction: boolean };
 type Plan = { id: string; item_code: string; version: number; points: ManualPlanPoint[]; reason: string; source: string; created_at: string; by: string };
-type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
-type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[] }>; created_at: string };
+type MineTab = { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; widths: Record<string, number>; version: number };
+type Tpl = { id: string; name: string; layouts: Record<string, { order: string[]; hidden: string[]; widths?: Record<string, number> }>; created_at: string };
 type CheckItem = { id: string; position: number; label: string; done: boolean; done_by: { id: string; display_name: string } | null; done_at: string | null };
 type State = { checklists: Record<string, CheckItem[]>; values: Value[]; plans: Plan[]; periods: Record<string, DelayPeriod[]>; variant: PipelineVariant; mine: Record<string, Record<string, MineTab>>; tpls: Record<string, Tpl[]> };
 const states = new WeakMap<Db, State>();
@@ -121,11 +121,12 @@ const widgetHandlers = [
     if (!canUse()) return problem(403, 'forbidden', 'No access');
     const tab = String(params.tab);
     if (!['pmo', 'cw', 'te'].includes(tab)) return fields('/tab', 'unknown_tab');
-    const b = (await request.json()) as { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number };
+    const b = (await request.json()) as { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string>; version: number; widths?: Record<string, number> };
     if (dupCards(b.order, b.hidden)) return fields('/cards', 'duplicate');
+    if (b.widths && Object.values(b.widths).some((v) => ![2, 3, 4, 6].includes(v))) return fields('/widths', 'invalid_width');
     const cur = mineOf()[tab];
     if ((cur?.version ?? 0) !== b.version) return problem(412, 'precondition_failed', 'The layout changed since you read it.');
-    const next = { order: b.order, hidden: b.hidden, half: b.half ?? [], sections: b.sections ?? {}, version: (cur?.version ?? 0) + 1 };
+    const next = { order: b.order, hidden: b.hidden, widths: b.widths ?? cur?.widths ?? {}, half: b.half ?? [], sections: b.sections ?? {}, version: (cur?.version ?? 0) + 1 };
     mineOf()[tab] = next;
     return HttpResponse.json({ tab, ...next });
   }),
@@ -155,7 +156,7 @@ const widgetHandlers = [
     if (!canUse()) return problem(403, 'forbidden', 'No access');
     const t = tplsOf().find((x) => x.id === params.id);
     if (!t) return problem(404, 'not_found', 'Not found');
-    for (const [tab, l] of Object.entries(t.layouts)) mineOf()[tab] = { order: l.order, hidden: l.hidden, version: (mineOf()[tab]?.version ?? 0) + 1 };
+    for (const [tab, l] of Object.entries(t.layouts)) mineOf()[tab] = { order: l.order, hidden: l.hidden, widths: l.widths ?? {}, version: (mineOf()[tab]?.version ?? 0) + 1 };
     return HttpResponse.json({ tabs: mineOf() });
   }),
   http.delete(`${B}/me/dashboard-templates/:id`, ({ params }) => {
