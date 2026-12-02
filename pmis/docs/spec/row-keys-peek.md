@@ -8,3 +8,5 @@
 - Tests: `components/RowKeys.test.tsx`.
 
 **Switch:** Settings > Screens > Interface > "On this device" > "Row keys and row peek" (`peek_keys`, on by default, per browser). Off turns off Enter, X, E, N, Space and the peek card; J and K keep working.
+
+**N-112 (slash focus):** "/" moves the focus to the search box of the screen's list (the first visible `input[data-table-search]`, the one `TableToolbar` draws) and selects its text. It is ignored while typing in a field, with Ctrl/Alt/Meta, and when the `peek_keys` switch is off. Next and previous row stay J / K (every `.gx-row` grid, already on main) and Arrow Up / Down (switch `table_options`); no further row key was added because none is missing there. Listed in the shortcuts help. Tests: `components/RowKeys.test.tsx`.
