@@ -29,6 +29,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Generic register framework**: typed records with validation, child lists, file references, list catalogues, and governed import/export templates — new registers are defined by configuration, not new code.
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
 - **Pinned dashboard cards**: the star on a dashboard card pins it to your own list, and the pinned cards strip on the dashboard home lets you order and unpin them; the strip sits in the dashboard layout like every other card.
+- **Dashboard screen settings**: Settings > Screens > Dashboard opens with a card that gathers the dashboard display options: a preview written with the saved format, the state of each option, a reset of all options to their defaults (with a reason), and a reset of the dashboard choices kept in this browser.
 - **Dashboard print and export**: a printed dashboard or card can carry the filter it shows (tab, date, region, cluster, scenario, phase, stream, view), and cards that hold a table get a one-card CSV; both are off by default in Settings > Screens > Dashboard.
 - **Dashboard keyboard and still page**: J and K move between the dashboard cards, and a still dashboard turns every transition, counter and chart animation off while it is open; reduced motion of the device or of Settings > Screens > Motion is always respected. Both options are off by default in Settings > Screens > Dashboard.
 - **Dashboard Compare with, one period**: the Compare with period chosen in the dashboard filter bar can show its change on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates) and be remembered per person; both options are off by default in Settings > Screens > Dashboard.
@@ -45,6 +46,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Auditability**: a full audit log of data and configuration changes.
 - **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
+- **Resource capacity planning**: planned load against capacity per team and period (plan `pmis/docs/plans/2026-11-28-capacity-planning.md`).
 - **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **Comment threads**: reply under a comment (one level) and attach a comment to one field of a task or register record. Switch and reply-notice rule in Settings > Alerts > Comment threads (default on, EN/AR). Plan `pmis/docs/plans/2026-11-29-comment-threads.md`.
@@ -97,7 +99,7 @@ pmis/
 
 ## Getting Started
 
-Prerequisites: Node.js 22 and PostgreSQL 16.
+Prerequisites: Node.js 24 and PostgreSQL 16.
 
 ```bash
 # API
