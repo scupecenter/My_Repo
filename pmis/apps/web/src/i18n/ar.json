@@ -5124,7 +5124,8 @@
       "inbox_panel": "لوحة الإشعارات",
       "inbox_anchor": "ركن اللوحة العائمة",
       "more_menu": "قائمة المزيد",
-      "settings_mode": "وضع الإعدادات"
+      "settings_mode": "وضع الإعدادات",
+      "language": "اللغة"
     },
     "opt": {
       "density": {
@@ -5188,6 +5189,12 @@
       "settings_mode": {
         "basic": "أساسي (إخفاء التبويبات النادرة)",
         "advanced": "متقدم (كل التبويبات)"
+      },
+      "language": {
+        "default": "كما كان (اللغة المحفوظة لكل شخص)",
+        "ar": "العربية",
+        "en": "English",
+        "standard": "كما كان"
       }
     }
   },
