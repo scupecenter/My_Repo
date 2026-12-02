@@ -413,6 +413,7 @@ export const REAL_API_AUTH_USERS = [
   // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.
   ['get', '/settings/job-registry'],
   ['put', '/settings/job-registry'],
+  ['put', '/settings/job-engine'],
   ['get', '/settings/registry'],
   ['get', '/number-sequences'],
   ['post', '/number-sequences'],

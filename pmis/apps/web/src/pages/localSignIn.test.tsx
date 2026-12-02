@@ -327,6 +327,7 @@ describe('hybrid mode list', () => {
       'POST /warehouse/quarantine-exits',
       'GET /settings/job-registry',
       'PUT /settings/job-registry',
+      'PUT /settings/job-engine',
       'GET /settings/registry',
       'GET /number-sequences',
       'POST /number-sequences',
