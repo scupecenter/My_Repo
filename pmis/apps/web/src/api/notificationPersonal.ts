@@ -4,13 +4,15 @@ import { api, type ApiError } from './client';
 /** Contract 0.15.531: personal notification settings. Own row only; the database re-checks everything. */
 export interface NotificationTypePref { code: string; label_en: string; label_ar: string; kind: string; category: string; mandatory: boolean; in_app: boolean; email: boolean }
 export interface NotificationDnd { enabled: boolean; start: number; end: number; days: number[]; timezone: string | null; effective_timezone: string }
+export type DigestFrequency = 'default' | 'daily' | 'weekly' | 'off';
 export interface NotificationPrefs {
-  version: number; types: NotificationTypePref[]; dnd: NotificationDnd; snooze_until: string | null; quiet_now: boolean;
+  version: number; digest_frequency?: DigestFrequency; types: NotificationTypePref[]; dnd: NotificationDnd; snooze_until: string | null; quiet_now: boolean;
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
 export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail'; title: string | null; link: string | null; created_at: string }
 export interface NotificationPersonalSettings { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number; decision_retention_days: number; max_alert_rules?: number; version: number }
 export interface NotificationPrefsInput {
+  digest_frequency?: DigestFrequency;
   types?: Record<string, { in_app?: boolean; email?: boolean }>;
   dnd?: { enabled?: boolean; start?: number; end?: number; days?: number[]; timezone?: string | null };
 }
