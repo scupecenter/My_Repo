@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -14464,6 +14465,56 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/file-limits:
+    get:
+      tags: [settings]
+      operationId: getFileLimits
+      summary: The files and exports limits (0.15.2771)
+      description: |
+        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
+        `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+        (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setFileLimits
+      summary: Save the files and exports limits (reason, If-Match, audited)
+      description: |
+        0.15.2771. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four numbers are sent. Field errors (422 `validation_failed`,
+        code `invalid` or `unknown_key`) name the path. One audit row `file_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
+      x-db-path: admin_save_file_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/FileLimitsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/ops-limits:
     get:
       tags: [settings]
@@ -34637,6 +34688,49 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    FileLimitsInput:
+      type: object
+      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+      additionalProperties: false
+      properties:
+        company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
+        media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
+        presence_minutes: {type: integer, minimum: 1, maximum: 60}
+        finance_scan_max_rows: {type: integer, minimum: 50, maximum: 5000}
+    FileLimitRange:
+      type: object
+      required: [default, min, max]
+      properties:
+        default: {type: integer}
+        min: {type: integer}
+        max: {type: integer}
+    FileLimitEnvironment:
+      type: object
+      required: [key, value, source]
+      properties:
+        key: {type: string}
+        value: {type: integer}
+        source: {type: string, enum: [env, default]}
+    FileLimits:
+      allOf:
+      - {$ref: '#/components/schemas/FileLimitsInput'}
+      - type: object
+        required: [version, updated_at, updated_by, ranges, environment]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: string, format: date-time, nullable: true}
+          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          ranges:
+            type: object
+            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+            properties:
+              company_file_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
+              media_export_max_items: {$ref: '#/components/schemas/FileLimitRange'}
+              presence_minutes: {$ref: '#/components/schemas/FileLimitRange'}
+              finance_scan_max_rows: {$ref: '#/components/schemas/FileLimitRange'}
+          environment:
+            type: array
+            items: {$ref: '#/components/schemas/FileLimitEnvironment'}
     OpsLimitItem:
       type: object
       description: '0.15.312. One operational limit.'

@@ -554,6 +554,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.312 (migration 0402; apps/api: settings): the operational limits (Settings, Security, Limits).
   ['get', '/settings/ops-limits'],
   ['put', '/settings/ops-limits'],
+  ['get', '/settings/file-limits'],
+  ['put', '/settings/file-limits'],
   ['get', '/settings/schedules'],
   ['put', '/settings/schedules'],
   ['post', '/settings/schedules/run-now'],

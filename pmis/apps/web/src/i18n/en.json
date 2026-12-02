@@ -1753,7 +1753,8 @@
     "section_data_health": "System health",
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
-    "section_data_schedules": "Schedules"
+    "section_data_schedules": "Schedules",
+    "section_data_file-limits": "Files and exports limits"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -10951,6 +10952,27 @@
     "domains": "Internal domains (comma separated)",
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
+  },
+  "fileLimits": {
+    "title": "Files and exports limits",
+    "note": "Four numbers that used to sit in the code. Each starts at the value used before, so nothing changes until you save. Security limits stay in Settings > Security > Limits.",
+    "company_file_max_mb": "Company file, largest size (MB)",
+    "company_file_max_mb_hint": "{{min}} to {{max}} (default {{def}}). A company document or contact file larger than this is refused.",
+    "media_export_max_items": "Media export, most items in one export",
+    "media_export_max_items_hint": "{{min}} to {{max}} (default {{def}}). The size cap in Settings > Documents > Media still applies.",
+    "presence_minutes": "Online presence (minutes)",
+    "presence_minutes_hint": "{{min}} to {{max}} (default {{def}}). A person with activity inside this time shows as online in the session log.",
+    "finance_scan_max_rows": "Finance controls, most rows listed",
+    "finance_scan_max_rows_hint": "{{min}} to {{max}} (default {{def}}). The 3-way match and the duplicate invoice check list at most this many rows and say when more exist.",
+    "invalid": "Check the highlighted numbers: each must be a whole number inside its range.",
+    "env_title": "Set by the installer (read-only)",
+    "env_note": "These import limits come from the server environment. Changing one needs the installer and a restart.",
+    "env_import_bytes": "Import file, largest size (bytes)",
+    "env_import_unzipped": "Import file, largest size unzipped (bytes)",
+    "env_import_rows": "Import, most rows (the Security > Limits value, or the environment value when none is saved)",
+    "env_other": "Other",
+    "src_env": "from the environment",
+    "src_default": "built-in default"
   },
   "oplimits": {
     "title": "Operational limits",
