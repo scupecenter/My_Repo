@@ -68,4 +68,17 @@ describe('Map settings (0.15.341)', () => {
     expect(puts.length).toBe(1);
     expect(puts[0]!.body.sections.map).toMatchObject({ weather_mode: 'manual', weather_note_en: 'Rain expected Thursday', weather_note_ar: 'أمطار متوقعة الخميس' });
   });
+
+  it('the route planner link: empty is fine, another scheme or no {points} is refused (N-081)', async () => {
+    await signIn('pm');
+    page();
+    const f = await screen.findByTestId('maps-route-link');
+    await userEvent.type(f, 'http://maps.example.org/{{points}');
+    expect(await screen.findByTestId('maps-route-link-bad')).toBeTruthy();
+    await userEvent.clear(f);
+    await userEvent.type(f, 'https://maps.example.org/dir/');
+    expect(await screen.findByTestId('maps-route-link-bad')).toBeTruthy();
+    await userEvent.type(f, '{{points}');
+    expect(screen.queryByTestId('maps-route-link-bad')).toBeNull();
+  });
 });
