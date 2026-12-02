@@ -666,6 +666,10 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+/** The dashboard thresholds (contract 0.15.2780): the setting dashboard.thresholds; the defaults are the former code values. */
+const DT_RANGES = { stale_days: { default: 30, min: 1, max: 365 }, due_soon_days: { default: 7, min: 1, max: 90 } };
+let dtState = { stale_days: 30, due_soon_days: 7, version: 0, updated_at: null as string | null, updated_by: null };
+
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -1896,6 +1900,19 @@ export const settingsHandlers = [
     if (!b.code || !SC_RUN.includes(b.code)) errs.push({ path: '/code', code: 'invalid' });
     if (errs.length) return fields(...errs);
     return HttpResponse.json({ job: b.code, started: true }, { status: 202 });
+  // ------------------------------------------------------------------ dashboard thresholds (contract 0.15.2780)
+  http.get(`${B}/settings/dashboard-thresholds`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...dtState, ranges: DT_RANGES }, tag(dtState.version)); }),
+  http.put(`${B}/settings/dashboard-thresholds`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, dtState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const [k, r] of Object.entries(DT_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
+    dtState = { ...dtState, stale_days: b.stale_days as number, due_soon_days: b.due_soon_days as number, version: dtState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...dtState, ranges: DT_RANGES }, tag(dtState.version));
   }),
   http.get(`${B}/settings/ops-limits`, () => { const g = guard(); if (g) return g; const j = opsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/ops-limits`, async ({ request }) => {

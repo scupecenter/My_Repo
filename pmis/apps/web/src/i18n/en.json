@@ -11072,6 +11072,15 @@
     "src_env": "from the environment",
     "src_default": "built-in default"
   },
+  "dashThresholds": {
+    "title": "Dashboard thresholds",
+    "note": "Two day counts used by the operations cards of the dashboard. Each starts at the number used before, so nothing changes until you save.",
+    "stale_days": "Stale after (days without a change)",
+    "stale_days_hint": "{{min}} to {{max}} (default {{def}}). An open risk or issue that has not changed for this many days counts as stale on the dashboard.",
+    "due_soon_days": "Invoice due soon (days ahead)",
+    "due_soon_days_hint": "{{min}} to {{max}} (default {{def}}). An open invoice due within this many days counts as due soon on the dashboard.",
+    "invalid": "Check the highlighted numbers: each must be a whole number inside its range."
+  },
   "oplimits": {
     "title": "Operational limits",
     "note": "The numbers the system keeps for itself: how long a sign-in lasts, how recent a password check must be, and how many rows one request or file may carry. Every value starts at the number the system always used, so nothing changes until you change one. Each change asks for your password again, needs a reason and is written to the audit log.",
