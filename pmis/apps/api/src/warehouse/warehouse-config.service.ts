@@ -271,6 +271,7 @@ export class WarehouseConfigService {
   }
 
   /** 1517 (WH-11): the active supplier parties for the picker of the RMA form. */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async rmaSuppliers(_auth: AuthContext): Promise<{ items: { id: string; name: string }[] }> {
     await this.access.requireRegions("warehouse", "view");
     const rows = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(
