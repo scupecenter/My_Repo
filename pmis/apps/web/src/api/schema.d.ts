@@ -11163,6 +11163,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/job-engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the shared job engine on or off (System Admin, reason, If-Match, audited)
+         * @description 0.15.3060 (ENG-25). The setting `jobs.engine`, default OFF. OFF: every timer runs exactly as before. ON: each tick also reads the registry (`job_enabled`), takes a cluster-wide lock and
+         *     writes a `job_runs` row named `engine.<code>`. A change applies at the next tick. Same permission as `PUT /settings/job-registry` (System Admin or an all-regions delegate of
+         *     admin.settings edit). The version of the registry also counts this switch (412 on a stale If-Match). Audited as `job_engine_update`.
+         */
+        put: operations["setJobEngine"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/registry": {
         parameters: {
             query?: never;
@@ -25754,7 +25776,13 @@ export interface components {
         JobRegistry: {
             version: number;
             can_edit: boolean;
+            /** @description 0.15.3060. The shared job engine switch (default false). */
+            engine?: boolean;
             items: components["schemas"]["JobRegistryRow"][];
+        };
+        /** @description 0.15.3060. The engine switch to save. */
+        JobEngineInput: {
+            engine: boolean;
         };
         /** @description 0.15.1097. The switches to save; a code not listed keeps its state. */
         JobRegistryInput: {
@@ -50492,6 +50520,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WithReason"] & components["schemas"]["JobRegistryInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setJobEngine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["JobEngineInput"];
             };
         };
         responses: {

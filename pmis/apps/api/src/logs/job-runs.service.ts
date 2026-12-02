@@ -1,9 +1,10 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { applyContext, jobContext } from './context';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 export const ALERT_EVERY_MS = 5 * 60_000;
 /** 0240: the backup check runs every 6 hours (it raises at most one alert a calendar day). */
@@ -15,36 +16,21 @@ export const PURGE_EVERY_MS = 24 * 3600_000;
  * the System Log and the security log (daily). Both run only when JOBS_ENABLED is on; the tests call them directly. Recording never throws.
  */
 @Injectable()
-export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
+export class JobRunsService implements OnApplicationBootstrap {
   private readonly log = new Logger('JobRuns');
-  private timers: NodeJS.Timeout[] = [];
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly engine: JobEngineService, private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const a = setInterval(() => void this.evaluateAlerts(), ALERT_EVERY_MS);
-    const p = setInterval(() => void this.purge(), PURGE_EVERY_MS);
-    const w = setInterval(() => void this.expireHistoricalWaiver(), ALERT_EVERY_MS);
+    const own = { ownRun: true };   // every handler below writes its own job_runs row through run()
+    this.engine.every({ code: 'security_alerts', everyMs: ALERT_EVERY_MS, ...own }, () => this.evaluateAlerts());
+    this.engine.every({ code: 'log_purge', everyMs: PURGE_EVERY_MS, startDelayMs: 60_000, ...own }, () => this.purge());
+    this.engine.every({ code: 'historical_waiver_expire', everyMs: ALERT_EVERY_MS, ...own }, () => this.expireHistoricalWaiver());
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
-    const dp = setInterval(() => void this.dailyPlanTick(), ALERT_EVERY_MS);
+    this.engine.every({ code: 'daily_plan', everyMs: ALERT_EVERY_MS, ...own }, () => this.dailyPlanTick());
     // 0240: the backup check (alert `backup_missing`, one alert a day; the dedup key makes every run after the first of the day a no-op)
-    const bk = setInterval(() => void this.backupMissingCheck(), BACKUP_CHECK_EVERY_MS);
-    bk.unref();
-    this.timers.push(bk);
-    setTimeout(() => void this.backupMissingCheck(), 120_000).unref();
-    dp.unref();
-    this.timers.push(dp);
-    a.unref();
-    p.unref();
-    w.unref();
-    this.timers.push(a, p, w);
-    setTimeout(() => void this.purge(), 60_000).unref();
-  }
-
-  onModuleDestroy(): void {
-    for (const t of this.timers) clearInterval(t);
-    this.timers = [];
+    this.engine.every({ code: 'backup_check', everyMs: BACKUP_CHECK_EVERY_MS, startDelayMs: 120_000, ...own }, () => this.backupMissingCheck());
   }
 
   async start(name: string): Promise<string | null> {

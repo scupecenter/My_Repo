@@ -358,6 +358,21 @@ describe('Job runs and deployments', () => {
     await waitFor(() => expect(screen.getAllByTestId(/^job-job-/)).toHaveLength(30));
   });
 
+  it('shows the shared job engine switch, off by default, and turns it on and off with a reason (ENG-25)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<JobRuns />);
+    await screen.findByTestId('job-engine');
+    expect(screen.getByTestId('job-engine-state')).toHaveTextContent('Off');
+    expect(screen.getByTestId('job-engine-toggle')).toBeDisabled();
+    await u.type(screen.getByTestId('job-registry-reason'), 'Switch the engine on');
+    await u.click(screen.getByTestId('job-engine-toggle'));
+    await waitFor(() => expect(screen.getByTestId('job-engine-state')).toHaveTextContent('On'));
+    await u.type(screen.getByTestId('job-registry-reason'), 'Back to the old timers');
+    await u.click(screen.getByTestId('job-engine-toggle'));
+    await waitFor(() => expect(screen.getByTestId('job-engine-state')).toHaveTextContent('Off'));
+  });
+
   it('lists deployments with version, sha and migrations', async () => {
     await signIn('pm');
     renderApp(<Deployments />);

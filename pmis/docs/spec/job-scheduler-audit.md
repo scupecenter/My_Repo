@@ -7,7 +7,7 @@ Nothing in this file changes behaviour. It lists every place the API schedules w
 - Scheduler registry (migration 1097, FR-8): table `job_registry` with 9 codes, `job_enabled(code)`, Settings screen with reason and audit. Only `JobsService` reads it (`jobEnabled`).
 - `job_runs` (migration 0045): run history, written through `JobRunsService` (`start`, `run`, `context`). Used unevenly (see column "Runs").
 - `nextRunAt(now, zone, hour)`: next local hour, used by the chains that fire once a day.
-- Time zone: `calc.timezone` setting (read by `JobsService`), a fixed `Africa/Tripoli` constant in `IntegrityService` and `StorageJobsService` (`JOB_TIME_ZONE`).
+- Time zone: `calc.timezone` setting (read by `JobsService`), a fixed project-zone constant in `IntegrityService` and `StorageJobsService` (`JOB_TIME_ZONE`).
 
 ## The implementations
 | # | Where | Pattern | Cadence | What it runs | Lock | Registry switch | Runs |
@@ -18,7 +18,7 @@ Nothing in this file changes behaviour. It lists every place the API schedules w
 | 4 | `mail/mail.service.ts` | `setInterval` 60 000 ms | 1 min | outgoing mail queue | none found (row claim unverified) | no | 1 reference |
 | 5 | `templates/import-jobs.service.ts` | `setInterval` 120 000 ms, a 10 s start-up timeout, per-job 50 ms and 250 ms timeouts | 2 min | resume of stalled imports | none found | no | 1 reference |
 | 6 | `ops/ops-limits.service.ts` | `setInterval` 30 000 ms | 30 s | refresh of ops limits | none | no | none |
-| 7 | `logs/integrity.service.ts` | `setTimeout` chain, fixed `Africa/Tripoli`, `INTEGRITY_HOUR` | daily | audit and security log chain checks | none found | no | yes (4) |
+| 7 | `logs/integrity.service.ts` | `setTimeout` chain, fixed project zone, `INTEGRITY_HOUR` | daily | audit and security log chain checks | none found | no | yes (4) |
 | 8 | `logs/job-runs.service.ts` | 5 `setInterval`s and 2 start-up timeouts | 5 min (alerts, historical waiver expiry, daily plan tick), 6 h (backup missing check), 24 h (purge), 120 s and 60 s start-up | job alert evaluation, waiver expiry, daily plan tick, backup check, run purge | none found | no | owner of the table |
 | 9 | `push/push.service.ts` | `setInterval` 30 000 ms (only when push is enabled) | 30 s | due web push sends | none found | no | none |
 | 10 | `integrations/outbound.service.ts` | `setInterval` 30 000 ms | 30 s | outbound integration queue | none found | no | 1 reference |

@@ -26,6 +26,13 @@ export class JobRegistryController {
     return r;
   }
 
+  @Put('job-engine')
+  async setEngine(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    const r = await this.svc.setEngine(ifMatch, body);
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
   @Get('registry')
   async settingsRegistry(@Auth() auth: AuthContext): Promise<Json> {
     return this.svc.settingsRegistry(auth);

@@ -1,9 +1,10 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { JobRunsService } from '../logs/job-runs.service';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 export const PURGE_HOUR = 3;
 export const RESCAN_HOUR = 4;
@@ -13,12 +14,11 @@ export const RESCAN_HOUR = 4;
  * `malware_rescan` scans the files stored while clamd was down (04:00). Each run is a job_runs row. Runs only when JOBS_ENABLED is on.
  */
 @Injectable()
-export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestroy {
+export class StorageJobsService implements OnApplicationBootstrap {
   private readonly log = new Logger('StorageJobs');
-  private timers: NodeJS.Timeout[] = [];
-  private stopped = false;
 
   constructor(
+    private readonly engine: JobEngineService,
     private readonly storage: StorageService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -26,25 +26,14 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.schedule('storage_purge', PURGE_HOUR, () => this.purgeExports());
-    this.schedule('malware_rescan', RESCAN_HOUR, () => this.rescan());
+    this.schedule('storage_purge', 'storage_purge', PURGE_HOUR, () => this.purgeExports());
+    this.schedule('storage_rescan', 'malware_rescan', RESCAN_HOUR, () => this.rescan());
   }
 
-  onModuleDestroy(): void {
-    this.stopped = true;
-    for (const t of this.timers) clearTimeout(t);
-    this.timers = [];
-  }
-
-  private schedule(name: string, hour: number, fn: () => Promise<unknown>): void {
-    const at = nextRunAt(new Date(), JOB_TIME_ZONE, hour);
-    const t = setTimeout(() => {
-      void fn().catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
-        if (!this.stopped) this.schedule(name, hour, fn);
-      });
-    }, Math.max(1000, at.getTime() - Date.now()));
-    t.unref();
-    this.timers.push(t);
+  private schedule(code: string, name: string, hour: number, fn: () => Promise<unknown>): void {
+    // fixed project zone, as before; the purge and the rescan write their own run rows
+    void this.engine.chain({ code, next: () => nextRunAt(new Date(), JOB_TIME_ZONE, hour), ownRun: true },
+      () => fn().catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 
   /** Deletes the stored objects of expired zip exports. Returns the number purged. */

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import { DbService } from '../db/db.service';
 import { applyContext, type RequestContext } from '../logs/context';
 import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 type Json = Record<string, unknown>;
 
@@ -53,15 +54,15 @@ const RUN_TIMEOUT_MS = 60 * 60 * 1000;
  * commit, recorded on the request.
  */
 @Injectable()
-export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy {
+export class DataResetService implements OnApplicationBootstrap {
   private readonly log = new Logger('DataReset');
   /** One file move at a time in this process (a retry never runs beside the first move). */
-  private cooloffTimer: NodeJS.Timeout | null = null;
   private moving: Promise<void> = Promise.resolve();
   /** Background runs of this process (the tests wait for them). */
   readonly running = new Set<Promise<void>>();
 
   constructor(
+    private readonly engine: JobEngineService,
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
     private readonly maintenance: MaintenanceService,
@@ -98,13 +99,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.cooloffTimer = setInterval(() => { void this.notifyCooloff(); }, 60 * 1000);
-    this.cooloffTimer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.cooloffTimer) clearInterval(this.cooloffTimer);
-    this.cooloffTimer = null;
+    this.engine.every({ code: 'data_reset_notices', everyMs: 60 * 1000 }, () => this.notifyCooloff());
   }
 
   async state(): Promise<Json> {

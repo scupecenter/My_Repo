@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -10,6 +10,7 @@ import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { MasterExportService } from './master-export.service';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 const itemSchema = z.object({
   id: z.string().uuid().optional(),
@@ -44,21 +45,15 @@ const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.part
  * start it twice.
  */
 @Injectable()
-export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleDestroy {
+export class ExportSchedulesService implements OnApplicationBootstrap {
   private readonly log = new Logger('ExportSchedules');
-  private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
-  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly engine: JobEngineService, private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.runUnattended(), UNATTENDED_EVERY_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.engine.every({ code: 'export_schedules', everyMs: UNATTENDED_EVERY_MS }, () => this.runUnattended());
   }
 
   /** GET /exports/unattended: the system switch (0659). Read by every signed-in user (the schedule dialog shows it); changed by a System Admin. */

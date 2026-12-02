@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -8,6 +8,7 @@ import { parse } from '../common/zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { applyLimits } from './ops-limits';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 const putBody = z.object({
   values: z.record(z.string(), z.number()),
@@ -40,20 +41,15 @@ const REFRESH_MS = 30_000;
  * and the database audits it (ops_limits_update). The code reads the numbers through `limit()` in ./ops-limits, kept fresh here.
  */
 @Injectable()
-export class OpsLimitsService implements OnModuleInit, OnModuleDestroy {
+export class OpsLimitsService implements OnModuleInit {
   private readonly log = new Logger('OpsLimits');
-  private timer: NodeJS.Timeout | undefined;
 
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
+  constructor(private readonly engine: JobEngineService, private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
 
   onModuleInit(): void {
     void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), REFRESH_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    // per instance: every API process keeps its own copy of the limits, so this tick takes no cluster lock
+    this.engine.every({ code: 'ops_limits', everyMs: REFRESH_MS, perInstance: true }, () => this.refresh());
   }
 
   /** Reads the effective limits outside any request. A failure keeps the previous values. */

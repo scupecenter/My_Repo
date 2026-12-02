@@ -12,6 +12,7 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { SmtpError, smtpSend } from './smtp';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -47,11 +48,10 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 @Injectable()
 export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Mail');
-  private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
   private readonly cfg: MailConfig;
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
+  constructor(private readonly engine: JobEngineService, private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
     this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'pmis.localdomain' };
   }
 
@@ -67,13 +67,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.processQueue(), MAIL_EVERY_MS);
-    this.timer.unref();
+    this.engine.every({ code: 'mail_queue', everyMs: MAIL_EVERY_MS }, () => this.processQueue());
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
   }
 

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import webpush from 'web-push';
 import { z } from 'zod';
@@ -9,6 +9,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 export const PUSH_EVERY_MS = 30_000;
 export const PUSH_BATCH = 50;
@@ -32,14 +33,14 @@ export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: s
  * the e-mail are not touched.
  */
 @Injectable()
-export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
+export class PushService implements OnApplicationBootstrap {
   private readonly log = new Logger('Push');
-  private timer: NodeJS.Timeout | null = null;
   private busy = false;
   /** Replaced in tests. */
   send: PushSend;
 
   constructor(
+    private readonly engine: JobEngineService,
     private readonly db: DbService,
     private readonly runs: JobRunsService,
     private readonly registers: RegistersService,
@@ -52,13 +53,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled || !this.enabled) return;
-    this.timer = setInterval(() => { void this.sendDue().catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
-    this.timer.unref();
-  }
-
-  onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    this.engine.every({ code: 'push_send', everyMs: PUSH_EVERY_MS }, () => this.sendDue().catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 
   /** What the browser needs to subscribe. The public key is public by design; the private key never leaves the server. */

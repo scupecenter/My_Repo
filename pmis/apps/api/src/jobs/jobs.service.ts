@@ -4,6 +4,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { JobEngineService } from './job-engine.service';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -74,11 +75,8 @@ export function nextRunAt(now: Date, tz: string = JOB_TIME_ZONE, hour: number = 
 @Injectable()
 export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Jobs');
-  private timer: NodeJS.Timeout | undefined;
-  private policyTimer: NodeJS.Timeout | undefined;
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
-  private stopped = false;
   /** The outcome of the last run (also when it did nothing); null until the first run ends. */
   lastRun: { at: Date; result: DailyJobResult | null; error?: string } | null = null;
   nextRun: Date | null = null;
@@ -89,6 +87,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly engine: JobEngineService,
   ) {}
 
   get enabled(): boolean {
@@ -97,20 +96,14 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.jobsEnabled) return;
-    await this.scheduleNext();
+    await this.engine.chain({ code: 'jobs_daily', next: () => this.nextDaily(), ownRun: true }, () => this.runOnce());   // the daily chain, once a day at JOB_HOUR
     void this.runOnce();                                    // once at start-up; never blocks the listen
-    this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
-    this.policyTimer.unref();
+    this.engine.every({ code: 'jobs_policy', everyMs: POLICY_TICK_MS, ownRun: true }, () => this.runPolicyTick());   // 0530 (B1): the notification policy, every hour
     void this.runPolicyTick();
   }
 
   async onModuleDestroy(): Promise<void> {
-    this.stopped = true;
-    if (this.policyTimer) clearInterval(this.policyTimer);
-    this.policyTimer = undefined;
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = undefined;
     if (this.inflight) await this.inflight.catch(() => undefined);
   }
 
@@ -418,13 +411,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  private async scheduleNext(): Promise<void> {
-    if (this.stopped) return;
+  private async nextDaily(): Promise<Date> {
     const at = nextRunAt(new Date(), await this.timeZone());
     this.nextRun = at;
-    this.timer = setTimeout(() => {
-      void this.runOnce().finally(() => this.scheduleNext());
-    }, Math.max(1_000, at.getTime() - Date.now()));
-    this.timer.unref();
+    return at;
   }
 }

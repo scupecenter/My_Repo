@@ -5,6 +5,7 @@ import { DbService } from '../db/db.service';
 import { DocumentsService } from '../documents/documents.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
+import { JobEngineService } from '../jobs/job-engine.service';
 
 /** The limit of one chunk transaction (a chunk normally takes a few seconds). */
 export const IMPORT_CHUNK_TIMEOUT_MS = 120_000;
@@ -74,6 +75,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
   autoStart = true;
 
   constructor(
+    private readonly engine: JobEngineService,
     private readonly db: DbService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -82,13 +84,9 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const t = setInterval(() => void this.resumeAll(IMPORT_RESUME_IDLE_S), IMPORT_RESUME_EVERY_MS);
-    t.unref();
-    this.timers.push(t);
+    this.engine.every({ code: 'import_resume', everyMs: IMPORT_RESUME_EVERY_MS }, () => this.resumeAll(IMPORT_RESUME_IDLE_S));
     // after a restart: the runs this process was doing are idle now
-    const s = setTimeout(() => void this.resumeAll(0), 10_000);
-    s.unref();
-    this.timers.push(s);
+    this.engine.after({ code: 'import_resume', delayMs: 10_000 }, () => this.resumeAll(0));
   }
 
   onModuleDestroy(): void {
