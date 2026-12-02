@@ -328,6 +328,8 @@ describe('hybrid mode list', () => {
       'GET /settings/job-registry',
       'PUT /settings/job-registry',
       'GET /settings/registry',
+      'GET /number-sequences/module',
+      'PUT /number-sequences/module',
       'GET /number-sequences',
       'POST /number-sequences',
       'PATCH /number-sequences/:id',
