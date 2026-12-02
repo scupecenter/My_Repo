@@ -172,3 +172,16 @@ BEGIN
     GRANT EXECUTE ON FUNCTION doc_photo_queue() TO pmis_app;
   END IF;
 END $$;
+
+-- The mail kind 'photo_rejected' (written above) joins mail_kind_catalogue() so it can be switched on or off in Settings > Mail like every other kind. Same in-place patch as 1070
+-- (idempotent, anchor checked: raises when the end of the kind list is not found). Only mail_kind_catalogue() is touched. SAFE TO REPEAT.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''photo_rejected''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''photo_rejected''\\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;

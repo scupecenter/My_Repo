@@ -162,7 +162,7 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
       {slot.blank_form_file_id && <button type="button" className="mt-1 text-xs text-link hover:underline" data-testid={`slot-blank-${slot.id}`} onClick={() => void downloadDocument(slot.blank_form_file_id as string)}>{t('docs.blank_form')}</button>}
       {(() => {
         // Q-02: in review the photos are decided one by one; a rejected photo leaves the current set and stays here with its reason
-        const toReview = (list: typeof slot.files) => list.map((f) => ({ id: f.id, original_name: f.original_name, mime_type: f.mime_type, qc_status: f.qc_status ?? 'pending', qc_reason: f.qc_reason }));
+        const toReview = (list: typeof slot.files) => list.map((f) => ({ id: f.id, original_name: f.original_name, mime_type: f.mime_type ?? '', qc_status: f.qc_status ?? 'pending', qc_reason: f.qc_reason }));
         const rejected = slot.review_required ? slot.files.filter((f) => !f.is_current && f.qc_status === 'rejected') : [];
         const reviewing = slot.review_required && !!review && ['in_review', 'approved'].includes(slot.status) && current.length + rejected.length > 0;
         return (

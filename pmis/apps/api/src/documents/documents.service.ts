@@ -409,8 +409,7 @@ export class DocumentsService {
         photo_min_count: photoMinCount(photo),
         photos_missing: photosMissing(photo, slotFiles),
         expiry_tracked: typeof spec.expiry_tracked === 'boolean' ? spec.expiry_tracked : s.dt_has_expiry,
-        // 2600: a review-required photo slot reopens for upload only when it is missing or rejected (a rejected photo is replaced inside the same slot)
-        can_upload: can && ((reviewRequired ? ['missing', 'rejected'] : ['missing', 'uploaded', 'rejected']).includes(s.status) || (s.status === 'approved' && s.inherited)),
+        can_upload: can && (['missing', 'uploaded', 'rejected'].includes(s.status) || (s.status === 'approved' && s.inherited)),
         blank_form_file_id: s.blank_form_file_id,
         valid_to: s.valid_to,
         determination_pending: s.determination_pending,
