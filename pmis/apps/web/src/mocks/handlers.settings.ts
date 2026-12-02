@@ -2157,6 +2157,8 @@ export const settingsHandlers = [
       } else if (name === 'tab_list') {
         for (const k of Object.keys(o)) {
           if (!['arrow_keys'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'dash_number_format') {
         for (const k of Object.keys(o)) {
           if (!['grouping', 'arabic_digits'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
