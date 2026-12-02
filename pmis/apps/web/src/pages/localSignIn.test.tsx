@@ -246,6 +246,7 @@ describe('hybrid mode list', () => {
       'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies', 'POST /messages/threads/:id/read',
       'GET /announcements', 'POST /announcements', 'GET /announcements/:id', 'GET /announcements/:id/responses', 'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond',
       'GET /me/announcements/pending',
+      'GET /me/conversations/unread',
       // contract 0.4.0: regions, roles, permission profiles, assignments, delegations
       'GET /regions', 'GET /roles', 'POST /roles', 'GET /roles/:id', 'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests', 'GET /access-requests/texts', 'PUT /access-requests/texts', 'GET /access-requests', 'POST /access-requests/:id/decision', 'GET /permissions/unopenable-modules',
       'GET /permission-profiles', 'POST /permission-profiles', 'GET /permission-profiles/:id', 'PUT /permission-profiles/:id',

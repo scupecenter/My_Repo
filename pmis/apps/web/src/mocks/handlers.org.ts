@@ -246,6 +246,14 @@ export const orgHandlers = [
     if (r.recipients.includes(meId())) return HttpResponse.json({ id: r.id, title: r.title, body: r.body, created_at: r.created_at, created_by: refOf(r.created_by), recipient_count: 0, agree_count: 0, disagree_count: 0, pending_count: 0, audience: {} });
     return problem(404, 'not_found', 'Announcement not found');
   }),
+  // U-16: one unread answer; the mock has no mention notifications of its own, so `mentions` is 0 here (a test overrides it).
+  http.get(`${B}/me/conversations/unread`, () => {
+    if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');
+    const me = meId();
+    const messages = mine(me).filter((t) => summary(t, me).unread).length;
+    const announcements = O().announcements.filter((r) => r.recipients.includes(me) && !r.answers[me]).length;
+    return HttpResponse.json({ messages, announcements, mentions: 0, total: messages + announcements });
+  }),
   http.get(`${B}/me/announcements/pending`, () => {
     // Pending and must-change accounts get it too: no guard(), only a session.
     if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');

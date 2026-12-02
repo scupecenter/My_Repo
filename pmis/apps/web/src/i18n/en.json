@@ -3757,6 +3757,12 @@
     "people": "People",
     "reached": "Reached"
   },
+  "conversations": {
+    "title": "Unread conversations",
+    "messages": "{{count}} in messages",
+    "announcements": "{{count}} to answer",
+    "mentions": "{{count}} mentions"
+  },
   "inbox": {
     "title": "Inbox",
     "subtitle": "Everything addressed to you, in one place.",

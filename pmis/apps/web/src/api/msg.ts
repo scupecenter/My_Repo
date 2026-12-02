@@ -34,6 +34,16 @@ export const useUnreadTotal = (enabled: boolean) => {
   });
 };
 
+/** U-16: one unread answer over messages, announcements and mentions. A timer-driven call, so it sends X-PMIS-Live. */
+export type ConversationsUnread = { messages: number; announcements: number; mentions: number; total: number };
+export const useConversationsUnread = (enabled = true) => {
+  const poll = usePollMs().menu;
+  return useQuery({
+    queryKey: ['conversations-unread'], enabled, refetchInterval: poll, refetchIntervalInBackground: false,
+    queryFn: () => api.get<ConversationsUnread>('/me/conversations/unread', { headers: LIVE }),
+  });
+};
+
 export const useThread = (id: string | undefined) => useQuery({ queryKey: ['thread', id], enabled: !!id, queryFn: () => api.get<MessageThread>(`/messages/threads/${id}`) });
 
 const refreshLists = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey: ['threads'] }); void qc.invalidateQueries({ queryKey: ['messages-unread'] }); };
