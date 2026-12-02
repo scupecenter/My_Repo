@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
+import { useRegisterPageSize } from '@/api/registerPageSize';
 import type { Page, RegisterRecord } from '@/api/types';
 
 /**
@@ -11,9 +12,12 @@ import type { Page, RegisterRecord } from '@/api/types';
 const OPEN = new Set(['entry', 'in_review', 'in_approval']);
 
 export function usePendingSiteChanges(siteId: string) {
+  const ps = useRegisterPageSize();
+  const pageSize = ps.data ?? 100;
   return useQuery({
     queryKey: ['site-pending-changes', siteId],
-    queryFn: () => api.get<Page<RegisterRecord>>('/registers/change_control/records', { query: { site_id: siteId, limit: 100 } }),
+    enabled: ps.isSuccess,
+    queryFn: () => api.get<Page<RegisterRecord>>('/registers/change_control/records', { query: { site_id: siteId, limit: pageSize } }),
     select: (p) => {
       const seen = new Set<string>();
       const out: RegisterRecord[] = [];
