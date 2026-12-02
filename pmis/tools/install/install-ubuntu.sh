@@ -683,7 +683,7 @@ chown root:"$SERVICE_USER" "$CONF_DIR/pmis.env"; chmod 640 "$CONF_DIR/pmis.env";
 
 cat > /etc/systemd/system/gsdn-pmis-api.service <<EOF
 [Unit]
-Description=GSDN Workspace API
+Description=Telecom Site Delivery Workspace API
 After=network.target postgresql@16-main.service$API_AFTER
 Requires=postgresql@16-main.service
 
