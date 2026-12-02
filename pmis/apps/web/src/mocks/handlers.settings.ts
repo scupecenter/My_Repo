@@ -2176,7 +2176,7 @@ export const settingsHandlers = [
         }
       } else if (name === 'follow_more') {
         for (const k of Object.keys(o)) {
-          if (!['enabled', 'snag', 'issue', 'risk'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          if (!['enabled', 'snag', 'issue', 'risk', 'task', 'document'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
       } else if (name === 'field_pwa') {

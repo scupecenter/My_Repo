@@ -251,3 +251,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-01 (R6, migration 1571, contract 0.15.1571): follow a snag, an issue or a risk (`x_follow`/`x_unfollow` replaced in place, `follow_change_alerts` from the hourly tick, `watches.snap`; off by default). Settings: `ui.features` section `follow_more`; tab file `apps/web/src/pages/settings/FollowMoreTab.tsx`. The follow button for these items (`FollowButton` with kind snag|issue|risk) is not placed on any page yet.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+| Follow task and document (LNK-3) | `apps/api/src/follow/*`; `db/sql/3953_follow_task_document.sql` | Follow a task or a document slot, off by default (stacked on #1610). `docs/spec/follow-task-document.md`. |

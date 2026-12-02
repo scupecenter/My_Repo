@@ -7,9 +7,12 @@ import { problems } from '../common/problem';
 import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
+/** The kinds that follow one row by its id (R6, migration 1571; task and document: LNK-3, migration 3953). */
+export type FollowItemType = 'snag' | 'issue' | 'risk' | 'task' | 'document';
+
 export interface FollowDto {
   id: string;
-  entity_type: 'site' | 'register_record' | 'snag' | 'issue' | 'risk';
+  entity_type: 'site' | 'register_record' | FollowItemType;
   entity_id: string;
   register_key: string | null;
   site_id: string | null;
@@ -54,13 +57,15 @@ export class FollowService {
   }
 
   /** R6 (migration 1571): follow a snag, an issue or a risk. The database refuses while the setting is off and checks that the caller can read it. */
-  async followItem(auth: AuthContext, type: 'snag' | 'issue' | 'risk', id: string): Promise<FollowDto> {
-    if (type === 'risk') await this.registerModule(auth, 'risks'); else await this.access.requireRegions('sites', 'view');
+  async followItem(auth: AuthContext, type: FollowItemType, id: string): Promise<FollowDto> {
+    if (type === 'risk') await this.registerModule(auth, 'risks');
+    else if (type === 'document') await this.access.requireRegions('sites.documents', 'view');
+    else await this.access.requireRegions('sites', 'view');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     return this.run<FollowDto>(Prisma.sql`SELECT x_follow(${type}::text, ${id}::uuid, NULL) AS r`);
   }
 
-  async unfollowItem(_auth: AuthContext, type: 'snag' | 'issue' | 'risk', id: string): Promise<void> {
+  async unfollowItem(_auth: AuthContext, type: FollowItemType, id: string): Promise<void> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     await this.run<boolean>(Prisma.sql`SELECT x_unfollow(${type}::text, ${id}::uuid, NULL) AS r`);
   }
@@ -84,24 +89,32 @@ export class FollowService {
              WHEN w.entity_type = 'snag' THEN coalesce(sn.title, left(sn.description, 60))
              WHEN w.entity_type = 'issue' THEN iss.title
              WHEN w.entity_type = 'risk' THEN left(rk.statement, 60)
+             WHEN w.entity_type = 'task' THEN tdf.name_en
+             WHEN w.entity_type = 'document' THEN dty.name_en || coalesce(' / ' || dsl.candidate_label, '')
              ELSE coalesce(rs.site_code || ' / ', '') || d.name_en || ' v' || r.version_no END AS label,
-        coalesce(r.is_global, rk.is_global) AS is_global, coalesce(s.region_id, sn.region_id, iss.region_id, rk.region_id, r.region_id) AS region_id
+        coalesce(r.is_global, rk.is_global) AS is_global, coalesce(s.region_id, sn.region_id, iss.region_id, rk.region_id, tk.region_id, dsl.region_id, r.region_id) AS region_id
       FROM watches w
       LEFT JOIN sites s ON w.entity_type = 'site' AND s.id = w.entity_id
       LEFT JOIN snags sn ON w.entity_type = 'snag' AND sn.id = w.entity_id
       LEFT JOIN issues iss ON w.entity_type = 'issue' AND iss.id = w.entity_id
       LEFT JOIN risks rk ON w.entity_type = 'risk' AND rk.id = w.entity_id
+      LEFT JOIN task_instances tk ON w.entity_type = 'task' AND tk.id = w.entity_id
+      LEFT JOIN task_definitions tdf ON tdf.id = tk.task_def_id
+      LEFT JOIN document_slots dsl ON w.entity_type = 'document' AND dsl.id = w.entity_id
+      LEFT JOIN document_types dty ON dty.id = dsl.doc_type_id
       LEFT JOIN LATERAL (SELECT x.* FROM register_records x WHERE w.entity_type = 'register_record' AND x.entity_id = w.entity_id ORDER BY x.version_no DESC LIMIT 1) r ON true
       LEFT JOIN register_definitions d ON d.register_key = r.register_key
       LEFT JOIN sites rs ON rs.id = r.site_id
-      WHERE w.user_id = ${auth.user.id}::uuid AND (s.id IS NOT NULL OR r.id IS NOT NULL OR sn.id IS NOT NULL OR iss.id IS NOT NULL OR rk.id IS NOT NULL)
+      WHERE w.user_id = ${auth.user.id}::uuid AND (s.id IS NOT NULL OR r.id IS NOT NULL OR sn.id IS NOT NULL OR iss.id IS NOT NULL OR rk.id IS NOT NULL OR tk.id IS NOT NULL OR dsl.id IS NOT NULL)
       ORDER BY w.created_at DESC, w.id`);
     const sitesRegions = await this.access.regions('sites', 'view');
+    const docsRegions = await this.access.regions('sites.documents', 'view');
     const cache = new Map<string, number[] | null>();
     const items: FollowDto[] = [];
     for (const r of rows) {
       let regs: number[] | null;
-      if (r.entity_type === 'site' || r.entity_type === 'snag' || r.entity_type === 'issue') regs = sitesRegions;
+      if (r.entity_type === 'site' || r.entity_type === 'snag' || r.entity_type === 'issue' || r.entity_type === 'task') regs = sitesRegions;
+      else if (r.entity_type === 'document') regs = docsRegions;
       else {
         const rkey = (r.entity_type === 'risk' ? 'risks' : r.register_key) as string;
         if (!cache.has(rkey)) {

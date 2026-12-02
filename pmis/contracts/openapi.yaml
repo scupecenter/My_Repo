@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3953 (2026-12-03): LNK-3 Follow a task and a document (migration 3953, mirror `db/sql/3953_follow_task_document.sql`, stacked on 1571). Additive, off by default. `PUT/DELETE /tasks/{id}/follow` and `/document-slots/{id}/follow` (a site document slot); `Follow.entity_type` gains `task` and `document`; `UiFollowMore` gains `task` and `document`. No new table, permission key or role.
     - 0.15.1571 (2026-12-01): R6 Follow on more entities (migration 1571, mirror `db/sql/1571_follow_more_entities.sql`). Additive, off by default. You can follow a snag, an issue and a risk (`PUT/DELETE /snags|issues|risks/{id}/follow`); `Follow.entity_type` gains `snag`, `issue`, `risk`. The interface features setting gains the section `follow_more` (`enabled`, `snag`, `issue`, `risk`, schema `UiFollowMore`). The hourly step sends the in-app notice `followed_change` when the status, a date or the owner changed. No other operation changes.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
@@ -21879,6 +21880,64 @@ paths:
         '204': {description: Not following (also when it was not followed).}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /tasks/{id}/follow:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [notifications]
+      operationId: followTask
+      summary: Follow a issue (0.15.3953, LNK-3)
+      description: 'Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites` for the item''s region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.'
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowTask
+      summary: Stop following a issue (0.15.3953, LNK-3)
+      description: 'Needs only a session; removes the caller''s own follow.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following (also when it was not followed).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /document-slots/{id}/follow:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [notifications]
+      operationId: followDocument
+      summary: Follow a issue (0.15.3953, LNK-3)
+      description: 'Off by default (ui.features section `follow_more`): 422 `validation_failed` while the switch or this kind is off. Needs `view` on `sites.documents` for the item''s region (404 outside it). Idempotent. A change of status, date or owner sends the follower ONE `followed_change` notice from the hourly step.'
+      x-db-path: x_follow
+      responses:
+        '200':
+          description: Following.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Follow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: unfollowDocument
+      summary: Stop following a issue (0.15.3953, LNK-3)
+      description: 'Needs only a session; removes the caller''s own follow.'
+      x-db-path: x_unfollow
+      responses:
+        '204': {description: Not following (also when it was not followed).}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /risks/{id}/follow:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -23985,7 +24044,7 @@ paths:
       operationId: listLabelLinks
       summary: The caller's labels on records of one kind (0.15.620)
       parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document]}}
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}}
         - {name: ref_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
         '200':
@@ -24070,7 +24129,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record, task, document]}
+                  kind: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -24099,7 +24158,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record, task, document]}
+                  kind: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -25149,7 +25208,7 @@ components:
       required: [kind, ref_id]
       additionalProperties: false
       properties:
-        kind: {type: string, enum: [site, register_record, task, document]}
+        kind: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}
         ref_id: {type: string, format: uuid}
         context: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$', description: The register key; only for a register_record.}
     SiteMergeSite:
@@ -31146,6 +31205,8 @@ components:
         snag: { type: boolean }
         issue: { type: boolean }
         risk: { type: boolean }
+        task: { type: boolean }
+        document: { type: boolean }
     UiDashPrint:
       type: object
       description: '0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard).'
@@ -37246,7 +37307,7 @@ components:
       required: [id, entity_type, entity_id, created_at]
       properties:
         id: {type: string, format: uuid}
-        entity_type: {type: string, enum: [site, register_record, task, document]}
+        entity_type: {type: string, enum: [site, register_record, snag, issue, risk, task, document]}
         entity_id: {type: string, format: uuid, description: 'The site id, or the record entity id (stable across versions).'}
         register_key: {type: [string, 'null']}
         site_id: {type: [string, 'null'], format: uuid}

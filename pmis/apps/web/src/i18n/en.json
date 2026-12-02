@@ -5510,7 +5510,9 @@
     "enabled_hint": "Shows the follow button on the items you pick below. Following only sends notices: it gives no access, and the notice goes only to people who can read the item.",
     "snag": "Snags",
     "issue": "Issues",
-    "risk": "Risks"
+    "risk": "Risks",
+    "task": "Tasks",
+    "document": "Documents"
   },
   "sla_admin": {
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
