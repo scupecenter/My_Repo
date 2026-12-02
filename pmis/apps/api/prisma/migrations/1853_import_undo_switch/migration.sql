@@ -1,9 +1,9 @@
--- 2002_import_undo_switch (work item DI-14, step 2 follow-up): the batch undo gets a switch in Settings > Screens > Interface.
+-- 1853_import_undo_switch (work item DI-14, step 2 follow-up): the batch undo gets a switch in Settings > Screens > Interface.
 -- ui.features (the guarded setting) gains one section:
 --   import_undo {enabled} - show the Undo action on the import batch screen (default true; off hides the action, the door itself is unchanged).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
--- Mirror: db/sql/2002_import_undo_switch.sql (kept byte-identical).
+-- Mirror: db/sql/1853_import_undo_switch.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -59,4 +59,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('import_undo_switch_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section import_undo added to ui.features'),
-        'The import batch undo has a switch in Settings (migration 2002, work item DI-14).');
+        'The import batch undo has a switch in Settings (migration 1853, work item DI-14).');
