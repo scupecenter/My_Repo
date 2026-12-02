@@ -1,3 +1,4 @@
+import { InfoBanner } from '@/components/InfoBanner';
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -188,7 +189,7 @@ function Details({ p }: { p: MyProfile }) {
           <dt className="text-mute">{t('profile.department')}</dt><dd>{ro.department ? (ar && ro.department.name_ar) || ro.department.name_en : '—'}</dd>
           <dt className="text-mute">{t('profile.manager')}</dt><dd>{ro.manager?.display_name ?? '—'}</dd>
         </dl>
-        <p className="mt-2 text-xs text-mute">{t('profile.admin_owned_note')}</p>
+        <div className="mt-2"><InfoBanner tone="notice" inline testid="profile-locked-banner">{t('profile.admin_owned_note')}</InfoBanner></div>
       </div>
     </Section>
   );
@@ -236,7 +237,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   const preset = (name: keyof typeof APPEARANCE_PRESETS) => {
     const pr = APPEARANCE_PRESETS[name];
     // a look does not move the notification panel: the personal inbox_* choices stay
-    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}) });
+    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}), ...(draft.show_confirmations ? { show_confirmations: draft.show_confirmations } : {}), ...(draft.confirm_countdown ? { confirm_countdown: draft.confirm_countdown } : {}) });
     setTheme(pr.theme);
   };
   const dimLabel = (k: AppearanceKey) => t(`appearance.dim.${k}`);

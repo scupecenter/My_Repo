@@ -139,7 +139,7 @@ describe('Q151: the GECOL order warnings (Settings)', () => {
     const u = userEvent.setup();
     const on = await screen.findByTestId('gow-enabled') as HTMLInputElement;
     expect(screen.getByTestId('settings-section-registers-gecol')).toHaveTextContent('GECOL order warnings');
-    expect(on.checked).toBe(false);
+    expect(on).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByTestId('gow-step-0-1')).toHaveTextContent('Survey Date');
     const g = await api.post<RegisterRecord>('/registers/gecol/records', { body: { site_id: siteIdOf(3), data: { pr_no: 'GP-T', request_date: '2026-10-05', survey_date: '2026-10-01' } } });
     expect(g.warnings!.map((w) => w.code)).not.toContain('gecol_order');
