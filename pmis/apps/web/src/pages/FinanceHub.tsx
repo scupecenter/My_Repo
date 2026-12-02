@@ -98,36 +98,36 @@ export function FinanceHubPage() {
             </HubWidget>
     ) },
     { id: 'controls', enabled: Boolean(w.controls && ctl && (ctl.match != null || ctl.duplicates != null || ctl.custody != null)), render: () => (
-<HubWidget ids={FINANCE_HUB_IDS} id="controls" icon="financeHub" title={t('fhub.ctl_title')}>
-            <p className="text-xs text-mute">{t('fhub.ctl_note', { pct: ctl.tolerance_pct, days: ctl.grace_days })}</p>
-            {ctl.match != null && (
-              <div data-testid="fh-ctl-match">
-                <Stat label={t('fhub.ctl_match')} value={`${ctl.match.flagged}/${ctl.match.orders_checked}`} testid="fh-ctl-match-count" tone={ctl.match.flagged > 0 ? 'late' : undefined} />
-                <ul className="text-xs">{ctl.match.rows.map((r) => (
-                  <li key={r.order_id} className="flex flex-wrap justify-between gap-2 border-t border-line py-1" data-testid="fh-ctl-match-row">
-                    <span className="mono">{r.po_wo_no ?? r.order_id.slice(0, 8)}</span>
-                    <span>{r.flags.map((x) => t(`fhub.ctl_flag_${x}`)).join(', ')}</span>
-                    <span className="mono">{fmtAmount(r.invoiced ?? 0, i18n.language)} / {fmtAmount(r.ordered_value, i18n.language)}</span>
-                  </li>))}</ul>
-                {ctl.match.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
-              </div>)}
-            {ctl.duplicates != null && (
-              <div className="mt-1 border-t border-line pt-2" data-testid="fh-ctl-dup">
-                <Stat label={t('fhub.ctl_dup')} value={ctl.duplicates.groups} testid="fh-ctl-dup-count" tone={ctl.duplicates.groups > 0 ? 'late' : undefined} />
-                <ul className="text-xs">{ctl.duplicates.rows.map((r) => (
-                  <li key={`${r.supplier}|${r.invoice_no}`} className="flex justify-between gap-2 py-0.5" data-testid="fh-ctl-dup-row"><span>{r.supplier ?? '-'}</span><span className="mono">{r.invoice_no} x{r.count}</span></li>))}</ul>
-              </div>)}
-            {ctl.custody != null && (
-              <div className="mt-1 border-t border-line pt-2" data-testid="fh-ctl-custody">
-                <Stat label={t('fhub.ctl_custody')} value={ctl.custody.people} testid="fh-ctl-custody-count" />
-                <ul className="text-xs">{ctl.custody.rows.map((r) => (
-                  <li key={r.custodian_user_id} className="flex flex-wrap justify-between gap-2 py-0.5" data-testid="fh-ctl-custody-row">
-                    <span>{r.name ?? r.custodian_user_id.slice(0, 8)}</span>
-                    <span>{t('fhub.ctl_custody_line', { open: r.open_advances, overdue: r.overdue_advances })}</span>
-                    <span className="mono">{r.open_balance != null ? fmtAmount(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
-                  </li>))}</ul>
-              </div>)}
-          </HubWidget>
+            <HubWidget ids={FINANCE_HUB_IDS} id="controls" icon="financeHub" title={t('fhub.ctl_title')}>
+              <p className="text-xs text-mute">{t('fhub.ctl_note', { pct: ctl!.tolerance_pct, days: ctl!.grace_days })}</p>
+              {ctl!.match != null && (
+                <div data-testid="fh-ctl-match">
+                  <Stat label={t('fhub.ctl_match')} value={`${ctl!.match.flagged}/${ctl!.match.orders_checked}`} testid="fh-ctl-match-count" tone={ctl!.match.flagged > 0 ? 'late' : undefined} />
+                  <ul className="text-xs">{ctl!.match.rows.map((r) => (
+                    <li key={r.order_id} className="flex flex-wrap justify-between gap-2 border-t border-line py-1" data-testid="fh-ctl-match-row">
+                      <span className="mono">{r.po_wo_no ?? r.order_id.slice(0, 8)}</span>
+                      <span>{r.flags.map((x) => t(`fhub.ctl_flag_${x}`)).join(', ')}</span>
+                      <span className="mono">{fmtAmount(r.invoiced ?? 0, i18n.language)} / {fmtAmount(r.ordered_value, i18n.language)}</span>
+                    </li>))}</ul>
+                  {ctl!.match.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
+                </div>)}
+              {ctl!.duplicates != null && (
+                <div className="mt-1 border-t border-line pt-2" data-testid="fh-ctl-dup">
+                  <Stat label={t('fhub.ctl_dup')} value={ctl!.duplicates.groups} testid="fh-ctl-dup-count" tone={ctl!.duplicates.groups > 0 ? 'late' : undefined} />
+                  <ul className="text-xs">{ctl!.duplicates.rows.map((r) => (
+                    <li key={`${r.supplier}|${r.invoice_no}`} className="flex justify-between gap-2 py-0.5" data-testid="fh-ctl-dup-row"><span>{r.supplier ?? '-'}</span><span className="mono">{r.invoice_no} x{r.count}</span></li>))}</ul>
+                </div>)}
+              {ctl!.custody != null && (
+                <div className="mt-1 border-t border-line pt-2" data-testid="fh-ctl-custody">
+                  <Stat label={t('fhub.ctl_custody')} value={ctl!.custody.people} testid="fh-ctl-custody-count" />
+                  <ul className="text-xs">{ctl!.custody.rows.map((r) => (
+                    <li key={r.custodian_user_id} className="flex flex-wrap justify-between gap-2 py-0.5" data-testid="fh-ctl-custody-row">
+                      <span>{r.name ?? r.custodian_user_id.slice(0, 8)}</span>
+                      <span>{t('fhub.ctl_custody_line', { open: r.open_advances, overdue: r.overdue_advances })}</span>
+                      <span className="mono">{r.open_balance != null ? fmtAmount(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
+                    </li>))}</ul>
+                </div>)}
+            </HubWidget>
     ) },
     { id: 'budget', enabled: Boolean(w.invoices && inv), render: () => <BudgetCard /> },
     { id: 'outstanding', enabled: Boolean(w.outstanding && outstanding.data?.rows), render: () => {
@@ -188,6 +188,7 @@ export function FinanceHubPage() {
       {anyCard && summary.isError && <p role="alert" className="card p-4 text-lateInk" data-testid="fh-error">{errText(summary.error, t)}</p>}
       {anyCard && !summary.isError && !s && (w.advances || w.invoices) && <LoadingSkeleton rows={3} />}
       <HubGrid defs={hubDefs} className="grid gap-3 md:grid-cols-2" />
+
       {noAccess && <EmptyState title={t('fhub.no_access')} />}
     </div>
   );
