@@ -1,5 +1,5 @@
--- 3401_support_tickets (ENG, Support tickets): in-system problem reports. Mirror: db/sql/3400_support_tickets.sql (kept identical to
--- prisma/migrations/3401_support_tickets/migration.sql).
+-- 3400_support_tickets (ENG, Support tickets): in-system problem reports. Mirror: db/sql/3400_support_tickets.sql (kept identical to
+-- prisma/migrations/3400_support_tickets/migration.sql).
 --
 -- WHAT. A person reports a problem from the screen they are on (bug, data error, access, slow, suggestion) with free text, an optional screenshot and the
 -- context the system already knows (page, register and record, user, role, browser, time, client error id). Admins see one inbox, set a status
