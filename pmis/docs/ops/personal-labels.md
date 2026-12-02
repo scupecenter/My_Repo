@@ -17,3 +17,5 @@ Contract 0.15.620 (migration 0740), extended by 0.15.1513 (migration 1513, WH-26
 
 ## No routine maintenance
 Nothing to purge, reindex or rotate. The constraint widening of 1513 is idempotent and safe to re-apply.
+
+With the label catalogue (1980, FR-6) the assignable kinds come from Settings > Registers > Entity features: the labels row of a kind, active or hidden, governs new labels. Snag, company and warehouse-item labels are the rows `snag_labels`, `company_labels` and `warehouse_item_labels` there.

@@ -14,6 +14,9 @@ Consolidated list item 26 (ENG-9). Out of scope here by the owner's answer: "Sta
 - The filter lists the caller's labels; with one chosen, only rows carrying it stay. Clearing the search also clears the label filter (one clear button).
 - `context` stays register-record-only in `label_assign` (422 otherwise), unchanged.
 
+## Merge order with the label catalogue (1980, FR-6)
+1513 applies in every order. Before the catalogue: the CHECK is rebuilt as a union and the two routines keep their static list, extended. After 1980: the routines read entity_features/entity_kinds, so nothing is patched; the three kinds arrive as `labels` rows in entity_features (snag/quality, company/contractors, warehouse_item/warehouse), entity_kinds already seeds them (0921). The API accepts any catalogue-shaped kind string; the database is the gate, same as 1980.
+
 ## Tests
 Web (`standardTableLabels.test.tsx`, `labels.test.tsx`, vitest run locally, 5/5), API (`labels.test.ts`, CI is the first run), eslint clean.
 

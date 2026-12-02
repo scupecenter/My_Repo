@@ -38,7 +38,7 @@ export const labelsHandlers = [
   http.get(`${B}/labels/links`, ({ request }) => {
     const g = guard(); if (g) return g;
     const kind = new URL(request.url).searchParams.get('kind') ?? '';
-    if (!['site','register_record','snag','company','warehouse_item'].includes(kind)) return bad('/kind');
+    if (!['site','register_record','task','document','snag','company','warehouse_item'].includes(kind)) return bad('/kind');
     const ids = new Set(mine().filter((l) => l.is_active).map((l) => l.id));
     const by = new Map<string, { ref_id: string; context: string | null; label_ids: string[] }>();
     for (const k of S().links.filter((x) => x.kind === kind && ids.has(x.label_id))) {
@@ -73,7 +73,7 @@ export const labelsHandlers = [
     const l = own(String(params.id));
     if (!l) return problem(404, 'not_found', 'Not found');
     const b = (await request.json()) as { kind?: string; ref_id?: string; context?: string };
-    if (!b.kind || !['site','register_record','snag','company','warehouse_item'].includes(b.kind) || !b.ref_id) return bad('/kind');
+    if (!b.kind || !['site','register_record','task','document','snag','company','warehouse_item'].includes(b.kind) || !b.ref_id) return bad('/kind');
     const st = S();
     st.links = st.links.filter((k) => !(k.label_id === l.id && k.kind === b.kind && k.ref_id === b.ref_id));
     if (op === 'assign') st.links.push({ label_id: l.id, kind: b.kind, ref_id: b.ref_id, context: b.context ?? null });

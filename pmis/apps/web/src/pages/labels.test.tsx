@@ -57,7 +57,7 @@ describe('personal labels', () => {
     await api.post(`/labels/${a.id}/assign`, { body: { kind: 'company', ref_id: company } });
     await api.post(`/labels/${a.id}/assign`, { body: { kind: 'warehouse_item', ref_id: item } });
     expect((await api.get<{ items: { ref_id: string }[] }>('/labels/links', { query: { kind: 'snag' } })).items.map((x) => x.ref_id)).toEqual([snag.id]);
-    expect(await code(api.post(`/labels/${a.id}/assign`, { body: { kind: 'task', ref_id: item } }))).toBe('422:validation_failed');
+    expect(await code(api.post(`/labels/${a.id}/assign`, { body: { kind: 'warehouse_move', ref_id: item } }))).toBe('422:validation_failed');
     renderApp(<MyLabels />, { route: '/my-labels' });
     expect(await screen.findByTestId('labels-group-Field')).toBeInTheDocument();
     expect(await screen.findByTestId(`labels-company-${company}`)).toBeInTheDocument();
