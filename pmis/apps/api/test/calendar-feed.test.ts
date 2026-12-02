@@ -27,10 +27,10 @@ describe('feed writer', () => {
 });
 
 describe('feed writer, ENG-8 kinds', () => {
-  it('writes the seven new kinds as all-day lines', () => {
+  it('writes the ten new kinds as all-day lines', () => {
     const kinds = ['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due', 'expiry_radar', 'issue_due', 'invoice_due', 'deliverable_due'] as const;
     const ics = buildFeedIcs(kinds.map((kind, i) => ({ uid: `${kind}-${i}`, kind, date: '2026-12-02', site_code: 'S1', title: kind, code: 'C' })), new Date('2026-11-28T00:00:00Z'));
-    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(7);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(10);
     expect(ics).toContain('DTSTART;VALUE=DATE:20261202');
   });
 });
