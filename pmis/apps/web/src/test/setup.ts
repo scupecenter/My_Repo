@@ -4,6 +4,7 @@ import { cleanup } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
+import { resetAttendanceMock } from '@/mocks/handlers.attendance';
 
 // Node 24 (undici 7) builds the File objects of a multipart body from the global `File`, and jsdom replaces it, so MSW could not read an
 // upload ("Premature close"). While a body is parsed the global File is Node's own; the browser behaves the same way.
@@ -35,5 +36,5 @@ beforeAll(async () => {
     return send(input, { ...init, body: native });
   };
 });
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());

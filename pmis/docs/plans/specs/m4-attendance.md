@@ -1,0 +1,43 @@
+# M4 Attendance: clock-in and clock-out with GPS at the site
+
+Status: built (draft PR), default OFF. Migration 2150, contract 0.15.2150, mirror `db/sql/2150_attendance.sql`.
+
+## Rules (from the request)
+- One button to clock in. Only a person with an open task at that site, and only on a day inside that task's plan (planned start to planned end, the fields `task_instances.planned_start` and `planned_date`). No plan, or today outside the dates: no button, a short reason in the card (`no_plan`, `outside_dates`).
+- GPS coordinates are stored with each punch. Clock-in is allowed only within a radius of the site: default 50 m, a per-site override, both in Settings, from 5 m up. Beyond the radius the Settings choice decides: refuse, or record as "out of range" (optionally waiting for an admin decision).
+- Clock-out stores its coordinates and an on-site flag. An accuracy floor (default 100 m) applies; a worse reading is refused at clock-in, and at clock-out it is recorded with the flag unset (a person is never trapped clocked in).
+- Punch events only. No continuous tracking: the position is read once, when the button is pressed, and nothing runs in between.
+- No edits. The raw punch columns are immutable (trigger). The one correction is an admin adjustment (reason, audited, both versions kept in `attendance_adjustments`).
+- Reports: daily (shift lateness, holiday and weekend from the default work calendar), and a monthly payroll file (JSON and CSV).
+- Reuses the media geotag distance: same haversine and earth radius as `media/geo.ts` `distanceM`, in SQL as `attendance_distance_m`.
+
+## Tables
+`attendance_entries` (not `time_entries`: that name belongs to the timesheet, migration 1452, PR #1168) and `attendance_adjustments`. Row-level security on, no grant to the app role; every door is a SECURITY DEFINER function. KEEP in the data reset, next to `absences`.
+
+## Setting `attendance.config` (guarded, versioned, reason and audit on every change)
+`enabled` (false), `radius_m` (50), `site_radius` {site: m}, `beyond_radius` refuse | mark_off_site, `off_site_approval` (false), `accuracy_floor_m` (100), `shifts` [{code, start, end, grace_min}].
+
+## Doors
+`GET /me/attendance`, `GET /me/attendance/sites`, `POST /me/attendance/clock-in`, `POST /me/attendance/clock-out`; admin.settings: `GET/PUT /admin/attendance/config` (the GET is readable by everyone), `GET /admin/attendance/daily`, `GET /admin/attendance/payroll(.csv)`, `POST /admin/attendance/entries/{id}/decide`, `.../adjust`.
+
+## UI
+One component, `AttendanceClockCard`, used on the Attendance page, the site page and the task drawer. It renders nothing while the module is off, and nothing on a site where the person has no open task. Mobile first: one full-width button. Settings: Settings > Screens > Attendance (settings, daily report with off-site decisions, payroll download).
+
+## Decisions recorded (open design questions, picked as asked)
+1. Task match: ball in court, or a pending voter at the current level (the same "mine" rule as My Work).
+2. Table name `attendance_entries` because of the 1452 clash.
+3. A clock-out is never refused (distance or accuracy); the flag is NULL when the reading is worse than the floor.
+4. One shift is chosen per punch: the shift whose start is nearest to the clock-in time. Late minutes are counted after start plus grace.
+5. Payable minutes: closed entries whose approval is none or approved. Pending and rejected are counted but not paid.
+6. Days are cut in the business time zone (`calc.timezone`).
+7. Wording: "Out of range", never "you are not at the site".
+8. A person with no clock-out stays open; an admin adjusts after the clock-out.
+
+## For Ahmed's decision (nothing shipped for these)
+- No new permission key and no role. Settings, reports, decisions and adjustments use the existing `admin.settings`. Recommendation: later add `attendance.view` (reports, scoped by region) and `attendance.manage` (decide, adjust) so site managers can read their region without System Admin. Needs his yes.
+- No table-access widening. Nothing is granted to the app role.
+- Open: a nav entry (Connect > Attendance) needs the nav catalogue row and the Connect page, which are not on main yet. The card works on the site and task pages without it.
+- Open: timesheet (#1168), workload and plan link points, pending the integration review.
+
+## Not built
+Per-person shift assignment, an "absent" list (the daily report lists who punched), the adjustment screen (the API door exists), push notices of pending off-site punches.

@@ -1,4 +1,5 @@
 import { LabelPicker } from '@/components/LabelPicker';
+import { AttendanceClockCard } from '@/pages/Attendance';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
@@ -121,6 +122,7 @@ export function Site() {
     <div data-testid="page-site">
       <OnAirCelebration key={siteId} code={s?.site_code ?? ''} onAir={s ? (s.pipeline ?? []).find((n) => n.code === 'on_air')?.state === 'done' : undefined} />
       {s && <SiteSheet s={s} region={region} />}
+      {s && <AttendanceClockCard siteId={siteId} />}
       <Link to={`/sites${new URLSearchParams([...(stream ? [['stream', stream]] : []), ...(view ? [['view', view]] : [])]).toString().replace(/^(?=.)/, '?')}`} className="mb-2 inline-flex items-center gap-1 text-sm text-link"><ArrowLeft size={14} className="rtl:rotate-180" />{t('site.back')}</Link>
       {s && (
         <>

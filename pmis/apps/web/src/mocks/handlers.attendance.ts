@@ -1,0 +1,92 @@
+// MSW handlers for M4 Attendance (contract 0.15.2150). Synthetic only. The rules mirror migration 2150: open task at the site, accuracy floor, radius, one open punch.
+import { http, HttpResponse } from 'msw';
+import { API_BASE } from '@/api/client';
+import type { AttendanceConfig, AttendanceEntry } from '@/api/attendance';
+import { guard, problem } from './handlers';
+
+const B = API_BASE;
+const DEFAULT: AttendanceConfig = { version: 0, enabled: false, radius_m: 50, site_radius: {}, beyond_radius: 'refuse', off_site_approval: false, accuracy_floor_m: 100, shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
+let cfg: AttendanceConfig = { ...DEFAULT };
+let entries: AttendanceEntry[] = [];
+let n = 0;
+/** The mock person has an open task at this synthetic site only. */
+export const MOCK_ATT_SITE = { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'ATT-001', latitude: 32.8872, longitude: 13.1913 };
+/** The mock plan of the open task: inside today's dates unless a test moves it. */
+export const plan: { inside: boolean; reason: 'no_plan' | 'outside_dates' } = { inside: true, reason: 'outside_dates' };
+export const resetAttendanceMock = (): void => { cfg = { ...DEFAULT }; entries = []; n = 0; plan.inside = true; };
+
+const dist = (aLat: number, aLon: number, bLat: number, bLon: number): number => {
+  const r = (d: number): number => (d * Math.PI) / 180;
+  const s = Math.sin(r(bLat - aLat) / 2) ** 2 + Math.cos(r(aLat)) * Math.cos(r(bLat)) * Math.sin(r(bLon - aLon) / 2) ** 2;
+  return Math.round(6371000 * 2 * Math.asin(Math.sqrt(s)));
+};
+const bad = (code: string, message: string) => problem(422, 'validation_failed', message, { errors: [{ path: '/latitude', code, message }] });
+
+export const attendanceHandlers = [
+  http.get(`${B}/me/attendance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: cfg.enabled, open: entries.find((e) => e.open) ?? null, recent: [...entries].reverse() }); }),
+  http.get(`${B}/me/attendance/sites`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: cfg.enabled ? [{ ...MOCK_ATT_SITE, has_coords: true, radius_m: cfg.site_radius[MOCK_ATT_SITE.site_id] ?? cfg.radius_m, open_tasks: 1, can_clock: plan.inside, reason: plan.inside ? null : plan.reason, plan_start: null, plan_end: null }] : [] });
+  }),
+  http.post(`${B}/me/attendance/clock-in`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { site_id: string; latitude: number; longitude: number; accuracy_m: number };
+    if (!cfg.enabled) return problem(403, 'action_forbidden', 'Attendance is switched off.');
+    if (entries.some((e) => e.open)) return problem(409, 'duplicate', 'You are clocked in already. Clock out first.');
+    if (b.site_id !== MOCK_ATT_SITE.site_id) return problem(403, 'action_forbidden', 'You can clock in only at a site where you have an open task.');
+    if (!plan.inside) return bad('outside_plan', 'No open task of yours at this site is planned for today.');
+    if (b.accuracy_m > cfg.accuracy_floor_m) return bad('accuracy_too_low', 'The GPS reading is not accurate enough.');
+    const radius = cfg.site_radius[b.site_id] ?? cfg.radius_m;
+    const d = dist(MOCK_ATT_SITE.latitude, MOCK_ATT_SITE.longitude, b.latitude, b.longitude);
+    const on = d <= radius;
+    if (!on && cfg.beyond_radius === 'refuse') return bad('outside_radius', `Out of range: ${d} m from the site. Allowed: ${radius} m.`);
+    const now = new Date().toISOString();
+    const e: AttendanceEntry = { id: `00000000-0000-4000-8000-00000000b${String((n += 1)).padStart(3, '0')}`, user_id: 'u', display_name: 'Mock engineer', site_id: b.site_id, site_code: MOCK_ATT_SITE.site_code, task_id: null, shift_code: 'day',
+      local_date: now.slice(0, 10), in_at: now, out_at: null, raw_in_at: now, raw_out_at: null, in_distance_m: d, in_radius_m: radius, in_on_site: on, in_accuracy_m: b.accuracy_m,
+      out_distance_m: null, out_on_site: null, out_accuracy_m: null, approval: !on && cfg.off_site_approval ? 'pending' : 'none', adjusted: false, open: true };
+    entries.push(e);
+    return HttpResponse.json(e, { status: 201 });
+  }),
+  http.post(`${B}/me/attendance/clock-out`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { latitude: number; longitude: number; accuracy_m: number };
+    const e = entries.find((x) => x.open);
+    if (!e) return problem(404, 'not_found', 'You are not clocked in.');
+    const d = dist(MOCK_ATT_SITE.latitude, MOCK_ATT_SITE.longitude, b.latitude, b.longitude);
+    const now = new Date().toISOString();
+    Object.assign(e, { open: false, out_at: now, raw_out_at: now, out_distance_m: d, out_accuracy_m: b.accuracy_m, out_on_site: b.accuracy_m > cfg.accuracy_floor_m ? null : d <= e.in_radius_m });
+    return HttpResponse.json(e);
+  }),
+  http.get(`${B}/admin/attendance/config`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cfg, { headers: { ETag: `"${cfg.version}"` } }); }),
+  http.put(`${B}/admin/attendance/config`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${cfg.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = { ...((await request.json()) as Record<string, unknown>) };
+    delete b.reason;
+    cfg = { ...cfg, ...b, version: cfg.version + 1 } as AttendanceConfig;
+    return HttpResponse.json(cfg);
+  }),
+  http.get(`${B}/admin/attendance/daily`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const date = new URL(request.url).searchParams.get('date') ?? '';
+    return HttpResponse.json({ date, is_workday: true, holiday: null, rows: entries.filter((e) => e.local_date === date).map((e) => ({ ...e, late_min: 0 })) });
+  }),
+  http.get(`${B}/admin/attendance/payroll`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ month: new URL(request.url).searchParams.get('month'), rows: [] }); }),
+  http.get(`${B}/admin/attendance/payroll.csv`, () => { const g = guard(); if (g) return g; return new HttpResponse('\uFEFFuser_id\r\n', { headers: { 'Content-Type': 'text/csv' } }); }),
+  http.post(`${B}/admin/attendance/entries/:id/decide`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { approve: boolean };
+    const e = entries.find((x) => x.id === params.id);
+    if (!e) return problem(404, 'not_found', 'The entry does not exist.');
+    if (e.approval !== 'pending') return problem(412, 'precondition_failed', 'This entry is not waiting for a decision.');
+    e.approval = b.approve ? 'approved' : 'rejected';
+    return HttpResponse.json(e);
+  }),
+  http.post(`${B}/admin/attendance/entries/:id/adjust`, async ({ params }) => {
+    const g = guard(); if (g) return g;
+    const e = entries.find((x) => x.id === params.id);
+    if (!e) return problem(404, 'not_found', 'The entry does not exist.');
+    e.adjusted = true;
+    return HttpResponse.json(e);
+  }),
+];
