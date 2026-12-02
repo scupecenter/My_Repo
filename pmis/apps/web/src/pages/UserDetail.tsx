@@ -12,6 +12,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { IdentityDialog } from '@/components/IdentityDialog';
 import { OrgDialog } from '@/components/OrgDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { EffectiveAccessCard } from '@/components/EffectiveAccessCard';
 import { PersonTag } from '@/components/PersonTag';
 import { MODULES, ScopePicker } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
@@ -222,6 +223,7 @@ export function UserDetailPage() {
         </dl>
       </section>
       <div className="grid gap-4 md:grid-cols-2">
+        <EffectiveAccessCard userId={userId} />
         <MfaCard userId={userId} isSelf={u.id === me.data?.user.id} />
         <TwoFactorAdminCard user={u} isSelf={u.id === me.data?.user.id} canAdminister={canTwoFactor} onAction={(a) => setDlg(`tf_${a}`)} />
         <section className="card p-4"><h2 className="mb-1 font-bold">{t('users.groups')}</h2>
