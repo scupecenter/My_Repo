@@ -317,6 +317,11 @@ describe('legacy Master import: a known header alias (G2, migration 0070)', () =
     expect(other.body).toMatchObject({ code: 'template_rejected', reason: 'structure_mismatch' });
     // the alias list is data: the application role reads it and cannot write it
     expect(await q(db, `SELECT letter, alias FROM master_header_aliases WHERE is_active`)).toEqual([{ letter: 'CL', alias: 'IP Router' }]);
+    // U-26 (4030): the same alias is a row of entity_aliases (kind master_header), read by the import and listed on the one alias door
+    expect(await q(db, `SELECT target_key, label, alias, target_id FROM entity_aliases WHERE kind = 'master_header' AND is_active`)).toEqual([{ target_key: 'CL', label: 'IP Router', alias: 'ip router', target_id: null }]);
+    const listed = await admin.api.call('get', '/import-aliases?kind=master_header');
+    expect(listed.status).toBe(200);
+    expect(listed.body.items).toMatchObject([{ kind: 'master_header', alias: 'ip router', label: 'IP Router', target: 'CL', status: 'mapped', is_active: true }]);
   });
 });
 
