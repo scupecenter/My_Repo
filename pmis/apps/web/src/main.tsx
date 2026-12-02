@@ -6,6 +6,7 @@ import { App } from './App';
 import { StepUpProvider } from './components/StepUp';
 import { ToastProvider } from './components/Toast';
 import { CopyToast } from './components/CopyToast';
+import { ChangePreviewProvider } from './components/ChangePreview';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
@@ -37,7 +38,9 @@ async function boot() {
           <ToastProvider>
             <StepUpProvider>
               <CopyToast />
-              <App />
+              <ChangePreviewProvider>
+                <App />
+              </ChangePreviewProvider>
             </StepUpProvider>
           </ToastProvider>
         </BrowserRouter>

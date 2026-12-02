@@ -1,0 +1,38 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import { nextCustomCode } from '@/api/customWidgets';
+import { renderApp, signIn } from '@/test/utils';
+import { Dashboard } from './Dashboard';
+import { SettingsRoutes } from './settings/Settings';
+
+vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
+
+describe('Dashboard: custom metric widgets (0.15.594)', () => {
+  it('numbers the next widget after the highest code', () => {
+    expect(nextCustomCode([])).toBe('custom_1');
+    expect(nextCustomCode([{ code: 'custom_1' }, { code: 'custom_7' }])).toBe('custom_8');
+  });
+
+  it('adds a custom metric in Settings > Dashboard, lists it as a card and shows it on the dashboard', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const view = renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/dashboard' });
+    expect(await screen.findByTestId('custom-widgets-empty', {}, { timeout: 8000 })).toBeInTheDocument();
+    await u.selectOptions(screen.getByTestId('dsettings-add-pmo'), '__custom');
+    const dlg = await screen.findByTestId('custom-widget-dialog');
+    await u.type(within(dlg).getByTestId('custom-widget-name-en'), 'Open items');
+    const reg = within(dlg).getByTestId('custom-widget-register') as HTMLSelectElement;
+    await waitFor(() => expect(reg.options.length).toBeGreaterThan(1));
+    await u.selectOptions(reg, reg.options[1]!.value);
+    await u.type(within(dlg).getByTestId('custom-widget-dialog-reason'), 'Owner wants a count of open items');
+    await u.click(within(dlg).getByTestId('custom-widget-dialog-submit'));
+    expect(await screen.findByTestId('custom-widget-custom_1')).toHaveTextContent('Open items');
+    expect(await screen.findByTestId('dsettings-row-pmo-custom_1')).toBeInTheDocument();
+    view.unmount();
+    renderApp(<Routes><Route path="/dashboard" element={<Dashboard />} /></Routes>, { route: '/dashboard' });
+    expect(await screen.findByTestId('dash-custom-custom_1', {}, { timeout: 8000 })).toHaveTextContent('Open items');
+    expect(await screen.findByTestId('dash-custom-custom_1-value')).toHaveTextContent('17');
+  }, 45_000);
+});

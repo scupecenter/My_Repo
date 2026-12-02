@@ -1,6 +1,6 @@
 # Small display features (items 16, 14, 3, 4, 1, 7)
 
-Status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (Ahmed's voice).
+Status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
 Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.597).
 
 ## Shared mechanism
@@ -15,6 +15,7 @@ Customer text: `docs/customer/display-extras.md`. Contract: no path change excep
 | 3 | 3 last updated | `last_updated` | `LastUpdated` in `PageHeader` | Reads the query cache, skips background query keys; the button refetches the page's data. |
 | 4 | 4 due dates in words | `relative_due` | `RelDue` in `TaskGrid` and `TaskDrawer` | Colour bands: overdue red, 0 to 2 days amber, within a week blue, later quiet; finished tasks show none. |
 | 5 | 1 totals row | `totals_row` | `lib/columnTotals.ts`, `RegisterGrid` `totals` prop | Loaded rows only; sum, average, count, min, max per column, remembered per register and column. |
+
 | 7 | global copied notice | `copy_toast` | `components/CopyToast.tsx`, mounted in `main.tsx` | One `copy` listener on the document; quiet when nothing is selected, for `copyText`'s flagged fallback and for button copies (the clipboard API fires no copy event); one notice per 800 ms. Text `toast.copied` (EN, AR). |
 
 ## Rules kept

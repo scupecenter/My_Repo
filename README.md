@@ -28,11 +28,31 @@ The system models the standard telecom site-delivery pipeline:
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.
 - **Generic register framework**: typed records with validation, child lists, file references, list catalogues, and governed import/export templates — new registers are defined by configuration, not new code.
 - **Bilingual UI (English/Arabic) with full RTL support**, light and dark themes, and switchable view modes (list, wide, board, map) with saved views.
+- **Dashboard screen settings**: Settings > Screens > Dashboard opens with a card that gathers the dashboard display options: a preview written with the saved format, the state of each option, a reset of all options to their defaults (with a reason), and a reset of the dashboard choices kept in this browser.
+- **Dashboard print and export**: a printed dashboard or card can carry the filter it shows (tab, date, region, cluster, scenario, phase, stream, view), and cards that hold a table get a one-card CSV; both are off by default in Settings > Screens > Dashboard.
+- **Dashboard keyboard and still page**: J and K move between the dashboard cards, and a still dashboard turns every transition, counter and chart animation off while it is open; reduced motion of the device or of Settings > Screens > Motion is always respected. Both options are off by default in Settings > Screens > Dashboard.
+- **Dashboard Compare with, one period**: the Compare with period chosen in the dashboard filter bar can show its change on every headline card (milestones, On-Air, Final Closure, sites total, blocked gates) and be remembered per person; both options are off by default in Settings > Screens > Dashboard.
+- **Dashboard default filter**: each person can save the dashboard filter they use most (for example their region) as their default; it applies when the dashboard opens without a filter, shows a label while active and can be removed. Off by default in Settings > Screens > Dashboard.
+- **Dashboard empty state**: the dashboard can write "n/a" for a figure that is not available (never read as 0) and, when filters leave no sites, say so with a Clear filters button; both are off by default in Settings > Screens > Dashboard.
+- **Dashboard number format**: every figure on the dashboard (cards, tables, finance summary, phase table) goes through one formatter; Settings > Screens > Dashboard sets the thousands separator (on by default) and Arabic-Indic digits (off by default).
 - **Dashboards and reporting**: operational KPIs, workload, status updates, and scheduled exports.
 - **Collaboration**: inbox, approvals queue, messages, announcements, and notifications.
+- **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
+- **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
+- **Notifications by policy**: a notification policy decides who is told what, and each user has personal settings (do not disturb, snooze).
+- **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
+- **In build** (decided, see the ADRs): the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
+- **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
+- **Resource capacity planning**: planned load against capacity per team and period (plan `pmis/docs/plans/2026-11-28-capacity-planning.md`).
+- **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
+- **Comment threads**: reply under a comment (one level) and attach a comment to one field of a task or register record. Switch and reply-notice rule in Settings > Alerts > Comment threads (default on, EN/AR). Plan `pmis/docs/plans/2026-11-29-comment-threads.md`.
+- **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
+- **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
+- **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
+- **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
 ## Modules and Records
 
@@ -49,6 +69,8 @@ Derived from the running system:
 | Administration | Users, roles, permissions, departments, groups, delegations, settings, announcements |
 
 ## Architecture
+
+The full map, with diagrams, is in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 - **API**: Node.js (NestJS) + Prisma, contract-first against an OpenAPI 3.1 specification — no endpoint exists without a contract entry.
 - **Database**: PostgreSQL 16 with row-level security; migrations are mirrored SQL-first under `pmis/db/sql/`.
@@ -76,7 +98,7 @@ pmis/
 
 ## Getting Started
 
-Prerequisites: Node.js 22 and PostgreSQL 16.
+Prerequisites: Node.js 24 and PostgreSQL 16.
 
 ```bash
 # API
@@ -95,11 +117,15 @@ A scripted installer (`pmis/tools/install/`) provisions a production server, inc
 
 ## Documentation
 
+- `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.
+- `pmis/docs/README.md` — index of every document folder, the API contract and the runbooks.
+- `pmis/README.md` — what each folder of the application holds.
 - `pmis/HANDOVER.md` — current build state and reading order for implementers.
 - `pmis/CHANGELOG.md` — every rule and feature change, newest first.
 - `pmis/docs/adr/` — architecture decision records.
 - `pmis/docs/spec/` — task catalogue, business rules, and user stories.
 - `pmis/infra/RUNBOOK.md` — backup, restore, and disaster-recovery procedures.
+- `pmis/docs/ops/README.md` — operations index (deploy, update, migration recovery, feature notes).
 
 ## Contributing
 
