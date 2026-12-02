@@ -24,6 +24,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
   dash_print: { filter_header: false, card_csv: false },
+  daily_plan_link: { record_link: false },
   calendar_feed: { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false },
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },
   field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },

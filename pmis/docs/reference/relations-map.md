@@ -338,3 +338,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Daily-plan record link (gap 16, migration 4135).** New nullable columns `daily_plan_rows.linked_register_key` (to `register_definitions`) and `daily_plan_rows.linked_entity_id` (the logical `register_records.entity_id`, no foreign key, as `document_slots.register_entity_id`); both or none. Limited to the row's own site and region, set through `dp_save_row` only while `ui.features` > `daily_plan_link.record_link` is on, read in `dp_row_json` (`record_link`, label only for a person in scope), audited in `dp_audit_row`.
