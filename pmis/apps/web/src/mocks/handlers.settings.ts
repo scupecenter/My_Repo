@@ -104,6 +104,11 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const SNAPSHOTS: { kind: string; scope: string; taken_at: string | null; taken_by: string | null; reason: string | null; source_table: string; ref: string; row_count: number }[] = [
+  { kind: 'site_snapshot', scope: 'all sites', taken_at: '2026-12-01T01:00:00.000Z', taken_by: null, reason: 'daily snapshot', source_table: 'site_snapshots', ref: '2026-12-01', row_count: 120 },
+  { kind: 'plan_freeze', scope: 'Plan at kick-off', taken_at: '2026-11-15T09:00:00.000Z', taken_by: 'Admin', reason: null, source_table: 'plan_freezes', ref: '00000000-0000-4000-8000-0000000d0000', row_count: 240 },
+];
+const SNAPSHOT_PAYLOADS: Record<string, Record<string, unknown>> = {};
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -2519,6 +2524,32 @@ export const settingsHandlers = [
     return HttpResponse.json({ items: items.map(([key, done, count, l]) => ({ key, done, count, link: `/admin/settings/${l}` })), done: 2, total: items.length });
   }),
   http.get(`${B}/reports/contractors-completeness`, () => { const g = guard(); if (g) return g; return HttpResponse.json(COMPLETENESS); }),
+
+  // ------------------------------------------------------------------ snapshot catalogue and manual snapshots (0.15.3951, U-10)
+  http.get(`${B}/settings/snapshots`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url);
+    const kind = u.searchParams.get('kind'); const from = u.searchParams.get('from'); const to = u.searchParams.get('to');
+    const items = SNAPSHOTS.filter((r) => (!kind || r.kind === kind) && (!from || (r.taken_at ?? '') >= from) && (!to || (r.taken_at ?? '').slice(0, 10) <= to));
+    return HttpResponse.json({ total: items.length, items });
+  }),
+  http.post(`${B}/settings/snapshots`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { kind?: string; scope: string; payload: Record<string, unknown>; reason: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required');
+    const id = `00000000-0000-4000-8000-0000000d${String(SNAPSHOTS.length + 1).padStart(4, '0')}`;
+    const taken_at = '2026-12-03T00:00:00.000Z';
+    SNAPSHOTS.unshift({ kind: 'manual', scope: `${b.kind ?? 'manual'}: ${b.scope}`, taken_at, taken_by: 'Admin', reason: b.reason, source_table: 'snapshots', ref: id, row_count: 1 });
+    SNAPSHOT_PAYLOADS[id] = b.payload;
+    return HttpResponse.json({ id, taken_at }, { status: 201 });
+  }),
+  http.get(`${B}/settings/snapshots/:id`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const id = String(params.id);
+    if (!(id in SNAPSHOT_PAYLOADS)) return problem(404, 'not_found', 'Snapshot not found');
+    const row = SNAPSHOTS.find((r) => r.ref === id);
+    return HttpResponse.json({ id, kind: 'manual', scope: row?.scope ?? '', taken_at: row?.taken_at ?? '2026-12-03T00:00:00.000Z', taken_by: 'Admin', reason: row?.reason ?? '', payload: SNAPSHOT_PAYLOADS[id] });
+  }),
 
   // ------------------------------------------------------------------ link triggers (0.15.488, migration 0629): proposals only
   http.get(`${B}/settings/link-triggers`, () => {

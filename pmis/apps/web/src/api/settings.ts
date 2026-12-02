@@ -797,3 +797,22 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+// U-10 (contract 0.15.3951): the snapshot catalogue and manual snapshots.
+export type SnapshotCatalogue = import('./schema').components['schemas']['SnapCatalogueResponse'];
+export type SnapshotItem = import('./schema').components['schemas']['SnapItem'];
+export type SnapshotKindKey = import('./schema').components['schemas']['SnapKind'];
+export type SnapshotFull = import('./schema').components['schemas']['SnapFull'];
+export type SnapshotTakeInput = import('./schema').components['schemas']['SnapTakeInput'];
+export const useSnapshotCatalogue = (kind: string, from: string, to: string) => useQuery({
+  queryKey: ['snapshotCatalogue', kind, from, to],
+  queryFn: () => api.get<SnapshotCatalogue>('/settings/snapshots', { query: { ...(kind ? { kind } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), limit: 500 } }),
+});
+export const useSnapshot = (id: string | null) => useQuery({ queryKey: ['snapshotCatalogue', 'one', id], enabled: !!id, queryFn: () => api.get<SnapshotFull>(`/settings/snapshots/${id}`) });
+export const useTakeSnapshot = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; taken_at: string }, ApiError, SnapshotTakeInput>({
+    mutationFn: (body) => api.post('/settings/snapshots', { body }),
+    onSettled: () => refresh(qc, 'snapshotCatalogue'),
+  });
+};

@@ -293,6 +293,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/link-proposals'],
   ['post', '/link-proposals/:id/apply'],
   ['post', '/link-proposals/:id/dismiss'],
+  // Contract 0.15.3951 (U-10): the snapshot catalogue and manual snapshots.
+  ['get', '/settings/snapshots'],
+  ['post', '/settings/snapshots'],
+  ['get', '/settings/snapshots/:id'],
   // Contract 0.9.2: the self-service profile (apps/api: me, users; migration 0044). Details, email change request and its decision, password, two-factor self-service, enforced mark.
   ['get', '/me/profile'],
   ['get', '/me/sessions'],

@@ -8,6 +8,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
+    - 0.15.3951 (2026-12-03): U-10, the snapshot catalogue and manual snapshots (migration 3951, mirror `db/sql/3951_snapshot_catalogue.sql`). Additive. New table `snapshots` (append only, closed by row level security, reached only through the doors; removed by the data reset with the KPI part). `GET /settings/snapshots?kind=&from=&to=&limit=&offset=` lists the snapshots of ten sources in one shape (kind, scope, taken_at, taken_by, reason, source_table, ref, row_count); no source is changed. `GET /settings/snapshots/{id}` reads one manual snapshot with its payload. `POST /settings/snapshots` takes one (kind manual, settings or report; a JSON object of at most 2 MB; reason required; audited as `snapshot_take`). System Admin or admin.settings (every region to take). No new role or permission key.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
@@ -8321,6 +8322,70 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/snapshots:
+    get:
+      tags: [settings]
+      operationId: getSnapshotCatalogue
+      summary: Every snapshot the system keeps, in one list
+      description: |
+        0.15.3951 (migration 3951): System Admin or admin.settings. Read only. Sources: site snapshots, progress snapshots, dashboard snapshot runs, plan freezes, company score history, baseline versions, document record and task snapshots, manual plans and manual snapshots. `ref` is the key the source's own reader takes. Newest first.
+      x-db-path: snapshot_catalogue
+      parameters:
+      - {name: kind, in: query, required: false, schema: {$ref: '#/components/schemas/SnapKind'}}
+      - {name: from, in: query, required: false, schema: {type: string, format: date}}
+      - {name: to, in: query, required: false, schema: {type: string, format: date}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The snapshots.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnapCatalogueResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: takeSnapshot
+      summary: Take a manual snapshot
+      description: |
+        0.15.3951 (migration 3951): System Admin or an all-regions settings delegate, a reason. Closed body (`unknown_key`): `kind` (manual, settings or report; default manual), `scope` (1 to 200 characters), `payload` (a JSON object, at most 2 MB), `reason`. Append only: a snapshot is never changed. Audited (`snapshot_take`).
+      x-db-path: admin_snapshot_take
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SnapTakeInput'}
+      responses:
+        '201':
+          description: Taken.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnapTaken'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/snapshots/{id}:
+    get:
+      tags: [settings]
+      operationId: getSnapshot
+      summary: One manual snapshot with its payload
+      description: |
+        0.15.3951 (migration 3951): System Admin or admin.settings. Only manual snapshots (the `snapshots` table) are read here; the other sources keep their own readers.
+      x-db-path: snapshot_get
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The snapshot.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnapFull'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/sla-rules:
     get:
       tags: [settings]
@@ -31795,6 +31860,53 @@ components:
         link: { type: [string, 'null'] }
         enabled: { type: boolean }
         locked: { type: boolean, description: '0.15.249: lock a rule against edits (unlock with a save that changes nothing else).' }
+    SnapKind:
+      type: string
+      enum: [site_snapshot, progress, dash_run, plan_freeze, company_score, baseline, document_record, document_task, manual_plan, manual]
+    SnapItem:
+      type: object
+      required: [kind, scope, taken_at, taken_by, reason, source_table, ref, row_count]
+      properties:
+        kind: {$ref: '#/components/schemas/SnapKind'}
+        scope: {type: string}
+        taken_at: {type: [string, 'null'], format: date-time}
+        taken_by: {type: [string, 'null']}
+        reason: {type: [string, 'null']}
+        source_table: {type: string}
+        ref: {type: string}
+        row_count: {type: integer}
+    SnapCatalogueResponse:
+      type: object
+      required: [total, items]
+      properties:
+        total: {type: integer}
+        items: {type: array, items: {$ref: '#/components/schemas/SnapItem'}}
+    SnapTakeInput:
+      type: object
+      required: [scope, payload, reason]
+      additionalProperties: false
+      properties:
+        kind: {type: string, enum: [manual, settings, report], default: manual}
+        scope: {type: string, minLength: 1, maxLength: 200}
+        payload: {type: object, additionalProperties: true}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    SnapTaken:
+      type: object
+      required: [id, taken_at]
+      properties:
+        id: {type: string, format: uuid}
+        taken_at: {type: string, format: date-time}
+    SnapFull:
+      type: object
+      required: [id, kind, scope, taken_at, taken_by, reason, payload]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [manual, settings, report]}
+        scope: {type: string}
+        taken_at: {type: string, format: date-time}
+        taken_by: {type: [string, 'null']}
+        reason: {type: string}
+        payload: {type: object, additionalProperties: true}
     AlertRuleSaved:
       type: object
       required: [id, version]

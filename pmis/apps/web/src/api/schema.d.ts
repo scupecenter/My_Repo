@@ -5287,6 +5287,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every snapshot the system keeps, in one list
+         * @description 0.15.3951 (migration 3951): System Admin or admin.settings. Read only. Sources: site snapshots, progress snapshots, dashboard snapshot runs, plan freezes, company score history, baseline versions, document record and task snapshots, manual plans and manual snapshots. `ref` is the key the source's own reader takes. Newest first.
+         */
+        get: operations["getSnapshotCatalogue"];
+        put?: never;
+        /**
+         * Take a manual snapshot
+         * @description 0.15.3951 (migration 3951): System Admin or an all-regions settings delegate, a reason. Closed body (`unknown_key`): `kind` (manual, settings or report; default manual), `scope` (1 to 200 characters), `payload` (a JSON object, at most 2 MB), `reason`. Append only: a snapshot is never changed. Audited (`snapshot_take`).
+         */
+        post: operations["takeSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/snapshots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One manual snapshot with its payload
+         * @description 0.15.3951 (migration 3951): System Admin or admin.settings. Only manual snapshots (the `snapshots` table) are read here; the other sources keep their own readers.
+         */
+        get: operations["getSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/sla-rules": {
         parameters: {
             query?: never;
@@ -22878,6 +22922,55 @@ export interface components {
             /** @description 0.15.249: lock a rule against edits (unlock with a save that changes nothing else). */
             locked?: boolean;
         };
+        /** @enum {string} */
+        SnapKind: "site_snapshot" | "progress" | "dash_run" | "plan_freeze" | "company_score" | "baseline" | "document_record" | "document_task" | "manual_plan" | "manual";
+        SnapItem: {
+            kind: components["schemas"]["SnapKind"];
+            scope: string;
+            /** Format: date-time */
+            taken_at: string | null;
+            taken_by: string | null;
+            reason: string | null;
+            source_table: string;
+            ref: string;
+            row_count: number;
+        };
+        SnapCatalogueResponse: {
+            total: number;
+            items: components["schemas"]["SnapItem"][];
+        };
+        SnapTakeInput: {
+            /**
+             * @default manual
+             * @enum {string}
+             */
+            kind: "manual" | "settings" | "report";
+            scope: string;
+            payload: {
+                [key: string]: unknown;
+            };
+            reason: string;
+        };
+        SnapTaken: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            taken_at: string;
+        };
+        SnapFull: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "manual" | "settings" | "report";
+            scope: string;
+            /** Format: date-time */
+            taken_at: string;
+            taken_by: string | null;
+            reason: string;
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         AlertRuleSaved: {
             /** Format: uuid */
             id: string;
@@ -40128,6 +40221,88 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSnapshotCatalogue: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["SnapKind"];
+                from?: string;
+                to?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The snapshots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapCatalogueResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    takeSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnapTakeInput"];
+            };
+        };
+        responses: {
+            /** @description Taken. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapTaken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapFull"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
