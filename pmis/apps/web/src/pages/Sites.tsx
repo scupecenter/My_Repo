@@ -220,9 +220,8 @@ export function Sites() {
   // per user and per screen (W8 item 4: the Display options too); the wide table of a menu keeps its own
   // N-137: the Risk column exists only while the delay risk switch is on (Settings > Dashboard); the Master menu lists keep their own columns.
   const riskQ = useDelayRiskList({ limit: 500 });
-  const riskOn = !!riskQ.data?.enabled;
   const riskBySite = useMemo(() => new Map((riskQ.data?.items ?? []).map((r) => [r.site_id, r])), [riskQ.data]);
-  const defsList = useMemo(() => { const b = real ? DEFS_STREAM : DEFS_ALL; return riskOn ? [...b, RISK_COL] : b; }, [real, riskOn]);
+  const defsList = riskQ.data?.enabled ? [...(real ? DEFS_STREAM : DEFS_ALL), RISK_COL] : (real ? DEFS_STREAM : DEFS_ALL);
   const tbl = useTablePrefs(menuList ? `sites-menu-${menuKey}` : asWide ? `sites-wide-${menuKey}` : real ? 'sites-stream' : 'sites', menuList ? defsMenu : defsList);
   const fromRows = menuList || asWide; // the rows come from GET /site-master/{menu}/rows
   const nRows = fromRows ? mRows.length : items.length;

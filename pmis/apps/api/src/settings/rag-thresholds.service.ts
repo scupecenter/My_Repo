@@ -42,6 +42,7 @@ export class RagThresholdsService {
 
   /** GET /settings/rag-thresholds */
   async get(_auth: AuthContext) {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
     const r = await this.db.tx.$queryRaw<{ j: RagJson }[]>(Prisma.sql`SELECT rag_thresholds_json() AS j`);
     return this.dto(r[0]!.j);
   }
