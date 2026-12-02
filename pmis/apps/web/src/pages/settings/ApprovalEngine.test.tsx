@@ -16,7 +16,7 @@ describe('approval engine settings', () => {
   }, 30_000);
 
   it('needs the version and a reason to save, then keeps the stages', async () => {
-    await signIn('admin');
+    await signIn('pm');
     const cur = await api.get<{ version: number }>('/approval-engine');
     expect(await errCode(api.put('/approval-engine', { version: cur.version, body: { enabled: true, stages: [], reason: 'x' } }))).toMatch(/^422:/);
     const stage = { area: 'snag', register_key: null, seq: 1, name_en: 'Supervisor', name_ar: '', rule: 'any_one', is_active: true };
