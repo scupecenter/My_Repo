@@ -462,6 +462,7 @@ info:
     - 0.15.851 (2026-11-29): ISDP material gate log and demand from the plan (work item N-101; migration 0851, mirror `db/sql/851_gate_log_demand.sql`). Additive. (1) `GET /warehouse/gate-log` (`GateLogList`) and `POST /warehouse/gate-log` (`GateLogInput`): one row each time a posted delivery or return note passes the gate of its site, in or out, with vehicle, driver and note; the write needs the warehouse create grant of the movement's region and is audited (`warehouse_gate_log`); the list reads under the warehouse region scope. (2) `GET /warehouse/demand` (`WarehouseDemand`, `days` 1-365, default 90): the confirmed material need of the sites with open planned tasks in the window, aggregated per need group from the existing need lines, with the short quantities; read only. No permission or role change.
     - 0.15.1190 (2026-11-29): where the dashboard progress curve reads its figures is a Settings choice (migration 1190, mirror `db/sql/1190_curve_source.sql`). Additive. `GET /settings/dashboard/curve-source` (`getCurveSource`, needs `dashboard.view`) and `PUT /settings/dashboard/curve-source` (`setCurveSource`, `admin.settings` edit for all regions, reason, If-Match, audited as `curve_source_update`): the new setting `dashboard.curve_source`, `snapshots` (default, the former behaviour), `tasks` (computed from task data) or `tasks_reports` (task data plus the Site Daily Reports once that register is present). New `GET /dashboard/progress-curve` (`getProgressCurve`, needs `dashboard.view`): weekly points of planned and actual progress computed on read from task data, with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised; empty with `snapshots`. The typed values stay in Project Status as an override. Nothing is stored or rewritten. No new table.
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
+    - 0.15.1517 (2026-12-01): supplier link on the supplier return (RMA) and a prefill (WH-11; migration 1517, mirror `db/sql/1517_wh_rma_supplier_party.sql`). Additive. `POST /warehouse/rma` takes an optional `supplier_party_id` (active supplier party; the supplier text is filled from its name when empty, and is no longer required when a party is given); `WarehouseRma` gains `supplier_party_id`. New `GET /warehouse/rma/suppliers` (the picker list) and `GET /warehouse/rma/prefill?item_id` (the latest returned-to-supplier exit of the item and the last supplier; read only). New column `wh_rma.supplier_party_id`; the EXECUTE of `wh_rma_create` moves to its 7-argument form (same role, no new door); no permission change.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
@@ -20297,11 +20298,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [item_id, qty, supplier, reason]
+              required: [item_id, qty, reason]
               properties:
                 item_id: {type: string, format: uuid}
                 qty: {type: number, exclusiveMinimum: 0}
-                supplier: {type: string, minLength: 1, maxLength: 200}
+                supplier: {type: string, maxLength: 200, description: '1517: may be empty when `supplier_party_id` is given (then filled from the party name); one of the two is required (422 `supplier`).'}
+                supplier_party_id: {type: [string, 'null'], format: uuid, description: '1517 (WH-11): an active supplier party (422 `unknown_supplier` otherwise).'}
                 reason: {type: string, minLength: 3, maxLength: 1000}
                 movement_id: {type: [string, 'null'], format: uuid}
                 sent_on: {type: string, format: date}
@@ -20311,6 +20313,47 @@ paths:
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/rma/suppliers:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseRmaSuppliers
+      summary: Active supplier parties for the RMA picker (0.15.1517)
+      description: '0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500).'
+      responses:
+        '200':
+          description: Suppliers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /warehouse/rma/prefill:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseRmaPrefill
+      summary: A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517)
+      description: '0.15.1517 (WH-11). Needs the warehouse view right. `movement` is the latest quarantine exit "returned to supplier" of the item that has no RMA yet (movement id, the quantity of its line, time), or null. `supplier` and `supplier_party_id` come from the latest RMA of the item, or null. A suggestion only; nothing is written.'
+      parameters:
+      - {name: item_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [movement, supplier, supplier_party_id]
+                properties:
+                  movement: { type: [object, 'null'], required: [movement_id, qty, at], properties: { movement_id: { type: string, format: uuid }, qty: { type: number }, at: { type: string } } }
+                  supplier: { type: [string, 'null'] }
+                  supplier_party_id: { type: [string, 'null'], format: uuid }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -36346,6 +36389,7 @@ components:
         item_name: {type: string}
         qty: {type: number}
         supplier: {type: string}
+        supplier_party_id: {type: [string, 'null'], format: uuid, description: '1517: the supplier party chosen for the return, when one was.'}
         status: {type: string, enum: [sent, replaced, credited, rejected, closed]}
         reason: {type: string}
         movement_id: {type: [string, 'null'], format: uuid}
