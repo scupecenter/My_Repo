@@ -19,7 +19,7 @@ describe('Item 7: the shared dated views and the Site list gallery, chart and pi
   });
   it('the Site chart counts sites per status and the pivot totals them', async () => {
     await signIn('pm');
-    renderApp(<SitesChart items={SITES} regionName={(id) => `R${id}`} /><SitesPivot items={SITES} regionName={(id) => `R${id}`} /><SitesGallery items={SITES} regionName={(id) => `R${id}`} statusTone={() => ''} />);
+    renderApp(<><SitesChart items={SITES} regionName={(id) => `R${id}`} /><SitesPivot items={SITES} regionName={(id) => `R${id}`} /><SitesGallery items={SITES} regionName={(id) => `R${id}`} statusTone={() => ''} /></>);
     expect((await screen.findByTestId('sites-chart-bar-in_progress')).textContent).toContain('2');
     expect(screen.getByTestId('sites-pivot-total').textContent).toBe('3');
     expect(screen.getByTestId('sites-gallery-card-S-3')).toBeInTheDocument();
