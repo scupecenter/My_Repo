@@ -2001,7 +2001,7 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ DLP and idle days
-  http.get(`${B}/settings/alerts-last-changed`, () => HttpResponse.json({ items: [{ key: 'notifications.policy', at: '2026-12-01T10:00:00.000Z', by: { id: '00000000-0000-0000-0000-000000000001', display_name: 'Layla Admin' }, reason: 'Turn on' }] })),
+  http.get(`${B}/settings/alerts-last-changed`, () => HttpResponse.json({ items: [{ key: 'notifications.policy', at: '2026-12-01T10:00:00.000Z', by: { id: '00000000-0000-0000-0000-000000000001', display_name: 'Layla Admin' }, reason: 'Turn on' }, { key: 'tasks.idle_alert', at: '2026-12-01T11:00:00.000Z', by: { id: '00000000-0000-0000-0000-000000000001', display_name: 'Layla Admin' }, reason: 'Two days' }, { key: 'ui.features', at: '2026-12-01T12:00:00.000Z', by: null, reason: null }] })),
   http.get(`${B}/settings/dlp`, () => { const g = guard(); if (g) return g; return HttpResponse.json(C().dlp); }),
   http.post(`${B}/settings/dlp/versions`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

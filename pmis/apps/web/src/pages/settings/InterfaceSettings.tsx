@@ -1,3 +1,4 @@
+import { LastChangedBy } from '@/components/LastChangedBy';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -46,6 +47,7 @@ export function InterfaceSettings() {
   );
   return (
     <div className="space-y-4" data-testid="page-ui-settings">
+      <LastChangedBy settingKey="ui.features" />
       <section className="card space-y-4 p-4">
         <div>
           <h2 className="font-bold">{t('ui.avatars_title')}</h2>

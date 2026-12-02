@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LastChangedBy } from '@/components/LastChangedBy';
 import { useDlp, useIdle, usePublishDlp, useSetIdle } from '@/api/settings';
 import { FreezeCard } from '@/components/FreezePanel';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -63,6 +64,7 @@ export function Idle() {
     <section className="card space-y-3 p-4" data-testid="page-idle">
       <h2 className="font-bold">{t('rules.idle')}</h2>
       <p className="text-sm text-mute">{t('rules.idle_note')}</p>
+      <LastChangedBy settingKey="tasks.idle_alert" />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="idle-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('rules.idle_enabled')}</label>
       <label className="block max-w-48 text-sm font-semibold">{t('rules.idle_days')}<input type="number" min={1} max={30} className="input mt-1 font-normal" aria-invalid={bad} data-testid="idle-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} />
         <span className="text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 30 })}</span><FieldErr errs={errs} path="/working_days" /></label>
