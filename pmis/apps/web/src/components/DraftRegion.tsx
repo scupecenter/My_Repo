@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useGuardApi, type GuardScope } from '@/lib/unsavedGuard';
-import { restoreDraft, useFormDraft } from '@/lib/formDraft';
+import { DraftNote } from '@/components/DraftNote';
+import { useFormDraft } from '@/lib/formDraft';
 
 /**
  * E6 (R3-6, server draft of P10/Q115): the draft of FormDialog and InlinePanel, for the places that are not those two shells: the drawers and the Settings pages.
@@ -10,11 +10,9 @@ import { restoreDraft, useFormDraft } from '@/lib/formDraft';
  * It follows the area switch of the unsaved guard (Settings > Screens > Interface), so it is off where the guard is off.
  */
 export function DraftRegion({ id, scope, className, children }: { id: string; scope: GuardScope; className?: string; children: ReactNode }) {
-  const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const on = useGuardApi().enabledFor(scope);
   const dr = useFormDraft(id, box, on);
-  const draft = dr.offer;
   const testid = `draft-${id}`;
   return (
     <div
@@ -24,13 +22,7 @@ export function DraftRegion({ id, scope, className, children }: { id: string; sc
       onInput={dr.touch}
       onSubmit={dr.clear}
     >
-      {draft && (
-        <div role="status" className="mb-2 flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-2 text-sm" data-testid={`${testid}-found`}>
-          <span className="me-auto">{t('ui.draft_found')}</span>
-          <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${testid}-restore`} onClick={() => { if (box.current) restoreDraft(box.current, draft); dr.dismiss(); }}>{t('ui.draft_restore')}</button>
-          <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${testid}-discard`} onClick={dr.clear}>{t('ui.draft_discard')}</button>
-        </div>
-      )}
+      <DraftNote dr={dr} root={box} testid={testid} ids={{ offer: `${testid}-found`, restore: `${testid}-restore`, discard: `${testid}-discard` }} />
       {children}
     </div>
   );

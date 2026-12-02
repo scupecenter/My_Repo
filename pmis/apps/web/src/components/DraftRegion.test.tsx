@@ -19,8 +19,10 @@ describe('DraftRegion (R3-6, server draft)', () => {
     await u.type(screen.getByTestId('f'), 'abc');
     await waitFor(async () => expect((await getDraft('form.page'))?.payload).toEqual({ f: 'abc' }), { timeout: 4000 });
     expect(JSON.stringify({ ...localStorage })).not.toContain('abc');
+    expect(await screen.findByTestId('draft-page-draft-saved')).toHaveTextContent('Draft saved');
     a.unmount();
     renderApp(<Page />);
+    expect(await screen.findByTestId('draft-page-found')).toHaveTextContent('unsaved draft from');
     await u.click(await screen.findByTestId('draft-page-restore'));
     expect(screen.getByTestId('f')).toHaveValue('abc');
     await u.click(screen.getByText('save'));

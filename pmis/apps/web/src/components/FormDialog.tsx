@@ -1,9 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { DraftNote } from '@/components/DraftNote';
 import { RequiredMark } from './RequiredMark';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { restoreDraft, useFormDraft } from '@/lib/formDraft';
+import { useFormDraft } from '@/lib/formDraft';
 import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
 import { InlinePanel } from './InlinePanel';
 
@@ -18,8 +19,8 @@ export function errText(e: unknown, t: (k: string) => string) {
 }
 
 /** Dialog with an optional mandatory reason (min 3 characters, as the contract says). `onSubmit` gets the trimmed reason. */
-export function FormDialog({ open, onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, wide, inline }: {
-  open: boolean; onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean; error?: string | null; disabled?: boolean; withReason?: boolean; wide?: boolean; /** Settings, edit in place: render the form in the page (InlinePanel), not as a modal; same testids, same reason rule. */ inline?: boolean;
+export function FormDialog({ open, onClose, title, testid, children, onSubmit, submitLabel, busy, error, disabled, withReason = true, wide, inline, submitTestid, errorTestid, danger, description }: {
+  open: boolean; onClose: () => void; title: string; testid: string; children?: ReactNode; onSubmit: (reason: string) => void; submitLabel?: string; busy?: boolean; error?: string | null; disabled?: boolean; withReason?: boolean; wide?: boolean; /** Settings, edit in place: render the form in the page (InlinePanel), not as a modal; same testids, same reason rule. */ inline?: boolean; /** Keeps the testid an existing screen and its tests already use for the Save button and the error line. */ submitTestid?: string; errorTestid?: string; /** Destructive action: the Save button is drawn as a danger button. */ danger?: boolean; /** A line under the title, read by screen readers and shown. */ description?: string;
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
@@ -35,7 +36,6 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
   const box = useRef<HTMLDivElement>(null);
   const drafts = useGuardApi().enabledFor('dialogs');
   const dr = useFormDraft(testid, box, open && drafts);
-  const draft = dr.offer;
   const reset = () => { setReason(''); setTouched(false); setTyped(false); sent.current = false; dr.clear(); };
   // the dialog is closed by its parent after a save: the typed state of this session must not carry into the next one (adjusted while rendering, not in an effect)
   const [wasOpen, setWasOpen] = useState(open);
@@ -50,14 +50,8 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
         <Dialog.Overlay className="motion-overlay fixed inset-0 z-[70] bg-scrim/60" />
         <Dialog.Content ref={box} data-testid={testid} onInput={() => { setTyped(true); sent.current = false; dr.touch(); }} className={`motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] space-y-3 overflow-y-auto p-5 ${wide ? 'w-[min(720px,94vw)]' : 'w-[min(480px,94vw)]'}`}>
           <Dialog.Title className="text-lg font-bold">{title}</Dialog.Title>
-          <Dialog.Description className="sr-only">{title}</Dialog.Description>
-          {draft && !typed && (
-            <div role="status" className="flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-2 text-sm" data-testid={`${testid}-draft`}>
-              <span className="me-auto">{t('ui.draft_found')}</span>
-              <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${testid}-draft-restore`} onClick={() => { if (box.current) restoreDraft(box.current, draft); dr.dismiss(); }}>{t('ui.draft_restore')}</button>
-              <button type="button" className="btn px-2 py-1 text-xs" data-testid={`${testid}-draft-discard`} onClick={dr.clear}>{t('ui.draft_discard')}</button>
-            </div>
-          )}
+          <Dialog.Description className={description ? 'text-sm text-mute' : 'sr-only'}>{description ?? title}</Dialog.Description>
+          <DraftNote dr={dr} root={box} testid={testid} hideOffer={typed} />
           {children}
           {withReason && (
             <div>
@@ -66,10 +60,10 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
               {touched && short && <p role="alert" data-testid={`${testid}-reason-error`} className="mt-1 text-sm text-lateInk">{t('common.reason_required')}</p>}
             </div>
           )}
-          {error && <p role="alert" data-testid={`${testid}-error`} className="text-lateInk">{error}</p>}
+          {error && <p role="alert" data-testid={errorTestid ?? `${testid}-error`} className="text-lateInk">{error}</p>}
           <div className="flex justify-end gap-2">
-            <button className="btn" onClick={close}>{t('common.cancel')}</button>
-            <button className="btn btn-accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{submitLabel ?? t('common.save')}</button>
+            <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
+            <button type="button" className={danger ? 'btn btn-danger' : 'btn btn-accent'} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{submitLabel ?? t('common.save')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

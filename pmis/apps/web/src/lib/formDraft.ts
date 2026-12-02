@@ -34,6 +34,8 @@ export const formDraftKey = (id: string): string => `form.${id.replace(/[^A-Za-z
 export function useFormDraft(id: string, root: RefObject<HTMLElement | null>, enabled: boolean) {
   const key = formDraftKey(id);
   const [offerOf, setOfferOf] = useState<{ k: string; v: Fields; at: string } | null>(null);
+  const [savedOf, setSavedOf] = useState<{ k: string; at: string } | null>(null);
+  const [failedOf, setFailedOf] = useState<string | null>(null);
   const base = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -53,18 +55,21 @@ export function useFormDraft(id: string, root: RefObject<HTMLElement | null>, en
       const el = root.current; if (!el) return;
       const v = collectDraft(el);
       if (Object.keys(v).length === 0) { base.current = null; void discardDraft(key).catch(() => undefined); return; }
-      saveDraft(key, v, base.current).then((d) => { base.current = d.version; setOfferOf(null); }, (e: unknown) => {
+      saveDraft(key, v, base.current).then((d) => { base.current = d.version; setOfferOf(null); setSavedOf({ k: key, at: d.saved_at }); setFailedOf(null); }, (e: unknown) => {
+        setFailedOf(key);
         if (e instanceof ApiError && e.status === 412) getDraft(key).then((d) => { base.current = d?.version ?? null; }, () => undefined);
       });
     }, AUTOSAVE_MS);
   }, [enabled, key, root]);
   const clear = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    setOfferOf(null); base.current = null;
+    setOfferOf(null); setSavedOf(null); setFailedOf(null); base.current = null;
     if (enabled) void discardDraft(key).catch(() => undefined);
   }, [enabled, key]);
   const offer = offerOf && offerOf.k === key ? offerOf.v : null;
-  return { offer, touch, clear, dismiss: () => setOfferOf(null) };
+  const offerAt = offerOf && offerOf.k === key ? offerOf.at : null;
+  const savedAt = savedOf && savedOf.k === key ? savedOf.at : null;
+  return { offer, offerAt, savedAt, error: failedOf === key, touch, clear, dismiss: () => setOfferOf(null) };
 }
 
 /** Fills the fields the way typing does (so a controlled form sees the change). Returns how many fields were filled. */

@@ -13,6 +13,7 @@ The same server store for the remaining places where something is typed, with no
 - lib/formDraft useFormDraft: key `form.<id>`; saved 1.5 s after typing stops (same AUTOSAVE_MS); text, textarea and select fields only (never password, file or hidden fields); offered back with Restore or Discard when the form opens again; dropped after a real save or Discard.
 - FormDialog (dialogs with a reason, id = its test id) and its inline panel.
 - DraftRegion around every Settings tab section except the security tab (id settings.<tab>.<section>).
+- The same draft line as the drawers (`DraftNote`, the texts of `DraftBar`): the offer shows the time it was saved, "Draft saved HH:MM (not submitted)" shows while typing, and a quiet error line shows when the server could not keep the draft.
 - Each follows the area switch of the leave guard (dialogs, inline, settings): off where the guard is off.
 
 ## Not changed
