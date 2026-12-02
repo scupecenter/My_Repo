@@ -1,4 +1,5 @@
 import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
+import { EntityRelatedButton } from './EntityRelated';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -143,7 +144,11 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         {can('submit') && <button className="btn btn-primary ms-auto" data-testid={`snag-submit-${snag.id}`} disabled={busy} onClick={() => run('submit')}><Check size={14} />{t('snags.submit')}</button>}
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
+
+      <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
+
       <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
+
       <RejectDialog open={rejecting} title={t('snags.reject_title', { title: snag.title ?? '' })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />
     </li>
   );

@@ -1,3 +1,5 @@
+import { LabelPicker } from '@/components/LabelPicker';
+import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
 import { SiteActivity } from '@/components/SiteActivity';
 import { SiteStageTimes } from '@/components/StageTimes';
@@ -15,11 +17,12 @@ import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
 import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
-import { SiteDocuments } from '@/components/SiteDocuments';
 import { SiteFields } from '@/components/SiteFields';
 import { SiteIdentity } from '@/components/SiteIdentity';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
+import { SiteWeeklyDraft } from '@/components/SiteWeeklyDraft';
 import { SiteDismantle } from '@/components/SiteDismantle';
+import { SiteRelationsMap } from '@/components/SiteRelationsMap';
 import { SiteSnags } from '@/components/SiteSnags';
 import { SiteMasterSources } from '@/components/SiteMasterSource';
 import { SiteApplicability } from '@/components/SiteApplicability';
@@ -27,11 +30,12 @@ import { SiteDispatchPanel } from '@/components/SiteDispatch';
 import { useSiteDispatch } from '@/api/warehouse';
 import { RecordPin } from '@/components/RecordPin';
 import { siteSignature } from '@/lib/recordMemory';
+import { SiteNewRecord } from '@/components/SiteNewRecord';
 import { SitePhaseTabs } from '@/components/SitePhaseTabs';
 import { DataGapsChip, LocksChip } from '@/components/WorkflowLocks';
 import { Pipeline } from '@/components/Pipeline';
 import { TaskDrawer } from '@/components/TaskDrawer';
-import { ExportViewButton, SitePackButton } from '@/components/ExportDialog';
+import { DocumentsPanel, ExportMenu, LinkedRecordsPanel } from '@/components/RecordTools';
 import { TaskGrid, taskMatches } from '@/components/TaskGrid';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
@@ -74,8 +78,8 @@ export function Site() {
   const stage = sp.get('stage');
   // the Warehouse section (D6) shows only to a caller who may view the Warehouse of the site's region
   const dispatch = useSiteDispatch(siteId);
-  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', ...(dispatch.isSuccess ? ['warehouse'] : [])];
-  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'warehouse') : '';
+  const tabs2 = ['master', 'documents', 'snags', 'scope', 'activity', 'stages', 'linked', ...(dispatch.isSuccess ? ['warehouse'] : [])];
+  const section = tabs2.includes(sp.get('tab') ?? '') ? (sp.get('tab') as 'master' | 'documents' | 'snags' | 'scope' | 'activity' | 'stages' | 'linked' | 'warehouse') : '';
   const docsTab = section !== ''; // a section other than the task grid
   const taskId = sp.get('task');
   const [ids, setIds] = useState<string[]>([]);
@@ -111,7 +115,7 @@ export function Site() {
     ],
     onChange: (id: string) => { const l = id === 'timeline' ? 'row' : 'list'; setLayout(l); savePref(LAYOUT_KEY, id); },
   };
-  const exporter = <><ExportViewButton testid="grid-export-view" source="tasks" filters={{ site_id: siteId, ...(stage ? { stage_code: stage } : {}), ...(pq.stream ? { stream: pq.stream } : {}), ...(pq.view ? { view: pq.view } : {}), ...(sp.get('tadv') ? { filter: sp.get('tadv') } : {}) }} columns={TASK_COLUMNS} /><SitePackButton testid="site-pack" siteId={siteId} /></>;
+  const exporter = <ExportMenu testid="site-export-menu" view={{ testid: 'grid-export-view', source: 'tasks', filters: { site_id: siteId, ...(stage ? { stage_code: stage } : {}), ...(pq.stream ? { stream: pq.stream } : {}), ...(pq.view ? { view: pq.view } : {}), ...(sp.get('tadv') ? { filter: sp.get('tadv') } : {}) }, columns: TASK_COLUMNS }} sitePack={{ testid: 'site-pack', siteId }} />;
 
   return (
     <div data-testid="page-site">
@@ -124,11 +128,13 @@ export function Site() {
             <div className="flex-1">
               <div className="flex items-center gap-2"><h1 className="text-2xl font-bold" data-testid="site-title"><span className="mono">{s.site_code}</span> {s.name}</h1><ScreenSettingsLink screen="site" /><button type="button" className="btn print:hidden" data-testid="site-print-sheet" title={t('siteSheet.action')} onClick={() => window.print()}><Printer size={14} />{t('siteSheet.action')}</button></div>
               {s.name_ar && <p dir="rtl" lang="ar" className="text-lg text-mute" data-testid="site-name-ar">{s.name_ar}</p>}
+              <div className="my-1"><LabelPicker kind="site" refId={s.id} /></div>
               <p className="text-mute" data-testid="site-meta">{(i18n.language === 'ar' && region?.name_ar) || region?.name_en} · {s.delivery_scenario ? t(`scenario.${s.delivery_scenario}`) : ''}{s.cluster_code ? ` · ${s.cluster_code}` : ''}</p>
             </div>
             {/* 0.15.4 (migration 0085): the workflow locks of the site (chip and, for an authorized user, the switch) and its data gaps */}
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
+            <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
@@ -140,19 +146,22 @@ export function Site() {
           <SitePendingChanges siteId={s.id} />
           <SiteAdminEdit site={s} />
           <SiteFields site={s} />
+          <EntityRelated kind="site" id={s.id} />
+          <SiteWeeklyDraft siteId={s.id} />
           {cp && <div className="my-3 flex items-center gap-2 rounded-lg bg-openBg p-3 text-openInk" data-testid="cluster-progress"><Layers size={16} />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</div>}
-          <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1" data-testid="site-section-tabs">
-            {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
+          <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
+            {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
               <button key={k || 'tasks'} role="tab" aria-selected={k === section} data-testid={`site-section-${k || 'tasks'}`} onClick={() => setParam('tab', k || null)}
                 className={`rounded-md px-3 py-1 text-sm font-semibold ${k === section ? 'bg-accentSoft text-accentText' : 'text-mute hover:text-ink'}`}>{label}{k === 'snags' && (s.counts?.open_snags ?? 0) > 0 ? ` (${s.counts?.open_snags})` : ''}</button>
             ))}
           </div>
           {section === 'master' && <div className="mt-3"><SiteMasterSources siteId={siteId} /></div>}
-          {section === 'documents' && <div className="mt-3"><SiteDocuments siteId={siteId} stages={s.pipeline ?? []} /></div>}
+          {section === 'documents' && <div className="mt-3"><DocumentsPanel target={{ kind: 'site', siteId, stages: s.pipeline ?? [] }} /></div>}
           {section === 'snags' && <div className="mt-3"><SiteSnags siteId={siteId} /></div>}
           {section === 'stages' && <div className="mt-3"><SiteStageTimes siteId={siteId} /></div>}
           {section === 'activity' && <div className="mt-3"><SiteActivity siteId={siteId} siteCode={s.site_code} /></div>}
           {section === 'scope' && <div className="mt-3"><SiteApplicability siteId={siteId} /></div>}
+          {section === 'linked' && <div className="mt-3"><div className="space-y-3"><SiteRelationsMap siteId={siteId} /><LinkedRecordsPanel target={{ kind: 'site', siteId }} /></div></div>}
           {section === 'warehouse' && <div className="mt-3"><SiteDispatchPanel siteId={siteId} /></div>}
           {!docsTab && <>
           <SitePhaseTabs phases={phases} value={phase?.code ?? ''} empty={empty} onChange={setPhase} />

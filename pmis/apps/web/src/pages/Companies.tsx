@@ -2,11 +2,12 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { ContractorsReports, type CompanySection } from './ContractorsReports';
+import { CompaniesOnboarding } from './CompaniesOnboarding';
 import { RegisterPage } from './Register';
 
-const TABS = ['list', 'ranking', 'complete', 'match'] as const;
+const TABS = ['list', 'onboarding', 'ranking', 'complete', 'match'] as const;
 export type CompanyTab = (typeof TABS)[number];
-const SECTION: Record<Exclude<CompanyTab, 'list'>, CompanySection> = { ranking: 'ranking', complete: 'complete', match: 'match' };
+const SECTION: Record<Exclude<CompanyTab, 'list' | 'onboarding'>, CompanySection> = { ranking: 'ranking', complete: 'complete', match: 'match' };
 
 /**
  * Companies: contractors, executing companies and vendors in one page. The list is the Contractors register (add and edit with drafts and approval,
@@ -33,7 +34,7 @@ export function Companies() {
           </button>
         ))}
       </div>
-      {tab === 'list' ? <RegisterPage registerKey="contractors" /> : <ContractorsReports section={SECTION[tab]} />}
+      {tab === 'list' ? <RegisterPage registerKey="contractors" /> : tab === 'onboarding' ? <CompaniesOnboarding /> : <ContractorsReports section={SECTION[tab]} />}
     </div>
   );
 }

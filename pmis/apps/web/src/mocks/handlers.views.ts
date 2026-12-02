@@ -321,9 +321,10 @@ export const viewsHandlers = [
     const items = [...S().drafts.values()].filter((d) => d.owner === me().key).map((d) => omit(d, 'owner', 'payload'));
     return HttpResponse.json({ items, retention_days: 30 });
   }),
-  http.get(`${B}/me/drafts/:key`, ({ params }) => {
+  http.get(`${B}/me/drafts/:key`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const d = S().drafts.get(`${me().key}|${String(params.key)}`);
+    if (!d && new URL(request.url).searchParams.get('optional') === 'true') return new HttpResponse(null, { status: 204 });
     if (!d) return problem(404, 'not_found', 'There is no draft');
     return HttpResponse.json(omit(d, 'owner'));
   }),
