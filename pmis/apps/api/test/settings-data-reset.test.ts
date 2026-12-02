@@ -263,7 +263,7 @@ describe('the scope of a request (0.15.71)', () => {
     expect((await plain.api.call('get', '/settings/data-reset/plan?parts=users')).status).toBe(403);
   });
 
-  it('master data parts (migration 0710): off by default, kept by every other scope, deleted only when chosen, with the closure shown', async () => {
+  it('master data parts (migration 0747): off by default, kept by every other scope, deleted only when chosen, with the closure shown', async () => {
     const base = await admin1.api.call('get', '/settings/data-reset/plan?parts=issues');
     const kept = new Map<string, { delete: number }>(base.body.tables.map((t: { table: string }) => [t.table, t]));
     for (const tbl of ['warehouse_items', 'external_parties', 'external_teams', 'wh_rma', 'warehouse_reorder_limits']) expect(kept.get(tbl)).toMatchObject({ action: 'delete', delete: 0 });

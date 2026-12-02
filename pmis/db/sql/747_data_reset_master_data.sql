@@ -1,5 +1,5 @@
--- 0710: Settings > Data reset, master data parts (Ahmed's decision: master data tied to the project must be deletable on request).
--- Mirror: db/sql/710_data_reset_master_data.sql (kept byte-identical). Additive: no table, column, permission, role, grant or default value changes for any user role.
+-- 0747: Settings > Data reset, master data parts (Ahmed's decision: master data tied to the project must be deletable on request).
+-- Mirror: db/sql/747_data_reset_master_data.sql (kept byte-identical). Additive: no table, column, permission, role, grant or default value changes for any user role.
 -- Three new resettable parts, each OFF by default and never part of "everything" (kind identity, so data_reset_project_parts() does not list them):
 --   master_warehouse_items  the item master and its rules: warehouse_items, warehouse_item_need_rules, warehouse_region_vendors, warehouse_reorder_limits, and the
 --                           supplier returns (wh_rma, whose key to an item is RESTRICT). The Warehouse part (movements, stock) depends on it, so it goes along.
@@ -8,6 +8,8 @@
 --   master_contractors      the Contractors register (companies, teams, contracts): external_parties, external_party_contracts, external_teams,
 --                           external_team_specializations, contractor_alerts_sent and the register records of the Contractors register. Project rows name
 --                           companies (RESTRICT keys), so the sites part depends on it: choosing it takes every project part along (the screen shows that).
+-- Runs after 0745 and 0746: their company tables (contacts, documents, onboarding) point at external_parties with RESTRICT, so they go with master_contractors.
+--   (An earlier number would break 0745, whose patch replaces every quoted contractor_alerts_sent in the plan text, rows included.)
 -- Never deleted by any part: settings, definitions, templates, roles, permissions, groups, the audit log and the security log.
 -- data_reset_parts(), data_reset_plan() and data_reset_core() are accumulating functions: patched in place from pg_get_functiondef(), idempotently, and an
 -- anchor that is not found raises (nothing is changed). The reset itself is unchanged for every scope that does not name a master part.
@@ -41,8 +43,10 @@ BEGIN
   IF position('master_warehouse_items' IN def) = 0 THEN
     -- out of the keep list
     FOREACH tok IN ARRAY ARRAY['warehouse_items', 'warehouse_item_need_rules', 'warehouse_region_vendors', 'warehouse_reorder_limits',
-                               'external_parties', 'external_party_contracts', 'external_teams', 'external_team_specializations', 'contractor_alerts_sent'] LOOP
+                               'external_parties', 'external_party_contracts', 'external_teams', 'external_team_specializations', 'contractor_alerts_sent',
+                               'company_contacts', 'company_documents', 'company_onboarding'] LOOP
       nw := regexp_replace(def, '''' || tok || '''\s*,\s*', '');
+      IF nw = def THEN nw := regexp_replace(def, ',\s*''' || tok || '''', ''); END IF;
       IF nw = def THEN RAISE EXCEPTION 'data_reset_plan: % was not found in the keep list', tok; END IF;
       def := nw;
     END LOOP;
@@ -62,14 +66,18 @@ BEGIN
     ('external_party_contracts', 'delete', 'master_contractors', 'ARRAY[''master_contractors'']'),
     ('external_teams', 'delete', 'master_contractors', 'ARRAY[''master_contractors'']'),
     ('external_team_specializations', 'delete', 'master_contractors', 'ARRAY[''master_contractors'']'),
-    ('contractor_alerts_sent', 'delete', 'master_contractors', 'ARRAY[''master_contractors'']')
+    ('contractor_alerts_sent', 'delete', 'master_contractors', 'ARRAY[''master_contractors'']'),
+    ('company_contacts', 'delete', 'master_contractors', 'ARRAY[''master_contractors'']'),
+    ('company_documents', 'delete', 'master_contractors', 'ARRAY[''master_contractors'']'),
+    ('company_onboarding', 'delete', 'master_contractors', 'ARRAY[''master_contractors'']')
   ) d(tbl, action, part, parts_expr)$r$);
     EXECUTE def;
   END IF;
 END $$;
 
 GRANT SELECT, DELETE ON public.warehouse_items, public.warehouse_item_need_rules, public.warehouse_region_vendors, public.warehouse_reorder_limits, public.wh_rma,
-  public.external_parties, public.external_party_contracts, public.external_teams, public.external_team_specializations, public.contractor_alerts_sent TO pmis_reset_owner;
+  public.external_parties, public.external_party_contracts, public.external_teams, public.external_team_specializations, public.contractor_alerts_sent,
+  public.company_contacts, public.company_documents, public.company_onboarding TO pmis_reset_owner;
 
 DO $$
 DECLARE def text; nw text; a text; b text;
@@ -80,7 +88,7 @@ BEGIN
     a := '''stored_object_meta''];';
     IF position(a IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the end of the delete order was not found'; END IF;
     def := replace(def, a, '''wh_rma'', ''warehouse_item_need_rules'', ''warehouse_region_vendors'', ''warehouse_reorder_limits'', ''warehouse_items'', ''contractor_alerts_sent'','
-      || ' ''external_team_specializations'', ''external_teams'', ''external_party_contracts'', ''external_parties'', ' || a);
+      || ' ''company_onboarding'', ''company_documents'', ''company_contacts'', ''external_team_specializations'', ''external_teams'', ''external_party_contracts'', ''external_parties'', ' || a);
     -- 2. register entities of the master data are kept unless their master part is in the scope; in the scope they belong to that part
     a := 'bool_or(rr.register_key = ''contractors'' OR (rr.register_key = ''car_dispatcher'' AND rr.record_type = ''vehicle''))';
     IF position(a IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the kept entities anchor was not found'; END IF;

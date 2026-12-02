@@ -46,7 +46,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `roles` | Roles, groups and delegations | none (optional) | user_role_assignments with their regions, modules and profiles; delegations with their grants and regions; groups but the System Admins group, with their members. |
 | `staff` | Staff registry and absences | none (optional) | staff_registry, absences. |
 
-The Contractors register (companies, teams, contracts), the vehicles of the Car Dispatcher and the Warehouse item catalogue are master data. Since 0710 each has its own part, OFF by default and never part of "everything" (`data_reset_project_parts()` does not list them); every other scope keeps them, as before:
+The Contractors register (companies, teams, contracts), the vehicles of the Car Dispatcher and the Warehouse item catalogue are master data. Since 0747 each has its own part, OFF by default and never part of "everything" (`data_reset_project_parts()` does not list them); every other scope keeps them, as before:
 
 | Part | Deleted | Takes along (closure) |
 |---|---|---|
@@ -421,7 +421,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | warehouse_item_need_rules | DELETE (`master_warehouse_items` only) | Design-based need rules. |
 | warehouse_region_vendors | DELETE (`master_warehouse_items` only) | Setting tblRegionVendor. |
 | warehouse_reorder_limits | DELETE (`master_warehouse_items` only) | Reorder level per item. |
-| wh_rma | DELETE (`master_warehouse_items` only) | Supplier returns (their key to an item is RESTRICT). Before 0710: LOG. |
+| wh_rma | DELETE (`master_warehouse_items` only) | Supplier returns (their key to an item is RESTRICT). Before 0747: LOG. |
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
@@ -588,16 +588,16 @@ After a reset of the sites part, the owner's Master cannot be applied as it was 
   setting read by `admin_data_reset_request` is the place. A run without a backup cannot be undone from a backup; the quarantined files stay.
 - **Backup rows.** A server needs the updated `db-backup.sh` (migration 0146 era) and one successful backup after it before a Settings run is
   possible. The operator script keeps its own pre-reset `pg_dump`.
-- **External party contracts** (`external_party_contracts`) are deleted with the part `master_contractors` (0710) and kept by every other scope.
+- **External party contracts** (`external_party_contracts`) are deleted with the part `master_contractors` (0747) and kept by every other scope.
 - **status_transitions, status_updates, mail_outbox** stay (append-only by design). `status_transitions` then holds history of deleted tasks
   and records (no foreign key; joins drop them). `mail_outbox` may hold queued mails about deleted tasks that are still sent after the reset.
   `status_updates` holds weekly status texts of the old project.
-- **contractor_alerts_sent** stays in every scope but `master_contractors` (0710): its order-mismatch rows name deleted orders (harmless, new orders get new ids).
+- **contractor_alerts_sent** stays in every scope but `master_contractors` (0747): its order-mismatch rows name deleted orders (harmless, new orders get new ids).
 - **Quarantine retention.** Project documents are kept for the life of the project plus 10 years (non-functional requirements). The quarantine
   directory and the two backups should be kept (in the encrypted backup store) until the owner decides; the script never deletes them.
 - **Backup encryption.** `pre-reset-*.dump` and the tar are written root-only (0600) but not encrypted; copy them to the encrypted backup store.
 - **Absences and the staff registry** stay in "everything"; since 0152 the optional `staff` part empties both (owner decision 2026-11-24).
-- **Contractors.** Since 0710 the part `master_contractors` deletes the companies, teams, contracts and the Contractors register records; it takes every project part along.
+- **Contractors.** Since 0747 the part `master_contractors` deletes the companies, teams, contracts and the Contractors register records; it takes every project part along.
 - **mail_outbox** stays a log in every scope, also with the `notifications` part (queued mails of deleted notifications may still be sent).
 - **Invitations** (`user_invitations`) stay with the `roles` part: an open invitation may name a group or role assignment that the part removed; it
   should be revoked and sent again after such a reset (not automated).
@@ -626,3 +626,5 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 ## Custom registers (migration 0592)
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
+
+- **Company contacts, documents and onboarding** (`company_contacts`, `company_documents`, `company_onboarding`, 0745 and 0746) point at the companies with a RESTRICT key, so the part `master_contractors` (0747) deletes them with the companies. Their lists (`company_document_types`, `company_onboarding_items`) stay in every scope.
