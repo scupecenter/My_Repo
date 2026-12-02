@@ -98,3 +98,11 @@ GRANT EXECUTE ON FUNCTION public.ask_features() TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.ask_open() TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.ask_features_state() TO pmis_app;
 GRANT EXECUTE ON FUNCTION public.admin_set_ask_features(jsonb, text, integer) TO pmis_app;
+
+-- the key changes only through its audited door (the guarded-settings pattern of 0072/0148); an UPDATE is guarded on the old and the new key
+CREATE TRIGGER b_settings_ask_insert BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'ask.features') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_ask_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'ask.features' OR NEW.key = 'ask.features') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_ask_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'ask.features') EXECUTE FUNCTION settings_guarded_keys();
