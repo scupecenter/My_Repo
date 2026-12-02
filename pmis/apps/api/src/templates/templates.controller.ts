@@ -59,7 +59,7 @@ export class TemplatesController {
 export class ImportBatchesController {
   constructor(
     private readonly imports: ImportService,
-    private readonly undo: ImportUndoService,
+    private readonly importUndo: ImportUndoService,
     private readonly idem: IdempotencyService,
     private readonly locks: SiteLocksService,
   ) {}
@@ -110,7 +110,7 @@ export class ImportBatchesController {
   /** DI-14 (0.15.926): what undoing the batch would do, row by row. Read only. */
   @Get(':id/undo-plan')
   undoPlan(@Auth() auth: AuthContext, @Param('id') id: string) {
-    return this.undo.plan(auth, id);
+    return this.importUndo.plan(auth, id);
   }
 
   @Get(':id/rows')
