@@ -84,11 +84,13 @@ export function buildAudit(): AuditRow[] {
 
 export function buildSessions(): AdminSession[] {
   const ago = (m: number) => new Date(BASE - m * 60e3).toISOString();
+  // The first four rows are the same sessions as the /sessions/active mock (settingsData), so the one Online now page
+  // (N-124) can join its device and sign-in-method detail on the session id; the fifth matches nothing and shows the fallback.
   return [
-    { session_id: SESSION(0), user: ref('1001'), started_at: ago(190), last_activity_at: ago(0), ip: '10.20.1.21', device: DEVICES[0], current_screen: '/admin/logs/online', auth_method: 'oidc', mfa: true },
-    { session_id: SESSION(1), user: ref('1102'), started_at: ago(140), last_activity_at: ago(2), ip: '10.20.2.34', device: DEVICES[1], current_screen: '/approvals', auth_method: 'oidc', mfa: true },
-    { session_id: SESSION(2), user: ref('1204'), started_at: ago(95), last_activity_at: ago(9), ip: '10.20.3.8', device: DEVICES[4], current_screen: '/sites/TR101', auth_method: 'local', mfa: false },
-    { session_id: SESSION(3), user: ref('1103'), started_at: ago(60), last_activity_at: ago(1), ip: '10.20.1.77', device: DEVICES[3], current_screen: '/audit', auth_method: 'local', mfa: true },
+    { session_id: '97000000-0000-4000-8000-000000000001', user: ref('1001'), started_at: ago(190), last_activity_at: ago(0), ip: '10.20.1.21', device: DEVICES[0], current_screen: '/admin/online', auth_method: 'oidc', mfa: true },
+    { session_id: '97000000-0000-4000-8000-000000000002', user: ref('1102'), started_at: ago(140), last_activity_at: ago(2), ip: '10.20.2.34', device: DEVICES[1], current_screen: '/approvals', auth_method: 'oidc', mfa: true },
+    { session_id: '97000000-0000-4000-8000-000000000003', user: ref('1102'), started_at: ago(95), last_activity_at: ago(9), ip: '10.20.3.8', device: DEVICES[4], current_screen: '/sites', auth_method: 'local', mfa: false },
+    { session_id: '97000000-0000-4000-8000-000000000004', user: ref('1204'), started_at: ago(60), last_activity_at: ago(1), ip: '10.20.1.77', device: DEVICES[3], current_screen: '/my-work', auth_method: 'local', mfa: true },
     { session_id: SESSION(4), user: ref('1211'), started_at: ago(30), last_activity_at: ago(20), ip: '10.20.2.90', device: DEVICES[5], current_screen: '/registers/gecol', auth_method: 'oidc', mfa: true },
   ];
 }

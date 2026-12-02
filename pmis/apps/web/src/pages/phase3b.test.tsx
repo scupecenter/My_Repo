@@ -263,6 +263,22 @@ describe('online now', () => {
     await waitFor(() => expect(screen.queryByTestId(other.getAttribute('data-testid')!)).toBeNull());
   });
 
+  it('shows the device and sign-in method of a session, and rolls the row back when the server refuses', async () => {
+    await signIn('pm'); await stepUpDone();
+    const u = userEvent.setup();
+    renderApp(<OnlineNow />);
+    const own = await screen.findByTestId('session-own');
+    const rows = screen.getAllByTestId(/^session-9/);
+    const other = rows.find((r) => r !== own.closest('tr'))!;
+    // N-124: the detail of the old Logs > Online now (sessions) page is merged in (device and auth columns)
+    await waitFor(() => expect(other).toHaveTextContent(/Microsoft 365|Password/));
+    server.use(http.post(`${API_BASE}/sessions/:id/revoke`, () => HttpResponse.json({ type: 'x', title: 'no', status: 403, code: 'action_forbidden' }, { status: 403 })));
+    await u.click(other.querySelector('[data-testid^="session-revoke-"]')!);
+    await reasonAndSave(u, 'revoke-session-dialog', 'Left unlocked');
+    expect(await screen.findByTestId('revoke-session-dialog-error')).toBeInTheDocument();
+    expect(screen.getByTestId(other.getAttribute('data-testid')!)).toBeInTheDocument();
+  });
+
   it('the server refuses revoking your own session, and online needs manage_users', async () => {
     await signIn('pm'); await stepUpDone();
     expect(await errCode(api.post('/sessions/97000000-0000-4000-8000-000000000001/revoke', { body: { reason: 'mine' } }))).toBe('403:self_beneficiary');
