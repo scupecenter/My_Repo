@@ -14,8 +14,13 @@ A refusal is a 422 `template_rejected` with a `reason` code (`not_xlsx`, `tpl_mi
 - Holidays (TPL-HOLIDAYS, door `admin_import_holidays`).
 - List values (TPL-LISTVALUES, per-row `admin_save_list_value`, counts create, update, unchanged).
 - Companies (the company templates, door `company_import_rows`).
+- Daily plan (TPL-DAILY-PLAN, door `dp_import_rows`).
+- Structure upload: shares the first two steps through `openWorkbook` (xlsx guard, load, and the prefix repack second chance). Its Structure sheet reading and its proposal door are unchanged, because it checks no template version or header row and writes a proposal, not data.
 
 Behaviour of each importer is unchanged: same access check, same codes, same messages, same log source and lines, same result body.
 
+## Staff
+The staff registry has no template import: it takes no xlsx upload (it does not use the xlsx guard), so there is nothing to convert.
+
 ## Later
-Staff, daily plan and structure proposals become profiles when they are converted. A job row (U-06) is attached through `afterApply` once U-06 exists.
+A job row (U-06) is attached through `afterApply` once U-06 exists.

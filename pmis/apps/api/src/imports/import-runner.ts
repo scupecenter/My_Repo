@@ -69,6 +69,35 @@ export const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
   return (cell.text ?? '').toString().trim();
 };
 
+/**
+ * The first two steps every upload shares: the xlsx guard, then the workbook load. `repack` is the optional second chance for a file written with
+ * spreadsheet-prefixed XML (the structure upload uses it); the other importers refuse such a file as `not_xlsx`.
+ */
+export async function openWorkbook(
+  file: { originalname?: string; buffer: Buffer },
+  reject: (code: string, detail: string) => Promise<never>,
+  opts: { guardFallback: string; unreadable?: string; repack?: (buffer: Buffer) => Buffer | null },
+): Promise<ExcelJS.Workbook> {
+  const name = file.originalname ?? '';
+  const guard = guardXlsx(name, file.buffer);
+  if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
+  let wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
+  } catch {
+    if (!opts.repack) return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
+    try {
+      const repacked = opts.repack(file.buffer);
+      if (!repacked || !guardXlsx(name, repacked).ok) throw new Error('unreadable');
+      wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
+    } catch {
+      return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
+    }
+  }
+  return wb;
+}
+
 /** Runs one importer over one uploaded file. Throws a 422 `template_rejected` (or a validation problem) on any refusal. */
 export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportRunDeps, profile: ImportProfile<Row, Out, Ctx>, input: ImportRunInput<Ctx>): Promise<ImportRunResult<Out>> {
   const { file } = input;
@@ -78,14 +107,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
     await deps.syslog.write('warn', `${profile.label} rejected: ${code}`, { reason: code, detail, ...(profile.logContext ?? {}), file_name: fileName, ...ctx }, input.userId, input.requestId, profile.source);
     throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: code }, commit: true });
   };
-  const guard = guardXlsx(file.originalname ?? '', file.buffer);
-  if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? profile.messages.guardFallback);
-  const wb = new ExcelJS.Workbook();
-  try {
-    await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-  } catch {
-    return reject('not_xlsx', 'The file is not a valid .xlsx workbook.');
-  }
+  const wb = await openWorkbook(file, reject, { guardFallback: profile.messages.guardFallback });
   const text = (c: ExcelJS.Cell) => cellText(c, profile.dateCells);
   const tpl = wb.getWorksheet(TPL_SHEET);
   if (!tpl) return reject('tpl_missing', profile.messages.tplMissing);
