@@ -37,3 +37,15 @@ describe('more table link sources (migration 1089)', () => {
     ]);
   });
 });
+
+describe('warehouse item table link source (migration 3730)', () => {
+  it('types the warehouse item of a contract quantity line as a warehouse_item table link', async () => {
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, source_key, is_active FROM register_table_links WHERE register_key = 'contract_boq' ORDER BY 1`);
+    expect(r.rows).toEqual([{ k: 'contract_boq.warehouse_item_id', source_key: 'warehouse_item', is_active: true }]);
+  });
+  it('the source is allowed by the check and the picker still needs a signed-in actor', async () => {
+    const c = await db.query(`SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'register_table_links_source_key_check'`);
+    expect(c.rows[0].d).toContain('warehouse_item');
+    await expect(db.query(`SELECT table_link_options('warehouse_item')`)).rejects.toThrow(/no signed-in actor/);
+  });
+});
