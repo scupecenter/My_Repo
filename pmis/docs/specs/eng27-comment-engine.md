@@ -37,6 +37,6 @@ Not comments: the `messages` module (direct messages) is a different system and 
 
 Nothing is widened. The new function applies the visibility checks of the door it replaces for that kind. The legacy doors keep their grants and stay callable.
 
-## Left as they are, and why
+## System notes (migration 3122)
 
-The rejection note and the merge note are written inside other workflows' functions that other open PRs replace whole; patching them in place would be unsafe. They are system notes with no author action, mentions or notification, so they do not share the user door's steps.
+The rejection note in `wf_reject` (0015) and the merge note in `reg_triage_act` (0340) used to insert into `comments` themselves. Both now call `comment_system_note(task, entity_type, entity_id, region, author, body, rejection)`, which does that one INSERT (same columns and values, so the rows are identical). A system note has no mentions or notification, as before. The two functions are patched in place with marker checks that raise if the marker is missing; a later whole-function replacement by another migration goes back to the direct INSERT with the same result. The helper is definer only.
