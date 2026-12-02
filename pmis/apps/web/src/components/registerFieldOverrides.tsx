@@ -26,6 +26,12 @@ export type DrawerFieldArgs = {
   declaredLinks: RegisterLink[] | undefined;
 };
 
+/** L2: the number typed in the record (a text field whose code ends in _no, _number or _ref) that the closest-record suggestion matches against. */
+function linkHint(data: Record<string, unknown>, except: string): string {
+  for (const [k, v] of Object.entries(data)) if (k !== except && /(_no|_number|_ref)$/.test(k) && typeof v === 'string' && v.trim() !== '') return v.trim().slice(0, 100);
+  return '';
+}
+
 type Rule = (a: DrawerFieldArgs) => ReactNode | undefined;
 
 const rules: Rule[] = [
@@ -54,7 +60,7 @@ const rules: Rule[] = [
     ? <SupplierSelect value={a.data[a.f.code]} onChange={(v) => a.set(a.f.code, v)} editable={a.editable} invalid={a.invalid} />
     : undefined,
   (a) => a.registerKey !== 'hlc' && a.declaredLinks?.some((l) => l.field === a.f.code)
-    ? <RecordLinkSelect registerKey={a.registerKey} field={a.f.code} siteId={a.site?.id} value={a.data[a.f.code]} onChange={(v) => a.set(a.f.code, v)} editable={a.editable} invalid={a.invalid} targetLabel={a.declaredLinks?.find((l) => l.field === a.f.code)?.target_register} />
+    ? <RecordLinkSelect registerKey={a.registerKey} field={a.f.code} siteId={a.site?.id} value={a.data[a.f.code]} onChange={(v) => a.set(a.f.code, v)} editable={a.editable} invalid={a.invalid} targetLabel={a.declaredLinks?.find((l) => l.field === a.f.code)?.target_register || a.declaredLinks?.find((l) => l.field === a.f.code)?.target_source || undefined} hint={linkHint(a.data, a.f.code)} />
     : undefined,
 ];
 
