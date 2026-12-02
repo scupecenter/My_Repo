@@ -4,6 +4,7 @@ import { useAccessRequests, useCatalogue, useDecideAccessRequest, useProfiles, u
 import type { PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
 
 /**
  * N-045 option B, admin side: the open access requests. Approve picks a profile and a module, adds View to that profile through the existing profile
@@ -58,15 +59,15 @@ export function AccessRequestsPanel() {
           {dlg.kind === 'approve' && (
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="block text-sm font-semibold">{t('accessReq.profile')}
-                <select className="input mt-1 font-normal" data-testid="access-profile" value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+                <Select className="input mt-1 font-normal" data-testid="access-profile" value={profileId} onChange={(e) => setProfileId(e.target.value)}>
                   <option value="">{t('accessReq.choose')}</option>
                   {(profiles.data ?? []).filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name_en}</option>)}
-                </select></label>
+                </Select></label>
               <label className="block text-sm font-semibold">{t('accessReq.module')}
-                <select className="input mt-1 font-normal" data-testid="access-module" value={moduleKey} onChange={(e) => setModuleKey(e.target.value)}>
+                <Select className="input mt-1 font-normal" data-testid="access-module" value={moduleKey} onChange={(e) => setModuleKey(e.target.value)}>
                   <option value="">{t('accessReq.choose')}</option>
                   {(cat.data?.modules ?? []).filter((m) => (m.actions ?? []).includes('view' as never)).map((m) => <option key={m.key} value={m.key}>{m.name_en}</option>)}
-                </select></label>
+                </Select></label>
             </div>
           )}
         </FormDialog>

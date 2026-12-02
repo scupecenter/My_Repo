@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/Select';
 
 /**
  * Settings > Registers > Fill linked records (automation item 9, migration 0772). A rule says: when a record of this register gets its final approval, copy this field of it
@@ -59,20 +60,20 @@ export function LinkFills() {
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('linkFills.add_title')}>
           <label className="text-sm font-semibold">{t('linkFills.link')}
-            <select className="input mt-1 font-normal" data-testid="lf-new-link" value={n.link} onChange={(e) => setN({ link: e.target.value, source_field: '', target_field: '' })}>
+            <Select className="input mt-1 font-normal" data-testid="lf-new-link" value={n.link} onChange={(e) => setN({ link: e.target.value, source_field: '', target_field: '' })}>
               <option value="">{t('linkFills.pick')}</option>
               {links.map((l) => <option key={`${l.register_key}/${l.link_field}`} value={`${l.register_key}/${l.link_field}`}>{l.register_key}.{l.link_field} &rarr; {l.target_register}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('linkFills.from')}
-            <select className="input mt-1 font-normal" data-testid="lf-new-source" value={n.source_field} onChange={(e) => setN({ ...n, source_field: e.target.value, target_field: '' })}>
+            <Select className="input mt-1 font-normal" data-testid="lf-new-source" value={n.source_field} onChange={(e) => setN({ ...n, source_field: e.target.value, target_field: '' })}>
               <option value="">{t('linkFills.pick')}</option>
               {(sel?.source_fields ?? []).map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('linkFills.to')}
-            <select className="input mt-1 font-normal" data-testid="lf-new-target" value={n.target_field} onChange={(e) => setN({ ...n, target_field: e.target.value })}>
+            <Select className="input mt-1 font-normal" data-testid="lf-new-target" value={n.target_field} onChange={(e) => setN({ ...n, target_field: e.target.value })}>
               <option value="">{t('linkFills.pick')}</option>
               {targets.map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
-            </select></label>
+            </Select></label>
           <button className="btn" data-testid="lf-new-add" disabled={!addable}
             onClick={() => {
               if (!sel) return;
