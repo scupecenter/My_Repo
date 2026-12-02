@@ -72,6 +72,13 @@ export function FieldPwaSettings() {
             {t('fps.q_snag_status')}
           </label>
         </Tip>
+        <Tip text={t('fps.q_checklist_hint')}>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid="fps-q-checklist-tick" checked={(v.queue_kinds ?? []).includes('checklist_tick')}
+              onChange={(e) => setF({ ...v, queue_kinds: e.target.checked ? [...new Set([...(v.queue_kinds ?? []), 'checklist_tick'])] : (v.queue_kinds ?? []).filter((k) => k !== 'checklist_tick') })} />
+            {t('fps.q_checklist_tick')}
+          </label>
+        </Tip>
         <FieldErr errs={errs} path="/sections/field_pwa/queue_kinds" />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
