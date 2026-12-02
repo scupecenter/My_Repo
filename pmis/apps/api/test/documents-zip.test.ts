@@ -134,11 +134,32 @@ describe('bulk zip', () => {
     expect((await outsider.api.call('get', `/jobs/${s.body.id}`)).status).toBe(404);
     expect((await outsider.api.call('get', `/exports/zip/${s.body.id}/download`)).status).toBe(404);
     expect((await f.e.api.call('get', '/jobs/not-a-uuid')).status).toBe(404);
+    // the owner check in code answers the same 404 even when the stranger holds the download right and can see the job row
+    const sameRegion = await actor(app, db, { level: 'entry', regions: [2], grants: DOC_GRANTS });
+    expect((await sameRegion.api.call('get', `/jobs/${s.body.id}`)).status).toBe(404);
+    expect((await sameRegion.api.call('get', `/exports/zip/${s.body.id}/download`)).status).toBe(404);
     expect((await f.e.api.call('get', `/exports/zip/${s.body.id}/download`).buffer(true)).status).toBe(200);
     // an expired export is gone (410)
     await db.query(`UPDATE document_export_jobs SET expires_at = now() - interval '1 minute' WHERE id = $1`, [s.body.id]);
     const gone = await f.e.api.call('get', `/exports/zip/${s.body.id}/download`);
     expect(gone.status).toBe(410);
     expect(gone.body.code).toBe('export_expired');
+  });
+});
+
+describe('site acceptance pack (field mode phase 4)', () => {
+  it('needs one site and no other filter, and a site without approved acceptance documents has nothing to pack', async () => {
+    const f = await docFlow(app, db, 'A2', { region: 2 });
+    await upload(f.e.api, f.taskId, (await slotOf(f.e.api, f.taskId, 'A2')).id, PDF, 'not-acceptance.pdf');
+    const noSite = await f.e.api.call('post', '/exports/zip', { pack: 'acceptance', stage_code: 'MS1' });
+    expect(noSite.status).toBe(422);
+    expect(noSite.body.errors[0]).toMatchObject({ path: '/pack', code: 'pack_scope' });
+    const filtered = await f.e.api.call('post', '/exports/zip', { pack: 'acceptance', site_id: f.site.id, doc_code: 'A2' });
+    expect(filtered.status).toBe(422);
+    const empty = await f.e.api.call('post', '/exports/zip', { pack: 'acceptance', site_id: f.site.id });
+    expect(empty.status).toBe(422);
+    expect(empty.body.errors[0]).toMatchObject({ code: 'no_files' });
+    const unknown = await f.e.api.call('post', '/exports/zip', { pack: 'other', site_id: f.site.id });
+    expect(unknown.status).toBe(422);
   });
 });
