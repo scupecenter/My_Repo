@@ -6,7 +6,7 @@ import { Bar, Card, pct } from "./dashboardBits";
 type Ops = DashboardOps | undefined;
 
 /**
- * Phase scope (contract 0.15.367; approved by Ahmed 2026-11-27): the registered, not cancelled sites per project phase, how many are on air, and the
+ * Phase scope (contract 0.15.367): the registered, not cancelled sites per project phase, how many are on air, and the
  * target derived from the scope (all its sites; the monthly On-Air target from the planned dates). Read only; nothing here is typed by anyone.
  */
 export function OpsPhaseCard({ ops }: { ops: Ops }) {
