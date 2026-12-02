@@ -69,10 +69,13 @@ export class FinanceControlsService {
   /** Every order with its figures (flags empty when it is fine). `received_known` is false when the caller may not view the warehouse register. */
   private async figures(tol: number, only: string | null): Promise<{ rows: MatchRow[]; received_known: boolean } | null> {
     const one = (col: string) => (only === null ? Prisma.sql`true` : Prisma.sql`${Prisma.raw(col)} = ${only}`);
-    const bv = await this.vis('contract_boq', 'r');
-    const iv = await this.vis('invoices', 'r');
-    const wv = await this.vis('warehouse', 'r');
-    if (bv === null || iv === null) return null;
+    const bRegs = await this.access.regions('contract_boq', 'view');
+    const iRegs = await this.access.regions('invoices', 'view');
+    const wRegs = await this.access.regions('warehouse', 'view');
+    if ((bRegs !== null && bRegs.length === 0) || (iRegs !== null && iRegs.length === 0)) return null;
+    const bv: Prisma.Sql = bRegs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${bRegs}::int[]))`;
+    const iv: Prisma.Sql = iRegs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${iRegs}::int[]))`;
+    const wv: Prisma.Sql | null = wRegs !== null && wRegs.length === 0 ? null : wRegs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${wRegs}::int[]))`;
     const lines = await this.db.tx.$queryRaw<{ po: string; item: string | null; qty: string; price: string | null }[]>(Prisma.sql`
       SELECT r.data ->> 'procurement_record_id' AS po, nullif(r.data ->> 'warehouse_item_id', '') AS item,
              coalesce(nullif(r.data ->> 'contract_qty', '')::numeric, 0) AS qty, nullif(r.data ->> 'unit_price', '') AS price
@@ -162,7 +165,8 @@ export class FinanceControlsService {
       Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
     const tol = typeof s?.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
     const mode: InvoiceMatch['mode'] = s?.block_payment === true ? 'block' : 'warn';
-    const iv = await this.vis('invoices', 'r');
+    const iRegs = await this.access.regions('invoices', 'view');
+    const iv: Prisma.Sql | null = iRegs !== null && iRegs.length === 0 ? null : iRegs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${iRegs}::int[]))`;
     const none = (state: InvoiceMatch['state'], order: string | null, thisAmount: number | null): InvoiceMatch => ({
       state, mode, tolerance_pct: tol, order_id: order, po_wo_no: null, ordered_value: null, received_value: null, invoiced_before: null, this_invoice: thisAmount, over_billed_by: null });
     if (iv === null) return none('not_visible', null, null);
