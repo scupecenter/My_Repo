@@ -42,11 +42,14 @@ import { SITE_MASTER_MASTER, SITE_MASTER_NAV } from '@/lib/siteMasterMenus';
 import { fmtDate } from '@/lib/time';
 import { DEFAULT_STREAMS, DEFAULT_VIEWS, DISMANTLE_CODE, isRealStream, statusOf, streamName, viewName } from '@/lib/streams';
 import { useFixedListCodes } from '@/api/lists';
+import { useDelayRiskList } from '@/api/delayRisk';
+import { DelayRiskChip } from '@/components/DelayRiskChip';
 
 const ROWS = { comfortable: 52, normal: 45, compact: 38 } as const;
 const DEFS_ALL: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'scenario', w: 120, min: 80 }, { id: 'status', w: 130, min: 90 }, { id: 'pipeline', w: 170, min: 120 }, { id: 'late', w: 80, min: 60 }, { id: 'locks', w: 100, min: 70 }, { id: 'gaps', w: 100, min: 70 }];
+const RISK_COL: ColDef = { id: 'risk', w: 90, min: 60 };
 const DEFS_STREAM: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'stream_status', w: 130, min: 90 }, { id: 'stage', w: 150, min: 90 }, { id: 'progress', w: 90, min: 60 }, { id: 'late', w: 80, min: 60 }, { id: 'milestone', w: 120, min: 90 }];
-const LABEL: Record<string, string> = { rowno: 'tstd.rowno', code: 'sites.code', name: 'sites.name', region: 'sites.region', scenario: 'sites.scenario', status: 'sites.status', pipeline: 'sites.pipeline', late: 'sites.late', stream_status: 'sites.stream_status', stage: 'sites.current_stage', progress: 'sites.progress', milestone: 'sites.milestone', locks: 'sites.locks', gaps: 'sites.gaps' };
+const LABEL: Record<string, string> = { rowno: 'tstd.rowno', code: 'sites.code', name: 'sites.name', region: 'sites.region', scenario: 'sites.scenario', status: 'sites.status', pipeline: 'sites.pipeline', late: 'sites.late', stream_status: 'sites.stream_status', stage: 'sites.current_stage', progress: 'sites.progress', milestone: 'sites.milestone', locks: 'sites.locks', gaps: 'sites.gaps', risk: 'delayRisk.col' };
 const F_KEYS = ['q', 'region_id', 'scenario', 'overall_status', 'stage_code'] as const;
 // P10: what a saved view of the Site Register keeps (the filters of the URL, the quick filter included).
 const VIEW_EMPTY = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '', bucket: '' };
@@ -215,7 +218,12 @@ export function Sites() {
   const defsMenu: ColDef[] = [ROWNO_COL, ...mCols.map((c) => (c.ord === 2 ? { id: 'c2', w: 110, min: 70, pinned: true } : c.ord === 4 ? { id: 'c4', w: 220, min: 100, max: 340, pinned: true } : { id: `c${c.ord}`, w: 150, min: 70, max: 400 }))];
   const mCol = (id: string) => mCols.find((c) => `c${c.ord}` === id);
   // per user and per screen (W8 item 4: the Display options too); the wide table of a menu keeps its own
-  const tbl = useTablePrefs(menuList ? `sites-menu-${menuKey}` : asWide ? `sites-wide-${menuKey}` : real ? 'sites-stream' : 'sites', menuList ? defsMenu : real ? DEFS_STREAM : DEFS_ALL);
+  // N-137: the Risk column exists only while the delay risk switch is on (Settings > Dashboard); the Master menu lists keep their own columns.
+  const riskQ = useDelayRiskList({ limit: 500 });
+  const riskOn = !!riskQ.data?.enabled;
+  const riskBySite = useMemo(() => new Map((riskQ.data?.items ?? []).map((r) => [r.site_id, r])), [riskQ.data]);
+  const defsList = useMemo(() => { const b = real ? DEFS_STREAM : DEFS_ALL; return riskOn ? [...b, RISK_COL] : b; }, [real, riskOn]);
+  const tbl = useTablePrefs(menuList ? `sites-menu-${menuKey}` : asWide ? `sites-wide-${menuKey}` : real ? 'sites-stream' : 'sites', menuList ? defsMenu : defsList);
   const fromRows = menuList || asWide; // the rows come from GET /site-master/{menu}/rows
   const nRows = fromRows ? mRows.length : items.length;
   const ROW = ROWS[tbl.density] + (tbl.display.wrap ? WRAP_EXTRA : 0);
@@ -296,6 +304,7 @@ export function Sites() {
       case 'milestone': return st?.milestone_date ?? null;
       case 'locks': return [t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked'), CHIP_PX];
       case 'gaps': return s.data_gaps ? [String(s.data_gaps), CHIP_PX] : null;
+      case 'risk': return [String(riskBySite.get(s.id)?.score ?? ''), CHIP_PX];
       case 'late': { const n = real ? st?.late_count : s.late_task_count; return n ? [String(n), CHIP_PX] : null; }
       default: return null;
     }
@@ -326,6 +335,7 @@ export function Sites() {
       case 'status': return <StatusChip tone={TONE[s.overall_status]} text={t(`status.${s.overall_status}`)}>{t(`status.${s.overall_status}`)}</StatusChip>;
       case 'pipeline': return <MiniRail rail={s.rail} />;
       case 'locks': return <Tip text={t(s.workflow_locks === false ? 'locks.legend_open' : 'locks.legend_locked')}><span className="inline-flex" data-testid={`site-locks-legend-${s.site_code}`}><StatusChip tone={s.workflow_locks === false ? 'bg-waitBg text-waitInk' : 'bg-lockBg text-lockInk'} testid={`site-locks-${s.site_code}`} text={t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked')}>{t(s.workflow_locks === false ? 'locks.col_open' : 'locks.col_locked')}</StatusChip></span></Tip>;
+      case 'risk': return <DelayRiskChip risk={riskBySite.get(s.id)} testid={`site-risk-${s.site_code}`} />;
       case 'gaps': return s.data_gaps ? <StatusChip tone="bg-lateBg text-lateInk" testid={`site-gaps-${s.site_code}`}>{s.data_gaps}</StatusChip> : <Empty />;
       default: { // late
         const n = real ? st?.late_count : s.late_task_count;

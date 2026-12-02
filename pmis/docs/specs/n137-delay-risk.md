@@ -1,12 +1,12 @@
 # N-137 Predictive delay risk (spec)
 
-Status: draft, built in this PR in steps (spec and plan first). Date: 2026-12-02. Migrations 2790-2829 only.
+Status: built in this PR. Date: 2026-12-02. Migrations 2790-2829 only.
 
 ## What it is
 A risk score from 0 to 100 for every site, worked out by four transparent rules. No machine learning. Every point of the score can be traced to a rule, a count and a threshold, and the screen shows that breakdown. The score is read-only: it changes no state, owner, date or permission.
 
 The score is shown as:
-1. a Risk column in the site lists (Site Master grid, Sites list),
+1. a Risk column in the Sites list (both layouts of the list; the Site Master menu lists keep their own Master columns, which are stored fields, not computed ones),
 2. dashboard widgets (a Risk summary: count of sites per band, and the ten highest sites),
 3. notifications through the existing alert rules (a new kind, see below).
 
@@ -34,10 +34,9 @@ Bands: green below `amber_from`, amber from `amber_from` up to `red_from`, red f
 - Region scope: every read runs under the caller's row security, so a user sees only the sites of their regions.
 
 ## Data contract
-- `GET /delay-risk/settings` and `PUT /delay-risk/settings` (If-Match, reason): the setting.
-- `GET /delay-risk/sites` (paged, filter by band, region, search): `{items:[{site_id, site_code, score, band, parts:[{code, points, count, threshold}]}], summary:{green, amber, red}, enabled}`. 404-free: with the switch off it returns `enabled:false` and no items.
-- `GET /sites/{id}/delay-risk`: one site with its breakdown (drawn in the site page and the column tooltip).
-- Contract version bullet, schemas `DelayRiskSettings`, `DelayRiskSite`, `DelayRiskPart`.
+- `GET` and `PUT /settings/dashboard/delay-risk` (If-Match, reason): the setting.
+- `GET /dashboard/delay-risk` (filters `band`, `site_id`, `limit`): `{enabled, summary:{green, amber, red}, items:[{site_id, site_code, region_id, score, band, parts:[{code, count, points, threshold_days}]}]}`. With the switch off it returns `enabled:false` and no items. One site's breakdown is the same call with `site_id`; the column tooltip shows it.
+- Contract 0.15.1700: schemas `DelayRisk`, `DelayRiskInput`, `DelayRiskList`, `DelayRiskSite`, `DelayRiskPart`.
 
 ## Screens (phones included)
 - Settings > Dashboard > Delay risk: switch (default off), one card per rule (on/off, weight, window, full-at), band limits, a live preview of the score of the ten highest sites, save with reason.
@@ -50,6 +49,6 @@ No prediction of dates, no per-user weights, no history chart of the score, no a
 
 ## Objects this adds (for the owner review in the PR body)
 - Setting row `dashboard.delay_risk` (no new table).
-- Functions (SECURITY DEFINER, search_path pinned): `delay_risk_catalogue()`, `delay_risk_json()`, `admin_save_delay_risk(jsonb, text, integer)`, `site_delay_risk_all()`, `site_delay_risk(uuid)`; new EXECUTE grants for the app role on the reader functions and the writer.
-- Alert rule kind `site_delay_risk` (constraint and function patch, no new table).
+- Functions (search_path pinned, owner pmis_definer): `delay_risk_catalogue()`, `delay_risk_json()`, `admin_save_delay_risk(jsonb, text, integer)` (SECURITY DEFINER) and `site_delay_risk_all()` (SECURITY INVOKER, row security applies). Four new EXECUTE grants to `pmis_app` and `pmis_definer` (migration 2790).
+- Alert rule kind `site_delay_risk {band}` (migration 2791): the kind check, `alert_rule_params_errs()` and `alert_rules_run()` are patched in place, as earlier kinds did. No new table, no new grant.
 - No new permission key and no change to any existing grant or policy.

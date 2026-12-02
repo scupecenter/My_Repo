@@ -6568,6 +6568,43 @@
       "structure_decision": "Your structure proposal was decided"
     }
   },
+  "delayRisk": {
+    "title": "Delay risk",
+    "note": "A risk score from 0 to 100 for every site, from four fixed rules you can see and adjust. No prediction model. The score is shown as a column in the site list, a card on the dashboard and, through the alert rules, as a notification. Off until you turn it on and save; own save, reason and audit row.",
+    "enabled": "Show the delay risk score",
+    "rule_on": "Use this rule",
+    "f_weight": "Most points",
+    "f_days": "Days",
+    "f_full_at": "Full at",
+    "amber_from": "Amber from",
+    "red_from": "Red from",
+    "err_weight": "Whole number from 0 to 100.",
+    "err_days": "Whole number of days from {{min}} to {{max}}.",
+    "err_full": "Whole number from 1 to 1000.",
+    "err_band": "Amber from 1 or more and below red; red is at most 100.",
+    "col": "Risk",
+    "card_title": "Delay risk",
+    "empty": "No site has been scored yet.",
+    "none": "No rule adds points.",
+    "part": "{{rule}}: {{count}} (window {{days}} days), +{{points}}",
+    "band": {
+      "green": "Low",
+      "amber": "Medium",
+      "red": "High"
+    },
+    "rule": {
+      "milestone_open_tasks": "Milestone near, tasks open",
+      "repeated_snags": "Repeated snags",
+      "slow_approvals": "Slow approvals",
+      "late_warehouse_issue": "Late warehouse issue"
+    },
+    "help": {
+      "milestone_open_tasks": "Counts open tasks planned within the window (or already late).",
+      "repeated_snags": "Counts snags raised within the window.",
+      "slow_approvals": "Counts tasks whose review or approval step has been open longer than the days.",
+      "late_warehouse_issue": "Counts pending warehouse issue documents older than the days."
+    }
+  },
   "progressRag": {
     "title": "Progress figure colours",
     "note": "Green and amber for the progress vs plan index (SPI), the progress against plan in points and the weekly velocity of the progress curve. Higher is better. Nothing is coloured until a row is turned on and saved, so the dashboard looks exactly as before. The suggested numbers are not stored until you save. Own save, reason and audit row.",
@@ -10477,6 +10514,7 @@
     "when_kpi_threshold": "{{kpi}} goes {{op}} {{value}}",
     "when_advance_unsettled": "an advance stays unsettled for {{days}} days",
     "when_invoice_due_soon": "an invoice is due within {{days}} days",
+    "when_site_delay_risk": "the delay risk of a site reaches {{state}} or worse",
     "when_link_conflict": "at least {{min}} approved row(s) of a register link still point to an open record",
     "when_link_orphans": "at least {{min}} row(s) of a register link point to a missing record"
   },
@@ -10550,6 +10588,9 @@
     "auto_snag_severity": "Severity",
     "auto_snag_scope": "Stream",
     "auto_snag_note": "The snag is raised by the internal System actor, and the audit log names System with the reason \"automatic, rule\" and the rule code. Nothing is written to the record.",
+    "kind_site_delay_risk": "Site delay risk is high",
+    "kind_site_delay_risk_help": "Fires weekly for every active site whose delay risk (Settings > Dashboard > Delay risk) is in the chosen band or worse. Nothing fires while the delay risk switch is off. Placeholders: {{site}}, {{region}}, {{value}} (score 0 to 100), {{band}}.",
+    "risk_band": "From band",
     "kind_link_conflict": "Closed record with an open linked record",
     "kind_link_conflict_help": "Fires weekly for every declared register link that has at least the minimum number of approved records whose linked record in the target register is still open (neither approved nor voided). Leave register and field empty to check every link. Only a notification is sent; no record is changed. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
     "kind_link_orphans": "Links leave records dangling",

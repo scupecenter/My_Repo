@@ -34,7 +34,7 @@ const CR = () => (C().contractorRules ??= initCfg().contractorRules);
 /** Contractor performance (contract 0.15.89): demo thresholds, kept in memory; the report is computed from them in the mock like the API does. */
 const PERF_DEFAULT = { min_sample: 3, snag_overdue_pct: { amber: 10, red: 25 }, snag_return_pct: { amber: 20, red: 40 }, quality_fail_pct: { amber: 10, red: 20 }, contract_expiry_days: { amber: 60, red: 15 } };
 interface AlertRuleRow {
-  id: string; code: string; kind: 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict'; params: Record<string, unknown>; audience: Record<string, unknown>;
+  id: string; code: string; kind: 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict' | 'site_delay_risk'; params: Record<string, unknown>; audience: Record<string, unknown>;
   title_en: string; title_ar: string; body_en: string; body_ar: string; link: string | null; enabled: boolean; locked: boolean; version: number;
   created_at: string; updated_at: string;
 }
@@ -554,6 +554,21 @@ const snapView = () => ({ ...snapState });
 let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
 const tabView = () => ({ ...tabState });
 /** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
+// ------------------------------------------------------------------ predictive delay risk (contract 0.15.1700, N-137)
+const DR_RULES = [
+  { code: 'milestone_open_tasks', label_en: 'Milestone approaching with open tasks', label_ar: 'معلم قريب مع مهام مفتوحة', weight: 35, days: 14, full_at: 5, days_min: 1, days_max: 365 },
+  { code: 'repeated_snags', label_en: 'Repeated snags', label_ar: 'ملاحظات متكررة', weight: 25, days: 90, full_at: 4, days_min: 1, days_max: 730 },
+  { code: 'slow_approvals', label_en: 'Slow approvals', label_ar: 'موافقات بطيئة', weight: 20, days: 5, full_at: 4, days_min: 1, days_max: 365 },
+  { code: 'late_warehouse_issue', label_en: 'Late warehouse issue', label_ar: 'صرف مستودع متأخر', weight: 20, days: 3, full_at: 2, days_min: 1, days_max: 365 },
+];
+let drState: { version: number; enabled: boolean; amber_from: number; red_from: number; saved: Record<string, { enabled: boolean; weight: number; days: number; full_at: number }>; updated_at: string | null } = { version: 0, enabled: false, amber_from: 30, red_from: 60, saved: {}, updated_at: null };
+const drView = () => ({
+  enabled: drState.enabled, amber_from: drState.amber_from, red_from: drState.red_from,
+  rules: DR_RULES.map((c) => ({ code: c.code, label_en: c.label_en, label_ar: c.label_ar, days_min: c.days_min, days_max: c.days_max, default_weight: c.weight, default_days: c.days, default_full_at: c.full_at,
+    enabled: drState.saved[c.code]?.enabled ?? true, weight: drState.saved[c.code]?.weight ?? c.weight, days: drState.saved[c.code]?.days ?? c.days, full_at: drState.saved[c.code]?.full_at ?? c.full_at })),
+  version: drState.version, updated_at: drState.updated_at, updated_by: null,
+});
+
 const RAG_CAT = [
   { code: 'spi', label_en: 'Progress vs plan index (SPI)', label_ar: 'مؤشر التقدم مقابل الخطة (SPI)', unit: 'index', min: 0, max: 5, default_green: 0.95, default_amber: 0.85 },
   { code: 'progress_gap', label_en: 'Progress against plan (points)', label_ar: 'التقدم مقابل الخطة (نقاط)', unit: 'points', min: -100, max: 100, default_green: -2, default_amber: -5 },
@@ -913,6 +928,30 @@ export const settingsHandlers = [
     fmState = { ...fmState, version: fmState.version + 1, method: b.method!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fmView(), tag(fmState.version));
   }),
+  http.get(`${B}/settings/dashboard/delay-risk`, () => { const g = guard(); if (g) return g; return HttpResponse.json(drView(), tag(drState.version)); }),
+  http.put(`${B}/settings/dashboard/delay-risk`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, drState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: unknown; amber_from?: unknown; red_from?: unknown; rules?: Record<string, { enabled?: unknown; weight?: unknown; days?: unknown; full_at?: unknown }>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    const saved: typeof drState.saved = {};
+    for (const c of DR_RULES) {
+      const it = b.rules?.[c.code];
+      if (!it || typeof it.enabled !== 'boolean' || typeof it.weight !== 'number' || typeof it.days !== 'number' || typeof it.full_at !== 'number') { errs.push({ path: `/rules/${c.code}`, code: 'required' }); continue; }
+      if (!Number.isInteger(it.weight) || it.weight < 0 || it.weight > 100) errs.push({ path: `/rules/${c.code}/weight`, code: 'invalid' });
+      else if (!Number.isInteger(it.days) || it.days < c.days_min || it.days > c.days_max) errs.push({ path: `/rules/${c.code}/days`, code: 'invalid' });
+      else if (!Number.isInteger(it.full_at) || it.full_at < 1 || it.full_at > 1000) errs.push({ path: `/rules/${c.code}/full_at`, code: 'invalid' });
+      else saved[c.code] = { enabled: it.enabled, weight: it.weight, days: it.days, full_at: it.full_at };
+    }
+    if (typeof b.enabled !== 'boolean' || typeof b.amber_from !== 'number' || typeof b.red_from !== 'number') errs.push({ path: '/', code: 'required' });
+    else if (b.amber_from < 1 || b.amber_from >= b.red_from || b.red_from > 100) errs.push({ path: '/amber_from', code: 'invalid_order' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    drState = { version: drState.version + 1, enabled: b.enabled as boolean, amber_from: b.amber_from as number, red_from: b.red_from as number, saved, updated_at: new Date().toISOString() };
+    return HttpResponse.json(drView(), tag(drState.version));
+  }),
+  http.get(`${B}/dashboard/delay-risk`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: drState.enabled, summary: { green: 0, amber: 0, red: 0 }, items: [] }); }),
   http.get(`${B}/settings/dashboard/progress-rag`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ragView(), tag(ragState.version)); }),
   http.put(`${B}/settings/dashboard/progress-rag`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
@@ -2601,7 +2640,7 @@ export const settingsHandlers = [
     return HttpResponse.json({
       rules: ALERT_RULES,
       catalogue: {
-        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }],
+        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'site_delay_risk', params: ['band'] }],
         kpis: [{ code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower' }, { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower' }],
         audiences: ['system_admin', 'module'],
         templates: [
@@ -2618,11 +2657,11 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
-    if (typeof b.kind !== 'string' || !['weekly_status_missing', 'record_idle', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike', 'link_conflict'].includes(b.kind)) return fields({ path: '/kind', code: 'invalid' });
+    if (typeof b.kind !== 'string' || !['weekly_status_missing', 'record_idle', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike', 'link_conflict', 'site_delay_risk'].includes(b.kind)) return fields({ path: '/kind', code: 'invalid' });
     if (ALERT_RULES.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
     const row = {
       id: `00000000-0000-4000-8000-${String(ALERT_RULES.length + 1).padStart(12, '0')}`,
-      code: String(b.code), kind: b.kind as 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict',
+      code: String(b.code), kind: b.kind as 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict' | 'site_delay_risk',
       params: (b.params ?? {}) as Record<string, unknown>, audience: (b.audience ?? { type: 'system_admin' }) as Record<string, unknown>,
       title_en: String(b.title_en ?? ''), title_ar: String(b.title_ar ?? ''), body_en: String(b.body_en ?? ''), body_ar: String(b.body_ar ?? ''),
       link: (b.link ?? null) as string | null, enabled: b.enabled !== false, locked: b.locked === true, version: 1,

@@ -58,7 +58,7 @@ const EMPTY: Form = {
 
 const toForm = (r: AlertRule): Form => ({
   id: r.id, version: r.version, code: r.code, kind: r.kind,
-  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), min_rows: String(r.params.min_rows ?? '1'),
+  register_key: String(r.params.register_key ?? ''), date_field: String(r.params.date_field ?? ''), state: String(r.params.state ?? r.params.band ?? ''), days: String((r.kind === 'date_approaching' || r.kind === 'dlp_ending') ? (r.params.days_before ?? '7') : (r.params.days ?? '7')), field_code: String(r.params.field_code ?? ''), min_rows: String(r.params.min_rows ?? '1'),
   fail_values: Array.isArray(r.params.fail_values) ? (r.params.fail_values as unknown[]).map(String).join(', ') : '', snag_field: String(r.params.snag_field ?? ''),
   auto_snag: typeof r.params.auto_snag === 'object' && r.params.auto_snag !== null,
   as_type: String((r.params.auto_snag as Record<string, unknown> | undefined)?.snag_type ?? ''), as_severity: String((r.params.auto_snag as Record<string, unknown> | undefined)?.severity ?? ''), as_scope: String((r.params.auto_snag as Record<string, unknown> | undefined)?.scope ?? 'CW'),
@@ -80,6 +80,7 @@ const toBody = (f: Form): AlertRuleInput => ({
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days) }
     : f.kind === 'region_progress_drop' ? { points: Number(f.points), days: Number(f.days) }
     : f.kind === 'stuck_site' ? { days: Number(f.days) }
+    : f.kind === 'site_delay_risk' ? { band: f.state === 'amber' ? 'amber' : 'red' }
     : f.kind === 'dlp_ending' ? { days_before: Number(f.days) }
     : f.kind === 'result_failed' ? { register_key: f.register_key, field_code: f.field_code.trim(), fail_values: f.fail_values.split(',').map((x) => x.trim()).filter(Boolean), ...(f.snag_field.trim() ? { snag_field: f.snag_field.trim() } : {}), ...(f.auto_snag ? { auto_snag: { snag_type: f.as_type.trim(), severity: f.as_severity.trim(), scope: f.as_scope } } : {}) }
     : f.kind === 'contractor_rejection_spike' ? { days: Number(f.days), min_rejections: Number(f.min_rej), factor: Number(f.factor) }
@@ -286,6 +287,13 @@ export function AlertRules() {
                 )}
               </div>
             </div>
+          )}
+          {v.kind === 'site_delay_risk' && (
+            <label className="block text-sm font-semibold">{t('alertRules.risk_band')}
+              <select className="input mt-1 w-40 font-normal" data-testid="ar-band" value={v.state === 'amber' ? 'amber' : 'red'} onChange={(e) => setF({ ...v, state: e.target.value })}>
+                <option value="red">{t('delayRisk.band.red')}</option>
+                <option value="amber">{t('delayRisk.band.amber')}</option>
+              </select></label>
           )}
           {v.kind === 'stuck_site' && (
             <label className="block text-sm font-semibold" title={t('alertRules.idle_hint')}>{t('alertRules.idle_days')}

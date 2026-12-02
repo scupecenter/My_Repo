@@ -220,6 +220,7 @@ info:
     - 0.15.879 (2026-11-29): the 0593 site-complexity coefficients derive from the request's own applicability aggregation `_dic` instead of a separate pass over task_instances / site_snapshots (Package 2; migration 0879, mirror `db/sql/879_dscf_from_dic.sql`). Unfiltered views are exactly unchanged. Filtered and regional views, live and snapshot, average the coefficient denominator over their in-scope sites and follow the view's exclude-overrides flag, so their weighted figures shift slightly (the weekly snapshot stores the region-local figures from now on; stored per-site rows are unchanged). No endpoint, shape or permission change.
     - 0.15.430 (2026-11-28): the weekday of the weekly dashboard snapshot is editable (Settings review gap 3; migration 0570, mirror `db/sql/569_snapshot_weekday.sql`). Additive. `GET /settings/dashboard/snapshot-schedule` (`getSnapshotSchedule`, needs `dashboard.view`) and `PUT /settings/dashboard/snapshot-schedule` (`setSnapshotSchedule`, `admin.settings` edit for all regions, reason, If-Match, audited as `snapshot_weekday_update` with before and after): the existing setting `dashboard.snapshot_weekday` (0 = Sunday to 6 = Saturday, Africa/Tripoli dates, default 4 = Thursday). The nightly job reads the same setting as before. `dashboard.snapshot_every_days` is NOT exposed: it has been unused since migration 0046 (only the weekday drives the weekly snapshot, and a month-end snapshot is taken on the last day of each month), so a field for it would change nothing. A change applies from the next snapshot; stored snapshots are never moved or rewritten. No new table.
     - 0.15.431 (2026-11-28): the number of weeks the dashboard forecast averages is editable (Settings review gap 4; migration 0572, mirror `db/sql/571_forecast_window.sql`). Additive. `GET /settings/dashboard/forecast-window` (`getForecastWindow`, needs `dashboard.view`) and `PUT /settings/dashboard/forecast-window` (`setForecastWindow`, `admin.settings` edit for all regions, reason, If-Match, audited as `forecast_window_update` with before and after): the new setting `dashboard.forecast_window_weeks` (a whole number 2 to 12, default 4, the value that was fixed in the web code). The progress curve card reads it when it is drawn: the forecast date uses the mean weekly gain over that many last weeks of the saved snapshots. No forecast and no snapshot is stored, so nothing already stored is recomputed or rewritten. No new table.
+    - 0.15.1700 (2026-12-02): predictive delay risk of a site (N-137; migrations 2790 and 2791, mirrors `db/sql/2790_delay_risk.sql` and `db/sql/2791_delay_risk_alert.sql`). Additive. `GET` and `PUT /settings/dashboard/delay-risk` (`getDelayRisk`, `setDelayRisk`; `admin.settings` edit for all regions, reason, If-Match, audited as `delay_risk_update`): the setting `dashboard.delay_risk`, off by default, four rules with weight, window and full-at, and the amber and red limits. `GET /dashboard/delay-risk` (`listDelayRisk`, needs `dashboard.view`, row security of the caller): score 0 to 100, band and the per-rule parts of each site. New alert rule kind `site_delay_risk` {band amber or red, default red}: one in-app notification per site and week while the switch is on; placeholders `{{site}}`, `{{region}}`, `{{value}}` (score), `{{band}}`. No new table, no new permission key.
     - 0.15.432 (2026-11-28): green and amber thresholds for the progress vs plan index (SPI), the progress against plan in points and the weekly velocity are editable (Settings review gap 5; owner choice 2026-11-28: nothing changes on deploy; migration 0573, mirror `db/sql/572_progress_rag.sql`). Additive. `GET /settings/dashboard/progress-rag` (`getProgressRag`, needs `dashboard.view`) and `PUT /settings/dashboard/progress-rag` (`setProgressRag`, `admin.settings` edit for all regions, reason, If-Match, audited as `progress_rag_update` with before and after): the new setting `dashboard.progress_rag`. A figure is coloured only when an admin has turned it on and saved it, so no colour appears until then; the suggested numbers (`default_green`, `default_amber`) are shown in the editor and are not stored. The three figures are NOT rows of the 10-KPI catalogue of `GET /settings/dashboard`, because that catalogue also feeds the counters, the KPI alert rules and the rule that every catalogue KPI has a stored threshold. Higher is better for all three. No new table.
     - 0.15.433 (2026-11-28): a read-only change log for the Dashboard settings and the Goals settings (Settings review gap 6; migration 0576, mirror `db/sql/575_settings_change_log.sql`). Additive. `GET /settings/change-log?scope=dashboard|goals&limit=` (`getSettingsChangeLog`, needs `admin.settings` view, the same right as the screens): the newest audit rows of those settings first (default 50, at most 200), each with the time, the actor, the action, the setting, the reason and the fields that changed with their values before and after. Dashboard scope covers `dashboard.settings`, the health bands, the snapshot weekday, the forecast window and the progress colours; goals scope covers `dashboard.goals`. Nothing is written and no audit row is copied. No new table.
     - 0.15.475 (2026-11-28): outbound notifications to a webhook or an email address (D8, as a Settings page, off by default; migration 0613, mirror `db/sql/612_outbound_integrations.sql`). Additive. `GET /settings/integrations/outbound` (`getOutbound`), `PUT .../enabled` (`setOutboundEnabled`, reason, If-Match), `POST .../destinations` (`createOutboundDestination`), `PUT .../destinations/{id}` (`updateOutboundDestination`), `POST .../destinations/{id}/archive` (`archiveOutboundDestination`) and `GET .../deliveries` (`listOutboundDeliveries`); all need `admin.settings` (view or edit, all regions); every change has a reason and an audit row. The switch `integrations.outbound_enabled` is OFF by default and nothing is sent while it is off or while the `disable_export` lock is on. A destination is an https webhook (signed with HMAC SHA-256 in `x-gsdn-signature` over `<x-gsdn-timestamp>.<body>`; the secret is encrypted with the existing key and never returned; private, loopback and link-local addresses are refused; redirects are not followed; 3 attempts) or an email address (sent through the existing mail outbox). The events are the existing notification kinds listed in `event_kinds`. The payload has the kind, the title, the notification id, the task id, the link and the time, never the recipient or the body. A destination is archived, never deleted. New tables `outbound_destinations` (configuration) and `outbound_deliveries` (a log), both classified in the data reset.
@@ -16627,6 +16628,72 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/delay-risk:
+    get:
+      tags: [settings]
+      operationId: getDelayRisk
+      summary: The predictive delay risk setting (0.15.1700)
+      description: |
+        0.15.1700. The setting `dashboard.delay_risk`: `enabled` (false until an admin saves it), four rules (`milestone_open_tasks`, `repeated_snags`, `slow_approvals`, `late_warehouse_issue`) each with `enabled`, `weight` (0 to 100), `days` and `full_at`, and the band limits `amber_from` and `red_from`. Defaults are carried until the first save. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DelayRisk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDelayRisk
+      summary: Save the predictive delay risk setting (reason, If-Match, audited)
+      description: |
+        0.15.1700. System Admin, or a delegation of `admin.settings` edit for all regions. All four rules are sent. Field errors (422 `validation_failed`): `required`, `invalid`, `invalid_order` (amber at or above red), `unknown_key`. One audit row `delay_risk_update` with before and after.
+      x-db-path: admin_save_delay_risk
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DelayRiskInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DelayRisk'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /dashboard/delay-risk:
+    get:
+      tags: [dashboard]
+      operationId: listDelayRisk
+      summary: Delay risk score of the sites, highest first (0.15.1700)
+      description: |
+        0.15.1700. Read only, needs `dashboard.view`, runs under the caller's row security. With the switch off: `enabled` false, no items. Each item has the score (0 to 100), the band (`green`, `amber`, `red`) and the `parts`: per rule the count found, the points and the window in days, so every point can be traced. `summary` counts the sites per band. Filters: `band`, `site_id`, `limit`.
+      parameters:
+      - {name: band, in: query, required: false, schema: {type: string, enum: [green, amber, red]}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The scores.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DelayRiskList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/change-log:
     get:
       tags: [settings]
@@ -31649,8 +31716,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477).' }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, site_delay_risk] }
+        params: { type: object, additionalProperties: true, description: 'Per kind: site_delay_risk {band?: amber|red}, sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477).' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -31667,7 +31734,7 @@ components:
       required: [code, kind, params, audience, title_en, title_ar, body_en, body_ar]
       properties:
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict] }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, site_delay_risk] }
         params: { type: object, additionalProperties: true }
         audience: { type: object, additionalProperties: true }
         title_en: { type: string, maxLength: 200 }
@@ -35646,6 +35713,89 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    DelayRiskRuleInput:
+      type: object
+      required: [enabled, weight, days, full_at]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        weight: { type: integer, minimum: 0, maximum: 100, description: 'Most points the rule can add.' }
+        days: { type: integer, minimum: 1, maximum: 730, description: 'The window of the rule in days.' }
+        full_at: { type: integer, minimum: 1, maximum: 1000, description: 'The count that gives the full weight.' }
+    DelayRiskInput:
+      type: object
+      required: [enabled, amber_from, red_from, rules]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean, description: 'False (the default): nothing is computed or shown.' }
+        amber_from: { type: integer, minimum: 1, maximum: 99 }
+        red_from: { type: integer, minimum: 2, maximum: 100 }
+        rules:
+          type: object
+          required: [milestone_open_tasks, repeated_snags, slow_approvals, late_warehouse_issue]
+          additionalProperties: false
+          properties:
+            milestone_open_tasks: { $ref: '#/components/schemas/DelayRiskRuleInput' }
+            repeated_snags: { $ref: '#/components/schemas/DelayRiskRuleInput' }
+            slow_approvals: { $ref: '#/components/schemas/DelayRiskRuleInput' }
+            late_warehouse_issue: { $ref: '#/components/schemas/DelayRiskRuleInput' }
+    DelayRiskRule:
+      allOf:
+      - $ref: '#/components/schemas/DelayRiskRuleInput'
+      - type: object
+        required: [code, label_en, label_ar, days_min, days_max, default_weight, default_days, default_full_at]
+        properties:
+          code: { type: string, enum: [milestone_open_tasks, repeated_snags, slow_approvals, late_warehouse_issue] }
+          label_en: { type: string }
+          label_ar: { type: string }
+          days_min: { type: integer }
+          days_max: { type: integer }
+          default_weight: { type: integer }
+          default_days: { type: integer }
+          default_full_at: { type: integer }
+    DelayRisk:
+      description: '0.15.1700. The setting dashboard.delay_risk, rules in the order milestone_open_tasks, repeated_snags, slow_approvals, late_warehouse_issue.'
+      type: object
+      required: [enabled, rules, amber_from, red_from, version]
+      properties:
+        enabled: { type: boolean }
+        rules: { type: array, items: { $ref: '#/components/schemas/DelayRiskRule' } }
+        amber_from: { type: integer }
+        red_from: { type: integer }
+        version: { type: integer, minimum: 0 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    DelayRiskPart:
+      type: object
+      required: [code, count, points, threshold_days]
+      properties:
+        code: { type: string, enum: [milestone_open_tasks, repeated_snags, slow_approvals, late_warehouse_issue] }
+        count: { type: integer, minimum: 0 }
+        points: { type: number }
+        threshold_days: { type: integer }
+    DelayRiskSite:
+      type: object
+      required: [site_id, site_code, region_id, score, band, parts]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        region_id: { type: integer }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        band: { type: string, enum: [green, amber, red] }
+        parts: { type: array, items: { $ref: '#/components/schemas/DelayRiskPart' } }
+    DelayRiskList:
+      type: object
+      required: [enabled, summary, items]
+      properties:
+        enabled: { type: boolean }
+        summary:
+          type: object
+          required: [green, amber, red]
+          properties:
+            green: { type: integer }
+            amber: { type: integer }
+            red: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/DelayRiskSite' } }
     SettingsChangeLog:
       description: '0.15.433. The change log of the Dashboard settings or the Goals settings.'
       type: object

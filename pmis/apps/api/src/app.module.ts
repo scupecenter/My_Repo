@@ -1,3 +1,5 @@
+import { DelayRiskController } from "./dashboard/delay-risk.controller";
+import { DelayRiskService } from "./dashboard/delay-risk.service";
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
@@ -355,6 +357,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      DelayRiskController, // 0.15.1700 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
@@ -411,6 +414,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      DelayRiskService, // 0.15.1700 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)

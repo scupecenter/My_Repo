@@ -48,6 +48,7 @@ import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { CustomWidgetCard } from "./dashboardCustomWidget";
+import { DelayRiskCard } from "./dashboardDelayRisk";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
@@ -2833,6 +2834,7 @@ export function Dashboard() {
               goals: <GoalsPanel />,
               regions: (
                 <>
+                  <DelayRiskCard />
                   {/* regions */}
                   <Card title={t("dash.regions.title")} testid="dash-regions">
                     <div className="overflow-x-auto">

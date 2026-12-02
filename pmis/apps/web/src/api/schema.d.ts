@@ -10781,6 +10781,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/delay-risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The predictive delay risk setting (0.15.1700)
+         * @description 0.15.1700. The setting `dashboard.delay_risk`: `enabled` (false until an admin saves it), four rules (`milestone_open_tasks`, `repeated_snags`, `slow_approvals`, `late_warehouse_issue`) each with `enabled`, `weight` (0 to 100), `days` and `full_at`, and the band limits `amber_from` and `red_from`. Defaults are carried until the first save. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getDelayRisk"];
+        /**
+         * Save the predictive delay risk setting (reason, If-Match, audited)
+         * @description 0.15.1700. System Admin, or a delegation of `admin.settings` edit for all regions. All four rules are sent. Field errors (422 `validation_failed`): `required`, `invalid`, `invalid_order` (amber at or above red), `unknown_key`. One audit row `delay_risk_update` with before and after.
+         */
+        put: operations["setDelayRisk"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/delay-risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Delay risk score of the sites, highest first (0.15.1700)
+         * @description 0.15.1700. Read only, needs `dashboard.view`, runs under the caller's row security. With the switch off: `enabled` false, no items. Each item has the score (0 to 100), the band (`green`, `amber`, `red`) and the `parts`: per rule the count found, the points and the window in days, so every point can be traced. `summary` counts the sites per band. Filters: `band`, `site_id`, `limit`.
+         */
+        get: operations["listDelayRisk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/change-log": {
         parameters: {
             query?: never;
@@ -22724,8 +22768,8 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict";
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477). */
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "site_delay_risk";
+            /** @description Per kind: site_delay_risk {band?: amber|red}, sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477). */
             params: {
                 [key: string]: unknown;
             };
@@ -22751,7 +22795,7 @@ export interface components {
         AlertRuleInput: {
             code: string;
             /** @enum {string} */
-            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict";
+            kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "site_delay_risk";
             params: {
                 [key: string]: unknown;
             };
@@ -26646,6 +26690,75 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        DelayRiskRuleInput: {
+            enabled: boolean;
+            /** @description Most points the rule can add. */
+            weight: number;
+            /** @description The window of the rule in days. */
+            days: number;
+            /** @description The count that gives the full weight. */
+            full_at: number;
+        };
+        DelayRiskInput: {
+            /** @description False (the default): nothing is computed or shown. */
+            enabled: boolean;
+            amber_from: number;
+            red_from: number;
+            rules: {
+                milestone_open_tasks: components["schemas"]["DelayRiskRuleInput"];
+                repeated_snags: components["schemas"]["DelayRiskRuleInput"];
+                slow_approvals: components["schemas"]["DelayRiskRuleInput"];
+                late_warehouse_issue: components["schemas"]["DelayRiskRuleInput"];
+            };
+        };
+        DelayRiskRule: components["schemas"]["DelayRiskRuleInput"] & {
+            /** @enum {string} */
+            code: "milestone_open_tasks" | "repeated_snags" | "slow_approvals" | "late_warehouse_issue";
+            label_en: string;
+            label_ar: string;
+            days_min: number;
+            days_max: number;
+            default_weight: number;
+            default_days: number;
+            default_full_at: number;
+        };
+        /** @description 0.15.1700. The setting dashboard.delay_risk, rules in the order milestone_open_tasks, repeated_snags, slow_approvals, late_warehouse_issue. */
+        DelayRisk: {
+            enabled: boolean;
+            rules: components["schemas"]["DelayRiskRule"][];
+            amber_from: number;
+            red_from: number;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        DelayRiskPart: {
+            /** @enum {string} */
+            code: "milestone_open_tasks" | "repeated_snags" | "slow_approvals" | "late_warehouse_issue";
+            count: number;
+            points: number;
+            threshold_days: number;
+        };
+        DelayRiskSite: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            region_id: number;
+            score: number;
+            /** @enum {string} */
+            band: "green" | "amber" | "red";
+            parts: components["schemas"]["DelayRiskPart"][];
+        };
+        DelayRiskList: {
+            enabled: boolean;
+            summary: {
+                green: number;
+                amber: number;
+                red: number;
+            };
+            items: components["schemas"]["DelayRiskSite"][];
         };
         /** @description 0.15.433. The change log of the Dashboard settings or the Goals settings. */
         SettingsChangeLog: {
@@ -49797,6 +49910,88 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getDelayRisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayRisk"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDelayRisk: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["DelayRiskInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayRisk"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listDelayRisk: {
+        parameters: {
+            query?: {
+                band?: "green" | "amber" | "red";
+                site_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scores. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DelayRiskList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getSettingsChangeLog: {
