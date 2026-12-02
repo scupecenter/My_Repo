@@ -9,7 +9,7 @@ import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 
 /** Migration 0565: the lock kinds. The Warehouse kinds are used from 0565, the Daily Plan kinds from 0566. */
-export const LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan", "daily_plan_row"] as const;
+export const LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan", "daily_plan_row", "register_record", "site"] as const; // 4036 (LNK-39): the same list as ent_lock_kinds(); a test compares them
 export const COLUMN_LOCK_KINDS = ["wh_item", "wh_movement", "daily_plan_row"] as const;
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(2000) }).passthrough();
 const kindSchema = z.enum(LOCK_KINDS);
@@ -39,6 +39,12 @@ export class EntityLocksService {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT ent_lock`;
       throw p;
     }
+  }
+
+  /** 4036 (LNK-39): the catalogue of lock kinds with the open locks per kind (Settings list). */
+  async kinds(): Promise<unknown[]> {
+    const r = await this.db.tx.$queryRaw<{ j: unknown[] }[]>(Prisma.sql`SELECT ent_lock_kinds_state() AS j`);
+    return r[0]!.j;
   }
 
   /** Open locks (record and column), optionally of one kind. A lock whose target no longer exists is not listed. */
