@@ -302,7 +302,7 @@ describe('Settings, data reset', () => {
     await u.click(screen.getByTestId('dr-narrow-clear'));
     expect(screen.queryByTestId('dr-narrow-active')).not.toBeInTheDocument();
     await u.click(screen.getByTestId('dr-narrow-region-1'));
-    await u.type(screen.getByTestId('dr-reason'), 'Owner decision: only region 1 orders');
+    await u.type(screen.getByTestId('dr-reason'), 'Only region 1 orders');
     await u.type(screen.getByTestId('dr-phrase'), 'RESET pmis');
     await u.click(screen.getByTestId('dr-submit'));
     await screen.findByTestId('dr-request-narrow');
