@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LOCK_KINDS } from "../src/entity-locks/entity-locks.service";
-import { startApp, superDb } from "./helpers";
+import { beginAs, startApp, superDb } from "./helpers";
 import { Actor, actor, makeSite, plainAdmin } from "./wf-helpers";
 
 /** Migration 4036 (gap LNK-39): the kinds of entity_locks are a catalogue; register records and sites are lockable. */
@@ -56,20 +56,28 @@ describe("lock kinds catalogue (4036)", () => {
     expect((await admin.api.call("post", `/entity-locks/site/${site.id}`, { reason: "Freeze the identity" })).status).toBe(200);
     expect((await admin.api.call("post", `/entity-locks/register_record/${recId}`, { reason: "Freeze the record" })).status).toBe(200);
     try {
-      // the interactive writer is refused by the guard on both kinds (the write would be allowed by their rights)
-      await db.query(`SELECT set_config('app.user_id', $1, false)`, [writer.user.id]);
-      await expect(db.query(`UPDATE sites SET name = name || ' x' WHERE id = $1`, [site.id])).rejects.toThrow(/register_locked/);
-      await expect(db.query(`UPDATE register_records SET custom = custom || '{"t":1}'::jsonb WHERE id = $1`, [recId])).rejects.toThrow(/register_locked/);
+      // the interactive writer is refused by the guard on both kinds, acting as themselves (the signed context of beginAs)
+      await db.query("BEGIN");
+      try {
+        await beginAs(db, writer.user.id);
+        await expect(db.query(`UPDATE sites SET name = name || ' x' WHERE id = $1`, [site.id])).rejects.toThrow(/register_locked/);
+        await expect(db.query(`UPDATE register_records SET custom = custom || '{"t":1}'::jsonb WHERE id = $1`, [recId])).rejects.toThrow(/register_locked/);
+      } finally {
+        await db.query("ROLLBACK");
+      }
       // a System Admin changes the locked rows
-      await db.query(`SELECT set_config('app.user_id', $1, false)`, [admin.user.id]);
-      await db.query(`UPDATE sites SET name = name || ' a' WHERE id = $1`, [site.id]);
-      await db.query(`UPDATE register_records SET custom = custom || '{"t":2}'::jsonb WHERE id = $1`, [recId]);
+      await db.query("BEGIN");
+      try {
+        await beginAs(db, admin.user.id);
+        await db.query(`UPDATE sites SET name = name || ' a' WHERE id = $1`, [site.id]);
+        await db.query(`UPDATE register_records SET custom = custom || '{"t":2}'::jsonb WHERE id = $1`, [recId]);
+      } finally {
+        await db.query("ROLLBACK");
+      }
       // background work (no actor) is not stopped
-      await db.query(`SELECT set_config('app.user_id', '', false)`);
       await db.query(`UPDATE sites SET name = name || ' b' WHERE id = $1`, [site.id]);
       await db.query(`UPDATE register_records SET custom = custom || '{"t":3}'::jsonb WHERE id = $1`, [recId]);
     } finally {
-      await db.query(`SELECT set_config('app.user_id', '', false)`);
       await db.query(`DELETE FROM entity_locks WHERE target_id IN ($1, $2)`, [site.id, recId]).catch(() => undefined);
     }
   });
