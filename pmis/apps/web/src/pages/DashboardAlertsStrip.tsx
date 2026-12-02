@@ -26,6 +26,14 @@ export function DashboardAlertsStrip() {
     ].filter(Boolean);
     items.push({ key: "team-certs", tone: c.expired > 0 ? "bg-lateBg text-lateInk" : "bg-waitBg text-waitInk", to: "/registers/contractors", text: `${t("dash.alerts_strip.team_certs")}: ${parts.join(", ")}`, hint: t("dash.alerts_strip.open_team_certs") });
   }
+  if (d.warranty_pac && (d.warranty_pac.expired > 0 || d.warranty_pac.soon > 0)) {
+    const c = d.warranty_pac;
+    const parts = [
+      c.expired > 0 ? t("dash.alerts_strip.expired", { count: c.expired }) : "",
+      c.soon > 0 ? t("dash.alerts_strip.soon", { count: c.soon, days: c.lead_days }) : "",
+    ].filter(Boolean);
+    items.push({ key: "warranty-pac", tone: c.expired > 0 ? "bg-lateBg text-lateInk" : "bg-waitBg text-waitInk", to: "/registers/warranty_dlp", text: `${t("dash.alerts_strip.warranty_pac")}: ${parts.join(", ")}`, hint: t("dash.alerts_strip.open_warranty_pac") });
+  }
   if (d.failed_jobs && d.failed_jobs.count > 0)
     items.push({ key: "jobs", tone: "bg-lateBg text-lateInk", to: "/admin/logs/job-runs", text: t("dash.alerts_strip.jobs", { count: d.failed_jobs.count }), hint: t("dash.alerts_strip.open_jobs") });
   if (d.link_health && d.link_health.links > 0)

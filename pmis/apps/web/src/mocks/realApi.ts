@@ -822,6 +822,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/warranty-default-months'],
   ['put', '/settings/warranty-default-months'],
   ['get', '/warranty-dlp/default-months'],
+  // Contract 0.15.3610 (G-13): warranty start on PAC.
+  ['get', '/settings/warranty-pac-auto'],
+  ['put', '/settings/warranty-pac-auto'],
+  ['get', '/warranty-dlp/pac-counters'],
   ['get', '/settings/dashboard/curve-source'],
   ['put', '/settings/dashboard/curve-source'],
   ['get', '/dashboard/progress-curve'],

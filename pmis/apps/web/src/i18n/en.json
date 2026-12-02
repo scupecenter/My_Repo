@@ -4043,7 +4043,7 @@
     "card_tools": {"csv": "Export this card as CSV", "note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
     "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance."},
-    "alerts_strip": {"title": "Alerts", "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.", "expired": "{{count}} expired", "soon": "{{count}} due within {{days}} days", "jobs": "{{count}} failed job run(s) in 24 hours", "links": "{{links}} link(s) with {{rows}} dangling row(s)", "none": "Nothing needs attention.", "team_certs": "Team safety certificates", "open_team_certs": "Open the Contractors register", "open_expiry": "Open the register", "open_jobs": "Open the job log", "open_links": "Open link health", "settings": "Expiry radar settings"},
+    "alerts_strip": {"title": "Alerts", "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.", "expired": "{{count}} expired", "soon": "{{count}} due within {{days}} days", "jobs": "{{count}} failed job run(s) in 24 hours", "links": "{{links}} link(s) with {{rows}} dangling row(s)", "none": "Nothing needs attention.", "team_certs": "Team safety certificates", "open_team_certs": "Open the Contractors register", "warranty_pac": "Warranty from PAC date", "open_warranty_pac": "Open the Warranty / DLP register", "open_expiry": "Open the register", "open_jobs": "Open the job log", "open_links": "Open link health", "settings": "Expiry radar settings"},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
     },
@@ -11302,5 +11302,30 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "warrantyPac": {
+    "title": "Warranty start on PAC",
+    "note": "When the PAC task of a site is approved, its warranty counter starts by itself on that date: start = PAC date, end = start + months (months from the Warranty / DLP record, else the default months table). A Warranty / DLP record of the site always wins over the derived dates. Nothing is created or approved by this.",
+    "enabled": "Start the warranty counter on the PAC date",
+    "enabled_note": "Off by default. While off, nothing is derived, shown or counted in alerts.",
+    "lead": "Alert lead time (days)",
+    "pac": "PAC task code",
+    "fac": "FAC task code (closes the counter)",
+    "readonly": "Only a System Admin can change this.",
+    "confirm": "Save the warranty start setting. The change is audited.",
+    "site_title": "Warranty and defects liability",
+    "start": "Start",
+    "end": "End",
+    "months_one": "{{count}} month",
+    "months_other": "{{count}} months",
+    "days_left": "{{count}} days left",
+    "status_active": "Active",
+    "status_expiring": "Ends soon",
+    "status_expired": "Ended",
+    "status_closed": "Closed by FAC",
+    "status_no_months": "Months missing",
+    "src_pac": "Starts on the PAC date (task {{task}})",
+    "src_record": "From the Warranty / DLP record",
+    "src_record_differs": "From the Warranty / DLP record (start differs from the PAC date {{date}})"
+  }
 }
