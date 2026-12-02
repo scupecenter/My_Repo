@@ -2204,9 +2204,10 @@ paths:
       tags: [meetings]
       operationId: listMeetings
       summary: My meetings, most recent start first
-      description: '0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings.'
+      description: '0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).'
       parameters:
         - { name: past, in: query, schema: { type: boolean } }
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:

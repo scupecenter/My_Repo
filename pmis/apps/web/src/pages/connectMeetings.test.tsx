@@ -17,7 +17,7 @@ const meetingsOn = async (over: Record<string, unknown> = {}) => {
   expect(put.status).toBe(200);
 };
 const at = (route = '/connect/meetings') => renderApp(
-  <Routes><Route path="/connect/chat" element={<Connect />} /><Route path="/connect/chat/:threadId" element={<Connect />} /><Route path="/connect/meetings" element={<Connect />} /></Routes>, { route });
+  <Routes><Route path="/connect/chat" element={<Connect />} /><Route path="/connect/chat/:threadId" element={<Connect />} /><Route path="/connect/meetings" element={<Connect />} /><Route path="/connect/meetings/:meetingId" element={<Connect />} /></Routes>, { route });
 
 const pick = async (u: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, id: string, emp: string) => {
   await u.type(within(dialog).getByTestId(`${id}-search`), 'Demo User');

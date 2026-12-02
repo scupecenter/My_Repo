@@ -14,8 +14,8 @@ const refreshMeetings = (qc: QueryClient) => { void qc.invalidateQueries({ query
 
 export const useMeetingsFeatures = (enabled = true) => useQuery({ queryKey: ['meetings-features'], enabled, queryFn: () => api.get<MeetingFeatures>('/meetings/features') });
 
-export const useMeetings = (past: boolean, enabled = true) =>
-  useQuery({ queryKey: ['meetings', { past }], enabled, queryFn: () => api.get<Page<MeetingSummary>>('/meetings', { query: { past: past || undefined, limit: 50 } }) });
+export const useMeetings = (past: boolean, enabled = true, siteId?: string) =>
+  useQuery({ queryKey: ['meetings', { past, site: siteId ?? '' }], enabled, queryFn: () => api.get<Page<MeetingSummary>>('/meetings', { query: { past: past || undefined, site_id: siteId, limit: 50 } }) });
 
 export const useMeeting = (id: string | undefined) => useQuery({ queryKey: ['meetings', 'one', id], enabled: !!id, queryFn: () => api.get<Meeting>(`/meetings/${id}`) });
 

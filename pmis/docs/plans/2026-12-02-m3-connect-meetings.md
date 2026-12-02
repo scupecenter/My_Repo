@@ -32,3 +32,11 @@ Settings > Connect > Meetings: master switch, join links, maybe answers, who may
 - Optional mail is the existing machinery only: the two kinds join the catalogue and an admin lists them in `mail.notification_kinds`.
 - The availability batch read lives at `GET /meetings/presence` (declared before `/meetings/{meeting_id}`): the existing edit-presence controller of 0345 owns `/presence/editing`.
 - If-Match failures raise `precondition_failed` (the code the problem mapper knows), matching the messaging door of 2100.
+
+## M11 fold (2026-12-02): the site-side view of meeting minutes
+
+M11 ("meeting minutes linked to the site") is delivered inside this module instead of a separate PR: a Meetings section on the
+Site page (shown only while meetings.features is on) lists the caller's meetings of that site, upcoming and past, each with a
+minutes chip, deep-linked to the detail at /connect/meetings/:meetingId. GET /meetings takes an optional site_id filter; the
+read stays caller-scoped (RLS unchanged). Widening the site view to every meeting of the site for any site viewer would widen
+table access and is listed as an owner decision, not shipped.

@@ -66,6 +66,27 @@ describe('the meetings.features switch (M3)', () => {
     expect((listC.body.items as { id: string }[]).some((x) => x.id === m.id)).toBe(false);
   });
 
+  it('list filters by site_id (M11): only the meetings of that site, still caller-scoped; a bad id is 400', async () => {
+    await meetingsOn();
+    const t = await trio();
+    const code = `MT${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
+    const site = await db.query(
+      `INSERT INTO sites (site_code, owner_site_id, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, updated_at)
+       VALUES ($1, $2, $3, 6, $4, 'new_build', 'not_started'::"OverallStatus", 'yes', now()) RETURNING id`,
+      [code, `OWN-${code}`, `Site ${code}`, wf.rows[0].id],
+    );
+    const siteId = site.rows[0]!.id as string;
+    const atSite = await createMeeting(t.aApi, [{ user_id: t.b.id }], { site_id: siteId, title: 'At the site' });
+    await createMeeting(t.aApi, [{ user_id: t.b.id }], { title: 'Elsewhere' });
+    const filtered = await t.bApi.call('get', `/meetings?site_id=${siteId}`);
+    const ids = (filtered.body.items as { id: string }[]).map((x) => x.id);
+    expect(ids).toContain(atSite.id);
+    expect(ids).toHaveLength(1);
+    expect((await t.cApi.call('get', `/meetings?site_id=${siteId}`)).body.items).toHaveLength(0);
+    expect((await t.aApi.call('get', '/meetings?site_id=not-a-uuid')).status).toBe(400);
+  });
+
   it('RSVP: an invitee answers, the organizer is notified; maybe honours allow_maybe', async () => {
     await meetingsOn();
     const t = await trio();

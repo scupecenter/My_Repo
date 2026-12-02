@@ -1263,7 +1263,7 @@ export interface paths {
         };
         /**
          * My meetings, most recent start first
-         * @description 0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings.
+         * @description 0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).
          */
         get: operations["listMeetings"];
         put?: never;
@@ -33726,6 +33726,7 @@ export interface operations {
         parameters: {
             query?: {
                 past?: boolean;
+                site_id?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
                 cursor?: components["parameters"]["Cursor"];

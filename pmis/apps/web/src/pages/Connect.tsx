@@ -66,7 +66,9 @@ function PresencePicker() {
 export function Connect() {
   const { t } = useTranslation();
   const { threadId } = useParams();
-  const onMeetings = useMatch('/connect/meetings');
+  const onMeetingsList = useMatch('/connect/meetings');
+  const onMeetingsOne = useMatch('/connect/meetings/:meetingId');
+  const onMeetings = onMeetingsList || onMeetingsOne;
   const meetingsFeatures = useMeetingsFeatures();
   const tabs = [
     { key: 'chat', to: '/connect/chat', icon: MessagesSquare, on: true },

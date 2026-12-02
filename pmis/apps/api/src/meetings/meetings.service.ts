@@ -108,7 +108,9 @@ export class MeetingsService {
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
     const me = auth.user.id;
     const past = oneParam(q, 'past') === 'true';
+    const siteId = oneParam(q, 'site_id');
     if (cursor && !uuidSchema.safeParse(cursor[1]).success) throw problems.badRequest('The cursor is not valid.');
+    if (siteId && !uuidSchema.safeParse(siteId).success) throw problems.badRequest('The site is not valid.');
     const page = cursor
       ? Prisma.sql`AND (m.starts_at, m.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`
       : Prisma.empty;
@@ -123,7 +125,7 @@ export class MeetingsService {
       LEFT JOIN sites s ON s.id = m.site_id
       LEFT JOIN meeting_participants mp ON mp.meeting_id = m.id AND mp.user_id = ${me}::uuid
       LEFT JOIN meeting_participants p2 ON p2.meeting_id = m.id
-      WHERE ${past ? Prisma.sql`m.ends_at < now()` : Prisma.sql`m.ends_at >= now()`} ${page}
+      WHERE ${past ? Prisma.sql`m.ends_at < now()` : Prisma.sql`m.ends_at >= now()`} ${siteId ? Prisma.sql`AND m.site_id = ${siteId}::uuid` : Prisma.empty} ${page}
       GROUP BY m.id, s.site_code, o.id, mp.role, mp.rsvp
       ORDER BY m.starts_at DESC, m.id DESC LIMIT ${limit + 1}`);
     const items = rows.slice(0, limit).map((r): MeetingSummaryDto => ({

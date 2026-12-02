@@ -384,8 +384,10 @@ export const orgHandlers = [
     const g = guard(); if (g) return g;
     const me = meId(), u = new URL(request.url), past = u.searchParams.get('past') === 'true';
     const limit = Math.min(200, Math.max(1, Number(u.searchParams.get('limit') ?? 50) || 50));
+    const siteId = u.searchParams.get('site_id');
     const nowIso = now();
     const mine = O().meetings.filter((m) => m.created_by === me || m.participants.some((p) => p.user_id === me))
+      .filter((m) => !siteId || m.site_id === siteId)
       .filter((m) => past ? m.ends_at < nowIso : m.ends_at >= nowIso)
       .sort((a, b) => (a.starts_at < b.starts_at ? 1 : -1));
     return HttpResponse.json({ items: mine.slice(0, limit).map((m) => meetingSummary(m, me)), page: { limit, next_cursor: null } });

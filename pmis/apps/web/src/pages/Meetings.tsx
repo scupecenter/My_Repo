@@ -1,6 +1,7 @@
 import { CalendarDays, ExternalLink, MapPin, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   useAddMeetingDecision, useCancelMeeting, useCreateMeeting, useLinkDecisionTask, useMeeting, useMeetings, useMeetingsFeatures,
   usePresenceOf, useRespondMeeting, useSetMeetingMinutes, type MeetingUpsert,
@@ -222,11 +223,12 @@ export function Meetings() {
   const features = useMeetingsFeatures();
   const [past, setPast] = useState(false);
   const list = useMeetings(past, features.data?.enabled === true);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const { meetingId } = useParams(); // the detail deep-links as /connect/meetings/:meetingId (the site page links here)
+  const nav = useNavigate();
   const [creating, setCreating] = useState(false);
   if (!features.data) return <QueryFallback queries={[features]} testid="meet-loading" />;
   if (features.data.enabled !== true) return <p className="text-sm text-mute" data-testid="meet-off">{t('meet.off')}</p>;
-  if (openId) return <MeetingDetail id={openId} onClose={() => setOpenId(null)} />;
+  if (meetingId) return <MeetingDetail id={meetingId} onClose={() => nav('/connect/meetings')} />;
   return (
     <div className="space-y-3" data-testid="page-meetings">
       <div className="flex items-center gap-2">
@@ -242,9 +244,9 @@ export function Meetings() {
       {!list.data && <QueryFallback queries={[list]} testid="meet-list-loading" />}
       {list.data && list.data.items.length === 0 && <p className="text-sm text-mute" data-testid="meet-empty">{t('meet.empty')}</p>}
       <div className="space-y-2">
-        {(list.data?.items ?? []).map((m) => <MeetingRow key={m.id} m={m} onOpen={() => setOpenId(m.id)} />)}
+        {(list.data?.items ?? []).map((m) => <MeetingRow key={m.id} m={m} onOpen={() => nav(`/connect/meetings/${m.id}`)} />)}
       </div>
-      {creating && <NewMeetingDialog onClose={() => setCreating(false)} onCreated={(id) => setOpenId(id)} />}
+      {creating && <NewMeetingDialog onClose={() => setCreating(false)} onCreated={(id) => nav(`/connect/meetings/${id}`)} />}
     </div>
   );
 }
