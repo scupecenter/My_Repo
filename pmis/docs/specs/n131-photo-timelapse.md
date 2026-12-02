@@ -1,6 +1,6 @@
 # N-131 Photo timelapse
 
-Status: draft. Contract 0.15.2550, migration 2550 (mirror `db/sql/2549_media_timelapse.sql`).
+Status: draft. Contract 0.15.2550, migration 2550 (mirror `db/sql/2550_media_timelapse.sql`).
 
 ## What
 A screen that shows the photos of one site in the order they were taken, one frame per day, week or month, with play, a slider, a strip of frames and a before/after compare against the first frame. For review and for client reports.
