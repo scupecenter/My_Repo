@@ -69,7 +69,8 @@ function routeMatches(path: string): boolean {
 }
 
 /** Links passed in whole from a parameter or a column, by expression: not checkable by text. */
-const CALLER_SUPPLIED = new Set(['NEW.link', 'p_link', 'v_link', 'link', 'l.link', 'lnk', 'i.link']);
+// r.area (0873): the page an access request names, set by the requester; x.link (1008): a copy of the link of a notice that was already written and checked.
+const CALLER_SUPPLIED = new Set(['NEW.link', 'p_link', 'v_link', 'link', 'l.link', 'lnk', 'i.link', 'r.area', 'x.link']);
 
 
 describe('every fixed link the server writes into a notification opens a page', () => {
