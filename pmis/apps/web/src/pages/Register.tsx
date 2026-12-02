@@ -21,6 +21,8 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { useRagThresholds } from "@/api/ragThresholds";
+import { ragContext } from "@/lib/rag";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -291,6 +293,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
   const admin = !!me?.is_system_admin;
+  // ENG-19 (0.15.2860): the band edges of the risk matrix view come from the risk_matrix context of the shared thresholds store.
+  const ragCtx = ragContext(useRagThresholds().data?.items, "risk_matrix");
+  const riskTh = ragCtx ? { green: ragCtx.green, amber: ragCtx.amber } : undefined;
   const [editing, setEditing] = useState<{ id: string; col: string } | null>(
     null,
   );
@@ -1266,7 +1271,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
           )}
           {layout === "matrix" && (
-            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} />
+            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} riskTh={riskTh} />
           )}
           {layout === "feed" && (
             <RegisterFeed
