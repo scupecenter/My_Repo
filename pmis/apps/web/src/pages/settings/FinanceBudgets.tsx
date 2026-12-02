@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useFixedListCodes } from '@/api/lists';
 import { useFinanceBudgets, useSetFinanceBudgets } from '@/api/financeHub';
 import { useContractorCompanies } from '@/api/registers';
 import type { FinanceBudgets } from '@/api/types';
@@ -13,7 +12,7 @@ import { fieldErrors } from '@/lib/fields';
 type Line = FinanceBudgets['lines'][number] & { label?: string };
 
 /**
- * Settings, Screens, Finance hub: the planned budgets per site and per contractor or supplier (contract 0.15.593, migration 0673). The Finance hub
+ * Settings, Screens, Finance hub: the planned budgets per site and per contractor or supplier (contract 0.15.673, migration 0673). The Finance hub
  * compares them with the actual cost of the Invoices register. Read only unless the caller can edit; saving needs a reason and is audited.
  */
 export function FinanceBudgets() {
@@ -21,7 +20,6 @@ export function FinanceBudgets() {
   const toast = useToast();
   const q = useFinanceBudgets(), set = useSetFinanceBudgets();
   const companies = useContractorCompanies();
-  const cats = useFixedListCodes('BudgetCategory', []);
   const [lines, setLines] = useState<Line[] | null>(null);
   const [open, setOpen] = useState(false);
   const [site, setSite] = useState<{ id: string; code: string } | null>(null);
@@ -34,7 +32,7 @@ export function FinanceBudgets() {
   const bad = cur.some((l) => !Number.isFinite(l.planned) || l.planned < 0 || l.planned > 1e12);
   const nameOf = (l: Line) => l.label ?? (l.scope === 'party' ? companies.data?.find((c) => c.id === l.ref)?.name : undefined) ?? l.ref;
   const add = (l: Line) => { if (!cur.some((x) => x.scope === l.scope && x.ref === l.ref)) setLines([...cur, l]); };
-  const body = (): FinanceBudgets => ({ currency, lines: cur.map(({ scope, ref, planned, note, category }) => ({ scope, ref, planned, ...(note ? { note } : {}), ...(category ? { category } : {}) })) });
+  const body = (): FinanceBudgets => ({ currency, lines: cur.map(({ scope, ref, planned, note }) => ({ scope, ref, planned, ...(note ? { note } : {}) })) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-finance-budgets">
       <h2 className="font-bold">{t('fbudget.title')}</h2>
@@ -47,11 +45,6 @@ export function FinanceBudgets() {
             <span className="min-w-0 flex-1 truncate text-sm">{nameOf(l)}</span>
             <input type="number" min={0} disabled={ro} aria-label={t('fbudget.planned')} className="input w-40" data-testid={`fb-planned-${l.scope}-${l.ref}`} value={l.planned}
               onChange={(e) => setLines(cur.map((x, k) => (k === i ? { ...x, planned: Number(e.target.value) } : x)))} />
-            <select disabled={ro} aria-label={t('fbudget.category')} title={t('fbudget.category_hint')} className="input w-40" data-testid={`fb-category-${l.scope}-${l.ref}`} value={l.category ?? ''}
-              onChange={(e) => setLines(cur.map((x, k) => (k === i ? { ...x, category: e.target.value || undefined } : x)))}>
-              <option value="">{t('fbudget.no_category')}</option>
-              {[...new Set([...(l.category ? [l.category] : []), ...cats])].map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
             {!ro && <button type="button" className="btn px-2 py-0.5 text-xs" data-testid={`fb-remove-${l.scope}-${l.ref}`} onClick={() => setLines(cur.filter((_, k) => k !== i))}>{t('common.remove')}</button>}
             {errs[`/budgets/lines/${i + 1}/ref`] && <p role="alert" className="w-full text-xs text-lateInk">{t(`fieldError.${errs[`/budgets/lines/${i + 1}/ref`]}`, { defaultValue: errs[`/budgets/lines/${i + 1}/ref`] })}</p>}
           </li>

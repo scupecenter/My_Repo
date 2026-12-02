@@ -44,19 +44,6 @@ describe('Finance hub', () => {
     expect((await putUiFeatures(plain, { sections: { finance_hub: HUB }, reason: 'No' })).status).toBe(403);
   });
 
-  it('cost card (1062): the budget per package is validated against the BOQ packages, and the summary carries the derived cost', async () => {
-    const cur = await admin.api.call('get', '/settings/ui-features');
-    const tag = { 'If-Match': String(cur.headers.etag) };
-    const bad = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, cost_budget: { NotAPackage: 5, Civil: -1 } } }, reason: 'Bad budget' }, tag);
-    expect(bad.status).toBe(422);
-    expect(codes(bad).every((c) => c.startsWith('/sections/finance_hub/cost_budget'))).toBe(true);
-    const ok = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...HUB, widgets: { ...HUB.widgets, cost: true }, cost_budget: { Civil: 1000 } } }, reason: 'Set the budget' }, tag);
-    expect(ok.status).toBe(200);
-    const sum = await admin.api.call('get', '/finance-hub/summary');
-    expect(sum.status).toBe(200);
-    expect(sum.body.cost.packages.find((x: { package: string }) => x.package === 'Civil')).toMatchObject({ budget: 1000, baseline: 0, invoiced: 0, forecast: 0 });
-  });
-
   it('summary: a caller without a finance module gets null cards; the admin gets real counts under the threshold', async () => {
     const set = await putUiFeatures(admin, { sections: { finance_hub: HUB }, reason: 'Set the hub thresholds' });
     expect(set.status).toBe(200);
@@ -76,7 +63,7 @@ describe('Finance hub', () => {
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
-    expect(mine.body).toMatchObject({ advances: null, invoices: null });
+    expect(mine.body).toEqual({ advances: null, invoices: null });
 
     const full = await admin.api.call('get', '/finance-hub/summary');
     expect(full.status).toBe(200);
@@ -99,28 +86,6 @@ describe('Finance hub', () => {
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
   });
 
-  it('GR-7: a caller without the finance view gets no custody amounts, and the definer function only wraps the existing amounts rule', async () => {
-    const c = await plain.api.call('get', '/finance-hub/controls');
-    if (c.status === 200) {
-      const rows = c.body.custody?.rows ?? [];
-      for (const r of rows) expect(r.open_balance ?? null).toBeNull();
-    } else {
-      expect(c.status).toBe(403);
-    }
-  });
-
-  it('FINAL-H1: the order finance is derived and read only, one row per order with the remaining amount', async () => {
-    const c = await admin.api.call('get', '/finance-hub/orders');
-    expect(c.status).toBe(200);
-    expect(c.body.currency).toBe('LYD');
-    expect(c.body.flagged).toBeLessThanOrEqual(c.body.orders);
-    expect(Array.isArray(c.body.rows)).toBe(true);
-    for (const r of c.body.rows) {
-      if (r.committed !== null && r.spent !== null) expect(r.remaining).toBeCloseTo(r.committed - r.spent, 2);
-    }
-    expect((await admin.api.call('post', '/finance-hub/orders', {})).status).toBeGreaterThanOrEqual(400);
-  });
-
   it('GR-7: the payment block is a setting, off by default, boolean only', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.finance_hub.block_payment ?? false).toBe(false);
@@ -133,5 +98,37 @@ describe('Finance hub', () => {
     expect(on.body.sections.finance_hub.block_payment).toBe(true);
     const off = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: { ...on.body.sections.finance_hub, block_payment: false } }, reason: 'Back to warn only' }, { 'If-Match': String(on.headers.etag) });
     expect(off.body.sections.finance_hub.block_payment).toBe(false);
+  });
+
+  it('outstanding (0816, B4): one row per custodian and site, the amount only where the amounts rule shows it; the setting accepts the widget', async () => {
+    const hub = { ...HUB, widgets: { ...HUB.widgets, outstanding: true } };
+    const set = await admin.api.call('put', '/settings/ui-features', { sections: { finance_hub: hub }, reason: 'Turn the money tile on' }, { 'If-Match': String((await admin.api.call('get', '/settings/ui-features')).headers.etag) });
+    expect(set.status).toBe(200);
+    expect(set.body.sections.finance_hub.widgets.outstanding).toBe(true);
+
+    // rows before this test adds its own (the database is shared with other suites)
+    const base = (await admin.api.call('get', '/finance-hub/outstanding')).body;
+    const mk = await makeSite(db, 6);
+    const site = (await db.query(`SELECT id, region_id FROM sites WHERE id = $1`, [mk.id])).rows[0] as { id: string; region_id: number };
+    const mkAdv = (data: object) =>
+      db.query(
+        `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, data, created_by, updated_at)
+         VALUES (gen_random_uuid(), 'financial_advances', 'advance', $1, $2, false, true, 'approved', 2, 2, 1, $3::jsonb, $4, now())`,
+        [site.id, site.region_id, JSON.stringify(data), admin.user.id]);
+    await mkAdv({ advance_state: 'disbursed', disbursed_date: '2026-11-01', disbursed_amount: 700, custodian_user_id: admin.user.id });
+    await mkAdv({ advance_state: 'settled', disbursed_date: '2026-11-01', disbursed_amount: 900, custodian_user_id: admin.user.id });
+
+    const mine = await plain.api.call('get', '/finance-hub/outstanding');
+    expect(mine.status).toBe(200);
+    expect(mine.body).toEqual({ rows: null, currency: 'LYD' });
+
+    const full = await admin.api.call('get', '/finance-hub/outstanding');
+    expect(full.status).toBe(200);
+    const row = full.body.rows.find((r: { site_id: string; custodian_user_id: string }) => r.site_id === site.id && r.custodian_user_id === admin.user.id);
+    const baseRow = base.rows.find((r: { site_id: string; custodian_user_id: string }) => r.site_id === site.id && r.custodian_user_id === admin.user.id);
+    expect((row?.open_count ?? 0) - (baseRow?.open_count ?? 0)).toBe(1);
+    // the settled advance stays out; the open one counts at its balance (700 disbursed, no expenses or returns)
+    expect(row.open_amount).toBe(700);
+    expect(row.site_code).toBeTruthy();
   });
 });

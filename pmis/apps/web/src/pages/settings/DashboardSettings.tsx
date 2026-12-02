@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Square } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -14,14 +14,16 @@ import {
 import { usePartialCredit, useSetPartialCredit } from "@/api/partialCredit";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
-import { moveRow, tabRows, toLayout, type CardRow } from "../dashboardLayout";
+import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
+import { CurveSource } from "./CurveSource";
 import { ForecastMethod } from "./ForecastMethod";
 import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
+import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
 import { IndexTexts } from "./IndexTexts";
 import { CustomWidgets } from "./CustomWidgets";
@@ -162,7 +164,9 @@ export function DashboardSettings() {
       )}
 
       <SnapshotSchedule />
+      <TabActivities />
       <ProgressRag />
+      <CurveSource />
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
@@ -304,6 +308,33 @@ export function DashboardSettings() {
                   >
                     <ArrowDown size={14} />
                   </button>
+                  {/* DB-R: the default width, left/right arrows of a half card and the heading above it, for everyone who has no layout of their own */}
+                  {r.half && (
+                    <>
+                      <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-left-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, -1))}>
+                        <ArrowLeft size={14} className="rtl:hidden" />
+                        <ArrowRight size={14} className="hidden rtl:block" />
+                      </button>
+                      <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-right-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, 1))}>
+                        <ArrowRight size={14} className="rtl:hidden" />
+                        <ArrowLeft size={14} className="hidden rtl:block" />
+                      </button>
+                    </>
+                  )}
+                  <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-width-${tab}-${r.code}`} onClick={() => setTab(tab, toggleWidth(rows, r.code))}>
+                    {r.half ? <Columns2 size={14} /> : <Square size={14} />}
+                  </button>
+                  <input
+                    type="text"
+                    className="input w-40"
+                    maxLength={60}
+                    value={r.section ?? ""}
+                    placeholder={t("dashWidgets.section_placeholder")}
+                    title={t("dashWidgets.section_hint")}
+                    aria-label={t("dashWidgets.section", { name: label(cardsOf[r.code]!) })}
+                    data-testid={`dsettings-section-${tab}-${r.code}`}
+                    onChange={(e) => setTab(tab, setSection(rows, r.code, e.target.value))}
+                  />
                 </li>
               ))}
             </ol>
