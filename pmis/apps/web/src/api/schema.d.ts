@@ -13440,6 +13440,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/register-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approved and in-progress record counts of the given registers, for the per-register dashboard cards (0.15.1981)
+         * @description FINAL-S1. The dashboard card catalogue lists one card `register_<key>` per enabled, active register (migration 1981); this read serves the counts of
+         *     those cards. `keys` is a comma-separated list of register keys (at most 60; a malformed key is ignored). Needs `dashboard.view` (403 `module_forbidden`
+         *     otherwise). A register whose module the caller may not view in any region is left out of the answer; the counts of every returned register are filtered
+         *     by the caller's regions for its module. `approved` counts the current approved records, `in_progress` the records still in the approval path (entry,
+         *     review or approval, not voided). Not audited (a read).
+         */
+        get: operations["getDashboardRegisterCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/sparklines": {
         parameters: {
             query?: never;
@@ -15705,6 +15729,21 @@ export interface components {
             version: number;
             /** @description Current records that are not voided. */
             records: number;
+        };
+        /** @description 0.15.1981: the counts of one per-register dashboard card (FINAL-S1). */
+        RegisterCard: {
+            register_key: string;
+            name_en: string;
+            name_ar: string;
+            module_key: string;
+            /** @description Current approved records (not voided) */
+            approved: number;
+            /** @description Records still in the approval path (entry */
+            in_progress: number;
+        };
+        /** @description 0.15.1981: the per-register dashboard cards the caller may see, of the keys asked. */
+        RegisterCardList: {
+            items: components["schemas"]["RegisterCard"][];
         };
         Reason: string;
         /** @description Typed confirmation of a dangerous action (0.2.5). Must equal the target code or name named by the operation; a mismatch is 422 `confirmation_mismatch`. Optional: omitted means no typed check. */
@@ -51360,6 +51399,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityCalendar"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardRegisterCards: {
+        parameters: {
+            query: {
+                /** @description Comma-separated register keys (at most 60 are used). */
+                keys: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts per register. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterCardList"];
                 };
             };
             401: components["responses"]["Unauthorized"];

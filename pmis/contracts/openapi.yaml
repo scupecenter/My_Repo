@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.1981 (2026-12-02): per-register dashboard cards (FINAL-S1; migration 1981, mirror `db/sql/1981_register_dashboard_cards.sql`; spec `docs/plans/specs/new-register-gate.md`). Additive, read only. New `GET /dashboard/register-cards?keys=a,b` (`getDashboardRegisterCards`, schema `RegisterCardList`): the approved and in-progress record counts of the given registers, for the per-register cards the dashboard catalogue now lists (`register_<key>` per enabled, active register; shown, hidden and ordered per tab in Settings > Dashboard like every other card). Needs `dashboard.view`; a register whose module the caller may not view in any region is left out, and the counts are filtered by the caller's regions. No table, no grant, role or permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
     - 0.15.860 (2026-11-28): record-event webhooks (migration 0860, mirror `db/sql/860_record_event_webhooks.sql`). Additive. The outbound destinations of `/settings/integrations/outbound/destinations` gain the event kinds `record_created`, `record_status_changed`, `record_approved` and `record_deleted` and an optional `registers` list (empty = every register); the payload carries ids, the register key, the kind, the time and a link path only. No new path, no new queue.
@@ -20683,6 +20684,31 @@ paths:
               schema: {$ref: '#/components/schemas/ActivityCalendar'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /dashboard/register-cards:
+    get:
+      tags: [dashboard]
+      operationId: getDashboardRegisterCards
+      summary: Approved and in-progress record counts of the given registers, for the per-register dashboard cards (0.15.1981)
+      description: |
+        FINAL-S1. The dashboard card catalogue lists one card `register_<key>` per enabled, active register (migration 1981); this read serves the counts of
+        those cards. `keys` is a comma-separated list of register keys (at most 60; a malformed key is ignored). Needs `dashboard.view` (403 `module_forbidden`
+        otherwise). A register whose module the caller may not view in any region is left out of the answer; the counts of every returned register are filtered
+        by the caller's regions for its module. `approved` counts the current approved records, `in_progress` the records still in the approval path (entry,
+        review or approval, not voided). Not audited (a read).
+      parameters:
+      - name: keys
+        in: query
+        required: true
+        schema: {type: string, maxLength: 2000}
+        description: Comma-separated register keys (at most 60 are used).
+      responses:
+        '200':
+          description: The counts per register.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterCardList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/sparklines:
     get:
       tags: [dashboard]
@@ -23836,6 +23862,25 @@ components:
         changed_at: { type: [string, 'null'], format: date-time }
         version: { type: integer }
         records: { type: integer, description: Current records that are not voided. }
+    RegisterCard:
+      type: object
+      description: '0.15.1981: the counts of one per-register dashboard card (FINAL-S1).'
+      required: [register_key, name_en, name_ar, module_key, approved, in_progress]
+      properties:
+        register_key: {type: string}
+        name_en: {type: string}
+        name_ar: {type: string}
+        module_key: {type: string}
+        approved: {type: integer, description: Current approved records (not voided), filtered by the caller's regions.}
+        in_progress: {type: integer, description: Records still in the approval path (entry, review or approval, not voided), filtered by the caller's regions.}
+    RegisterCardList:
+      type: object
+      description: '0.15.1981: the per-register dashboard cards the caller may see, of the keys asked.'
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RegisterCard'}
     Reason:
       type: string
       minLength: 3

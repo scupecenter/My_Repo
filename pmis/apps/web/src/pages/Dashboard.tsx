@@ -34,6 +34,7 @@ import { EChart, type Palette } from "@/components/EChart";
 import { errText } from "@/components/FormDialog";
 import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
+import { RegisterCard } from "./dashboardRegisterCard";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -1436,6 +1437,12 @@ export function Dashboard() {
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
+              // 0.15.1981 (FINAL-S1): one card per enabled, active register, code register_<key>
+              ...Object.fromEntries(
+                (dashSettings.data?.catalogue.cards ?? [])
+                  .filter((c) => c.code.startsWith("register_"))
+                  .map((c) => [c.code, <RegisterCard key={c.code} registerKey={c.code.slice("register_".length)} title={(i18n.language === "ar" && c.label_ar) || c.label_en} />]),
+              ),
               site_map: (
                 <>
                   {/* OV-12 (first card, owner request 2026-11-06): the sites on the map (contract 0.14.5); the dashboard filters above narrow it too */}
