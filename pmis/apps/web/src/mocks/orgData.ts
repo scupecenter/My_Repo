@@ -6,7 +6,7 @@ import { STAFF } from './staff';
 
 export type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
 export type MockMsg = { id: string; author: string; body: string; created_at: string };
-export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null> };
+export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; related?: { kind: 'site' | 'task' | 'record'; id: string; label: string; href: string } | null };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
   answers: Record<string, { decision: 'agree' | 'disagree'; note: string | null; at: string }>;

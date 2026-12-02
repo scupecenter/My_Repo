@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4333 (2026-12-03): a message thread may be about one record (migration 4333, mirror `db/sql/4333_message_related.sql`). Additive. `POST /messages/threads` accepts an optional `related` (`site`, `task` or `record`, by id); the starter must be able to see the record (the module view and the region, the same check as the Linked records panel), an unknown or hidden id answers 404. `MessageThreadSummary` and `MessageThread` gain `related` (label and link, or null for a participant who may not see the record). No new grant, role or permission key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -1747,6 +1748,14 @@ paths:
                 to_user_id: { type: string, format: uuid }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
+                related:
+                  type: object
+                  additionalProperties: false
+                  required: [kind, id]
+                  description: '0.15.4333: the record the thread is about. The starter must be able to see it; an unknown or hidden id answers 404.'
+                  properties:
+                    kind: { type: string, enum: [site, task, record] }
+                    id: { type: string, format: uuid }
       responses:
         '201':
           description: Created.
@@ -29570,6 +29579,15 @@ components:
         manager: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         reports: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
         can_message_anyone: { type: boolean }
+    MessageThreadRelated:
+      type: object
+      required: [kind, id, label, href]
+      description: '0.15.4333: the record a thread is about, as the caller may see it.'
+      properties:
+        kind: { type: string, enum: [site, task, record] }
+        id: { type: string, format: uuid }
+        label: { type: string, description: 'The human label, like the Linked records panel shows it.' }
+        href: { type: string, description: 'The in-app link to the record.' }
     MessageThreadSummary:
       type: object
       required: [id, subject, other, last_message_at, unread]
@@ -29583,6 +29601,7 @@ components:
         last_author: { $ref: '#/components/schemas/UserRef' }
         reply_count: { type: integer }
         unread: { type: boolean }
+        related: { oneOf: [{ $ref: '#/components/schemas/MessageThreadRelated' }, { type: 'null' }], description: '0.15.4333: the record the thread is about; null when there is none, or when the caller may not see it.' }
     MessageItem:
       type: object
       required: [id, author, body, created_at]
@@ -29601,6 +29620,7 @@ components:
         original: { $ref: '#/components/schemas/MessageItem' }
         replies: { type: array, description: 'Newest first.', items: { $ref: '#/components/schemas/MessageItem' } }
         last_read_at: { type: [string, 'null'], format: date-time, description: 'My last read time; replies after it are new.' }
+        related: { oneOf: [{ $ref: '#/components/schemas/MessageThreadRelated' }, { type: 'null' }], description: '0.15.4333: the record the thread is about; null when there is none, or when the caller may not see it.' }
     AnnouncementAudience:
       type: object
       additionalProperties: false

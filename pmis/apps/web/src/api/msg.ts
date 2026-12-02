@@ -40,7 +40,7 @@ const refreshLists = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey
 
 export const useStartThread = () => {
   const qc = useQueryClient();
-  return useMutation<MessageThread, ApiError, { to_user_id: string; subject: string; body: string }>({
+  return useMutation<MessageThread, ApiError, { to_user_id: string; subject: string; body: string; related?: { kind: 'site' | 'task' | 'record'; id: string } }>({
     mutationFn: (body) => api.post('/messages/threads', { body }), onSettled: () => refreshLists(qc),
   });
 };
