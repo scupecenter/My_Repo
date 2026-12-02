@@ -10670,6 +10670,8 @@
     "export_max_rows": "Rows per log export",
     "export_max_rows_hint": "Audit log and security log exports are refused above this many rows; narrow the dates or export in parts.",
     "idempotency_max_entries": "Remembered repeat-protection keys",
+    "idempotency_retention_hours": "How long repeat-protection keys are kept",
+    "idempotency_retention_hours_hint": "How many hours the system remembers a request key, so a request repeated after a lost answer or an app restart returns the first answer and is not done twice. After that the key is forgotten. Default 24 hours; allowed 1 to 168.",
     "idempotency_max_entries_hint": "How many recent requests the system remembers so a repeated click is not done twice. Older ones are dropped first.",
     "login_ip_attempts": "Failed sign-ins per address before a wait",
     "login_ip_attempts_hint": "One address may fail this many sign-ins inside the window below before every new attempt has to wait. Also the code and re-check attempts allowed per minute for one address or one account.",
