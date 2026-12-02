@@ -236,6 +236,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/attendance/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The holidays the attendance reports use
+         * @description 0.15.2250. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
+         */
+        get: operations["getAttendanceHolidays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/attendance/exceptions": {
         parameters: {
             query?: never;
@@ -17222,6 +17242,8 @@ export interface components {
             start: string;
             end: string;
             grace_min?: number;
+            name_en?: string | null;
+            name_ar?: string | null;
         };
         AttendanceConfig: {
             version: number;
@@ -17237,6 +17259,12 @@ export interface components {
             off_site_approval: boolean;
             accuracy_floor_m: number;
             shifts: components["schemas"]["AttendanceShift"][];
+            /** @description Person id to shift code. */
+            shift_assign: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            holiday_clock_in: "allow" | "flag";
         };
         AttendanceConfigInput: {
             enabled?: boolean;
@@ -17249,6 +17277,11 @@ export interface components {
             off_site_approval?: boolean;
             accuracy_floor_m?: number;
             shifts?: components["schemas"]["AttendanceShift"][];
+            shift_assign?: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            holiday_clock_in?: "allow" | "flag";
             reason: string;
         };
         AttendanceDaily: {
@@ -17256,10 +17289,31 @@ export interface components {
             date: string;
             is_workday: boolean;
             holiday?: string | null;
+            holiday_ar?: string | null;
+            holiday_kind?: string | null;
+            weekend?: boolean;
             rows: components["schemas"]["AttendanceEntry"][];
+            /** @description People with an assigned shift and no punch on a working day. Null when the day is not a working day or the reader is limited to regions or one site. */
+            not_punched?: {
+                /** Format: uuid */
+                user_id: string;
+                display_name: string;
+                shift_code: string;
+            }[] | null;
         };
         AttendanceExceptionItem: components["schemas"]["AttendanceEntry"] & {
-            reasons: ("pending_decision" | "out_of_range" | "missing_clock_out" | "late" | "on_absence")[];
+            reasons: ("pending_decision" | "out_of_range" | "missing_clock_out" | "late" | "on_absence" | "on_holiday")[];
+        };
+        AttendanceHolidays: {
+            year: number;
+            items: {
+                /** Format: date */
+                date: string;
+                name: string;
+                name_ar?: string | null;
+                kind?: string | null;
+                tentative: boolean;
+            }[];
         };
         AttendanceExceptions: {
             /** Format: date */
@@ -32221,6 +32275,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceDaily"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAttendanceHolidays: {
+        parameters: {
+            query: {
+                year: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The year. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceHolidays"];
                 };
             };
             401: components["responses"]["Unauthorized"];

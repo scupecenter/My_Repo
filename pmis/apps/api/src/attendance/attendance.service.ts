@@ -24,6 +24,8 @@ const shift = z
     start: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
     end: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
     grace_min: z.number().int().min(0).max(120).optional(),
+    name_en: z.string().max(60).nullable().optional(),
+    name_ar: z.string().max(60).nullable().optional(),
   })
   .strict();
 const configSchema = z
@@ -35,6 +37,8 @@ const configSchema = z
     off_site_approval: z.boolean().optional(),
     accuracy_floor_m: z.number().int().min(5).max(1000).optional(),
     shifts: z.array(shift).min(1).max(6).optional(),
+    shift_assign: z.record(z.string().uuid(), z.string().regex(/^[a-z][a-z0-9_]{0,23}$/)).optional(),
+    holiday_clock_in: z.enum(['allow', 'flag']).optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();
@@ -44,6 +48,7 @@ const adjustSchema = z
   .strict()
   .refine((b) => b.in_at !== undefined || b.out_at !== undefined, { message: 'in_at or out_at is required' });
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const yearSchema = z.string().regex(/^(20\d{2}|2100)$/);
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 /** M4 Attendance (migration 2150, contract 0.15.2150). The database decides every rule (site access, radius, accuracy, one open punch); this only carries the call. */
@@ -105,6 +110,10 @@ export class AttendanceService {
     const d = parse(dateSchema, date);
     const s = site === undefined || site === '' ? null : parse(z.string().uuid(), site);
     return this.run<Json>(Prisma.sql`SELECT attendance_daily(${d}::date, ${s}::uuid) AS r`);
+  }
+
+  holidays(year: unknown): Promise<Json> {
+    return this.run<Json>(Prisma.sql`SELECT attendance_holidays(${Number(parse(yearSchema, year))}::integer) AS r`);
   }
 
   exceptions(from: unknown, to: unknown): Promise<Json> {
