@@ -12,6 +12,7 @@ import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
 import { joinRuns, joinSchema } from './report-join';
 import { applyCanvas, applyLayout, layoutShape } from './report-layout';
+import { sortRunRows } from './report-sort';
 import { isSourceKey, REPORT_GROUPS, REPORTS, reportByKey, SOURCE_PREFIX, sourceRegisterOf, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
@@ -37,6 +38,9 @@ const runShape = {
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+  /** Sort the rows by one column of the report (0.15.1742). */
+  sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
+  sort_dir: z.enum(['asc', 'desc']).optional(),
   join: joinSchema.optional(),
   ...layoutShape,
 };
@@ -266,7 +270,11 @@ export class ReportsService {
     const p = parse(runBody, raw ?? {});
     let base = await this.runBase(auth, key, raw);
     if (p.join) base = await this.joinRun(auth, key, base, p);
-    return applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
+    const out = applyCanvas(applyLayout(base, p.calc, p.colours), p.canvas);
+    // m076 (0.15.1742): the sort applies last, so a joined (r_) or calculated column can be sorted on too; groups, totals and the chart do not depend on the row order
+    const sorted = sortRunRows(out, p.sort_by, p.sort_dir);
+    if (!sorted) throw problems.validation([{ path: '/sort_by', code: 'invalid', message: 'The report has no such column.' }]);
+    return sorted;
   }
 
   /** Join (R3 add-on): the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
@@ -301,6 +309,8 @@ export class ReportsService {
         const day = created.slice(0, 10);
         if (p.from && day && day < p.from) continue;
         if (p.to && day && day > p.to) continue;
+        // m076: the company option of the Report Center narrows the run to the records that name the company (record column external_party_id)
+        if (p.company_id && String(it.external_party_id ?? '') !== p.company_id) continue;
         if (it.state === 'voided') continue;
         if (rows.length >= cfg.row_limit) { truncated = true; break; }
         rows.push(this.flat(it, created, columns));
@@ -392,6 +402,7 @@ export class ReportsService {
       else out[c.code] = data[c.code] ?? null;
     }
     out.record_type = it.record_type ?? null;
+    out.external_party_id = it.external_party_id ?? null;
     out.id = it.id ?? it.entity_id ?? null;
     return out;
   }

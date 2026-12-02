@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.155
+  version: 0.15.157
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
@@ -467,6 +467,8 @@ info:
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
+    - 0.15.1741 (2026-12-02): Report Center sort option and region/company pickers (m076; no migration, no path or schema change). `POST /reports/{key}/run` now applies the `company_id` of its body (accepted before, never applied): a register report run keeps only the records whose `external_party_id` matches. `region_id` already applied. The page gains region and company pickers (shared by run, download, print, send and schedule) and a client-side sort (column, asc/desc) over the shown rows. Additive.
+    - 0.15.1742 (2026-12-02): Report Center server-side sort (m076). Additive, no migration. `ReportRunInput` and `ReportSendInput` (and so a schedule's params) gain `sort_by` (the code of one column of the report) and `sort_dir` (`asc` default, or `desc`). The rows are sorted by that column (numbers as numbers, text with numeric collation, empty values last, stable); groups, totals and the chart do not depend on the row order. 422 when the report has no such column.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -25752,6 +25754,8 @@ components:
               op: {type: string, enum: [gt, gte, lt, lte, eq]}
               value: {type: number}
               colour: {type: string, enum: [red, amber, green]}
+        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: 'Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column.'}
+        sort_dir: {type: string, enum: [asc, desc], description: 'Ascending when omitted.'}
     ReportSendInput:
       type: object
       required: [recipients]
@@ -25764,6 +25768,8 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
+        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: 'Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column.'}
+        sort_dir: {type: string, enum: [asc, desc], description: 'Ascending when omitted.'}
     ReportSendContactsInput:
       type: object
       required: [contact_ids]
@@ -25776,6 +25782,8 @@ components:
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
+        sort_by: {type: string, pattern: '^[a-z][a-z0-9_]{0,59}$', description: 'Code of one column of the report: the rows are sorted by it (numbers as numbers, text with numeric collation, empty values last, stable). 422 when the report has no such column.'}
+        sort_dir: {type: string, enum: [asc, desc], description: 'Ascending when omitted.'}
     ReportShareResult:
       type: object
       required: [id, expires_at, as_of, path]

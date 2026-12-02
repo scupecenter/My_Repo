@@ -22,6 +22,9 @@ const itemSchema = z.object({
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     company_id: z.string().uuid().optional(),
     group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+    /** Sort the rows by one column of the report (0.15.1742). */
+    sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
     join: joinSchema.optional(),
     ...layoutShape,
   }).strict().default({}),

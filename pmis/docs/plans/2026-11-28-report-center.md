@@ -87,3 +87,13 @@ Run option `canvas` = up to 40 `{code, width}` (`narrow`, `normal`, `wide`). It 
 
 ## Notice to company contacts (contract 0.15.613, migration 1871)
 A send or a schedule can also name saved contacts of a company (K3). The mail is a text notice only (report name, as-of time, the sender's note): no figures, no file, no link. It is sent only while the setting `reports.company_contacts` is ON (Settings > Data > Reports, default OFF, changed with a reason, audited); the database gate `report_company_require_on` refuses otherwise, so a direct call cannot bypass the screen. The route is an export action, so the export lock applies, and the caller needs view on Companies. A schedule run sends the notice in a savepoint: a failure or OFF is written to `last_error` and the system users still get their mail. Each contact is logged with the address used in `report_delivery_contacts`. Details: `2026-11-28-report-company-contacts.md`.
+
+## m076: sort option and region/company pickers (contract 0.15.1741, no migration)
+
+- The page gains a region picker and a company picker (contractor companies register). Both ride on the run body that step 1 already accepts; `company_id` was accepted but never applied and now filters the rows (`external_party_id`). Empty means all.
+- The same options feed download, print, send and schedule, and the print names them in its filter line.
+- Sort: any shown column, ascending or descending, client side over the returned rows of the table and cards views; default keeps the server order. Grouped and chart views keep their own order.
+- No new table, role, permission key or endpoint.
+
+### Server-side sort (contract 0.15.1742, no migration)
+`sort_by` (a column code of the report) and `sort_dir` (`asc` default, `desc`) are options of `POST /reports/{key}/run`, of the send body and of a schedule's params. The rows are sorted on the server before groups and totals are built (numbers as numbers, text with numeric collation, empty values last, stable); groups, totals and the chart do not depend on the row order. A column the report does not have answers 422. The page sends the picked sort with the run, the PDF, the send and the schedule, so those follow the order on screen. Unit test: `apps/api/test/report-sort.test.ts`.
