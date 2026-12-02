@@ -55,8 +55,8 @@ import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
 import { tripoliToday } from "@/lib/today";
-import { effectiveLayout, effectiveSpan, orderedVisible, type TabLayout } from "./dashboardLayout";
-import { CardFrame, DashboardWidgets } from "./dashboardWidgets";
+import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
 import {
   Bar,
@@ -617,8 +617,6 @@ export function Dashboard() {
   // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
   const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
   const savedCodes = new Set<string>(savedLayout?.order ?? []);
-  const [widthDraft, setWidthDraft] = useState<Record<string, number> | null>(null);
-  const [customizing, setCustomizing] = useState(false);
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -1512,9 +1510,6 @@ export function Dashboard() {
             Object.entries(myLayouts.data ?? {}).map(([k, v]) => [k, v.version]),
           )}
           global={dashSettings.data.tabs}
-          draftWidths={widthDraft}
-          onDraftWidths={setWidthDraft}
-          onOpenChange={setCustomizing}
         />
       )}
       {d && d.headline.sites_total === 0 && (
@@ -1536,7 +1531,6 @@ export function Dashboard() {
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-6" data-testid="dash-card-grid">
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             {
@@ -2933,14 +2927,7 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard d={d} />,
             },
-            {
-              widths: widthDraft ?? myLayouts.data?.[tab]?.widths,
-              editing: customizing,
-              labelOf: Object.fromEntries((dashSettings.data?.catalogue.cards ?? []).map((c) => [c.code, (i18n.language === "ar" && c.label_ar) || c.label_en])),
-              onSpan: (code, n) => setWidthDraft({ ...(widthDraft ?? myLayouts.data?.[tab]?.widths ?? {}), [code]: n }),
-            },
           )}
-          </div>
         </>
       )}
     </div>
@@ -3026,36 +3013,29 @@ function RegionHealthCard({ d }: { d: Dash }) {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
-  frame: { widths: Record<string, number> | undefined; editing: boolean; labelOf: Record<string, string>; onSpan: (code: string, span: number) => void },
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
-  const half = layout?.half ?? [];
+  const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
-  const spanFor = (code: string) => effectiveSpan(frame.widths, half, code);
-  // One width model: a card spans 2, 3, 4 or 6 of the 6 columns; DB-R half-width cards are spans of 3 and a section heading spans the row. Without half cards,
-  // spans or headings the blocks render as before, each in its frame.
-  const grouped = codes.some((c) => half.includes(c) || sections[c]);
-  const cards = codes.map((code) => {
-    const frameEl = (
-      <CardFrame key={code} code={code} label={frame.labelOf[code] ?? code} span={spanFor(code)} editing={frame.editing} onSpan={(n) => frame.onSpan(code, n)}>
-        {blocks[code]}
-      </CardFrame>
-    );
-    if (!grouped) return frameEl;
-    return (
-      <Fragment key={code}>
-        {sections[code] && (
-          <h2 className="mt-2 text-lg font-semibold md:col-span-6" data-testid={`dash-section-${code}`}>
-            {sections[code]}
-          </h2>
-        )}
-        <div className="contents" data-testid={`dash-cell-${code}`} data-width={spanFor(code) === 6 ? "full" : "half"}>
-          {frameEl}
-        </div>
-      </Fragment>
-    );
-  });
-  return grouped ? [<div key="half-grid" className="contents" data-testid="dash-half-grid">{cards}</div>] : cards;
+  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
+  if (!codes.some((c) => half.has(c) || sections[c]))
+    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+  return [
+    <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
+      {codes.map((code) => (
+        <Fragment key={code}>
+          {sections[code] && (
+            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
+              {sections[code]}
+            </h2>
+          )}
+          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {blocks[code]}
+          </div>
+        </Fragment>
+      ))}
+    </div>,
+  ];
 }
 
 type DashStream = NonNullable<Dash["streams"]["items"][number]["counts"]>;
