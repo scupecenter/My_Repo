@@ -13308,6 +13308,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/sscc-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The SSCC labels and scan-to-receive setting (0.15.3550) */
+        get: operations["getWhSsccSettings"];
+        /** Set the SSCC labels and scan-to-receive setting (reason, step-up, If-Match, audited) (0.15.3550) */
+        put: operations["setWhSsccSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/receipts/{movement_id}/pallet-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The pallets of a receipt with their label data (read only) (0.15.3550) */
+        get: operations["getWhPalletLabels"];
+        put?: never;
+        /** Give every pallet of a receipt a code and count one print (warehouse create grant) (0.15.3550) */
+        post: operations["printWhPalletLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/receipts/{movement_id}/receive-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pallets of a receipt expected, received and with a discrepancy (0.15.3550) */
+        get: operations["getWhReceiveProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/receive-worklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Receipts that still wait for scanning (0.15.3550) */
+        get: operations["getWhReceiveWorklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/pallet-find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A pallet by SSCC, pallet number, carton number or serial (404 when none) (0.15.3550) */
+        get: operations["findWhPallet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/pallets/{id}/sscc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give a pallet a generated code (empty body) or one entered by hand (code and reason; audited) (0.15.3550) */
+        put: operations["setWhPalletSscc"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/pallets/{id}/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log one scan (pallet, carton or serial) against a pallet (0.15.3550) */
+        post: operations["scanWhPallet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/pallets/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a pallet as received or as discrepancy; stock is not posted here (0.15.3550) */
+        post: operations["receiveWhPallet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/inbound/packing-settings": {
         parameters: {
             query?: never;
@@ -16636,6 +16774,171 @@ export interface components {
             pallet_types: string[];
             retro_serials: boolean;
             reason: string;
+        };
+        /** @description 0.15.3550. Every field of the setting plus the reason. */
+        WhSsccInput: {
+            enabled: boolean;
+            company_prefix: string;
+            extension_digit: string;
+            /** @enum {string} */
+            label_size: "a6" | "a5" | "a4" | "l100x150";
+            show_contents: boolean;
+            scan_receive: boolean;
+            scan_serials: boolean;
+            scan_cartons: boolean;
+            manual_entry: boolean;
+            /** @enum {string} */
+            over_scan: "warn" | "block";
+            block_receive_with_gaps: boolean;
+            reason: string;
+        };
+        /** @description 0.15.3550. Setting `warehouse.sscc` (migration 3550). Off by default. */
+        WhSsccState: {
+            enabled: boolean;
+            company_prefix: string;
+            extension_digit: string;
+            label_size: string;
+            show_contents: boolean;
+            scan_receive: boolean;
+            scan_serials: boolean;
+            scan_cartons: boolean;
+            manual_entry: boolean;
+            over_scan: string;
+            block_receive_with_gaps: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        WhPalletItem: {
+            /** Format: uuid */
+            item_id?: string;
+            item_code?: string;
+            name_en?: string;
+            name_ar?: string;
+            qty?: number;
+            cartons?: number;
+            serial_count?: number;
+        };
+        /** @description 0.15.3550. One pallet of a receipt, derived from the packs of its lines. */
+        WhPallet: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            movement_id: string;
+            /** Format: uuid */
+            entity_id?: string;
+            record_type?: string;
+            doc_no?: string;
+            /** Format: uuid */
+            site_id?: string;
+            pallet_no: string;
+            /** @description The 18 digits. */
+            sscc?: string;
+            /** @description (00) x xxxxxxx xxxxxxxxx x */
+            sscc_human?: string;
+            /** @description The GS1 element string (00) + SSCC. */
+            gs1?: string;
+            /** @enum {string} */
+            sscc_source?: "generated" | "entered" | "manual";
+            /** @enum {string} */
+            status: "expected" | "received" | "discrepancy";
+            label_count: number;
+            /** Format: date-time */
+            received_at?: string;
+            note?: string;
+            pallet_type?: string;
+            shipment_no?: string;
+            bol_awb_no?: string;
+            invoice_no?: string;
+            is_retro?: boolean;
+            cartons?: string[];
+            items?: components["schemas"]["WhPalletItem"][];
+            scans?: {
+                ok?: number;
+                duplicate?: number;
+                unknown?: number;
+            };
+        };
+        WhPalletExpected: {
+            cartons?: string[];
+            serials?: string[];
+            scanned?: {
+                kind?: string;
+                value?: string;
+                result?: string;
+                at?: string;
+            }[];
+        };
+        WhPalletLabels: {
+            /** Format: uuid */
+            movement_id: string;
+            doc_no?: string;
+            size: string;
+            show_contents: boolean;
+            items: components["schemas"]["WhPallet"][];
+        };
+        /** @description 0.15.3550. A pallet with what it should hold. */
+        WhPalletFound: components["schemas"]["WhPallet"] & {
+            /** @enum {string} */
+            found_by?: "sscc" | "pallet_no" | "carton_or_serial";
+            expected?: components["schemas"]["WhPalletExpected"];
+        };
+        WhPalletSsccInput: {
+            sscc?: string | null;
+            reason?: string;
+        };
+        WhPalletScanInput: {
+            /** @enum {string} */
+            kind: "pallet" | "carton" | "serial";
+            value: string;
+        };
+        WhPalletScanResult: {
+            /** @enum {string} */
+            result: "ok" | "duplicate" | "unknown";
+            pallet: components["schemas"]["WhPallet"];
+            expected: components["schemas"]["WhPalletExpected"];
+        };
+        WhReceiveProgress: {
+            /** Format: uuid */
+            movement_id: string;
+            pallets: number;
+            expected: number;
+            received: number;
+            discrepancy: number;
+            complete: boolean;
+        };
+        WhPalletReceiveInput: {
+            note?: string | null;
+            accept_gaps?: boolean;
+            /**
+             * Format: date-time
+             * @description A past date, for a retro receipt only.
+             */
+            received_at?: string | null;
+        };
+        WhPalletReceiveResult: {
+            pallet: components["schemas"]["WhPallet"];
+            missing_serials: string[];
+            missing_cartons: string[];
+            unexpected: number;
+            receipt: components["schemas"]["WhReceiveProgress"];
+        };
+        WhReceiveWorklist: {
+            items: {
+                /** Format: uuid */
+                movement_id?: string;
+                /** Format: uuid */
+                entity_id?: string;
+                doc_no?: string;
+                /** Format: uuid */
+                site_id?: string;
+                shipment_no?: string;
+                bol_awb_no?: string;
+                state?: string;
+                progress?: components["schemas"]["WhReceiveProgress"];
+            }[];
         };
         /** @description 0.15.3250. Setting `warehouse.packing` (migration 3250). `enabled` and `retro_serials` are true by default. */
         WhPackingState: {
@@ -54794,6 +55097,281 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhSsccSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhSsccState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhSsccSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhSsccInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhSsccState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhPalletLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhPalletLabels"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    printWhPalletLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhPalletLabels"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhReceiveProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhReceiveProgress"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhReceiveWorklist: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhReceiveWorklist"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    findWhPallet: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhPalletFound"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setWhPalletSscc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhPalletSsccInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhPallet"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scanWhPallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhPalletScanInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhPalletScanResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    receiveWhPallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhPalletReceiveInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhPalletReceiveResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
