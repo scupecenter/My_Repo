@@ -369,7 +369,7 @@ describe('upload: staging, classification and the preview', () => {
     expect(upd.record_id).toBeNull();                                          // nothing is created before the uploader sends the batch
     expect(by(s3.code)[0]).toMatchObject({ action: 'unchanged', diff: {} });
     const created = by(s2.code).find((r) => r.action === 'create')!;
-    expect(created.diff).toMatchObject({ pr_no: { old: null, new: 'GP-2' }, contractor: { old: null, new: 'Contractor Z' }, request_date: { old: null, new: '2026-01-06' } });
+    expect(created.diff).toMatchObject({ pr_no: { old: null, new: 'GP-2' }, request_date: { old: null, new: '2026-01-06' } });
     // the second row of the same site in the file is a duplicate
     const dup = by(s2.code).find((r) => r.action === 'error')!;
     expect(dup.errors[0]).toMatchObject({ code: 'duplicate_in_file' });
@@ -485,6 +485,8 @@ describe('batch: into the normal flow, row by row and all at once', () => {
       db, `SELECT id, state, source, batch_row_id, version_no, entity_id, data FROM register_records WHERE batch_row_id = ANY($1::uuid[]) ORDER BY created_at`, [rows.map((r) => r.id)]);
     expect(recs).toHaveLength(3);
     expect(recs.every((r) => r.state === 'in_approval' && r.source === 'template')).toBe(true);
+    // the GECOL contractor column is grey (derived, never read, 1090): the party an approval needs is chosen by id, as an approver does
+    await db.query(`UPDATE register_records SET external_party_id = $1 WHERE id = ANY($2::uuid[])`, [gecolParty, recs.map((r) => r.id)]);
     const upd = recs.find((r) => r.entity_id === base.entity_id)!;
     expect(upd.version_no).toBe(2);
     expect(upd.data).toMatchObject({ remark: 'changed by file', pr_no: 'GP-1' });
