@@ -3942,6 +3942,7 @@
     "average": "المتوسط"
   },
   "blocked": {
+    "linked_pending": "للعلم فقط وليست مانعة: سجلات هذا الموقع ما زالت قيد الإدخال أو الاعتماد.",
     "title": "محجوب بسبب",
     "kind_predecessor_not_approved": "مهمة سابقة",
     "kind_gate_closed": "بوابة",

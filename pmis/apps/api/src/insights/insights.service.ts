@@ -487,11 +487,25 @@ export class InsightsService {
           : {}),
       };
     });
+    // LNK-S4: information only, never a blocker. The register records of this site, in the registers that take part in a declared link, that are
+    // still in entry or approval. The caller's view right and regions apply (the same test as record_related). `blocked` and `items` do not change.
+    const linked_pending = await this.db.tx.$queryRaw<
+      { register_key: string; entity_id: string; record_id: string; state: string; title: string }[]
+    >(Prisma.sql`
+      SELECT r.register_key, r.entity_id::text AS entity_id, r.id::text AS record_id, r.state::text AS state,
+             coalesce(related_item(r) ->> 'title', left(r.entity_id::text, 8)) AS title
+      FROM register_records r
+      WHERE r.site_id = ${row.site_id}::uuid AND r.is_current AND r.state IN ('entry', 'in_review', 'in_approval')
+        AND EXISTS (SELECT 1 FROM register_link_pairs() p WHERE p.register_key = r.register_key OR p.target_register = r.register_key)
+        AND (wf_actor_regions(r.register_key, 'view') IS NULL OR r.is_global OR r.region_id = ANY (wf_actor_regions(r.register_key, 'view')))
+      ORDER BY r.updated_at DESC, r.id
+      LIMIT 50`);
     return {
       task_id: row.id,
       state: task?.state ?? row.state,
       blocked: items.length > 0,
       items,
+      linked_pending,
     };
   }
   /** Frozen plans (0.15.480): the list, freeze now (System Admin), hide, and the variance report. The database judges every right and the regions. */

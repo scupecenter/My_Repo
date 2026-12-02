@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// LNK-S4: the linked register records are information only; they never change `blocked` or `items`, and they obey the view right and region.
+const s = readFileSync(new URL('../src/insights/insights.service.ts', import.meta.url), 'utf8');
+const body = s.slice(s.indexOf('async blockedBy'), s.indexOf('Frozen plans'));
+
+describe('blockedBy linked_pending', () => {
+  it('is read only, bounded, limited to registers in a declared link, and scoped by the caller view right', () => {
+    expect(body).toContain('register_link_pairs()');
+    expect(body).toContain("wf_actor_regions(r.register_key, 'view')");
+    expect(body).toContain('LIMIT 50');
+    expect(body).not.toMatch(/INSERT|UPDATE |DELETE/);
+  });
+  it('does not feed `blocked`', () => {
+    expect(body).toContain('blocked: items.length > 0,');
+    expect(body.indexOf('linked_pending')).toBeGreaterThan(-1);
+    expect(body).not.toMatch(/blocked: [^\n]*linked_pending/);
+  });
+});
