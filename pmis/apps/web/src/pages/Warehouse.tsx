@@ -1,3 +1,4 @@
+import { useWhSscc } from '@/api/whSscc';
 import { Lock, Pencil, Plus, Printer } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
@@ -595,12 +596,14 @@ export function Warehouse() {
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
   const labelsOn = useAssetLabelsModule().data?.enabled === true;
+  const sscc = useWhSscc().data;
+  const ssccOn = sscc?.enabled === true && sscc.scan_receive === true;
   const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps', 'count'] as const).find((x) => x === wanted) ?? 'items');
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
         <h1 className="text-2xl font-bold">{t('wh.title')}</h1>
-        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
+        <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" />{ssccOn && <Link className="btn" data-testid="wh-receive-link" to="/warehouse/receive">{t('whr.title')}</Link>}<Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {(['items', 'movements', 'stock', ...(labelsOn ? ['count'] : []), 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (

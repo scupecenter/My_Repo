@@ -48,6 +48,7 @@ import { AsBuiltItems } from '@/pages/AsBuiltItems';
 import { MenuGroup } from './pages/MenuGroup';
 import { Warehouse } from '@/pages/Warehouse';
 import { WarehouseScan } from '@/pages/WarehouseScan';
+import { WarehouseReceive } from '@/pages/WarehouseReceive';
 import { Site } from '@/pages/Site';
 import { Sites } from '@/pages/Sites';
 import { NewSite } from '@/pages/NewSite';
@@ -171,6 +172,8 @@ function staffRoutes() {
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />
         <Route path="warehouse" element={<Warehouse />} />
         <Route path="warehouse/scan/:code" element={<WarehouseScan />} />
+        <Route path="warehouse/receive" element={<WarehouseReceive />} />
+        <Route path="warehouse/pallet/:code" element={<WarehouseReceive />} />
         <Route path="as-built/items" element={<AsBuiltItems />} />
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
