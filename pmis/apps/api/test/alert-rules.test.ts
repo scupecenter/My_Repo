@@ -290,6 +290,9 @@ describe('task_overdue alert rule (1158)', () => {
     expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-20', recent)).toBe(0);
     await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-10', late)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
 describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
   it('checks the auto_snag param, and raises one snag per record only when it is switched on, as the System actor, audited with the reason', async () => {
     await db.query('BEGIN');
