@@ -13,7 +13,7 @@ describe('material reconciliation switches', () => {
     expect(r.rows[0]).toEqual({ c: 'true', p: 'false' });
   });
   it('has the computed, override and admin functions', async () => {
-    for (const f of ['mat_recon_computed(uuid)', 'mat_recon_override_log(uuid,uuid,text)', 'admin_set_mat_recon(jsonb,text,integer)', 'mat_recon_state()']) {
+    for (const f of ['mat_recon_computed(uuid)', 'mat_recon_override_log(uuid,uuid,text)', 'admin_set_mat_recon(jsonb,text,integer)', 'mat_recon_state()', 'wh_contract_qty_internal(uuid)']) {
       expect((await db.query(`SELECT to_regprocedure($1) IS NOT NULL AS ok`, [f])).rows[0].ok).toBe(true);
     }
   });

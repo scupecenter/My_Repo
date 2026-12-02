@@ -21,8 +21,13 @@ Each figure follows the caller's own register view (warehouse, as_built, contrac
 ## New schema
 Setting key `warehouse.reconciliation` (guarded triggers) and functions `mat_recon_cfg`, `mat_recon_state`, `admin_set_mat_recon`, `mat_recon_computed`, `mat_recon_override_log` (EXECUTE to pmis_app for state, admin_set, computed and override_log, settings convention). No table, column, policy or role.
 
-## Open in this PR
-- Follow-up promised earlier: `dash_build_items` (543) and finance-controls to read the contract quantity through B1's `wh_contract_qty`; B1 (#1951) and this branch do not share a base, so this lands after both merge.
-- Delivery confirmation computed from DN plus receipts (Q7) is not yet wired to the register's Delivery rows.
-- Retro and bulk import of pre-system figures is not in this PR.
-- API and SQL were not run in the builder environment (no database or dependencies).
+## Dashboard follow-up (B1)
+Migration 3301: the central warehouse progress of the dashboard (`dash_build_items`, 0544) now divides posted receipts by the contract baseline through `wh_contract_qty_internal` (B1 switch ON and the item has approved current Contract Quantities lines: their total; else the item's own `contract_qty`, as before). The reader is internal (not granted to the application role) because the dashboard build is a published aggregate. Finance controls already read the Contract Quantities lines directly, so nothing moves there.
+
+## Stack
+Based on #980 (GR-5) and merged with #1951 (B1). Merge order: #1951, #1953, #1955, #980, then this.
+
+## Not in this PR yet
+- Delivery confirmation computed from DN plus receipts: owned by G-12 on #980, reuse `mat_recon_computed`; not duplicated here.
+- Bulk and retro entry of pre-system figures: the register has its import template (`TPL-MATERIAL-RECONCILIATION`); a register map for the historical Master load and the retro marker with no blocking on missing fields are still to build.
+- A DB behaviour test with real movements. API and SQL were not run in the builder environment (no database or dependencies).
