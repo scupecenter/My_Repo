@@ -28,6 +28,7 @@ import { useSecurityPagesAccess } from '@/api/settings';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { useToast } from '@/components/Toast';
 import { NewBadge } from '@/components/NewBadge';
+import { MatReconSettingsCard } from './MatReconSettings';
 import { ContractorRules } from './ContractorRules';
 import { CompanyDocumentTypes } from './CompanyDocumentTypes';
 import { PartyTypeMap } from './PartyTypeMap';
@@ -360,7 +361,7 @@ export function SettingsRoutes() {
           <Route path="recycle" element={<RecycleBinScreen />} />
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
-          <Route path="derive" element={<DeriveRulesScreen />} />
+          <Route path="derive" element={<><DeriveRulesScreen /><MatReconSettingsCard /></>} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
         </Route>

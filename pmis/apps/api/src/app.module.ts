@@ -321,6 +321,8 @@ import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
 import { FinanceControlsService } from './finance-hub/finance-controls.service';
+import { MatReconController } from './warehouse/mat-recon.controller';
+import { MatReconService } from './warehouse/mat-recon.service';
 import { ReassignmentService } from './reassignment/reassignment.service';
 import { StaffRegistryController } from './staff-registry/staff-registry.controller';
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
@@ -335,6 +337,7 @@ import { CustomWidgetsService } from './dashboard/custom-widgets.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      MatReconController, // 0.15.3300 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -442,6 +445,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       LibraryMenuService, // 0.15.70 (0151, W5)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
+      MatReconService, // 0.15.3300 (own line)
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)

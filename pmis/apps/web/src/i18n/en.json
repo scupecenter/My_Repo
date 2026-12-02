@@ -1,4 +1,24 @@
 {
+  "matRecon": {
+    "title": "Computed reconciliation",
+    "note": "Worked out from posted delivery notes, returns and the As-Built record. Nothing here is typed. The count you type and the variance reason stay on the record.",
+    "item": "Item",
+    "supplied": "Supplied",
+    "issued": "Issued",
+    "returned": "Returned",
+    "installed": "Installed",
+    "remaining": "Remaining",
+    "contract": "Contract",
+    "site_level": "site",
+    "settings_title": "Material reconciliation",
+    "settings_note": "The reconciliation figures are derived. A typed count over a derived figure is kept with a reason in the audit log.",
+    "computed": "Compute supplied, issued, installed and remaining",
+    "computed_note": "On by default. From posted receipts, delivery notes, returns and the As-Built record. Off hides the computed table.",
+    "per_site_boq": "Per-site Contract Quantities breakdown",
+    "per_site_boq_note": "Off by default. The Contract Quantities stay at package, site type and contractor. On adds the site's own lines beside them when the site has any.",
+    "readonly": "Only a System Admin or a settings delegate can change this.",
+    "confirm": "The new values apply from now on."
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
