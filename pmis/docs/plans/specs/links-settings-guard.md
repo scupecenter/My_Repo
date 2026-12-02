@@ -1,6 +1,6 @@
 # Links and Settings CI guard
 
-Rule (Ahmed, 2026-11-29): every register is fully linked to related registers and entities, and every list, option and config is editable in Settings. This guard keeps that true after the open PRs merge.
+Rule: every register is fully linked to related registers and entities, and every list, option and config is editable in Settings. This guard keeps that true after the open PRs merge.
 
 What it checks (API test, reads the migrated database):
 1. `no_links`: an enabled, active register with no `register_links` row as source or target.
