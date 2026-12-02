@@ -69,8 +69,10 @@ describe('daily_digest_notify (item 12)', () => {
     for (const u of [quiet, deleted, breakGlass]) expect(await digest(u.id)).toEqual([]);
 
     // safe to repeat: one per person per day
-    expect((await db.query('SELECT daily_digest_notify($1::date) AS n', [DAY])).rows[0].n).toBe(0);
+    // The count is database-wide and the test files share one database, so a person another file just created can get a first digest on the repeat: assert on this test's own people.
+    await db.query('SELECT daily_digest_notify($1::date) AS n', [DAY]);
     expect(await digest(busy.id)).toHaveLength(1);
+    for (const u of [quiet, deleted, breakGlass]) expect(await digest(u.id)).toEqual([]);
   });
 
   it('adds daily_digest to the mail kind catalogue', async () => {
