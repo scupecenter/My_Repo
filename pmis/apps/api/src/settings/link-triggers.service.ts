@@ -23,6 +23,17 @@ const saveSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
+/** Q7 (migration 3905): a rule that opens ONE entry draft in the register that holds the declared link when a record of the linked register is approved. */
+const ruleSchema = z.object({
+  register_key: z.string().max(80),
+  field_code: fieldCode,
+  record_type: z.string().trim().min(1).max(80).nullable().optional(),
+  map: z.array(z.object({ from: fieldCode, to: fieldCode }).strict()).max(20).optional(),
+  daily_cap: z.number().int().min(1).max(200).optional(),
+  enabled: z.boolean().optional(),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
 interface ProposalRow { id: string; status: string; target_register: string; target_record: string; target_version: number; target_field: string; after: string }
 
 @Injectable()
@@ -44,6 +55,16 @@ export class LinkTriggersService {
     const b = parse(saveSchema, raw);
     return (await this.db.tx.$queryRaw<{ j: { id: string } }[]>(Prisma.sql`
       SELECT link_trigger_save(${id}::uuid, ${b.register_key}::text, ${b.field_code}::text, ${b.source_field}::text, ${b.target_field}::text, ${b.enabled ?? null}::boolean, ${b.reason}::text) AS j`))[0]!.j;
+  }
+
+  /** Save a draft rule (create with id null, or change one). The database checks the link, the pairs, the loop, the limits, the reason and writes the audit row. */
+  async saveRule(id: string | null, raw: unknown): Promise<{ id: string }> {
+    await this.requireAdmin();
+    if (id !== null && !uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(ruleSchema, raw);
+    const params = JSON.stringify({ record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 });
+    return (await this.db.tx.$queryRaw<{ j: { id: string } }[]>(Prisma.sql`
+      SELECT link_rule_save(${id}::uuid, ${b.register_key}::text, ${b.field_code}::text, ${params}::jsonb, ${b.enabled ?? null}::boolean, ${b.reason}::text) AS j`))[0]!.j;
   }
 
   /** The dry run: what a run would propose now. Writes nothing. */

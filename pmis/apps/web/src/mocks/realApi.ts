@@ -289,6 +289,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/link-triggers'],
   ['post', '/settings/link-triggers'],
   ['put', '/settings/link-triggers/:id'],
+  ['post', '/settings/link-triggers/rules'],
+  ['put', '/settings/link-triggers/rules/:id'],
   ['post', '/settings/link-triggers/:id/preview'],
   ['get', '/me/link-proposals'],
   ['post', '/link-proposals/:id/apply'],

@@ -473,6 +473,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.3905 (2026-12-02): a link trigger can open a draft in another register (migration 3905, mirror `db/sql/3905_link_rule_open_draft.sql`; spec `docs/plans/specs/link-rule-open-draft.md`). Additive, no new table, role, permission or policy. `POST /settings/link-triggers/rules` and `PUT /settings/link-triggers/rules/{trigger_id}` save a rule of kind `open_draft` on a declared link of the register that opens the draft (`LinkRuleInput`: `record_type`, `map` of up to 20 same-type text, number, date or yes_no pairs, `daily_cap` 1 to 200, default 50); `GET /settings/link-triggers` returns `action_kind`, `event_kind`, `params`, `drafts_today` and `drafts_total` per trigger and the fields a rule can map. When a record of the linked register is approved, an enabled rule opens ONE entry draft (never submitted or approved; the entry holders are notified as for any new draft) with the back link and the mapped fields. A rule acts on approvals made after it is on. Guards: one draft per rule and record, daily cap, chain depth 3, at most 5 enabled rules per approved register, a save that would close a loop of registers is refused (422 `loop`), a failure never blocks the approval. Off by default, with a reason and an audit row on every change. The dry run (`POST /settings/link-triggers/{id}/preview`) answers the cap and a sample of what would open. `source_field` and `target_field` of a trigger are null for this kind.
 
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -24592,6 +24593,49 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/link-triggers/rules:
+    post:
+      tags: [settings]
+      operationId: createLinkRule
+      summary: Declare a link rule that opens a draft (0.15.3905)
+      description: 0.15.3905 (migration 3905). System Admin, with a reason. Off unless `enabled` is true. One draft rule per link (422 `duplicate`); a rule that would close a loop of registers is refused (422 `loop`); at most 5 enabled rules per approved register (422 `limit`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LinkRuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/link-triggers/rules/{trigger_id}:
+    put:
+      tags: [settings]
+      operationId: updateLinkRule
+      summary: Change or switch a link rule that opens a draft (0.15.3905)
+      description: 0.15.3905 (migration 3905). System Admin, with a reason. The link of a rule never changes; `register_key` and `field_code` must repeat it.
+      parameters:
+        - {name: trigger_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LinkRuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/link-triggers/{trigger_id}:
     put:
       tags: [settings]
@@ -37813,6 +37857,27 @@ components:
         target_field: {type: string}
         enabled: {type: boolean}
         reason: {type: string, minLength: 3, maxLength: 1000}
+    LinkRuleInput:
+      type: object
+      required: [register_key, field_code, reason]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, description: The register that opens the draft (the one that holds the declared link).}
+        field_code: {type: string, description: The declared link of register_key; the draft opens when a record of the register it points to is approved.}
+        record_type: {type: [string, 'null'], description: A record type of register_key.}
+        map:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [from, to]
+            additionalProperties: false
+            properties:
+              from: {type: string, description: A field of the approved register.}
+              to: {type: string, description: A field of the draft; the same type.}
+        daily_cap: {type: integer, minimum: 1, maximum: 200, default: 50}
+        enabled: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     LinkTriggerField:
       type: object
       required: [code, field_type]
@@ -37827,45 +37892,60 @@ components:
           type: array
           items:
             type: object
-            required: [register_key, field_code, target_register, source_fields, target_fields]
+            required: [register_key, field_code, target_register, source_fields, target_fields, draft_fields, origin_fields, draft_types]
             properties:
               register_key: {type: string}
               field_code: {type: string}
               target_register: {type: string}
               source_fields: {type: array, items: {$ref: '#/components/schemas/LinkTriggerField'}}
               target_fields: {type: array, items: {$ref: '#/components/schemas/LinkTriggerField'}}
+              draft_fields: {type: array, items: {$ref: '#/components/schemas/LinkTriggerField'}, description: 'open_draft: the fields of register_key a rule can fill (text, number, date, yes_no, not derived).'}
+              origin_fields: {type: array, items: {$ref: '#/components/schemas/LinkTriggerField'}, description: 'open_draft: the fields of target_register a rule can copy.'}
+              draft_types: {type: array, items: {type: string}, description: The record types of register_key.}
         triggers:
           type: array
           items:
             type: object
-            required: [id, register_key, field_code, target_register, source_field, target_field, enabled, rev, open_proposals]
+            required: [id, register_key, field_code, target_register, source_field, target_field, enabled, rev, open_proposals, action_kind]
             properties:
               id: {type: string, format: uuid}
               register_key: {type: string}
               field_code: {type: string}
               target_register: {type: string}
-              source_field: {type: string}
-              target_field: {type: string}
+              source_field: {type: [string, 'null'], description: Null for an open_draft rule.}
+              target_field: {type: [string, 'null'], description: Null for an open_draft rule.}
               enabled: {type: boolean}
               rev: {type: integer}
               open_proposals: {type: integer}
+              action_kind: {type: string, enum: [propose_change, open_draft], description: 'propose_change (0629) or open_draft (3905).'}
+              event_kind: {type: string, enum: [approved]}
+              params: {type: object, additionalProperties: true, description: 'open_draft: record_type, map, daily_cap.'}
+              source_register: {type: string, description: 'open_draft: the register whose approval opens the draft (same as target_register).'}
+              drafts_today: {type: integer}
+              drafts_total: {type: integer}
     LinkTriggerPreview:
       type: object
       required: [dry_run, total, items]
       properties:
         dry_run: {type: boolean, enum: [true]}
         total: {type: integer}
+        kind: {type: string, enum: [open_draft], description: Present for an open_draft rule.}
+        draft_register: {type: string}
+        origin_register: {type: string}
+        daily_cap: {type: integer}
+        drafts_today: {type: integer}
         items:
           type: array
           items:
             type: object
-            required: [target_register]
             properties:
               source_code: {type: [string, 'null']}
               target_register: {type: string}
               target_code: {type: [string, 'null']}
               before: {type: [string, 'null']}
               after: {type: [string, 'null']}
+              already_opened: {type: boolean, description: 'open_draft: a draft was opened for this record already.'}
+              draft_data: {type: object, additionalProperties: true, description: 'open_draft: the data the draft would carry.'}
     LinkProposal:
       type: object
       required: [id, status, target_register, target_record, target_field, after, created_at]

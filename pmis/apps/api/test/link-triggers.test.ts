@@ -70,3 +70,59 @@ describe('link triggers', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('link rule that opens a draft (migration 3905, Q7)', () => {
+  it('is off by default, opens one entry draft per approved record, stops at the cap, refuses a loop and never blocks the approval', async () => {
+    const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
+        JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
+       WHERE k.is_active AND k.register_key <> k.target_register ORDER BY k.sort_order, k.register_key, k.field_code LIMIT 1`)).rows[0] as { register_key: string; field_code: string; target_register: string } | undefined;
+    expect(pick, 'a declared link between two registers').toBeTruthy();
+    const k = pick!;
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    const site = await makeSite(db, REGION, { prefix: 'LDR' });
+    const approve = async (code: string) => {
+      const r = (await db.query(
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+         VALUES (gen_random_uuid(), $1, $2, $3, false, false, 'entry', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+        [k.target_register, site.id, REGION, adminId, JSON.stringify({ code })])).rows[0];
+      await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE id = $1`, [r.id]);
+      return r as { id: string; entity_id: string };
+    };
+    const drafts = async (entity: string) => (await db.query(`SELECT id, state, data FROM register_records WHERE register_key = $1 AND data ->> $2 = $3`, [k.register_key, k.field_code, entity])).rows;
+
+    const id = (await db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"daily_cap":2}'::jsonb, false, 'Add the test rule') AS j`, [k.register_key, k.field_code])).rows[0].j.id as string;
+    const row = async () => ((await db.query('SELECT link_triggers_json() AS j')).rows[0].j.triggers as J[]).find((x) => x.id === id)!;
+    expect(await row()).toMatchObject({ enabled: false, action_kind: 'open_draft', source_field: null, target_field: null });
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{}'::jsonb, false, 'Second rule on the same link') AS j`, [k.register_key, k.field_code]), /./);
+    await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"daily_cap":999}'::jsonb, false, 'Cap too high') AS j`, [id]), /./);
+    await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"map":[{"from":"nope","to":"nope"}]}'::jsonb, false, 'Unknown fields') AS j`, [id]), /./);
+    await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{}'::jsonb, false, 'x') AS j`, [id]), /./);   // reason of 1 character
+
+    const a = await approve('LDR-A');
+    expect(await drafts(a.entity_id)).toHaveLength(0);              // off: nothing opens
+    const dry = (await db.query('SELECT link_trigger_preview($1::uuid) AS j', [id])).rows[0].j as J;
+    expect(dry).toMatchObject({ dry_run: true, kind: 'open_draft', daily_cap: 2 });
+    expect(await drafts(a.entity_id)).toHaveLength(0);              // the dry run wrote nothing
+
+    await db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"daily_cap":2}'::jsonb, true, 'Switch the test rule on') AS j`, [id]);
+    const b = await approve('LDR-B');
+    const opened = await drafts(b.entity_id);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({ state: 'entry' });            // a draft, never submitted
+    await db.query('SELECT link_rule_open_drafts($1::uuid) AS n', [b.id]);
+    expect(await drafts(b.entity_id)).toHaveLength(1);              // one draft per rule and record
+    const c = await approve('LDR-C');
+    expect(await drafts(c.entity_id)).toHaveLength(1);
+    const d = await approve('LDR-D');
+    expect(await drafts(d.entity_id)).toHaveLength(0);              // the daily cap (2) was reached; the approval itself went through
+    expect((await db.query(`SELECT state FROM register_records WHERE id = $1`, [d.id])).rows[0].state).toBe('approved');
+    expect((await row()).drafts_today).toBe(2);
+
+    // a rule that would close a loop of registers is refused
+    const back = (await db.query(`SELECT k2.register_key, k2.field_code FROM register_links k2 WHERE k2.is_active AND k2.register_key = $1 AND k2.target_register = $2 LIMIT 1`, [k.target_register, k.register_key])).rows[0];
+    if (back) await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{}'::jsonb, false, 'Would close a loop') AS j`, [back.register_key, back.field_code]), /./);
+    await db.query('ROLLBACK');
+  });
+});

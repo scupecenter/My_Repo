@@ -16127,6 +16127,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/link-triggers/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declare a link rule that opens a draft (0.15.3905)
+         * @description 0.15.3905 (migration 3905). System Admin, with a reason. Off unless `enabled` is true. One draft rule per link (422 `duplicate`); a rule that would close a loop of registers is refused (422 `loop`); at most 5 enabled rules per approved register (422 `limit`).
+         */
+        post: operations["createLinkRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/link-triggers/rules/{trigger_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change or switch a link rule that opens a draft (0.15.3905)
+         * @description 0.15.3905 (migration 3905). System Admin, with a reason. The link of a rule never changes; `register_key` and `field_code` must repeat it.
+         */
+        put: operations["updateLinkRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/link-triggers/{trigger_id}": {
         parameters: {
             query?: never;
@@ -29051,6 +29091,24 @@ export interface components {
             enabled?: boolean;
             reason: string;
         };
+        LinkRuleInput: {
+            /** @description The register that opens the draft (the one that holds the declared link). */
+            register_key: string;
+            /** @description The declared link of register_key; the draft opens when a record of the register it points to is approved. */
+            field_code: string;
+            /** @description A record type of register_key. */
+            record_type?: string | null;
+            map?: {
+                /** @description A field of the approved register. */
+                from: string;
+                /** @description A field of the draft; the same type. */
+                to: string;
+            }[];
+            /** @default 50 */
+            daily_cap: number;
+            enabled?: boolean;
+            reason: string;
+        };
         LinkTriggerField: {
             code: string;
             field_type: string;
@@ -29062,6 +29120,12 @@ export interface components {
                 target_register: string;
                 source_fields: components["schemas"]["LinkTriggerField"][];
                 target_fields: components["schemas"]["LinkTriggerField"][];
+                /** @description open_draft: the fields of register_key a rule can fill (text, number, date, yes_no, not derived). */
+                draft_fields: components["schemas"]["LinkTriggerField"][];
+                /** @description open_draft: the fields of target_register a rule can copy. */
+                origin_fields: components["schemas"]["LinkTriggerField"][];
+                /** @description The record types of register_key. */
+                draft_types: string[];
             }[];
             triggers: {
                 /** Format: uuid */
@@ -29069,23 +29133,55 @@ export interface components {
                 register_key: string;
                 field_code: string;
                 target_register: string;
-                source_field: string;
-                target_field: string;
+                /** @description Null for an open_draft rule. */
+                source_field: string | null;
+                /** @description Null for an open_draft rule. */
+                target_field: string | null;
                 enabled: boolean;
                 rev: number;
                 open_proposals: number;
+                /**
+                 * @description propose_change (0629) or open_draft (3905).
+                 * @enum {string}
+                 */
+                action_kind: "propose_change" | "open_draft";
+                /** @enum {string} */
+                event_kind?: "approved";
+                /** @description open_draft: record_type, map, daily_cap. */
+                params?: {
+                    [key: string]: unknown;
+                };
+                /** @description open_draft: the register whose approval opens the draft (same as target_register). */
+                source_register?: string;
+                drafts_today?: number;
+                drafts_total?: number;
             }[];
         };
         LinkTriggerPreview: {
             /** @enum {boolean} */
             dry_run: true;
             total: number;
+            /**
+             * @description Present for an open_draft rule.
+             * @enum {string}
+             */
+            kind?: "open_draft";
+            draft_register?: string;
+            origin_register?: string;
+            daily_cap?: number;
+            drafts_today?: number;
             items: {
                 source_code?: string | null;
-                target_register: string;
+                target_register?: string;
                 target_code?: string | null;
                 before?: string | null;
                 after?: string | null;
+                /** @description open_draft: a draft was opened for this record already. */
+                already_opened?: boolean;
+                /** @description open_draft: the data the draft would carry. */
+                draft_data?: {
+                    [key: string]: unknown;
+                };
             }[];
         };
         LinkProposal: {
@@ -59687,6 +59783,69 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createLinkRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateLinkRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trigger_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

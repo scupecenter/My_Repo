@@ -10550,7 +10550,20 @@
     "target_field": "To (linked register)",
     "reason": "Reason",
     "add": "Add trigger",
-    "add_help": "Only date and list fields of the same type, never a calculated field. A new trigger is off until you switch it on."
+    "add_help": "Only date and list fields of the same type, never a calculated field. A new trigger is off until you switch it on.",
+    "draft_kind": "{{from}} approved → draft in {{to}}",
+    "draft_count": "{{today}} today, {{total}} in all, cap {{cap}} a day",
+    "dry_draft": "{{today}} drafts opened today of {{cap}} allowed. Latest approved records ({{n}} in all):",
+    "opened": "a draft was opened",
+    "would_open": "would open",
+    "rule_title": "Open a draft when a linked record is approved",
+    "rule_link": "Link (the draft opens in the register that holds it)",
+    "rule_type": "Record type",
+    "rule_from": "Copy from (approved record)",
+    "rule_to": "To (the draft)",
+    "rule_cap": "Drafts a day",
+    "rule_add": "Add draft rule",
+    "rule_help": "When a record of the linked register is approved, one entry draft opens in this register with the link back to it and the copied field. The draft is never submitted or approved for anyone, and the entry holders are told. It acts on approvals made after you switch it on, at most once per record, and a rule that would loop back to a register is refused. A new rule is off until you switch it on."
   },
   "linkProposals": {
     "title": "Proposed updates",
