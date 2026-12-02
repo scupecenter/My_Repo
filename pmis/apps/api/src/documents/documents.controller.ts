@@ -143,8 +143,8 @@ export class DocumentsController {
   }
 
   @Get('jobs/:id')
-  job(@Param('id') id: string) {
-    return this.zip.job(id);
+  job(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.zip.job(auth, id);
   }
 }
 
@@ -196,6 +196,7 @@ export class LibraryController {
   @Get(':id/blank-form')
   async blank(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     await this.lib.get(auth, id).catch(() => undefined);
+    await this.docs.downloadRegions(); // explicit second layer: the download right on Documents, before the id is looked up
     const fileId = await this.docs.blankFormId(id);
     const r = await this.docs.download(auth, fileId);
     for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);

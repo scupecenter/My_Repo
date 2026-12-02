@@ -9,6 +9,7 @@ import { ProjectStatusService } from './project-status.service';
 import { DashboardActivityService } from './dashboard-activity.service';
 import { DashboardSparklinesService } from './dashboard-sparklines.service';
 import { SiteMapService } from './site-map.service';
+import { DashboardAlertsStripService } from './dashboard-alerts-strip.service';
 
 /** The main dashboard and Project Status (contract tags `dashboard` and `project-status`, 0.7.2; 0.11.0 for the owner answers Q118 to Q127; 0.12.7 for P2 of the answers of 2026-11-04). */
 @Controller()
@@ -20,7 +21,14 @@ export class DashboardController {
     private readonly extras: DashboardExtrasService,
     private readonly activity: DashboardActivityService,
     private readonly sparks: DashboardSparklinesService,
+    private readonly strip: DashboardAlertsStripService,
   ) {}
+
+  /** FINAL-D3: the one alerts strip (expiries, failed jobs, link health), derived and read only. */
+  @Get('dashboard/alerts-strip')
+  alertsStrip() {
+    return this.strip.strip();
+  }
 
   @Get('dashboard')
   get(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
