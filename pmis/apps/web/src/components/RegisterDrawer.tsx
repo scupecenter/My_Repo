@@ -1,3 +1,4 @@
+import { BoqItemSelect } from './BoqItemSelect';
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
@@ -478,6 +479,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         ? <SiteTaskField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
                         : key === 'deliverables' && f.code === 'gate_code'
                         ? <SiteGateField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
+                        : key === 'contract_boq' && f.code === 'warehouse_item_id'
+                        ? <BoqItemSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)

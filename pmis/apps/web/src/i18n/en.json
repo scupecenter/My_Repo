@@ -1,4 +1,9 @@
 {
+  "boqItem": {
+    "none": "No stock item",
+    "unknown": "Not a warehouse item (fix it)",
+    "hint": "Pick the primary item. The contract baseline and the reconciliation match on it."
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
