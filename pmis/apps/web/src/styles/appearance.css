@@ -87,3 +87,9 @@ html[data-theme=dark][data-ui-contrast=high]{
 /* Floating inbox (0526): the docked notification panel gives the page room at the inline-end edge instead of covering it. */
 html[data-inbox-docked] body { padding-inline-end: 26rem; }
 @media (max-width: 1024px) { html[data-inbox-docked] body { padding-inline-end: 0; } }
+
+/* DB-P1: the Dashboard's own density (View menu). Comfortable is the base look; compact tightens the cards and the gaps between them, for the reader only. */
+[data-dash-density=compact] section.card { padding: 0.625rem; }
+[data-dash-density=compact] section.card > div:first-child { margin-bottom: 0.5rem; }
+[data-dash-density=compact].space-y-4 > * + * { margin-top: 0.5rem; }
+[data-dash-density=compact] .grid { gap: 0.5rem; }
