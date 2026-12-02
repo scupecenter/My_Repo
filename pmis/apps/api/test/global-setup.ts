@@ -130,8 +130,25 @@ async function cloneDatabase(adminUrl: string, dbName: string, appPassword: stri
   return { appUrl: urlFor(adminUrl, dbName, { name: 'pmis_app', password: appPassword }), superUrl };
 }
 
-/** Kept under its old name: every suite database below is still requested with buildDatabase(...), now as a copy of the template. */
-const buildDatabase = cloneDatabase;
+/**
+ * Kept under its old name: every suite database below is still requested with buildDatabase(...), now as a copy of the template.
+ * The databases are built in parallel on one server, and the build of several of them can meet a deadlock on a shared catalog (roles,
+ * grants, the template lock). That is the server choosing a victim, not a broken build: build the whole database again (it is dropped
+ * and created fresh) up to 4 times, and fail loudly with the original message when it keeps happening or when the error is anything else.
+ */
+const RETRYABLE = /deadlock detected|tuple concurrently updated/i;
+async function buildDatabase(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<Built> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await cloneDatabase(adminUrl, dbName, appPassword, withLibrary);
+    } catch (e) {
+      const message = (e as Error).message ?? '';
+      if (attempt >= 4 || !RETRYABLE.test(message)) throw e;
+      console.warn(`global setup: ${dbName} hit a database deadlock (attempt ${attempt}), building it again`);
+      await new Promise((r) => setTimeout(r, 500 * attempt));
+    }
+  }
+}
 
 export default async function setup(): Promise<() => Promise<void>> {
   const adminUrl = process.env.TEST_PG_ADMIN_URL;
