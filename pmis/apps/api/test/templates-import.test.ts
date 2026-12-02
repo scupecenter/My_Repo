@@ -637,7 +637,7 @@ describe('batch: into the normal flow, row by row and all at once', () => {
   });
 
   // One person holds L1 and L2 of the register row; `key` is the register, `tpl` its template, `row` one filled row of a file for the site.
-  async function selfApproval(key: string, tpl: string, row: (siteCode: string) => Record<string, string>) {
+  async function selfApproval(key: string, tpl: string, row: (siteCode: string) => CellMap) {
     const both = await actor(app, db, { level: 'approve', grants: [...G(key, 'view', 'create', 'edit', 'approve'), ...TPL()], regions: [R], modules: null, stepUp: false });
     const { regCell } = await import('./reg-helpers');
     await regCell(db, key, R, 'entry', { user: [both.user.id] });
