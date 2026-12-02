@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { companiesRankingLink, useDashLinkFilters } from "./dashboardLinks";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
@@ -47,9 +48,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.scorecard_hint")}</p>
       {!s.available ? (
-        <p className="text-mute" data-testid="dash-scorecard-unavailable">
-          {t("dash.ops.unavailable_scorecard")}
-        </p>
+        <NoAccess testid="dash-scorecard-unavailable" reason={t("dash.ops.unavailable_scorecard")} />
       ) : (
         <div data-testid="dash-scorecard">
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
@@ -109,6 +108,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           {s.worst && s.worst.length > 0 && (
+            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
             <table className="w-full text-sm" data-testid="dash-scorecard-worst">
               <thead className="text-mute">
                 <tr>
@@ -139,6 +139,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}

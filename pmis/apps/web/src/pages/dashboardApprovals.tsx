@@ -4,6 +4,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { approvalsLink, useDashLinkFilters } from "./dashboardLinks";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Approvals = NonNullable<NonNullable<Ops>["approvals"]>;
@@ -37,9 +38,7 @@ export function OpsApprovalsCard({ ops }: { ops: Ops }) {
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.approvals_hint")}</p>
       {!a.available ? (
-        <p className="text-mute" data-testid="dash-approvals-unavailable">
-          {t("dash.ops.unavailable_approvals")}
-        </p>
+        <NoAccess testid="dash-approvals-unavailable" reason={t("dash.ops.unavailable_approvals")} />
       ) : (
         <div data-testid="dash-approvals">
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
