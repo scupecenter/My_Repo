@@ -165,6 +165,10 @@ describe('link health (migration 0855)', () => {
     expect(it.orphans.length).toBeLessThanOrEqual(5);
     expect(j.items.every((x) => x.orphans.length <= 5)).toBe(true);
     expect(bad.rows[0].id).toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('relations map of a site (migration 0859)', () => {
   it('counts the rows that hold a link and the ones that are broken, per declared link, for one site', async () => {
     await db.query('BEGIN');
@@ -236,6 +240,32 @@ describe('save warnings (migration 0858, L7)', () => {
     const other = (await db.query(`SELECT register_save_warnings('invoices', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: unknown[] };
     expect(other.warnings).toEqual([]);
     expect((await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c).toBe(before);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('audit entity modules (migration 1085)', () => {
+  it('adds the missing types, keeps existing entries, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1085_audit_entity_modules.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(`UPDATE settings SET value = value || '{"document": "keepme"}'::jsonb WHERE key = 'logs.audit.entity_modules'`);
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT value ->> 'company' AS company, value ->> 'document' AS document, value ->> 'site' AS site, value ->> 'wh_rma' AS wh FROM settings WHERE key = 'logs.audit.entity_modules'`);
+    expect(r.rows[0]).toEqual({ company: 'contractors', document: 'keepme', site: 'sites', wh: 'warehouse' });
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('contractor links (migration 1082)', () => {
+  it('declares the six links, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1082_contractor_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, enforce FROM register_links WHERE sort_order BETWEEN 1260 AND 1310 ORDER BY sort_order`);
+    expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['deliverables.contractor_id', 'tools_equipment.contractor_id', 'tools_equipment.warehouse_record_id', 'daily_plan.contractor_id', 'risks.contractor_id', 'risks.meeting_id']);
+    expect(r.rows.every((x: { enforce: boolean }) => !x.enforce)).toBe(true);
     await db.query('ROLLBACK');
   });
 });
