@@ -20745,6 +20745,8 @@ export interface components {
              * @enum {string}
              */
             recipient_id_display?: "employee_id" | "email";
+            /** @description 0.15.3902. Message and attachment retention period in days (default 365). Policy only: nothing is deleted automatically. */
+            retention_days?: number;
         };
         MessagingFeaturesState: components["schemas"]["MessagingFeatures"] & {
             /** Format: date-time */

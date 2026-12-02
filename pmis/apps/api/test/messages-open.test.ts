@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
-// M1 (migration 2100, contract 0.15.2100): open 1:1 messaging behind the messaging.features switch - attachments with the scan
+// M1 (migration 2100, contract 0.15.2100) and GAP-7 (migration 3902, contract 0.15.3902: retention_days): open 1:1 messaging behind the messaging.features switch - attachments with the scan
 // pipeline, record links, edit/delete with history, forwarding, per-message read state and comms search. OFF by default.
 
 let app: NestExpressApplication;
@@ -74,6 +74,25 @@ describe('the messaging.features switch (M1)', () => {
     const t = await trio();
     expect((await t.aApi.call('get', '/messages/contacts')).body.open).toBe(true);
     await openThread(t.aApi, t.b);
+  });
+
+  it('retention_days (GAP-7): defaults to 365, a System Admin sets it, a wrong shape is refused', async () => {
+    await featuresOn();
+    const adminUser = await makeAdmin(db);
+    const admin = await loggedIn(app, adminUser);
+    await admin.stepUp(adminUser.password);
+    const cur = await admin.call('get', '/settings/messaging-features');
+    expect(cur.status).toBe(200);
+    expect(cur.body.retention_days).toBe(365);
+    const put = await admin.call('put', '/settings/messaging-features',
+      { reason: 'Set the retention period', value: { retention_days: 180 } }, { 'If-Match': cur.headers['etag'] as string });
+    expect(put.status).toBe(200);
+    expect(put.body.retention_days).toBe(180);
+    const cur2 = await admin.call('get', '/settings/messaging-features');
+    expect(cur2.body.retention_days).toBe(180);
+    const bad = await admin.call('put', '/settings/messaging-features',
+      { reason: 'Wrong shape', value: { retention_days: 'forever' } }, { 'If-Match': cur2.headers['etag'] as string });
+    expect(bad.status).toBe(422);
   });
 });
 
