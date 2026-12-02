@@ -5,7 +5,7 @@
 --   2. fixed_codes_list_guard now covers them: the codes and the active flag are fixed (the codes drive the posting logic:
 --      the RMA state machine 0412 and the quarantine-exit posting 0066); labels, order and colour are managed in
 --      Settings > Registers > Lists. The CHECKs stay: they enforce exactly the fixed codes.
--- Mirror: db/sql/1417_wh_rma_exit_lists.sql (kept byte-identical).
+-- Mirror: db/sql/1418_wh_rma_exit_lists.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
