@@ -211,3 +211,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-02 table batch 43: Register state and register links panels converted (switches and reason dialogs unchanged). on StandardTable. Spec: docs/plans/2026-12-02-table-batch-43.md
 - 2026-12-02 StandardTable groupBy: a screen can pin its grouping (chooser hidden, saved choice ignored); dynamic-column render test. Spec: docs/plans/2026-12-02-standard-table-groupby.md
 - 2026-12-02 table batch 44: Notifications matrix (category groups pinned, audience columns follow the policy) and Data Quality findings tables (columns follow the check's keys) converted. Spec: docs/plans/2026-12-02-table-batch-44.md
+- 2026-12-02 table batch 45: dashboard project-status detail converted (items in the row-expand panel; StandardTable gains an optional headHint prop). Spec: docs/plans/2026-12-02-table-batch-45.md
