@@ -125,7 +125,7 @@ describe('pre-fill from system data', () => {
     expect(r).toBeTruthy();
     expect(r.origin).toBe('auto');
     expect(r.values).toMatchObject({
-      site_code: s1.code, tower_owner: 'Tower Co (synthetic)', owner_id: `OWN-${s1.code}`, latitude: '32.100000', longitude: '20.050000', region: 'GM',
+      site_code: s1.code, tower_owner: 'Tower Co (synthetic)', owner_id: `OWN-${s1.code}`, latitude: '32.100000', longitude: '20.050000', region: 'Region 6',
       site_type: 'Greenfield', sow: 'New Build: Tower Erection, TE Full Scope', contractor: partyName, aat_se: seName, access_valid: 'Yes (to 2025-07-15)',
     });
     expect(r.values.planned_work.split('\n')).toHaveLength(3); // B5, B6 and the field work of the order
@@ -334,7 +334,7 @@ describe('settings and the job', () => {
     expect(g.body.columns.tomorrow.slice(-3)).toEqual(['access_valid', 'planned_work', 'remark']);
     const tag = String(g.headers.etag);
     const body = { columns: { progress: ['site_code', 'planned_work', 'actual_work', 'reason', 'remark'], tomorrow: g.body.columns.tomorrow }, default_region_scope: 'all',
-      auto_lock_time: null, reminder_hour: null, reason: 'Shorter progress table' };
+      auto_lock_time: null, reminder_hour: null, discipline_view: { enabled: true }, reason: 'Shorter progress table' };
     expect((await l1.api.call('put', '/settings/daily-plan', body, { 'If-Match': tag })).status).toBe(403);
     const bad = await admin.api.call('put', '/settings/daily-plan', { ...body, colour: 1, columns: { progress: ['planned_work', 'planned_work'], tomorrow: ['x'] },
       auto_lock_time: '25:00', reminder_hour: 30 }, { 'If-Match': tag });
