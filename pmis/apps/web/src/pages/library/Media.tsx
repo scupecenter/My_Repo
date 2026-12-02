@@ -17,6 +17,7 @@ import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
 import { LibraryTabs } from './LibraryTabs';
 import { MediaCompare } from './MediaCompare';
+import { formatInstantDay } from '@/lib/format';
 
 /** View modes of the gallery (kept per user through the shared remembered-view store, screen key library-media). */
 const MODES = ['grid', 'list', 'site', 'date', 'map'] as const;
@@ -66,7 +67,7 @@ function Card({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick
         <p className="truncate font-semibold" title={typeName}>{typeName}</p>
         <p className="flex flex-wrap items-center gap-1 text-mute">
           {site?.code && <span className="mono">{site.code}</span>}
-          <span>{new Date(it.uploaded_at).toLocaleDateString(ar ? 'ar-LY' : 'en-GB')}</span>
+          <span>{formatInstantDay(new Date(it.uploaded_at), ar ? 'ar' : 'en')}</span>
           {it.state !== 'current' && <span className="chip bg-lockBg text-lockInk" data-testid="media-state">{t(`media.state_${it.state}`)}</span>}
           <GeoChips it={it} />
         </p>
@@ -97,7 +98,7 @@ function Row({ it, ar, pick, onOpen }: { it: MediaItem; ar: boolean; pick: Pick;
       </span>
       <span className="min-w-0 flex-1 truncate font-semibold" title={typeName}>{typeName}</span>
       <span className="mono w-28 truncate text-mute">{site?.code ?? ''}</span>
-      <span className="w-28 text-mute">{new Date(it.uploaded_at).toLocaleDateString(ar ? 'ar-LY' : 'en-GB')}</span>
+      <span className="w-28 text-mute">{formatInstantDay(new Date(it.uploaded_at), ar ? 'ar' : 'en')}</span>
       <span className="flex w-32 flex-wrap gap-1">{it.state !== 'current' && <span className="chip bg-lockBg text-lockInk" data-testid="media-state">{t(`media.state_${it.state}`)}</span>}<GeoChips it={it} /></span>
       <span className="flex items-center gap-1">
         <Tip text={t('media.view')}><button type="button" className="btn px-2 py-1" aria-label={t('media.view')} data-testid="media-viewer-open" onClick={() => onOpen(it)}><Expand size={14} aria-hidden /></button></Tip>

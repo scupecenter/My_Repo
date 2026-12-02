@@ -1,5 +1,4 @@
 import { AlertTriangle, CalendarCheck, CheckCircle2, Pencil, Plus, Trash2, Upload } from 'lucide-react';
-import { getOrgZone } from '@/lib/orgZone';
 import { Fragment, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useSetReminderDays, useCreateHoliday, useDeleteHoliday, useHolidayChange, useHolidays, useImportHolidays, useSetCalendarConfirmation, useSetWeekend } from '@/api/settings';
@@ -11,6 +10,7 @@ import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
+import { fmtDateTime } from '@/lib/time';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
@@ -57,7 +57,7 @@ function Confirmation() {
   const [open, setOpen] = useState(false);
   const c = q.data;
   if (!c) return null;
-  const when = c.confirmed_at ? new Date(c.confirmed_at).toLocaleString(i18n.language === 'ar' ? 'ar' : 'en-GB', { timeZone: getOrgZone(), dateStyle: 'medium', timeStyle: 'short' }) : null;
+  const when = c.confirmed_at ? fmtDateTime(c.confirmed_at, i18n.language) : null;
   const next = !c.confirmed;
   return (
     <section className="card space-y-2 p-4" data-testid="cal-confirmation">

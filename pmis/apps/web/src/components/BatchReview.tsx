@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ImportBatch, ImportRow } from '@/api/types';
 import { Tip } from './Tip';
 import { batchTotals, pct } from './BatchProgress';
+import { fmtDateTime } from '@/lib/time';
 
 /** P8 (data-entry review 2026-11-27): the building blocks of the redesigned upload review. Presentation only: every number is a server count of the batch, every row action is the existing decision door. */
 
@@ -79,7 +80,7 @@ export function BatchStepper({ batch: b }: { batch: ImportBatch }) {
   const { t, i18n } = useTranslation();
   const step = STEP_OF[b.status] ?? 1;
   const c = batchTotals(b.counts);
-  const when = b.uploaded_at ? new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(b.uploaded_at)) : '';
+  const when = b.uploaded_at ? fmtDateTime(b.uploaded_at, i18n.language) : '';
   const sub: Record<number, string> = {
     1: t('batchReview.step1_sub', { rows: c.rows, when }),
     2: step >= 2 ? t('batchReview.step2_sub', { open: c.pending, held: c.held }) : t('batchReview.step_waiting'),
