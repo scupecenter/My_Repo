@@ -49,12 +49,12 @@ die()  { printf '\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
 # ask VAR "Question" [default]
 ask() {
   local __var=$1 __q=$2 __def=${3-} __ans
-  if (( UNATTENDED )); then
+  if (( ${UNATTENDED:-0} )); then
     __ans=${!__var-}; __ans=${__ans:-$__def}
     [[ -n $__ans ]] || die "Unattended install: set $__var ($__q)."
     echo "$__q: $__ans"; printf -v "$__var" '%s' "$__ans"; return
   fi
-  if (( AUTO )); then
+  if (( ${AUTO:-0} )); then
     [[ -n $__def ]] || die "No previous answer for \"$__q\". Run install-ubuntu.sh once without --update."
     echo "$__q: $__def"; printf -v "$__var" '%s' "$__def"; return
   fi
@@ -67,8 +67,8 @@ ask() {
 # ask_opt VAR "Question" [default]: may stay empty
 ask_opt() {
   local __var=$1 __q=$2 __def=${3-} __ans
-  if (( UNATTENDED )); then __ans=${!__var-}; printf -v "$__var" '%s' "${__ans:-$__def}"; return; fi
-  (( AUTO )) && { printf -v "$__var" '%s' "$__def"; return; }
+  if (( ${UNATTENDED:-0} )); then __ans=${!__var-}; printf -v "$__var" '%s' "${__ans:-$__def}"; return; fi
+  (( ${AUTO:-0} )) && { printf -v "$__var" '%s' "$__def"; return; }
   read -rp "$__q${__def:+ [$__def]} (optional): " __ans
   printf -v "$__var" '%s' "${__ans:-$__def}"
 }
@@ -76,7 +76,7 @@ ask_opt() {
 # ask_secret VAR "Question" [allow_generate]: hidden input, asked twice; empty generates a random one when allowed.
 ask_secret() {
   local __var=$1 __q=$2 __gen=${3-1} __a __b
-  if (( UNATTENDED )); then
+  if (( ${UNATTENDED:-0} )); then
     __a=${!__var-}
     if [[ -z $__a ]]; then
       (( __gen )) || die "Unattended install: set $__var ($__q)."
@@ -87,7 +87,7 @@ ask_secret() {
     fi
     printf -v "$__var" '%s' "$__a"; return
   fi
-  (( AUTO )) && die "\"$__q\" needs an answer. Run install-ubuntu.sh once without --update."
+  (( ${AUTO:-0} )) && die "\"$__q\" needs an answer. Run install-ubuntu.sh once without --update."
   if (( __gen )); then read -rsp "$__q (leave empty to generate one): " __a; else read -rsp "$__q: " __a; fi; echo
   if [[ -z $__a ]]; then
     (( __gen )) || die "A value is required."
@@ -101,8 +101,8 @@ ask_secret() {
   printf -v "$__var" '%s' "$__a"
 }
 
-ask_yes() { (( UNATTENDED )) && return 1; local a; read -rp "$1 [y/N]: " a; [[ $a =~ ^[Yy] ]]; }
-ask_no()  { (( AUTO || UNATTENDED )) && return 0; local a; read -rp "$1 [Y/n]: " a; [[ ! $a =~ ^[Nn] ]]; }
+ask_yes() { (( ${UNATTENDED:-0} )) && return 1; local a; read -rp "$1 [y/N]: " a; [[ $a =~ ^[Yy] ]]; }
+ask_no()  { (( ${AUTO:-0} || ${UNATTENDED:-0} )) && return 0; local a; read -rp "$1 [Y/n]: " a; [[ ! $a =~ ^[Nn] ]]; }
 
 is_port() { [[ $1 =~ ^[0-9]+$ ]] && (( $1 >= 1 && $1 <= 65535 )); }
 port_busy() {
@@ -648,6 +648,10 @@ FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
 KEEP_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/pmis.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
+# Content-Security-Policy mode (SEC-3): report-only (default), enforce or off. Kept in install.conf; the nginx block below uses it.
+CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
+case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
+
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
 # they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $CONF_DIR/pmis.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$CONF_DIR/pmis.env" || true )
@@ -810,8 +814,6 @@ esac
 say "Configuring nginx"
 # SEC-3: Content-Security-Policy. report-only (default) sends the policy as a report: nothing is blocked, and browsers send violations to the API, which logs them.
 # enforce blocks what the policy does not allow. off sends nothing. Choose with CSP_MODE=enforce (or off) on the command line; the choice is kept in install.conf.
-CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
-case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
   report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
