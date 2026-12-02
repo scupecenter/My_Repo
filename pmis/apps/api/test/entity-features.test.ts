@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** FR-5 (migration 0924): the entity features catalogue (comments, follows, labels per kind of record). */
+/** FR-5 (migration 1681): the entity features catalogue (comments, follows, labels per kind of record). */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {

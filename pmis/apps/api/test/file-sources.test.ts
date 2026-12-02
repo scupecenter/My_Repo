@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
-/** FR-4 (migration 0923): the file sources catalogue and the read of one record's stored files. */
+/** FR-4 (migration 1680): the file sources catalogue and the read of one record's stored files. */
 let app: NestExpressApplication;
 let db: PgClient;
 beforeAll(async () => {
