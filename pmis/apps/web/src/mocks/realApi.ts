@@ -110,6 +110,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/matrix'],
   ['get', '/matrix/coverage'],
   ['get', '/matrix/simulate'],
+  ['get', '/matrix/levels'],
   // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
   ['put', '/recycle-bin/retention'],
@@ -139,6 +140,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
+  ['get', '/finance-hub/controls'],
   ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
   // Contract 0.15.673 (migration 0673): budget and cost tracking
   ['get', '/finance-hub/budget'],
@@ -255,6 +257,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/company-score'],
   ['get', '/settings/company-score/custom-factors'],
   ['put', '/settings/company-score/custom-factors'],
+  ['post', '/reports/company-score/freeze'],
+  ['get', '/reports/company-score/history'],
+  ['get', '/companies/:id/score/history'],
   ['get', '/reports/company-score'],
   ['get', '/companies/:id/score'],
   ['post', '/companies/:id/score/adjustment'],
@@ -273,6 +278,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
   ['get', '/settings/alert-rules/runs'],
+  ['get', '/settings/alert-rules/:id/dry-run'],
+  ['get', '/settings/alert-rules/:id/log'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.15.488 (0629): link triggers propose, never write.
@@ -576,6 +583,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard-target-policy'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
+  ['get', '/settings/access-explanation'],
+  ['get', '/settings/access-review'],
+  ['get', '/settings/view-log-settings'],
+  ['put', '/settings/view-log-settings'],
+  ['get', '/settings/view-log'],
   ['get', '/settings/security-pages-access'],
   ['get', '/settings/security-role-access'],
   ['put', '/settings/security-role-access'],
