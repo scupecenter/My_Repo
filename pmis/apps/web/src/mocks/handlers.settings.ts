@@ -66,6 +66,12 @@ const scoreOf = () => {
     flow: { tasks: 10, late_tasks: 2, late_days: 6, sites: 4, started_in_time: 3, avg_days_access_to_start: 4.5, avg_days_assigned_to_access: 9, po_value: null, rate_per_day: null, currency: null, delay_cost: null },
   };
 };
+/** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
+const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
+const SC_RUN = ['daily', 'notification_policy', 'storage_purge', 'malware_rescan', 'integrity'];
+let scState = { ...SC_DEFAULTS, version: 0, updated_at: null as string | null, updated_by: null };
+const scOut = () => ({ ...scState, defaults: SC_DEFAULTS, run_now: SC_RUN, enabled: true });
+
 const PERF_ROWS = [
   { party_id: '11111111-1111-4111-8111-111111111101', name: 'Delta Build', type: 'cw_contractor', delay_days: 42, issues_total: 5, issues_open: 2,
     snags: { total: 10, open: 4, overdue: 3, overdue_pct: 30, overdue_level: 'red' as const, returned: 2, returned_pct: 20, returned_level: 'amber' as const },
@@ -1831,6 +1837,29 @@ export const settingsHandlers = [
     Object.assign(training, { on: b.on as boolean, text_en: en, text_ar: ar, version: training.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = trainingView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+  // ------------------------------------------------------------------ schedules (contract 0.15.2772)
+  http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(scState.version)); }),
+  http.put(`${B}/settings/schedules`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, scState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const k of Object.keys(SC_DEFAULTS)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 23) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
+    scState = { ...scState, daily: b.daily as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: scState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(scOut(), tag(scState.version));
+  }),
+  http.post(`${B}/settings/schedules/run-now`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { code?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!b.code || !SC_RUN.includes(b.code)) errs.push({ path: '/code', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    return HttpResponse.json({ job: b.code, started: true }, { status: 202 });
   }),
   http.get(`${B}/settings/ops-limits`, () => { const g = guard(); if (g) return g; const j = opsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/ops-limits`, async ({ request }) => {

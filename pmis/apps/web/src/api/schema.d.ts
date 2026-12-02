@@ -9214,6 +9214,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The hour of the nightly jobs (0.15.2772)
+         * @description 0.15.2772. The setting `jobs.hours`: `daily`, `storage_purge`, `malware_rescan` and `integrity`, each a whole hour 0 to 23 in the organisation time zone (defaults 2, 3, 4, 3, repeated in `defaults`).
+         *     `run_now` lists the jobs `POST /settings/schedules/run-now` accepts. `enabled` is false when the server runs without its job timers (JOBS_ENABLED off). `version` is 0 until the first save and moves on every
+         *     save (the ETag). Reads need `admin.settings` view. Intervals stay in the code and the on/off switches stay in the job registry.
+         */
+        get: operations["getSchedules"];
+        /**
+         * Save the hour of the nightly jobs (reason, If-Match, audited)
+         * @description 0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four hours are sent. Field errors (422 `validation_failed`, code `invalid` or
+         *     `unknown_key`) name the path. One audit row `job_hours_update` with before and after values and the reason. Each timer is set again at once.
+         */
+        put: operations["setSchedules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/schedules/run-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a scheduled job now (reason, audited)
+         * @description 0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions. Writes one audit row `job_run_now` with the reason, then starts the job and answers at once (202). The run is a row of
+         *     Logs > Job runs like any other. `code` is one of `daily`, `notification_policy`, `storage_purge`, `malware_rescan`, `integrity`. A job already running is not started twice.
+         */
+        post: operations["runScheduleNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -25698,6 +25746,21 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             minutes?: number;
+        };
+        SchedulesInput: {
+            daily: number;
+            storage_purge: number;
+            malware_rescan: number;
+            integrity: number;
+        };
+        Schedules: components["schemas"]["SchedulesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            defaults: components["schemas"]["SchedulesInput"];
+            run_now: string[];
+            enabled: boolean;
         };
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
@@ -47317,6 +47380,95 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSchedules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SchedulesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    runScheduleNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    /** @enum {string} */
+                    code: "daily" | "notification_policy" | "storage_purge" | "malware_rescan" | "integrity";
+                };
+            };
+        };
+        responses: {
+            /** @description Started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job: string;
+                        started: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getOpsLimits: {

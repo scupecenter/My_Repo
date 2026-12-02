@@ -1752,7 +1752,8 @@
     "access_no": "You do not have access to this.",
     "section_data_health": "System health",
     "section_data_changes": "Configuration changes",
-    "section_data_training": "Training mode"
+    "section_data_training": "Training mode",
+    "section_data_schedules": "Schedules"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -8739,6 +8740,34 @@
     "never": "Never changed. Replies are on.",
     "readonly": "Only a System Admin can change this.",
     "confirm": "Save the comment thread settings?"
+  },
+  "schedules": {
+    "title": "Schedules",
+    "note": "The hour each nightly job starts, in the organisation time zone. Each starts at the hour used before, so nothing changes until you save. Intervals stay in the code. The on/off switches are in Logs > Job runs.",
+    "timers_off": "The job timers are switched off on this server (JOBS_ENABLED). Hours are saved but nothing runs by itself; run-now still works.",
+    "job_daily": "Daily job (SLA, reminders, snapshots, notices)",
+    "job_daily_hint": "Default {{def}}.",
+    "job_storage_purge": "Storage purge (expired exports)",
+    "job_storage_purge_hint": "Default {{def}}.",
+    "job_malware_rescan": "Malware rescan",
+    "job_malware_rescan_hint": "Default {{def}}.",
+    "job_integrity": "Log integrity check",
+    "job_integrity_hint": "Default {{def}}.",
+    "run_title": "Run now",
+    "run_note": "Starts the job at once with a reason. The run is a row in Logs > Job runs. A job that is already running is not started twice.",
+    "run_button": "Run now",
+    "run_daily": "Daily job",
+    "run_notification_policy": "Notification policy step (hourly)",
+    "run_storage_purge": "Storage purge",
+    "run_malware_rescan": "Malware rescan",
+    "run_integrity": "Log integrity check",
+    "see_runs": "See the runs in Logs > Job runs",
+    "started": "Started. See Logs > Job runs.",
+    "reg_title": "Job switches (read-only)",
+    "reg_note": "Turn a job on or off in Logs > Job runs.",
+    "cadence_hourly": "Every hour",
+    "cadence_daily": "Every day",
+    "cadence_weekly": "Every week"
   },
   "tstd": {
     "empty": "Nothing to show.",
