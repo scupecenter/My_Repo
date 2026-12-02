@@ -24898,6 +24898,11 @@ export interface components {
              * @enum {string}
              */
             settings_mode?: "basic" | "advanced";
+            /**
+             * @description 0.15.4071 (4071): the page opened after sign-in; `default` = the role home, or a plain-route screen of the web navigation.
+             * @enum {string}
+             */
+            home_screen?: "default" | "my_work" | "daily_plan" | "inbox" | "approvals" | "workload" | "status_updates" | "dashboard" | "messages" | "sites" | "dismantle" | "procurement" | "gecol" | "hlc" | "permits_hse" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness" | "as_built" | "meetings" | "rf_design" | "acquisition" | "contractors" | "car_dispatcher" | "finance_hub" | "financial_advances" | "registers.custom" | "data_hub" | "templates" | "master_import" | "column_mapping" | "data_reset" | "recycle_bin" | "library.forms" | "library.archive" | "admin.users" | "admin.roles" | "admin.groups" | "admin.delegation" | "capacity" | "absence" | "field" | "admin.matrix" | "admin.settings" | "admin.online" | "announcements" | "audit" | "logs.field_changes" | "admin.security_log" | "logs.system" | "logs.online" | "logs.alerts" | "logs.job_runs" | "logs.deployments" | "logs.activity_report" | "logs.integrity" | "logs.mail";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {

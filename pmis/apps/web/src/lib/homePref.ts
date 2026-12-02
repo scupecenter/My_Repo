@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react';
-import { discardDraft, getDraft, saveDraft } from '@/api/views';
+import { discardDraft, getDraft } from '@/api/views';
+import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
 import { NAV } from '@/components/navItems';
 import { landingPath } from './landing';
 
 /**
- * The page opened after sign-in and on "/" (work list N-082). A personal choice, kept on the server in the person's own draft store
- * (GET/PUT /me/drafts/form.viewpref.home-screen), the same mechanism as "where a record opens" (lib/openRecordPref): no new table or
- * endpoint, it follows the person to any device. Only a screen the person can open counts; anything else falls back to the role default
- * (landingPath). Saving the default discards the stored row.
+ * The page opened after sign-in and on "/" (work list N-082; settings deep review item 20, migration 4071). An appearance dimension
+ * (`home_screen` of ui_prefs): the person's own choice first, then the organization default (Settings > Identity), then the role home —
+ * the same merge, lock and audit as every appearance dimension, and it follows the person to any device. A choice made before, in the
+ * person's own draft store (`form.viewpref.home-screen`), is still honored until the next save, which also discards that stored row.
+ * Only a screen the person can open counts; anything else falls back to the role default (landingPath).
  */
-const KEY = 'form.viewpref.home-screen';
-const TOUCH_AFTER_MS = 7 * 86_400_000;
+const LEGACY_KEY = 'form.viewpref.home-screen';
+
+/** The route of a navigation key (`default` and unknown keys have none). */
+const keyRoute = (key: string | null | undefined): string | null =>
+  key && key !== 'default' ? (NAV.find((n) => n.key === key)?.to ?? null) : null;
 
 /** The route to open: the chosen screen when its key is in the person's menu, else the role default. */
 export function homePath(pref: string | null | undefined, nav: readonly string[] | null | undefined): string {
@@ -24,32 +29,33 @@ export function homeChoices(nav: readonly string[] | null | undefined): { key: s
   return NAV.filter((n) => keys.has(n.key) && !n.to.includes(':')).map((n) => ({ key: n.key, to: n.to }));
 }
 
-let cache: { to: string | null } | null = null;
-const listeners = new Set<(to: string | null) => void>();
-const announce = (to: string | null) => { cache = { to }; listeners.forEach((f) => f(to)); };
-
-async function pull(): Promise<string | null> {
-  const d = await getDraft(KEY).catch(() => null);
-  const to = typeof d?.payload?.to === 'string' ? d.payload.to : null;
-  if (d && Date.now() - Date.parse(d.saved_at) > TOUCH_AFTER_MS) void saveDraft(KEY, { to }, d.version).catch(() => undefined);
-  return to;
+/** Resolves the landing route: the person's own dimension, then the former draft-store choice, then the organization default, else null (the role home). */
+export function homePrefRoute(own: string | null | undefined, legacy: string | null | undefined, orgDefault: string | null | undefined): string | null {
+  return keyRoute(own) ?? (legacy ?? null) ?? keyRoute(orgDefault);
 }
 
-/** [choice (null = role default), setter, ready]: `ready` turns true once the store has answered, so "/" waits for it once. */
+/** [choice (route, null = role default), setter, ready]: `ready` turns true once the profile and the legacy store have answered, so "/" waits once. */
 export function useHomeScreen(): [string | null, (to: string | null) => void, boolean] {
-  const [to, setTo] = useState<string | null>(cache?.to ?? null);
-  const [ready, setReady] = useState(cache !== null);
+  const me = useMyProfile();
+  const update = useUpdateMyProfile();
+  const [legacy, setLegacy] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
-    const hear = (v: string | null) => { if (live) { setTo(v); setReady(true); } };
-    listeners.add(hear);
-    void pull().then(announce);
-    return () => { live = false; listeners.delete(hear); };
+    void getDraft(LEGACY_KEY)
+      .then((d) => { if (live) setLegacy(typeof d?.payload?.to === 'string' ? d.payload.to : null); })
+      .catch(() => { if (live) setLegacy(null); });
+    return () => { live = false; };
   }, []);
+  const p = me.data;
+  const own = p?.ui_prefs?.home_screen;
+  const orgDefault = p?.appearance?.home_screen;
+  const to = p && legacy !== undefined ? homePrefRoute(own, legacy, orgDefault) : null;
   const set = (v: string | null) => {
-    announce(v);
-    if (v === null) void discardDraft(KEY).catch(() => undefined);
-    else void getDraft(KEY).then((cur) => saveDraft(KEY, { to: v }, cur ? cur.version : null)).catch(() => undefined);
+    if (!p) return;
+    const key = v ? (NAV.find((n) => n.to === v)?.key ?? null) : null;
+    const ui = { ...(p.ui_prefs ?? {}), home_screen: key ?? 'default' };
+    void update.mutateAsync({ version: p.version, patch: { ui_prefs: ui } }).catch(() => undefined);
+    void discardDraft(LEGACY_KEY).catch(() => undefined);
   };
-  return [to, set, ready];
+  return [to, set, p !== undefined && legacy !== undefined];
 }
