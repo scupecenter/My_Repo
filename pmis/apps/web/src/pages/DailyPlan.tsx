@@ -1,4 +1,4 @@
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainFile, PlainInput } from '@/components/fieldTypeLibrary';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
@@ -253,8 +253,8 @@ export function DailyPlan() {
         <DailyPlanPhotos key={p.region_id} region={p.region_id} date={shownDate} sites={rows.filter((r) => r.region_id === p.region_id).map((r) => ({ id: r.site_id, label: r.site_code }))} />
       ))}
 
-      <input ref={importInput} type="file" accept=".xlsx" className="sr-only" tabIndex={-1} data-testid="daily-plan-import-file" aria-label={t('dailyPlan.import')}
-        onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); importer.reset(); e.target.value = ''; }} />
+      <PlainFile inputRef={importInput} extra={{ accept: '.xlsx', className: 'sr-only', tabIndex: -1, testid: 'daily-plan-import-file', 'aria-label': t('dailyPlan.import') }}
+        onFile={(f, reset) => { setImportFile(f); importer.reset(); reset(); }} />
       {importFile && (
         <FormDialog open withReason={false} onClose={() => setImportFile(null)} testid="daily-plan-import-dialog" title={t('dailyPlan.import')} submitLabel={t('dailyPlan.import_apply')} busy={importer.isPending}
           error={importer.isError ? errText(importer.error, t) : null}
