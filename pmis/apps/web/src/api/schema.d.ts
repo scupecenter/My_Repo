@@ -21003,6 +21003,8 @@ export interface components {
             agree_count: number;
             disagree_count: number;
             pending_count: number;
+            /** @description 0.15.3903. Recipients shown the announcement (session activity after the send; the pop-up cannot be dismissed without answering). 0 without the results right. */
+            read_count: number;
         };
         AnnouncementDetail: components["schemas"]["AnnouncementSummary"] & {
             body: string;
