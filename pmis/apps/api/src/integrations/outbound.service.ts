@@ -13,6 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
+import { postGuarded } from "./net-guard";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
@@ -208,13 +209,8 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
       const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
-      const res = await fetch(d.url, {
-        method: "POST",
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` },
-        body,
-      });
+      // the connection resolves the name itself and checks every answer (see net-guard.ts), so the check above and the connection cannot disagree; a redirect is not followed
+      const res = await postGuarded(d.url, { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` }, body, TIMEOUT_MS, (a) => !isBlockedAddress(a));
       return res.status >= 200 && res.status < 300 ? { ok: true, http: res.status, error: null } : { ok: false, http: res.status, error: `HTTP ${res.status}` };
     } catch (e) {
       return { ok: false, http: null, error: e instanceof Error ? e.name === "TimeoutError" ? "timeout" : "request failed" : "request failed" };
