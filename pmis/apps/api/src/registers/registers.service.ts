@@ -978,6 +978,7 @@ export class RegistersService {
     if (body.rejected_slots && action !== 'reject') {
       throw problems.validation([{ path: '/rejected_slots', code: 'invalid', message: 'Slots are named only with a rejection.' }]);
     }
+    if (action === 'approve' && key === 'invoices') await this.finance.assertApprovalAllowed(id); // I2: off by default
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
     const info = await this.call<TransitionInfo>(

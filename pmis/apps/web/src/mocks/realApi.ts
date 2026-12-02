@@ -580,6 +580,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  // Contract 0.15.3290: the invoice match rule switch (apps/api: workflow; migration 3290).
+  ['get', '/finance-hub/invoice-match-rule/settings'],
+  ['put', '/finance-hub/invoice-match-rule/settings'],
   ['get', '/media/geo/settings'],
   ['put', '/media/geo/settings'],
   ['get', '/media/geo/status'],

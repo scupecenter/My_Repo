@@ -8,6 +8,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.3290 (2026-12-02): I1, the invoice-receipt match of one invoice (no migration: API and web only). Additive, read only. New `GET /finance-hub/invoice-match/{entity_id}` (`getInvoiceMatch`): for the invoice's order, the ordered value (Contract Quantities lines), the received value (posted warehouse receipts), the amount invoiced before (other invoices of the order, not Cancelled) and this invoice, with `state` matched, over_billed (total billed above received beyond `finance_hub.match_tolerance_pct`), under_billed, no_order, no_baseline, received_not_visible or not_visible, and `over_billed_by`. `mode` is `block` when `finance_hub.block_payment` is on, else `warn` (the match only shows). Derived on read, never stored; a part the caller may not view is null. The controls figures and this match share one reader. No new table, column, policy, role or permission key.
+    - 0.15.3290 (2026-12-02): I2, the invoice match rule (migration 3290, mirror `db/sql/3290_invoice_match_rule.sql`). Additive. New setting `finance.invoice_match` (`GET` and `PUT /finance-hub/invoice-match-rule/settings`: `block_approval`, OFF by default; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `invoice_match_rule_update`). OFF: an over-billed invoice only warns (the I1 panel). ON: approving an invoice (`POST /registers/invoices/records/{id}/approve`) is refused (422, code `approval_blocked` on `/note`) while its invoice-receipt match says over_billed beyond the tolerance. The tolerance stays the existing `finance_hub.match_tolerance_pct` (Settings > Screens > Finance hub); the Paid block stays `finance_hub.block_payment`. A part the approver may not view never blocks. No new table, column, policy, role or permission key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -12902,6 +12903,50 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MediaGeoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /finance-hub/invoice-match-rule/settings:
+    get:
+      tags: [finance]
+      operationId: getInvoiceMatchRuleSettings
+      summary: The invoice match rule switch (0.15.3290)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `block_approval` is off by default.
+      x-db-path: invoice_match_rule_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvoiceMatchRuleSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [finance]
+      operationId: setInvoiceMatchRuleSettings
+      summary: Set the invoice match rule switch (reason, step-up, If-Match, audited) (0.15.3290)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Saving the values in force is 409 `invalid_transition`. Audited `invoice_match_rule_update`.
+      x-step-up: true
+      x-db-path: admin_set_invoice_match_rule
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InvoiceMatchRuleSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvoiceMatchRuleSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -33955,6 +34000,23 @@ components:
         panorama_min_ratio: { type: number }
         panorama_min_width_px: { type: integer }
         drone_makes: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    InvoiceMatchRuleSettingsInput:
+      type: object
+      required: [block_approval, reason]
+      additionalProperties: false
+      properties:
+        block_approval: { type: boolean, description: 'When true, approving an invoice is refused while its invoice-receipt match says over_billed. Off: it only warns.' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    InvoiceMatchRuleSettings:
+      type: object
+      description: '0.15.3290. Setting `finance.invoice_match` (migration 3290).'
+      required: [block_approval, version, can_edit]
+      properties:
+        block_approval: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { type: [object, 'null'] }
         version: { type: integer }
