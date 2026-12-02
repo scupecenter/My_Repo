@@ -5,6 +5,7 @@ import ExcelJS from 'exceljs';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
+import { ragColour, type RagDirection } from '../common/rag';
 import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { applyContext } from '../logs/context';
@@ -178,6 +179,22 @@ export class DashboardService {
     const meta = (r.meta ?? {}) as Json;
     const basis = (r.basis ?? {}) as Json;
     const milestones = (r.milestones ?? []) as Json[];
+    // ENG-19 (0.15.2860): the milestone nodes colour from the milestone_late_days context of the shared thresholds store (only while
+    // an admin has turned it on). The value is the worse of the mean days the open sites run past their planned date and the mean
+    // working-days delay of the sites done late.
+    const msCtxRows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
+    const msCtx = (Array.isArray(msCtxRows[0]?.j) ? msCtxRows[0].j : []).find((c: unknown) => (c as { code?: unknown }).code === 'milestone_late_days') as
+      { enabled?: unknown; green?: unknown; amber?: unknown; direction?: unknown } | undefined;
+    const msTh: { green: number; amber: number; direction: RagDirection } | null =
+      msCtx && msCtx.enabled === true && typeof msCtx.green === 'number' && typeof msCtx.amber === 'number' && (msCtx.direction === 'higher' || msCtx.direction === 'lower')
+        ? { green: msCtx.green, amber: msCtx.amber, direction: msCtx.direction }
+        : null;
+    const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    const milestonesRag = milestones.map((m) => {
+      const lateDays = Math.max(num(m.avg_overdue_days_open) ?? 0, num(m.avg_delay_wd) ?? 0);
+      const rag = msTh === null ? null : ragColour(lateDays, msTh.green, msTh.amber, msTh.direction);
+      return { ...m, late_days: Math.round(lateDays * 10) / 10, rag: rag === 'none' ? null : rag };
+    });
     const headlineRaw = (r.headline ?? {}) as Json;
     // 0.15.1220: the CW and TE tabs count only the activities listed in Settings > Dashboard; PMO counts all
     const tabLists = p.view === 'CW' || p.view === 'TE'
@@ -236,7 +253,7 @@ export class DashboardService {
         final_closure: headline.final_closure,
         project_status: headline.project_status,
       },
-      pipeline: { nodes: milestones },
+      pipeline: { nodes: milestonesRag },
       streams: { items: r.streams ?? [] },
       sla: r.sla,
       gates: r.gates,

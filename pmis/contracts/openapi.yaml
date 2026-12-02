@@ -38394,6 +38394,9 @@ components:
         not_applicable: { type: integer }
         completed_pct: { type: number }
         avg_working_days: { type: [number, 'null'] }
+        avg_overdue_days_open: { type: [number, 'null'], description: 'ENG-19 (0.15.2860): the mean calendar days the open sites of the milestone run past their planned date (null when none does).' }
+        late_days: { type: number, description: 'ENG-19 (0.15.2860): the value the milestone_late_days context colours with — the worse of avg_overdue_days_open and the mean working-days delay of the sites done late, one decimal.' }
+        rag: { type: [string, 'null'], enum: [green, amber, red, null], description: 'ENG-19 (0.15.2860): the colour of late_days under the milestone_late_days context of Settings > RAG thresholds; null while the context is off, so nothing changes on deploy.' }
     MilestonePipeline:
       type: object
       required: [meta, nodes]

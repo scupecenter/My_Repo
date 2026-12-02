@@ -4205,6 +4205,8 @@
       "blocked": "{{n}} blocked",
       "overdue": "{{n}} overdue",
       "blocked_unknown": "blocked: historically unavailable",
+      "rag": "Late {{days}} d",
+      "rag_title": "Average days past the planned date (Settings > RAG thresholds)",
       "variant": "Pipeline style",
       "variant_A": "A: rings",
       "variant_B": "B: flat track",

@@ -496,6 +496,59 @@ BEGIN
   END IF;
 END $$;
 
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- ENG-19 consumer: the milestone lateness of the pipeline (dash_sec_milestones gains avg_overdue_days_open; redefined from
+-- the full 0039 text, its only definition, with the one aggregate and the one output field added)
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION dash_sec_milestones(p_ref date, p_stream text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE out_ jsonb;
+BEGIN
+  WITH wfs AS (
+    SELECT wf AS id FROM _dsite UNION SELECT id FROM (SELECT id FROM public.workflow_definitions WHERE status = 'published' ORDER BY version DESC LIMIT 1) l
+  ), names AS (
+    SELECT DISTINCT ON (sd.code) sd.code, sd.name_en, sd.name_ar, sd.seq, sd.stream_code, sd.counts_in_project_status
+    FROM public.stage_definitions sd JOIN public.workflow_definitions wd ON wd.id = sd.workflow_id
+    WHERE sd.workflow_id IN (SELECT id FROM wfs) AND sd.is_active AND (p_stream IS NULL OR sd.stream_code = p_stream)
+    ORDER BY sd.code, wd.version DESC
+  ), m AS (
+    SELECT m.code, m.state, m.d, m.base, m.var_wd, m.gate_open, m.blocked FROM _dms m JOIN _dsite s ON s.id = m.site_id WHERE NOT s.cancelled
+  ), agg AS (
+    SELECT code,
+      count(*) FILTER (WHERE state <> 'na') AS applicable, count(*) FILTER (WHERE state = 'na') AS na, count(*) FILTER (WHERE state = 'done') AS done,
+      count(*) FILTER (WHERE state = 'open' AND gate_open AND NOT blocked) AS in_work, count(*) FILTER (WHERE state = 'open' AND NOT gate_open) AS waiting,
+      count(*) FILTER (WHERE state = 'open' AND blocked) AS blocked,
+      count(*) FILTER (WHERE state <> 'na' AND base IS NOT NULL AND base <= p_ref) AS plan,
+      count(*) FILTER (WHERE state <> 'na' AND base IS NULL) AS baseline_missing,
+      count(*) FILTER (WHERE state = 'open' AND base < p_ref) AS overdue_open,
+      count(*) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d > base) AS achieved_late,
+      count(*) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d <= base) AS on_time,
+      avg(var_wd) FILTER (WHERE state = 'done' AND base IS NOT NULL) AS avg_variance,
+      avg(var_wd) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d > base) AS avg_delay,
+      -- ENG-19 (2860): the mean calendar days past the planned date of the open sites past it, for the milestone RAG context
+      avg(p_ref - base) FILTER (WHERE state = 'open' AND base < p_ref) AS avg_overdue_days_open
+    FROM m GROUP BY code
+  ), gates AS (
+    SELECT DISTINCT ON (g.to_code) g.to_code AS code, g.link_code, g.name_en, g.name_ar
+    FROM public.phase_gate_rules g JOIN public.workflow_definitions wd ON wd.id = g.workflow_id
+    WHERE g.workflow_id IN (SELECT id FROM wfs) AND g.is_active ORDER BY g.to_code, wd.version DESC
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'code', n.code, 'name_en', n.name_en, 'name_ar', n.name_ar, 'order', n.seq, 'stream_code', n.stream_code, 'counts_in_project_status', n.counts_in_project_status,
+      'sites_total', coalesce(a.applicable, 0), 'completed', coalesce(a.done, 0), 'in_progress', coalesce(a.in_work, 0), 'late', coalesce(a.overdue_open, 0),
+      'not_started', coalesce(a.waiting, 0), 'not_applicable', coalesce(a.na, 0), 'blocked', coalesce(a.blocked, 0),
+      'completed_pct', CASE WHEN coalesce(a.applicable, 0) > 0 THEN round(a.done * 100.0 / a.applicable, 2) ELSE 0 END,
+      'plan', coalesce(a.plan, 0), 'vs_plan', coalesce(a.done, 0) - coalesce(a.plan, 0), 'baseline_missing', coalesce(a.baseline_missing, 0),
+      'overdue_open', coalesce(a.overdue_open, 0), 'achieved_late', coalesce(a.achieved_late, 0), 'on_time', coalesce(a.on_time, 0),
+      'avg_variance_wd', round(a.avg_variance, 2), 'avg_delay_wd', round(a.avg_delay, 2), 'avg_working_days', round(a.avg_variance, 2),
+      'avg_overdue_days_open', round(a.avg_overdue_days_open, 1),
+      'gate', CASE WHEN g.link_code IS NULL THEN NULL ELSE jsonb_build_object('code', g.link_code, 'name_en', g.name_en, 'name_ar', g.name_ar) END
+    ) ORDER BY n.seq), '[]'::jsonb)
+  INTO out_ FROM names n LEFT JOIN agg a ON a.code = n.code LEFT JOIN gates g ON g.code = n.code;
+  RETURN out_;
+END $$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 7. Owners and grants (the 0113 pattern)
 -- ---------------------------------------------------------------------------------------------------------------------
