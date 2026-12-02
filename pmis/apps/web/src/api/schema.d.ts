@@ -16437,8 +16437,7 @@ export interface components {
             colour?: components["schemas"]["LabelColour"];
         };
         LabelLink: {
-            /** @enum {string} */
-            kind: "site" | "register_record" | "task" | "document";
+            kind: string;
             /** Format: uuid */
             ref_id: string;
             /** @description The register key; only for a register_record. */
@@ -58879,8 +58878,7 @@ export interface operations {
                         context: string | null;
                         /** Format: uuid */
                         label_id: string;
-                        /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: string;
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -58917,8 +58915,7 @@ export interface operations {
                         context: string | null;
                         /** Format: uuid */
                         label_id: string;
-                        /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: string;
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
