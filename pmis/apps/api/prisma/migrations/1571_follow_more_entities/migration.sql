@@ -67,8 +67,9 @@ GRANT SELECT ON public.snags, public.issues, public.risks TO pmis_definer;
 -- is the type on? (the switch and the type)
 CREATE OR REPLACE FUNCTION follow_more_on(p_type text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((public.ui_features_json() #>> '{sections,follow_more,enabled}')::boolean, false)
-     AND coalesce((public.ui_features_json() #>> ARRAY['sections', 'follow_more', p_type])::boolean, true)
+  WITH cfg AS (SELECT s.value -> 'sections' -> 'follow_more' AS f FROM public.settings s WHERE s.key = 'ui.features')
+  SELECT coalesce(((SELECT f FROM cfg) ->> 'enabled')::boolean, false)
+     AND coalesce(((SELECT f FROM cfg) ->> p_type)::boolean, true)
 $$;
 
 -- the fingerprint and the label of a followed snag, issue or risk (null when the row is gone)
@@ -153,7 +154,7 @@ CREATE OR REPLACE FUNCTION follow_change_alerts(p_now timestamptz DEFAULT now())
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE w record; st record; n integer := 0; mod text; old_regions text := coalesce(current_setting('app.region_ids', true), '');
 BEGIN
-  IF coalesce((public.ui_features_json() #>> '{sections,follow_more,enabled}')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
+  IF coalesce(((SELECT s.value -> 'sections' -> 'follow_more' FROM public.settings s WHERE s.key = 'ui.features') ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
   PERFORM set_config('app.region_ids', '*', true);
   FOR w IN SELECT * FROM public.watches WHERE entity_type IN ('snag', 'issue', 'risk') ORDER BY id LOOP
     CONTINUE WHEN NOT public.follow_more_on(w.entity_type);
