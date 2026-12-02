@@ -239,6 +239,7 @@ enum FieldDataType {
   user
   external_party
   file
+  link // 4580 (LNK-20): a link to a site, a task or a register record; validation.link_target and register_key
 }
 
 enum FieldAccess {

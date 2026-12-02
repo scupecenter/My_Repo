@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4580 (2026-12-03): LNK-20, a custom field can be a link (migration 4580, mirror `db/sql/4580_custom_field_link_type.sql`). Additive. `data_type` gains `link`; the field's `validation` gains `link_target` (site, task, record) and `register_key` (for record). The value is the id of the target. `SiteDetail` gains the optional `custom_links` (field code to label and href). No existing field, value or operation changes.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -28070,6 +28071,7 @@ components:
                 open_issues: { type: integer }
                 documents_missing: { type: integer }
             custom_fields: { type: array, items: { $ref: '#/components/schemas/SiteCustomField' }, description: 'The site custom fields the caller may see (Q130: near_airport), with can_edit.' }
+            custom_links: { type: object, additionalProperties: { type: object, required: [label, href], properties: { label: { type: string }, href: { type: string } } }, description: '0.15.4580: for each `link` custom field with a value the caller may read: the label and the page of the target. Absent when the target is not readable.' }
             version: { type: integer }
 
     # ---------------------------------------------------------- tasks
@@ -36882,7 +36884,7 @@ components:
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        type: { type: string, enum: [text, number, date, list, multi_list, bool, user, external_party, file] }
+        type: { type: string, enum: [text, number, date, list, multi_list, bool, user, external_party, file, link] }
         section: { type: [string, 'null'] }
         required: { type: boolean }
         can_edit: { type: boolean }
@@ -36992,6 +36994,8 @@ components:
             max: { type: number }
             min_length: { type: integer }
             max_length: { type: integer }
+            link_target: { type: string, enum: [site, task, record], description: '0.15.4580: required for a `link` field. The value is the id of the site, the task, or the logical record (`entity_id`).' }
+            register_key: { type: string, description: '0.15.4580: the register of a `record` link.' }
             pattern:
               type: string
               maxLength: 200
@@ -37027,7 +37031,7 @@ components:
             entity_type: { $ref: '#/components/schemas/CustomFieldEntity' }
             task_code: { type: [string, 'null'], description: 'Set for task-scoped fields.' }
             code: { type: string }
-            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file] }
+            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, link] }
             has_values: { type: boolean, description: 'A field holding values cannot be re-typed or re-keyed.' }
             version: { type: integer }
     CustomFieldInput:
@@ -37040,7 +37044,7 @@ components:
             entity_type: { $ref: '#/components/schemas/CustomFieldEntity' }
             task_code: { type: string }
             code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
-            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file] }
+            data_type: { type: string, enum: [text, number, date, list, multi_list, yes_no, user, external_party, file, link] }
     CustomFieldPatch:
       allOf:
         - $ref: '#/components/schemas/CustomFieldFields'

@@ -18984,6 +18984,13 @@ export interface components {
             };
             /** @description The site custom fields the caller may see (Q130: near_airport), with can_edit. */
             custom_fields?: components["schemas"]["SiteCustomField"][];
+            /** @description 0.15.4580: for each `link` custom field with a value the caller may read: the label and the page of the target. Absent when the target is not readable. */
+            custom_links?: {
+                [key: string]: {
+                    label: string;
+                    href: string;
+                };
+            };
             version: number;
         };
         /**
@@ -27989,7 +27996,7 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "list" | "multi_list" | "bool" | "user" | "external_party" | "file";
+            type: "text" | "number" | "date" | "list" | "multi_list" | "bool" | "user" | "external_party" | "file" | "link";
             section?: string | null;
             required?: boolean;
             can_edit: boolean;
@@ -28096,6 +28103,13 @@ export interface components {
                 max?: number;
                 min_length?: number;
                 max_length?: number;
+                /**
+                 * @description 0.15.4580: required for a `link` field. The value is the id of the site, the task, or the logical record (`entity_id`).
+                 * @enum {string}
+                 */
+                link_target?: "site" | "task" | "record";
+                /** @description 0.15.4580: the register of a `record` link. */
+                register_key?: string;
                 /** @description Validated as a safe regular expression and matched with a linear-time engine (RE2) with a time limit, in the API and in the import parser (no ReDoS). */
                 pattern?: string;
             };
@@ -28128,7 +28142,7 @@ export interface components {
             task_code?: string | null;
             code: string;
             /** @enum {string} */
-            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
+            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "link";
             /** @description A field holding values cannot be re-typed or re-keyed. */
             has_values?: boolean;
             version: number;
@@ -28138,7 +28152,7 @@ export interface components {
             task_code?: string;
             code: string;
             /** @enum {string} */
-            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file";
+            data_type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "link";
         };
         CustomFieldPatch: components["schemas"]["CustomFieldFields"] & components["schemas"]["WithReason"] & Record<string, never>;
         /** @enum {string} */

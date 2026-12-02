@@ -5354,6 +5354,8 @@
     }
   },
   "siteFields": {
+    "link_hint": "Open the linked item",
+    "link_gone": "The linked item is no longer there or you may not open it.",
     "title": "Site details",
     "saved": "Site saved. The documents that depend on it are updated.",
     "failed": "The site could not be saved.",
