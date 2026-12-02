@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { oneParam, type Query as Q } from '../common/query';
 import { WhLandedService, WhLandedState } from './wh-landed.service';
 
 /** Contract `warehouse` (0.15.3580, migration 3580): landed cost of a shipment. */
@@ -47,5 +48,15 @@ export class WhLandedController {
   @Put('items/:id/weight')
   weight(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.setItemWeight(auth, id, body);
+  }
+
+  @Get('inbound/stock-valuation')
+  valuation(@Auth() auth: AuthContext, @Query() q: Q) {
+    return this.svc.valuation(auth, oneParam(q, 'item_id'));
+  }
+
+  @Get('inbound/landed-finance')
+  finance(@Auth() auth: AuthContext, @Query() q: Q) {
+    return this.svc.finance(auth, oneParam(q, 'order_id'));
   }
 }

@@ -13479,6 +13479,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/stock-valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock value of the central store (landed cost when posting is on) (0.15.3580) */
+        get: operations["getWhStockValuation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/landed-finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** BOQ and finance view of landed cost, one order or the orders with shipment costs (0.15.3580) */
+        get: operations["getWhLandedFinance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/items/{id}/variants": {
         parameters: {
             query?: never;
@@ -16709,6 +16743,7 @@ export interface components {
         };
         WhLandedInput: {
             enabled: boolean;
+            post_valuation: boolean;
             /** @enum {string} */
             method: "value" | "qty" | "weight";
             kinds: string[];
@@ -16718,6 +16753,7 @@ export interface components {
         /** @description 0.15.3580. Setting `warehouse.landed_cost` (migration 3580). Off by default. */
         WhLandedState: {
             enabled: boolean;
+            post_valuation: boolean;
             /** @enum {string} */
             method: "value" | "qty" | "weight";
             kinds: string[];
@@ -55217,6 +55253,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhItemWeightResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhStockValuation: {
+        parameters: {
+            query?: {
+                item_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhLandedFinance: {
+        parameters: {
+            query?: {
+                order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The figures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -11366,7 +11366,22 @@
     "incomplete": "Incomplete",
     "confirm_costs": "Save the cost lines and recalculate the landed cost.",
     "confirm_recompute": "Recalculate the landed cost of this shipment. Manual unit costs are kept.",
-    "confirm_override": "Save the manual unit cost of this line (empty clears it)."
+    "confirm_override": "Save the manual unit cost of this line (empty clears it).",
+    "post": "Use landed cost for item cost and stock value",
+    "post_note": "Off by default. While off, the stock value uses the order price and the landed cost is shown beside it. Manual unit costs are always kept.",
+    "valuation": "Stock value",
+    "val_total": "Total value",
+    "val_landed": "landed cost",
+    "val_price": "order price",
+    "on_hand": "On hand",
+    "value": "Value",
+    "finance": "Orders (BOQ and invoices)",
+    "fin_none": "No order has shipment costs yet.",
+    "invoiced": "Invoiced",
+    "back": "Back",
+    "linked": "Linked to an invoice",
+    "not_linked": "Not linked",
+    "diff": "Difference to price"
   },
   "whPacking": {
     "title": "Packs, pallets and shipments",

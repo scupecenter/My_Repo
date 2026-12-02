@@ -8,14 +8,15 @@
 -- LINKS (nothing isolated). Base value of a line = qty x the unit price of the Contract Quantities line of the receipt's order (procurement_order_id) for that item,
 -- the same source the 3-way match uses. A cost line may name the invoice (invoices register entity) that bills it; the reader lists the invoices of the same order as
 -- candidates. The receipt, its parts, the order and the item are the existing records.
--- SWITCH. Setting warehouse.landed_cost {enabled, method, kinds, currency}: OFF by default. OFF: no cost line can be saved and no recompute runs; stored values stay.
+-- SWITCH. Setting warehouse.landed_cost {enabled, method, kinds, currency, post_valuation}: OFF by default; post_valuation (also off) makes the item cost and the stock value use the landed unit cost. OFF: no cost line can be saved and no recompute runs; stored values stay.
 -- Changed only through admin_set_wh_landed (System Admin, reason, audit).
+-- POSTING: wh_item_cost, wh_stock_valuation and wh_landed_finance are derived readers (stock value, item cost, BOQ and finance view); no stored copy.
 -- NEW OBJECTS (report to the owner): table wh_shipment_costs (row security, door pattern of warehouse_item_variants); columns wh_movement_lines.{landed_alloc,
 -- landed_unit_cost,landed_override,landed_at} and warehouse_items.unit_weight_kg. No role, no permission key. EXECUTE to pmis_app on the doors (admin_set_* convention).
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('warehouse.landed_cost', '{"enabled": false, "method": "value", "kinds": ["freight", "customs", "insurance", "other"], "currency": "LYD"}'::jsonb,
+VALUES ('warehouse.landed_cost', '{"enabled": false, "method": "value", "kinds": ["freight", "customs", "insurance", "other"], "currency": "LYD", "post_valuation": false}'::jsonb,
         'Landed cost allocation of an inbound shipment (off by default). Changed only through admin_set_wh_landed.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -69,7 +70,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'method', coalesce((SELECT CASE WHEN s.value ->> 'method' IN ('value', 'qty', 'weight') THEN s.value ->> 'method' END FROM public.settings s WHERE s.key = 'warehouse.landed_cost'), 'value'),
     'kinds', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'kinds') = 'array' THEN s.value -> 'kinds' END FROM public.settings s WHERE s.key = 'warehouse.landed_cost'),
                       '["freight", "customs", "insurance", "other"]'::jsonb),
-    'currency', coalesce((SELECT nullif(s.value ->> 'currency', '') FROM public.settings s WHERE s.key = 'warehouse.landed_cost'), 'LYD'))
+    'currency', coalesce((SELECT nullif(s.value ->> 'currency', '') FROM public.settings s WHERE s.key = 'warehouse.landed_cost'), 'LYD'),
+    'post_valuation', coalesce((SELECT CASE WHEN jsonb_typeof(s.value -> 'post_valuation') = 'boolean' THEN (s.value ->> 'post_valuation')::boolean END FROM public.settings s WHERE s.key = 'warehouse.landed_cost'), false))
 $$;
 
 CREATE OR REPLACE FUNCTION wh_landed_state() RETURNS jsonb
@@ -235,7 +237,7 @@ BEGIN
     'total_costs', total, 'costs', costs, 'lines', lines, 'invoice_candidates', invs);
 END $$;
 
--- Body: {enabled, method: value | qty | weight, kinds: [text, ...] (1 to 12), currency}. Turning it on recomputes every shipment that has cost lines.
+-- Body: {enabled, method: value | qty | weight, kinds: [text, ...] (1 to 12), currency, post_valuation}. Turning it on recomputes every shipment that has cost lines.
 CREATE OR REPLACE FUNCTION admin_set_wh_landed(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur jsonb; nxt jsonb; k text; kk text; seen text[] := ARRAY[]::text[]; sh uuid;
@@ -245,9 +247,10 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF jsonb_typeof(p_body) IS DISTINCT FROM 'object' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The body must be an object.')); END IF;
   FOR k IN SELECT jsonb_object_keys(p_body) LOOP
-    IF k NOT IN ('enabled', 'method', 'kinds', 'currency') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown field: ' || left(k, 40))); END IF;
+    IF k NOT IN ('enabled', 'method', 'kinds', 'currency', 'post_valuation') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Unknown field: ' || left(k, 40))); END IF;
   END LOOP;
   IF jsonb_typeof(p_body -> 'enabled') IS DISTINCT FROM 'boolean' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'enabled is true or false.')); END IF;
+  IF jsonb_typeof(p_body -> 'post_valuation') IS DISTINCT FROM 'boolean' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'post_valuation is true or false.')); END IF;
   IF p_body ->> 'method' IS NULL OR p_body ->> 'method' NOT IN ('value', 'qty', 'weight') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'method is value, qty or weight.')); END IF;
   IF jsonb_typeof(p_body -> 'kinds') IS DISTINCT FROM 'array' OR jsonb_array_length(p_body -> 'kinds') NOT BETWEEN 1 AND 12 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'kinds is a list of 1 to 12 cost kinds.'));
@@ -259,12 +262,12 @@ BEGIN
   END LOOP;
   IF coalesce(p_body ->> 'currency', '') !~ '^[A-Z]{3}$' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'currency is a 3-letter code.')); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('warehouse.landed_cost', '{"enabled": false, "method": "value", "kinds": ["freight", "customs", "insurance", "other"], "currency": "LYD"}'::jsonb, 'Landed cost. Changed only through admin_set_wh_landed.', now())
+  VALUES ('warehouse.landed_cost', '{"enabled": false, "method": "value", "kinds": ["freight", "customs", "insurance", "other"], "currency": "LYD", "post_valuation": false}'::jsonb, 'Landed cost. Changed only through admin_set_wh_landed.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'warehouse.landed_cost' FOR UPDATE;
   cur := public.wh_landed_cfg();
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('warehouse.landed_cost') THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  nxt := jsonb_build_object('enabled', (p_body ->> 'enabled')::boolean, 'method', p_body ->> 'method', 'kinds', to_jsonb(seen), 'currency', p_body ->> 'currency');
+  nxt := jsonb_build_object('enabled', (p_body ->> 'enabled')::boolean, 'method', p_body ->> 'method', 'kinds', to_jsonb(seen), 'currency', p_body ->> 'currency', 'post_valuation', (p_body ->> 'post_valuation')::boolean);
   UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'warehouse.landed_cost';
   PERFORM public.log_audit_write('wh_landed_update', 'setting', 'warehouse.landed_cost', cur, nxt, btrim(p_reason));
   IF (nxt ->> 'enabled')::boolean THEN
@@ -273,16 +276,94 @@ BEGIN
   RETURN public.wh_landed_state();
 END $$;
 
+-- POSTING. Derived readers, nothing stored twice. The unit cost of a line is: landed_override, else the derived landed unit cost, else the order price. It is used for the
+-- item cost and the stock value only while post_valuation is on; otherwise they use the order price and the landed figures are shown beside them.
+-- Item cost = quantity weighted average over the posted receipt lines of the item. A line with no cost is counted in no_cost_lines, never guessed.
+CREATE OR REPLACE FUNCTION wh_item_cost(p_item uuid DEFAULT NULL) RETURNS TABLE (item_id uuid, received_qty numeric, base_unit_cost numeric, landed_unit_cost numeric, no_cost_lines integer)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+  WITH x AS (
+    SELECT wl.item_id AS iid, wl.qty,
+           (SELECT nullif(b.data ->> 'unit_price', '')::numeric FROM public.register_records b WHERE b.register_key = 'contract_boq' AND b.is_current
+              AND b.data ->> 'procurement_record_id' = r.data ->> 'procurement_order_id' AND b.data ->> 'warehouse_item_id' = wl.item_id::text ORDER BY b.version_no DESC LIMIT 1) AS price,
+           coalesce(wl.landed_override, wl.landed_unit_cost) AS landed
+    FROM public.wh_movements mv JOIN public.wh_movement_lines wl ON wl.movement_id = mv.id
+    JOIN public.register_records r ON r.register_key = 'warehouse' AND r.entity_id = mv.entity_id AND r.is_current AND r.state <> 'voided'
+    WHERE mv.kind = 'receipt' AND mv.status = 'posted' AND wl.qty > 0 AND (p_item IS NULL OR wl.item_id = p_item)
+  )
+  SELECT x.iid, sum(x.qty),
+         round(sum(x.qty * x.price) FILTER (WHERE x.price IS NOT NULL) / nullif(sum(x.qty) FILTER (WHERE x.price IS NOT NULL), 0), 4),
+         round(sum(x.qty * coalesce(x.landed, x.price)) FILTER (WHERE coalesce(x.landed, x.price) IS NOT NULL) / nullif(sum(x.qty) FILTER (WHERE coalesce(x.landed, x.price) IS NOT NULL), 0), 4),
+         (count(*) FILTER (WHERE coalesce(x.landed, x.price) IS NULL))::int
+  FROM x GROUP BY x.iid
+$$;
+
+-- Stock value of the central store: on hand x item cost. unit_cost is the landed cost when post_valuation is on, else the order price.
+CREATE OR REPLACE FUNCTION wh_stock_valuation(p_item uuid DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+DECLARE cfg jsonb := public.wh_landed_cfg(); post boolean := (cfg ->> 'enabled')::boolean AND (cfg ->> 'post_valuation')::boolean; items jsonb; total numeric;
+BEGIN
+  SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('item_id', t.item_id, 'item_code', t.code, 'on_hand', t.on_hand, 'base_unit_cost', t.base_unit_cost,
+           'landed_unit_cost', CASE WHEN (cfg ->> 'enabled')::boolean THEN t.landed_unit_cost END, 'unit_cost', t.uc, 'value', round(t.on_hand * t.uc, 2), 'no_cost_lines', t.no_cost_lines)) ORDER BY t.code), '[]'::jsonb),
+         coalesce(sum(round(t.on_hand * t.uc, 2)), 0)
+    INTO items, total
+  FROM (SELECT s.item_id, i.item_code AS code, s.on_hand, c.base_unit_cost, c.landed_unit_cost, c.no_cost_lines,
+               CASE WHEN post THEN c.landed_unit_cost ELSE c.base_unit_cost END AS uc
+        FROM public.wh_stock_levels(p_item, NULL::uuid) s JOIN public.warehouse_items i ON i.id = s.item_id
+        LEFT JOIN public.wh_item_cost(p_item) c ON c.item_id = s.item_id WHERE s.on_hand > 0) t;
+  RETURN jsonb_build_object('enabled', (cfg ->> 'enabled')::boolean, 'post_valuation', post, 'currency', cfg ->> 'currency', 'items', items, 'total_value', total);
+END $$;
+
+-- Finance / BOQ view of one order (p_order = the procurement record id as text), or, with NULL, one row per order that has shipment costs. Per BOQ line: contract qty and
+-- price, received quantity, average landed unit cost and the difference to the price. Per order: shipment costs by kind, how much of them is linked to an invoice, the invoices.
+CREATE OR REPLACE FUNCTION wh_landed_finance(p_order text DEFAULT NULL, p_limit integer DEFAULT 200) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+DECLARE cfg jsonb := public.wh_landed_cfg(); on_ boolean := (cfg ->> 'enabled')::boolean; boq jsonb := '[]'::jsonb; costs jsonb; invs jsonb; orders jsonb; ctot numeric; clinked numeric;
+BEGIN
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 500 THEN p_limit := 200; END IF;
+  IF p_order IS NULL THEN
+    SELECT coalesce(jsonb_agg(jsonb_build_object('order_id', o.oid, 'costs_total', o.total, 'shipments', o.n, 'invoiced', (SELECT coalesce(sum(nullif(x.data ->> 'amount', '')::numeric), 0)
+             FROM public.register_records x WHERE x.register_key = 'invoices' AND x.is_current AND x.data ->> 'procurement_record_id' = o.oid AND coalesce(x.data ->> 'invoice_state', '') <> 'Cancelled')) ORDER BY o.oid), '[]'::jsonb)
+      INTO orders
+    FROM (SELECT r.data ->> 'procurement_order_id' AS oid, sum(c.amount) AS total, count(DISTINCT r.entity_id)::int AS n
+          FROM public.wh_shipment_costs c JOIN public.register_records r ON r.register_key = 'warehouse' AND r.entity_id = c.shipment_entity_id AND r.is_current
+          WHERE coalesce(r.data ->> 'procurement_order_id', '') <> '' GROUP BY 1 ORDER BY 1 LIMIT p_limit) o;
+    RETURN jsonb_build_object('enabled', on_, 'currency', cfg ->> 'currency', 'orders', orders);
+  END IF;
+  SELECT coalesce(jsonb_agg(rw ORDER BY rw ->> 'item_code'), '[]'::jsonb) INTO boq FROM (
+    SELECT jsonb_strip_nulls(jsonb_build_object('item_id', b.data ->> 'warehouse_item_id', 'item_code', i.item_code, 'contract_qty', nullif(b.data ->> 'contract_qty', '')::numeric,
+             'unit_price', nullif(b.data ->> 'unit_price', '')::numeric, 'received_qty', rc.q,
+             'landed_unit_cost', CASE WHEN on_ THEN rc.landed END,
+             'difference', CASE WHEN on_ AND rc.landed IS NOT NULL AND nullif(b.data ->> 'unit_price', '') IS NOT NULL THEN round(rc.landed - (b.data ->> 'unit_price')::numeric, 4) END)) AS rw
+    FROM public.register_records b LEFT JOIN public.warehouse_items i ON i.id::text = b.data ->> 'warehouse_item_id'
+    LEFT JOIN LATERAL (SELECT sum(wl.qty) AS q, round(sum(wl.qty * coalesce(wl.landed_override, wl.landed_unit_cost)) FILTER (WHERE coalesce(wl.landed_override, wl.landed_unit_cost) IS NOT NULL)
+                         / nullif(sum(wl.qty) FILTER (WHERE coalesce(wl.landed_override, wl.landed_unit_cost) IS NOT NULL), 0), 4) AS landed
+                       FROM public.wh_movements mv JOIN public.wh_movement_lines wl ON wl.movement_id = mv.id AND wl.item_id::text = b.data ->> 'warehouse_item_id'
+                       JOIN public.register_records r ON r.register_key = 'warehouse' AND r.entity_id = mv.entity_id AND r.is_current AND r.state <> 'voided'
+                            AND r.data ->> 'procurement_order_id' = p_order
+                       WHERE mv.kind = 'receipt' AND mv.status = 'posted' AND wl.qty > 0) rc ON true
+    WHERE b.register_key = 'contract_boq' AND b.is_current AND b.data ->> 'procurement_record_id' = p_order AND coalesce(b.data ->> 'warehouse_item_id', '') <> '') q;
+  SELECT coalesce(jsonb_agg(jsonb_build_object('kind', k.kind, 'amount', k.amount) ORDER BY k.kind), '[]'::jsonb), coalesce(sum(k.amount), 0), coalesce(sum(k.linked), 0) INTO costs, ctot, clinked FROM (
+    SELECT c.kind, sum(c.amount) AS amount, sum(c.amount) FILTER (WHERE c.invoice_entity_id IS NOT NULL) AS linked
+    FROM public.wh_shipment_costs c JOIN public.register_records r ON r.register_key = 'warehouse' AND r.entity_id = c.shipment_entity_id AND r.is_current AND r.data ->> 'procurement_order_id' = p_order
+    GROUP BY c.kind) k;
+  SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('entity_id', x.entity_id, 'invoice_no', x.data ->> 'invoice_no', 'amount', nullif(x.data ->> 'amount', '')::numeric,
+           'linked_costs', (SELECT sum(c.amount) FROM public.wh_shipment_costs c WHERE c.invoice_entity_id = x.entity_id))) ORDER BY x.data ->> 'invoice_no'), '[]'::jsonb) INTO invs
+    FROM public.register_records x WHERE x.register_key = 'invoices' AND x.is_current AND x.data ->> 'procurement_record_id' = p_order AND coalesce(x.data ->> 'invoice_state', '') <> 'Cancelled';
+  RETURN jsonb_build_object('enabled', on_, 'currency', cfg ->> 'currency', 'order_id', p_order, 'boq', boq, 'costs_by_kind', costs, 'costs_total', ctot, 'costs_linked_to_invoice', clinked,
+    'costs_not_linked', ctot - clinked, 'invoices', invs);
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['wh_landed_cfg()', 'wh_landed_state()', 'wh_landed_apply(uuid)', 'admin_save_wh_shipment_costs(uuid, jsonb, text)', 'admin_recompute_wh_landed(uuid, text)',
-                           'admin_set_wh_landed_override(uuid, numeric, text)', 'admin_set_wh_item_weight(uuid, numeric, text)', 'wh_landed_view(uuid)', 'admin_set_wh_landed(jsonb, text, integer)'] LOOP
+                           'admin_set_wh_landed_override(uuid, numeric, text)', 'admin_set_wh_item_weight(uuid, numeric, text)', 'wh_landed_view(uuid)', 'admin_set_wh_landed(jsonb, text, integer)', 'wh_item_cost(uuid)', 'wh_stock_valuation(uuid)', 'wh_landed_finance(text, integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION wh_landed_cfg(), wh_landed_state(), admin_save_wh_shipment_costs(uuid, jsonb, text), admin_recompute_wh_landed(uuid, text), admin_set_wh_landed_override(uuid, numeric, text),
-      admin_set_wh_item_weight(uuid, numeric, text), wh_landed_view(uuid), admin_set_wh_landed(jsonb, text, integer) TO pmis_app;
+      admin_set_wh_item_weight(uuid, numeric, text), wh_landed_view(uuid), admin_set_wh_landed(jsonb, text, integer), wh_item_cost(uuid),
+      wh_stock_valuation(uuid), wh_landed_finance(text, integer) TO pmis_app;
   END IF;
 END $$;

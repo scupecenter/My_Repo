@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type WhCostItem, useRecomputeWhLanded, useSaveWhCosts, useSetWhLanded, useSetWhLandedOverride, useWhLanded, useWhLandedView } from '@/api/whLanded';
+import { type WhCostItem, useRecomputeWhLanded, useWhLandedFinance, useWhValuation, useSaveWhCosts, useSetWhLanded, useSetWhLandedOverride, useWhLanded, useWhLandedView } from '@/api/whLanded';
 import { useWhShipments } from '@/api/whPacking';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-type Draft = { enabled: boolean; method: 'value' | 'qty' | 'weight'; kinds: string[]; currency: string };
+type Draft = { enabled: boolean; post_valuation: boolean; method: 'value' | 'qty' | 'weight'; kinds: string[]; currency: string };
 const METHODS = ['value', 'qty', 'weight'] as const;
 
 /**
@@ -23,7 +23,7 @@ export function WhLandedSettingsCard() {
   const [add, setAdd] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="whl-loading" />;
   const cur = q.data;
-  const base: Draft = { enabled: cur.enabled, method: cur.method, kinds: cur.kinds, currency: cur.currency };
+  const base: Draft = { enabled: cur.enabled, post_valuation: cur.post_valuation, method: cur.method, kinds: cur.kinds, currency: cur.currency };
   const v = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
@@ -39,6 +39,8 @@ export function WhLandedSettingsCard() {
       <div><h2 className="font-bold">{t('whLanded.title')}</h2><p className="text-sm text-mute">{t('whLanded.note')}</p></div>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="whl-enabled" checked={v.enabled} disabled={ro} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('whLanded.enabled')}</span><span className="block text-xs text-mute">{t('whLanded.enabled_note')}</span></span></label>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" data-testid="whl-post" checked={v.post_valuation} disabled={ro || !v.enabled} onChange={(e) => patch({ post_valuation: e.target.checked })} />
+        <span><span className="font-semibold">{t('whLanded.post')}</span><span className="block text-xs text-mute">{t('whLanded.post_note')}</span></span></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm"><span className="font-semibold">{t('whLanded.method')}</span>
           <select className="input mt-1 w-full" data-testid="whl-method" value={v.method} disabled={ro} onChange={(e) => patch({ method: e.target.value as Draft['method'] })}>
@@ -72,6 +74,7 @@ export function WhLandedSettingsCard() {
         </FormDialog>
       )}
       {cur.enabled && <ShipmentCosts />}
+      {cur.enabled && <ValuationFinance />}
     </section>
   );
 }
@@ -149,6 +152,46 @@ function ShipmentCosts() {
         onSubmit={(reason) => recompute.mutate({ reason }, { onSuccess: done })}><p className="text-sm text-mute">{t('whLanded.confirm_recompute')}</p></FormDialog>}
       {ask !== null && typeof ask === 'object' && <FormDialog open onClose={() => setAsk(null)} testid="whl-ovr-dialog" title={t('whLanded.override')} busy={ovr.isPending} error={err(ovr)}
         onSubmit={(reason) => ovr.mutate({ lineId: ask.line, landed_unit_cost: ask.value, reason }, { onSuccess: done })}><p className="text-sm text-mute">{t('whLanded.confirm_override')}</p></FormDialog>}
+    </div>
+  );
+}
+
+/** Stock value (order price, or landed cost when posting is on) and the finance view of the orders that have shipment costs. */
+function ValuationFinance() {
+  const { t } = useTranslation();
+  const val = useWhValuation(true);
+  const [order, setOrder] = useState<string | null>(null);
+  const fin = useWhLandedFinance(order, true);
+  const f = fin.data;
+  return (
+    <div className="space-y-3 border-t border-line pt-3" data-testid="whl-valuation">
+      <h3 className="text-sm font-semibold">{t('whLanded.valuation')}</h3>
+      {!val.data ? <QueryFallback queries={[val]} testid="whl-val-loading" /> : (
+        <div className="space-y-2">
+          <p className="text-sm" data-testid="whl-val-total">{t('whLanded.val_total')}: {val.data.total_value} {val.data.currency} · {val.data.post_valuation ? t('whLanded.val_landed') : t('whLanded.val_price')}</p>
+          <div className="overflow-x-auto"><table className="w-full text-start text-sm" data-testid="whl-val">
+            <thead><tr><th className="p-2">{t('whLanded.item')}</th><th className="p-2">{t('whLanded.on_hand')}</th><th className="p-2">{t('whLanded.price')}</th><th className="p-2">{t('whLanded.unit')}</th><th className="p-2">{t('whLanded.value')}</th></tr></thead>
+            <tbody>{val.data.items.map((i) => (
+              <tr key={i.item_id} className="border-t border-line"><td className="p-2">{i.item_code}</td><td className="p-2">{i.on_hand}</td><td className="p-2">{i.base_unit_cost ?? t('whLanded.no_price')}</td>
+                <td className="p-2">{i.landed_unit_cost ?? '—'}</td><td className="p-2 font-semibold">{i.value ?? t('whLanded.incomplete')}</td></tr>))}</tbody>
+          </table></div>
+        </div>
+      )}
+      <h3 className="text-sm font-semibold">{t('whLanded.finance')}</h3>
+      {!f ? <QueryFallback queries={[fin]} testid="whl-fin-loading" /> : order === null ? (
+        (f.orders ?? []).length === 0 ? <p className="text-sm text-mute" data-testid="whl-fin-empty">{t('whLanded.fin_none')}</p> : (
+          <ul className="space-y-1" data-testid="whl-fin-orders">{(f.orders ?? []).map((o) => (
+            <li key={o.order_id}><button type="button" className="btn w-full text-start" onClick={() => setOrder(o.order_id)}>{o.order_id.slice(0, 8)} · {t('whLanded.total')} {o.costs_total} · {t('whLanded.invoiced')} {o.invoiced}</button></li>))}</ul>)
+      ) : (
+        <div className="space-y-2" data-testid="whl-fin-order">
+          <button type="button" className="btn" onClick={() => setOrder(null)}>{t('whLanded.back')}</button>
+          <p className="text-sm">{t('whLanded.total')}: {f.costs_total} {f.currency} · {t('whLanded.linked')}: {f.costs_linked_to_invoice} · {t('whLanded.not_linked')}: {f.costs_not_linked}</p>
+          <div className="overflow-x-auto"><table className="w-full text-start text-sm"><thead><tr><th className="p-2">{t('whLanded.item')}</th><th className="p-2">{t('whLanded.qty')}</th><th className="p-2">{t('whLanded.price')}</th><th className="p-2">{t('whLanded.unit')}</th><th className="p-2">{t('whLanded.diff')}</th></tr></thead>
+            <tbody>{(f.boq ?? []).map((b) => (<tr key={b.item_id} className="border-t border-line"><td className="p-2">{b.item_code ?? '—'}</td><td className="p-2">{b.received_qty ?? 0}/{b.contract_qty ?? '—'}</td>
+              <td className="p-2">{b.unit_price ?? '—'}</td><td className="p-2">{b.landed_unit_cost ?? t('whLanded.incomplete')}</td><td className="p-2">{b.difference ?? '—'}</td></tr>))}</tbody></table></div>
+          <ul className="text-sm">{(f.invoices ?? []).map((i) => (<li key={i.entity_id}>{i.invoice_no ?? i.entity_id} · {i.amount ?? '—'} · {t('whLanded.linked')} {i.linked_costs ?? 0}</li>))}</ul>
+        </div>
+      )}
     </div>
   );
 }

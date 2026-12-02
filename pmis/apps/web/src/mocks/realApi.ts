@@ -426,6 +426,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/warehouse/inbound/shipments/:entity_id/costs/recompute'],
   ['put', '/warehouse/inbound/lines/:line_id/landed-override'],
   ['put', '/warehouse/items/:id/weight'],
+  ['get', '/warehouse/inbound/stock-valuation'],
+  ['get', '/warehouse/inbound/landed-finance'],
   ['get', '/warehouse/items/:id/variants'],
   ['put', '/warehouse/items/:id/variants'],
   ['get', '/warehouse/item-lookup'],

@@ -17,11 +17,13 @@ import { DbService } from '../db/db.service';
  *   recompute()              recomputes after prices, parts or weights changed
  *   setOverride()            a manual landed unit cost of one line; kept by every recompute
  *   setItemWeight()          the weight basis of an item (item master right)
+ *   valuation()              stock value of the central store: on hand x item cost (landed cost when post_valuation is on, else the order price)
+ *   finance()                BOQ and finance view of one order (or the orders that have shipment costs): landed vs price, costs by kind, invoice links
  */
 const reason = z.string().trim().min(3).max(1000);
 const putBody = z.object({
   enabled: z.boolean(), method: z.enum(['value', 'qty', 'weight']), kinds: z.array(z.string().trim().min(1).max(40)).min(1).max(12),
-  currency: z.string().trim().regex(/^[A-Z]{3}$/), reason,
+  currency: z.string().trim().regex(/^[A-Z]{3}$/), post_valuation: z.boolean(), reason,
 }).strict();
 const costsBody = z.object({
   items: z.array(z.object({
@@ -36,7 +38,7 @@ const weightBody = z.object({ unit_weight_kg: z.number().gt(0).max(100000).nulla
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface WhLandedState {
-  enabled: boolean; method: 'value' | 'qty' | 'weight'; kinds: string[]; currency: string; updated_at: string | null;
+  enabled: boolean; method: 'value' | 'qty' | 'weight'; kinds: string[]; currency: string; post_valuation: boolean; updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null; version: number; can_edit: boolean;
 }
 
@@ -102,5 +104,19 @@ export class WhLandedService {
     await this.stepUp.require(auth);
     return (await this.db.tx.$queryRaw<{ r: unknown }[]>(
       Prisma.sql`SELECT admin_set_wh_item_weight(${itemId}::uuid, ${b.unit_weight_kg}::numeric, ${b.reason}::text) AS r`))[0]!.r;
+  }
+
+  /** GET /warehouse/inbound/stock-valuation?item_id= */
+  async valuation(auth: AuthContext, item: string | undefined) {
+    await this.access.requireModuleView(auth, 'warehouse');
+    if (item !== undefined) this.id(item, '/item_id');
+    return (await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT wh_stock_valuation(${item ?? null}::uuid) AS r`))[0]!.r;
+  }
+
+  /** GET /warehouse/inbound/landed-finance?order_id= (a procurement record id; empty lists the orders that have shipment costs) */
+  async finance(auth: AuthContext, order: string | undefined) {
+    await this.access.requireModuleView(auth, 'warehouse');
+    if (order !== undefined) this.id(order, '/order_id');
+    return (await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT wh_landed_finance(${order ?? null}::text, 200::int) AS r`))[0]!.r;
   }
 }

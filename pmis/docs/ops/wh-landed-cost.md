@@ -6,3 +6,5 @@
 - Manual unit cost: type it on the line. It is kept by every recalculation. Empty clears it.
 - Turn off: values stay; no cost can be saved and nothing recalculates.
 - Rollback: set enabled to false. The table and columns stay empty or unused.
+- Posting: tick 'Use landed cost for item cost and stock value' to value stock at the landed cost. Off keeps the order price; the landed cost still shows beside it.
+- Finance: the Orders panel shows landed cost against the BOQ price and the invoices of the order.

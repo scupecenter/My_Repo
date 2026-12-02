@@ -15,6 +15,13 @@ Freight, customs, insurance and other costs of a shipment belong in the unit cos
 - Web: Settings > Columns > Warehouse: card with the switch, method, kinds, currency; when on, a shipment picker with cost lines, lines table, override and recompute. Stacked on a phone. EN + AR.
 - API: `GET/PUT /warehouse/inbound/landed-cost-settings`, `GET .../shipments/{id}/landed-cost`, `PUT .../shipments/{id}/costs`, `POST .../costs/recompute`, `PUT .../lines/{id}/landed-override`, `PUT /warehouse/items/{id}/weight`.
 
+## Posting into stock value, item cost and the BOQ / finance views
+- Setting `post_valuation` (off by default, needs landed cost on). Derived readers only, nothing stored twice, so there is no second copy to drift.
+- Unit cost of a line = manual override, else derived landed unit cost, else the order price. Item cost (`wh_item_cost`) is the quantity weighted average over the posted receipt lines of the item. A line with no cost is counted as `no_cost_lines`, never guessed.
+- `wh_stock_valuation` (GET /warehouse/inbound/stock-valuation): on hand x item cost. Posting off: value uses the order price, the landed cost is shown beside it. Posting on: value uses the landed cost.
+- `wh_landed_finance` (GET /warehouse/inbound/landed-finance): with order_id, per BOQ line contract qty and price, received qty, average landed unit cost and the difference; costs by kind, how much is linked to an invoice, the invoices with linked costs. Without order_id, the orders that have shipment costs with costs total and invoiced.
+- Web: stock value table and orders/BOQ finance panel in the same Settings card, shown while landed cost is on.
+
 ## New objects (need the owner's yes)
 - Table `wh_shipment_costs` with row security (select follows the visible shipment, seed write, backstop trigger), owned by pmis_definer, SELECT only for pmis_app.
 - Columns `wh_movement_lines.landed_alloc, landed_unit_cost, landed_override, landed_at` and `warehouse_items.unit_weight_kg`.
