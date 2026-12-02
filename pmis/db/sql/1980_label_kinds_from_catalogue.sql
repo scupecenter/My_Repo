@@ -39,10 +39,19 @@ END $$;
 
 -- 1446 parity and the static CHECK (this re-land, 1980): main's 1446 lets tasks and document slots carry personal labels, so the catalogue
 -- gets their rows too; the assignable kinds stay exactly the four of today, plus any kind that later gets an active labels row.
-INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table, module_key, sort_order) VALUES
-  ('task_labels',              'task',            'labels',   'Task labels',              'تصنيفات المهمة',      'user_label_links', 'sites',  70),
-  ('document_labels',          'document',        'labels',   'Document labels',          'تصنيفات المستند',     'user_label_links', 'sites',  80)
-ON CONFLICT (code) DO NOTHING;
+DO $$
+BEGIN
+  IF to_regclass('public.entity_features') IS NOT NULL THEN
+    INSERT INTO entity_features (code, kind, feature, name_en, name_ar, store_table, module_key, sort_order) VALUES
+      ('task_labels',              'task',            'labels',   'Task labels',              'تصنيفات المهمة',      'user_label_links', 'sites',  70),
+      ('document_labels',          'document',        'labels',   'Document labels',          'تصنيفات المستند',     'user_label_links', 'sites',  80),
+      -- Order-safety with 1513 (#1590): whichever migration lands first seeds the same three rows, so the second insert is a no-op.
+      ('snag_labels',              'snag',            'labels',   'Snag labels',              'تصنيفات ملاحظات الجودة', 'user_label_links', 'quality',     90),
+      ('company_labels',           'company',         'labels',   'Company labels',           'تصنيفات الشركة',         'user_label_links', 'contractors', 100),
+      ('warehouse_item_labels',    'warehouse_item',  'labels',   'Warehouse item labels',    'تصنيفات صنف المخزن',     'user_label_links', 'warehouse',   110)
+    ON CONFLICT (code) DO NOTHING;
+  END IF;
+END $$;
 
 -- The static kind CHECK of 1446 contradicts the catalogue: a kind with an active labels row must be assignable with no code change,
 -- so the list lives only in entity_features (assign) and entity_kinds (read) from here on.
