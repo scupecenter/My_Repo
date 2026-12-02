@@ -17,7 +17,9 @@ async function enableFieldMode() {
 
 async function enableWeather() {
   const cur = await api.get<{ version: number }>('/settings/ui-features');
-  await api.put('/settings/ui-features', { version: cur.version, body: { sections: { map: { ...MAP_SEED, weather_mode: 'open_meteo', weather_days: 2 } }, reason: 'Weather window on for the test' } });
+  await api.put('/settings/ui-features', { version: cur.version, body: { sections: { map: { ...MAP_SEED, weather_mode: 'forecast' } }, reason: 'Weather window on for the test' } });
+  const w = await api.get<{ version: number }>('/settings/weather');
+  await api.put('/settings/weather', { version: w.version, body: { enabled: true, provider: 'open_meteo', days: 2, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, reason: 'Weather overlay on for the test' } });
 }
 
 async function enableManualWeather(note: string) {
@@ -25,12 +27,12 @@ async function enableManualWeather(note: string) {
   await api.put('/settings/ui-features', { version: cur.version, body: { sections: { map: { ...MAP_SEED, weather_mode: 'manual', weather_note_en: note } }, reason: 'Manual weather note for the test' } });
 }
 
-async function pickFirstSite() {
+async function pickFirstSite(ids?: Set<string>) {
   const bar = await screen.findByTestId('field-tabs');
   const u = userEvent.setup();
   await u.click(within(bar).getByTestId('field-tab-snags'));
   const select = await screen.findByTestId('field-site');
-  const first = [...(select as HTMLSelectElement).options].find((o) => o.value);
+  const first = [...(select as HTMLSelectElement).options].find((o) => o.value && (!ids || ids.has(o.value)));
   expect(first).toBeTruthy();
   await u.selectOptions(select, first!.value);
 }
@@ -56,33 +58,22 @@ describe('Field mode page', () => {
     expect(screen.queryByTestId('field-queue')).not.toBeInTheDocument();
   });
 
-  it('shows the weather and access window of the chosen site in the open_meteo mode', async () => {
+  it('shows the weather and access note of the chosen site from the server forecast cache in the forecast mode', async () => {
     await signIn('pm');
     await enableFieldMode();
     await enableWeather();
-    let asked = '';
-    server.use(
-      http.get('https://api.open-meteo.com/v1/forecast', ({ request }) => {
-        asked = request.url;
-        return HttpResponse.json({
-          daily: {
-            time: ['2026-11-29', '2026-11-30'],
-            temperature_2m_max: [24, 22], temperature_2m_min: [14, 12],
-            precipitation_sum: [0, 7], precipitation_probability_max: [10, 80], wind_speed_10m_max: [15, 40],
-          },
-        });
-      }),
-      // the task sites of the mock are synthetic: the page reads the coordinates from the site itself
-      http.get('http://localhost/api/v1/sites/:id', ({ params }) => HttpResponse.json({ id: params.id, latitude: 32.9, longitude: 13.2 })),
-    );
+    let hostCalls = 0;
+    server.events.on('request:start', ({ request }) => { if (/open-meteo|met\.no/.test(request.url)) hostCalls++; });
+    // the mock tasks sit on sites of their own: give those sites a forecast the way the server cache would
+    const mine = await Promise.all(['late', 'do_now', 'waiting'].map((b) => api.get<{ items: { site_id: string }[] }>('/me/tasks', { query: { bucket: b, limit: 100 } }).catch(() => ({ items: [] }))));
+    const ids = [...new Set(mine.flatMap((p) => p.items.map((x) => x.site_id)))];
+    const base = await api.get<{ sites: { days: unknown[]; provider: string; fetched_at: string }[] }>('/weather/forecast');
+    server.use(http.get('http://localhost/api/v1/weather/forecast', () => HttpResponse.json({ ...base, sites: ids.map((id) => ({ ...base.sites[0]!, site_id: id })) })));
     renderApp(<App />, { route: '/field' });
     await pickFirstSite();
     expect(await screen.findByTestId('field-weather')).toBeInTheDocument();
     expect(await screen.findByTestId('field-weather-day-good')).toBeInTheDocument();
-    expect(screen.getByTestId('field-weather-day-poor')).toBeInTheDocument();
-    const url = new URL(asked);
-    expect(url.searchParams.get('forecast_days')).toBe('2');
-    expect(Number(url.searchParams.get('latitude'))).not.toBeNaN();
+    expect(hostCalls).toBe(0);
   });
 
   it('shows the office note in the manual mode and asks no external service', async () => {

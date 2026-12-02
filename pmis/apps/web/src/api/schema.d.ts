@@ -112,6 +112,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notification-escalation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notify-only escalation steps (System Admin)
+         * @description 0.15.1010. Unread notices of a kind are passed up the manager line (`to_manager`, one person per step up to `max_steps`) or to the holders of a role (`to_role`, one step), only to people whose role assignment covers the record. Empty by default (off). The ETag is the version.
+         */
+        get: operations["getNotificationEscalation"];
+        /**
+         * Replace the escalation steps (audited, reason required)
+         * @description 0.15.1010. Send `If-Match`. The whole list is replaced; an empty list turns escalation off.
+         */
+        put: operations["setNotificationEscalation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/push": {
         parameters: {
             query?: never;
@@ -8499,6 +8523,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/capacity/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weekly capacity against the planned tasks, per region and skill (0.15.595)
+         * @description Capacity = crew size x days per week x utilization, split evenly over the crew skills. Demand = open tasks (locked, open, entry, in review, in approval; not N/A) by planned date, else due date (late ones count in the first week), times the person-days entered for the task definition. Tasks without an effort entry are counted per week in `unestimated`. A cell is `ok` up to 85 %, `tight` up to 100 %, `over` above, `none` when empty. Region scoped like the reports.
+         */
+        get: operations["getCapacityPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/capacity-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The capacity planning settings (skills, crews, efforts) (0.15.595)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getCapacityPlanSettings"];
+        /**
+         * Set the capacity planning settings (reason, step-up, If-Match, audited) (0.15.595)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (a crew skill or an effort skill must be in the skills list, crew ids and task codes are unique); saving the values in force is 409 `invalid_transition`. Audited `capacity_plan_update`.
+         */
+        put: operations["setCapacityPlanSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/login-page": {
         parameters: {
             query?: never;
@@ -9562,6 +9630,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{key}/save-warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The conflicts a draft record would meet later (0.15.1626)
+         * @description 0.15.1626 (L7, migration 1626). Read only warnings for a draft of Procurement or Dismantle: `team_scope`, `no_contract`, `permit_expired`. Other registers return an empty list. A warning never blocks a save. Needs the view of the register.
+         */
+        get: operations["getRegisterSaveWarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{key}/link-options/{field}": {
         parameters: {
             query?: never;
@@ -10467,6 +10555,54 @@ export interface paths {
          *     `unknown_scope` (not an active scope flag), `duplicate` (the same contractor and scope twice). One audit row with before and after values and the reason. No record is changed.
          */
         put: operations["setWarrantyDefaultMonths"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weather overlay setting (0.15.2770)
+         * @description 0.15.2770 (N-136). The setting `weather.config`: `enabled` (false until an admin turns it on), `provider` (`open_meteo` or `met_no`, both free), forecast `days` 1 to 7, `refresh_minutes` 60 to 1440, and the alert
+         *     thresholds `rain_mm`, `wind_kmh`, `heat_c`. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getWeatherConfig"];
+        /**
+         * Save the weather overlay setting (reason, If-Match, audited)
+         * @description 0.15.2770. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`, code `invalid`): provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c.
+         *     One audit row `weather_config_update` with before and after values and the reason. Turning it on starts the refresh job within about ten minutes; turning it off hides the overlay and stops the calls.
+         */
+        put: operations["setWeatherConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/weather/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cached forecast per site (0.15.2770)
+         * @description 0.15.2770 (N-136). Days per site from the cache the refresh job fills. Any signed-in person; only sites the caller can see (their regions) are returned. While the overlay is off the answer has `enabled: false` and no sites.
+         *     A site with no row yet (not fetched, no coordinates, completed or cancelled) is simply absent. `site_ids` is an optional comma list (at most 500); absent means every active site the caller can see.
+         *     The free sources ask for credit: show `provider` ("Weather data by Open-Meteo.com (CC BY 4.0)" or "Weather data from MET Norway") where the forecast is shown.
+         */
+        get: operations["getWeatherForecast"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -16578,6 +16714,19 @@ export interface components {
                 dedupe_minutes?: number;
             };
         };
+        NotificationEscalationStep: {
+            kind: string;
+            after_hours: number;
+            /** @description The default target: the manager line (users.manager_id). */
+            to_manager?: boolean;
+            /** @description A role code or English name; one step. */
+            to_role?: string;
+            max_steps?: number;
+        };
+        NotificationEscalation: {
+            version: number;
+            steps: components["schemas"]["NotificationEscalationStep"][];
+        };
         NotificationPersonalSettings: {
             allow_personal: boolean;
             allow_dnd: boolean;
@@ -22552,16 +22701,14 @@ export interface components {
             center_lon: number;
             default_zoom: number;
             /**
-             * @description off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. open_meteo: the browser asks the configured address for the forecast of the site coordinates; that this contacts an external service is shown in Settings.
+             * @description off: no note. manual: the office-written note (weather_note_en/ar), nothing leaves the server. forecast: the field screen shows the days of its site from the server forecast cache of the weather overlay (GET /weather/forecast, setting weather.config); the browser never contacts a weather host.
              * @enum {string}
              */
-            weather_mode: "off" | "manual" | "open_meteo";
+            weather_mode: "off" | "manual" | "forecast";
             /** @description The manual weather and access note in English (mode manual). */
             weather_note_en: string;
             /** @description The manual weather and access note in Arabic (mode manual). */
             weather_note_ar: string;
-            weather_url: string;
-            weather_days: number;
             /** @description 0.15.863. The map link of the route planner: empty (the built-in default) or an https address with {points}. Optional in a stored section. */
             route_link_url?: string;
         };
@@ -25011,6 +25158,79 @@ export interface components {
                 next_cursor: string | null;
             };
         };
+        CapacitySkill: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+        };
+        CapacityCrew: {
+            id: string;
+            region_id: components["schemas"]["RegionId"];
+            name: string;
+            /** @description People in the crew. */
+            size: number;
+            /** @description Codes from the skills list. */
+            skills: string[];
+        };
+        CapacityEffort: {
+            /** @description The task definition code. */
+            task_code: string;
+            skill: string;
+            person_days: number;
+        };
+        /** @description 0.15.595. Setting `capacity.plan` (migration 0666). */
+        CapacityPlanSettings: {
+            skills: components["schemas"]["CapacitySkill"][];
+            crews: components["schemas"]["CapacityCrew"][];
+            efforts: components["schemas"]["CapacityEffort"][];
+            days_per_week: number;
+            utilization_pct: number;
+            horizon_weeks: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        CapacityPlanInput: components["schemas"]["WithReason"] & {
+            skills: components["schemas"]["CapacitySkill"][];
+            crews: components["schemas"]["CapacityCrew"][];
+            efforts: components["schemas"]["CapacityEffort"][];
+            days_per_week: number;
+            utilization_pct: number;
+            horizon_weeks: number;
+        };
+        CapacityCell: {
+            capacity_days: number;
+            demand_days: number;
+            /** @description Null when there is no capacity. */
+            load_pct: number | null;
+            /** @enum {string} */
+            status: "none" | "ok" | "tight" | "over";
+        };
+        CapacityPlan: {
+            horizon_weeks: number;
+            /** @description The Monday of each week. */
+            weeks: string[];
+            /** @description Open tasks with neither planned nor due date; not in any week. */
+            undated_tasks: number;
+            regions: {
+                region_id: components["schemas"]["RegionId"];
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                crews: number;
+                /** @description Per week: tasks with no effort entry. */
+                unestimated: number[];
+                skills: {
+                    skill: string;
+                    name_en: string;
+                    name_ar: string;
+                    cells: components["schemas"]["CapacityCell"][];
+                }[];
+            }[];
+        };
         /** @description 0.15.97. Settings, Screens, Login page (setting `ui.login_page`, migration 0197). */
         LoginPage: {
             /** @description Both texts empty: no banner. */
@@ -26404,6 +26624,56 @@ export interface components {
             default_green: number;
             /** @description The suggested amber (not stored). */
             default_amber: number;
+        };
+        WeatherConfigInput: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "open_meteo" | "met_no";
+            days: number;
+            refresh_minutes: number;
+            rain_mm: number;
+            wind_kmh: number;
+            heat_c: number;
+        };
+        /** @description 0.15.2770. The setting weather.config (off by default). */
+        WeatherConfig: components["schemas"]["WeatherConfigInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        WeatherDay: {
+            /** Format: date */
+            date: string;
+            /** @enum {string} */
+            cond: "clear" | "partly" | "cloudy" | "fog" | "rain" | "storm" | "snow" | "dust";
+            tmax: number | null;
+            tmin: number | null;
+            rain_mm: number | null;
+            /** @description Percent. Null for MET Norway. */
+            rain_prob: number | null;
+            wind_kmh: number | null;
+            gust_kmh: number | null;
+        };
+        WeatherForecast: {
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "open_meteo" | "met_no";
+            days: number;
+            thresholds: {
+                rain_mm: number;
+                wind_kmh: number;
+                heat_c: number;
+            };
+            sites: {
+                /** Format: uuid */
+                site_id: string;
+                /** @enum {string} */
+                provider: "open_meteo" | "met_no";
+                /** Format: date-time */
+                fetched_at: string;
+                days: components["schemas"]["WeatherDay"][];
+            }[];
         };
         WarrantyDefaultMonthsInput: {
             rows: {
@@ -31043,6 +31313,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPersonalSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationEscalation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEscalation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationEscalation: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    steps: components["schemas"]["NotificationEscalationStep"][];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEscalation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -45747,6 +46074,87 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getCapacityPlan: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCapacityPlanSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityPlanSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCapacityPlanSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapacityPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityPlanSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getLoginPage: {
         parameters: {
             query?: never;
@@ -47583,6 +47991,41 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRegisterSaveWarnings: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                /** @description The draft data as a JSON object, up to 4000 characters. */
+                data?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warnings: {
+                            /** @enum {string} */
+                            kind: "team_scope" | "no_contract" | "permit_expired";
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listRegisterLinkOptions: {
         parameters: {
             query?: {
@@ -49094,6 +49537,86 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWeatherConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWeatherConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["WeatherConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWeatherForecast: {
+        parameters: {
+            query?: {
+                /** @description Comma list of site ids. */
+                site_ids?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forecast. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherForecast"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     lookupWarrantyDefaultMonths: {

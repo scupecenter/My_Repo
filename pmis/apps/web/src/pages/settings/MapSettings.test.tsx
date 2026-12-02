@@ -24,29 +24,24 @@ describe('Map settings (0.15.341)', () => {
     expect(screen.getByTestId('maps-save')).toBeEnabled();
   });
 
-  it('the weather window (N-078) is off by default; Open-Meteo shows the external-service note and saves with the map section', async () => {
+  it('the weather window (N-078) is off by default; the forecast mode shows the overlay note and saves with the map section', async () => {
     await signIn('pm');
     const puts: { body: { sections: { map: Record<string, unknown> } } }[] = [];
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
     page();
     const mode = await screen.findByTestId('maps-weather-mode');
     expect(mode).toHaveValue('off');
-    expect(screen.queryByTestId('maps-weather-url')).toBeNull();
-    expect(screen.queryByTestId('maps-weather-note-en')).toBeNull();
+        expect(screen.queryByTestId('maps-weather-note-en')).toBeNull();
     const u = userEvent.setup();
-    await u.selectOptions(mode, 'open_meteo');
+    await u.selectOptions(mode, 'forecast');
     expect(screen.getByTestId('maps-weather-external')).toBeInTheDocument();
-    expect(screen.getByTestId('maps-weather-url')).toHaveValue('https://api.open-meteo.com/v1/forecast');
-    expect(screen.getByTestId('maps-weather-days')).toHaveValue(3);
-    await u.clear(screen.getByTestId('maps-weather-days'));
-    await u.type(screen.getByTestId('maps-weather-days'), '5');
     await u.click(screen.getByTestId('maps-save'));
     const dialog = await screen.findByTestId('maps-dialog');
     await u.type(await screen.findByTestId('maps-dialog-reason'), 'Weather window on');
     await u.click(await screen.findByTestId('maps-dialog-submit'));
     expect(await screen.findByTestId('maps-weather')).toBeTruthy();
     expect(puts.length).toBe(1);
-    expect(puts[0]!.body.sections.map).toMatchObject({ weather_mode: 'open_meteo', weather_url: 'https://api.open-meteo.com/v1/forecast', weather_days: 5 });
+    expect(puts[0]!.body.sections.map).toMatchObject({ weather_mode: 'forecast' });
     expect(dialog).toBeTruthy();
   });
 
@@ -58,8 +53,7 @@ describe('Map settings (0.15.341)', () => {
     const mode = await screen.findByTestId('maps-weather-mode');
     const u = userEvent.setup();
     await u.selectOptions(mode, 'manual');
-    expect(screen.queryByTestId('maps-weather-url')).toBeNull();
-    expect(screen.queryByTestId('maps-weather-external')).toBeNull();
+        expect(screen.queryByTestId('maps-weather-external')).toBeNull();
     await u.type(await screen.findByTestId('maps-weather-note-en'), 'Rain expected Thursday');
     await u.type(screen.getByTestId('maps-weather-note-ar'), 'أمطار متوقعة الخميس');
     await u.click(screen.getByTestId('maps-save'));

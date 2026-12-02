@@ -13,7 +13,9 @@ import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
-import { fetchForecast, type WeatherDay } from '@/lib/weather';
+import { useWeatherForecast } from '@/api/weather';
+import { WeatherCredit } from '@/components/WeatherBadge';
+import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
 /**
@@ -130,16 +132,10 @@ export function Field() {
     if (first && first.km !== null) setSiteId(first.id);
   };
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
-  // N-078: the weather and access window of the chosen site (Settings > Screens > Map). The coordinates come from the site itself; the
-  // forecast from the configured source. Both reads are kept on the device like the other field reads, so the note survives a lost signal.
-  const siteGeo = useKept<{ latitude: number | null; longitude: number | null }>(store, `site-geo:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId && mapCfg.weather_mode === 'open_meteo', async () => {
-    const d = await api.get<{ latitude?: number | null; longitude?: number | null }>(`/sites/${siteId}`);
-    return { latitude: d.latitude ?? null, longitude: d.longitude ?? null };
-  });
-  const geo = siteGeo.data?.data;
-  const weather = useKept<WeatherDay[]>(store, `weather:${siteId ?? ''}:${mapCfg.weather_days}`, cfg.cache_hours, cfg.enabled && !!siteId && mapCfg.weather_mode === 'open_meteo' && geo?.latitude != null && geo?.longitude != null,
-    async () => fetchForecast(mapCfg.weather_url, geo!.latitude!, geo!.longitude!, mapCfg.weather_days));
-
+  // N-078: the weather and access note of the chosen site (Settings > Screens > Map). The forecast is the server cache of the weather overlay
+  // (setting weather.config); the browser never calls a weather host. Nothing shows while that overlay is off.
+  const fc = useWeatherForecast(cfg.enabled && mapCfg.weather_mode === 'forecast');
+  const wxDays = siteId && fc.data ? daysOf(fc.data, siteId) : [];
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
     if (!store) return;
     const pos = file ? await geo() : null;
@@ -174,7 +170,7 @@ export function Field() {
     <div className="space-y-4 pb-20" data-testid="page-field">
       <PageHeader title={t('field.title')} subtitle={t('field.subtitle')} settings="field_pwa" />
       {!online && <p role="status" className="card flex items-center gap-2 p-3 text-waitInk" data-testid="field-offline"><CloudOff size={16} aria-hidden />{t('field.offline')}</p>}
-      {(tasks.data?.offline || snags.data?.offline || weather.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: new Date((tasks.data?.at ?? snags.data?.at ?? weather.data?.at) as string).toLocaleString() })}</p>}
+      {(tasks.data?.offline || snags.data?.offline) && <p className="text-sm text-mute" data-testid="field-stale">{t('field.stale', { at: new Date((tasks.data?.at ?? snags.data?.at) as string).toLocaleString() })}</p>}
 
       {tab === 'queue' && <section className="card space-y-2 p-4" data-testid="field-queue">
         <div className="flex items-center gap-2">
@@ -226,24 +222,24 @@ export function Field() {
             <p className="text-sm" data-testid="field-weather-manual">{i18n.language.startsWith('ar') ? mapCfg.weather_note_ar || mapCfg.weather_note_en : mapCfg.weather_note_en || mapCfg.weather_note_ar}</p>
           </div>
         )}
-        {mapCfg.weather_mode === 'open_meteo' && siteId && (
+        {mapCfg.weather_mode === 'forecast' && siteId && fc.data?.enabled && (
           <div className="space-y-1 border-t border-line pt-2" data-testid="field-weather">
             <h3 className="text-sm font-semibold">{t('field.weather_title')}</h3>
-            {siteGeo.data && (siteGeo.data.data.latitude == null || siteGeo.data.data.longitude == null) && <p className="text-sm text-mute" data-testid="field-weather-none">{t('field.weather_none')}</p>}
-            {siteGeo.isError && <p role="alert" className="text-sm text-lateInk" data-testid="field-geo-failed">{t('field.weather_failed')}</p>}
-            {weather.isError && <p role="alert" className="text-sm text-lateInk" data-testid="field-weather-failed">{t('field.weather_failed')}</p>}
-            {weather.data && (
+            {fc.isError && <p role="alert" className="text-sm text-lateInk" data-testid="field-weather-failed">{t('field.weather_failed')}</p>}
+            {!fc.isError && wxDays.length === 0 && <p className="text-sm text-mute" data-testid="field-weather-none">{t('field.weather_none')}</p>}
+            {wxDays.length > 0 && (
               <ul className="flex flex-wrap gap-2">
-                {weather.data.data.map((d) => (
-                  <li key={d.date} className="chip bg-card text-ink" data-testid={`field-weather-day-${d.access}`}>
+                {wxDays.map((d) => { const a = accessOf(d, fc.data!.thresholds); return (
+                  <li key={d.date} className="chip bg-card text-ink" data-testid={`field-weather-day-${a}`}>
                     <span className="font-semibold">{new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span>{' '}
-                    <span dir="ltr">{Math.round(d.tMin)}–{Math.round(d.tMax)}°</span>
-                    {d.rainMm > 0 && <span dir="ltr"> {d.rainMm} mm</span>}
-                    {' '}<span className={d.access === 'poor' ? 'text-lateInk' : 'text-ok'}>{t(`field.w_${d.access}`)}</span>
+                    <span dir="ltr">{d.tmin !== null ? Math.round(d.tmin) : '—'}–{d.tmax !== null ? Math.round(d.tmax) : '—'}°</span>
+                    {(d.rain_mm ?? 0) > 0 && <span dir="ltr"> {d.rain_mm} mm</span>}
+                    {' '}<span className={a === 'poor' ? 'text-lateInk' : 'text-ok'}>{t(`field.w_${a}`)}</span>
                   </li>
-                ))}
+                ); })}
               </ul>
             )}
+            {fc.data.provider && <WeatherCredit provider={fc.data.provider} />}
           </div>
         )}
         {snags.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}

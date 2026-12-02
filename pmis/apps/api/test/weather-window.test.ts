@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /** Migration 0837, contract 0.15.837 (N-078): the weather and access window keys of the ui.features section map. Off by default; the manual mode
- *  is a note the office writes (nothing leaves the server); open_meteo asks the configured https forecast address for the site coordinates. */
+ *  is a note the office writes (nothing leaves the server); forecast shows the server forecast cache of the weather overlay (migration 2770). */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -25,9 +25,9 @@ afterAll(async () => {
 
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 const MAP = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6 };
-const W_SEED = { weather_mode: 'off', weather_note_en: '', weather_note_ar: '', weather_url: 'https://api.open-meteo.com/v1/forecast', weather_days: 3 };
-const W_ON = { weather_mode: 'open_meteo', weather_note_en: '', weather_note_ar: '', weather_url: 'https://api.open-meteo.com/v1/forecast', weather_days: 5 };
-const W_MANUAL = { weather_mode: 'manual', weather_note_en: 'Heavy rain expected Thursday; the west access road floods.', weather_note_ar: 'أمطار غزيرة متوقعة الخميس؛ طريق الوصول الغربي يفيض.', weather_url: 'https://api.open-meteo.com/v1/forecast', weather_days: 3 };
+const W_SEED = { weather_mode: 'off', weather_note_en: '', weather_note_ar: '' };
+const W_ON = { weather_mode: 'forecast', weather_note_en: '', weather_note_ar: '' };
+const W_MANUAL = { weather_mode: 'manual', weather_note_en: 'Heavy rain expected Thursday; the west access road floods.', weather_note_ar: 'أمطار غزيرة متوقعة الخميس؛ طريق الوصول الغربي يفيض.' };
 
 describe('Weather and access window setting', () => {
   it('is off by default and readable by everyone signed in', async () => {
@@ -36,17 +36,12 @@ describe('Weather and access window setting', () => {
     expect(res.body.sections.map).toEqual({ ...MAP, ...W_SEED });
   });
 
-  it('rejects an unknown source, a non-https address and out-of-range days; saves a valid window with an audit row', async () => {
+  it('rejects an unknown mode and bad notes; saves a valid window with an audit row', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     const tag = { 'If-Match': String(cur.headers.etag) };
     for (const patch of [
       { weather_mode: 'other' },
       { weather_mode: true },
-      { weather_url: 'http://api.open-meteo.com/v1/forecast' },
-      { weather_url: 'not a url' },
-      { weather_days: 0 },
-      { weather_days: 9 },
-      { weather_days: 2.5 },
       { weather_note_en: 5 },
       { weather_note_en: 'x'.repeat(501) },
       { weather_note_ar: 'x'.repeat(501) },

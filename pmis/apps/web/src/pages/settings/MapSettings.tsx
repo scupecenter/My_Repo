@@ -84,7 +84,7 @@ export function MapSettings() {
             <select className="input mt-1" disabled={!can} data-testid="maps-weather-mode" value={v.weather_mode} onChange={(e) => setF({ ...v, weather_mode: e.target.value as UiMap['weather_mode'] })}>
               <option value="off">{t('maps.weather_mode_off')}</option>
               <option value="manual">{t('maps.weather_mode_manual')}</option>
-              <option value="open_meteo">{t('maps.weather_mode_open_meteo')}</option>
+              <option value="forecast">{t('maps.weather_mode_forecast')}</option>
             </select>
             <FieldErr errs={errs} path="/sections/map/weather_mode" />
           </label>
@@ -102,25 +102,7 @@ export function MapSettings() {
               </label>
             </div>
           )}
-          {v.weather_mode === 'open_meteo' && (
-            <>
-              <p className="text-sm text-mute" data-testid="maps-weather-external">{t('maps.weather_external')}</p>
-              <div className="flex flex-wrap gap-4">
-                <label className="block text-sm">
-                  <span className="font-semibold">{t('maps.weather_days')}</span>
-                  <input type="number" className="input mt-1 w-24" disabled={!can} min={1} max={7} data-testid="maps-weather-days" value={v.weather_days} onChange={(e) => setF({ ...v, weather_days: Number(e.target.value) })} />
-                  <FieldErr errs={errs} path="/sections/map/weather_days" />
-                </label>
-              </div>
-              <label className="block text-sm">
-                <span className="font-semibold">{t('maps.weather_url')}</span>
-                <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://api.open-meteo.com/v1/forecast" data-testid="maps-weather-url" value={v.weather_url}
-                  onChange={(e) => setF({ ...v, weather_url: e.target.value.trim() })} />
-                <span className="block text-xs text-mute">{t('maps.weather_url_note')}</span>
-                <FieldErr errs={errs} path="/sections/map/weather_url" />
-              </label>
-            </>
-          )}
+          {v.weather_mode === 'forecast' && <p className="text-sm text-mute" data-testid="maps-weather-external">{t('maps.weather_external')}</p>}
         </div>
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.route_link')}</span>
