@@ -30,4 +30,9 @@ describe('last changed line on the alert settings', () => {
     open('screens/interface');
     expect(await screen.findByTestId('last-changed-ui.features')).toBeInTheDocument();
   });
+  it('shows under the expiry radar settings', async () => {
+    await signIn('pm');
+    open('alerts/expiry');
+    expect(await screen.findByTestId('last-changed-expiry.radar')).toHaveTextContent('Layla Admin');
+  });
 });
