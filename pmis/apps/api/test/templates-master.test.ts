@@ -147,7 +147,7 @@ describe('download', () => {
     expect(cell('Site ID')).toBe(m.siteCode);
     expect(String(cell('#'))).toBe('1');
     expect(cell('Identification / Site Name')).toBe(`Site ${m.siteCode}`);
-    expect(cell('Identification / Region')).toBe('Tripoli');
+    expect(cell('Identification / Region')).toBe('Region 1');
     expect(cell('Project Phase')).toBe('Phase 1');
     expect(cell('CW SOW / GECOL Power')).toBe('N/A');
     expect(cell(M.b4Act)).toEqual(day('2026-02-02'));
