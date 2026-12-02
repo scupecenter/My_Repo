@@ -40,8 +40,10 @@ const RegisterPage = lazy(() => import('@/pages/Register').then((m) => ({ defaul
 const RegisterRecordPage = lazy(() => import('@/pages/Register').then((m) => ({ default: m.RegisterRecordPage })));
 const Companies = lazy(() => import('@/pages/Companies').then((m) => ({ default: m.Companies })));
 const RegisterBatch = lazy(() => import('@/pages/RegisterBatch').then((m) => ({ default: m.RegisterBatch })));
+const CompanyPage = lazy(() => import('@/pages/CompanyPage').then((m) => ({ default: m.CompanyPage })));
 const DataHubPage = lazy(() => import('@/pages/DataHub').then((m) => ({ default: m.DataHubPage })));
 const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
+const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
 const LibraryForms = lazy(() => import('@/pages/library/Forms').then((m) => ({ default: m.LibraryForms })));
@@ -160,7 +162,7 @@ function staffRoutes() {
         <Route path="workload" element={<Workload />} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
-        <Route path="companies/:id" element={<CompanyRecords />} />
+        <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
@@ -177,6 +179,7 @@ function staffRoutes() {
         <Route path="as-built/items" element={<AsBuiltItems />} />
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
+        <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="templates" element={<TemplatesPage />} />
