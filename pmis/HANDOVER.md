@@ -6,6 +6,8 @@ Status on 2026-11-28: **the system is built far beyond the first phases. Read `C
 The approval model is **two levels**: L1 Data Entry and L2 Data Reviewer & Approver (owner decision 2026-11-01, migrations 0032, 0035, 0050, 0054, contract 0.6.1). Any older text that says Entry, Review, Approve, or three levels, is out of date.
 The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream-views-documents.md`; they have been built since (see `CHANGELOG.md`).
 
+> **Settings review item 27 (2026-12-03):** the retention of the non-security logs is listed in one place (Settings > Data > Log retention, migration 3272, contract 0.15.3272, spec `docs/specs/s27-log-retention.md`). The mail outbox retention (`mail.retention_days`) gains its first editor there (`admin_set_mail_retention`, 7 to 365, audited); the key is now guarded. No table, no new key. Security > Retention untouched.
+
 ## 1. Read in this order
 1. `CLAUDE.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.

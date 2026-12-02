@@ -58,6 +58,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'alerts/triggers': { en: 'Per declared link, a daily proposal of a new version of the linked record when a date or list field differs. It never writes a record. System administrators only.', ar: 'لكل رابط معلن، اقتراح يومي لإصدار جديد من السجل المرتبط عندما يختلف حقل تاريخ أو قائمة. لا يكتب أي سجل بنفسه. مديرو النظام فقط.' },
   'alerts/push': { en: 'Web push: the keys and whether browsers can subscribe.', ar: 'الدفع عبر المتصفح: المفاتيح وإمكانية اشتراك المتصفحات.' },
   'security/staff': { en: 'Which staff fields each role can see on people screens.', ar: 'حقول الموظفين التي يراها كل دور في شاشات الأشخاص.' },
+  'data/log-retention': { en: 'How long the recycle bin, the who-viewed log, the notification inbox, the mail outbox, the System Log and browser pushes are kept. Only the mail outbox is edited here.', ar: 'مدة حفظ سلة المحذوفات وسجل من اطّلع وصندوق الإشعارات والبريد الصادر وسجل النظام وإشعارات المتصفح. يُعدَّل صندوق البريد الصادر هنا فقط.' },
   'security/retention': { en: 'How long logs are kept before they are cleared.', ar: 'مدة حفظ السجلات قبل مسحها.' },
   'security/dlp': { en: 'The months of history covered by the data-leak rules on exports and downloads.', ar: 'أشهر السجل التي تغطيها قواعد منع تسرب البيانات في التصدير والتنزيل.' },
   'security/locks': { en: 'The lock keys of the security section: who can lock and unlock.', ar: 'مفاتيح القفل في قسم الأمان: من يستطيع القفل وفتح القفل.' },
