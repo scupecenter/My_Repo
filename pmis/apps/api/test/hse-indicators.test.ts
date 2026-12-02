@@ -5,7 +5,7 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
-/** Migration 1136: GR-3, the HSE Leading Indicators register. */
+/** Migration 4532: GR-3, the HSE Leading Indicators register. */
 let app: NestExpressApplication;
 let db: PgClient;
 let t: Team;

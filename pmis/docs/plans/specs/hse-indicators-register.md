@@ -1,6 +1,6 @@
-# HSE Leading Indicators register (GR-3, migration 1136)
+# HSE Leading Indicators register (GR-3, migration 4532)
 
-Status: built (migration 1136, mirror `db/sql/1136_hse_indicators_register.sql`; ops `docs/ops/hse-indicators.md`).
+Status: built (migration 4532, mirror `db/sql/4532_hse_indicators_register.sql`; ops `docs/ops/hse-indicators.md`).
 
 ## Requirement
 A register of the leading safety indicators: scheduled safety walks, observation cards (unsafe act or condition), toolbox-talk attendance and actions, linked to sites, contractors, permits, incidents and NCR. It extends Permits & HSE and Incidents (lagging) by link.

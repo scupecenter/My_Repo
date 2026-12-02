@@ -209,7 +209,7 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// GR-3 (migration 1136): HSE Leading Indicators.
+// GR-3 (migration 4532): HSE Leading Indicators.
 export const hseIndicators: RegisterDefinition = {
   register_key: 'hse_indicators', name_en: 'HSE Leading Indicators', name_ar: 'مؤشرات السلامة الاستباقية', module_key: 'hse_indicators', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
