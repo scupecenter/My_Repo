@@ -1,3 +1,4 @@
+import { SortItem, SortRoot } from "@/components/dnd/Dnd";
 import { ArrowDown, ArrowUp, Download, GripVertical, Pencil, Plus, Trash2, Type } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -58,7 +59,6 @@ export function Lists() {
   const [filter, setFilter] = useState("");
   const [sel, setSel] = useState<string | null>(null);
   const [dlg, setDlg] = useState<Dlg | null>(null);
-  const [drag, setDrag] = useState<string | null>(null);
   const reorderValue = useUpdateListValue();
   /** Quick edit in the row: rename and show/hide without opening the panel. Same reason rule and same PATCH as the full edit. */
   const [rowEd, setRowEd] = useState<{ id: string; label_en: string; label_ar: string; is_active: boolean; reason: string } | null>(null);
@@ -276,6 +276,7 @@ export function Lists() {
               {t("lists.mirrored")}
             </p>
           )}
+          <SortRoot ids={cur.values.map((v) => v.id)} onMove={(from, to) => void placeValue(from, cur.values.findIndex((x) => x.id === to))}>
           <table className="w-full text-sm" data-testid="lists-values">
             <thead className="text-mute">
               <tr>
@@ -291,16 +292,18 @@ export function Lists() {
             </thead>
             <tbody>
               {cur.values.map((v) => (
-                <tr
+                <SortItem
+                  as="tr"
                   key={v.id}
-                  className={`border-t border-line ${v.is_active ? "" : "opacity-60"} ${drag === v.id ? "bg-hover" : ""}`}
+                  id={v.id}
+                  label={v.code}
+                  disabled={mirrored(cur)}
+                  className={`border-t border-line ${v.is_active ? "" : "opacity-60"}`}
                   data-testid={`lists-value-${v.code}`}
-                  onDragOver={(e) => { if (drag) e.preventDefault(); }}
-                  onDrop={() => { const d = drag; setDrag(null); if (d) void placeValue(d, cur.values.findIndex((x) => x.id === v.id)); }}
-                  onDragEnd={() => setDrag(null)}
                 >
+                  {(grip) => (<>
                   <td className="p-2 mono">
-                    {!mirrored(cur) && <span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`lists-grip-${v.code}`} onDragStart={(e) => { setDrag(v.id); const tr = e.currentTarget.closest("tr"); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>}
+                    {!mirrored(cur) && <span {...grip} className="me-1 inline-block cursor-grab touch-none text-mute" data-testid={`lists-grip-${v.code}`}><GripVertical size={14} aria-hidden /></span>}
                     {v.code}
                     {!v.is_active && (
                       <span className="chip ms-1 bg-lockBg text-lockInk">
@@ -399,7 +402,8 @@ export function Lists() {
                       </>
                     )}
                   </td>
-                </tr>
+                  </>)}
+                </SortItem>
               ))}
               {!cur.values.length && (
                 <tr>
@@ -410,6 +414,7 @@ export function Lists() {
               )}
             </tbody>
           </table>
+          </SortRoot>
         </div>
       )}
       {cur && !mirrored(cur) && <ImportValues list={cur} />}

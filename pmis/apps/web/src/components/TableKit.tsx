@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { SortItem, SortRoot } from "./dnd/Dnd";
 import { useSession } from "@/api/hooks";
 import { useTableDisplayDefaults } from "@/api/display";
 import {
@@ -338,8 +339,6 @@ export function HeaderRow({
   colMenu?: (id: string) => HeaderMenuItem[];
 }) {
   const { t } = useTranslation();
-  const [drag, setDrag] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
   const sel = !!select;
   const start = (e: RPointerEvent, id: string, w0: number) => {
     e.preventDefault();
@@ -356,6 +355,7 @@ export function HeaderRow({
     window.addEventListener("pointerup", up);
   };
   return (
+    <SortRoot ids={api.cols.map((c) => c.id)} onMove={api.drop} horizontal>
     <div
       role="row"
       data-testid={testid}
@@ -377,35 +377,16 @@ export function HeaderRow({
       {api.cols.map((c) => {
         const p = pin(c, sel, api.cols);
         return (
-          <div
+          <SortItem
             key={c.id}
+            id={c.id}
+            label={label(c.id)}
+            disabled={!!c.pinned}
             role="columnheader"
             data-col={c.id}
             data-testid={colTestId?.(c.id)}
-            draggable={!c.pinned}
             title={hint?.(c.id)}
-            onDragStart={(e) => {
-              setDrag(c.id);
-              e.dataTransfer.setData("text/plain", c.id);
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            onDragOver={(e) => {
-              if (drag && !c.pinned && drag !== c.id) {
-                e.preventDefault();
-                setOver(c.id);
-              }
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (drag) api.drop(drag, c.id);
-              setDrag(null);
-              setOver(null);
-            }}
-            onDragEnd={() => {
-              setDrag(null);
-              setOver(null);
-            }}
-            className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} ${over === c.id ? "bg-accentSoft" : "bg-inherit"} ${p.className}`}
+            className={`relative truncate py-2 ps-2 ${colMenu ? "pe-7" : "pe-2"} bg-inherit ${p.className}`}
             style={p.style}
           >
             <Trunc text={label(c.id)} />
@@ -436,10 +417,11 @@ export function HeaderRow({
                 }
               }}
             />
-          </div>
+          </SortItem>
         );
       })}
     </div>
+    </SortRoot>
   );
 }
 

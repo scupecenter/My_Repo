@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { gxRow, StatusChip, textMeasure } from "./TableKit";
+import { describe, expect, it, vi } from "vitest";
+import { gxRow, HeaderRow, StatusChip, textMeasure } from "./TableKit";
 
 describe("gxRow (shared row look)", () => {
   it("alternates zebra by position and marks hover-free picked rows", () => {
@@ -47,5 +47,25 @@ describe("textMeasure", () => {
     const measure = textMeasure();
     expect(measure("abc")).toBeCloseTo(22.8, 5);
     expect(measure("")).toBe(0);
+  });
+});
+
+describe("HeaderRow column order (R3-13)", () => {
+  const cols = [{ id: "a", px: 100, pinned: true }, { id: "b", px: 100 }, { id: "c", px: 100 }];
+  const api = (drop: (a: string, b: string) => void) => ({ cols, drop, resize: () => undefined, autoSize: () => undefined }) as never;
+  it("drops a column on another to reorder, never moves a pinned one, and Alt + arrow moves one place", async () => {
+    const { renderApp } = await import("@/test/utils");
+    const { dragTo } = await import("@/test/dnd");
+    const { fireEvent } = await import("@testing-library/react");
+    const drop = vi.fn();
+    renderApp(<HeaderRow api={api(drop)} label={(id) => id} colTestId={(id) => `h-${id}`} />);
+    await dragTo(screen.getByTestId("h-c"), screen.getByTestId("h-b"));
+    expect(drop).toHaveBeenCalledWith("c", "b");
+    drop.mockClear();
+    await dragTo(screen.getByTestId("h-a"), screen.getByTestId("h-b"));
+    await dragTo(screen.getByTestId("h-b"), screen.getByTestId("h-a"));
+    expect(drop).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByTestId("h-b"), { key: "ArrowRight", altKey: true });
+    expect(drop).toHaveBeenCalledWith("b", "c");
   });
 });

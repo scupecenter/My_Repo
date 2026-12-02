@@ -1,3 +1,4 @@
+import { SortItem, SortRoot } from '@/components/dnd/Dnd';
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, History, Pencil, Plus, TextCursorInput, Trash2, Undo2 } from 'lucide-react';
 import { InlineCell } from '@/components/InlineCell';
 import { useState } from 'react';
@@ -134,7 +135,6 @@ function RegisterColumnsOf() {
   const close = () => { setDlg(null); setErr(null); };
   const run = async (fn: () => Promise<unknown>, ok: string) => { setErr(null); try { await fn(); toast(ok); close(); } catch (e) { setErr(errText(e, t)); } };
   const secName = (s: string | null | undefined) => { const x = sections.find((y) => y.name_en === s); return x ? (lang === 'ar' && x.name_ar) || x.name_en : s ?? '—'; };
-  const [drag, setDrag] = useState<string | null>(null);
   // Edit in place next to the pencil form: a cell saves ONE column through the same update call (audited, a new template version), with the reason typed above the table.
   const [inReason, setInReason] = useState('');
   const SIMPLE = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'email', 'phone', 'link'];
@@ -144,11 +144,10 @@ function RegisterColumnsOf() {
     catch (e) { throw new Error(errText(e, t)); }
   };
   /** Drag and drop: the dragged column takes the place of the one it is dropped on (the arrows are the keyboard way). */
-  const dropOn = (onto: string) => {
-    if (!drag || drag === onto) { setDrag(null); return; }
+  const dropOn = (drag: string, onto: string) => {
+    if (drag === onto) return;
     const codes = fields.map((f) => f.code).filter((x) => x !== drag);
     codes.splice(codes.indexOf(onto) + (fields.findIndex((f) => f.code === drag) < fields.findIndex((f) => f.code === onto) ? 1 : 0), 0, drag);
-    setDrag(null);
     order.mutate({ codes, reason: t('regcols.reorder_reason') }, { onError: (e) => toast(errText(e, t), 'err') });
   };
   /** The four visibility switches (list, filters, template, export) together. A template natural key stays in the template (the database says so); the other three still go. Nothing is deleted. */
@@ -200,6 +199,7 @@ function RegisterColumnsOf() {
             <label className="flex-1">{t('regcols.inline_reason')}<input className="input w-full" data-testid="regcols-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
+          <SortRoot ids={fields.map((f) => f.code)} onMove={dropOn}>
           <table className="w-full text-sm" data-testid="regcols-table">
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
@@ -207,9 +207,8 @@ function RegisterColumnsOf() {
             </tr></thead>
             <tbody>
               {fields.map((c, i) => (
-                <tr key={c.code} className={`border-t border-line ${c.is_active ? '' : 'opacity-60'} ${drag === c.code ? 'bg-hover' : ''}`} data-testid={`regcols-row-${c.code}`}
-                  onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={() => dropOn(c.code)} onDragEnd={() => setDrag(null)}>
-                  <td className="mono p-2"><span draggable className="me-1 inline-block cursor-grab text-mute" data-testid={`regcols-grip-${c.code}`} title={t('regcols.drag')} onDragStart={(e) => { setDrag(c.code); const tr = e.currentTarget.closest('tr'); if (tr) e.dataTransfer.setDragImage?.(tr, 0, 0); }}><GripVertical size={14} aria-hidden /></span>{c.code}</td>
+                <SortItem as="tr" key={c.code} id={c.code} label={c.code} className={`border-t border-line ${c.is_active ? '' : 'opacity-60'}`} data-testid={`regcols-row-${c.code}`}>{(grip) => (<>
+                  <td className="mono p-2"><span {...grip} className="me-1 inline-block cursor-grab touch-none text-mute" data-testid={`regcols-grip-${c.code}`} title={t('regcols.drag')} aria-label={t('regcols.drag')}><GripVertical size={14} aria-hidden /></span>{c.code}</td>
                   <td className="p-2"><span className="inline-block min-w-32">{lang === 'ar' && c.label_ar
                     ? <InlineCell value={c.label_ar} dir="rtl" label={t('regcols.label_ar')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => saveCol(c, { label_ar: v.trim() || null })} />
                     : <InlineCell value={c.label_en} label={t('regcols.label_en')} testid={`regcols-cell-name-${c.code}`} onCommit={(v) => v.trim() ? saveCol(c, { label_en: v.trim() }) : Promise.reject(new Error(t('regcols.inline_need_name')))} />}</span>{c.is_active && isHidden(c) && <span className="chip ms-2" data-testid={`regcols-hidden-${c.code}`}>{t('regcols.hidden')}</span>}{c.is_system && <span className="chip ms-2" data-testid={`regcols-protected-${c.code}`} title={c.system_reason ?? ''}>{t('regcols.protected')}</span>}</td>
@@ -256,10 +255,11 @@ function RegisterColumnsOf() {
                       ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-delete-${c.code}`} aria-label={t('regcols.delete_title', { code: c.code })} disabled={c.is_system} title={c.is_system ? t('regcols.protected_note', { reason: c.system_reason ?? '' }) : undefined} onClick={() => setDlg({ k: 'delete', c })}><Trash2 size={14} /></button>
                       : <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-reactivate-${c.code}`} aria-label={t('regcols.reactivate', { code: c.code })} onClick={() => setDlg({ k: 'react', c })}><Undo2 size={14} /></button>}
                   </td>
-                </tr>
+                </>)}</SortItem>
               ))}
             </tbody>
           </table>
+          </SortRoot>
         </div>
       </div>
 

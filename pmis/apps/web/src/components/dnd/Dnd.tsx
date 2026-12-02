@@ -2,7 +2,7 @@ import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragStartEvent, type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { createContext, useContext, useState, type ElementType, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ElementType, type KeyboardEvent as RKeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motionReduced } from '@/lib/motion';
 
@@ -85,4 +85,61 @@ export function DropZone({ id, label, as, children, className = '', ...rest }: {
   const Tag = (as ?? 'div') as ElementType;
   const { setNodeRef, isOver } = useDroppable({ id, data: { label } });
   return <Tag ref={setNodeRef} data-over={isOver || undefined} className={className} {...rest}>{children}</Tag>;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- sortable (R3-13)
+interface SortCtx { ids: string[]; move: (from: string, to: string) => void; horizontal: boolean }
+const SortState = createContext<SortCtx>({ ids: [], move: () => {}, horizontal: false });
+
+/**
+ * Reorder inside one list (table header columns, settings rows) on the same drag layer: an item is dropped ON another item and takes its place
+ * (`onMove(from, to)`: the dragged one goes after `to` when it came from before it, else before it), the insertion line shows which. The keyboard
+ * path is the layer's own (M, arrows, Enter, Esc) and, on the item or its handle, Alt + arrow moves it one place at once. The screen keeps its
+ * own rules (a pinned or mirrored item is `disabled`) and its own save.
+ */
+export function SortRoot({ ids, onMove, horizontal = false, children }: { ids: string[]; onMove: (from: string, to: string) => void; horizontal?: boolean; children: ReactNode }) {
+  return (
+    <SortState.Provider value={{ ids, move: onMove, horizontal }}>
+      <DndRoot onDrop={(from, to) => { if (from !== to && ids.includes(from) && ids.includes(to)) onMove(from, to); }}>{children}</DndRoot>
+    </SortState.Provider>
+  );
+}
+
+export type SortHandleProps = Record<string, unknown>;
+
+/**
+ * One place of a sortable list. With a function as children the item itself stays a plain element and the function gets the props for the grip
+ * (`handle`); with plain children the whole item is the grip. `disabled` makes the item neither draggable nor a place to drop.
+ */
+export function SortItem({ id, label, disabled, as, children, className = '', ...rest }: {
+  id: string; label?: string; disabled?: boolean; as?: ElementType; children: ReactNode | ((handle: SortHandleProps) => ReactNode); className?: string;
+} & Record<string, unknown>) {
+  const Tag = (as ?? 'div') as ElementType;
+  const { ids, move, horizontal } = useContext(SortState);
+  const { overId, activeId } = useDndState();
+  const drag = useDraggable({ id, disabled, data: { preview: label ?? id, label } });
+  const drop = useDroppable({ id, disabled, data: { label } });
+  const setRef = (n: HTMLElement | null) => { drag.setNodeRef(n); drop.setNodeRef(n); };
+  const insert = !disabled && overId === id && activeId && activeId !== id ? (ids.indexOf(activeId) < ids.indexOf(id) ? 'after' : 'before') : undefined;
+  const onKeyDown = (e: RKeyboardEvent) => {
+    if (!e.altKey || disabled) return;
+    const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+    const k = e.key;
+    const step = horizontal
+      ? (k === 'ArrowRight' ? (rtl ? -1 : 1) : k === 'ArrowLeft' ? (rtl ? 1 : -1) : 0)
+      : (k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0);
+    if (!step) return;
+    const target = ids[ids.indexOf(id) + step];
+    if (!target) return;
+    e.preventDefault(); e.stopPropagation();
+    move(id, target);
+  };
+  const grip: SortHandleProps = disabled ? {} : { ref: drag.setActivatorNodeRef, ...drag.attributes, ...drag.listeners, onKeyDown };
+  const whole = typeof children !== 'function';
+  return (
+    <Tag ref={setRef} {...(whole && !disabled ? { ...drag.attributes, ...drag.listeners, onKeyDown } : {})} data-dragging={drag.isDragging || undefined} data-insert={insert}
+      className={`${className} ${drag.isDragging ? 'opacity-40' : ''} ${insert ? (horizontal ? (insert === 'after' ? 'border-e-2 border-e-accent' : 'border-s-2 border-s-accent') : (insert === 'after' ? 'border-b-2 border-b-accent' : 'border-t-2 border-t-accent')) : ''}`} {...rest}>
+      {typeof children === 'function' ? children(grip) : children}
+    </Tag>
+  );
 }
