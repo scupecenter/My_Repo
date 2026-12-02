@@ -1,5 +1,5 @@
 -- 0571_thumbnail_limit: a rate limit for making thumbnails in the Media gallery (SEC-2 of the phase 1 security review, 2026-11-27).
--- Mirror: db/sql/570_thumbnail_limit.sql (kept identical to prisma/migrations/0571_thumbnail_limit/migration.sql).
+-- Mirror: db/sql/571_thumbnail_limit.sql (kept identical to prisma/migrations/0571_thumbnail_limit/migration.sql).
 -- Depends on 0402_ops_limits (the ops.limits setting and ops_limits_catalogue()).
 --
 -- One more limit in the existing Settings > Security > Limits list, not a new setting (one place per kind of thing): media.thumbnails_per_minute,

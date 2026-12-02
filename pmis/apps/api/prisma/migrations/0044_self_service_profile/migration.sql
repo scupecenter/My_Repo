@@ -1,5 +1,5 @@
 -- 0044_self_service_profile: the self-service "My profile" page (owner decisions 2026-11-02, ADR 0014 amendment 2).
--- Mirror: db/sql/043_self_service_profile.sql (kept identical to prisma/migrations/0044_self_service_profile/migration.sql).
+-- Mirror: db/sql/44_self_service_profile.sql (kept identical to prisma/migrations/0044_self_service_profile/migration.sql).
 --
 -- What a user may now do for their own account, and only through the functions below (SECURITY DEFINER, owner pmis_identity_owner):
 --   1. Profile: change their own display name, phone (E.164, unique), language and theme (idm_update_own_profile). Email, employee ID,

@@ -1,5 +1,5 @@
 -- 0712_cw_warehouse_forms: the CW warehouse forms (DN, RN, PAC, FAC, snag list) served through the Library (spec docs/plans/spec-cw-warehouse-forms.md, contract 0.15.712).
--- Mirror: db/sql/711_cw_warehouse_forms.sql (kept byte-identical).
+-- Mirror: db/sql/712_cw_warehouse_forms.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS.
 --   1. The CW sections of the form context (lib_form_context): when the template's document type is a generated form (document_types.form_kind),

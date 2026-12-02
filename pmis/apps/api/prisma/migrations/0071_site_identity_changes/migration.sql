@@ -1,5 +1,5 @@
 -- 0071_site_identity_changes: technical decision Q473 (2026-11-05, docs/spec/technical-decisions-2026-11-04.md, "Site creation"). Contract 0.14.1, CHANGELOG 100.
--- Mirror: db/sql/070_site_identity_changes.sql (kept byte-identical).
+-- Mirror: db/sql/71_site_identity_changes.sql (kept byte-identical).
 --
 -- A site's identity changes only through a Change Control proposal: L1 proposes, L2 approves, the change is audited with before and after values. No direct edit.
 -- It is the Q225 path (0062: site_propose_change, p4a_site_parse, p4a_site_current, p4a_site_change_errors, p4a_apply_site_change), extended.

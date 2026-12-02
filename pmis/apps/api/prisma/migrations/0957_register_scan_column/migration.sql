@@ -1,5 +1,5 @@
 -- 0957_register_scan_column: a `scan` column type for registers (decision 5 item 2), set in Settings > Register columns.
--- Mirror: db/sql/956_register_scan_column.sql (kept identical to prisma/migrations/0957_register_scan_column/migration.sql).
+-- Mirror: db/sql/957_register_scan_column.sql (kept identical to prisma/migrations/0957_register_scan_column/migration.sql).
 --
 --   A `scan` column is a text column (options {"format": "scan"}) for a code read from a barcode, QR code or serial label: the record form shows the
 --   existing camera scan button next to the input (a hardware scanner or the keyboard still type into it). The value is plain text, edited like any text.

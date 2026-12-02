@@ -1,5 +1,5 @@
 -- 0745_company_contacts_documents (contract 0.15.625): contacts, documents and certificates with expiry, and the document types of a contractor company (Companies proposal K3).
--- Mirror: db/sql/744_company_contacts_documents.sql (kept byte-identical).
+-- Mirror: db/sql/745_company_contacts_documents.sql (kept byte-identical).
 --
 -- A "company" is a row of external_parties (the Contractors list). Everything here hangs on it by party_id and is additive: nothing existing is changed.
 --   1. company_document_types: the one list of document types (commercial registration, tax, insurance, safety, trade licence, ISO, staff certificates), edited in

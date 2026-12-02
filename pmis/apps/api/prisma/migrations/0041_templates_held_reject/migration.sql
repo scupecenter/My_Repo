@@ -1,5 +1,5 @@
 -- 0041_templates_held_reject: returning a held import row needs the same authority as returning a record (security review of 0037).
--- Mirror: db/sql/040_templates_held_reject.sql (kept identical to prisma/migrations/0041_templates_held_reject/migration.sql).
+-- Mirror: db/sql/41_templates_held_reject.sql (kept identical to prisma/migrations/0041_templates_held_reject/migration.sql).
 --
 -- imp_decide_batch let anyone who reached the batch return a row that is held (`pending_previous_approval`, no register record yet).
 -- Now only the uploader (taking the row back) or an L2 holder of the register row in the row's region may return it; anyone else gets

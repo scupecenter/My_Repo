@@ -1,5 +1,5 @@
 -- 0133_site360_column_admin: Workflow Studio S2, the API to manage the Site Master columns (owner request 2026-11-22; plan docs/plans/2026-11-22-workflow-studio.md;
--- CHANGELOG 177; contract 0.15.43). Mirror: db/sql/132_site360_column_admin.sql (kept byte-identical).
+-- CHANGELOG 177; contract 0.15.43). Mirror: db/sql/133_site360_column_admin.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS.
 --   1. master_columns learns what an added column needs:

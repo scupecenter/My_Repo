@@ -1,6 +1,6 @@
 -- 0118_f5_kanban: the sites board by milestone and the tasks board by approval state (F5 of the features build plan of 2026-11-14,
 -- owner-approved; contract 0.15.32, CHANGELOG 156).
--- Mirror: db/sql/117_f5_kanban.sql (kept byte-identical).
+-- Mirror: db/sql/118_f5_kanban.sql (kept byte-identical).
 --
 -- Both boards are read only. The API builds them from tables the application role already reads (sites, stage_definitions,
 -- task_instances, status_transitions of 0098, external_parties) with row security and the caller's regions (B3); nothing here changes a

@@ -1,5 +1,5 @@
 -- 0152_data_reset_scope: the project data reset becomes selectable (owner decision 2026-11-24; contract 0.15.71, CHANGELOG 207).
--- Mirror: db/sql/151_data_reset_scope.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
+-- Mirror: db/sql/152_data_reset_scope.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
 --
 --   1. Parts. data_reset_parts() is the catalogue of what can be reset, each part with a stable code, its labels EN/AR and the parts it depends on
 --      (depends_on: when one of them is reset, this part is reset too). data_reset_closure(parts) adds every dependent part until nothing changes; the

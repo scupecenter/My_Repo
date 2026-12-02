@@ -1,6 +1,6 @@
 -- 0042_hlc_procurement: the HLC fiber purchasing redesign (owner decision 2026-11-02, docs/spec/owner-answers-2026-10-29.md section "HLC fiber purchasing",
 -- replaces the HLC part of Q56 and Q54/Q91 for C3/C4) and owner answer Q91 for GECOL (C1).
--- Mirror: db/sql/041_hlc_procurement.sql (kept identical to prisma/migrations/0042_hlc_procurement/migration.sql).
+-- Mirror: db/sql/42_hlc_procurement.sql (kept identical to prisma/migrations/0042_hlc_procurement/migration.sql).
 --
 --   1. The HLC purchase request is a Procurement record of scope HLC. The scope is no longer refused as `wrong_register` (the refusal stays for GECOL, Q56).
 --      The record holds the PR No., the PR date and the new field `hlc_approval_date` (the date HLC approved the request). For scope HLC the PR No. and the PR

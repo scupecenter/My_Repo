@@ -1,5 +1,5 @@
 -- 0611_site_address_change (contract 0.15.471): the address of a site can be proposed through Change Control (A1b), like the Arabic name.
--- Mirror: db/sql/610_site_address_change.sql (kept byte-identical to prisma/migrations/0611_site_address_change/migration.sql).
+-- Mirror: db/sql/611_site_address_change.sql (kept byte-identical to prisma/migrations/0611_site_address_change/migration.sql).
 --
 --   * New Change Control field item site.address (sites.address). Same rules as site.name_ar: an empty text or (none) clears it, the text is stripped of control
 --     characters and spaces at both ends, at most 500 characters (the limit of site creation), shown as (none) when empty.

@@ -1,5 +1,5 @@
 -- 0597_tools_equipment_register: the Tools & Equipment register (C4, contract 0.15.457): the tools and equipment of the project, who holds each one, and when its
--- calibration or inspection is next due. Mirror: db/sql/596_tools_equipment_register.sql (kept identical).
+-- calibration or inspection is next due. Mirror: db/sql/597_tools_equipment_register.sql (kept identical).
 --
 --   1. Lists EquipmentCategory, EquipmentStatus and EquipmentDueKind (Settings > Dropdown lists: add, rename, reorder, hide; the codes never change).
 --      Retiring a tool is a status: nothing is deleted.

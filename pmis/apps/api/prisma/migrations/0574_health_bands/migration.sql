@@ -1,5 +1,5 @@
 -- 0574_health_bands (contract 0.15.435): the health index bands become editable in Settings > Dashboard.
--- Mirror: db/sql/573_health_bands.sql (kept byte-identical).
+-- Mirror: db/sql/574_health_bands.sql (kept byte-identical).
 --
 -- The bands live in the existing setting dashboard.health_bands ({"green":85,"amber":70}, migration 0039, Q35). No duplicate setting, no new table.
 -- This migration adds only a guarded reader and a guarded writer:

@@ -1,5 +1,5 @@
 -- 0621_plan_freezes: freeze the plan (the approved baselines of every site) as a named version, and report the variance of what was actually done against it
--- (contract 0.15.480). Additive. Mirror: db/sql/620_plan_freezes.sql (kept identical to prisma/migrations/0621_plan_freezes/migration.sql).
+-- (contract 0.15.480). Additive. Mirror: db/sql/621_plan_freezes.sql (kept identical to prisma/migrations/0621_plan_freezes/migration.sql).
 --
 -- WHAT. A freeze copies, for every active site, the approved baseline date of each milestone as it stands today. It is a picture: baseline_versions and
 -- baseline_entries (the official baselines the dashboard and the sites use) are not read-write here and nothing in them changes. Later the report compares

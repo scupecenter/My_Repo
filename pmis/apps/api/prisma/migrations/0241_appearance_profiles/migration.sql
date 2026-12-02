@@ -1,5 +1,5 @@
 -- 0241_appearance_profiles: full-appearance profile presets and the per-user appearance dimensions
--- Mirror: db/sql/240_appearance_profiles.sql (kept identical to prisma/migrations/0241_appearance_profiles/migration.sql).
+-- Mirror: db/sql/241_appearance_profiles.sql (kept identical to prisma/migrations/0241_appearance_profiles/migration.sql).
 -- (owner approval 2026-11-27: the PM-platforms research proposal, items 1-3; contract 0.15.132).
 --
 -- WHY. The owner approved the research proposal: an appearance "profile type" is one bundle — the colour scheme (the design of 0130

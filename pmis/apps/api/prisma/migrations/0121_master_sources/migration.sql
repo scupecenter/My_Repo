@@ -1,5 +1,5 @@
 -- 0121_master_sources: P1 Master of the read-only audit of 2026-11-17 (audit A, findings A3, A7, F-A01, F-A02, F-A06; CHANGELOG 160; contract 0.15.35).
--- Mirror: db/sql/120_master_sources.sql (kept byte-identical). Number 0120 is reserved for the export work in flight.
+-- Mirror: db/sql/121_master_sources.sql (kept byte-identical). Number 0120 is reserved for the export work in flight.
 --
 -- 1. master_columns.source_kind and source_note: the kind of source of each of the 187 Master columns (site field, task, milestone, register
 --    record, baseline, derived formula, custom field, or not tracked) and a short English note of the rule. Seed data; the API reads it for the grid

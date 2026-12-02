@@ -1,5 +1,5 @@
 -- 0672_sla_breach_alert: the SLA breach notice of the contractor performance view (Ahmed-approved item, contract 0.15.592). In-app notifications only, additive.
--- Mirror: db/sql/671_sla_breach_alert.sql (kept identical to prisma/migrations/0672_sla_breach_alert/migration.sql).
+-- Mirror: db/sql/672_sla_breach_alert.sql (kept identical to prisma/migrations/0672_sla_breach_alert/migration.sql).
 --
 --   sla_breach    {party_type?, min_late_days 1..100000 default 1, min_snags 1..100000 default 1}  fires once per active external party (contractor,
 --                 supplier, ...) that has at least `min_snags` snags past their target date (open and past it, or closed after it) and at least

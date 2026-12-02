@@ -1,5 +1,5 @@
 -- 0180_contractor_performance: the thresholds of the contractor performance view (feature requested 2026-11-26: contractor evaluation computed
--- automatically from the existing data, no manual rating"). Mirror: db/sql/179_contractor_performance.sql (kept identical).
+-- automatically from the existing data, no manual rating"). Mirror: db/sql/180_contractor_performance.sql (kept identical).
 --
 --   1. What is added. One setting, `contractors.performance`, and its two doors: contractor_perf_thresholds_json() (read, every signed-in user)
 --      and admin_set_contractor_perf_thresholds() (System Admin or an all-regions delegate of `settings` edit, a reason, If-Match, audited as

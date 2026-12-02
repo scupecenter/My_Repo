@@ -1,4 +1,4 @@
--- 0713_register_link_catalogue: Settings > Register links, on the D60 table register_links (0409, 0410). Mirror: db/sql/712_register_link_catalogue.sql (kept identical).
+-- 0713_register_link_catalogue: Settings > Register links, on the D60 table register_links (0409, 0410). Mirror: db/sql/713_register_link_catalogue.sql (kept identical).
 --
 -- The screen to switch the declared links on and off, and to declare a new one, without code. It does not add a second list of links: it reads and writes the one
 -- table register_links, so the picker, the Related records panel, the orphan report and the check on save (all D60) follow at once.

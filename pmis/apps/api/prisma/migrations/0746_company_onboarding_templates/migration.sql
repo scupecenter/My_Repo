@@ -1,5 +1,5 @@
 -- 0746_company_onboarding_templates (contract 0.15.626): the onboarding checklist, the bulk status change, and the three import/export templates of a company (Companies proposal K4).
--- Mirror: db/sql/745_company_onboarding_templates.sql (kept byte-identical). Stacked on 0745 (K3: contacts, documents, document types).
+-- Mirror: db/sql/746_company_onboarding_templates.sql (kept byte-identical). Stacked on 0745 (K3: contacts, documents, document types).
 --
 -- A "company" is a row of external_parties. Additive: nothing existing is changed except one patch of tpl_sync (a branch per new template kind, 0564 pattern) and the
 -- kind constraint of template_definitions.
