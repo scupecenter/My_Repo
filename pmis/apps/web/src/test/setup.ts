@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+
+// N-020: every page is a lazy chunk now; the first open of a route loads it, which can take longer than the 1 s default of findBy / waitFor.
+configure({ asyncUtilTimeout: 8000 });
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
