@@ -1,5 +1,6 @@
--- 0747: Settings > Data reset, master data parts (Ahmed's decision: master data tied to the project must be deletable on request).
--- Mirror: db/sql/747_data_reset_master_data.sql (kept byte-identical). Additive: no table, column, permission, role, grant or default value changes for any user role.
+-- 0747: Settings > Data reset, master data parts (master data tied to the project can be deleted on request).
+-- Mirror: db/sql/747_data_reset_master_data.sql (kept byte-identical). Additive: no new table, column, permission, role or default value. One grant change: pmis_reset_owner (the reset role only, no user role) gets DELETE on 13 tables: warehouse_items, warehouse_item_need_rules, warehouse_region_vendors, warehouse_reorder_limits, wh_rma, external_parties, external_party_contracts, external_teams, external_team_specializations, contractor_alerts_sent, company_contacts, company_documents, company_onboarding.
+-- The reset flow is unchanged: a master part is requested with the typed phrase and a reason, approved by a different System Admin, and started with the phrase again.
 -- Three new resettable parts, each OFF by default and never part of "everything" (kind identity, so data_reset_project_parts() does not list them):
 --   master_warehouse_items  the item master and its rules: warehouse_items, warehouse_item_need_rules, warehouse_region_vendors, warehouse_reorder_limits, and the
 --                           supplier returns (wh_rma, whose key to an item is RESTRICT). The Warehouse part (movements, stock) depends on it, so it goes along.
