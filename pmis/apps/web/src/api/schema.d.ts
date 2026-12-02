@@ -295,7 +295,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a question (the deterministic engine)
-         * @description 0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on.
+         * @description 0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on.
          */
         post: operations["askAsk"];
         delete?: never;
@@ -22913,7 +22913,7 @@ export interface components {
         };
         AskAnswer: {
             /** @enum {string} */
-            engine: "kpi" | "view" | "search" | "report" | "none";
+            engine: "kpi" | "count" | "check" | "view" | "search" | "report" | "none";
             resolved: {
                 [key: string]: unknown;
             };
@@ -22938,6 +22938,28 @@ export interface components {
                     subtitle: string | null;
                     href: string;
                 }[];
+            }[];
+            count?: {
+                /** @enum {string} */
+                screen: "sites";
+                total: number;
+                sample: {
+                    title: string;
+                    href: string;
+                }[];
+            };
+            checks?: {
+                /** @enum {string} */
+                kind: "expiry" | "failed_jobs" | "link_health" | "team_certs";
+                register_key?: string;
+                name_en?: string;
+                name_ar?: string | null;
+                expired?: number;
+                soon?: number;
+                lead_days?: number;
+                count?: number;
+                names?: string[];
+                href: string;
             }[];
             report?: {
                 term: string | null;

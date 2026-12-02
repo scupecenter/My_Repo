@@ -68,6 +68,34 @@ export function Ask() {
               ))}
             </ul>
           )}
+          {answer.count && (
+            <div data-testid="ask-count">
+              <p className="text-sm" data-testid="ask-count-total">{t('ask.count_sites', { total: answer.count.total })}</p>
+              {answer.count.sample.length > 0 && (
+                <ul className="space-y-1">
+                  {answer.count.sample.map((r, i) => (
+                    <li key={i} className="text-sm">
+                      <Link className="text-accent hover:underline" to={r.href}>{r.title}</Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {answer.checks && (
+            <ul className="space-y-1" data-testid="ask-checks">
+              {answer.checks.map((c, i) => (
+                <li key={i} className="text-sm">
+                  <Link className="text-accent hover:underline" to={c.href}>
+                    {c.kind === 'expiry' && t('ask.check_expiry', { name: c.name_en, expired: c.expired, soon: c.soon, days: c.lead_days })}
+                    {c.kind === 'failed_jobs' && t('ask.check_failed_jobs', { count: c.count, names: (c.names ?? []).join(', ') })}
+                    {c.kind === 'link_health' && t('ask.check_link_health', { count: c.count })}
+                    {c.kind === 'team_certs' && t('ask.check_team_certs', { expired: c.expired, soon: c.soon })}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
           {answer.views && (
             <ul className="space-y-1" data-testid="ask-views">
               {answer.views.map((v) => (

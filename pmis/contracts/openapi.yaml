@@ -7,7 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.3210 (2026-12-02): N-140 "Ask", the read-only query-and-summarization assistant (migration 3210, mirror `db/sql/3210_ask.sql`). Additive, default OFF behind the guarded setting `ask.features`. New: `POST /ask` (the deterministic engine: a question resolves onto the KPI catalogue, the saved views, the global search or a report link; computed as the caller, audited to the system log), `GET /ask/features`, `GET/PUT /settings/ask-features` (reason + If-Match, audited). No new table, permission key or grant; no other operation changes.
+    - 0.15.3210 (2026-12-02): N-140 "Ask", the read-only query-and-summarization assistant (migration 3210, mirror `db/sql/3210_ask.sql`). Additive, default OFF behind the guarded setting `ask.features`. New: `POST /ask` (the deterministic engine: a question resolves onto the KPI catalogue, a scoped count over the filter catalogue, the on-demand alert checks, the saved views, the global search or a report link; computed as the caller, audited to the system log), `GET /ask/features`, `GET/PUT /settings/ask-features` (reason + If-Match, audited). No new table, permission key or grant; no other operation changes.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -1020,7 +1020,7 @@ paths:
       operationId: askAsk
       summary: Ask a question (the deterministic engine)
       description: |
-        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on.
+        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on.
       requestBody:
         required: true
         content:
@@ -31876,7 +31876,7 @@ components:
       type: object
       required: [engine, resolved, confirm_query]
       properties:
-        engine: { type: string, enum: [kpi, view, search, report, none] }
+        engine: { type: string, enum: [kpi, count, check, view, search, report, none] }
         resolved: { type: object, additionalProperties: true }
         confirm_query: { type: boolean }
         kpis:
@@ -31915,6 +31915,36 @@ components:
                     title: { type: string }
                     subtitle: { type: string, nullable: true }
                     href: { type: string }
+        count:
+          type: object
+          required: [screen, total, sample]
+          properties:
+            screen: { type: string, enum: [sites] }
+            total: { type: integer }
+            sample:
+              type: array
+              items:
+                type: object
+                required: [title, href]
+                properties:
+                  title: { type: string }
+                  href: { type: string }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [kind, href]
+            properties:
+              kind: { type: string, enum: [expiry, failed_jobs, link_health, team_certs] }
+              register_key: { type: string }
+              name_en: { type: string }
+              name_ar: { type: string, nullable: true }
+              expired: { type: integer }
+              soon: { type: integer }
+              lead_days: { type: integer }
+              count: { type: integer }
+              names: { type: array, items: { type: string } }
+              href: { type: string }
         report:
           type: object
           required: [term, href, matched]

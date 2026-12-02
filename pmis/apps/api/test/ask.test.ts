@@ -93,4 +93,36 @@ describe('Ask (N-140 stage A)', () => {
     expect(r.body.engine).toBe('search');
     expect(r.body.resolved.term).toBe('GM117');
   });
+
+  it('counts sites through the filter catalogue, as the caller (plan item 1)', async () => {
+    await askOn();
+    const { uApi } = await pair();
+    const code = `ASK${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
+    await db.query(
+      `INSERT INTO sites (site_code, owner_site_id, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, updated_at)
+       VALUES ($1, $2, $3, 6, $4, 'new_build', 'in_progress', 'yes', now())`,
+      [code, `OWN-${code}`, `Site ${code}`, wf.rows[0].id],
+    );
+    const r = await uApi.call('post', '/ask', { question: 'how many sites are in progress in region 6?' });
+    expect(r.status).toBe(200);
+    expect(r.body.engine).toBe('count');
+    expect(r.body.resolved.conditions).toEqual([
+      { field: 'region_id', operator: 'is', value: '6' },
+      { field: 'overall_status', operator: 'is', value: 'in_progress' },
+    ]);
+    expect(r.body.count.screen).toBe('sites');
+    expect(r.body.count.total).toBeGreaterThan(0);
+    expect(r.body.count.sample[0]?.href).toMatch(/^\/sites\//);
+  });
+
+  it('runs the on-demand checks of the alerts strip (plan item 4), never a made-up list', async () => {
+    await askOn();
+    const { uApi } = await pair();
+    const r = await uApi.call('post', '/ask', { question: 'what looks wrong this week?' });
+    expect(r.status).toBe(200);
+    expect(r.body.engine).toBe('check');
+    expect(Array.isArray(r.body.checks)).toBe(true);
+    for (const c of r.body.checks) expect(c.href).toBeTruthy();
+  });
 });

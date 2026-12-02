@@ -6,8 +6,11 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { AccessService } from '../access/access.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { DashboardAlertsStripService } from '../dashboard/dashboard-alerts-strip.service';
 import { SavedViewsService } from '../views/saved-views.service';
+import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
@@ -41,8 +44,11 @@ interface GroupLine { type: string; total: number; items: { title: string; subti
 export class AskService {
   constructor(
     private readonly db: DbService,
+    private readonly access: AccessService,
     private readonly extras: DashboardExtrasService,
+    private readonly alertsStrip: DashboardAlertsStripService,
     private readonly views: SavedViewsService,
+    private readonly filters: FilterCatalogService,
     private readonly search: SearchService,
     private readonly syslog: SyslogService,
   ) {}
@@ -87,7 +93,13 @@ export class AskService {
     const { question } = parse(askSchema, raw);
     const intent = resolveAsk(question);
     const out = await this.execute(auth, intent);
-    const counts = { kpis: (out.kpis as unknown[] | undefined)?.length ?? 0, views: (out.views as unknown[] | undefined)?.length ?? 0, groups: (out.groups as unknown[] | undefined)?.length ?? 0 };
+    const counts = {
+      kpis: (out.kpis as unknown[] | undefined)?.length ?? 0,
+      views: (out.views as unknown[] | undefined)?.length ?? 0,
+      groups: (out.groups as unknown[] | undefined)?.length ?? 0,
+      checks: (out.checks as unknown[] | undefined)?.length ?? 0,
+      count: (out.count as { total?: number } | undefined)?.total ?? null,
+    };
     if (f.audit_all !== false) {
       await this.syslog.write('info', 'ask_query', { engine: intent.engine, params: this.paramsOf(intent), question, ...counts }, auth.user.id);
     }
@@ -98,10 +110,44 @@ export class AskService {
     if (intent.engine === 'view') return { name: intent.name };
     if (intent.engine === 'search') return { term: intent.term };
     if (intent.engine === 'report') return { term: intent.term };
+    if (intent.engine === 'count') return { screen: intent.screen, conditions: intent.conditions as unknown as Json[] };
     return {};
   }
 
   private async execute(auth: AuthContext, intent: AskIntent): Promise<Json> {
+    if (intent.engine === 'count') {
+      // Status and counts (the plan's item 1): the phrasing becomes a filter tree of the Sites list, compiled by the
+      // existing catalogue machinery (whitelist fields, bound values) and evaluated for the caller, as dash_sites does:
+      // the tree only narrows the caller's own scoped list. The Site Register right is needed, as for the list itself.
+      await this.access.requireRegions('sites', 'view');
+      const tree = intent.conditions.length ? { op: 'and', items: intent.conditions } : null;
+      const { where, joins } = await this.filters.compile('sites', tree ? { filter: JSON.stringify(tree) } : {});
+      const regs = await this.access.regions('sites', 'view');
+      const scope = regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`;
+      const cond = where ?? Prisma.sql`true`;
+      const rows = await this.db.tx.$queryRaw<{ total: number; id: string; code: string; name: string }[]>(Prisma.sql`
+        SELECT count(*) OVER ()::int AS total, s.id::text AS id, s.site_code AS code, s.name AS name
+        FROM sites s ${joins} WHERE s.is_active ${scope} AND ${cond}
+        ORDER BY s.site_code LIMIT 6`);
+      const total = rows[0]?.total ?? 0;
+      const sample = rows.slice(0, 5).map((r) => ({ title: `${r.code} - ${r.name}`, href: `/sites/${r.id}` }));
+      return { count: { screen: intent.screen, total, sample }, links: [{ key: 'sites', href: '/sites' }] };
+    }
+    if (intent.engine === 'check') {
+      // On-demand checks (the plan's item 4): the dashboard alerts strip already computes the deterministic checks for
+      // the caller's scope on read; Ask only re-shapes its result. Structured kinds so the web renders EN/AR.
+      const s = await this.alertsStrip.strip();
+      const checks: Json[] = [];
+      for (const e of s.expiries)
+        checks.push({ kind: 'expiry', register_key: e.register_key, name_en: e.name_en, name_ar: e.name_ar, expired: e.expired, soon: e.soon, lead_days: e.lead_days, href: `/registers/${e.register_key}` });
+      if (s.failed_jobs && s.failed_jobs.count > 0)
+        checks.push({ kind: 'failed_jobs', count: s.failed_jobs.count, names: s.failed_jobs.names, href: '/admin/logs/job-runs' });
+      if (s.link_health && s.link_health.orphan_rows > 0)
+        checks.push({ kind: 'link_health', count: s.link_health.orphan_rows, href: '/admin/logs/integrity' });
+      if (s.team_certs && (s.team_certs.expired > 0 || s.team_certs.soon > 0))
+        checks.push({ kind: 'team_certs', expired: s.team_certs.expired, soon: s.team_certs.soon, lead_days: s.team_certs.lead_days, href: '/companies' });
+      return checks.length ? { checks } : { checks: [], hints: ['checks_clear'] };
+    }
     if (intent.engine === 'kpi') {
       const d = (await this.extras.get(auth, {} as Query)) as { kpis?: KpiLine[] };
       const kpis = (d.kpis ?? []).map((k) => ({ code: k.code, unit: k.unit, value: k.value, colour: k.colour }));
@@ -129,6 +175,6 @@ export class AskService {
       }
       return { report: { term: intent.term, href: '/templates', matched: null } };
     }
-    return { hints: ['kpi', 'view', 'search', 'report'] };
+    return { hints: ['kpi', 'count', 'check', 'view', 'search', 'report'] };
   }
 }
