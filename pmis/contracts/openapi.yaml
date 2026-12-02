@@ -12596,6 +12596,7 @@ paths:
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/ai:
     get:
+      operationId: getAiConfig
       summary: The AI configuration (0.15.1661)
       description: Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
       tags: [Settings]
@@ -12603,6 +12604,7 @@ paths:
         '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } }, headers: { ETag: { schema: { type: string } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
     put:
+      operationId: setAiConfig
       summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
       description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
       tags: [Settings]
@@ -12617,6 +12619,7 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/ai/key:
     put:
+      operationId: setAiKey
       summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.1661)
       description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
       tags: [Settings]
@@ -12628,6 +12631,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/calls:
     get:
+      operationId: listAiCalls
       summary: The per-use audit of AI calls of one day (admin) (0.15.1661)
       description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
       tags: [Settings]
