@@ -19,6 +19,6 @@ New i18n keys, EN and AR: `ui.recent`, `ui.create_new`, `ui.fewer`, `ui.saved`.
 
 ## Unfinished at this head (verified against the code)
 
-- The HANDOVER entry for E3 says every raw select was converted and "the count stays at 0 outside that component". At head 1e09a918b there are still 37 raw `<select` elements in 22 files, among them `pages/Warehouse.tsx` (2), `pages/DailyPlan.tsx` (3+), `components/Comments.tsx` (1) and about 14 Settings screens. Running ESLint against the branch head flags each of them as an error under the new rule, so the Web lint step is expected to fail on this head until they are converted.
+- The HANDOVER entry for E3 says every raw select was converted and "the count stays at 0 outside that component". At head 1e09a918b there were still 37 raw `<select` elements in 22 files, among them `pages/Warehouse.tsx` (2), `pages/DailyPlan.tsx` (3), `components/Comments.tsx` (1) and 14 Settings screens, each an error under the new lint rule. They were converted to the shared `Select` later on this branch (commit f6d3f99ce, with one unused `Switch` import removed in Settings > Calendar); ESLint over `src` is clean from that commit on.
 - The stage-2b entry defers data-driven native selects ("246 on 115 screens") to follow-up PRs. The first follow-up is #1862.
 - The DS-4 stage-1 entry lists further primitives as later stages (Field, Tabs, Menu, Tooltip and the gradual screen migration).
