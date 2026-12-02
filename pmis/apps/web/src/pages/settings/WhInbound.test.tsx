@@ -15,7 +15,7 @@ describe('warehouse inbound settings', () => {
   }, 30_000);
 
   it('needs the version and a reason to save, then restores the default', async () => {
-    await signIn('admin');
+    await signIn('pm');
     const cur = await api.get<{ version: number }>('/warehouse/inbound/settings');
     expect(await errCode(api.put('/warehouse/inbound/settings', { version: cur.version, body: { enabled: true, required: [], reason: 'x' } }))).toMatch(/^422:/);
     const saved = await api.put<{ required: string[]; version: number }>('/warehouse/inbound/settings', { version: cur.version, body: { enabled: true, required: ['invoice_no'], reason: 'only the invoice counts' } });
