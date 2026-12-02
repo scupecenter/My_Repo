@@ -1,6 +1,6 @@
 # Plan: S22, the organization number format (settings deep review item 22)
 
-1. Migration `3914_display_numbers` + byte-identical mirror: `display_numbers_json()` (the setting with its defaults) and
+1. Migration `4732_display_numbers` + byte-identical mirror: `display_numbers_json()` (the setting with its defaults) and
    `admin_save_display_numbers(jsonb, text, int)` (admin check, reason, If-Match, validation, audit `display_numbers_update`),
    owned by `pmis_definer`, `EXECUTE` to `pmis_app` (the 2771 pattern).
 2. API: `src/display-numbers/` (module, zod schema, service, controller): GET open to every signed-in user, PUT admin; registered

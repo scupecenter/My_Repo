@@ -25774,7 +25774,7 @@ export interface components {
             user_id: string;
             minutes?: number;
         };
-        /** @description 0.15.3914 (3914): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters). */
+        /** @description 0.15.3914 (4732): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters). */
         DisplayNumbersInput: {
             grouping: boolean;
             arabic_digits: boolean;

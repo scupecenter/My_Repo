@@ -7,7 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.3914 (2026-12-03): settings deep review item 22, the organization number format (migration 3914, mirror `db/sql/3914_display_numbers.sql`). Additive. The setting `display.numbers` (`grouping`, `arabic_digits`, `na_label`; defaults are the former screen behavior) with `GET`/`PUT /settings/display-numbers`. Every signed-in user reads it; a change needs `admin.settings` edit for all regions, a reason, a step-up and If-Match (audit `display_numbers_update`). The dashboard keeps its own section of `ui.features` as the more specific choice and follows this setting when it has none. No table, permission key or role.
+    - 0.15.3914 (2026-12-03): settings deep review item 22, the organization number format (migration 4732, mirror `db/sql/4732_display_numbers.sql`). Additive. The setting `display.numbers` (`grouping`, `arabic_digits`, `na_label`; defaults are the former screen behavior) with `GET`/`PUT /settings/display-numbers`. Every signed-in user reads it; a change needs `admin.settings` edit for all regions, a reason, a step-up and If-Match (audit `display_numbers_update`). The dashboard keeps its own section of `ui.features` as the more specific choice and follows this setting when it has none. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -34630,7 +34630,7 @@ components:
             minutes: { type: integer, minimum: 1, maximum: 60 }
     DisplayNumbersInput:
       type: object
-      description: '0.15.3914 (3914): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters).'
+      description: '0.15.3914 (4732): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters).'
       required: [grouping, arabic_digits, na_label]
       additionalProperties: false
       properties:

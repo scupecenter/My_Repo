@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { fmtOrgNum, orgNa, resetOrgFormat, setOrgFormat } from './numberFormat';
 
-/** Settings deep review item 22 (3914): the organization number format. */
-describe('organization number format (3914)', () => {
+/** Settings deep review item 22 (4732): the organization number format. */
+describe('organization number format (4732)', () => {
   afterEach(() => resetOrgFormat());
 
   it('defaults are the former screen behavior: grouping on, the locale digits, the dash', () => {

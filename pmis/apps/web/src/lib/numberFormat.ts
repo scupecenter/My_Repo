@@ -1,5 +1,5 @@
 /**
- * Settings deep review item 22 (migration 3914, setting display.numbers): the one organization number format shared by the dashboard
+ * Settings deep review item 22 (migration 4732, setting display.numbers): the one organization number format shared by the dashboard
  * and the tables. `Shell` feeds the saved setting through `setOrgFormat`; until the answer arrives the defaults apply, which are the
  * behavior the screens had before (grouping on, each screen's own digits, the dash for a missing figure). The dashboard keeps its own
  * section of ui.features as the more specific choice (lib/dashFormat); money keeps its own formatters.

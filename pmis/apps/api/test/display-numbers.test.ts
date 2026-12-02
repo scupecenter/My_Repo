@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { DISPLAY_NUMBERS_DEFAULTS, NA_LABEL_MAX } from '../src/display-numbers/display-numbers';
 import { displayNumbersPutSchema } from '../src/display-numbers/display-numbers.schema';
 
-/** Settings deep review item 22 (migration 3914): the organization number format. Pure checks, no database. */
-const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '3914_display_numbers', 'migration.sql'), 'utf8');
+/** Settings deep review item 22 (migration 4732): the organization number format. Pure checks, no database. */
+const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '4732_display_numbers', 'migration.sql'), 'utf8');
 
 describe('display numbers', () => {
   it('defaults are the former screen behavior and the SQL defaults match the code', () => {
