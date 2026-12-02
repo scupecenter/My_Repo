@@ -41,6 +41,12 @@ const proposalSchema = z.object({
 }).strict().refine((b) => b.custom !== undefined || b.identity !== undefined, { message: 'send custom or identity', path: ['custom'] });
 
 /** Contract 0.15.839 (migration 0839): a milestone date moved from the Gantt is a Change Control proposal. */
+const stageLinkSchema = z.object({
+  from_code: z.string().trim().min(1).max(40),
+  to_code: z.string().trim().min(1).max(40),
+  action: z.enum(['add', 'remove']),
+  reason: z.string().trim().min(1).max(2000),
+}).strict();
 const dateProposalSchema = z.object({
   stage_code: z.string().trim().min(1).max(40),
   new_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -743,6 +749,35 @@ export class SitesService {
       const p = mapDbError(e);
       if (!p) throw e;
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_propose_date`;
+      throw p;
+    }
+  }
+
+  /** Contract 0.15.2740 (migration 2740): the stage links drawn on the Gantt of a site (approved ones only). */
+  async stageLinks(id: string): Promise<{ items: Record<string, unknown>[] }> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    const site = await this.siteRow(regions, id);
+    if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown>[] }[]>(Prisma.sql`SELECT site_stage_links_list(${id}::uuid) AS r`);
+    return { items: rows[0]?.r ?? [] };
+  }
+
+  /** Contract 0.15.2740 (migration 2740): propose a dependency between two stages of the site (add or remove). One Change Control draft; the link changes only at the final approval. */
+  async proposeStageLink(id: string, raw: unknown): Promise<Record<string, unknown>> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    const body = parse(stageLinkSchema, raw);
+    const site = await this.siteRow(regions, id);
+    if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    await this.db.tx.$executeRaw`SAVEPOINT site_propose_stage_link`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT site_propose_stage_link(${id}::uuid, ${body.from_code}::text, ${body.to_code}::text, ${body.action}::text, ${body.reason}::text) AS r`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT site_propose_stage_link`;
+      return rows[0]?.r ?? {};
+    } catch (e) {
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT site_propose_stage_link`;
       throw p;
     }
   }

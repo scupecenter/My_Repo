@@ -19,6 +19,25 @@ export interface GanttCritical {
 }
 export interface GanttModel { rows: GanttRow[]; min: number; max: number; today: number | null; deps: GanttDep[]; critical: GanttCritical }
 
+export interface StageLinkIn { from_code: string; to_code: string }
+export interface GanttLink { from: string; to: string; fromDay: number | null; toDay: number | null; conflict: boolean }
+
+/**
+ * The stage links of the site (N-057, migration 2740) placed on the rows of the chart. A link whose two stages are both on the chart is kept; it is a
+ * conflict when both are dated and the later stage sits before the earlier one. Display only: links change only through an approved Change Control record.
+ */
+export function linkModel(rows: GanttRow[], links: StageLinkIn[] | undefined): GanttLink[] {
+  const by = new Map(rows.map((r) => [r.code, r]));
+  const out: GanttLink[] = [];
+  for (const l of links ?? []) {
+    const a = by.get(l.from_code); const b = by.get(l.to_code);
+    if (!a || !b) continue;
+    const fa = rowDay(a); const fb = rowDay(b);
+    out.push({ from: l.from_code, to: l.to_code, fromDay: fa, toDay: fb, conflict: fa !== null && fb !== null && fb < fa });
+  }
+  return out;
+}
+
 /** The date a row is drawn at for dependency lines: actual, else planned, else baseline. */
 export const rowDay = (r: GanttRow): number | null => r.actual ?? r.planned ?? r.baseline;
 

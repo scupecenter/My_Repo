@@ -2736,6 +2736,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/stage-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The stage links drawn on the Gantt of a site
+         * @description 0.15.2740. The approved links, in stage order. Needs `view` on `sites` for the region of the site (404 otherwise).
+         */
+        get: operations["listSiteStageLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/stage-link-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or remove a link between two stages (a Change Control proposal)
+         * @description 0.15.2740. One Change Control draft (`Baseline Re-plan`, `field_item` `site.stage_link.<from>.<to>`, old and new value `none` or `linked`), entered by the caller as L1 like
+         *     `POST /sites/{site_id}/date-proposals`; the same rights and approval levels apply. The link is inserted or deleted only at the final approval and audited
+         *     (`stage_link_applied`); a withdrawn change changes nothing. Field codes: `/from_code` or `/to_code` `unknown_stage`, `/to_code` `not_later_stage`, `link_exists` or
+         *     `link_missing`, `/action` `invalid`, `/reason` `required`.
+         */
+        post: operations["proposeSiteStageLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/change-proposals": {
         parameters: {
             query?: never;
@@ -14359,6 +14406,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        SiteStageLink: {
+            from_code: string;
+            to_code: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         Label: {
             /** Format: uuid */
             id: string;
@@ -31655,6 +31708,76 @@ export interface operations {
                         old_date?: string | null;
                         /** Format: date */
                         new_date: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSiteStageLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SiteStageLink"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    proposeSiteStageLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    from_code: string;
+                    to_code: string;
+                    /** @enum {string} */
+                    action: "add" | "remove";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        record_id: string;
+                        change_id: string;
+                        from_code: string;
+                        to_code: string;
+                        /** @enum {string} */
+                        action: "add" | "remove";
                     };
                 };
             };

@@ -8474,6 +8474,18 @@
     "docs": "{{n}} documents missing"
   },
   "gantt": {
+    "link": "Link stages",
+    "link_tip": "Draw a dependency from one stage to a later stage of this site. This opens a Change Control proposal; the link appears only when the proposal is approved.",
+    "link_start": "Link stages",
+    "link_done": "Done linking",
+    "link_pick_from": "Pick the earlier stage in the list below.",
+    "link_pick_to": "Now pick the later stage.",
+    "link_ready": "Give a reason and send the proposal.",
+    "link_pick_row": "Pick {{stage}}",
+    "link_add": "add link",
+    "link_remove": "remove link",
+    "link_send": "Send proposal",
+    "link_sent": "Proposal {{id}} sent to Change Control. The link appears when it is approved.",
     "move": "Move a milestone date",
     "move_tip": "Drag the outlined planned marker of a milestone, or pick it here. This opens a Change Control proposal; the planned date changes only when the proposal is approved.",
     "move_stage": "Milestone",

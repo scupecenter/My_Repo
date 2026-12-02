@@ -20,6 +20,19 @@ export function useProposeMilestoneDate(siteId: string) {
   });
 }
 
+/** Contract 0.15.2740 (migration 2740): the stage links drawn on the Gantt of a site, and the proposal that adds or removes one (a Change Control draft; the link changes on the final approval). */
+export interface SiteStageLink { from_code: string; to_code: string; created_at?: string }
+export interface StageLinkProposal { record_id: string; change_id: string; from_code: string; to_code: string; action: 'add' | 'remove' }
+export const useSiteStageLinks = (siteId: string | undefined) =>
+  useQuery({ queryKey: ['site-stage-links', siteId], enabled: !!siteId, queryFn: () => api.get<{ items: SiteStageLink[] }>(`/sites/${siteId}/stage-links`).then((r) => r.items) });
+export function useProposeStageLink(siteId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation<StageLinkProposal, ApiError, { from_code: string; to_code: string; action: 'add' | 'remove'; reason: string }>({
+    mutationFn: (body) => api.post<StageLinkProposal>(`/sites/${siteId}/stage-link-proposals`, { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['change-control'] }); },
+  });
+}
+
 export function useSetWorkflowLocks() {
   const qc = useQueryClient();
   return useMutation<SiteWorkflowLocksResult, ApiError, { target: LocksTarget; locked: boolean; reason: string }>({
