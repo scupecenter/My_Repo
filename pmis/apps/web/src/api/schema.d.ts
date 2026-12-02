@@ -25064,6 +25064,13 @@ export interface components {
             entity_types: ("staff" | "site" | "audit")[];
             /** @description The values the setting accepts. */
             allowed_types: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
         };
         /** @description 0.15.1121. The upload malware scan and page policy options (setting `security.options`, migration 1121). Both are off by default. */
         SecurityOptions: {
@@ -45801,10 +45808,15 @@ export interface operations {
             /** @description The setting. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ViewLogSettings"];
+                };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getSecurityOptions: {
