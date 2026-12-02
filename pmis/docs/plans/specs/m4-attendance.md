@@ -45,3 +45,7 @@ Per-person shift assignment, an "absent" list (the daily report lists who punche
 ## Exceptions queue
 
 `GET /admin/attendance/exceptions?from&to` (admin.settings, or attendance.read within the grant's regions) lists punches that need a look: pending_decision, out_of_range, missing_clock_out, late, on_absence. The absence reason is the fact only, never the kind. Read only. It is shown as a card on the attendance settings screen.
+
+## Webhook event
+
+`attendance_punched` is a new kind in the existing outbound engine (no new queue, signing or log). It fires on a clock-in and on a clock-out. It is off unless the outbound switch is on and a destination lists the event. The payload has ids (entry, site, task), the side (in or out), the time and the link `/attendance`. No name, no coordinates.

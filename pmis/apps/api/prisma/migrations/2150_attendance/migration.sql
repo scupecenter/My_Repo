@@ -462,3 +462,47 @@ BEGIN
       attendance_daily(date, uuid), attendance_exceptions(date, date), attendance_payroll(text) TO pmis_app;
   END IF;
 END $$;
+
+-- Webhook event attendance_punched in the existing outbound engine (D8): no new queue, signing or log. Off unless the outbound switch is on AND a destination lists the event.
+-- The list of kinds is read from the live function and one kind is added, so kinds added by other changes are kept.
+DO $$
+DECLARE k text[];
+BEGIN
+  k := public.outbound_event_kinds();
+  IF NOT ('attendance_punched' = ANY (k)) THEN
+    k := k || 'attendance_punched';
+    EXECUTE format('CREATE OR REPLACE FUNCTION public.outbound_event_kinds() RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS %L',
+                   'SELECT ' || quote_literal(k::text) || '::text[]');
+  END IF;
+END $$;
+
+-- The payload carries ids, the punch side, the time and a link path only. No name, no coordinates. A failure here never blocks a punch.
+CREATE OR REPLACE FUNCTION attendance_on_punch() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE side text; d record; pl jsonb; did uuid;
+BEGIN
+  IF NOT public.outbound_enabled_now() THEN RETURN NEW; END IF;
+  IF TG_OP = 'INSERT' THEN side := 'in';
+  ELSIF OLD.out_at IS NULL AND NEW.out_at IS NOT NULL THEN side := 'out';
+  ELSE RETURN NEW; END IF;
+  BEGIN
+    pl := jsonb_build_object('event', 'attendance_punched', 'punch', side, 'entry_id', NEW.id, 'site_id', NEW.site_id, 'task_id', NEW.task_id,
+                             'at', clock_timestamp(), 'link', '/attendance');
+    FOR d IN SELECT * FROM public.outbound_destinations WHERE active AND archived_at IS NULL AND 'attendance_punched' = ANY (events) LOOP
+      INSERT INTO public.outbound_deliveries (destination_id, event, notification_id, payload) VALUES (d.id, 'attendance_punched', gen_random_uuid(), pl) RETURNING id INTO did;
+      IF d.kind = 'email' THEN
+        PERFORM public.mail_enqueue_internal('outbound.event', d.target, NULL, 'attendance: ' || side, 'attendance: ' || side || E'\n/attendance',
+          'outbound:' || did::text, false, jsonb_build_object('outbound_delivery', did));
+        UPDATE public.outbound_deliveries SET status = 'sent', attempts = 1, sent_at = now() WHERE id = did;
+      END IF;
+    END LOOP;
+  EXCEPTION WHEN OTHERS THEN
+    NULL;
+  END;
+  RETURN NEW;
+END $$;
+ALTER FUNCTION attendance_on_punch() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION attendance_on_punch() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION attendance_on_punch() TO pmis_definer;
+DROP TRIGGER IF EXISTS z_outbound_attendance ON public.attendance_entries;
+CREATE TRIGGER z_outbound_attendance AFTER INSERT OR UPDATE ON public.attendance_entries FOR EACH ROW EXECUTE FUNCTION attendance_on_punch();

@@ -6695,6 +6695,7 @@
     "event_record_status_changed": "تغيّر حالة سجل",
     "event_record_approved": "اعتماد سجل",
     "event_record_deleted": "حذف سجل (إلغاء)",
+    "event_attendance_punched": "تسجيل حضور أو انصراف (معرّفات فقط)",
     "registers": "السجلات (الفارغ يعني الكل)",
     "registers_hint": "أحداث السجلات تحمل فقط المعرّفات ومفتاح السجل والوقت ومسار الرابط. لا تخرج أي قيم حقول من النظام."
   },
