@@ -10752,6 +10752,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard-evm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch of the earned value cost indicators (0.15.3180)
+         * @description 0.15.3180. The setting `dashboard.evm`: whether the cost indicators CPI and CV join the dashboard KPI catalogue (`enabled`, off by default). Every signed-in user reads it.
+         *     `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getDashboardEvm"];
+        /**
+         * Switch the earned value cost indicators on or off (reason, If-Match, audited)
+         * @description 0.15.3180. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `required` (`enabled` boolean).
+         *     409 `invalid_transition` when the switch already has the sent state. One audit row `dashboard_evm_update` with before and after values and the reason.
+         */
+        put: operations["setDashboardEvm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/progress-rag": {
         parameters: {
             query?: never;
@@ -26683,7 +26709,7 @@ export interface components {
                     label_en: string;
                     label_ar: string;
                     /** @enum {string} */
-                    unit: "pct" | "days" | "count";
+                    unit: "pct" | "days" | "count" | "ratio" | "money";
                     /** @enum {string} */
                     direction: "higher" | "lower";
                     default_green: number;
@@ -30470,10 +30496,19 @@ export interface components {
                 sites: number;
             }[] | null;
         };
+        DashboardEvm: {
+            enabled: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            /** @description The ETag. */
+            version: number;
+            can_edit: boolean;
+        };
         DashboardKpi: {
             code: string;
             /** @enum {string} */
-            unit: "pct" | "days" | "count";
+            unit: "pct" | "days" | "count" | "ratio" | "money";
             /** @enum {string} */
             direction: "higher" | "lower";
             value: number | null;
@@ -49741,6 +49776,64 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardEvm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardEvm"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setDashboardEvm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardEvm"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getProgressRag: {

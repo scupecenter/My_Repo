@@ -43,6 +43,19 @@ interface RegionScope {
 /** The O&M team is assigned (setting views.om_team_assigned, default false), as in the sites read (sites.service.ts). */
 const OM_ASSIGNED = Prisma.sql`((calc_setting('views.om_team_assigned', 'false'::jsonb) #>> '{}') = 'true')`;
 
+/** N-129 (3180): the amount of an Invoices record, the same read as the planned-versus-actual report (0673). */
+const EVM_AMOUNT = Prisma.sql`CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric ELSE 0 END`;
+
+/** N-129 (3180): the catalogue KPI codes of the earned value cost indicators, gated by the dashboard.evm switch. */
+const EVM_KPI_CODES = new Set(["cost_perf_index", "cost_variance"]);
+
+/** N-129 (3180): the computed earned value figures; a null value is a pending KPI and alerts nobody. */
+interface EvmValues {
+  on: boolean;
+  cpi: number | null;
+  cv: number | null;
+}
+
 interface DashSettingsCfg {
   thresholds: Record<string, { green: number; amber: number }>;
   targets: { sites_per_batch: number | null; monthly_on_air: number | null };
@@ -115,10 +128,15 @@ export class DashboardExtrasService {
     const dq = sitesOk ? await this.dataQuality(siteWhere) : null;
     const swap = sitesOk ? await this.swapRelocation(siteWhere) : null;
     const counters = sitesOk
-      ? await this.counters(siteWhere, dq, {
-          scope: sitesScope,
-          region: p.region_id ?? null,
-        })
+      ? await this.counters(
+          siteWhere,
+          dq,
+          {
+            scope: sitesScope,
+            region: p.region_id ?? null,
+          },
+          false,
+        )
       : null;
 
     return {
@@ -231,6 +249,7 @@ export class DashboardExtrasService {
     siteWhere: Prisma.Sql,
     dq: { sites_checked: number; sites_with_gaps: number } | null,
     reg: RegionScope,
+    forJob = false,
   ) {
     const cfg = (
       await this.db.tx.$queryRaw<
@@ -295,7 +314,18 @@ export class DashboardExtrasService {
         : null,
       ...src,
     };
-    const kpis = cfg.catalogue.kpis.map((k) => {
+    // N-129 (3180): the earned value cost indicators join the catalogue only while the dashboard.evm switch is on;
+    // off, they are not listed, not computed and alert nobody.
+    const evm: EvmValues = forJob
+      ? await this.evmForJob()
+      : await this.evmForCaller(reg);
+    if (evm.on) {
+      values.cost_perf_index = evm.cpi;
+      values.cost_variance = evm.cv;
+    }
+    const kpis = cfg.catalogue.kpis
+      .filter((k) => evm.on || !EVM_KPI_CODES.has(k.code))
+      .map((k) => {
       const th = cfg.thresholds[k.code] ?? {
         green: k.default_green,
         amber: k.default_amber,
@@ -335,9 +365,76 @@ export class DashboardExtrasService {
    */
   async kpiValuesForJob(): Promise<Record<string, number | null>> {
     const dq = await this.dataQuality(Prisma.empty);
-    const c = await this.counters(Prisma.empty, dq, { scope: null, region: null });
+    const c = await this.counters(Prisma.empty, dq, { scope: null, region: null }, true);
     const kpis = (c as { kpis: { code: string; value: number | null }[] }).kpis;
     return Object.fromEntries(kpis.map((k) => [k.code, k.value]));
+  }
+
+  /** N-129 (3180): the dashboard.evm switch (off by default; a missing or malformed value reads as off). */
+  private async evmEnabled(): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ v: unknown }[]>(
+      Prisma.sql`SELECT value AS v FROM settings WHERE key = 'dashboard.evm'`,
+    );
+    const v = rows[0]?.v as { enabled?: unknown } | undefined;
+    return v?.enabled === true;
+  }
+
+  /** N-129 (3180): CPI/CV for the signed-in caller; the actual cost follows the caller's regions of the Invoices register (0673). */
+  private async evmForCaller(reg: RegionScope): Promise<EvmValues> {
+    if (!(await this.evmEnabled())) return { on: false, cpi: null, cv: null };
+    const regs = await this.access.regions("invoices", "view");
+    return this.evmValues(intersect(regs, reg.scope));
+  }
+
+  /** N-129 (3180): CPI/CV system-wide for the daily alert-rules job (no signed-in caller, like the other KPI values). */
+  private async evmForJob(): Promise<EvmValues> {
+    if (!(await this.evmEnabled())) return { on: false, cpi: null, cv: null };
+    return this.evmValues(null);
+  }
+
+  /**
+   * N-129 (3180): the earned value cost indicators from data the system already holds, read only, project wide:
+   * BAC is the sum of the planned lines of the finance.budgets setting (0673); EV is the latest project-wide approved
+   * progress (progress_snapshots is_global actual_pct, the SPI source) times BAC; AC is the amount of every current
+   * Invoices record that is not Cancelled, the read-only computation of the planned-versus-actual report of 0673.
+   * CPI = EV / AC (null with no actual cost); CV = EV - AC in the budget currency. Nothing is written.
+   */
+  private async evmValues(regs: number[] | null): Promise<EvmValues> {
+    const b = await this.db.tx.$queryRaw<{ v: unknown }[]>(
+      Prisma.sql`SELECT value AS v FROM settings WHERE key = 'finance.budgets'`,
+    );
+    const cfg = b[0]?.v as
+      | { budgets?: { lines?: { planned?: unknown }[] } }
+      | undefined;
+    const bac = (cfg?.budgets?.lines ?? []).reduce(
+      (t: number, l) => t + (typeof l?.planned === "number" ? l.planned : 0),
+      0,
+    );
+    if (!(bac > 0)) return { on: true, cpi: null, cv: null };
+    const ps = await this.db.tx.$queryRaw<{ pct: unknown }[]>(Prisma.sql`
+      SELECT actual_pct AS pct FROM progress_snapshots p
+      WHERE p.is_global ORDER BY p.snapshot_date DESC, p.id::text DESC LIMIT 1`);
+    const pct = Number(ps[0]?.pct);
+    if (!ps.length || !Number.isFinite(pct))
+      return { on: true, cpi: null, cv: null };
+    if (regs !== null && regs.length === 0)
+      return { on: true, cpi: null, cv: null };
+    const vis =
+      regs === null
+        ? Prisma.sql`true`
+        : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
+    const ac = await this.db.tx.$queryRaw<{ total: unknown }[]>(Prisma.sql`
+      SELECT coalesce(sum(${EVM_AMOUNT}) FILTER (WHERE coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'), 0) AS total
+      FROM public.register_records r
+      WHERE r.register_key = 'invoices' AND ${vis}
+        AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`);
+    const acv = Number(ac[0]?.total ?? 0);
+    const ev = (pct / 100) * bac;
+    return {
+      on: true,
+      cpi: acv > 0 ? Math.round((ev / acv) * 1000) / 1000 : null,
+      cv: Math.round((ev - acv) * 100) / 100,
+    };
   }
 
   /**

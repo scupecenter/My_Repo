@@ -464,6 +464,7 @@ info:
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.3180 (2026-12-02): the earned value cost indicators CPI (cost performance index, earned value / actual cost) and CV (cost variance, earned value minus actual cost) beside the existing SPI (N-129, feature gap study item 5; migration 3180, mirror `db/sql/3180_evm_cpi_cv.sql`; spec `docs/specs/n129-evm-cpi-cv.md`). Additive and off by default. The new setting `dashboard.evm` `{enabled}` is edited on `GET`/`PUT /settings/dashboard-evm` (`getDashboardEvm` any signed-in user, `setDashboardEvm` System Admin or an all-regions delegate of `admin.settings` edit, reason, step-up, If-Match, audited as `dashboard_evm_update` with before and after). While the switch is on the KPI codes `cost_perf_index` (unit `ratio`, higher is better) and `cost_variance` (unit `money`, the budget currency, higher is better) join the KPI catalogue of `GET /settings/dashboard` and the counters of `GET /dashboard/extras`, are coloured by the existing thresholds (edited in the existing threshold editor) and are compared by the existing alert-rules job; off, they are not listed, not computed and alert nobody. BAC is the sum of the planned lines of `finance.budgets` (0673), EV is the latest project-wide approved progress (the SPI source) times BAC, AC is the amount of every current Invoices record that is not Cancelled (the read of 0673, the caller's regions of the Invoices register); CPI is null with no actual cost and every figure is null while a source is missing (a pending KPI alerts nobody). Figures are project wide, read only; nothing is written. The KPI unit enums gain `ratio` and `money`. No new table, grant or permission.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -16575,6 +16576,58 @@ paths:
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/dashboard-evm:
+    get:
+      tags: [settings]
+      operationId: getDashboardEvm
+      summary: The switch of the earned value cost indicators (0.15.3180)
+      description: |
+        0.15.3180. The setting `dashboard.evm`: whether the cost indicators CPI and CV join the dashboard KPI catalogue (`enabled`, off by default). Every signed-in user reads it.
+        `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The switch.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardEvm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setDashboardEvm
+      summary: Switch the earned value cost indicators on or off (reason, If-Match, audited)
+      description: |
+        0.15.3180. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `required` (`enabled` boolean).
+        409 `invalid_transition` when the switch already has the sent state. One audit row `dashboard_evm_update` with before and after values and the reason.
+      x-db-path: admin_set_dashboard_evm
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled]
+                properties:
+                  enabled: {type: boolean}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardEvm'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/dashboard/progress-rag:
     get:
       tags: [settings]
@@ -35704,7 +35757,7 @@ components:
                     code: { type: string }
                     label_en: { type: string }
                     label_ar: { type: string }
-                    unit: { type: string, enum: [pct, days, count] }
+                    unit: { type: string, enum: [pct, days, count, ratio, money] }
                     direction: { type: string, enum: [higher, lower] }
                     default_green: { type: number }
                     default_amber: { type: number }
@@ -39263,12 +39316,21 @@ components:
               name_en: {type: string}
               name_ar: {type: [string, 'null']}
               sites: {type: integer}
+    DashboardEvm:
+      type: object
+      required: [enabled, updated_at, updated_by, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }]}
+        version: {type: integer, minimum: 0, description: The ETag.}
+        can_edit: {type: boolean}
     DashboardKpi:
       type: object
       required: [code, unit, direction, value, green, amber, colour]
       properties:
         code: {type: string}
-        unit: {type: string, enum: [pct, days, count]}
+        unit: {type: string, enum: [pct, days, count, ratio, money]}
         direction: {type: string, enum: [higher, lower]}
         value: {type: [number, 'null']}
         green: {type: number}
