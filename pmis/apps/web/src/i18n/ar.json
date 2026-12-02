@@ -3751,6 +3751,12 @@
     "people": "الأشخاص",
     "reached": "وصلت إلى"
   },
+  "conversations": {
+    "title": "محادثات غير مقروءة",
+    "messages": "{{count}} في الرسائل",
+    "announcements": "{{count}} بانتظار الرد",
+    "mentions": "{{count}} إشارات"
+  },
   "inbox": {
     "title": "صندوق الوارد",
     "subtitle": "كل ما يخصّك في مكان واحد.",

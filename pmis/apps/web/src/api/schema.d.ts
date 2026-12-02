@@ -1048,6 +1048,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/conversations/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What I have not read across messages, announcements and mentions (0.15.3990, U-16)
+         * @description One count over three stores that stay separate: threads with a message from the other person I have not read (`messages`), announcements I have not answered (`announcements`) and unread in-app notifications of kind `mention` that I may see (`mentions`). `total` is their sum. Each number uses the rule of its own list. A timer-driven call sends `X-PMIS-Live: 1`.
+         */
+        get: operations["getMyConversationsUnread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -16449,6 +16469,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ConversationsUnread: {
+            messages: number;
+            announcements: number;
+            mentions: number;
+            total: number;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -32708,6 +32734,30 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["PendingAnnouncement"][];
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyConversationsUnread: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does. */
+                "X-PMIS-Live"?: components["parameters"]["LivePoll"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationsUnread"];
                 };
             };
             401: components["responses"]["Unauthorized"];

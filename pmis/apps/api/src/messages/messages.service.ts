@@ -76,6 +76,15 @@ export class MessagesService {
     };
   }
 
+  /** U-16: how many of the caller's threads have a message from the other person they have not read (the same rule as the thread list). */
+  async unreadThreads(auth: AuthContext): Promise<number> {
+    const me = auth.user.id;
+    const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n FROM message_threads t JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid
+      WHERE EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id AND m.author_id <> ${me}::uuid AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at))`);
+    return Number(rows[0]?.n ?? 0);
+  }
+
   async list(auth: AuthContext, q: Query): Promise<{ items: MessageThreadSummaryDto[]; page: { limit: number; next_cursor: string | null }; unread_total: number }> {
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);

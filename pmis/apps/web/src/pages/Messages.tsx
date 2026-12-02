@@ -11,6 +11,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
+import { ConversationsStrip } from '@/components/ConversationsStrip';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -148,6 +149,7 @@ export function Messages() {
         <h1 className="me-auto text-2xl font-bold">{t('nav.messages')}</h1>
         <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>
       </div>
+      <ConversationsStrip />
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">
         <div className={`${threadId ? 'hidden md:block' : ''} border-e border-line`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
