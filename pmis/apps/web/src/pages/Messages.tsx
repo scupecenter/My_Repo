@@ -1,6 +1,6 @@
-import { ArrowLeft, Forward, Link2, Paperclip, Pencil, Send, SquarePen, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Forward, Link2, Mic, Paperclip, Pencil, Send, Square, SquarePen, Trash2, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
@@ -34,7 +34,7 @@ function AttachmentChips({ atts, testid }: { atts: NonNullable<MessageItem['atta
         <button key={a.id} type="button" className="chip gap-1 bg-card2 text-ink hover:bg-hover" data-testid={`${testid}-att-${a.id}`}
           title={`${a.original_name} (${Math.ceil(a.size_bytes / 1024)} KB)`}
           onClick={() => void downloadFile(`/messages/attachments/${a.id}/download`)}>
-          <Paperclip size={12} /><span className="max-w-40 truncate">{a.original_name}</span>
+          {AUDIO_EXTS.includes(a.ext) && a.original_name.startsWith('voice-') ? <Mic size={12} /> : <Paperclip size={12} />}<span className="max-w-40 truncate">{a.original_name}</span>
         </button>
       ))}
       <span className="sr-only">{t('messages.attachments')}</span>
@@ -114,6 +114,63 @@ function RecordLinkDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (l: 
   );
 }
 
+/** MSG-1 GAP-1: the extensions a voice note can be saved as, in the order the browser prefers them. */
+const VOICE_TYPES: { mime: string; ext: string }[] = [
+  { mime: 'audio/webm;codecs=opus', ext: 'webm' }, { mime: 'audio/webm', ext: 'webm' }, { mime: 'audio/ogg;codecs=opus', ext: 'ogg' },
+  { mime: 'audio/mp4', ext: 'm4a' },
+];
+const VOICE_MAX_SECONDS = 300;
+const AUDIO_EXTS = ['webm', 'ogg', 'm4a', 'mp3', 'wav'];
+
+/** The microphone button: shows only when the browser can record and an audio type is on the Messaging "allowed file types" list. */
+function VoiceRecorder({ onRecorded, testid, allowed, disabled }: { onRecorded: (f: File) => void; testid: string; allowed: string[]; disabled: boolean }) {
+  const { t } = useTranslation();
+  const [rec, setRec] = useState<MediaRecorder | null>(null);
+  const [secs, setSecs] = useState(0);
+  const [err, setErr] = useState(false);
+  const chunks = useRef<Blob[]>([]);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+  const pick = canRecord ? VOICE_TYPES.find((v) => allowed.includes(v.ext) && (typeof MediaRecorder.isTypeSupported !== 'function' || MediaRecorder.isTypeSupported(v.mime))) : undefined;
+  useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
+  if (!pick) return null;
+  const stop = () => { rec?.stop(); };
+  const start = async () => {
+    setErr(false);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const r = new MediaRecorder(stream, { mimeType: pick.mime });
+      chunks.current = [];
+      r.ondataavailable = (e) => { if (e.data.size > 0) chunks.current.push(e.data); };
+      r.onstop = () => {
+        stream.getTracks().forEach((x) => x.stop());
+        if (timer.current) clearInterval(timer.current);
+        setRec(null);
+        const blob = new Blob(chunks.current, { type: pick.mime.split(';')[0] });
+        if (blob.size > 0) onRecorded(new File([blob], `voice-${Date.now()}.${pick.ext}`, { type: blob.type }));
+      };
+      r.start();
+      setRec(r);
+      setSecs(0);
+      timer.current = setInterval(() => setSecs((n) => { if (n + 1 >= VOICE_MAX_SECONDS) r.stop(); return n + 1; }), 1000);
+    } catch { setErr(true); }
+  };
+  return (
+    <>
+      {rec ? (
+        <button type="button" className="btn gap-1 text-lateInk" data-testid={`${testid}-voice-stop`} onClick={stop}>
+          <Square size={14} />{t('messages.voice_stop')} <span className="mono text-xs" data-testid={`${testid}-voice-time`}>{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span>
+        </button>
+      ) : (
+        <button type="button" className="btn gap-1" data-testid={`${testid}-voice`} disabled={disabled} onClick={() => void start()}>
+          <Mic size={14} />{t('messages.voice')}
+        </button>
+      )}
+      {err && <span role="alert" className="text-sm text-lateInk" data-testid={`${testid}-voice-error`}>{t('messages.voice_denied')}</span>}
+    </>
+  );
+}
+
 /** M1: attachments and record links of the message being written. */
 function ComposerExtras({ extras, setExtras, testid, features }: {
   extras: { files: { id: string; name: string }[]; links: MessageLinkInput[] };
@@ -153,6 +210,8 @@ function ComposerExtras({ extras, setExtras, testid, features }: {
               upload.mutate(f, { onSuccess: (a) => setExtras({ ...extras, files: [...extras.files, { id: a.id, name: a.original_name }] }) });
             }} />
         </label>
+        <VoiceRecorder testid={testid} allowed={features?.allowed_attachment_types ?? []} disabled={extras.files.length >= maxAtt || upload.isPending}
+          onRecorded={(f) => upload.mutate(f, { onSuccess: (a) => setExtras({ ...extras, files: [...extras.files, { id: a.id, name: a.original_name }] }) })} />
         {(features?.allow_record_links ?? true) && (
           <button type="button" className="btn gap-1" data-testid={`${testid}-add-link`} disabled={extras.links.length >= maxLinks} onClick={() => setLinking(true)}>
             <Link2 size={14} />{t('messages.link_add')}

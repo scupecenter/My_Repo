@@ -12,6 +12,7 @@ import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { attachmentHeader } from '../documents/naming';
+import { sniffVoice } from './voice';
 import { DbService } from '../db/db.service';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
@@ -275,7 +276,8 @@ export class MessagesService {
   /** POST /messages/uploads: one file for a later message (scan pipeline of the encrypted store). */
   async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
-    const sn = sniff(file.buffer, file.originalname);
+    const voice = sniffVoice(file.buffer);
+    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniff(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');

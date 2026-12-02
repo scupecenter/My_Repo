@@ -120,3 +120,47 @@ describe('connect chat (M1)', () => {
     expect(within(dialog).queryByTestId('new-message-to')).toBeNull();
   });
 });
+
+describe('voice notes (MSG-1 GAP-1)', () => {
+  const withAudio = (types: string[]) => server.use(http.get(`${API_BASE}/messages/features`, () => HttpResponse.json({
+    enabled: true, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true,
+    max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: types, allow_record_links: true,
+    max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id', version: 1, can_edit: false, updated_at: null, updated_by: null,
+  })));
+  const fakeRecorder = () => {
+    const stopped: { n: number } = { n: 0 };
+    class FakeRecorder {
+      static isTypeSupported = () => true;
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      constructor(public stream: unknown, public opts: { mimeType: string }) {}
+      start() { /* recording */ }
+      stop() { stopped.n += 1; this.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3])], { type: 'audio/webm' }) }); this.onstop?.(); }
+    }
+    Object.defineProperty(globalThis, 'MediaRecorder', { value: FakeRecorder, configurable: true, writable: true });
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) }, configurable: true });
+    return stopped;
+  };
+
+  it('shows no microphone button until an audio type is on the allowed list', async () => {
+    fakeRecorder();
+    withAudio(['pdf', 'png']);
+    await signIn('reviewer');
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('reply-extras');
+    expect(screen.queryByTestId('reply-voice')).toBeNull();
+  });
+
+  it('records, stops and attaches the voice note as a file chip', async () => {
+    const stopped = fakeRecorder();
+    withAudio(['pdf', 'webm']);
+    server.use(http.post(`${API_BASE}/messages/uploads`, () => HttpResponse.json({ id: '98000000-0000-4000-8000-0000000000aa', original_name: 'voice-1.webm', ext: 'webm', mime_type: 'video/webm', size_bytes: 3 })));
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await u.click(await screen.findByTestId('reply-voice'));
+    await u.click(await screen.findByTestId('reply-voice-stop'));
+    expect(stopped.n).toBe(1);
+    await screen.findByTestId('reply-file-98000000-0000-4000-8000-0000000000aa');
+  });
+});
