@@ -1,15 +1,19 @@
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useApprovals, useBulk, useDecide } from '@/api/hooks';
+import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
+import { useDelegations } from '@/api/admin';
+import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { PersonTag } from '@/components/PersonTag';
 import { RejectDialog } from '@/components/RejectDialog';
 import { QuickFilter, useTablePrefs } from '@/components/TableKit';
-import { displayAttrs, ExportCsvButton, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
+import { displayAttrs, PastedChip, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
+import { ExportMenu } from '@/components/RecordTools';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
@@ -22,6 +26,25 @@ const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
 const VIEW_EMPTY = { tab: 'all', q: '', colours: '', stale: '' };
 const NO_COLS: never[] = [];
+
+const standInKey = () => `approvals.standin.dismissed.${new Date().toISOString().slice(0, 10)}`;
+/** Item 10: an approver with waiting items and no active delegation of their own is asked once a day to name a stand-in. Only shown to people who may open the delegation screen; it presets nothing. */
+function StandInPrompt({ waiting }: { waiting: number }) {
+  const { t } = useTranslation();
+  const me = useMe(true);
+  const can = permittedNavItems(me.data).some((n) => n.key === 'admin.delegation');
+  const mine = useDelegations('active');
+  const [gone, setGone] = useState(() => { try { return localStorage.getItem(standInKey()) === '1'; } catch { return false; } });
+  const has = (mine.data ?? []).some((d) => d.from_user.id === me.data?.user.id);
+  if (!can || !mine.isSuccess || has || gone || waiting < 1) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-3 text-sm" data-testid="standin-prompt">
+      <span className="me-auto">{t('approvals.standin_text', { count: waiting })}</span>
+      <Link className="btn btn-accent" data-testid="standin-open" to="/admin/delegation?grant=1">{t('approvals.standin_open')}</Link>
+      <button className="btn" data-testid="standin-dismiss" onClick={() => { try { localStorage.setItem(standInKey(), '1'); } catch { /* no storage */ } setGone(true); }}>{t('approvals.standin_dismiss')}</button>
+    </div>
+  );
+}
 
 export function Approvals() {
   const { t } = useTranslation();
@@ -71,6 +94,7 @@ export function Approvals() {
     <div data-testid="page-approvals">
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="approvals" /></span></div>
       <p className="mb-4 text-mute">{t('approvals.subtitle')}</p>
+      <StandInPrompt waiting={list.data?.counts?.total ?? items.length} />
       {/* W8: the shared toolbar (a master-detail list: no column chooser; the Display options apply to the list) */}
       <TableToolbar testid="approvals-toolbar" kind="list"
         views={<SavedViews screen="approvals" value={{ tab, q, colours: colours.join(','), stale: stale ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={VIEW_EMPTY} table={tbl}
@@ -80,11 +104,13 @@ export function Approvals() {
         extra={<PastedChip search={list.data?.search} />}
         count={<TableCount testid="approvals-count" noun="tasks" total={list.data?.counts?.total ?? items.length} filtered={list.data?.counts?.filtered ?? items.length} active={active} selected={picked.length} onClear={clearAll} />}
         layout={<LayoutPanel testid="approvals-layout" table={tbl} />}
-        exporter={<ExportCsvButton testid="approvals-export" name="approvals" head={['#', t('sites.code'), t('grid.code'), t('grid.task'), t('approvals.entered_by'), t('approvals.sla')]}
-          rows={() => items.map((i, k) => [k + 1, i.task.site_code, i.task.task_code, i.task.name_en, i.submitted_by?.display_name ?? '', i.task.sla?.colour ?? ''])} />} />
+        exporter={<ExportMenu testid="approvals-export-menu" csv={{ testid: 'approvals-export', name: 'approvals', head: ['#', t('sites.code'), t('grid.code'), t('grid.task'), t('approvals.entered_by'), t('approvals.sla')],
+          rows: () => items.map((i, k) => [k + 1, i.task.site_code, i.task.task_code, i.task.name_en, i.submitted_by?.display_name ?? '', i.task.sla?.colour ?? '']) }} />} />
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,5fr)_7fr]">
         <section className="card overflow-hidden">
-          <div role="tablist" className="flex border-b border-line">
+          {/* P3: tabs, quick filters and sort share one row */}
+          <div className="flex flex-wrap items-center border-b border-line">
+          <div role="tablist" className="flex">
             {TABS.map((k) => (
               <button key={k} role="tab" aria-selected={tab === k} data-testid={`approvals-tab-${k}`} onClick={() => setTab(k)}
                 className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold ${tab === k ? 'border-b-2 border-accent text-accentText' : 'text-mute'}`}>
@@ -92,10 +118,7 @@ export function Approvals() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-3 border-b border-line p-3">
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="approval-select-all" checked={allChecked} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} />{t('approvals.select_all')}</label>
-          </div>
-          <div role="toolbar" aria-label={t('timing.filters')} className="flex flex-wrap items-center gap-2 border-b border-line p-3" data-testid="approvals-timing">
+          <div role="toolbar" aria-label={t('timing.filters')} className="flex flex-wrap items-center gap-2 p-2 ms-auto" data-testid="approvals-timing">
             {COLOURS.map((c) => <QuickFilter key={c} testid={`approvals-colour-${c}`} on={colours.includes(c)} onClick={() => setColours((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{t(`timing.filter_${c}`)}</QuickFilter>)}
             <QuickFilter testid="approvals-stale" on={stale} onClick={() => setStale((x) => !x)}>{t('timing.filter_stale')}</QuickFilter>
             <label className="ms-auto flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
@@ -103,6 +126,7 @@ export function Approvals() {
                 {TIMING_SORTS.map((k) => <option key={k} value={k}>{t(`timing.sort_${k}`)}</option>)}
               </select>
             </label>
+          </div>
           </div>
           {picked.length > 0 && (
             <div className="flex items-center gap-2 border-b border-line bg-accentSoft p-3" data-testid="bulk-bar">
@@ -117,9 +141,12 @@ export function Approvals() {
               <ul>{report.map((r) => <li key={r.ref} data-testid={`bulk-issue-${r.code}`}><b className="mono">{r.site}</b> · {t(r.kind === 'failed' ? 'approvals.bulk_failed' : 'approvals.bulk_skipped')}: {r.message}</li>)}</ul>
             </div>
           )}
+          <div className="flex items-center gap-3 border-b border-line p-3" data-testid="approvals-list-header">
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="approval-select-all" checked={allChecked} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} />{t('approvals.select_all')}</label>
+          </div>
           <ul data-testid="approvals-list" {...displayAttrs(tbl.display)}>
             {items.map((i, k) => (
-              <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-selected={sel === i.task.id}
+              <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
                 role="listitem" data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>

@@ -17,8 +17,8 @@ This page is the reviewable contract of the reset, both ways. Both say the same 
 | `apps/api/prisma/migrations/0146_settings_data_reset/migration.sql` (mirror `db/sql/145_settings_data_reset.sql`) | The reset role, the request tables, the guards and the Settings doors `admin_data_reset_*`. |
 | `apps/api/prisma/migrations/0152_data_reset_scope/migration.sql` (mirror `db/sql/151_data_reset_scope.sql`) | The latest plan `data_reset_plan()` (every table with its decision, its part and the parts of its rows), the catalogue `data_reset_parts()` and the closure `data_reset_closure()`, the reset `data_reset_core()` (counts per table and per part, deletes, checks, session end, audit row), the identity writes `idm_data_reset_identity()`, the scope of a request and its hash. |
 | `apps/api/prisma/migrations/0154_data_reset_no_backup/migration.sql` (mirror `db/sql/153_data_reset_no_backup.sql`) | The backup choice of a request (`require_backup`), its binding hash `data_reset_request_hash()`, and the doors that read it (request, approve, start, execute, the row guard). |
-| `infra/scripts/reset-project-data.sh` | The operator way. Run as root on the server. Dry run by default; `--execute` backs up, stops the API, resets, quarantines the files. |
-| `infra/scripts/reset-project-data.sql` | The operator's database wrapper: one transaction around `data_reset_core`, printing the plan, the files and the result. |
+| `tools/data-reset/reset-project-data.sh` | The operator way. Run as root on the server. Dry run by default; `--execute` backs up, stops the API, resets, quarantines the files. |
+| `tools/data-reset/reset-project-data.sql` | The operator's database wrapper: one transaction around `data_reset_core`, printing the plan, the files and the result. |
 | Settings > Data > Data reset (`apps/web/src/pages/settings/DataReset.tsx`, `apps/api/src/settings/data-reset.*`) | The in-app way (contract 0.15.62, scope 0.15.71): choose the parts, request, approve, run, progress, result. |
 | `tests/ops/reset-project-data.test.mjs` | Test of the operator way on a scratch database built from every migration, with synthetic data (`tests/ops/reset-seed.sql`); it also checks that this page lists every table of `data_reset_plan()` with the same decision. |
 | `apps/api/test/settings-data-reset.test.ts`, `tests/db-security/cases/E10_settings_data_reset.sql` | Tests of the Settings way (the API on the same synthetic data) and the database refusals. |
@@ -202,9 +202,9 @@ audit row and anything written after the target time.
 ## How to run the operator script
 
 ```bash
-sudo bash pmis/infra/scripts/reset-project-data.sh                 # dry run: per table, rows to delete and rows kept; changes nothing
-sudo bash pmis/infra/scripts/reset-project-data.sh --execute --reason "Owner request 2026-11-23: start the real data load"
-sudo bash pmis/infra/scripts/reset-project-data.sh --parts issues,risks             # dry run of a chosen scope (the database adds the dependent parts)
+sudo bash pmis/tools/data-reset/reset-project-data.sh                 # dry run: per table, rows to delete and rows kept; changes nothing
+sudo bash pmis/tools/data-reset/reset-project-data.sh --execute --reason "Owner request 2026-11-23: start the real data load"
+sudo bash pmis/tools/data-reset/reset-project-data.sh --parts issues,risks             # dry run of a chosen scope (the database adds the dependent parts)
 ```
 
 `--parts a,b` (codes of "Parts", separated by commas) resets only the closure of those parts; the dry run prints the scope and what the dependencies
@@ -229,7 +229,7 @@ Steps of `--execute`, stopping at the first failure (nothing changes before step
    `<STORAGE_DIR>-pre-reset-<timestamp>`, with a manifest `<...>.manifest` (MOVED / MISSING / REFUSED per key). The script stops before the
    backup if `STORAGE_DIR` is a mount point (the quarantine would be a copy, not a rename), if `STORAGE_DIR` or its parent is a symbolic link
    or `STORAGE_DIR` resolves elsewhere, or if the parent is not owned by root or is writable by group or others. The move itself
-   (`infra/scripts/reset-project-data-quarantine.sh`) runs as the owner of the store through `runuser`, never as root, and refuses a key that is
+   (`tools/data-reset/reset-project-data-quarantine.sh`) runs as the owner of the store through `runuser`, never as root, and refuses a key that is
    empty, absolute, has an empty, `.` or `..` component or is not in the API's key format, a key with a symbolic link on any component under the
    store, a target that is not a regular file, and a target whose resolved path leaves the store. A refused key is listed in the manifest and the
    summary and left in place, never deleted;
@@ -297,6 +297,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 
 | Table | Decision | Reason |
 |---|---|---|
+| api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
+| guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
 | user_recovery_codes | KEEP | Two-factor recovery codes. |
@@ -305,6 +307,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
 | email_change_requests | KEEP | Identity requests. |
@@ -362,8 +365,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_rule_sets | KEEP | SLA rule set versions. |
 | sla_rule_set_items | KEEP | SLA rule set items. |
 | alert_rules | KEEP | If/then alert rules (configuration, 0342). |
+| register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
+| job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
+| link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
+| register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
+| link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |
@@ -400,6 +408,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_sections | KEEP | Register form sections. |
 | register_task_sources | KEEP | Register to task date sources. |
 | register_column_locks | KEEP | Column locks of register fields (configuration, not records). |
+| structure_proposals | KEEP | Proposals to change the structure of a register through a modified template (configuration history, not records). |
 | task_field_sources | KEEP | Task fields fed by registers. |
 | permit_types | KEEP | Permit types. |
 | snag_types | KEEP | Snag types and photo rules. |
@@ -413,6 +422,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | as_built_items | KEEP | As-Built item list. |
 | as_built_type_sources | KEEP | As-Built item groups. |
 | contractor_rules | KEEP | Contractors register settings. |
+| scope_flags | KEEP | Workflow scope flags (Settings > Workflow). |
+| scope_flag_state | KEEP | Scope flags version. |
+| company_score_custom | KEEP | Custom company score factors (settings). |
 | external_party_type_map | KEEP | Company Type to party type map. |
 | team_specializations | KEEP | Team specializations. |
 | team_scope_match | KEEP | Team scope rules. |
@@ -440,10 +452,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_recipients | KEEP | Announcement recipients. |
 | announcement_responses | KEEP | Answers (append-only). |
 | saved_views | KEEP | Saved views (user preferences). |
+| home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
 | saved_view_versions | KEEP | Saved view history (append-only). |
 | saved_view_targets | KEEP | Saved view sharing. |
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
+| dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
 
 ### Logs (KEEP, append-only)
 
@@ -482,6 +496,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_record_snapshots | of kept records | Snapshot of a record's documents. |
 | comments | comments on kept records | Task comments and comments on project records go. |
 | comment_mentions | mentions of kept comments | Follow their comment. |
+| comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |
 | levels_conversions | conversions of kept records | Two-level conversions of tasks and project records go. |
 | import_batches | batches a kept record points at (`historical_direct_batch_id`) | Needed by the foreign key of the kept row; every other batch goes. |
 | import_batch_rows | rows of kept batches | Follow their batch. |
@@ -501,6 +516,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | workflow_steps | Task step ledger. |
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
+| task_checklist_items | Checklist items of a task; they go with their task (0887). |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
 | admin_overrides | Admin overrides of sites and tasks. |
 | site_gate_state | Gate state per site. |
@@ -511,6 +527,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | baseline_entries | Baseline dates per site. |
+| plan_freezes | Frozen plans (a named copy of the baseline dates). |
+| plan_freeze_rows | The frozen baseline dates per site and milestone. |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |
@@ -551,6 +569,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | notifications | Inbox. |
 | watches | Follows. |
 | progress_snapshots | Project Status snapshots. |
+| company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
 | ps_manual_values | Manual Project Status values (TRUNCATE, see Guards). |
 | ps_manual_plans | Manual Project Status plans (TRUNCATE, see Guards). |
@@ -589,3 +608,28 @@ After a reset of the sites part, the owner's Master cannot be applied as it was 
 - **mail_outbox** stays a log in every scope, also with the `notifications` part (queued mails of deleted notifications may still be sent).
 - **Invitations** (`user_invitations`) stay with the `roles` part: an open invitation may name a group or role assignment that the part removed; it
   should be revoked and sent again after such a reset (not automated).
+
+## Archive before delete (migration 0371, contract 0.15.266)
+
+A request can ask for an archive of what the reset deletes. The choice is made with the request and never changes: `none` (as before), `download` (the run needs the archive made and downloaded once; kept 7 days at most) or `keep_90` (the run needs the archive made; kept 90 days, any number of downloads). It is shown to the approver. It is not part of `scope_hash`: the hash variants (backup choice, narrowing) stay as they are.
+
+- **Make:** the System Admin who requested or approved the request makes the archive while the request is approved (`POST /settings/data-reset/requests/{id}/archive`, step-up). The build is a zip with `records.xlsx` (one sheet per register on the current template, only the records the reset deletes, every state), the stored files (`files/`) and `manifest.csv`. A failed build leaves everything as it was; make it again.
+- **Gate:** `POST .../run` is refused with 409 `archive_required` until the archive is ready (mode `download`: and downloaded once).
+- **Download:** a System Admin with a step-up (`GET .../archive/download`). Every download is an audit row and a security-log entry (`project_data_reset`, step `archive_download`).
+- **Restore:** upload the Excel file again through the template of each register. The rows enter the normal approval path (L1, then L2) as new data. The archive does not restore users, settings or anything outside the registers.
+- **Expiry:** an archive past its keep date is removed (the stored file, then the row is marked `purged`) the next time the reset page is read.
+- **Storage:** the archive is a stored object (encrypted) in the document store, not in the quarantine directory. The archive row survives the reset (`data_reset_archives` is KEEP in `data_reset_plan()`).
+
+## Waiting period after the approval (contract 0.15.268, migration 0372)
+
+The approval does not open the run at once. Settings > Data > Data reset has a setting "Waiting period after approval", next to the request expiry and the backup age: immediately (0), 30 minutes, 24 hours (the default) or a custom number of hours or days (up to 30 days). A request takes the value as it is when the request is made, the approver sees it in the approval dialog, and it cannot change afterwards (the guard `data_reset_rows_guard`).
+
+- The approval sets `run_after` (approval plus the wait). The request then stays open for the usual request expiry counted from `run_after`, so a long wait does not expire it.
+- Until `run_after` the run is refused with 409 `cooloff_active`; the Run button is disabled and the request card shows a live countdown.
+- Either System Admin can cancel while the request waits (the cancel door is open to any System Admin in `requested` and `approved`).
+- Both admins (the requester and the approver) get an in-app notice at the approval and another shortly before the wait ends (an hour before, or half way for a short wait). `data_reset_cooloff_notify()` sends it; the API calls it with the state of the page and from a one-minute timer when jobs are on. It is safe to call by hand.
+- The setting can be changed only while no request is open, as the other two.
+
+## Custom registers (migration 0592)
+
+The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.

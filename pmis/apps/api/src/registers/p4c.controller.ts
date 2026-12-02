@@ -80,6 +80,42 @@ export class P4cController {
     return this.p4c.invoiceSupplierOptions(auth);
   }
 
+  /** L8: the relations map of a site (read only). */
+  @Get('site-relations/:site_id')
+  siteRelations(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
+    return this.p4c.siteRelations(auth, siteId);
+  }
+
+  /** D60 phase 3: the Linked records view of a site. */
+  @Get('site-linked/:site_id')
+  siteLinked(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
+    return this.p4c.siteLinked(auth, siteId);
+  }
+
+  /** D60 follow-up: the orphan counts of every declared link, for the Settings links editor (System Admin). */
+  @Get('links/orphans')
+  registerLinkOrphans(@Auth() auth: AuthContext) {
+    return this.p4c.registerLinkOrphans(auth);
+  }
+
+  /** D60: the declared links of a register (the generic link declaration, table register_links). */
+  @Get(':key/links')
+  registerLinks(@Auth() auth: AuthContext, @Param('key') key: string) {
+    return this.p4c.registerLinks(auth, key);
+  }
+
+  /** D60: the generic picker of a declared link field. */
+  @Get(':key/link-options/:field')
+  registerLinkOptions(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkOptions(auth, key, field, q);
+  }
+
+  /** L2: the closest records to propose for an empty link field (same rights as the picker). */
+  @Get(':key/link-suggest/:field')
+  registerLinkSuggest(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkSuggest(auth, key, field, q);
+  }
+
   @Get('issues/risk-options')
   issueRiskOptions(@Auth() auth: AuthContext) {
     return this.p4c.issueRiskOptions(auth);
@@ -97,8 +133,8 @@ export class P4cController {
 
   /** 0324: the records linked to this record, in both directions. */
   @Get(':register_key/:entity_id/related')
-  related(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string) {
-    return this.p4c.relatedRecords(auth, key, entityId);
+  related(@Auth() auth: AuthContext, @Param('register_key') key: string, @Param('entity_id') entityId: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.relatedRecords(auth, key, entityId, q);
   }
 
   @Post('hlc/legacy-migration')

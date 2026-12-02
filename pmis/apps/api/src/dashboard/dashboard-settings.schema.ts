@@ -6,6 +6,9 @@ const layout = z
   .object({
     order: z.array(code).max(60),
     hidden: z.array(code).max(60),
+    // DB-R: the default width (half) and the heading above a card, for everyone without a layout of their own
+    half: z.array(code).max(60).optional(),
+    sections: z.record(code, z.string().min(1).max(60)).optional(),
   })
   .strict();
 const whole = z.number().int().min(0).max(100000).nullable();
@@ -23,5 +26,14 @@ export const dashboardSettingsPutSchema = z
     tabs: z.object({ pmo: layout, cw: layout, te: layout }).strict(),
     // 0.15.29 (migration 0113): optional; absent keeps the stored value
     stale_idle_days: z.number().int().min(1).max(30).optional(),
+  })
+  .strict();
+
+/** PUT /settings/dashboard/health-bands body (contract 0.15.435). The database checks the same rules again (green above amber, whole numbers). */
+export const healthBandsPutSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(1000),
+    green: z.number().int().min(1).max(100),
+    amber: z.number().int().min(0).max(99),
   })
   .strict();
