@@ -446,6 +446,9 @@ if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split("."
   apt-get install -y -qq nodejs
 fi
 echo "Node $(node -v), npm $(npm -v)"
+# The service needs an absolute path: a machine (or CI runner) can have Node 22+ outside /usr/bin
+# (nvm, a tool cache, a distribution package elsewhere), and then /usr/bin/node does not exist.
+NODE_BIN=$(command -v node)
 
 if [[ ! -x /usr/lib/postgresql/16/bin/postgres ]]; then
   say "Installing PostgreSQL 16 (PGDG repository)"
@@ -719,7 +722,7 @@ User=$SERVICE_USER
 Group=$SERVICE_USER
 WorkingDirectory=$API_ROOT
 EnvironmentFile=$CONF_DIR/pmis.env
-ExecStart=/usr/bin/node $API_ROOT/dist/main.js
+ExecStart=$NODE_BIN $API_ROOT/dist/main.js
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
