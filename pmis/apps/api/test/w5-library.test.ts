@@ -3,6 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { q } from './calc-helpers';
 import { PDF, docFlow, slotOf, upload, type DocFlow } from './doc-helpers';
 import { delegate, startApp, superDbDocs } from './helpers';
 import { G } from './reg-helpers';
@@ -284,5 +285,39 @@ describe('W5: the Archive (cards, list, lifecycle, zip)', () => {
     expect(f.body.items.map((x: { key: string }) => x.key)).toEqual(expect.arrayContaining(['site_code', 'region_id', 'status', 'doc_number', 'uploaded_at']));
     const v = await flow.e.api.call('post', '/saved-views', { screen_key: 'library-archive', name: 'W5 approved', filters: { status: 'approved' } });
     expect(v.status).toBe(201);
+  });
+});
+
+describe('U-22 step 3 (4035): generated forms sit on the slots', () => {
+  it('generation registers the slot file through the storage door; the download streams it; voiding withdraws it', async () => {
+    const g = await flow.e.api.call('post', `/library/forms/${TPL}/generate`, { site_id: flow.site.id, remarks: 'on the slot' });
+    expect(g.status).toBe(201);
+    // the slot keeps the generated row's id, on the task, of the form's document type
+    const slot = await q<{ task_id: string; status: string }>(db, `SELECT task_id::text, status::text FROM document_slots WHERE id = $1`, [g.body.id]);
+    expect(slot).toEqual([{ task_id: flow.taskId, status: 'uploaded' }]);
+    const files = await q<{ storage_key: string; is_current: boolean; mime_type: string }>(db,
+      `SELECT storage_key, is_current, mime_type FROM document_files WHERE slot_id = $1 ORDER BY uploaded_at`, [g.body.id]);
+    expect(files).toHaveLength(1);
+    expect(files[0]!.is_current).toBe(true);
+    expect(files[0]!.mime_type).toBe('text/html');
+    // the read serves the slot file, not the row
+    const r = (await db.query(`SELECT lib_generated_read($1::uuid, 'download') AS j`, [g.body.id])).rows[0].j;
+    expect(r.html).toBeNull();
+    expect(r.storage_key).toBe(files[0]!.storage_key);
+    const f = await text(flow.e.api, `/library/generated/${g.body.id}/download?purpose=view`);
+    expect(f.status).toBe(200);
+    expect(f.body).toContain(`Survey ${g.body.number}`);
+    // a second generation supersedes the first slot file
+    const g2 = await flow.e.api.call('post', `/library/forms/${TPL}/generate`, { site_id: flow.site.id });
+    const cur = await q<{ is_current: boolean }>(db, `SELECT is_current FROM document_files WHERE slot_id = $1 ORDER BY uploaded_at`, [g.body.id]);
+    expect(cur.map((c) => c.is_current)).toEqual([false, true]);
+    // voiding the superseded document changes nothing on the slot; voiding the current one withdraws its slot file
+    expect((await flow.e.api.call('post', `/library/generated/${g.body.id}/void`, { reason: 'Older copy' })).status).toBe(200);
+    expect((await q<{ status: string }>(db, `SELECT status::text FROM document_slots WHERE id = $1`, [g.body.id]))[0]!.status).toBe('uploaded');
+    expect(g2.status).toBe(201);
+    const v = await flow.e.api.call('post', `/library/generated/${g2.body.id}/void`, { reason: 'Withdrawn' });
+    expect(v.status).toBe(200);
+    expect(await q(db, `SELECT 1 FROM document_files WHERE slot_id = $1 AND is_current`, [g.body.id])).toHaveLength(0);
+    expect((await q<{ status: string }>(db, `SELECT status::text FROM document_slots WHERE id = $1`, [g.body.id]))[0]!.status).toBe('missing');
   });
 });

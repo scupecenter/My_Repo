@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -11,6 +12,7 @@ import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond, type Pa
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DocumentsService, SITE_DOCS } from '../documents/documents.service';
+import { StorageService, newObjectKey } from '../documents/storage.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { TaskViewService, type UserRefDto } from '../workflow/task-view.service';
 import { formData, renderForm } from './render';
@@ -146,6 +148,7 @@ export class LibraryMenuService {
     private readonly filters: FilterCatalogService,
     private readonly view: TaskViewService,
     private readonly stepUp: StepUpService,
+    private readonly storage: StorageService,
   ) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
@@ -208,14 +211,27 @@ export class LibraryMenuService {
     return { html: sanitizeHtml(out.html).html, task_id: r.task_id ?? null, warnings: out.missing };
   }
 
-  /** POST /library/forms/{id}/generate: the database numbers and keeps it (audited); the file is rendered here and attached in the same transaction. */
+  /** POST /library/forms/{id}/generate: the database numbers and keeps it (audited); the file is rendered here and attached in the same transaction.
+   *  U-22 step 3 (4035): the rendered bytes also go through the same storage door as every document and onto the task's slot of the form's document type. */
   async generate(templateId: string, raw: unknown) {
     const id = this.templateId(templateId);
     const b = parse(generateBody, raw);
     const g = await this.one<{ id: string; data: Record<string, unknown>; html: string; bindings: Record<string, string> }>(
       Prisma.sql`SELECT lib_generate(${id}::uuid, ${b.site_id}::uuid, ${b.remarks ?? null}::text) AS j`);
     const out = renderForm(g.html, formData(g.data, g.bindings));
-    const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
+    const html = sanitizeHtml(out.html).html;
+    const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${html}::text) AS j`);
+    const key = newObjectKey('docs');
+    const bytes = Buffer.from(html, 'utf8');
+    await this.storage.store.put(key, bytes);
+    try {
+      await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_slot_file(${g.id}::uuid, ${JSON.stringify({
+        storage_key: key, original_name: null, mime_type: 'text/html', size_bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
+      })}::jsonb) AS j`);
+    } catch (e) {
+      await this.storage.store.remove(key).catch(() => undefined);
+      throw e;
+    }
     return { ...doc, warnings: out.missing };
   }
 
@@ -224,7 +240,15 @@ export class LibraryMenuService {
     if (!uuidSchema.safeParse(docId).success) throw problems.notFound();
     const p = purpose ?? 'download';
     if (!['download', 'print', 'view'].includes(p)) throw problems.validation([{ path: '/purpose', code: 'invalid', message: 'download, print or view.' }]);
-    return this.one<{ html: string; download_name: string }>(Prisma.sql`SELECT lib_generated_read(${docId}::uuid, ${p}::text) AS j`);
+    const r = await this.one<{ html: string | null; download_name: string; storage_key: string | null }>(Prisma.sql`SELECT lib_generated_read(${docId}::uuid, ${p}::text) AS j`);
+    if (r.storage_key) {
+      // the file sits in a slot (U-22 step 3): serve it from the store
+      const stream = await this.storage.store.get(r.storage_key);
+      const chunks: Buffer[] = [];
+      for await (const c of stream) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c));
+      return { html: Buffer.concat(chunks).toString('utf8'), download_name: r.download_name };
+    }
+    return { html: r.html ?? '', download_name: r.download_name };
   }
 
   async voidDoc(auth: AuthContext, docId: string, raw: unknown) {
