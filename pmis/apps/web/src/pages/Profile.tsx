@@ -208,7 +208,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   const choice = p.identity.allow_user_choice;
   const [draft, setDraft] = useState<Appearance>(() => sanitizeAppearance(p.ui_prefs));
   const [theme, setTheme] = useState<'light' | 'dark'>(p.theme);
-  // 3913: the language the preview started from, put back on leave (paint() alone does not revert `language: default`)
+  // 4581: the language the preview started from, put back on leave (paint() alone does not revert `language: default`)
   const startLang = useRef<Locale>(currentLocale());
   // the live preview: paint the draft over the organization defaults; on leave without Apply the saved set comes back
   const shown: Appearance = { ...(p.identity.defaults ?? {}), ...draft };
@@ -225,7 +225,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
     ...(theme !== p.theme ? { theme } : {}),
   };
   const dirty = Object.keys(patch).length > 0;
-  // 3913: an applied language takes effect like the top-bar button (remembered in this browser); `default` hands back to the
+  // 4581: an applied language takes effect like the top-bar button (remembered in this browser); `default` hands back to the
   // organization default (the browser choice is cleared) without writing a new one.
   const applyLang = () => {
     const lg = patch.ui_prefs?.language;

@@ -20,7 +20,7 @@ export const APPEARANCE_OPTIONS = {
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
-  language: ['default', 'ar', 'en'], // 3913: the interface language (default = as before: the own saved language, else the code language)
+  language: ['default', 'ar', 'en'], // 4581: the interface language (default = as before: the own saved language, else the code language)
 } as const;
 
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;
@@ -67,7 +67,7 @@ export function paint(prefs: Appearance): void {
   const el = document.documentElement;
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];
-    // 3913: `language` is not an attribute: it switches the interface language (and the direction). A language chosen in
+    // 4581: `language` is not an attribute: it switches the interface language (and the direction). A language chosen in
     // this browser (localStorage `pmis.locale`, the top-bar button) always wins, so a preview or the organization default
     // never paints over it; the choice itself writes the dimension, so it still follows the person.
     if (k === 'language') {

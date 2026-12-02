@@ -24899,7 +24899,7 @@ export interface components {
              */
             settings_mode?: "basic" | "advanced";
             /**
-             * @description 0.15.3913 (3913): the interface language and direction (default = as before: the own saved language, else the code language).
+             * @description 0.15.4581 (4581): the interface language and direction (default = as before: the own saved language, else the code language).
              * @enum {string}
              */
             language?: "default" | "ar" | "en";

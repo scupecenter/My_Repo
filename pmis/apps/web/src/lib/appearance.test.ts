@@ -39,12 +39,12 @@ describe('appearance profiles (0241)', () => {
     expect(APPEARANCE_PRESETS.night.theme).toBe('dark');
   });
 
-  it('3913: sanitize keeps the language dimension, drops a bad value', () => {
+  it('4581: sanitize keeps the language dimension, drops a bad value', () => {
     expect(sanitizeAppearance({ language: 'ar' })).toEqual({ language: 'ar' });
     expect(sanitizeAppearance({ language: 'fr' })).toEqual({});
   });
 
-  it('3913: paint switches the language and the direction without an attribute and without remembering a choice', () => {
+  it('4581: paint switches the language and the direction without an attribute and without remembering a choice', () => {
     paint({ language: 'ar' });
     const el = document.documentElement;
     expect(el.lang).toBe('ar');
@@ -56,7 +56,7 @@ describe('appearance profiles (0241)', () => {
     expect(el.dir).toBe('ltr');
   });
 
-  it('3913: a language chosen in this browser always wins over the painted one', () => {
+  it('4581: a language chosen in this browser always wins over the painted one', () => {
     localStorage.setItem('pmis.locale', 'en');
     document.documentElement.lang = 'en';
     document.documentElement.dir = 'ltr';
