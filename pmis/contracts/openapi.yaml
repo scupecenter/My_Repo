@@ -35,6 +35,7 @@ info:
     ## Versions
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
+    - 0.15.2895 (2026-12-02): MSG-1 GAP-3, propose a task from a message (migration 2895, mirror `db/sql/2895_msg_task_proposals.sql`; plan `docs/plans/2026-12-02-msg1-gap3-task-proposals.md`). Additive. Any member of a thread proposes a task from one of its messages (`POST /messages/{message_id}/task-proposals`, the title defaults to the message text), the thread lists its proposals (`GET /messages/threads/{thread_id}/task-proposals`), the proposer withdraws a pending one (`POST .../withdraw`) and a member links a pending proposal to an EXISTING task (`POST .../link-task`, the meeting_decision_link_task pattern of 0.15.2120); `GET /messages/task-proposals/for-task/{task_id}` gives the source messages of a task to the thread members. The system has no ad-hoc task creation, so a proposal never creates a task; whether such a path is wanted is a future owner decision. New table `message_task_proposals` (RLS: members of the thread; writes only through the doors). No permission key, role or grant.
     - 0.15.2100 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 2100, mirror `db/sql/2100_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -1959,6 +1960,107 @@ paths:
         '204': { description: 'Marked.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /messages/{message_id}/task-proposals:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: proposeTaskFromMessage
+      summary: Propose a task from this message
+      description: '0.15.2895. Any member of the thread. Never creates a task: the system has no ad-hoc task creation (a future owner decision); a member links the proposal to an existing task. The title defaults to the start of the message text.'
+      x-db-path: msg_task_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: The proposal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageTaskProposal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/task-proposals:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: listTaskProposals
+      summary: The task proposals of a thread, newest first
+      description: '0.15.2895. Members only.'
+      x-db-path: msg_task_proposal_list
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageTaskProposal' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /messages/task-proposals/{proposal_id}/withdraw:
+    parameters:
+      - { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: withdrawTaskProposal
+      summary: Withdraw a pending proposal (the proposer)
+      description: '0.15.2895.'
+      x-db-path: msg_task_proposal_withdraw
+      responses:
+        '204': { description: 'Withdrawn.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/task-proposals/{proposal_id}/link-task:
+    parameters:
+      - { name: proposal_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: linkTaskProposal
+      summary: Link a pending proposal to an existing task
+      description: '0.15.2895. Any member of the thread; the task must exist (the meeting_decision_link_task pattern of 0.15.2120).'
+      x-db-path: msg_task_proposal_link_task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_id]
+              properties:
+                task_id: { type: string, format: uuid }
+      responses:
+        '204': { description: 'Linked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/task-proposals/for-task/{task_id}:
+    parameters:
+      - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: taskProposalSources
+      summary: The source messages of a task
+      description: '0.15.2895. The linked proposals that name the task, for the members of the source thread (the task view can show "from a message").'
+      x-db-path: msg_task_proposal_for_task
+      responses:
+        '200':
+          description: The linked proposals.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageTaskProposal' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /settings/messaging-features:
     get:
       tags: [settings]
@@ -29754,6 +29856,20 @@ components:
         snippet: { type: string }
         created_at: { type: string, format: date-time }
         author: { $ref: '#/components/schemas/UserRef' }
+    MessageTaskProposal:
+      type: object
+      required: [id, thread_id, message_id, title, status, task_id, proposed_by, linked_by, linked_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        thread_id: { type: string, format: uuid }
+        message_id: { type: string, format: uuid }
+        title: { type: string }
+        status: { type: string, enum: [pending, linked, withdrawn] }
+        task_id: { type: [string, 'null'], format: uuid }
+        proposed_by: { type: string, format: uuid }
+        linked_by: { type: [string, 'null'], format: uuid }
+        linked_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
