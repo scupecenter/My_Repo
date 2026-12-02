@@ -2,7 +2,12 @@
  * Pure rules of GET /entities/{kind}/{id}/related (contract 0.15.904): which regions a caller may read in, and how rows turn into groups.
  * No database access here, so the rules are unit tested on their own.
  */
-export const ENTITY_KINDS = ["site", "company", "task", "snag", "document", "warehouse_item"] as const;
+export const ENTITY_KINDS = ["site", "company", "task", "snag", "document", "warehouse_item", "user", "cluster", "region"] as const;
+/** A region id is a small integer, every other kind is a uuid. */
+export function validEntityId(kind: EntityKind, id: string): boolean {
+  if (kind === "region") return /^[1-9][0-9]{0,3}$/.test(id);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 export const MAX_ITEMS = 5;
