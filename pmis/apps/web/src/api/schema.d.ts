@@ -10637,6 +10637,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/warehouse-handover-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stock follows handover setting (0.15.3640) */
+        get: operations["getWarehouseHandoverClose"];
+        /** Set the stock follows handover setting (reason, If-Match, audited) (0.15.3640) */
+        put: operations["setWarehouseHandoverClose"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/handover-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock issued to a site against what was used, once its handover task is approved (0.15.3640)
+         * @description Empty while the switch is off. Derived and read only. variance = issued - returned + adjusted - used (positive surplus, negative shortfall); no_usage when the item has no approved As-Built quantity.
+         */
+        get: operations["getWarehouseHandoverClosing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warranty-dlp/default-months": {
         parameters: {
             query?: never;
@@ -31111,6 +31149,48 @@ export interface components {
                 lead_days: number;
             } | null;
         };
+        HandoverCloseInput: {
+            enabled: boolean;
+            task: string;
+            tolerance: number;
+            reason: string;
+        };
+        /** @description 0.15.3640. Setting `warehouse.handover_close` (migration 3640). Off by default. */
+        HandoverCloseState: {
+            enabled: boolean;
+            task: string;
+            tolerance: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        HandoverClosing: {
+            enabled: boolean;
+            task: string;
+            tolerance: number;
+            items: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                /** Format: uuid */
+                item_id: string;
+                item_code: string;
+                item_name: string;
+                unit: string;
+                /** Format: date */
+                handover_date?: string;
+                issued: number;
+                returned: number;
+                adjusted: number;
+                net: number;
+                used?: number;
+                variance?: number;
+                /** @enum {string} */
+                state: "closed" | "surplus" | "shortfall" | "no_usage";
+            }[];
+        };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
             /** Format: date */
@@ -50021,6 +50101,87 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarehouseHandoverClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverCloseState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWarehouseHandoverClose: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverCloseInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverCloseState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarehouseHandoverClosing: {
+        parameters: {
+            query?: {
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverClosing"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     lookupWarrantyDefaultMonths: {

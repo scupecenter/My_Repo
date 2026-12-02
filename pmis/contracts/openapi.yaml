@@ -37,6 +37,7 @@ info:
 
     ## Versions
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
+    - 0.15.3640 (2026-12-02): warehouse stock follows the site handover (G-16; migration 3640, mirror `db/sql/3640_warehouse_handover_close.sql`). Additive, off by default (setting `warehouse.handover_close`). New `GET/PUT /settings/warehouse-handover-close` (System Admin, reason, If-Match, audited) and `GET /warehouse/handover-close?site_id=` (derived, read only: issued, returned, adjusted, used, variance per site and item). No table.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
@@ -16472,6 +16473,65 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/warehouse-handover-close:
+    get:
+      tags: [settings]
+      operationId: getWarehouseHandoverClose
+      summary: The stock follows handover setting (0.15.3640)
+      x-db-path: warehouse_handover_close_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HandoverCloseState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setWarehouseHandoverClose
+      summary: Set the stock follows handover setting (reason, If-Match, audited) (0.15.3640)
+      x-db-path: admin_save_warehouse_handover_close
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HandoverCloseInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HandoverCloseState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/handover-close:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseHandoverClosing
+      summary: Stock issued to a site against what was used, once its handover task is approved (0.15.3640)
+      description: Empty while the switch is off. Derived and read only. variance = issued - returned + adjusted - used (positive surplus, negative shortfall); no_usage when the item has no approved As-Built quantity.
+      x-db-path: warehouse_handover_close
+      parameters:
+      - {name: site_id, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The closing.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HandoverClosing'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warranty-dlp/default-months:
     get:
       tags: [registers]
@@ -40093,6 +40153,54 @@ components:
           description: "0.15.1239: contractor team safety certificates expired or ending within the contractor safety-certificate lead time. Null when the caller cannot view the Contractors register or nothing is due."
           required: [expired, soon, lead_days]
           properties: {expired: {type: integer}, soon: {type: integer}, lead_days: {type: integer}}
+    HandoverCloseInput:
+      type: object
+      required: [enabled, task, tolerance, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        task: { type: string, minLength: 1, maxLength: 41 }
+        tolerance: { type: number, minimum: 0, maximum: 999999.999 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    HandoverCloseState:
+      type: object
+      description: '0.15.3640. Setting `warehouse.handover_close` (migration 3640). Off by default.'
+      required: [enabled, task, tolerance, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        task: { type: string }
+        tolerance: { type: number }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    HandoverClosing:
+      type: object
+      required: [enabled, task, tolerance, items]
+      properties:
+        enabled: { type: boolean }
+        task: { type: string }
+        tolerance: { type: number }
+        items:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, item_id, item_code, item_name, unit, issued, returned, adjusted, net, state]
+            properties:
+              site_id: { type: string, format: uuid }
+              site_code: { type: string }
+              item_id: { type: string, format: uuid }
+              item_code: { type: string }
+              item_name: { type: string }
+              unit: { type: string }
+              handover_date: { type: string, format: date }
+              issued: { type: number }
+              returned: { type: number }
+              adjusted: { type: number }
+              net: { type: number }
+              used: { type: number }
+              variance: { type: number }
+              state: { type: string, enum: [closed, surplus, shortfall, no_usage] }
     ActivityCalendar:
       type: object
       description: '0.15.803: the activity heat calendar of the dashboard (item 9).'
