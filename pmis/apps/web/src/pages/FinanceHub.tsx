@@ -100,7 +100,6 @@ export function FinanceHubPage() {
     ) },
     { id: 'cost', enabled: Boolean(w.cost && cst), render: () => (
             <HubWidget ids={FINANCE_HUB_IDS} id="cost" icon="financeHub" title={t('fhub.cost_title')} link={{ to: '/registers/contract_boq', label: t('fhub.open_register') }}>
-          <Card id="cost" icon="financeHub" title={t('fhub.cost_title')} link={{ to: '/registers/contract_boq', label: t('fhub.open_register') }}>
             <p className="text-xs text-mute">{t('fhub.cost_note')}</p>
             {cst!.packages.length === 0 && <p className="text-sm text-mute" data-testid="fh-cost-none">{t('fhub.cost_none')}</p>}
             {cst!.packages.length > 0 && (
@@ -138,7 +137,6 @@ export function FinanceHubPage() {
                 ))}
               </div>
             )}
-          </Card>
             </HubWidget>
     ) },
     { id: 'controls', enabled: Boolean(w.controls && ctl && (ctl.match != null || ctl.duplicates != null || ctl.custody != null)), render: () => (
