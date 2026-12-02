@@ -16,6 +16,7 @@ import { EditingNotice } from './EditingNotice';
 import { useCommentReaction, useCommentResolved } from '@/api/x';
 import { CommentsPanel } from './Comments';
 import { DelayPeriodsPanel } from './DelayPeriods';
+import { TaskChecklistPanel } from './TaskChecklist';
 import { Holders } from './HolderChip';
 import { BlockedByPanel, TimeInStatePanel } from './InsightPanels';
 import { AdminTaskOverride } from './AdminTaskOverride';
@@ -27,6 +28,7 @@ import { ChangeDiff } from './logs/ChangeDiff';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { LabelPicker } from './LabelPicker';
 
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
@@ -116,7 +118,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         <Link className="btn px-2 py-1 text-xs" data-testid="drawer-open-site" to={`/sites/${task.site_id}`}><ExternalLink size={12} />{t('drawer.open_site')}</Link>
         <Dialog.Close asChild><button className="btn px-2" aria-label={t('common.close')} data-testid="drawer-close"><X size={16} /></button></Dialog.Close>
       </header>
-      <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: `${t('drawer.tab_documents')} (${task.slots.length})` }, { id: 'comments', label: t('drawer.comments') }, { id: 'history', label: t('drawer.history') }, { id: 'time', label: t('tis.tab') }, { id: 'delay', label: t('delayp.tab') }]} />
+      <DrawerTabs value={tab} onChange={setTab} tabs={[{ id: 'data', label: t('drawer.tab_data') }, { id: 'documents', label: `${t('drawer.tab_documents')} (${task.slots.length})` }, { id: 'comments', label: t('drawer.comments') }, { id: 'history', label: t('drawer.history') }, { id: 'time', label: t('tis.tab') }, { id: 'delay', label: t('delayp.tab') }, { id: 'checklist', label: t('tchk.tab') }]} />
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {task.lock_reasons?.length ? <div className="rounded-md bg-lockBg p-3 text-sm text-lockInk" data-testid="drawer-locks">{task.lock_reasons.map((r, i) => <p key={i}>{r.message}</p>)}</div> : null}
         {task.lock_reasons?.length ? <BlockedByPanel taskId={task.id} siteId={task.site_id} /> : null}
@@ -132,6 +134,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         <div {...panelProps('data', tab)} className="space-y-4">
         {/* item 17 widened: the same soft "… is editing" notice as the register record editor, on the task record */}
         {edit && <EditingNotice kind="task" id={task.id} editing={edit} testid="task-editing-notice" />}
+        <div data-testid="drawer-labels"><LabelPicker kind="task" refId={task.id} /></div>
         <section aria-label={t('grid.ball')}>
           <div className="mb-1 text-sm text-mute">{t('grid.ball')}</div>
           <Holders holders={task.ball_in_court?.holders ?? []} />
@@ -186,6 +189,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         <div {...panelProps('history', tab)}><History task={task} /></div>
         <div {...panelProps('time', tab)}>{tab === 'time' && <TimeInStatePanel taskId={task.id} />}</div>
         <div {...panelProps('delay', tab)}>{tab === 'delay' && <DelayPeriodsPanel taskId={task.id} />}</div>
+        <div {...panelProps('checklist', tab)}>{tab === 'checklist' && <TaskChecklistPanel taskId={task.id} />}</div>
       </div>
       <footer className="space-y-2 border-t border-line p-4">
         {intended && <p role="status" className="rounded-md bg-accentSoft p-2 text-sm" data-testid="drawer-intent">{t('board.intent', { action: t(`board.action_${intended}`) })}</p>}
