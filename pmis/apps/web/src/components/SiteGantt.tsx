@@ -3,13 +3,17 @@ import { useTranslation } from 'react-i18next';
 import type { components } from '@/api/schema';
 import { buildGantt, pos } from '@/lib/gantt';
 import { SiteNetwork } from './SiteNetwork';
+import { useViewChoice } from './ViewOptions';
 
 type SiteDetail = components['schemas']['SiteDetail'];
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
-export function SiteGantt({ site, today }: { site: SiteDetail; today?: string }) {
+export function SiteGantt({ site, today, screen: screenName }: { site: SiteDetail; today?: string; /** the screen's key: the timeline/network choice is kept for it on this device (Unification 2). Left out = the choice resets, as before. */ screen?: string }) {
   const { t, i18n } = useTranslation();
-  const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
+  const [keptView, pickView] = useViewChoice('gantt', screenName, ['timeline', 'network'] as const, 'timeline');
+  const [viewState, setViewState] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
+  const view = keptView ?? viewState;
+  const setView = (v: 'timeline' | 'network') => { if (pickView) pickView(v); else setViewState(v); };
   const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
   if (!m) return null;
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;

@@ -31,7 +31,7 @@ export function SitesCalendar({ query }: { query: Record<string, string | undefi
   if (!dateCols.length) return <div className="card p-3 text-sm text-mute" data-testid="sites-calendar-empty">{t('calview.no_columns')}</div>;
   return (
     <div className="card p-3">
-      <CalendarGrid testid="sites-calendar" items={items} onOpen={(id) => navigate(`/sites/${id}`)} />
+      <CalendarGrid testid="sites-calendar" items={items} onOpen={(id) => navigate(`/sites/${id}`)} screen="sites" />
     </div>
   );
 }

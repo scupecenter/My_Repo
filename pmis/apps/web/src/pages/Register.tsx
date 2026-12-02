@@ -1308,7 +1308,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
           )}
           {layout === "map" && (
-            <RegisterMap records={real} regionId={f.region_id} partial={partial} />
+            <RegisterMap records={real} regionId={f.region_id} partial={partial} registerKey={def.key} />
           )}
           {layout === "chart" && (
             <RegisterChart def={def} records={real} axis={chAxis} measure={chMeasure} kind={chKind} partial={partial} />
