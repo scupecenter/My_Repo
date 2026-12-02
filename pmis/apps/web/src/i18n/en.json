@@ -475,6 +475,7 @@
     "tools_equipment": "Tools & Equipment",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
+    "transmittals": "Document Transmittals",
     "incidents": "Incidents & Security"
   },
   "toast": {
