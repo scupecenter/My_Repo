@@ -8,6 +8,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.3300 (2026-12-02): B2, the computed material reconciliation (migration 3300, mirror `db/sql/3300_mat_recon_computed.sql`), on top of GR-5 (1144). Additive. New setting `warehouse.reconciliation` (`GET` and `PUT /warehouse/reconciliation/settings`: `computed` ON by default, `per_site_boq` OFF by default; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `mat_recon_update`). New `GET /warehouse/reconciliation/sites/{site_id}` (`getMatReconSite`): per item, supplied (posted receipts), issued and returned (posted DN and RN of the site), installed (the current approved As-Built quantity of the site), remaining (issued - returned - installed) and the contract quantity (`contract_scope` package, or site when `per_site_boq` is ON and the site has its own lines); derived, never typed; each figure follows the caller's own register view. New `POST /warehouse/reconciliation/sites/{site_id}/override` (`logMatReconOverride`): keeps a typed count over a computed figure, with a reason, in the audit log (`mat_recon_override`). No new table, column, policy, role or permission key.
+    - 0.15.3360 (2026-12-02): G-12, the delivery confirmation computed from the posted DN movements (migration 3360, mirror `db/sql/3360_delivery_computed.sql`), on top of B2 (3300). Additive. New `GET /warehouse/reconciliation/sites/{site_id}/delivery` (`getMatDeliverySite`): per item, `delivered` (the posted DN lines to the site, the issued figure of `mat_recon_computed`), `dn_count` and `dn_refs` (the distinct posted DN documents), `dn_last` (the latest posting date) and `supplied` (the receipts figure of 3300); it rides the same `warehouse.reconciliation` switch and follows the caller's own warehouse view; a site the caller cannot see is 404. Read only, never typed: the typed confirmation (received, shortage, damage, carrier, proof) stays on the register record, and a typed value over the computed figure is kept with a reason through the existing `POST /warehouse/reconciliation/sites/{site_id}/override` (3300). No new table, column, policy, role, permission key or switch.
     - 0.15.3270 (2026-12-02): B1, one contract baseline (migration 3270, mirror `db/sql/3270_contract_baseline.sql`). Additive. New setting `warehouse.contract_baseline` (`GET` and `PUT /warehouse/contract-baseline/settings`: `boq_wins`, ON by default; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `contract_baseline_update`). ON: the contract quantity of a warehouse item (`contract_qty` in the item list) is the total of its Contract Quantities (BOQ) lines when it has any, with `contract_qty_source` `boq`; with no BOQ line it is the quantity typed on the item (`item`). The typed quantity is never deleted or changed. OFF: the item's own quantity as before. No new table, column, policy, role or permission key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -25051,6 +25052,23 @@ paths:
               schema: {$ref: '#/components/schemas/MatReconSite'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /warehouse/reconciliation/sites/{site_id}/delivery:
+    get:
+      tags: [warehouse]
+      operationId: getMatDeliverySite
+      summary: The delivery confirmation of one site computed from the posted DN movements (0.15.3360)
+      description: Per item, the delivered quantity (posted DN lines to the site), the DN documents and their latest posting date, and the receipts-backed supply (3300). Read only; nothing is typed here. A site the caller cannot see is 404.
+      x-db-path: mat_delivery_computed
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatDeliverySite'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /warehouse/reconciliation/sites/{site_id}/override:
     post:
       tags: [warehouse]
@@ -25475,6 +25493,25 @@ components:
         computed: { type: boolean }
         per_site_boq: { type: boolean }
         items: { type: array, items: { $ref: '#/components/schemas/MatReconRow' } }
+    MatDeliveryRow:
+      type: object
+      required: [item_id, code, name_en, unit, delivered, dn_count, dn_last, dn_refs, supplied]
+      properties:
+        item_id: { type: string, format: uuid }
+        code: { type: string }
+        name_en: { type: string }
+        unit: { type: string }
+        delivered: { type: number }
+        dn_count: { type: integer }
+        dn_last: { type: [string, 'null'], format: date }
+        dn_refs: { type: array, items: { type: string } }
+        supplied: { type: number }
+    MatDeliverySite:
+      type: object
+      required: [computed, items]
+      properties:
+        computed: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/MatDeliveryRow' } }
     MatReconOverrideInput:
       type: object
       required: [item_id, reason]

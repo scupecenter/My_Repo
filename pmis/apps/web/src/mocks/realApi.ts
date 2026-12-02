@@ -583,6 +583,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/reconciliation/settings'],
   ['put', '/warehouse/reconciliation/settings'],
   ['get', '/warehouse/reconciliation/sites/:site_id'],
+  ['get', '/warehouse/reconciliation/sites/:site_id/delivery'],
   ['post', '/warehouse/reconciliation/sites/:site_id/override'],
   // Contract 0.15.3270: the contract baseline switch (apps/api: workflow; migration 3270).
   ['get', '/warehouse/contract-baseline/settings'],

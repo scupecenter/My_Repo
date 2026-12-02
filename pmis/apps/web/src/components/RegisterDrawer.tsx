@@ -1,4 +1,5 @@
 import { MatReconPanel } from './MatReconPanel';
+import { MatDeliveryPanel } from './MatDeliveryPanel';
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
@@ -382,6 +383,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           </p>
         )}
         {record && key === 'material_reconciliation' && <MatReconPanel siteId={site?.id} />}
+        {record && key === 'material_reconciliation' && <MatDeliveryPanel siteId={site?.id} />}
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}

@@ -17,3 +17,7 @@ export const useSetMatReconSettings = () => {
   });
 };
 export const useMatReconSite = (siteId: string | undefined) => useQuery({ queryKey: ['mat-recon-site', siteId], enabled: Boolean(siteId), queryFn: () => api.get<MatReconSite>(`/warehouse/reconciliation/sites/${siteId}`) });
+export type MatDeliveryRow = S['MatDeliveryRow'];
+export type MatDeliverySite = S['MatDeliverySite'];
+/** G-12: the delivery confirmation of a site computed from the posted DN movements (0.15.3360). */
+export const useMatDeliverySite = (siteId: string | undefined) => useQuery({ queryKey: ['mat-delivery-site', siteId], enabled: Boolean(siteId), queryFn: () => api.get<MatDeliverySite>(`/warehouse/reconciliation/sites/${siteId}/delivery`) });
