@@ -160,6 +160,46 @@ describe('a scan column', () => {
   });
 });
 
+describe('a lookup column', () => {
+  it('reads a value of the linked record, is read-only, keeps its type and refuses a bad setting', async () => {
+    const mk = (code: string, lookup: unknown, extra: Record<string, unknown> = {}) => add({ code, label_en: code, field_type: 'lookup', lookup, ...extra });
+    expect((await mk('lk_bad1', { link_field: 'no_such_link', source_field: 'po_wo_no' })).status).toBe(422);
+    expect((await mk('lk_bad2', { link_field: 'procurement_record_id', source_field: 'no_such_column' })).status).toBe(422);
+    expect((await mk('lk_bad3', { link_field: 'procurement_record_id' })).status).toBe(422);
+    expect((await mk('lk_bad4', { link_field: 'procurement_record_id', source_field: 'po_wo_no', extra: 1 })).status).toBe(422);
+    expect((await mk('lk_bad5', { link_field: 'procurement_record_id', source_field: 'po_wo_no' }, { required: true })).status).toBe(422);
+    const r = await mk('lk_po', { link_field: 'procurement_record_id', source_field: 'po_wo_no' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('lk_po')).toMatchObject({ type: 'lookup', lookup: { link_field: 'procurement_record_id', source_field: 'po_wo_no' } });
+    // a lookup of a lookup is refused
+    expect((await mk('lk_chain', { link_field: 'procurement_record_id', source_field: 'lk_po' })).status).toBe(422);
+    // nobody types it
+    await clear();
+    const typed = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GC-LK0-${Date.now()}`, request_date: '2026-01-05', lk_po: 'X-1' } });
+    expect(typed.status).toBe(422);
+    // no link value: an empty cell, nothing stored
+    const one = await rec({ pr_no: `GC-LK1-${Date.now()}`, request_date: '2026-01-05' });
+    expect(one.data.lk_po).toBeUndefined();
+    // with an approved procurement record in this database, the cell shows its value (read when the record is read, never stored)
+    const src = (await db.query(`SELECT entity_id::text AS id, data ->> 'po_wo_no' AS v FROM register_records WHERE register_key = 'procurement' AND is_current AND state = 'approved' AND coalesce(data ->> 'po_wo_no', '') <> '' LIMIT 1`)).rows[0];
+    if (src) {
+      const two = await rec({ pr_no: `GC-LK2-${Date.now()}`, request_date: '2026-01-05', procurement_record_id: src.id });
+      const got = await admin.api.call('get', recPath('gecol', two.entity_id));
+      expect(got.status, JSON.stringify(got.body)).toBe(200);
+      expect(got.body.data.lk_po).toBe(src.v);
+      const stored = (await db.query(`SELECT data ? 'lk_po' AS has FROM register_records WHERE id = $1`, [two.id])).rows[0];
+      expect(stored.has).toBe(false);
+    }
+    // a lookup column keeps its type
+    const ch = await admin.api.call('patch', `${F}/lk_po`, { reason: REASON, field_type: 'text' });
+    expect(ch.status).toBe(422);
+    // its link or source column can be changed
+    const up = await admin.api.call('patch', `${F}/lk_po`, { reason: REASON, lookup: { link_field: 'procurement_record_id', source_field: 'pr_no' } });
+    expect(up.status, JSON.stringify(up.body)).toBeLessThan(300);
+    expect(await field('lk_po')).toMatchObject({ lookup: { source_field: 'pr_no' } });
+  });
+});
+
 describe('a computed column with an expression', () => {
   it('fills from a formula tree and refuses a bad one', async () => {
     expect((await add({ code: 'x_p', label_en: 'Price X', field_type: 'number' })).status).toBe(201);

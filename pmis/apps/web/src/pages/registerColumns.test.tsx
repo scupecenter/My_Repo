@@ -34,6 +34,14 @@ describe('register columns (0.15.13): the rules of the doors', () => {
     expect(await errCode(api.post('/registers/gecol/fields', { body: { code: 'phase', label_en: 'Phase', field_type: 'list', reason: 'Track the phase' } }))).toBe('422:validation_failed');
   });
 
+  it('adds a lookup column (read-only, its settings come back) next to the other column types', async () => {
+    await signIn('pm');
+    const lookup = { link_field: 'procurement_record_id', source_field: 'po_wo_no' };
+    await api.post('/registers/gecol/fields', { body: { code: 'lk_po', label_en: 'PO number', field_type: 'lookup', lookup, reason: 'Show the order number' } });
+    const f = (await screenOf()).fields.find((x) => x.code === 'lk_po');
+    expect(f).toMatchObject({ derived: true, lookup });
+  });
+
   it('refuses to delete or retype a protected column, and needs the step-up for a delete', async () => {
     await signIn('pm');
     const scr = await screenOf();
