@@ -1,5 +1,5 @@
--- 1143_approval_limits_settings: the Settings table of approval limits by amount (who may approve a purchase order or advance above an amount) and its master switch, OFF by default. Table and switch only: no enforcement.
--- Mirror: db/sql/1143_approval_limits_settings.sql (kept identical).
+-- 3820_approval_limits_settings: the Settings table of approval limits by amount (who may approve a purchase order or advance above an amount) and its master switch, OFF by default. Table and switch only: no enforcement.
+-- Mirror: db/sql/3820_approval_limits_settings.sql (kept identical).
 -- Row GR-7c of the build list. Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening).
 -- Rollout (decRC-1): Applies to: a new global register holding the limit rows (scope, from amount, approver role, note), editable like every register, plus the setting approval_limits with enabled = false. NOT applied: enforcement. Checking a limit when a purchase order or an advance is approved changes the approval (permission) logic, which this build does not touch; it waits for Ahmed explicit go (decGR7c: OFF by default, complete settings, links and relations working once enabled). Named follow-up: the enforcement hook plus the Settings switch screen.
 SELECT set_config('app.region_ids', '*', true);
@@ -43,7 +43,7 @@ ON CONFLICT (template_id) DO NOTHING;
 SELECT tpl_sync_all();
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
-VALUES ('approval_limits', 'registers', 49, '1143')
+VALUES ('approval_limits', 'registers', 49, '3820')
 ON CONFLICT (key) DO NOTHING;
 
 -- The data reset: patched in place and idempotently, anchored on the Tools & Equipment row (0597), which every sibling patch keeps.
