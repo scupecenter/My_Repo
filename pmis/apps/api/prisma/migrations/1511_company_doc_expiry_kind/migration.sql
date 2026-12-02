@@ -70,5 +70,3 @@ BEGIN
     EXECUTE regexp_replace(def, '(END IF;\s*END LOOP;\s*RETURN n;)', ins || '\1');
   END IF;
 END $$;
-
-GRANT SELECT ON public.company_documents, public.company_document_types, public.external_parties TO pmis_definer;
