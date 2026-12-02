@@ -144,12 +144,12 @@ BEGIN
   END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'expiry.radar';
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-           'register_key', split_part(e.key, '#', 1), 'name_en', d.name_en, 'name_ar', d.name_ar, 'field', e.value ->> 'field',
+           'register_key', split_part(e.key, '#', 1), 'name_en', coalesce(d.name_en, CASE WHEN split_part(e.key, '#', 1) = 'warehouse' THEN 'Warehouse items' END), 'name_ar', coalesce(d.name_ar, CASE WHEN split_part(e.key, '#', 1) = 'warehouse' THEN 'مواد المستودع' END), 'field', e.value ->> 'field',
            'enabled', CASE WHEN jsonb_typeof(e.value -> 'enabled') = 'boolean' THEN (e.value ->> 'enabled')::boolean ELSE true END,
            'recipients', CASE WHEN e.value ->> 'recipients' IN ('matrix', 'responsible', 'both') THEN e.value ->> 'recipients' ELSE 'matrix' END,
            'repeat_days', CASE WHEN e.value ->> 'repeat_days' ~ '^[0-9]{1,3}$' THEN (e.value ->> 'repeat_days')::integer ELSE 0 END,
            'overdue_days', CASE WHEN e.value ->> 'overdue_days' ~ '^[0-9]{1,3}$' THEN (e.value ->> 'overdue_days')::integer ELSE 0 END,
-           'field_label_en', f.label_en, 'field_label_ar', f.label_ar,
+           'field_label_en', coalesce(f.label_en, CASE WHEN split_part(e.key, '#', 1) = 'warehouse' AND e.value ->> 'field' = 'expiry_date' THEN 'Expiry date' END), 'field_label_ar', coalesce(f.label_ar, CASE WHEN split_part(e.key, '#', 1) = 'warehouse' AND e.value ->> 'field' = 'expiry_date' THEN 'تاريخ الانتهاء' END),
            'lead_days', (SELECT coalesce(jsonb_agg(x::integer ORDER BY x::integer), '[]'::jsonb) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(e.value -> 'lead_days') = 'array' THEN e.value -> 'lead_days' ELSE '[]'::jsonb END) x WHERE x ~ '^[0-9]{1,3}$'))
          ORDER BY d.sort_order, e.key), '[]'::jsonb)
     INTO regs
@@ -165,6 +165,11 @@ BEGIN
     FROM public.register_definitions d
    WHERE d.is_active AND d.enabled
      AND EXISTS (SELECT 1 FROM public.register_fields f WHERE f.register_key = d.register_key AND f.is_active AND f.field_type = 'date');
+  -- the warehouse source (1367) reads warehouse_items.expiry_date: it is a source of the radar though it has no register field row
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cands) c WHERE c ->> 'register_key' = 'warehouse') THEN
+    cands := cands || jsonb_build_array(jsonb_build_object('register_key', 'warehouse', 'name_en', 'Warehouse items', 'name_ar', 'مواد المستودع',
+      'fields', jsonb_build_array(jsonb_build_object('code', 'expiry_date', 'label_en', 'Expiry date', 'label_ar', 'تاريخ الانتهاء'))));
+  END IF;
   RETURN jsonb_build_object(
     'enabled', coalesce(CASE WHEN jsonb_typeof(s.value -> 'enabled') = 'boolean' THEN (s.value ->> 'enabled')::boolean END, true),
     'version', coalesce((s.value ->> 'version')::integer, 0),
@@ -207,11 +212,11 @@ BEGIN
         IF k NOT IN ('register_key', 'field', 'lead_days', 'enabled', 'recipients', 'repeat_days', 'overdue_days') THEN errs := errs || public.reg_err_item('/registers/' || i || '/' || k, 'unknown_key', 'Unknown key.'); END IF;
       END LOOP;
       rk := r ->> 'register_key'; fld := r ->> 'field'; leads := r -> 'lead_days';
-      IF rk IS NULL OR NOT EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = rk AND d.is_active AND d.enabled) THEN
+      IF rk IS NULL OR (NOT EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = rk AND d.is_active AND d.enabled) AND NOT (rk = 'warehouse' AND fld IS NOT DISTINCT FROM 'expiry_date')) THEN
         errs := errs || public.reg_err_item('/registers/' || i || '/register_key', 'invalid', 'An active, enabled register.');
       ELSIF (rk || '#' || coalesce(fld, '')) = ANY (seen) THEN
         errs := errs || public.reg_err_item('/registers/' || i || '/field', 'duplicate', 'Each date field of a register once.');
-      ELSIF fld IS NULL OR NOT EXISTS (SELECT 1 FROM public.register_fields f WHERE f.register_key = rk AND f.code = fld AND f.is_active AND f.field_type = 'date') THEN
+      ELSIF fld IS NULL OR (NOT EXISTS (SELECT 1 FROM public.register_fields f WHERE f.register_key = rk AND f.code = fld AND f.is_active AND f.field_type = 'date') AND NOT (rk = 'warehouse' AND fld = 'expiry_date')) THEN
         errs := errs || public.reg_err_item('/registers/' || i || '/field', 'invalid', 'An active date field of the register.');
       END IF;
       IF rk IS NOT NULL THEN seen := seen || (rk || '#' || coalesce(fld, '')); END IF;
