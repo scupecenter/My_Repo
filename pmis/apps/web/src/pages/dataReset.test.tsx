@@ -48,6 +48,7 @@ describe('Settings, data reset', () => {
   it('the second System Admin approves, then runs it with the phrase; the result shows the counts, the quarantine and how to restore', async () => {
     await signIn('pm'); await stepUpDone();
     await api.post('/__mock/data-reset/request-by-other');
+    localStorage.setItem('pmis.confirmCountdown', '0'); // the countdown gate has its own test below; this flow checks the rest
     const u = userEvent.setup();
     page();
     expect(await screen.findByTestId('dr-requested-by')).toHaveTextContent('Second Admin (synthetic)');
@@ -67,6 +68,26 @@ describe('Settings, data reset', () => {
     expect(screen.getByTestId('dr-result-quarantine')).toHaveTextContent('/var/lib/gsdn-pmis/files/.pre-reset-20261124-101500');
     expect(screen.getByTestId('dr-restore')).toHaveTextContent('cp -a -n /var/lib/gsdn-pmis/files/.pre-reset-20261124-101500/.');
     expect(screen.getByTestId('dr-restore')).toHaveTextContent('db-restore.sh');
+  });
+
+  it('high-risk countdown (Settings redesign): the run OK stays disabled for the set seconds after the phrase matches, then turns red', async () => {
+    await signIn('pm'); await stepUpDone();
+    await api.post('/__mock/data-reset/request-by-other');
+    localStorage.setItem('pmis.confirmCountdown', '2');
+    const u = userEvent.setup();
+    page();
+    await u.click(await screen.findByTestId('dr-approve'));
+    await u.type(screen.getByTestId('dr-approve-dialog-reason'), 'Agreed with the owner today');
+    await u.click(screen.getByTestId('dr-approve-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('dr-request')).toHaveAttribute('data-status', 'approved'));
+    await u.click(screen.getByTestId('dr-run'));
+    await u.type(screen.getByTestId('dr-run-phrase'), 'RESET pmis');
+    const submit = screen.getByTestId('dr-run-dialog-submit');
+    expect(submit).toBeDisabled();
+    expect(screen.getByTestId('dr-run-dialog-cancel')).toHaveFocus();
+    await waitFor(() => expect(submit).toBeEnabled(), { timeout: 5000 });
+    await u.click(submit);
+    expect(await screen.findByTestId('dr-result')).toHaveAttribute('data-status', 'completed');
   });
 
   it('archive before delete (0.15.266): the form offers three modes (download once is the default); the run waits for the archive, which is made, downloaded once, then the run is open', async () => {
@@ -113,6 +134,7 @@ describe('Settings, data reset', () => {
     await signIn('pm'); await stepUpDone();
     await api.post('/__mock/data-reset/backup', { body: { ok: false } });
     await api.post('/__mock/data-reset/request-by-other');
+    localStorage.setItem('pmis.confirmCountdown', '0'); // the countdown gate has its own test below; this flow checks the rest
     const u = userEvent.setup();
     page();
     await u.click(await screen.findByTestId('dr-approve'));
@@ -222,6 +244,7 @@ describe('Settings, data reset', () => {
     await signIn('pm'); await stepUpDone();
     await api.post('/__mock/data-reset/backup', { body: { ok: false } });
     await api.post('/__mock/data-reset/request-by-other');
+    localStorage.setItem('pmis.confirmCountdown', '0'); // the countdown gate has its own test below; this flow checks the rest
     const u = userEvent.setup();
     page();
     expect(await screen.findByTestId('dr-request-backup')).toHaveAttribute('data-require', 'true');

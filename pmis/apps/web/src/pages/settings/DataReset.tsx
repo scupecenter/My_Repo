@@ -214,7 +214,7 @@ export function DataReset() {
           onSubmit={(r) => retry.mutate({ id: req.id, reason: r }, { onSuccess: close })} />
       )}
       {dialog === 'run' && req && (
-        <FormDialog open onClose={close} testid="dr-run-dialog" title={t('dr.run_title')} withReason={false} submitLabel={t('dr.run')} busy={run.isPending}
+        <FormDialog open onClose={close} testid="dr-run-dialog" title={t('dr.run_title')} withReason={false} submitLabel={t('dr.run')} busy={run.isPending} highRisk
           disabled={runTyped !== s.confirmation_phrase} error={run.isError ? errText(run.error, t) : null}
           onSubmit={() => run.mutate({ id: req.id, version: req.version, confirm_text: runTyped }, { onSuccess: () => { toast(t('dr.started_toast')); setWatch(req.id); close(); } })}>
           <p className="text-sm text-lateInk">{t('dr.run_hint', { db: s.database })}</p>
