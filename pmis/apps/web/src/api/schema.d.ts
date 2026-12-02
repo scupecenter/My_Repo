@@ -9354,6 +9354,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/training-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The training check before a task is handed to a person (0.15.2001)
+         * @description 0.15.2001. The setting `training.assignment` (G-8).
+         */
+        get: operations["getTrainingAssignment"];
+        /**
+         * Save the training check (reason, If-Match, audited)
+         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions.
+         */
+        put: operations["setTrainingAssignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-method": {
         parameters: {
             query?: never;
@@ -23396,6 +23420,26 @@ export interface components {
         ForecastWindowInput: {
             /** @description How many of the last real weeks the forecast averages the weekly gain over. */
             weeks: number;
+        };
+        /** @description 0.15.2001. The setting training.assignment (G-8). */
+        TrainingAssignment: components["schemas"]["TrainingAssignmentInput"] & {
+            version: number;
+            available_types: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        TrainingAssignmentInput: {
+            /** @description Show a warning first when the person has no valid training for a required type. */
+            warn: boolean;
+            /** @description Refuse the hand-over instead. OFF by default. */
+            block: boolean;
+            /** @description TrainingType list codes (default Induction). */
+            required_types: string[];
         };
         /** @description 0.15.474. The setting dashboard.forecast_method (default mean). */
         ForecastMethod: components["schemas"]["ForecastMethodInput"] & {
@@ -43766,6 +43810,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastWindow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TrainingAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
                 };
             };
             401: components["responses"]["Unauthorized"];

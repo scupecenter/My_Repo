@@ -119,6 +119,8 @@ import { ForecastMethodController } from './dashboard/forecast-method.controller
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
+import { TrainingAssignmentController } from './training-assignment/training-assignment.controller';
+import { TrainingAssignmentService } from './training-assignment/training-assignment.service';
 import { GoalsController } from './dashboard/goals.controller';
 import { GoalsService } from './dashboard/goals.service';
 import { DashboardActivityService } from './dashboard/dashboard-activity.service';
@@ -311,6 +313,7 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       ForecastWindowController, // 0.15.431 (own line)
+      TrainingAssignmentController, // 0.15.2001 (own line)
       PasskeySettingController, PasskeyController, // S4
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
@@ -359,6 +362,7 @@ TrainingModeService, DashboardService, DashboardSharesService, DashboardActivity
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       ForecastWindowService, // 0.15.431 (own line)
+      TrainingAssignmentService, // 0.15.2001 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,

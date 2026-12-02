@@ -1454,6 +1454,7 @@
     "section_workflow_freeze": "Structural freeze",
     "section_workflow_idle": "Idle-task alert",
     "section_workflow_board": "Board WIP limits",
+    "section_workflow_training-check": "Training check",
     "section_sla_rules": "SLA rules",
     "section_sla_dlp": "DLP months",
     "section_registers_columns": "Register columns",
@@ -5967,6 +5968,14 @@
     "method": "Method",
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
+  },
+  "trainingAssignment": {
+    "title": "Training check when a task is handed to a person",
+    "note": "When a task is handed to a person who has no valid record of a required training type in the Training and Competency register, the person doing the hand-over sees a warning first. The record must be approved and not expired.",
+    "warn": "Show a warning first",
+    "block": "Refuse the hand-over (block)",
+    "block_note": "Off by default. When on, a hand-over to a person without valid training is refused instead of warned about.",
+    "types": "Required training types"
   },
   "forecastWindow": {
     "title": "Forecast window",
