@@ -48,7 +48,7 @@ export function SlaTasksPanel() {
       <p role="status" className={`chip ${d.counts.undecided > 0 ? 'bg-openBg text-openInk' : 'bg-doneBg text-doneInk'}`} data-testid="sla-tasks-banner" data-undecided={d.counts.undecided}>
         {d.counts.undecided > 0 ? t('slaTasks.banner_undecided', { n: d.counts.undecided }) : t('slaTasks.banner_ok')}
       </p>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} aria-label={t('slaTasks.title')}>
         <table className="w-full text-sm">
           <thead className="text-mute"><tr>{['task', 'stage', 'where', 'status', 'sla', 'actions'].map((k) => <th key={k} className="p-2 text-start">{t(`slaTasks.col_${k}`)}</th>)}</tr></thead>
           <tbody data-testid="sla-tasks-rows">
