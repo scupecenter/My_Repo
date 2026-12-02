@@ -1,5 +1,5 @@
 -- 1872_report_public_share (R2-12): an expiring, read-only link to a saved report snapshot, behind a switch that is OFF by default.
--- Mirror: db/sql/1872_report_public_share.sql (byte-identical). Needs 1876-1848 (Report Center).
+-- Mirror: db/sql/1872_report_public_share.sql (byte-identical). Needs 1839, 1847, 1848 (Report Center).
 --
 -- A signed-in user who may run a report can turn that run into a link. The link opens the SAVED figures of that run (a snapshot, as of the time it was made) and
 -- nothing else: no live data, no other report, no sign-in, no edit. The link is a random secret shown once; only its hash is stored. It stops working at its expiry
@@ -156,7 +156,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_shares''' IN def) = 0 THEN
-    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (1876 first)'; END IF;
+    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (1839 first)'; END IF;
     EXECUTE replace(def, '''report_deliveries''', '''report_deliveries'', ''report_shares''');
   END IF;
 END $$;

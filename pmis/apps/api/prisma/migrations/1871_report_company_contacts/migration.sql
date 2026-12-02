@@ -1,5 +1,5 @@
 -- 0825_report_company_contacts: scheduled reports to the saved contacts of a company, behind a switch that is OFF (Report Center step 7, contract 0.15.613).
--- Mirror: db/sql/1871_report_company_contacts.sql (kept identical to prisma/migrations/0825_report_company_contacts/migration.sql). Needs 0745 (company contacts), 1876-1848 and 1849.
+-- Mirror: db/sql/1871_report_company_contacts.sql (kept identical to prisma/migrations/1871_report_company_contacts/migration.sql). Needs 0745 (company contacts), 1839, 1847, 1848 and 1849.
 --
 -- A report (a manual send or a schedule of step 4b) may also name saved contacts of a company (company_contacts, 0745). The mail to a contact is a NOTICE only: the
 -- report name, the as-of time and the sender's note, with no figures and no file (a contact has no sign-in, so there is nothing to open). Nothing external is sent
@@ -188,7 +188,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_delivery_contacts''' IN def) = 0 THEN
-    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (0813 first)'; END IF;
+    IF position('''report_deliveries''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the report_deliveries anchor was not found (1839 first)'; END IF;
     EXECUTE replace(def, '''report_deliveries''', '''report_deliveries'', ''report_delivery_contacts''');
   END IF;
 END $$;
