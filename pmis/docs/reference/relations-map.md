@@ -334,3 +334,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Workload limits (gap 36, migration 4132).** No table. The setting `workload.limits` (`open_per_person`, `late_per_person`, 0 = none) is read by the workload view (`/reports/workload`) to mark `over_open` and `over_late`. Mark only. Separate from the crew-based `capacity-plan`.

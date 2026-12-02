@@ -183,6 +183,8 @@ import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
 import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
+import { WorkloadLimitsController } from './workload-limits/workload-limits.controller';
+import { WorkloadLimitsService } from './workload-limits/workload-limits.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
 import { SecurityLocksController } from './security/security-locks.controller';
@@ -339,6 +341,7 @@ export function appModuleFor(config: AppConfig) {
     controllers: [
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
+      WorkloadLimitsController, // 0.15.4132 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
@@ -421,6 +424,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      WorkloadLimitsService, // 0.15.4132 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,

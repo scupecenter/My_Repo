@@ -1,3 +1,4 @@
+import { workloadLimit } from "../workload-limits/workload-limits";
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AccessService } from "../access/access.service";
@@ -453,7 +454,14 @@ export class InsightsService {
         b.open - a.open ||
         a.holder.display_name.localeCompare(b.holder.display_name),
     );
-    return { items, no_holder: none };
+    // links and relations gap 36 (migration 4132, setting workload.limits, 0 = no limit): who is above the limit. The view only marks; nothing is blocked or moved.
+    const limits = { open_per_person: workloadLimit('open_per_person'), late_per_person: workloadLimit('late_per_person') };
+    const marked = items.map((i) => ({
+      ...i,
+      over_open: limits.open_per_person > 0 && i.open > limits.open_per_person,
+      over_late: limits.late_per_person > 0 && i.late > limits.late_per_person,
+    }));
+    return { items: marked, no_holder: none, limits };
   }
 
   // ------------------------------------------------------------------ X6

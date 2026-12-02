@@ -10961,6 +10961,17 @@
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
   },
+  "workloadLimits": {
+    "title": "Workload limits",
+    "note": "The most open tasks and the most late tasks one person should hold. The workload view marks a person above a limit. Nothing is blocked and no work is moved. 0 means no limit, which is the default.",
+    "open_per_person": "Most open tasks per person",
+    "open_per_person_hint": "{{min}} to {{max}} (default {{def}}, no limit). A person with more open tasks than this is marked on the workload view.",
+    "late_per_person": "Most late tasks per person",
+    "late_per_person_hint": "{{min}} to {{max}} (default {{def}}, no limit). A person with more late tasks than this is marked on the workload view.",
+    "invalid": "Check the highlighted numbers: each must be a whole number inside its range.",
+    "over_open": "Above the open limit ({{limit}})",
+    "over_late": "Above the late limit ({{limit}})"
+  },
   "oplimits": {
     "title": "Operational limits",
     "note": "The numbers the system keeps for itself: how long a sign-in lasts, how recent a password check must be, and how many rows one request or file may carry. Every value starts at the number the system always used, so nothing changes until you change one. Each change asks for your password again, needs a reason and is written to the audit log.",

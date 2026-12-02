@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4132 (2026-12-03): links and relations gap 36, workload limits per person (migration 4132, mirror `db/sql/4132_workload_limits.sql`). Additive. The setting `workload.limits` (`open_per_person`, `late_per_person`; 0 = no limit, the default) with `GET`/`PUT /settings/workload-limits` (`admin.settings`, reason, If-Match, audit `workload_limits_update`). `GET /reports/workload` items gain `over_open` and `over_late`, and the answer gains `limits`. Marks only, nothing is blocked. No table.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -14376,6 +14377,54 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/workload-limits:
+    get:
+      tags: [settings]
+      operationId: getWorkloadLimits
+      summary: The workload limits (0.15.4132)
+      description: |
+        0.15.4132. The setting `workload.limits`: `open_per_person` (0 to 500) and `late_per_person` (0 to 200), the most open and the most late tasks one person should hold on the workload view. 0 means no limit and is the default. `ranges` repeats the default and range of each key. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkloadLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setWorkloadLimits
+      summary: Save the workload limits (reason, If-Match, audited)
+      description: |
+        0.15.4132. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422 `validation_failed`,
+        code `invalid` or `unknown_key`) name the path. One audit row `workload_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
+      x-db-path: admin_save_workload_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/WorkloadLimitsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkloadLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -34577,6 +34626,35 @@ components:
           properties:
             user_id: { type: string, format: uuid }
             minutes: { type: integer, minimum: 1, maximum: 60 }
+    WorkloadLimitsInput:
+      type: object
+      required: [open_per_person, late_per_person]
+      additionalProperties: false
+      properties:
+        open_per_person: {type: integer, minimum: 0, maximum: 500}
+        late_per_person: {type: integer, minimum: 0, maximum: 200}
+    WorkloadLimitRange:
+      type: object
+      required: [default, min, max]
+      properties:
+        default: {type: integer}
+        min: {type: integer}
+        max: {type: integer}
+    WorkloadLimits:
+      allOf:
+      - {$ref: '#/components/schemas/WorkloadLimitsInput'}
+      - type: object
+        required: [version, updated_at, updated_by, ranges]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: string, format: date-time, nullable: true}
+          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          ranges:
+            type: object
+            required: [open_per_person, late_per_person]
+            properties:
+              open_per_person: {$ref: '#/components/schemas/WorkloadLimitRange'}
+              late_per_person: {$ref: '#/components/schemas/WorkloadLimitRange'}
     OpsLimitItem:
       type: object
       description: '0.15.312. One operational limit.'
@@ -38233,6 +38311,14 @@ components:
                   entry: {type: integer}
                   review: {type: integer}
                   approve: {type: integer}
+              over_open: {type: boolean, description: '0.15.4132. The person holds more open tasks than the limit (false when the limit is 0).'}
+              over_late: {type: boolean, description: '0.15.4132. The person holds more late tasks than the limit (false when the limit is 0).'}
+        limits:
+          type: object
+          description: '0.15.4132. The workload limits in force (0 = no limit).'
+          properties:
+            open_per_person: {type: integer}
+            late_per_person: {type: integer}
         no_holder:
           type: object
           required: [open, late]
