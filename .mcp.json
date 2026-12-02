@@ -1,5 +1,11 @@
 {
   "mcpServers": {
+    "playwright": {
+      "command": "sh",
+      "args": [
+        ".claude/mcp/playwright.sh"
+      ]
+    },
     "perplexity": {
       "command": "npx",
       "args": [

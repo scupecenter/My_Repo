@@ -1,17 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
-import { FinanceControlsService } from './finance-controls.service';
 import { FinanceHubService } from './finance-hub.service';
 
 /** The Finance hub landing page: read-only summary cards over the financial_advances and invoices registers. Read only. */
 @Controller('finance-hub')
 export class FinanceHubController {
-  constructor(private readonly hub: FinanceHubService, private readonly controls: FinanceControlsService) {}
-
-  /** GR-7: the finance controls (3-way match, duplicate invoices, custody per person), derived and read only. */
-  @Get('controls')
-  financeControls() {
-    return this.controls.controls();
-  }
+  constructor(private readonly hub: FinanceHubService) {}
 
   @Get('summary')
   summary() {

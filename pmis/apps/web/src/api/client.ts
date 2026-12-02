@@ -1,4 +1,3 @@
-import { diffLeaves, type Change } from '@/lib/changeDiff';
 import type { Problem } from './types';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
@@ -39,11 +38,6 @@ export const setCsrfToken = (t: string) => { csrf = t; };
 export const setPasswordChangeHandler = (h: (() => void) | null) => { passwordChangeHandler = h; };
 export const setStepUpHandler = (h: StepUpHandler | null) => { stepUpHandler = h; };
 
-/** Settings change preview: resolves true to go on with the save, false = the person went back. Not set = no preview (tests, public pages). */
-export type ChangePreviewHandler = (preview: { path: string; changes: Change[] }) => Promise<boolean>;
-let changePreviewHandler: ChangePreviewHandler | null = null;
-export const setChangePreviewHandler = (h: ChangePreviewHandler | null) => { changePreviewHandler = h; };
-
 // IDs from the URL or the server are interpolated into paths: refuse anything that could walk to another endpoint.
 const SAFE_SEGMENT = /^[A-Za-z0-9_~-][A-Za-z0-9._~-]*$/;
 export function assertSafePath(path: string) {
@@ -74,15 +68,6 @@ async function toProblem(res: Response): Promise<Problem> {
 }
 
 export async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
-  // Settings change preview: a save of a setting first shows what changes (the saved value against the new one) and waits for the person to confirm.
-  if (method === 'PUT' && !retried && changePreviewHandler && path.startsWith('/settings/') && opts.body && typeof opts.body === 'object') {
-    let before: unknown;
-    try { before = await request<unknown>('GET', path); } catch { before = undefined; }
-    const changes = before === undefined ? [] : diffLeaves(before, opts.body);
-    if (changes.length && !(await changePreviewHandler({ path, changes }))) {
-      throw new ApiError(499, { type: 'about:blank', title: 'Not saved', status: 499, code: 'cancelled' } as unknown as Problem);
-    }
-  }
   const headers: Record<string, string> = { Accept: 'application/json' };
   const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData; // browser sets the multipart boundary
   if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
