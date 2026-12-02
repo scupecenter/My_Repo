@@ -354,7 +354,10 @@ describe('SLA rule sets: versions, publishing and applying to open tasks', () =>
     expect(hist.body.items).toHaveLength(2);                                   // the base rule and the Tripoli override
     expect(hist.body.items.find((r: { region_id: number | null }) => r.region_id === null)).toMatchObject({ min_working_days: 4, max_working_days: 6, effective_from: today, set_version: 2 });
     expect(hist.body.items.find((r: { region_id: number | null }) => r.region_id === 1)).toMatchObject({ min_working_days: 2, max_working_days: 3 });
-    const old = await q<{ effective_to: string }>(db, `SELECT r.effective_to::text FROM sla_rules r JOIN task_definitions td ON td.id = r.task_def_id WHERE td.code = 'D1' AND r.min_working_days = 3`);
+    // the seed carries two task_definitions with code D1 (two workflow versions); the publish closes the rules of the draft's
+    // items only, so pin the read to the covered task_def: an unpinned read can pick the other version's still-open rule
+    const old = await q<{ effective_to: string }>(db, `SELECT r.effective_to::text FROM sla_rules r JOIN task_definitions td ON td.id = r.task_def_id WHERE td.code = 'D1' AND r.min_working_days = 3 AND r.task_def_id IN (SELECT i.task_def_id FROM sla_rule_set_items i WHERE i.set_id = $1) ORDER BY r.id`, [draftId]);
+    expect(old).toHaveLength(1);
     expect(old[0]!.effective_to).toBe(today);
     // the task opened before keeps version 1
     const grid = async (site: Site) => (await admin.api.call('get', `/sites/${site.id}/tasks`)).body.stages.flatMap((s: { tasks: unknown[] }) => s.tasks).find((t: { task_code: string }) => t.task_code === 'D1');
