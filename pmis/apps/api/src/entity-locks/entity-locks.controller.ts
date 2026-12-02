@@ -14,6 +14,11 @@ export class EntityLocksController {
     return this.locks.list(oneParam(q, "kind"));
   }
 
+  @Get("kinds")
+  kinds() {
+    return this.locks.kinds();
+  }
+
   @Post("columns/:kind/:field")
   @HttpCode(200)
   lockColumn(@Auth() auth: AuthContext, @Param("kind") kind: string, @Param("field") field: string, @Body() body: unknown) {
