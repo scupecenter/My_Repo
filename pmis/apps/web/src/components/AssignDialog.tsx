@@ -78,7 +78,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
           ) : (
             <ul className="card mt-1 max-h-44 overflow-y-auto p-1 text-sm">
               {activeRoles.map((r) => (
-                <li key={r.id}><label className="flex items-center gap-2 px-1 py-0.5"><input type="checkbox" data-testid={`assign-role-${r.code}`} checked={roleIds.includes(r.id)} onChange={(e) => { setRoleIds(e.target.checked ? [...roleIds, r.id] : roleIds.filter((x) => x !== r.id)); }} />{rname(r)}</label></li>
+                <li key={r.id}><label className="flex items-center gap-2 px-1 py-0.5"><PlainInput type="yes_no" code={`role_${r.code}`} value={roleIds.includes(r.id) ? 'true' : ''} onChange={(v) => { setRoleIds(v === 'true' ? [...roleIds, r.id] : roleIds.filter((x) => x !== r.id)); }} extra={{ testid: `assign-role-${r.code}` }} />{rname(r)}</label></li>
               ))}
             </ul>
           )}
