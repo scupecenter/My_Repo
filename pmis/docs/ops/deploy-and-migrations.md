@@ -70,3 +70,7 @@ Never delete a row of `pmis_admin.migrations` for a migration that finished corr
 5. When it ends, check the API: the service is active, and `GET /health` answers (see `pmis/infra/RUNBOOK.md`).
 6. Sign in, open the Site Master list and one register. Check `GET /admin/deployments` shows the new commit and migrations.
 7. If something is wrong, do not roll the code back by hand. Report it with the log; a rollback of the database means restoring the backup of step 2 together with the previous commit, and the owner decides.
+
+## Check before merging a migration
+
+A migration that has a mirror under `pmis/db/sql/` must have the same number in both names (`NNNN_name.sql` and `migrations/NNNN_name/`), the same text byte for byte, and a header line that names the mirror file. Check this at merge time, after any renumbering to a free number: list both names, run `cmp` on the two files, and read the header.
