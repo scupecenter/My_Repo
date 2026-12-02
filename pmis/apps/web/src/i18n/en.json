@@ -3845,6 +3845,8 @@
     "t_approval_escalated": "Approval escalated",
     "t_task_idle": "Task idle",
     "t_test_notification": "Test notification",
+    "t_scheduled_draft_skipped": "Scheduled draft skipped",
+    "t_scheduled_draft_created": "Scheduled draft created",
     "t_level_has_no_holder": "Level has no holder",
     "p_escalation_notice": "Escalated: {{x}}",
     "p_sla_escalation": "SLA escalation: {{x}}",

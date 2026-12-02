@@ -3861,6 +3861,8 @@
     "t_approval_escalated": "تم تصعيد الاعتماد",
     "t_task_idle": "مهمة بلا نشاط",
     "t_test_notification": "إشعار تجريبي",
+    "t_scheduled_draft_skipped": "تم تخطي مسودة مجدولة",
+    "t_scheduled_draft_created": "تم إنشاء مسودة مجدولة",
     "t_level_has_no_holder": "مستوى بلا مسؤول",
     "p_escalation_notice": "تصعيد: {{x}}",
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
