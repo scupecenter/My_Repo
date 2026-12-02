@@ -15,7 +15,8 @@ import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { exifWallToInstant, readExifDate } from '../documents/exif';
+import { exifWallToInstant } from '../documents/exif';
+import { readExif } from '../media/exif-reader';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
@@ -507,7 +508,7 @@ export class SnagsService {
     if (!sn.ok) return reject(sn.reason, sn.detail);
     const ext = sn.ext === 'jpeg' ? 'jpg' : sn.ext;
     if ((!sn.image && !sn.video) || !rules.formats.map((f) => f.toLowerCase()).includes(ext)) reject('format_not_allowed', `Photos of this snag type are ${rules.formats.join(', ')}.`, { allowed: rules.formats });
-    const wall = ['jpg', 'tiff', 'heic'].includes(ext) ? readExifDate(file.buffer) : null;
+    const wall = ['jpg', 'tiff', 'heic'].includes(ext) ? readExif(file.buffer).capture_wall : null;
     // Q232: the EXIF wall clock is read in Africa/Tripoli; the tolerance is the setting qc.exif_tolerance_hours (the database checks again)
     const capture = wall ? exifWallToInstant(wall) : null;
     const tolMs = Number((await this.db.tx.$queryRaw<{ h: number }[]>`SELECT extract(epoch FROM qc_exif_tolerance())::float8 / 3600 AS h`)[0]?.h ?? EXIF_TOLERANCE_HOURS_DEFAULT) * 3600 * 1000;
