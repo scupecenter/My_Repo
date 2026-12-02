@@ -256,4 +256,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 | 2026-12-02 | AI evaluation set | Golden cases fixture + pure runner (`ai-eval.ts`), CI runs against a fake model; real-model run reuses the foundation connection | docs/spec/ai-evaluation.md |
 | 2026-12-02 | AI audit retention | `ai.config.retention_days` (7..3650, default 365) + daily sweep `ai_retention_tick` on the scheduler (registry code ai_retention); migration 1662 | docs/spec/ai-foundation.md |
 | 2026-12-02 | AI answer citations (spec) | Every AI feature answer carries the records it used, server-assembled, one click to open; binding on all feature PRs | docs/spec/ai-answer-citations.md |
-| 2026-12-02 | Field masking for AI/feed (spec) | Per-field mask list (ai/feed/both), omit not scramble, one list two enforcement points; owner questions open | docs/spec/ai-field-masking.md |
+| 2026-12-02 | Field masking for AI/feed (spec) | One masked-fields list in `privacy.masked_fields` (ai/feed/both per field), masked values omitted, BI feed under scope `reports:bi_read`; manage-right and seed-default questions open | docs/spec/ai-field-masking.md |
