@@ -34,7 +34,8 @@ describe('GET /matrix/coverage', () => {
     const r = await api.call('get', '/matrix/coverage');
     expect(r.status).toBe(200);
     const b = r.body;
-    expect(b.regions.length).toBe(7);
+    // recomputed from the live data: another suite on the shared database may add a region
+    expect(b.regions.length).toBe((await db.query('SELECT count(*)::int AS n FROM regions')).rows[0].n);
     let cells = 0;
     const by: Record<string, number> = { ok: 0, empty: 0, no_active_holder: 0 };
     for (const row of b.rows) {
@@ -61,14 +62,14 @@ describe('GET /matrix/coverage', () => {
       const g = await db.query('SELECT count(*)::int AS n FROM permission_grants WHERE module_key = $1', [m.module_key]);
       expect(g.rows[0].n).toBe(0);
     }
+    await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     const grants = await db.query('SELECT count(*)::int AS n FROM permission_grants');
-    await db.query('BEGIN');
     await db.query('SELECT modules_no_grants_notify()');
     const again = await db.query('SELECT modules_no_grants_notify() AS n');
     expect(again.rows[0].n).toBe(0);
     const dup = await db.query(`SELECT count(*)::int AS n FROM (SELECT user_id, module_key FROM notifications WHERE kind = 'module_no_grants' GROUP BY 1, 2 HAVING count(*) > 1) x`);
     expect(dup.rows[0].n).toBe(0);
-    await db.query('ROLLBACK');
     expect((await db.query('SELECT count(*)::int AS n FROM permission_grants')).rows[0].n).toBe(grants.rows[0].n);
+    await db.query('ROLLBACK');
   });
 });

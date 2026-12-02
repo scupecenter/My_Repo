@@ -202,7 +202,7 @@ describe('Registers reachable from the navigation', () => {
   it('lists every enabled register in the sidebar, by the server nav, and nothing else', async () => {
     await signIn('pm');
     renderApp(<Routes><Route element={<Shell />}><Route path="*" element={<div />} /></Route></Routes>, { route: '/my-work' });
-    const links: Record<string, string> = { contractors: 'contractors', warehouse: '/warehouse', quality: 'quality', issues: 'issues', risks: 'risks', change_control: 'change_control', readiness: 'readiness_handover', as_built: 'as_built', meetings: 'meetings', rf_design: 'rf_design', acquisition: 'acquisition' };
+    const links: Record<string, string> = { contractors: '/companies', warehouse: '/warehouse', quality: 'quality', issues: 'issues', risks: 'risks', change_control: 'change_control', readiness: 'readiness_handover', as_built: 'as_built', meetings: 'meetings', rf_design: 'rf_design', acquisition: 'acquisition' };
     for (const [k, to] of Object.entries(links)) expect((await screen.findByTestId(`nav-${k}`)).getAttribute('href')).toBe(to.startsWith('/') ? to : `/registers/${to}`);
     expect(screen.queryByTestId('registers-soon')).not.toBeInTheDocument();
   });

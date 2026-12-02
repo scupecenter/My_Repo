@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { optimisticPatch } from '@/lib/optimistic';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 
@@ -64,7 +65,13 @@ export function useHomePinOps() {
   const settle = () => void qc.invalidateQueries({ queryKey: PIN_KEY });
   return {
     pin: useMutation<{ view_id: string; pinned_home: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/pin`, { body: {} }), onSuccess: settle }),
-    unpin: useMutation<{ view_id: string; pinned_home: boolean }, ApiError, string>({ mutationFn: (id) => api.post(`/saved-views/${id}/unpin`, { body: {} }), onSuccess: settle }),
+    // UX-3: an unpin takes the pin off the home page at once; a failed call puts it back.
+    unpin: useMutation<{ view_id: string; pinned_home: boolean }, ApiError, string, { rollback: () => void }>({
+      mutationFn: (id) => api.post(`/saved-views/${id}/unpin`, { body: {} }),
+      onMutate: async (id) => ({ rollback: await optimisticPatch<HomeViewPin[]>(qc, PIN_KEY, (d) => d.filter((p) => p.view_id !== id)) }),
+      onError: (_e, _id, ctx) => ctx?.rollback(),
+      onSettled: settle,
+    }),
   };
 }
 
@@ -77,7 +84,8 @@ export const importLocalViews = (screen: string, items: LocalView[]) =>
 
 // ---------------------------------------------------------------------------------------------------------------- drafts (Q115)
 const dpath = (key: string) => `/me/drafts/${key}`;
-export const getDraft = (key: string) => api.get<Draft>(dpath(key)).catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
+// N-031: `optional=true` answers 204 for a draft that is not there, so no 404 shows in the browser console; a 404 (target no longer readable) still maps to null.
+export const getDraft = (key: string) => api.get<Draft | undefined>(dpath(key), { query: { optional: 'true' } }).then((d) => d ?? null).catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
 export const saveDraft = (key: string, payload: Record<string, unknown>, base: number | null) => api.put<Draft>(dpath(key), { body: { payload, base_version: base } });
 export const discardDraft = (key: string) => api.del<void>(dpath(key));
 
