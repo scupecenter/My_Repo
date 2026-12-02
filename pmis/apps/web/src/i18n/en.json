@@ -1645,7 +1645,7 @@
     "section_screens_dashboard": "Dashboard",
     "section_screens_tables": "Tables (Display)",
     "section_screens_records": "Records",
-    "section_screens_daily-plan": "My Work (Daily Plan)",
+    "section_screens_daily-plan": "My Work (Daily Plan)", "section_screens_weekly-status": "Weekly status",
     "section_screens_pm-schedules": "Preventive maintenance",
     "tab_ddl": "DDL",
     "tab_data": "Data",
@@ -3991,7 +3991,7 @@
     "empty_hint": "Leads publish one update per region or team each week.",
     "health_board": "Region health",
     "missing_update": "Missing update",
-    "missing_hint": "No update posted for this week yet."
+    "missing_hint": "No update posted for this week yet.", "site": "Site (optional)", "site_note": "A region update names only a site of its region."
   },
   "dashWidgets": {
     "open": "Customize my dashboard",
@@ -8761,6 +8761,16 @@
     "never": "Never changed. Replies are on.",
     "readonly": "Only a System Admin can change this.",
     "confirm": "Save the comment thread settings?"
+  },
+  "statuslink":   {
+    "title": "Site on a status update",
+    "note": "A weekly status update can name one site. It changes nothing about who reads or writes updates.",
+    "enabled": "Allow naming a site on a weekly status update",
+    "enabled_note": "A region update names only a site of its region. When off, the site field is refused; updates already written stay as they are.",
+    "updated": "Last changed by {{name}} on {{when}}.",
+    "never": "Never changed. The site field is off.",
+    "readonly": "Only a System Admin or an all-regions delegate of the settings can change this.",
+    "confirm": "Save the site-on-a-status-update switch?"
   },
   "tstd": {
     "empty": "Nothing to show.",

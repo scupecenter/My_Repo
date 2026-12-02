@@ -89,13 +89,13 @@ export const useTimeReport = (f: InsightFilter & { group_by: 'holder' | 'team'; 
   useQuery({ queryKey: ['time-report', f], queryFn: () => api.get<TimeInStateReport>('/reports/time-in-state', { query: { group_by: f.group_by, region_id: f.region_id || undefined, stage_code: f.stage_code || undefined, from: f.from || undefined, to: f.to || undefined } }) });
 
 // ---------------------------------------------------------------------------------------------------------------- X7 status updates
-export type StatusFilter = { scope: string; region_id: string; team: string };
+export type StatusFilter = { scope: string; region_id: string; team: string; site_id: string };
 /** Region health (0.15.241, item 12): the current-week health of every visible region plus the missing-update flag. */
 export const useRegionHealth = () => useQuery({ queryKey: ['region-health'], queryFn: () => api.get<RegionHealthBoard>('/status-updates/region-health') });
 export const useStatusUpdates = (f: StatusFilter) =>
   useInfiniteQuery({
     queryKey: ['status-updates', f], initialPageParam: '' as string,
-    queryFn: ({ pageParam }) => api.get<Page<StatusUpdate>>('/status-updates', { query: { scope: f.scope || undefined, region_id: f.region_id || undefined, team: f.team || undefined, limit: 20, cursor: pageParam } }),
+    queryFn: ({ pageParam }) => api.get<Page<StatusUpdate>>('/status-updates', { query: { scope: f.scope || undefined, region_id: f.region_id || undefined, team: f.team || undefined, site_id: f.site_id || undefined, limit: 20, cursor: pageParam } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 export function useStatusOps() {
@@ -103,9 +103,20 @@ export function useStatusOps() {
   const settle = () => void qc.invalidateQueries({ queryKey: ['status-updates'] });
   return {
     post: useMutation<StatusUpdate, ApiError, StatusUpdateInput>({ mutationFn: (body) => api.post<StatusUpdate>('/status-updates', { body }), onSuccess: settle }),
-    edit: useMutation<StatusUpdate, ApiError, { u: StatusUpdate; health?: StatusHealth; summary?: string }>({
-      mutationFn: ({ u, health, summary }) => api.patch<StatusUpdate>(`/status-updates/${u.id}`, { version: u.version, body: { ...(health ? { health } : {}), ...(summary !== undefined ? { summary } : {}) } }), onSuccess: settle }),
+    edit: useMutation<StatusUpdate, ApiError, { u: StatusUpdate; health?: StatusHealth; summary?: string; site_id?: string | null }>({
+      mutationFn: ({ u, health, summary, site_id }) => api.patch<StatusUpdate>(`/status-updates/${u.id}`, { version: u.version, body: { ...(health ? { health } : {}), ...(summary !== undefined ? { summary } : {}), ...(site_id !== undefined ? { site_id } : {}) } }), onSuccess: settle }),
   };
+}
+
+/** 0.15.4230 (gap 28): the site-on-a-status-update switch. Every signed-in user reads (the Weekly status form needs it). */
+export type StatusSiteLink = import('./schema').components['schemas']['StatusSiteLink'];
+export const useStatusSiteLink = () => useQuery({ queryKey: ['status-site-link'], queryFn: () => api.get<StatusSiteLink>('/settings/status-site-link'), staleTime: 60_000 });
+export function useSetStatusSiteLink() {
+  const qc = useQueryClient();
+  return useMutation<StatusSiteLink, ApiError, { version: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/status-site-link', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['status-site-link'] }),
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------- frozen plans (0.15.480)

@@ -20,12 +20,13 @@ const postSchema = z
     team: z.enum(['cw', 'te']).optional(),
     health,
     summary: z.string().trim().min(1).max(4000),
+    site_id: z.string().uuid().nullable().optional(),
   })
   .strict();
 const patchSchema = z
-  .object({ health: health.optional(), summary: z.string().trim().min(1).max(4000).optional() })
+  .object({ health: health.optional(), summary: z.string().trim().min(1).max(4000).optional(), site_id: z.string().uuid().nullable().optional() })
   .strict()
-  .refine((v) => v.health !== undefined || v.summary !== undefined, 'send health or summary');
+  .refine((v) => v.health !== undefined || v.summary !== undefined || v.site_id !== undefined, 'send health, summary or site_id');
 
 interface Row {
   id: string;
@@ -41,11 +42,15 @@ interface Row {
   created_at: Date;
   updated_at: Date;
   editable: boolean;
+  site_id: string | null;
+  site_code: string | null;
+  site_name: string | null;
   ts: string;
 }
 
-export interface StatusUpdateDto extends Omit<Row, 'author_id' | 'ts'> {
+export interface StatusUpdateDto extends Omit<Row, 'author_id' | 'ts' | 'site_id' | 'site_code' | 'site_name'> {
   author: UserRefDto;
+  site: { id: string; site_code: string; name: string } | null;
 }
 
 /** Region health (contract 0.15.241, item 12): one row per visible region; the update fields are null when nothing was posted this week. */
@@ -76,16 +81,17 @@ export class StatusUpdatesService {
       SELECT u.id::text AS id, u.scope, u.region_id, u.team, u.week_start::text AS week_start, (u.week_start + 6)::text AS week_end, u.health, u.summary,
         u.author_id::text AS author_id, u.version, u.created_at, u.updated_at,
         (u.author_id = ${auth.user.id}::uuid AND cal_today() <= u.week_start + 6) AS editable,
+        u.site_id::text AS site_id, s.site_code, s.name AS site_name,
         to_char(u.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ts
-      FROM status_updates u WHERE ${where} ${tail}`);
+      FROM status_updates u LEFT JOIN sites s ON s.id = u.site_id WHERE ${where} ${tail}`);
   }
 
   private async dtos(rows: Row[]): Promise<StatusUpdateDto[]> {
     const refs = await this.view.userRefs([...new Set(rows.map((r) => r.author_id))]);
     const unknown: UserRefDto = { id: '00000000-0000-0000-0000-000000000000', display_name: 'Unknown', employee_id: null };
-    return rows.map(({ author_id, ts, ...r }) => {
+    return rows.map(({ author_id, ts, site_id, site_code, site_name, ...r }) => {
       void ts;
-      return { ...r, author: refs.get(author_id) ?? unknown };
+      return { ...r, author: refs.get(author_id) ?? unknown, site: site_id && site_code ? { id: site_id, site_code, name: site_name ?? '' } : null };
     });
   }
 
@@ -114,6 +120,11 @@ export class StatusUpdatesService {
     if (week) {
       if (!isCalendarDate(week)) throw problems.validation([{ path: '/week_start', code: 'invalid', message: 'week_start is a date.' }]);
       conds.push(Prisma.sql`u.week_start = ${week}::date`);
+    }
+    const site = oneParam(q, 'site_id');
+    if (site) {
+      if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+      conds.push(Prisma.sql`u.site_id = ${site}::uuid`);
     }
     if (cursor) conds.push(Prisma.sql`(u.week_start, u.created_at, u.id) < (${cursor[0] as string}::date, ${cursor[1] as string}::timestamptz, ${cursor[2] as string}::uuid)`);
     const rows = await this.select(auth, Prisma.join(conds, ' AND '), Prisma.sql`ORDER BY u.week_start DESC, u.created_at DESC, u.id DESC LIMIT ${limit + 1}`);
@@ -168,7 +179,7 @@ export class StatusUpdatesService {
     const b = parse(postSchema, raw);
     await this.access.requireRegions('sites', 'view');
     const id = await this.call<string>(
-      Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text)::text AS r`);
+      Prisma.sql`SELECT x_status_post(${b.scope}::text, ${b.region_id ?? null}::int, ${b.team ?? null}::text, ${b.health}::text, ${b.summary}::text, ${b.site_id ?? null}::uuid)::text AS r`);
     return this.one(auth, id);
   }
 
@@ -178,7 +189,7 @@ export class StatusUpdatesService {
     await this.access.requireRegions('sites', 'view');
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     await this.call<unknown>(
-      Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text)) v`);
+      Prisma.sql`SELECT true AS r FROM (SELECT x_status_edit(${id}::uuid, ${version}::int, ${b.health ?? null}::text, ${b.summary ?? null}::text, ${b.site_id === undefined ? null : b.site_id}::uuid, ${b.site_id !== undefined}::boolean)) v`);
     return this.one(auth, id);
   }
 }

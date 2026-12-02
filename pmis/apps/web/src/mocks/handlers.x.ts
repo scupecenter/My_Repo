@@ -9,6 +9,7 @@ import { weekStartOf } from '@/lib/x';
 import { ballFor, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
 import { find, guard, page, problem } from './handlers';
 import { threadFields } from './commentThreads';
+import { statusSiteLinkOn } from './statusSiteLink';
 import { staffRef, uid } from './ids';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, siteTasks } from './sites';
 
@@ -337,12 +338,13 @@ export const xHandlers = [
   http.get(`${B}/status-updates`, ({ request }) => {
     const g = guard(); if (g) return g;
     const q = new URL(request.url).searchParams;
-    const limit = Number(q.get('limit') ?? 50), scope = q.get('scope'), region = q.get('region_id'), team = q.get('team');
+    const limit = Number(q.get('limit') ?? 50), scope = q.get('scope'), region = q.get('region_id'), team = q.get('team'), site = q.get('site_id');
     if (scope && !['region', 'team'].includes(scope)) return invalid('/scope');
     if (region && !/^[1-7]$/.test(region)) return invalid('/region_id');
+    if (site && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(site)) return invalid('/site_id');
     const today = tripoliToday();
     const rows = db().x.statuses
-      .filter((u) => (!scope || u.scope === scope) && (!region || u.region_id === Number(region)) && (!team || u.team === team))
+      .filter((u) => (!scope || u.scope === scope) && (!region || u.region_id === Number(region)) && (!team || u.team === team) && (!site || u.site?.id === site))
       .sort((a, b) => (a.week_start < b.week_start ? 1 : a.week_start > b.week_start ? -1 : a.created_at < b.created_at ? 1 : -1))
       .map((u) => ({ ...u, editable: u.author.id === me().id && today <= u.week_end }));
     const from = Number(q.get('cursor') ? atob(q.get('cursor') as string) : 0) || 0;
@@ -364,19 +366,28 @@ export const xHandlers = [
   }),
   http.post(`${B}/status-updates`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { scope?: string; region_id?: number; team?: string; health?: string; summary?: string };
+    const b = (await request.json()) as { scope?: string; region_id?: number; team?: string; health?: string; summary?: string; site_id?: string | null };
     if (!['region', 'team'].includes(b.scope ?? '')) return invalid('/scope');
     if (b.scope === 'region' && !b.region_id) return invalid('/region_id', 'required');
     if (b.scope === 'region' && b.team) return invalid('/team');
     if (b.scope === 'team' && !b.team) return invalid('/team', 'required');
     if (!['on_track', 'at_risk', 'off_track'].includes(b.health ?? '')) return invalid('/health');
     if (!b.summary?.trim() || b.summary.length > 4000) return invalid('/summary');
+    let site: StatusUpdate['site'] = null;
+    if (b.site_id) {
+      if (!statusSiteLinkOn()) return problem(403, 'action_forbidden', 'A site on a status update is off (Settings > Weekly status).');
+      const si = siteIndex(b.site_id);
+      if (si < 0 || si >= SITE_COUNT) return problem(404, 'not_found', 'The site does not exist or is not visible to you.');
+      const m = siteMeta(si);
+      if (b.scope === 'region' && m.region_id !== b.region_id) return invalid('/site_id');
+      site = { id: m.id, site_code: m.code, name: m.name };
+    }
     if (!isLead() || (viewer()?.key === 'reviewer' && !b.region_id)) return problem(403, 'action_forbidden', 'Only a lead of this region, or a System Admin, writes its status update.');
     const today = tripoliToday();
     const week = weekStartOf(today);
     const end = new Date(`${week}T00:00:00Z`); end.setUTCDate(end.getUTCDate() + 6);
     const at = new Date().toISOString();
-    const u: StatusUpdate = { id: crypto.randomUUID(), scope: b.scope as 'region', region_id: b.region_id ?? null, team: (b.team as 'cw') ?? null, week_start: week, week_end: end.toISOString().slice(0, 10), health: b.health as 'on_track', summary: b.summary.trim(), author: me(), version: 1, created_at: at, updated_at: at, editable: true };
+    const u: StatusUpdate = { id: crypto.randomUUID(), scope: b.scope as 'region', region_id: b.region_id ?? null, team: (b.team as 'cw') ?? null, week_start: week, week_end: end.toISOString().slice(0, 10), health: b.health as 'on_track', summary: b.summary.trim(), site, author: me(), version: 1, created_at: at, updated_at: at, editable: true };
     db().x.statuses.push(u); save();
     return HttpResponse.json(u, { status: 201, headers: { ETag: '"1"' } });
   }),
@@ -387,12 +398,23 @@ export const xHandlers = [
     const h = request.headers.get('If-Match');
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== u.version) return problem(412, 'precondition_failed', 'The update changed; reload and retry');
-    const b = (await request.json()) as { health?: string; summary?: string };
-    if (!Object.keys(b).length || Object.keys(b).some((k) => !['health', 'summary'].includes(k))) return invalid('/');
+    const b = (await request.json()) as { health?: string; summary?: string; site_id?: string | null };
+    if (!Object.keys(b).length || Object.keys(b).some((k) => !['health', 'summary', 'site_id'].includes(k))) return invalid('/');
     if (u.author.id !== me().id || !isLead()) return problem(403, 'action_forbidden', 'Only the author edits a status update.');
     if (tripoliToday() > u.week_end) return problem(409, 'invalid_transition', 'The week of this update has ended.');
     if (b.health) { if (!['on_track', 'at_risk', 'off_track'].includes(b.health)) return invalid('/health'); u.health = b.health as 'on_track'; }
     if (b.summary !== undefined) { if (!b.summary.trim() || b.summary.length > 4000) return invalid('/summary'); u.summary = b.summary.trim(); }
+    if (b.site_id !== undefined) {
+      if (b.site_id === null) u.site = null;
+      else {
+        if (!statusSiteLinkOn()) return problem(403, 'action_forbidden', 'A site on a status update is off (Settings > Weekly status).');
+        const si = siteIndex(b.site_id);
+        if (si < 0 || si >= SITE_COUNT) return problem(404, 'not_found', 'The site does not exist or is not visible to you.');
+        const m = siteMeta(si);
+        if (u.scope === 'region' && m.region_id !== u.region_id) return invalid('/site_id');
+        u.site = { id: m.id, site_code: m.code, name: m.name };
+      }
+    }
     u.version += 1; u.updated_at = new Date().toISOString(); save();
     return HttpResponse.json({ ...u, editable: true }, { headers: { ETag: `"${u.version}"` } });
   }),
