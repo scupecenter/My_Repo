@@ -39,7 +39,7 @@ describe.each(CASES)('hidden custom fields on the %s register', (key, entity, da
     const mk = async (c: string): Promise<string> =>
       (await db.query(`INSERT INTO field_definitions (entity_type, code, label_en, label_ar, data_type, is_active) VALUES ($1::"FieldEntityType", $2, $2, 'حقل', 'text', true) RETURNING id::text AS id`, [entity, `${c}_${TAG}`])).rows[0].id as string;
     const vis = `vis_${TAG}`, hid = `hid_${TAG}`, rd = `rd_${TAG}`;
-    const fVis = await mk('vis'); const fHid = await mk('hid'); const fRd = await mk('rd');
+    await mk('vis'); const fHid = await mk('hid'); const fRd = await mk('rd');
     const rec = await createRec(t, data, { custom: { [vis]: 'a', [hid]: 'secret', [rd]: 'b' } });
     expect(rec.custom[hid]).toBe('secret');                                     // an unruled role sees every field (no rule = edit)
     const rule = (f: string, role: string, access: string) => db.query(`INSERT INTO field_permissions (field_id, role_id, access) VALUES ($1::uuid, $2::uuid, $3::"FieldAccess")`, [f, role, access]);
