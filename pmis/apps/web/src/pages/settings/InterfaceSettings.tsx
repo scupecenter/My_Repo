@@ -153,6 +153,17 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-comment-engine">
+        <div>
+          <h2 className="font-bold">{t('ui.ce_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.ce_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" disabled={!can} data-testid="ui-ce-enabled" checked={v.comment_engine?.enabled === true} onChange={(e) => set('comment_engine', { enabled: e.target.checked })} />
+          {t('ui.ce_enabled')}
+        </label>
+        <FieldErr errs={errs} path="/sections/comment_engine" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>
