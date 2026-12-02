@@ -29651,7 +29651,7 @@ components:
       required: [manager, reports, can_message_anyone, open]
       properties:
         manager: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-        reports: { type: array, items: [{ $ref: '#/components/schemas/UserRef' }] }
+        reports: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
         can_message_anyone: { type: boolean }
         open: { type: boolean, description: '0.15.2100: open messaging is on (D1) - pick any registered user with `GET /users/picker`.' }
     MessageThreadSummary:
@@ -29738,6 +29738,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/MessagingFeatures'
         - type: object
+          required: [version, can_edit]
           properties:
             updated_at: { type: [string, 'null'], format: date-time }
             updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
