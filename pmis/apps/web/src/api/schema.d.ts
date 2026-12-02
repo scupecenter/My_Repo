@@ -8221,7 +8221,7 @@ export interface paths {
         get: operations["getMediaTimelapseSettings"];
         /**
          * Set the photo timelapse settings (reason, step-up, If-Match, audited) (0.15.2550)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_geo_update` with before and after.
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the same values is 409. One audit row `media_timelapse_update`.
          */
         put: operations["setMediaTimelapseSettings"];
         post?: never;
@@ -8240,7 +8240,7 @@ export interface paths {
         };
         /**
          * The photo timelapse of one site (0.15.2550)
-         * @description A read-only view over the Media gallery: frames in the order the photos were taken, one per day, week or month.
+         * @description A read-only view over the Media gallery (`GET /media/items`): the same items and the same visibility. Frames are in the order the photos were taken (the file's own date, else the upload time), one frame per day, week or month (the setting `group_by`), the last photo of the group; `count` is the number of photos in the group. At most `max_frames` frames (the first and the last are always kept). While the setting is off, or the gallery is off, `enabled` is false and `frames` is empty. Looks at the newest 3000 photos of the site; `truncated` is true when frames were left out. `uploaded_from` and `uploaded_to` narrow by upload day, as in the gallery.
          */
         get: operations["getMediaTimelapse"];
         put?: never;

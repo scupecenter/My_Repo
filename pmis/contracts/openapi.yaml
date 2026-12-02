@@ -12941,7 +12941,7 @@ paths:
       tags: [media]
       operationId: getMediaTimelapse
       summary: The photo timelapse of one site (0.15.2550)
-      description: A read-only view over the Media gallery (`GET /media/items`): the same items and the same visibility. Frames are in the order the photos were taken (the file's own date, else the upload time), one frame per day, week or month (the setting `group_by`), the last photo of the group; `count` is the number of photos in the group. At most `max_frames` frames (the first and the last are always kept). While the setting is off, or the gallery is off, `enabled` is false and `frames` is empty. Looks at the newest 3000 photos of the site; `truncated` is true when frames were left out. `uploaded_from` and `uploaded_to` narrow by upload day, as in the gallery.
+      description: "A read-only view over the Media gallery (`GET /media/items`): the same items and the same visibility. Frames are in the order the photos were taken (the file's own date, else the upload time), one frame per day, week or month (the setting `group_by`), the last photo of the group; `count` is the number of photos in the group. At most `max_frames` frames (the first and the last are always kept). While the setting is off, or the gallery is off, `enabled` is false and `frames` is empty. Looks at the newest 3000 photos of the site; `truncated` is true when frames were left out. `uploaded_from` and `uploaded_to` narrow by upload day, as in the gallery."
       x-db-path: media_timelapse_state
       parameters:
       - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
