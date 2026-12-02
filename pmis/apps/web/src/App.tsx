@@ -103,7 +103,7 @@ export function shareLoginTarget(loc: { pathname: string; search: string; hash: 
   return want && want !== '/' ? `/login?next=${encodeURIComponent(want)}` : '/login';
 }
 
-function Gate() {
+export function Gate() {
   const s = useSession();
   if (s.isLoading) return <LoadingSkeleton />;
   const session = s.data;
