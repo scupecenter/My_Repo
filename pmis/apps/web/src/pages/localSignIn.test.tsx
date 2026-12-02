@@ -395,7 +395,7 @@ describe('hybrid mode list', () => {
 'GET /boards/sites', 'GET /boards/tasks',
       'GET /settings/kanban-wip', 'PUT /settings/kanban-wip', 'GET /settings/dashboard', 'PUT /settings/dashboard', 'GET /settings/dashboard/snapshot-schedule',
       'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag',
-      'PUT /settings/dashboard/progress-rag', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
+      'PUT /settings/dashboard/progress-rag', 'GET /settings/rag-thresholds', 'PUT /settings/rag-thresholds', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
       'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries',
       'GET /settings/integrations/inbound', 'PUT /settings/integrations/inbound/sources/:id', 'POST /settings/integrations/inbound/sources',
       'POST /settings/integrations/inbound/sources/:id/archive', 'POST /settings/integrations/inbound/sources/:id/keys', 'POST /settings/integrations/inbound/sources/:id/preview',
