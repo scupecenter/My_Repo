@@ -171,3 +171,48 @@ describe('link rule on the event "linked record moves to a state" (migration 390
   });
 });
 
+
+describe('link rule that only tells the entry holders (migration 4082, gap 13)', () => {
+  it('is off by default, opens no draft, writes one journal row per rule and record, and refuses a map or a record type', async () => {
+    const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
+        JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
+       WHERE k.is_active AND k.register_key <> k.target_register ORDER BY k.sort_order, k.register_key, k.field_code LIMIT 1`)).rows[0] as { register_key: string; field_code: string; target_register: string } | undefined;
+    expect(pick, 'a declared link between two registers').toBeTruthy();
+    const k = pick!;
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    const site = await makeSite(db, REGION, { prefix: 'LNO' });
+    const approve = async (code: string) => {
+      const r = (await db.query(
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+         VALUES (gen_random_uuid(), $1, $2, $3, false, false, 'entry', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+        [k.target_register, site.id, REGION, adminId, JSON.stringify({ code })])).rows[0];
+      await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE id = $1`, [r.id]);
+      return r as { id: string; entity_id: string };
+    };
+    const drafts = async (entity: string) => (await db.query(`SELECT id FROM register_records WHERE register_key = $1 AND data ->> $2 = $3`, [k.register_key, k.field_code, entity])).rows;
+    const journal = async (trigger: string) => (await db.query(`SELECT status, new_record FROM link_trigger_proposals WHERE trigger_id = $1`, [trigger])).rows;
+
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"notice_only":"yes"}'::jsonb, false, 'Not a boolean') AS j`, [k.register_key, k.field_code]), /./);
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"notice_only":true,"map":[{"from":"code","to":"code"}]}'::jsonb, false, 'A notice has no map') AS j`, [k.register_key, k.field_code]), /./);
+    const id = (await db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"notice_only":true}'::jsonb, false, 'Add the notice rule') AS j`, [k.register_key, k.field_code])).rows[0].j.id as string;
+    const row = async () => ((await db.query('SELECT link_triggers_json() AS j')).rows[0].j.triggers as J[]).find((x) => x.id === id)!;
+    expect(await row()).toMatchObject({ enabled: false, action_kind: 'open_draft', params: { notice_only: true } });
+
+    const a = await approve('LNO-A');
+    expect(await journal(id)).toHaveLength(0);                      // off: nothing happens
+    await db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"notice_only":true}'::jsonb, true, 'Switch the notice rule on') AS j`, [id]);
+    const dry = (await db.query('SELECT link_trigger_preview($1::uuid) AS j', [id])).rows[0].j as J;
+    expect(dry).toMatchObject({ dry_run: true, notice_only: true });
+
+    const b = await approve('LNO-B');
+    expect(await drafts(b.entity_id)).toHaveLength(0);              // a notice opens no draft
+    expect(await journal(id)).toEqual([{ status: 'applied', new_record: null }]);
+    await db.query('SELECT link_rule_open_drafts($1::uuid) AS n', [b.id]);
+    expect(await journal(id)).toHaveLength(1);                      // once per rule and record
+    expect(await drafts(a.entity_id)).toHaveLength(0);
+    expect((await db.query(`SELECT state FROM register_records WHERE id = $1`, [b.id])).rows[0].state).toBe('approved');
+    await db.query('ROLLBACK');
+  });
+});

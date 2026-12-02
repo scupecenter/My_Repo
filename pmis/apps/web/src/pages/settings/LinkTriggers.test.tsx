@@ -65,6 +65,21 @@ describe('Link triggers (0.15.488)', () => {
     expect(screen.queryByTestId('lr-state')).toBeNull();
   }, 30_000);
 
+  it('a notice-only rule clears the draft mapping and can be added (gap 13, 4082)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });
+    await screen.findByTestId('link-triggers');
+    await u.selectOptions(await screen.findByTestId('lr-link'), 'invoices.procurement_record_id');
+    await u.selectOptions(screen.getByTestId('lr-from'), 'delivery_date');
+    await u.click(screen.getByTestId('lr-notice'));
+    expect((screen.getByTestId('lr-from') as HTMLSelectElement).value).toBe('');
+    await u.type(screen.getByTestId('lr-reason'), 'tell the holders only');
+    expect(screen.getByTestId('lr-add')).toBeEnabled();
+    expect(en.linkTriggers.rule_notice).toBeTruthy();
+    expect(ar.linkTriggers.rule_notice).toBeTruthy();
+  }, 30_000);
+
   it('lists the open proposals and closes one by dismissing it', async () => {
     const u = userEvent.setup();
     await signIn('pm');

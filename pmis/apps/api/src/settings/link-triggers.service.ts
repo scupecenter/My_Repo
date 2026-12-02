@@ -32,6 +32,7 @@ const ruleSchema = z.object({
   record_type: z.string().trim().min(1).max(80).nullable().optional(),
   map: z.array(z.object({ from: fieldCode, to: fieldCode }).strict()).max(20).optional(),
   daily_cap: z.number().int().min(1).max(200).optional(),
+  notice_only: z.boolean().optional(),
   enabled: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
@@ -64,7 +65,7 @@ export class LinkTriggersService {
     await this.requireAdmin();
     if (id !== null && !uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(ruleSchema, raw);
-    const params = JSON.stringify({ event_kind: b.event_kind ?? 'approved', to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 });
+    const params = JSON.stringify({ event_kind: b.event_kind ?? 'approved', to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50, ...(b.notice_only === true ? { notice_only: true } : {}) });
     return (await this.db.tx.$queryRaw<{ j: { id: string } }[]>(Prisma.sql`
       SELECT link_rule_save(${id}::uuid, ${b.register_key}::text, ${b.field_code}::text, ${params}::jsonb, ${b.enabled ?? null}::boolean, ${b.reason}::text) AS j`))[0]!.j;
   }
