@@ -62,8 +62,8 @@ async function buildDatabase(adminUrl: string, dbName: string, appPassword: stri
   }
   await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
   // Migration 0013 seeds one placeholder region; the suites use regions 1 to 7, so this insert sets all seven (it renames region 1).
-  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
-    (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en`);
+  await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (1,'TRIPOLI','Tripoli','طرابلس'),(2,'MIDDLE','Middle','الوسطى'),(3,'WM','WM','الجبل الغربي'),(4,'ZAWIA','Zawia','الزاوية'),
+    (5,'BENGHAZI','Benghazi','بنغازي'),(6,'GM','GM','الجبل الأخضر'),(7,'SEBHA','Sebha','سبها') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar`);
   // Migration 0060 derives the region aliases from the regions it finds (neutral seed: only the placeholder), so the suites seed the
   // aliases of the seven test regions the same way (name, code and the Master "Area" names), idempotently.
   await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
