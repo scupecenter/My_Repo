@@ -3,7 +3,7 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LOCK_KINDS } from "../src/entity-locks/entity-locks.service";
 import { startApp, superDb } from "./helpers";
-import { Actor, makeSite, plainAdmin } from "./wf-helpers";
+import { Actor, actor, makeSite, plainAdmin } from "./wf-helpers";
 
 /** Migration 4036 (gap LNK-39): the kinds of entity_locks are a catalogue; register records and sites are lockable. */
 let app: NestExpressApplication;
@@ -44,16 +44,33 @@ describe("lock kinds catalogue (4036)", () => {
     expect((await admin.api.call("post", `/entity-locks/columns/site/name`, { reason: "Record only kind" })).status).toBe(422);
   });
 
-  it("a locked register record is refused to an interactive non-admin writer (the guard calls ent_lock_check)", async () => {
-    const rec = await db.query(`SELECT id FROM register_records LIMIT 1`);
-    if (rec.rows.length === 0) return; // no register data in this database
-    await db.query(`INSERT INTO entity_locks (target_kind, target_id, reason, locked_by) VALUES ('register_record', $1, 'Test lock', (SELECT id FROM users LIMIT 1))`, [rec.rows[0].id]);
+  it("an interactive non-admin writer is refused on a locked site and a locked register record; a System Admin and background work pass", async () => {
+    // a writer with edit rights on sites and on the register, but no administer and no System Admin
+    const writer = await actor(app, db, { level: "entry", grants: [["sites", "view"], ["sites", "edit"], ["risks", "view"], ["risks", "edit"]] });
+    const site = await makeSite(db, 5);
+    const rec = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, region_id, site_id, state, is_current) VALUES (gen_random_uuid(), 'risks', 5, $1, 'approved', true) RETURNING id`,
+      [site.id],
+    );
+    const recId = rec.rows[0].id as string;
+    expect((await admin.api.call("post", `/entity-locks/site/${site.id}`, { reason: "Freeze the identity" })).status).toBe(200);
+    expect((await admin.api.call("post", `/entity-locks/register_record/${recId}`, { reason: "Freeze the record" })).status).toBe(200);
     try {
-      expect((await db.query(`SELECT count(*)::int AS n FROM entity_locks WHERE target_kind = 'register_record' AND target_id = $1 AND unlocked_at IS NULL`, [rec.rows[0].id])).rows[0].n).toBe(1);
-      // background (no actor) updates pass the guard
-      await db.query(`UPDATE register_records SET custom = custom WHERE id = $1`, [rec.rows[0].id]);
+      // the interactive writer is refused by the guard on both kinds (the write would be allowed by their rights)
+      await db.query(`SELECT set_config('app.user_id', $1, false)`, [writer.user.id]);
+      await expect(db.query(`UPDATE sites SET name = name || ' x' WHERE id = $1`, [site.id])).rejects.toThrow(/register_locked/);
+      await expect(db.query(`UPDATE register_records SET custom = custom || '{"t":1}'::jsonb WHERE id = $1`, [recId])).rejects.toThrow(/register_locked/);
+      // a System Admin changes the locked rows
+      await db.query(`SELECT set_config('app.user_id', $1, false)`, [admin.user.id]);
+      await db.query(`UPDATE sites SET name = name || ' a' WHERE id = $1`, [site.id]);
+      await db.query(`UPDATE register_records SET custom = custom || '{"t":2}'::jsonb WHERE id = $1`, [recId]);
+      // background work (no actor) is not stopped
+      await db.query(`SELECT set_config('app.user_id', '', false)`);
+      await db.query(`UPDATE sites SET name = name || ' b' WHERE id = $1`, [site.id]);
+      await db.query(`UPDATE register_records SET custom = custom || '{"t":3}'::jsonb WHERE id = $1`, [recId]);
     } finally {
-      await db.query(`DELETE FROM entity_locks WHERE target_kind = 'register_record' AND target_id = $1`, [rec.rows[0].id]).catch(() => undefined);
+      await db.query(`SELECT set_config('app.user_id', '', false)`);
+      await db.query(`DELETE FROM entity_locks WHERE target_id IN ($1, $2)`, [site.id, recId]).catch(() => undefined);
     }
   });
 });

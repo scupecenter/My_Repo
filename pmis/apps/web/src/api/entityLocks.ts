@@ -7,6 +7,13 @@ export type EntityColumnKind = 'wh_item' | 'wh_movement' | 'daily_plan_row';
 export type EntityLock = { id: string; kind: EntityLockKind; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null };
 export type EntityColumnLock = { id: string; kind: EntityColumnKind; field: string; reason: string; locked_at: string; locked_by: string | null };
 
+export type LockKindInfo = { kind: EntityLockKind; label_en: string; record: boolean; column: boolean; right: string; open_records: number; open_columns: number };
+
+/** 4036 (LNK-39): the catalogue of lock kinds with the open locks per kind. */
+export function useLockKinds() {
+  return useQuery({ queryKey: ['entity-lock-kinds'], queryFn: () => api.get<LockKindInfo[]>('/entity-locks/kinds') });
+}
+
 export function useEntityLocks(kind: EntityLockKind, enabled = true) {
   return useQuery({
     queryKey: ['entity-locks', kind], enabled,
