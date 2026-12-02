@@ -29,6 +29,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
+import { Select } from '@/components/Select';
 
 type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
@@ -181,9 +182,9 @@ function Items() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-f-serial" checked={f.serial_tracked} onChange={(e) => set('serial_tracked')(e.target.checked)} />{t('wh.serial')}</label>
             {fe.serial_tracked && <p role="alert" data-testid="wh-error-serial_tracked" className="text-lateInk">{fe.serial_tracked}</p>}
             <label className="block text-sm font-semibold">{t('wh.code_source')}
-              <select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>
+              <Select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>
                 {['master', 'internal_provisional'].map((c) => <option key={c} value={c}>{t(`wh.cs_${c}`)}</option>)}
-              </select>
+              </Select>
             </label>
             <label className="block text-sm font-semibold">{t('wh.expiry_date')}
               <DateInput className="input mt-1 font-normal" data-testid="wh-f-expiry_date" value={f.expiry_date} onChange={(e) => set('expiry_date')(e.target.value)} />
@@ -192,9 +193,9 @@ function Items() {
             {cols.map((c) => (
               <label key={c.code} className="block text-sm font-semibold">{colLabel(c)}
                 {c.data_type === 'bool' ? (
-                  <select className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))}>
+                  <Select className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))}>
                     <option value="" />{['true', 'false'].map((b) => <option key={b} value={b}>{t(b === 'true' ? 'wh.yes' : 'wh.no')}</option>)}
-                  </select>
+                  </Select>
                 ) : (
                   c.data_type === 'date'
                     ? <DateInput className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))} />
@@ -209,10 +210,10 @@ function Items() {
                     <span className="min-w-28">{r.need_unit}</span>
                     <input type="number" min={0} step="any" className="input w-24" aria-label={`${t('wh.need')} ${r.need_unit}`} data-testid={`wh-f-rule-qty-${i}`} value={r.quantity ?? ''}
                       onChange={(e) => setRule(i, { quantity: e.target.value === '' ? null : Number(e.target.value) })} />
-                    <select className="input w-auto" aria-label={t('wh.status')} data-testid={`wh-f-rule-status-${i}`} value={r.status ?? 'pending_configuration'}
+                    <Select className="input w-auto" aria-label={t('wh.status')} data-testid={`wh-f-rule-status-${i}`} value={r.status ?? 'pending_configuration'}
                       onChange={(e) => setRule(i, { status: e.target.value as Rule['status'] })}>
                       {['confirmed', 'pending_configuration'].map((c) => <option key={c} value={c}>{t(`wh.rs_${c}`)}</option>)}
-                    </select>
+                    </Select>
                   </div>
                 ))}
                 {fe.need_rules && <p role="alert" data-testid="wh-error-need_rules" className="text-lateInk">{fe.need_rules}</p>}
@@ -253,9 +254,9 @@ function Movements() {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
         filter={<UnifiedFilter screen="warehouse-movements" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />}
-        extra={<select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        extra={<Select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
-        </select>}
+        </Select>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
     </div>
@@ -341,9 +342,9 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
       <p className="text-sm"><b className="mono">{row.item_code}</b> {row.item_name}</p>
       <p className="text-sm text-mute" data-testid="wh-qx-free">{t('wh.qx_available', { count: free })}</p>
       <label className="block text-sm font-semibold">{t('wh.qx_kind')}
-        <select className="input mt-1 font-normal" data-testid="wh-qx-kind" value={kind} onChange={(e) => setKind(e.target.value as ExitKind)}>
+        <Select className="input mt-1 font-normal" data-testid="wh-qx-kind" value={kind} onChange={(e) => setKind(e.target.value as ExitKind)}>
           {EXIT_KINDS.map((k) => <option key={k} value={k}>{t(`wh.qx_${k}`)}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="block text-sm font-semibold">{t('wh.qx_qty')}
         <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-qx-qty" value={qty} onChange={(e) => setQty(e.target.value)} />
@@ -403,9 +404,9 @@ function Dispatch() {
       <StandardTable<(typeof items)[number]> screen="warehouse-dispatch" testid="wh-dispatch-table" cols={stdCols} rows={items} rowId={(d) => d.site_id} rowTestId={(d) => `wh-dispatch-${d.site_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-dispatch" noun="items"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-dispatch" value={{ status }} empty={{ status: '' }} onApply={(v) => setStatus(String(v.status ?? ''))} />}
-        extra={<select className="input w-auto" aria-label={t('wh.need_status')} data-testid="wh-dispatch-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
+        extra={<Select className="input w-auto" aria-label={t('wh.need_status')} data-testid="wh-dispatch-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.all_statuses')}</option>{['complete', 'short', 'pending_configuration'].map((x) => <option key={x} value={x}>{t(`wh.ns_${x}`)}</option>)}
-        </select>} />
+        </Select>} />
     </div>
   );
 }
@@ -446,9 +447,9 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
           <InlinePanel testid="wh-vendor-panel" title={t('wh.vendor_edit', { region: rn(edit.region_id) })} onClose={() => setEdit(null)} busy={save.isPending}
             error={save.isError ? registerErrorMessage(t, save.error) : null}
             onSubmit={(reason) => save.mutate({ region_id: edit.region_id, version: edit.version, wl_vendor: v === '' ? null : (v as 'Cambium' | 'Intracom'), reason }, { onSuccess: () => setEdit(null) })}>
-            <select className="input w-auto" aria-label={t('wh.vendor_pick')} data-testid="wh-vendor-select" value={v} onChange={(e) => setV(e.target.value)}>
+            <Select className="input w-auto" aria-label={t('wh.vendor_pick')} data-testid="wh-vendor-select" value={v} onChange={(e) => setV(e.target.value)}>
               <option value="">{t('wh.vendor_unset')}</option><option value="Cambium">Cambium</option><option value="Intracom">Intracom</option>
-            </select>
+            </Select>
           </InlinePanel>
         </div>
       )}

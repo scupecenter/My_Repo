@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { FieldErr } from './Calendar';
+import { Switch } from '@/components/ui';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -41,10 +42,7 @@ export function MapSettings() {
     <div className="space-y-4" data-testid="page-map-settings">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-          {t('maps.enabled')}
-        </label>
+        <Switch label={t('maps.enabled')} disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.tile_url')}</span>
           <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="/tiles/{z}/{x}/{y}.png" data-testid="maps-tile-url" value={v.tile_url}

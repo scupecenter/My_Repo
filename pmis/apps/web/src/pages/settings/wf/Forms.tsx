@@ -6,6 +6,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { TaskPicker } from './Dialogs';
 import { diffCount, findCycle, type Diff, type P } from './model';
 import { Code, useArrow } from './rtl';
+import { Select } from '@/components/Select';
 
 /** A question with a reason and nothing else (deactivate, closing task, move across milestones, parallel run...). */
 export function ReasonDialog({ title, hint, onClose, onSubmit, busy, error, testid = 'wfe-reason-dialog', children }: { title: string; hint?: string; onClose: () => void; onSubmit: (reason: string) => void; busy: boolean; error: string | null; testid?: string; children?: React.ReactNode }) {
@@ -90,11 +91,11 @@ export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
       error={go && q.data && ids.length === 0 ? t('wfe.sitelocks.none') : null} onSubmit={() => setGo(true)}>
       <p className="text-sm text-mute">{t('wfe.sitelocks.hint')}</p>
       <label className="block text-sm font-semibold">{t('wfe.sitelocks.region')}
-        <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-region" value={region} onChange={(e) => { setRegion(e.target.value); setGo(false); }}>
-          <option value="">{t('wfe.sitelocks.all')}</option>{regions.map((r) => <option key={r.id} value={String(r.id)}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}</select></label>
+        <Select className="input mt-1 font-normal" data-testid="wfe-sitelocks-region" value={region} onChange={(e) => { setRegion(e.target.value); setGo(false); }}>
+          <option value="">{t('wfe.sitelocks.all')}</option>{regions.map((r) => <option key={r.id} value={String(r.id)}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}</Select></label>
       <label className="block text-sm font-semibold">{t('wfe.sitelocks.stream')}
-        <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
-          <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</select></label>
+        <Select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
+          <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</Select></label>
       <fieldset className="text-sm"><legend className="font-semibold">{t('wfe.sitelocks.action')}</legend>
         <label className="me-4"><input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> {t('locks.open')}</label>
         <label><input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> {t('locks.lock')}</label></fieldset>

@@ -9,6 +9,8 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/Select';
+import { Switch } from '@/components/ui';
 
 const NUMS: { key: 'cache_hours' | 'max_queue' | 'max_photo_mb' | 'sync_seconds'; min: number; max: number }[] = [
   { key: 'cache_hours', min: 1, max: 168 }, { key: 'max_queue', min: 5, max: 200 }, { key: 'max_photo_mb', min: 1, max: 25 }, { key: 'sync_seconds', min: 15, max: 600 },
@@ -35,20 +37,14 @@ export function FieldPwaSettings() {
     <div className="space-y-4" data-testid="page-fps">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fps.title')}</h2><p className="text-sm text-mute">{t('fps.note')}</p></div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="fps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-          {t('fps.enabled')}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
-          {t('fps.show_distance')}
-        </label>
+        <Switch label={t('fps.enabled')} disabled={!can} data-testid="fps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+        <Switch label={t('fps.show_distance')} disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
-          <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
+          <Select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
             <option value="km">{t('fps.unit_km')}</option>
             <option value="mi">{t('fps.unit_mi')}</option>
-          </select>
+          </Select>
           <FieldErr errs={errs} path="/sections/field_pwa/distance_unit" />
         </label>
         {NUMS.map((n) => (

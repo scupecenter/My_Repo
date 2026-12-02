@@ -18,6 +18,7 @@ import {
 } from '@/lib/navLayout';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
+import { Select } from '@/components/Select';
 
 type HeadingForm = { mode: 'main' } | { mode: 'sub'; main: string } | { mode: 'rename'; id: string };
 
@@ -223,10 +224,10 @@ function HeadingDialog({ title, initial, onClose, onSubmit }: {
         <label className="block text-sm font-semibold" htmlFor="nav-heading-ar">{t('navEdit.name_ar')}</label>
         <input id="nav-heading-ar" dir="rtl" lang="ar" className="input" data-testid="nav-heading-ar" maxLength={NAME_MAX} value={ar} aria-invalid={tried && !ok(ar)} onChange={(e) => setAr(e.target.value)} />
         <label className="block text-sm font-semibold" htmlFor="nav-heading-icon">{t('navEdit.icon')}</label>
-        <select id="nav-heading-icon" className="input" data-testid="nav-heading-icon" value={icon} onChange={(e) => setIcon(e.target.value)}>
+        <Select id="nav-heading-icon" className="input" data-testid="nav-heading-icon" value={icon} onChange={(e) => setIcon(e.target.value)}>
           <option value="">{t('navEdit.no_icon')}</option>
           {(Object.keys(ICONS) as Concept[]).map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        </Select>
         {tried && !valid && <p role="alert" className="text-sm text-lateInk" data-testid="nav-heading-error">{t('navEdit.name_required')}</p>}
       </div>
     </FormDialog>

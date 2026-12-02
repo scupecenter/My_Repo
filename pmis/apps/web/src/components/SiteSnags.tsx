@@ -13,6 +13,7 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
+import { Select } from '@/components/Select';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -113,9 +114,9 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
       {can('upload') && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {shots.length > 0 && (
-            <select className="input w-40" aria-label={t('snags.shot_type')} data-testid={`snag-shot-${snag.id}`} value={shot} onChange={(e) => setShot(e.target.value)}>
+            <Select className="input w-40" aria-label={t('snags.shot_type')} data-testid={`snag-shot-${snag.id}`} value={shot} onChange={(e) => setShot(e.target.value)}>
               {shots.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
+            </Select>
           )}
           <label className="btn cursor-pointer text-sm" data-testid={`snag-upload-${snag.id}`}>
             <FileUp size={14} />{t('snags.add_photo')}
@@ -170,20 +171,20 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
     }}>
       <div className="grid gap-2 sm:grid-cols-4">
         <label className="text-sm">{t('snags.type')}
-          <select className="input mt-1" data-testid="snag-raise-type" value={tid} onChange={(e) => setTypeId(e.target.value)}>
+          <Select className="input mt-1" data-testid="snag-raise-type" value={tid} onChange={(e) => setTypeId(e.target.value)}>
             {(types.data ?? []).map((x) => <option key={x.id} value={x.id}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-sm">{t('snags.scope')}
-          <select className="input mt-1" data-testid="snag-raise-scope" value={scope} onChange={(e) => setScope(e.target.value as 'CW' | 'TE')}>
+          <Select className="input mt-1" data-testid="snag-raise-scope" value={scope} onChange={(e) => setScope(e.target.value as 'CW' | 'TE')}>
             <option value="CW">CW</option><option value="TE">TE</option>
-          </select>
+          </Select>
         </label>
         <label className="text-sm">{t('snags.severity')}
-          <select className="input mt-1" data-testid="snag-raise-severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
+          <Select className="input mt-1" data-testid="snag-raise-severity" value={severity} onChange={(e) => setSeverity(e.target.value)}>
             <option value="">{t('snags.severity_choose')}</option>
             {activeSev.map((x) => <option key={x.code} value={x.code}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-sm">{t('snags.title')}
           <span className="mt-1 flex items-center gap-1">

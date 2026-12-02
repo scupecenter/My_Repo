@@ -8,6 +8,7 @@ import { displayAttrs } from '@/components/TableStandard';
 import { pin, rowPad } from '@/components/TableKit';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { Select } from '@/components/Select';
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -165,11 +166,11 @@ export function WideTable<R extends WideTableRow>({
                                 const opts = x.edit.options ?? [];
                                 return (
                                   <>
-                                  <select {...common} className="input h-7 w-40 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys}>
+                                  <Select {...common} className="input h-7 w-40 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys}>
                                     <option value="">{t('sites.wide_none')}</option>
                                     {editing.draft && !opts.some((o) => o.value === editing.draft) && <option value={editing.draft}>{editing.draft}</option>}
                                     {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                  </select>
+                                  </Select>
                                   {x.edit.hint && <span className="text-xs text-mute" data-testid={`wide-parent-hint-${k}-${c.key}`}>{x.edit.hint}</span>}
                                   </>
                                 );

@@ -5,6 +5,8 @@ import { useSetStructurePolicy, useStructurePolicy, type StructurePolicy } from 
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/Select';
+import { Switch } from '@/components/ui';
 
 type Draft = Partial<Pick<StructurePolicy, 'who_proposes' | 'who_approves' | 'two_person' | 'max_items' | 'notify_approvers' | 'notify_proposer'>>;
 
@@ -26,9 +28,9 @@ export function StructurePolicyCard() {
   const invalid = !Number.isInteger(n) || n < 1 || n > 500;
   const dirty = Object.keys(d).length > 0 && !invalid;
   const sel = (k: 'who_proposes' | 'who_approves' | 'two_person', opts: string[]) => (
-    <select id={`structp-${k}`} className="input w-auto" data-testid={`structp-${k}`} value={v[k]} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, [k]: e.target.value } as Draft)}>
+    <Select id={`structp-${k}`} className="input w-auto" data-testid={`structp-${k}`} value={v[k]} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, [k]: e.target.value } as Draft)}>
       {opts.map((o) => <option key={o} value={o}>{t(`structp.${k}_${o}`)}</option>)}
-    </select>
+    </Select>
   );
   return (
     <section className="card space-y-2 p-4" data-testid="structp-policy">
@@ -42,8 +44,8 @@ export function StructurePolicyCard() {
           <input id="structp-max" className="input w-24" type="number" min={1} max={500} dir="ltr" data-testid="structp-max" value={String(v.max_items)} disabled={!cur.can_edit} aria-invalid={invalid}
             onChange={(e) => setD({ ...d, max_items: Number(e.target.value) })} />
         </label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="structp-notify_approvers" checked={v.notify_approvers} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_approvers: e.target.checked })} />{t('structp.notify_approvers')}</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="structp-notify_proposer" checked={v.notify_proposer} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_proposer: e.target.checked })} />{t('structp.notify_proposer')}</label>
+        <Switch label={t('structp.notify_approvers')} data-testid="structp-notify_approvers" checked={v.notify_approvers} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_approvers: e.target.checked })} />
+        <Switch label={t('structp.notify_proposer')} data-testid="structp-notify_proposer" checked={v.notify_proposer} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_proposer: e.target.checked })} />
       </div>
       <p className="text-xs text-mute">{t('structp.always_note')}</p>
       {invalid && <p role="alert" className="text-sm text-lateInk">{t('importsSettings.range', { min: 1, max: 500 })}</p>}

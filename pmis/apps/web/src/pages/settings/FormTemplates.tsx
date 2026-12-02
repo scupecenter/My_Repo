@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
+import { Select } from '@/components/Select';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
@@ -192,9 +193,9 @@ export function FormTemplates() {
         <label className="block text-sm font-semibold">{t('ft.pattern')}<input className="input mono mt-1 w-full" data-testid="ft-numbering_pattern" value={f.numbering_pattern} placeholder="SSR-{YYYY}-{SEQ:4}" onChange={(e) => set('numbering_pattern', e.target.value)} />
           <span className="text-xs font-normal text-mute">{t('ft.pattern_hint')}</span></label>
         <label className="block text-sm font-semibold">{t('ft.reset')}
-          <select className="input mt-1 w-full" data-testid="ft-reset" value={f.numbering_reset} onChange={(e) => set('numbering_reset', e.target.value)}>
+          <Select className="input mt-1 w-full" data-testid="ft-reset" value={f.numbering_reset} onChange={(e) => set('numbering_reset', e.target.value)}>
             <option value="yearly">{t('ft.reset_yearly')}</option><option value="never">{t('ft.reset_never')}</option>
-          </select></label>
+          </Select></label>
         <label className="block text-sm font-semibold">{t('ft.file')}<input type="file" className="mt-1 block text-sm" accept=".html,.htm,text/html" data-testid="ft-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <label className="block text-sm font-semibold sm:col-span-2">{t('ft.bindings')}
           <textarea className="input mono mt-1 w-full" rows={3} data-testid="ft-bindings" value={f.bindings} onChange={(e) => set('bindings', e.target.value)} />

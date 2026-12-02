@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Switch } from '@/components/ui';
 
 /**
  * Administration > Settings > Screens > Finance hub: every Finance hub setting in one place. Which cards show on the page, after how many days a
@@ -36,10 +37,7 @@ export function FinanceHubSettings() {
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fhs.widgets_title')}</h2><p className="text-sm text-mute">{t('fhs.widgets_note')}</p></div>
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
-          <label key={k} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" disabled={!can} data-testid={`fh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
-            {t(`fhs.widget_${k}`)}
-          </label>
+          <Switch label={<>{t(`fhs.widget_${k}`)}</>} disabled={!can} data-testid={`fh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
         ))}
       </section>
       <section className="card space-y-3 p-4">

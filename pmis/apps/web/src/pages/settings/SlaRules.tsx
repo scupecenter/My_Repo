@@ -28,6 +28,8 @@ import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
 import { DateInput } from '@/components/DateInput';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/Select';
+import { Switch } from '@/components/ui';
 
 const SCENARIOS: DeliveryScenario[] = [
   "new_build",
@@ -177,15 +179,7 @@ function PublishDialog({
       </label>
       <span className="text-xs text-mute">{t("slaSet.tz_note")}</span>
       <FieldErr errs={errs} path="/effective_date" />
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <input
-          type="checkbox"
-          data-testid="sla-publish-apply"
-          checked={apply}
-          onChange={(e) => setApply(e.target.checked)}
-        />
-        {t("slaSet.apply")}
-      </label>
+      <Switch label={t("slaSet.apply")} data-testid="sla-publish-apply" checked={apply} onChange={(e) => setApply(e.target.checked)} />
       <p
         className="rounded-md bg-waitBg p-2 text-xs text-waitInk"
         data-testid="sla-publish-warning"
@@ -393,7 +387,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     )}
                   </td>
                   <td className="p-2">
-                    <select
+                    <Select
                       className="input w-56"
                       aria-label={`${r.task_code} ${t("slaSet.col_start")}`}
                       data-testid={`sla-start-${r.task_code}`}
@@ -413,7 +407,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                           ))}
                         </optgroup>
                       ))}
-                    </select>
+                    </Select>
                     {startErr && (
                       <p
                         role="alert"
@@ -427,7 +421,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     )}
                   </td>
                   <td className="p-2">
-                    <select
+                    <Select
                       className="input w-24"
                       aria-label={`${r.task_code} ${t("slaSet.col_calendar")}`}
                       data-testid={`sla-cal-${r.task_code}`}
@@ -438,11 +432,11 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       }
                     >
                       <option value="LY">LY</option>
-                    </select>
+                    </Select>
                   </td>
                   {/* 0.12.0 (Q13, Q136): the end event; Q135: Pending SLA Confirmation */}
                   <td className="p-2">
-                    <select
+                    <Select
                       className="input w-44"
                       aria-label={`${r.task_code} ${t("slaSet.col_end")}`}
                       data-testid={`sla-end-${r.task_code}`}
@@ -454,20 +448,10 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                       {SLA_END_EVENTS.map((x) => (
                         <option key={x} value={x}>{t(`slaSet.end_${x.replace(/\./g, "_")}`)}</option>
                       ))}
-                    </select>
+                    </Select>
                   </td>
                   <td className="p-2">
-                    <label className="flex items-center gap-1 text-xs">
-                      <input
-                        type="checkbox"
-                        data-testid={`sla-pending-${r.task_code}`}
-                        aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`}
-                        disabled={!draft}
-                        checked={!!r.pending_confirmation}
-                        onChange={(e) => upd(r, { pending_confirmation: e.target.checked })}
-                      />
-                      {r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}
-                    </label>
+                    <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
                   </td>
                 </tr>,
                 (draft || (r.overrides ?? []).length > 0) && (
@@ -490,7 +474,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                               className="flex flex-wrap items-center gap-2"
                               data-testid={`sla-ovr-${r.task_code}-${j}`}
                             >
-                              <select
+                              <Select
                                 className="input w-40"
                                 aria-label={t("slaSet.ovr_scenario")}
                                 data-testid={`sla-ovr-scenario-${r.task_code}-${j}`}
@@ -512,8 +496,8 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                     {t(`scenario.${s}`)}
                                   </option>
                                 ))}
-                              </select>
-                              <select
+                              </Select>
+                              <Select
                                 className="input w-40"
                                 aria-label={t("slaSet.ovr_region")}
                                 data-testid={`sla-ovr-region-${r.task_code}-${j}`}
@@ -535,7 +519,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                                     {rname(g.id)}
                                   </option>
                                 ))}
-                              </select>
+                              </Select>
                               <input
                                 type="number"
                                 min={0}

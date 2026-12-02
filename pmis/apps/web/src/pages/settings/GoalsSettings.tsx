@@ -9,6 +9,8 @@ import { useGoals, useSetGoals, type Goal } from "@/api/goals";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Select } from '@/components/Select';
+import { Switch } from '@/components/ui';
 
 const PERIODS = ["month", "quarter", "year"] as const;
 
@@ -107,32 +109,32 @@ export function GoalsSettings() {
                   <MissingArabicHint en={g.name_en} ar={g.name_ar} testid={`goal-name-ar-warn-${g.id}`} />
                 </td>
                 <td className="px-2">
-                  <select className="input" aria-label={t("goals.metric")} data-testid={`goal-metric-${g.id}`} value={g.metric} onChange={(e) => change(i, { metric: e.target.value })}>
+                  <Select className="input" aria-label={t("goals.metric")} data-testid={`goal-metric-${g.id}`} value={g.metric} onChange={(e) => change(i, { metric: e.target.value })}>
                     {s.catalogue.metrics.map((m) => (
                       <option key={m.code} value={m.code}>{m.code} · {(ar && m.label_ar) || m.label_en}</option>
                     ))}
-                  </select>
+                  </Select>
                 </td>
                 <td className="px-2">
-                  <select className="input" aria-label={t("goals.region")} data-testid={`goal-region-${g.id}`} value={g.region_id ?? ""} onChange={(e) => change(i, { region_id: e.target.value === "" ? null : Number(e.target.value) })}>
+                  <Select className="input" aria-label={t("goals.region")} data-testid={`goal-region-${g.id}`} value={g.region_id ?? ""} onChange={(e) => change(i, { region_id: e.target.value === "" ? null : Number(e.target.value) })}>
                     <option value="">{t("goals.all_regions")}</option>
                     {s.catalogue.regions.map((r) => (
                       <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>
                     ))}
-                  </select>
+                  </Select>
                 </td>
                 <td className="px-2">
-                  <select className="input" aria-label={t("goals.period")} data-testid={`goal-period-${g.id}`} value={g.period} onChange={(e) => change(i, { period: e.target.value as Goal["period"] })}>
+                  <Select className="input" aria-label={t("goals.period")} data-testid={`goal-period-${g.id}`} value={g.period} onChange={(e) => change(i, { period: e.target.value as Goal["period"] })}>
                     {PERIODS.map((p) => (
                       <option key={p} value={p}>{t(`goals.period_${p}`)}</option>
                     ))}
-                  </select>
+                  </Select>
                 </td>
                 <td className="px-2 text-end">
                   <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
                 </td>
                 <td className="px-2 text-center">
-                  <input type="checkbox" aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
+                  <Switch aria-label={t("goals.active")} data-testid={`goal-active-${g.id}`} checked={g.active ?? true} onChange={(e) => change(i, { active: e.target.checked })} />
                 </td>
                 <td className="px-2 text-end">
                   <button className="btn" aria-label={t("goals.remove")} data-testid={`goal-remove-${g.id}`} onClick={() => setDraft(rows.filter((_, j) => j !== i))}>

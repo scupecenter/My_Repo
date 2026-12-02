@@ -11,6 +11,7 @@ import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextMilestone } from './studioModel';
 import { AddColumn } from './StudioAddColumn';
+import { Select } from '@/components/Select';
 
 export type AddTab = 'task' | 'milestone' | 'gate' | 'column';
 const lbl = 'block text-sm font-semibold';
@@ -117,9 +118,9 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
     <div className="space-y-4" data-testid="studio-add-task">
       <Step n={1} title={t('studio.step_where')} testid="studio-step-where">
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className={lbl}>{t('studio.milestone')}<select className={field} data-testid="studio-add-stage" value={stage} onChange={(e) => pickStage(e.target.value)}>{active.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
-          <label className={lbl}>{t('studio.comes_after')}<select className={field} data-testid="studio-add-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{rows.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
-          <label className={lbl}>{t('studio.comes_before')}<select className={field} data-testid="studio-add-before" value={before} onChange={(e) => setBefore(e.target.value)}><option value="">{t('studio.at_end')}</option>{rows.filter((p) => p.task_code !== after).map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></label>
+          <label className={lbl}>{t('studio.milestone')}<Select className={field} data-testid="studio-add-stage" value={stage} onChange={(e) => pickStage(e.target.value)}>{active.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
+          <label className={lbl}>{t('studio.comes_after')}<Select className={field} data-testid="studio-add-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{rows.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</Select></label>
+          <label className={lbl}>{t('studio.comes_before')}<Select className={field} data-testid="studio-add-before" value={before} onChange={(e) => setBefore(e.target.value)}><option value="">{t('studio.at_end')}</option>{rows.filter((p) => p.task_code !== after).map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</Select></label>
         </div>
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} />{t('studio.rewire')}</label>
         <section aria-live="polite" className="rounded-lg border border-line bg-hover p-3 text-sm" data-testid="studio-add-chain">
@@ -147,7 +148,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
           <div className="grid gap-3 sm:grid-cols-3">
             <label className={lbl}>{t('wfe.sla_section.min')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-sla-min" value={mn} onChange={(e) => setMn(e.target.value)} /></label>
             <label className={lbl}>{t('wfe.sla_section.max')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-sla-max" value={mx} onChange={(e) => setMx(e.target.value)} /></label>
-            <label className={lbl}>{t('wfe.sla_section.start')}<select className={field} data-testid="studio-add-sla-from" value={from} onChange={(e) => setFrom(e.target.value)}><option value="PRED">{t('wfe.sla_section.start_pred')}</option><option value="OPEN">{t('wfe.sla_section.start_open')}</option></select></label>
+            <label className={lbl}>{t('wfe.sla_section.start')}<Select className={field} data-testid="studio-add-sla-from" value={from} onChange={(e) => setFrom(e.target.value)}><option value="PRED">{t('wfe.sla_section.start_pred')}</option><option value="OPEN">{t('wfe.sla_section.start_open')}</option></Select></label>
           </div>
         )}
         {slaChoice === 'none' && (
@@ -191,7 +192,7 @@ function AddMilestone({ c, onClose, onAdded }: { c: Ctx; onClose: () => void; on
   return (
     <div className="space-y-4" data-testid="studio-add-milestone">
       <Step n={1} title={t('studio.step_where')} testid="studio-step-where">
-        <label className={lbl}>{t('studio.place_after')}<select className={field} data-testid="studio-add-ms-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{list.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+        <label className={lbl}>{t('studio.place_after')}<Select className={field} data-testid="studio-add-ms-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{list.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
       </Step>
       <Step n={2} title={t('studio.step_what')} testid="studio-step-what"><NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add-ms" /></Step>
       <Footer onClose={onClose} onAdd={submit} disabled={!valid || !c.can.struct} why={c.can.why} />
@@ -217,7 +218,7 @@ function AddGate({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
     <div className="space-y-4" data-testid="studio-add-gate">
       <Step n={1} title={t('studio.step_where')} testid="studio-step-where">
         {free.length === 0 ? <p className="text-sm text-mute" data-testid="studio-add-gate-none">{t('studio.no_free_gate')}</p>
-          : <label className={lbl}>{t('studio.gate_after')}<select className={field} data-testid="studio-add-gate-from" value={from} onChange={(e) => setFrom(e.target.value)}>{free.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>}
+          : <label className={lbl}>{t('studio.gate_after')}<Select className={field} data-testid="studio-add-gate-from" value={from} onChange={(e) => setFrom(e.target.value)}>{free.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>}
       </Step>
       <Step n={2} title={t('studio.step_what')} testid="studio-step-what">
         <NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add-gate" />

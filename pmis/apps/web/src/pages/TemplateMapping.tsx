@@ -10,6 +10,7 @@ import {
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/Select';
 
 const TABS = ['fields', 'role', 'region', 'site', 'contractor', 'user'] as const;
 type Tab = (typeof TABS)[number];
@@ -104,9 +105,9 @@ function FieldDialog({ field, onClose }: { field: Partial<TemplateTaskField>; on
             <label className="text-sm">{t('tmap.col_label')}<input className="input mt-1 w-full" data-testid="tmap-label" value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })} /></label>
             <label className="text-sm">{t('tmap.col_master')}<input className="input mt-1 w-full" data-testid="tmap-master" value={v.master_col} onChange={(e) => setV({ ...v, master_col: e.target.value.toUpperCase() })} /></label>
             <label className="text-sm">{t('tmap.col_projection')}
-              <select className="input mt-1 w-full" data-testid="tmap-projection" value={v.projection} onChange={(e) => setV({ ...v, projection: e.target.value })}>
+              <Select className="input mt-1 w-full" data-testid="tmap-projection" value={v.projection} onChange={(e) => setV({ ...v, projection: e.target.value })}>
                 <option value="">—</option><option value="earliest">{t('tmap.proj_earliest')}</option><option value="latest">{t('tmap.proj_latest')}</option>
-              </select>
+              </Select>
             </label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tmap-readonly" checked={v.read_only} onChange={(e) => setV({ ...v, read_only: e.target.checked })} />{t('tmap.grey')}</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tmap-active" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} />{t('tmap.active')}</label>
@@ -176,9 +177,9 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields'> }) {
           <label className="text-sm">{t(`tmap.target_${kind}`)}<input className="input mt-1 w-full" data-testid="alias-target" value={v.target} onChange={(e) => setV({ ...v, target: e.target.value })} /></label>
           {kind === 'role' && !v.target && (
             <label className="text-sm">{t('tmap.acol_status')}
-              <select className="input mt-1 w-full" data-testid="alias-status" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}>
+              <Select className="input mt-1 w-full" data-testid="alias-status" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}>
                 <option value="unmapped">{t('tmap.status_unmapped')}</option><option value="ambiguous">{t('tmap.status_ambiguous')}</option>
-              </select>
+              </Select>
             </label>
           )}
           <label className="text-sm sm:col-span-2">{t('mi.reason')}<input className="input mt-1 w-full" data-testid="alias-reason" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} /></label>

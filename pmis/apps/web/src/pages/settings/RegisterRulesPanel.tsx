@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useRegisterRules, useSetRegisterRules, type RegisterRules, type RuleSpec } from '@/api/registerRules';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Switch } from '@/components/ui';
 
 type Change = { r: RegisterRules; spec: RuleSpec; value: boolean | string };
 
@@ -39,10 +40,7 @@ export function RegisterRulesPanel() {
             const cur = r.rules[s.key] ?? s.default;
             const label = (ar && s.label_ar) || s.label_en;
             return s.type === 'boolean' ? (
-              <label key={s.key} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" role="switch" data-testid={`regrule-${r.register_key}-${s.key}`} checked={cur === true} onChange={() => setChg({ r, spec: s, value: cur !== true })} />
-                {label}
-              </label>
+              <Switch key={s.key} label={label} data-testid={`regrule-${r.register_key}-${s.key}`} checked={cur === true} onChange={() => setChg({ r, spec: s, value: cur !== true })} />
             ) : (
               <div key={s.key} className="flex flex-wrap items-center gap-2 text-sm">
                 <span>{label}</span>
