@@ -9937,7 +9937,9 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
+
   "lu": {"updated": "Updated {{when}}", "now": "just now", "refresh": "Refresh the data on this page"},
+
   "chart": {"png": "Download chart as PNG", "png_failed": "Could not make the image"},
   "ui": {
     "behaviour_title": "Refresh and display",
@@ -9978,8 +9980,10 @@
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "extra_chart_png": "Chart download button",
     "extra_chart_png_hint": "Shows a small download button on each chart that saves it as a PNG picture.",
+
     "extra_last_updated": "Last-updated note and refresh",
     "extra_last_updated_hint": "Shows a note like Updated 3 min ago with a refresh button in the page header.",
+
     "guard_title": "Unsaved changes",
     "guard_note": "Ask before anything with unsaved input is closed or left: the choices are Save and leave, Discard and leave, or Stay.",
     "guard_enabled": "Ask before leaving unsaved changes",
