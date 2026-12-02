@@ -22682,9 +22682,6 @@ export interface components {
             vehicle_due?: boolean;
             pm_due?: boolean;
             expiry_radar?: boolean;
-            issue_due?: boolean;
-            invoice_due?: boolean;
-            deliverable_due?: boolean;
         };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
@@ -31364,37 +31361,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    getMyCalendarTimeline: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The lines, oldest date first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            uid: string;
-                            kind: string;
-                            /** @description YYYY-MM-DD */
-                            date: string;
-                            site_code: string;
-                            title: string;
-                            code: string;
-                        }[];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getMyCalendarFeed: {
         parameters: {
             query?: never;
@@ -31468,6 +31434,37 @@ export interface operations {
                     "application/json": {
                         enabled: boolean;
                         removed: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMyCalendarTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lines, oldest date first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            uid: string;
+                            kind: string;
+                            /** @description YYYY-MM-DD */
+                            date: string;
+                            site_code: string;
+                            title: string;
+                            code: string;
+                        }[];
                     };
                 };
             };
