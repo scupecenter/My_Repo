@@ -116,8 +116,8 @@ export function ConfirmDialog({ rows, catalogue, everything, onClose, onConfirm,
   return (
     <Dialog.Root open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="motion-overlay fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="dr-confirm" className="motion-panel card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
+        <Dialog.Overlay className="motion-overlay fixed inset-0 z-dialog bg-scrim/60" />
+        <Dialog.Content data-testid="dr-confirm" className="motion-panel card fixed inset-x-0 top-[6vh] z-dialog mx-auto max-h-[88vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
           <Dialog.Title className="text-lg font-bold">{t('dr.confirm_title')}</Dialog.Title>
           <Dialog.Description className="sr-only">{t('dr.confirm_title')}</Dialog.Description>
           <p role="alert" className="rounded-md border border-lateInk bg-lateBg p-2 text-sm font-semibold text-lateInk" data-testid="dr-confirm-permanent">{t('dr.confirm_permanent')}</p>
@@ -152,9 +152,9 @@ export function ResultDialog({ r, catalogue, onClose }: { r: DataResetRequest; c
   return (
     <Dialog.Root open={open} onOpenChange={() => { /* closed only by the Close button */ }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="motion-overlay fixed inset-0 z-[80] bg-scrim/60" />
+        <Dialog.Overlay className="motion-overlay fixed inset-0 z-toast bg-scrim/60" />
         <Dialog.Content data-testid="dr-result-dialog" onEscapeKeyDown={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}
-          className="motion-panel card fixed inset-x-0 top-[6vh] z-[80] mx-auto max-h-[88vh] w-[min(520px,94vw)] space-y-3 overflow-y-auto p-6 text-center">
+          className="motion-panel card fixed inset-x-0 top-[6vh] z-toast mx-auto max-h-[88vh] w-[min(520px,94vw)] space-y-3 overflow-y-auto p-6 text-center">
           <CheckCircle2 size={72} className="mx-auto text-doneInk" aria-hidden data-testid="dr-result-check" />
           <Dialog.Title className="text-xl font-bold">{t('dr.result_done_title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute" data-testid="dr-result-total">{t('dr.result_done_total', { count: total })}</Dialog.Description>
