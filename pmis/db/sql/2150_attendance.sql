@@ -506,3 +506,16 @@ REVOKE ALL ON FUNCTION attendance_on_punch() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION attendance_on_punch() TO pmis_definer;
 DROP TRIGGER IF EXISTS z_outbound_attendance ON public.attendance_entries;
 CREATE TRIGGER z_outbound_attendance AFTER INSERT OR UPDATE ON public.attendance_entries FOR EACH ROW EXECUTE FUNCTION attendance_on_punch();
+
+-- Dashboard card "attendance" joins the card catalogue of Settings, Screens, Dashboard. The stored text of dashboard_settings_catalogue() is patched in place (never replaced),
+-- only when the card is missing. No table, no permission, no data change. The card reads the daily attendance report and shows only after an admin adds it to a tab.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.dashboard_settings_catalogue()'::regprocedure);
+  IF position('"code":"attendance"' IN def) = 0 THEN
+    IF position('{"code":"regions"' IN def) = 0 THEN RAISE EXCEPTION 'dashboard_settings_catalogue: the regions card was not found'; END IF;
+    def := replace(def, '{"code":"regions"', '{"code":"attendance","label_en":"Attendance today: punches, on-site rate, open and waiting for a decision","label_ar":"الحضور اليوم: التسجيلات ونسبة الحضور في الموقع والمفتوح وبانتظار القرار"},' || chr(10) || '      {"code":"regions"');
+    EXECUTE def;
+  END IF;
+END $$;

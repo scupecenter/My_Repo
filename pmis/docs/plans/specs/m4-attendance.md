@@ -49,3 +49,7 @@ Per-person shift assignment, an "absent" list (the daily report lists who punche
 ## Webhook event
 
 `attendance_punched` is a new kind in the existing outbound engine (no new queue, signing or log). It fires on a clock-in and on a clock-out. It is off unless the outbound switch is on and a destination lists the event. The payload has ids (entry, site, task), the side (in or out), the time and the link `/attendance`. No name, no coordinates.
+
+## Dashboard card
+
+Card code `attendance` (catalogue patched in place in migration 2150, as the hub tiles card was). It shows punches today, on-site share, still clocked in and waiting for a decision, from the daily report the caller may already read. Hidden until an admin adds it to a tab.
