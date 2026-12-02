@@ -3251,6 +3251,8 @@
     "rma_no": "RMA no.",
     "rma_qty": "Quantity",
     "rma_supplier": "Supplier",
+    "rma_supplier_party": "Supplier party",
+    "rma_supplier_party_hint": "Optional. Pick a supplier from the parties list; the supplier text below is filled with its name when empty. The text stays editable.",
     "rma_sent_on": "Sent on",
     "rma_sent": "Sent",
     "rma_replaced": "Replaced",
