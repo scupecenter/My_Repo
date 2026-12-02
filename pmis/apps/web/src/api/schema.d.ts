@@ -18078,7 +18078,7 @@ export interface components {
          * @enum {string}
          */
         DelegableRight: "unlock" | "skip" | "mark_na" | "accept_without_document" | "accept_without_workflow" | "reopen" | "edit_date" | "reassign" | "users.edit" | "assignments.edit" | "groups.edit" | "matrix.edit" | "roles.edit" | "profiles.edit" | "settings.edit" | "documents.edit" | "templates.edit" | "fields.edit" | "workflow.edit" | "workflow.publish" | "workflow.migrate" | "warehouse.items.edit" | "users.two_factor" | "views.share" | "views.manage";
-        /** @description 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha. */
+        /** @description The id of a region: an integer from 1 to 99. 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha are the seeded regions; a region added in Settings, Lists (list Regions, N-109) takes the next free id. */
         RegionId: number;
         EmployeeId: string;
         /** @enum {string} */
@@ -18710,12 +18710,14 @@ export interface components {
         };
         Region: {
             id: components["schemas"]["RegionId"];
-            /** @enum {string} */
-            code: "Tripoli" | "Middle" | "WM" | "Zawia" | "Benghazi" | "GM" | "Sebha";
+            /** @description Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha for the seeded regions; the code of a region added in Lists otherwise. */
+            code: string;
             name_en: string;
             name_ar?: string | null;
             /** @description The caller can see sites of this region in at least one module. */
             visible: boolean;
+            /** @description 0.15.841 (N-044). The sites of the region that the caller can see (shown next to each region choice in Roles, Users, Delegations and invitations). */
+            site_count?: number;
         };
         RailNode: {
             /** @description Stable milestone code. */

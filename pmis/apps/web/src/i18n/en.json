@@ -6015,6 +6015,10 @@
     "prefill_turn_on": "Switch on",
     "prefill_turn_off": "Switch off"
   },
+  "regions": {
+    "sites_count_one": "{{count}} site",
+    "sites_count_other": "{{count}} sites"
+  },
   "lists": {
     "colour": "Colour",
     "colour_hint": "Colour (#RRGGBB, optional)",
@@ -6051,6 +6055,7 @@
     "bind_pick_field": "Choose a list column",
     "bind_submit": "Bind",
     "bind_done": "The column now reads this list",
+    "regions_note": "Regions are added, renamed (English and Arabic), reordered and hidden here. A region in use by users, roles, sites, plans or vendors can be renamed but not hidden, and no region is deleted. Permissions keep reading the same region ids.",
     "mirrored": "This list follows the snag severities (CRITICAL, MAJOR, MINOR): its values, names and order are changed in Settings, QC snag severities, not here.",
     "title": "Lists",
     "note": "Every list of a register is data. A value keeps its code for ever (records store the code); rename its labels, add old names as aliases, deactivate it instead of deleting it. Pending lists are drafts for the owner's review. A critical list accepts only its own values and blocks approvals while it has none.",
