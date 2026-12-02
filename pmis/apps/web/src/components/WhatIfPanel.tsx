@@ -47,7 +47,7 @@ function WhatIfBody({ region }: { region: string }) {
   const [formErr, setFormErr] = useState('');
   const sites = useSites({ q: siteQ, region_id: '', scenario: '', overall_status: '', stage_code: '' }, kind === 'shift' && siteQ.trim().length >= 2);
   const siteItems = (sites.data?.pages ?? []).flatMap((p) => p.items).slice(0, 20);
-  const regionName = (rid: number) => { const r = (regions.data ?? []).find((x) => Number(x.id) === rid); return (r && ((i18n.language === 'ar' && r.name_ar) || r.name_en)) || String(rid); };
+  const regionName = (rid: number | undefined) => { const r = (regions.data ?? []).find((x) => Number(x.id) === rid); return (r && ((i18n.language === 'ar' && r.name_ar) || r.name_en)) || String(rid ?? '-'); };
   const describe = (a: WhatIfAdjustment) => {
     const scope = a.site_id ? t('whatif.scope_site') : a.region_id ? regionName(a.region_id) : t('whatif.scope_all');
     if (a.kind === 'supply_delay') return t('whatif.adj_supply', { days: a.days ?? 0, scope });
