@@ -6158,6 +6158,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/expiry-radar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expiry radar setting (0.15.640)
+         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+         */
+        get: operations["getExpiryRadarSetting"];
+        /**
+         * Save the expiry radar (0.15.640)
+         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+         */
+        put: operations["setExpiryRadarSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/daily-plans": {
         parameters: {
             query?: never;
@@ -22525,6 +22549,15 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
+        UiCalendarFeed: {
+            dlp_end?: boolean;
+            tool_calibration?: boolean;
+            meeting?: boolean;
+            field_trip?: boolean;
+            vehicle_due?: boolean;
+            pm_due?: boolean;
+        };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
             filter_header?: boolean;
@@ -22580,6 +22613,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
@@ -22602,6 +22636,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
@@ -22730,6 +22765,41 @@ export interface components {
             /** @description Default 2. */
             working_days: number;
             version: number;
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
+        ExpiryRadarRegister: {
+            register_key: string;
+            name_en?: string | null;
+            name_ar?: string | null;
+            field: string;
+            field_label_en?: string | null;
+            field_label_ar?: string | null;
+            /** @description Ascending. */
+            lead_days: number[];
+            enabled?: boolean;
+            /** @enum {string} */
+            recipients?: "matrix" | "responsible" | "both";
+            repeat_days?: number;
+            overdue_days?: number;
+        };
+        ExpiryRadarCandidate: {
+            register_key: string;
+            name_en?: string;
+            name_ar?: string | null;
+            fields: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+            }[];
+        };
+        ExpiryRadarSetting: {
+            enabled: boolean;
+            version: number;
+            registers: components["schemas"]["ExpiryRadarRegister"][];
+            /** @description Active, enabled registers with at least one active date field. */
+            candidates: components["schemas"]["ExpiryRadarCandidate"][];
             /** Format: date-time */
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
@@ -30580,9 +30650,11 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). */
+        /** @description Not signed in, session expired, `mfa_required`, or `step_up_required` (with `step_up_url`). Carries the `WWW-Authenticate: Bearer` challenge (RFC 9110). */
         Unauthorized: {
             headers: {
+                /** @description The challenge; always `Bearer`. */
+                "WWW-Authenticate"?: string;
                 [name: string]: unknown;
             };
             content: {
@@ -41448,6 +41520,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdleTaskAlertSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getExpiryRadarSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryRadarSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExpiryRadarSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                    registers: {
+                        register_key: string;
+                        field: string;
+                        lead_days: number[];
+                        /** @description Per-source switch (1450). Absent keeps true. */
+                        enabled?: boolean;
+                        /**
+                         * @description Who is noticed (1450). Absent keeps matrix.
+                         * @enum {string}
+                         */
+                        recipients?: "matrix" | "responsible" | "both";
+                        /** @description Repeat the notice every N days inside the smallest lead; 0 = off (1450). */
+                        repeat_days?: number;
+                        /** @description One notice per record and date up to N days after the date; 0 = off (1450). */
+                        overdue_days?: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryRadarSetting"];
                 };
             };
             401: components["responses"]["Unauthorized"];
