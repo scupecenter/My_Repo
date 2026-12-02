@@ -33,6 +33,7 @@ const columnsSchema = z.object({
     wrap: z.boolean().optional(),
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),
+    rangeedit: z.boolean().optional(),
   }).strict().optional(),
   // 0.15.590: the person's conditional formatting rules of the view (display only)
   rules: z.array(z.object({
@@ -345,9 +346,10 @@ export class SavedViewsService {
     return { items, retention_days: days };
   }
 
-  async getDraft(auth: AuthContext, key: string): Promise<unknown> {
+  async getDraft(auth: AuthContext, key: string, optional = false): Promise<unknown> {
     await this.checkDraftTarget(auth, key);
     const d = await this.run<unknown>(Prisma.sql`SELECT dr_get(${key}::text) AS r`);
+    if (!d && optional) return null;
     if (!d) throw problems.notFound('There is no draft.');
     return d;
   }

@@ -28,6 +28,9 @@ type J = Record<string, any>;
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_DASH as string });
   db = await superDbDash();
+  // this suite's hand-computed project figures predate 0593 site-complexity weighting; pin it off
+  await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('dashboard.site_complexity_weighting', 'false'::jsonb, now())
+    ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb, updated_at = now()`);
   const x = await makeUser(db, { assigned: true });
   const y = await makeUser(db, { assigned: true });
   await db.query(`UPDATE users SET display_name = 'Owner X' WHERE id = $1`, [x.id]);
@@ -627,4 +630,49 @@ describe('Dashboard phase filter and group_by=phase', () => {
     expect((await admin.api.call('get', `${DASH}?project_phase=${'x'.repeat(61)}`)).status).toBe(422);
     expect((await admin.api.call('get', '/project-status?group_by=weird')).status).toBe(422);
   });
+});
+
+/**
+ * Migration 1360: the dashboard calculation reads the setting "partial credit" once per call (a scalar sub-select) instead of once per task row. The result must be
+ * identical. Inside one rolled-back transaction the same dash_overview call is made with the migrated functions and again with the old text put back, with the
+ * setting off and on, and the two results are compared (the meta block, which holds the time of the call, is left out).
+ */
+describe('dash_overview reads partial credit once, with the same result (1360)', () => {
+  const OLD = 'public.progress_partial_credit()';
+  const NEW = '(SELECT public.progress_partial_credit())';
+  const callers = `SELECT p.oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prokind = 'f'
+    AND p.prosrc LIKE '%progress_partial_credit()%' AND p.proname NOT IN ('progress_partial_credit', 'progress_partial_credit_json', 'admin_save_progress_partial_credit')`;
+  const overview = "SELECT dash_overview(NULL::date, NULL::int, NULL::text, NULL::text, NULL::text, false, NULL::text) AS r";
+  const strip = (r: J): string => JSON.stringify({ ...r, meta: undefined });
+
+  it('the migrated functions call it once per statement and nothing else calls it per row', async () => {
+    const fns = await db.query(callers);
+    expect(fns.rows.length).toBeGreaterThan(0);
+    for (const f of fns.rows) {
+      const def = (await db.query('SELECT pg_get_functiondef($1::oid) AS d', [f.oid])).rows[0].d as string;
+      expect(def.split(NEW).length, 'wrapped calls').toBeGreaterThan(1);
+      expect(def.split(OLD).length - def.split(NEW).length, 'bare calls').toBe(0);
+    }
+  });
+
+  for (const enabled of [false, true]) {
+    it(`the result is identical to the one of the old text, partial credit ${enabled ? 'on' : 'off'}`, async () => {
+      await db.query('BEGIN');
+      try {
+        await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('progress.partial_credit', jsonb_build_object('enabled', $1::boolean), now())
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [enabled]);
+        await beginAs(db, admin.user.id);
+        const after = (await db.query(overview)).rows[0].r as J;
+        for (const f of (await db.query(callers)).rows) {
+          const def = (await db.query('SELECT pg_get_functiondef($1::oid) AS d', [f.oid])).rows[0].d as string;
+          await db.query(def.split(NEW).join(OLD));
+        }
+        const before = (await db.query(overview)).rows[0].r as J;
+        expect(Object.keys(after).length).toBeGreaterThan(5);
+        expect(strip(after)).toBe(strip(before));
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    });
+  }
 });
