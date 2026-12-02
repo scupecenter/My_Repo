@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { api, ApiError } from './client';
-import type { MatrixSimulation, Comment, CountedPage, DocumentFile, Group, Matrix, MatrixCoverage, MatrixPatch, Page, Region, Role, SiteDetail, SiteImportStatus, SiteWorkflowLocksResult, SiteDraft, SiteDraftInput, SiteListItem, SiteTasks, Stream, ViewRef, TaskDetail, TaskEntryPatch, TaskSummary, TransitionResult, UserPickerItem, WorkflowStep } from './types';
+import type { MatrixSimulation, Comment, CountedPage, DocumentFile, Group, Matrix, MatrixCoverage, MatrixPatch, Page, Region, Role, SiteDetail, SiteImportStatus, SiteWeeklyStatusDraft, SiteWorkflowLocksResult, SiteDraft, SiteDraftInput, SiteListItem, SiteTasks, Stream, ViewRef, TaskDetail, TaskEntryPatch, TaskSummary, TransitionResult, UserPickerItem, WorkflowStep } from './types';
 
 export type SiteFilters = { q: string; region_id: string; scenario: string; overall_status: string; stage_code: string; stream?: string; view?: string; bucket?: string; coordinates?: string;
   /** 0.15.4: locked / open */ workflow_locks?: string; /** 0.15.4: with / without */ data_gaps?: string;
@@ -143,7 +143,7 @@ export function useUpload(task: TaskDetail) {
 export function useAddComment(taskId: string) {
   const qc = useQueryClient();
   // `mention_user_ids` is optional (X3); the server also reads @1234 tokens in the text and keeps only the people who can read the task.
-  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[] }>({ mutationFn: (b) => api.post<Comment>(`/tasks/${taskId}/comments`, { body: b }), onSuccess: () => qc.invalidateQueries({ queryKey: ['task-comments', taskId] }) });
+  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string }>({ mutationFn: (b) => api.post<Comment>(`/tasks/${taskId}/comments`, { body: b }), onSuccess: () => qc.invalidateQueries({ queryKey: ['task-comments', taskId] }) });
 }
 
 // 0.15.94: Responsibility Matrix coverage (Settings > Workflow > Matrix coverage)
@@ -211,3 +211,8 @@ export function useDecideSiteDraft() {
     onSettled: () => settleDrafts(qc),
   });
 }
+
+/** 0.15.825 (B5): the assembled weekly status draft of one site (read only; nothing is stored or sent). */
+export const useSiteWeeklyDraft = (siteId: string, enabled = true) =>
+  useQuery({ queryKey: ['site-weekly-draft', siteId], enabled: enabled && !!siteId,
+    queryFn: () => api.get<SiteWeeklyStatusDraft>(`/sites/${siteId}/weekly-status-draft`) });
