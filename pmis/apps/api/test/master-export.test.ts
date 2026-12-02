@@ -230,7 +230,7 @@ describe('the background job and the workbook', () => {
     expect(e.view.columns).toEqual(['site_code', 'region', 'overall_status', 'current_stage']);
     const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('Master')!;
     expect(rowValues(ws, 3, 4)).toEqual(['Site ID', 'Region', 'Overall Status', 'Current Stage']);
-    expect(rowValues(ws, 5, 3)).toEqual([sebha.code, 'Sebha', 'on_hold']);
+    expect(rowValues(ws, 5, 3)).toEqual([sebha.code, 'Region 7', 'on_hold']);
     expect(text(ws.getRow(6).getCell(1).value)).toBeNull();
     const audit = (await db.query(`SELECT after FROM audit_log WHERE action = 'master_export.start' AND entity_id = $1`, [start.body.id])).rows[0].after;
     expect(audit.view.filters).toMatchObject({ overall_status: 'on_hold' });
