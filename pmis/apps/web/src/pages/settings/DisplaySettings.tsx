@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { SELECT_ALL_SEED, useSaveTableDisplay, useTableDisplaySetting, type DisplayDefaults } from '@/api/display';
@@ -35,7 +36,7 @@ export function DisplaySettings() {
     </fieldset>
   );
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="display-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   return (
     <section className="card space-y-4 p-4" data-testid="page-display-settings">
       <div>
@@ -54,6 +55,7 @@ export function DisplaySettings() {
         <p className="text-xs text-mute">{t('tstd.display_select_all_max_hint')}</p>
         <FieldErr errs={errs} path="/defaults/select_all_max" />
       </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can} data-testid="display-default-rangeedit" checked={v.rangeedit} onChange={(e) => setF({ ...v, rangeedit: e.target.checked })} />{t('tstd.display_rangeedit')}</label>
       {/* a small sample drawn with the chosen options */}
       <div className="card gx overflow-hidden" {...displayAttrs(v)} data-testid="display-preview">
         {['TR101', 'MI102', 'WM103'].map((code, i) => (
