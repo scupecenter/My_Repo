@@ -4,6 +4,7 @@ import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVari
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
 import { customWidgetItems } from './handlers.settings';
+import { WHCUR } from './handlers.warehouse';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
@@ -260,10 +261,11 @@ export const dashboardHandlers = [
     const mk = (group: string, items: number, mixed: boolean, rec: number, iss: number, ret: number, oh: number, res: number) => ({
       group, items, mixed_units: mixed, received: Math.round(rec * k), issued: Math.round(iss * k), returned: Math.round(ret * k), on_hand: oh, reserved: res, available: oh - res,
       by_region: [{ region_id: 1, issued: Math.round(iss * k * 0.6), returned: Math.round(ret * k * 0.5) }, { region_id: 5, issued: Math.round(iss * k * 0.4), returned: Math.round(ret * k * 0.5) }],
+      stock_value_currency: WHCUR.code,
     });
     const groups = [mk('Antennas', 6, false, 120, 80, 6, 340, 20), mk('Cables', 12, true, 4000, 2500, 120, 9200, 300), mk('Power', 9, false, 60, 45, 3, 150, 10)];
     const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
-    return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
+    return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available'), stock_value_currency: WHCUR.code }, groups });
   }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
   // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API

@@ -533,7 +533,7 @@ export class WarehouseService {
     q: Query,
   ): Promise<{
     items: unknown[];
-    valuation: { enabled: boolean; total_value: number | null };
+    valuation: { enabled: boolean; total_value: number | null; currency: string };
     page: { limit: number; next_cursor: string | null };
   }> {
     const regs = await this.access.requireRegions("warehouse", "view");
@@ -598,7 +598,7 @@ export class WarehouseService {
         site_id: site ?? null,
         ...(val.enabled && !site ? { avg_unit_cost: costs.get(r.item_id) ?? null, stock_value: costs.has(r.item_id) ? r.on_hand * costs.get(r.item_id)! : null } : {}),
       })),
-      valuation: { enabled: val.enabled, total_value: totals ? totals.total : null },
+      valuation: { enabled: val.enabled, total_value: totals ? totals.total : null, currency: val.currency },
       page: {
         limit,
         next_cursor:

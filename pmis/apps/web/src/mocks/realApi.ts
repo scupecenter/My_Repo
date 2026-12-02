@@ -519,6 +519,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
   ['put', '/settings/mail-notification-kinds'],
+  // Contract 0.15.3823 (migration 3823; apps/api: warehouse-currency): the warehouse currency labelling the unit costs and stock values.
+  ['get', '/settings/warehouse-currency'],
+  ['put', '/settings/warehouse-currency'],
   // Contract 0.14.3 (Q462, migration 0073; apps/api: settings): the one-time historical-load document waiver. The "historical load" option of the batch screens uses the
   // paths of 0.7.0 and 0.12.8 above (no endpoint was added for it); the badge reads the task fields.
   ['get', '/settings/historical-waiver'],

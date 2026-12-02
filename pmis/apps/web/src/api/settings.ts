@@ -3,7 +3,7 @@ import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
-  AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
+  AccessExplanation, AccessReview, ViewLogSettings, ViewLog, WarehouseCurrency,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
@@ -71,6 +71,16 @@ export const useSetCalendarConfirmation = () => {
   return useMutation<CalendarConfirmation, ApiError, { version: number; confirmed: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calendar-confirmation', { version, body }),
     onSettled: () => refresh(qc, 'calendar-confirmation', 'holidays', 'calendars'),
+  });
+};
+
+/** 0.15.3823 (migration 3823): the warehouse currency (ISO 4217, default LYD). It labels the warehouse unit costs and stock values; it converts nothing. The ETag of the read is the If-Match of the write. */
+export const useWarehouseCurrency = () => useQuery({ queryKey: ['warehouse-currency'], queryFn: () => api.get<WarehouseCurrency>('/settings/warehouse-currency') });
+export const useSetWarehouseCurrency = () => {
+  const qc = useQueryClient();
+  return useMutation<WarehouseCurrency, ApiError, { version: number; code: string; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/warehouse-currency', { version, body }),
+    onSettled: () => refresh(qc, 'warehouse-currency', 'wh-valuation', 'wh-stock', 'dashboard-warehouse-stock'),
   });
 };
 

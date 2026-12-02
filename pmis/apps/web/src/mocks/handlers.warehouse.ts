@@ -19,6 +19,8 @@ const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; it
 
 /** 1497: the valuation setting of the mock (off by default). */
 const VAL = { enabled: false, v: 1 };
+/** 3823: the warehouse currency labelling the costs and values (the settings door lives in handlers.settings). */
+export const WHCUR = { code: 'LYD', v: 1 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -166,7 +168,7 @@ export const warehouseHandlers = [
   // 1497: the valuation switch (off by default), the serial lookup and a receipt with unit costs.
   http.get(`${B}/warehouse/valuation`, () => {
     const g = guard(); if (g) return g;
-    return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: admin() }, tag(VAL.v));
+    return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: admin(), currency: WHCUR.code }, tag(VAL.v));
   }),
   http.put(`${B}/warehouse/valuation`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -176,7 +178,7 @@ export const warehouseHandlers = [
     const st = stale(request, VAL.v); if (st) return st;
     if (typeof b.enabled !== 'boolean') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/enabled', code: 'required' }] });
     VAL.enabled = b.enabled; VAL.v += 1;
-    return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: true }, tag(VAL.v));
+    return HttpResponse.json({ enabled: VAL.enabled, updated_at: null, updated_by: null, version: VAL.v, can_edit: true, currency: WHCUR.code }, tag(VAL.v));
   }),
   http.get(`${B}/warehouse/serials/:serial`, ({ params }) => {
     const g = guard(); if (g) return g;
