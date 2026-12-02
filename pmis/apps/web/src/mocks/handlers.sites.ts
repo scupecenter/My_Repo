@@ -45,6 +45,15 @@ function withRegisterFields(grid: SiteTasks, site: number): SiteTasks {
 /** W8: the number of sites of a stream or a view (the screen's total) does not change within a test run's mock data. */
 const scopeCache = new Map<string, number>();
 
+// ---------------------------------------------------------------- N-138: the shift handover log of a site (mock: every signed-in viewer reads; non-guest viewers write)
+interface MockHandover { id: string; site_id: string; shift_date: string; shift_label: string; notes: string; status: 'draft' | 'submitted'; submitted_at: string | null; author: { id: string; display_name: string } | null; confirms: { user_id: string; display_name: string; confirmed_at: string }[]; created_at: string; updated_at: string }
+const handovers = new Map<string, MockHandover[]>();
+const shList = (siteId: string) => handovers.get(siteId) ?? [];
+const shDto = (h: MockHandover, meKey: string) => ({ ...h, confirmed_by_me: h.confirms.some((c) => c.user_id === meKey) });
+const shCanWrite = () => { const v = viewer(); return !!v && v.status === 'active'; };
+const shMe = () => { const v = viewer(); return { id: v?.key ?? 'pm', display_name: (v as { display_name?: string } | null)?.display_name ?? v?.key ?? '' }; };
+
+
 export const siteHandlers = [
   http.get(`${B}/regions`, () => (viewer() ? HttpResponse.json({ items: REGIONS.map(([en, ar], i) => ({ id: i + 1, code: en, name_en: en, name_ar: ar, visible: true })) }) : problem(401, 'unauthenticated', 'Sign in required'))),
 
@@ -207,7 +216,66 @@ export const siteHandlers = [
     if (!t) return problem(404, 'not_found', 'Task not found');
     const { body, mention_user_ids, parent_id, cell_key } = (await request.json()) as { body?: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string };
     if (!body?.trim()) return invalid('/body', 'required');
-    const tf = threadFields({ parent_id, cell_key }, t.comments ?? []);
+    const tf = threadFields({ parent_id, cell_key }, t.comments ?? [
+  http.get(`${B}/sites/:id/shift-handovers`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const meKey = shMe().id;
+    const items = shList(String(params.id)).filter((h) => h).sort((a, b) => b.shift_date.localeCompare(a.shift_date) || b.created_at.localeCompare(a.created_at));
+    return HttpResponse.json({ site_id: params.id, items: items.map((h) => shDto(h, meKey)) });
+  }),
+  http.post(`${B}/sites/:id/shift-handovers`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!shCanWrite()) return problem(403, 'action_forbidden', 'You may not edit this site');
+    const b = (await request.json()) as { shift_date?: string; shift_label?: string; notes?: string; submit?: boolean };
+    const label = (b.shift_label ?? '').trim(), notes = (b.notes ?? '').trim();
+    if (!label || label.length > 60) return invalid('/shift_label', 'invalid_length');
+    if (!notes || notes.length > 4000) return invalid('/notes', 'invalid_length');
+    const now = new Date().toISOString();
+    const h: MockHandover = { id: crypto.randomUUID(), site_id: String(params.id), shift_date: b.shift_date && ISO.test(b.shift_date) ? b.shift_date : now.slice(0, 10), shift_label: label, notes, status: b.submit ? 'submitted' : 'draft', submitted_at: b.submit ? now : null, author: shMe(), confirms: [], created_at: now, updated_at: now };
+    const list = handovers.get(String(params.id)) ?? []; list.push(h); handovers.set(String(params.id), list);
+    return HttpResponse.json(shDto(h, shMe().id), { status: 201 });
+  }),
+  http.patch(`${B}/sites/:id/shift-handovers/:hid`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!shCanWrite()) return problem(403, 'action_forbidden', 'You may not edit this site');
+    const h = shList(String(params.id)).find((x) => x.id === params.hid);
+    if (!h) return problem(404, 'not_found', 'Not found');
+    if (h.status !== 'draft') return problem(409, 'invalid_transition', 'Only a draft can be edited');
+    const b = (await request.json()) as { shift_date?: string; shift_label?: string; notes?: string };
+    const label = (b.shift_label ?? '').trim(), notes = (b.notes ?? '').trim();
+    if (!label || label.length > 60) return invalid('/shift_label', 'invalid_length');
+    if (!notes || notes.length > 4000) return invalid('/notes', 'invalid_length');
+    if (b.shift_date && ISO.test(b.shift_date)) h.shift_date = b.shift_date;
+    h.shift_label = label; h.notes = notes; h.updated_at = new Date().toISOString();
+    return HttpResponse.json(shDto(h, shMe().id));
+  }),
+  http.post(`${B}/sites/:id/shift-handovers/:hid/submit`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!shCanWrite()) return problem(403, 'action_forbidden', 'You may not edit this site');
+    const h = shList(String(params.id)).find((x) => x.id === params.hid);
+    if (!h) return problem(404, 'not_found', 'Not found');
+    if (h.status === 'draft') { h.status = 'submitted'; h.submitted_at = new Date().toISOString(); h.updated_at = h.submitted_at; }
+    return HttpResponse.json(shDto(h, shMe().id));
+  }),
+  http.post(`${B}/sites/:id/shift-handovers/:hid/confirm`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const h = shList(String(params.id)).find((x) => x.id === params.hid);
+    if (!h) return problem(404, 'not_found', 'Not found');
+    if (h.status !== 'submitted') return problem(409, 'invalid_transition', 'Only a submitted handover can be confirmed');
+    const me = shMe();
+    if (!h.confirms.some((c) => c.user_id === me.id)) h.confirms.push({ user_id: me.id, display_name: me.display_name, confirmed_at: new Date().toISOString() });
+    return HttpResponse.json(shDto(h, me.id));
+  }),
+  http.delete(`${B}/sites/:id/shift-handovers/:hid`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!shCanWrite()) return problem(403, 'action_forbidden', 'You may not edit this site');
+    const list = shList(String(params.id));
+    const at = list.findIndex((x) => x.id === params.hid);
+    if (at < 0) return problem(404, 'not_found', 'Not found');
+    list.splice(at, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+]);
     if ('error' in tf) return tf.error === 'missing' ? problem(404, 'not_found', 'Comment not found') : problem(422, 'validation_failed', 'The reply is not accepted.');
     const c = { id: crypto.randomUUID(), author: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? undefined }, body: body.trim(), mentions: resolveMentions(body, mention_user_ids), parent_id: tf.parent_id, cell_key: tf.cell_key, created_at: new Date().toISOString() };
     t.comments = [...(t.comments ?? []), c];
