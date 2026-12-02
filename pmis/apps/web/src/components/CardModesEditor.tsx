@@ -27,7 +27,7 @@ export const CARD_SCREENS: { key: string; lines: string[] }[] = [
   { key: 'wh-reorder', lines: [] }, { key: 'wh-rma', lines: [] }, { key: 'workload', lines: [] },
   { key: 'dashboard-scorecard', lines: [] }, { key: 'audit-diff', lines: [] },
   { key: 'register-state', lines: [] }, { key: 'register-links', lines: [] }, { key: 'notif-matrix', lines: [] },
-  { key: 'dash-ps-detail', lines: [] }, { key: 'dq-site_required_empty', lines: [] }, { key: 'dq-dates_out_of_order', lines: [] }, { key: 'dq-site_without_contractor', lines: [] }, { key: 'dq-orphan_ids', lines: [] }, { key: 'dq-missing_photos', lines: [] },
+  { key: 'cal-holidays', lines: [] }, { key: 'dash-ps-detail', lines: [] }, { key: 'dq-site_required_empty', lines: [] }, { key: 'dq-dates_out_of_order', lines: [] }, { key: 'dq-site_without_contractor', lines: [] }, { key: 'dq-orphan_ids', lines: [] }, { key: 'dq-missing_photos', lines: [] },
 ];
 
 type Cards = { off?: string[]; lines?: Record<string, string[]> };
