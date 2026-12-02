@@ -8227,30 +8227,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance-hub/invoice-match-rule/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The invoice match rule switch (0.15.3290)
-         * @description Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `block_approval` is off by default.
-         */
-        get: operations["getInvoiceMatchRuleSettings"];
-        /**
-         * Set the invoice match rule switch (reason, step-up, If-Match, audited) (0.15.3290)
-         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `invoice_match_rule_update` with before and after.
-         */
-        put: operations["setInvoiceMatchRuleSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/media/geo/status": {
         parameters: {
             query?: never;
@@ -25136,20 +25112,6 @@ export interface components {
             panorama_min_ratio: number;
             panorama_min_width_px: number;
             drone_makes: string[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: Record<string, never> | null;
-            version: number;
-            can_edit: boolean;
-        };
-        InvoiceMatchRuleSettingsInput: {
-            /** @description When true, approving an invoice is refused while its invoice-receipt match says over_billed. Off: it only warns. */
-            block_approval: boolean;
-            reason: string;
-        };
-        /** @description 0.15.3290. Setting `finance.invoice_match` (migration 3290). */
-        InvoiceMatchRuleSettings: {
-            block_approval: boolean;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: Record<string, never> | null;
@@ -45574,62 +45536,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaGeoSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getInvoiceMatchRuleSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceMatchRuleSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setInvoiceMatchRuleSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InvoiceMatchRuleSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceMatchRuleSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];

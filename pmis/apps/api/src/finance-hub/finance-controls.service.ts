@@ -135,11 +135,11 @@ export class FinanceControlsService {
   }
 
   /**
-   * I2 (finance.invoice_match, block_approval, OFF by default): refuses approving an invoice whose invoice-receipt match says over_billed beyond the tolerance.
+   * I2 (rule over_receipt_block of the Invoices register, Settings > Register rules, OFF by default): refuses approving an invoice whose invoice-receipt match says over_billed beyond the tolerance.
    * Switch OFF: nothing is refused. A part the approver may not view makes the match a "not visible" state, which never refuses.
    */
   async assertApprovalAllowed(entityId: string, overrideReason?: string): Promise<void> {
-    const on = (await this.db.tx.$queryRaw<{ s: { block_approval?: boolean } }[]>(Prisma.sql`SELECT invoice_match_rule_state() AS s`))[0]?.s?.block_approval === true;
+    const on = (await this.db.tx.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT coalesce((rules ->> 'over_receipt_block')::boolean, false) AS b FROM register_definitions WHERE register_key = 'invoices'`))[0]?.b === true;
     if (!on) return;
     const m = await this.invoiceMatch(entityId);
     if (m.state !== 'over_billed') return;

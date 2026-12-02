@@ -10935,14 +10935,6 @@
     "state_received_not_visible": "Receipts are not visible to you",
     "state_not_visible": "Not visible"
   },
-  "invoiceMatchRule": {
-    "title": "Invoice approval rule",
-    "note": "The invoice and receipt match shows in the invoice form. This switch decides whether it only warns or also stops the approval.",
-    "block_approval": "Refuse approving an over-billed invoice",
-    "block_approval_note": "Off by default: an over-billed invoice only shows a warning. On: the approval is refused while the total billed for the order is above what was received, beyond the tolerance set in the Finance hub settings. A part you cannot see never blocks.",
-    "readonly": "Only a System Admin or a settings delegate can change this.",
-    "confirm": "The new value applies to approvals from now on."
-  },
   "capture": {
     "dictate": "Dictate",
     "dictate_stop": "Stop dictation",
