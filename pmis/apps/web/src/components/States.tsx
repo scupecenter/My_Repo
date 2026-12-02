@@ -1,7 +1,7 @@
 import { Lock, SearchX, Inbox, CircleAlert, PlugZap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { ReactNode } from 'react';
-import { ApiError } from '@/api/client';
+import { useState, type ReactNode } from 'react';
+import { api, ApiError } from '@/api/client';
 import { errText } from './FormDialog';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
@@ -44,9 +44,30 @@ export function NoResults({ onClear, testid = 'state-no-results' }: { onClear: (
   );
 }
 
+/**
+ * The locked-area state. N-045 (option B): "Request access" writes a request record (POST /access-requests) and tells the System Admins in-app, one open
+ * request per person and page. It grants nothing: an administrator decides in Profiles and the grant goes through the profile editor path.
+ */
 export function NoPermission({ testid = 'state-no-permission' }: { testid?: string }) {
   const { t } = useTranslation();
-  return <div role="alert" data-testid={testid} className={box}><Lock size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{t('states.no_permission')}</p><p className="text-sm">{t('states.no_permission_hint')}</p></div>;
+  const [st, setSt] = useState<'idle' | 'busy' | 'sent' | 'wait' | 'fail'>('idle');
+  const ask = () => {
+    setSt('busy');
+    const where = typeof window === 'undefined' ? '' : window.location.pathname.slice(0, 200);
+    api.post('/access-requests', { body: { area: where || '/' } })
+      .then(() => setSt('sent'))
+      .catch((e: unknown) => setSt(e instanceof ApiError && e.code === 'rate_limited' ? 'wait' : 'fail'));
+  };
+  return (
+    <div role="alert" data-testid={testid} className={box}>
+      <Lock size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{t('states.no_permission')}</p><p className="text-sm">{t('states.no_permission_hint')}</p>
+      {st === 'sent' ? <p className="text-sm" role="status" data-testid={`${testid}-sent`}>{t('states.request_sent')}</p> : (
+        <button type="button" className="btn" disabled={st === 'busy'} data-testid={`${testid}-request`} onClick={ask}>{t('states.request_access')}</button>
+      )}
+      {st === 'wait' && <p className="text-sm" data-testid={`${testid}-wait`}>{t('states.request_wait')}</p>}
+      {st === 'fail' && <p className="text-sm" data-testid={`${testid}-fail`}>{t('states.request_failed')}</p>}
+    </div>
+  );
 }
 
 export function ErrorState({ onRetry, message, testid = 'state-error' }: { onRetry?: () => void; message?: string; testid?: string }) {
