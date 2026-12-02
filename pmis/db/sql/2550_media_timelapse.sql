@@ -1,5 +1,5 @@
 -- 2550_media_timelapse: N-131 Photo timelapse (setting media.timelapse, OFF by default).
--- Mirror: db/sql/2549_media_timelapse.sql (kept identical to prisma/migrations/2550_media_timelapse/migration.sql).
+-- Mirror: db/sql/2550_media_timelapse.sql (kept identical to prisma/migrations/2550_media_timelapse/migration.sql).
 --
 -- The timelapse screen is a read-only view over the Media gallery (Library > Media): the same items, the same visibility, no new table and no stored copy
 -- of a photo. This migration adds only the switch and its limits:
