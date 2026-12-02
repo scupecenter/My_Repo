@@ -68,8 +68,9 @@ export class SnagsController {
 
   @Post('sites/:id/snags')
   @HttpCode(201)
-  async raise(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.snags.raise(auth, id, body));
+  async raise(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
+    // 1406 (idempotency audit): a snag raised in the field and replayed after a lost answer is raised once.
+    return this.tag(res, await this.idem.run(auth.user.id, `raiseSnag:${id}`, key, body ?? null, () => this.snags.raise(auth, id, body)));
   }
 
   @Get('snags/:id')
