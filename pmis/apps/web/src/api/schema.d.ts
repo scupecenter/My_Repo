@@ -926,6 +926,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/knowledge-base/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Knowledge Base pages the caller may read (titles and summaries)
+         * @description N-135, migration 2730. A signed-in user sees published pages of their audience while the module is on; an editor (System Admin or an all-regions delegate of `document_types` edit) also sees drafts and archived pages and may filter by `status`. `route` returns the pages linked to a screen, the longest matching path first. `q` matches title, summary and body in either language (Arabic letters folded as in global search).
+         */
+        get: operations["listKnowledgeBaseArticles"];
+        put?: never;
+        /**
+         * Write a new page (a draft; reason, audited)
+         * @description N-135. Editors only (403 `action_forbidden`). Needs a slug and an English title (422 `validation_failed` with field paths; a slug already in use is `duplicate`). The page starts as a draft.
+         */
+        post: operations["createKnowledgeBaseArticle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/articles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One page with its body and the files the caller may read
+         * @description N-135. A page the caller may not read is the same 404 as an unknown id.
+         */
+        get: operations["getKnowledgeBaseArticle"];
+        /**
+         * Change a page (reason, If-Match, audited)
+         * @description N-135. Editors only. Only the fields sent change; a change that alters nothing is 409 `invalid_transition`. Every change writes a revision.
+         */
+        put: operations["updateKnowledgeBaseArticle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/articles/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish, unpublish, archive or restore a page (reason, If-Match, audited)
+         * @description N-135. Editors only. draft to published (needs an English body), published to draft, draft or published to archived, archived to draft. Anything else is 409 `invalid_transition`.
+         */
+        post: operations["setKnowledgeBaseArticleStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/articles/{id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The change history of a page, newest first
+         * @description N-135. Editors only.
+         */
+        get: operations["listKnowledgeBaseRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/articles/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach a Document Library file to a page (reason, audited)
+         * @description N-135. Editors only. The file must exist and be readable by the editor (422 `unknown_file`); at most 30 per page; a file already attached is 409 `invalid_transition`. The file is not copied: readers download it through `GET /files/{id}/download`, with its own rights.
+         */
+        post: operations["attachKnowledgeBaseFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/articles/{id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an attached file from a page (reason, audited)
+         * @description N-135. Editors only. The file itself stays in the Document Library.
+         */
+        delete: operations["detachKnowledgeBaseFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/knowledge-base": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Knowledge Base switch and Help button
+         * @description N-135, migration 2731. Every signed-in user may read it. Default off.
+         */
+        get: operations["getKnowledgeBaseSettings"];
+        /**
+         * Turn the Knowledge Base on or off (reason, If-Match, audited)
+         * @description N-135. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). A reason and If-Match; audited as `kb_settings_update` with before and after. Decision by Instinct as tech lead: off by default.
+         */
+        put: operations["setKnowledgeBaseSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/announcements": {
         parameters: {
             query?: never;
@@ -17520,7 +17672,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        SearchType: "sites" | "registers" | "documents" | "meetings" | "people" | "contractors" | "tasks" | "warehouse_items" | "snags" | "risks" | "issues" | "invoices" | "linked";
+        SearchType: "sites" | "registers" | "documents" | "meetings" | "people" | "contractors" | "tasks" | "warehouse_items" | "snags" | "risks" | "issues" | "invoices" | "linked" | "knowledge";
         SearchHit: {
             id: string;
             /** @description Shown as is. `match_ranges` are offsets (UTF-16 code units, start inclusive, end exclusive) into this text. */
@@ -20656,6 +20808,121 @@ export interface components {
             } | null;
             claimed_at?: string | null;
             can_triage: boolean;
+        };
+        /** @description N-135. A Document Library file attached to a page. */
+        KbFile: {
+            /**
+             * Format: uuid
+             * @description Download it with GET /files/{id}/download.
+             */
+            file_id: string;
+            name: string;
+            mime_type: string;
+            size_bytes: number;
+            /** Format: date-time */
+            added_at: string;
+        };
+        /** @description N-135. A Knowledge Base page without its body. */
+        KbArticleSummary: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title_en: string;
+            title_ar?: string | null;
+            summary_en?: string | null;
+            summary_ar?: string | null;
+            category: string;
+            /** @description The app path of the screen the page explains, such as /sites. */
+            route?: string | null;
+            /** @description Role codes. Empty means every signed-in user. */
+            roles: string[];
+            sort: number;
+            /** @enum {string} */
+            status: "draft" | "published" | "archived";
+            /** @description The ETag value. */
+            version: number;
+            created_by?: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+            updated_by?: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            published_at?: string | null;
+            file_count: number;
+        };
+        /** @description N-135. A page with its body (a small Markdown subset) and the files the caller may read. */
+        KbArticle: components["schemas"]["KbArticleSummary"] & {
+            body_en: string;
+            body_ar?: string | null;
+            files: components["schemas"]["KbFile"][];
+            can_edit: boolean;
+        };
+        KbList: {
+            /** @description The module switch. Off: only an editor sees pages. */
+            enabled: boolean;
+            can_edit: boolean;
+            categories: string[];
+            items: components["schemas"]["KbArticleSummary"][];
+        };
+        /** @description N-135. The fields of a page. A new page needs `slug` and `title_en`; a change sends only the fields that change. `body_en` and `body_ar` are a small Markdown subset (headings, numbered and bulleted lists, bold, italic, links, a quote); raw HTML is shown as text. */
+        KbArticleInput: components["schemas"]["WithReason"] & {
+            slug?: string;
+            title_en?: string;
+            title_ar?: string | null;
+            summary_en?: string | null;
+            summary_ar?: string | null;
+            body_en?: string;
+            body_ar?: string | null;
+            category?: string;
+            route?: string | null;
+            /** @description Role codes (422 `unknown_role`). */
+            roles?: string[];
+            sort?: number;
+        };
+        KbStatusInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            status: "draft" | "published" | "archived";
+        };
+        KbAttachInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            file_id: string;
+        };
+        KbRevision: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @enum {string} */
+            action: "create" | "edit" | "publish" | "unpublish" | "archive" | "restore" | "attach" | "detach";
+            reason: string;
+            by?: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            at: string;
+            title_en: string;
+            status: string;
+        };
+        KbRevisionList: {
+            items: components["schemas"]["KbRevision"][];
+        };
+        /** @description N-135, migration 2731. The setting `knowledge_base.settings`. */
+        KbSettings: {
+            enabled: boolean;
+            /** @description Show Help on a screen that has a published page linked to it. */
+            help_button: boolean;
+            /** @description false */
+            default_enabled: boolean;
+            /** @description true */
+            default_help_button: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        KbSettingsInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            help_button: boolean;
         };
         WithReason: {
             reason: components["schemas"]["Reason"];
@@ -32383,6 +32650,300 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listKnowledgeBaseArticles: {
+        parameters: {
+            query?: {
+                q?: string;
+                route?: string;
+                category?: string;
+                /** @description Editors only; everyone else always gets published pages. */
+                status?: "draft" | "published" | "archived";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createKnowledgeBaseArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbArticleInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getKnowledgeBaseArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateKnowledgeBaseArticle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbArticleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setKnowledgeBaseArticleStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbStatusInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listKnowledgeBaseRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The revisions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbRevisionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    attachKnowledgeBaseFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbAttachInput"];
+            };
+        };
+        responses: {
+            /** @description Attached. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    detachKnowledgeBaseFile: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbArticle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getKnowledgeBaseSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setKnowledgeBaseSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KbSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listAnnouncements: {
