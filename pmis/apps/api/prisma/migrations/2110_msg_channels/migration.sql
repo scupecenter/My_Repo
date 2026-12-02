@@ -100,7 +100,7 @@ BEGIN
   SELECT value INTO before FROM public.settings WHERE key = 'channels.features';
   cur := public.channels_features();
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('channels.features') THEN
-    PERFORM public.wf_err('version_conflict', jsonb_build_object('detail', 'The channel settings changed since they were read.'));
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The channel settings changed since they were read.'));
   END IF;
   UPDATE public.settings SET value = coalesce(value, '{}'::jsonb) || p_value, updated_at = now(), updated_by = public.app_actor()
   WHERE key = 'channels.features';
