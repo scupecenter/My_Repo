@@ -2,7 +2,7 @@
 
 Migration 1940 (db/sql/1940_loading_polish.sql), contract 0.15.1940. Additive. No table, no endpoint, no permission change.
 
-The approved unified loading rule (UX-14), one shared component per concern:
+The unified loading rule (UX-14), one shared component per concern:
 
 1. **Skeleton + shimmer at the final size (no layout shift)** for numbers, text, tables and lists while data loads. `components/States.tsx` `LoadingSkeleton` gains variants `text`, `table` and `list` (default, the bars it already drew) with the row heights of the content they stand in for; `QueryFallback` shows a short list skeleton instead of the plain "Loading..." line. Every screen that reads through these two shared pieces (30+ call sites: Register, Warehouse, DataHub, DailyPlan, Templates, IntakeReview, Reconciliation, TemplateMapping, FinanceHub, ManualItems, StatusUpdates, Inbox, Workload, Profile, the log screens, StandardTable, SiteActivity, InsightPanels, PlanBaselines, NotificationPrefsSection, SitesTimeline, SitesCalendar, LogTable, ExportLog) gets the rule at once.
 2. **Count-up once on first load** for KPI numbers: the new shared `components/CountUp.tsx` animates a number from zero to its value (about 600 ms, ease-out) the first time it appears. Applied at the discipline KPI tiles (dashboardKpis), the hub tiles (dashboardHubCards), the data-quality figures (Dashboard) and the finance hub stats and outstanding amounts (FinanceHub, through the Stat row).
