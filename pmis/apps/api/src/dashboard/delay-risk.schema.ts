@@ -14,8 +14,6 @@ export const delayRiskPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),
     enabled: z.boolean(),
-    amber_from: z.number().int().min(1).max(99),
-    red_from: z.number().int().min(2).max(100),
     rules: z
       .object({
         milestone_open_tasks: rule,

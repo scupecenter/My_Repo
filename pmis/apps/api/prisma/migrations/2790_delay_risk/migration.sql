@@ -5,7 +5,7 @@
 --   delay_risk_catalogue()        the four rules, their limits and defaults.
 --   delay_risk_json()             stored values over the defaults, switch default false, version (seconds of the last change, 0 when never saved).
 --   admin_save_delay_risk(...)    admin.settings edit for all regions, reason, If-Match, one audit row `delay_risk_update`.
---   site_delay_risk_all()         one row per visible site: score 0-100, band, per-rule parts. SECURITY INVOKER: row security applies as for the lists.
+--   site_delay_risk_all()         one row per visible site: score 0-100, band (the shared RAG engine, context delay_risk), per-rule parts. SECURITY INVOKER: row security applies as for the lists.
 -- Rules: milestone_open_tasks (open tasks planned near today), repeated_snags (snags raised in the window), slow_approvals (a review or approval level
 -- open too long), late_warehouse_issue (pending issue documents older than the window). Points of a rule = min(weight, weight * n / full_at).
 
@@ -17,8 +17,7 @@ LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public AS 
       {"code":"repeated_snags","label_en":"Repeated snags","label_ar":"ملاحظات متكررة","weight":25,"days":90,"full_at":4,"days_min":1,"days_max":730},
       {"code":"slow_approvals","label_en":"Slow approvals","label_ar":"موافقات بطيئة","weight":20,"days":5,"full_at":4,"days_min":1,"days_max":365},
       {"code":"late_warehouse_issue","label_en":"Late warehouse issue","label_ar":"صرف مستودع متأخر","weight":20,"days":3,"full_at":2,"days_min":1,"days_max":365}
-    ],
-    "amber_from": 30, "red_from": 60
+    ]
   }'::jsonb
 $$;
 
@@ -39,8 +38,6 @@ BEGIN
   RETURN jsonb_build_object(
     'enabled', coalesce((s.value ->> 'enabled')::boolean, false),
     'rules', rules,
-    'amber_from', coalesce(s.value -> 'amber_from', public.delay_risk_catalogue() -> 'amber_from'),
-    'red_from', coalesce(s.value -> 'red_from', public.delay_risk_catalogue() -> 'red_from'),
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
     'updated_at', CASE WHEN s.updated_by IS NULL THEN NULL ELSE s.updated_at END,
     'updated_by', s.updated_by);
@@ -50,7 +47,6 @@ $$;
 CREATE OR REPLACE FUNCTION admin_save_delay_risk(p_value jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE cur jsonb; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; v int; e jsonb; k text; it jsonb; store jsonb := '{}'::jsonb; rules jsonb := '{}'::jsonb;
-        amber numeric; red numeric; wsum numeric := 0;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -62,9 +58,8 @@ BEGIN
   v := (cur ->> 'version')::int;
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF p_value IS NULL OR jsonb_typeof(p_value) <> 'object' OR jsonb_typeof(p_value -> 'enabled') IS DISTINCT FROM 'boolean'
-     OR jsonb_typeof(p_value -> 'rules') IS DISTINCT FROM 'object'
-     OR jsonb_typeof(p_value -> 'amber_from') IS DISTINCT FROM 'number' OR jsonb_typeof(p_value -> 'red_from') IS DISTINCT FROM 'number' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'required', 'enabled, rules (an object), amber_from and red_from are required.')));
+     OR jsonb_typeof(p_value -> 'rules') IS DISTINCT FROM 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'required', 'enabled and rules (an object) are required.')));
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_value -> 'rules') LOOP
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.delay_risk_catalogue() -> 'rules') c WHERE c ->> 'code' = k) THEN
@@ -91,14 +86,10 @@ BEGIN
                  'days', (it ->> 'days')::int, 'full_at', (it ->> 'full_at')::int));
     END IF;
   END LOOP;
-  amber := (p_value ->> 'amber_from')::numeric; red := (p_value ->> 'red_from')::numeric;
-  IF amber < 1 OR red > 100 OR amber >= red THEN
-    errs := errs || public.reg_err_item('/amber_from', 'invalid_order', 'Amber starts at 1 or more and below red; red is at most 100.');
-  END IF;
   IF jsonb_array_length(errs) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
   END IF;
-  store := jsonb_build_object('enabled', (p_value ->> 'enabled')::boolean, 'rules', rules, 'amber_from', amber, 'red_from', red);
+  store := jsonb_build_object('enabled', (p_value ->> 'enabled')::boolean, 'rules', rules);
   before := cur - 'updated_at' - 'updated_by';
   UPDATE public.settings SET value = store, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'dashboard.delay_risk';
   after := public.delay_risk_json();
@@ -110,9 +101,12 @@ $$;
 -- One row per visible site. Nothing when the switch is off. INVOKER: the caller's row security decides which sites, tasks, snags and documents are seen.
 CREATE OR REPLACE FUNCTION site_delay_risk_all() RETURNS TABLE (site_id uuid, site_code text, region_id integer, score integer, band text, parts jsonb)
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
-DECLARE cfg jsonb := public.delay_risk_json(); r jsonb; w jsonb := '{}'::jsonb;
+DECLARE cfg jsonb := public.delay_risk_json(); r jsonb; w jsonb := '{}'::jsonb; g numeric; a numeric;
 BEGIN
   IF NOT (cfg ->> 'enabled')::boolean THEN RETURN; END IF;
+  -- The band edges are the shared RAG context `delay_risk` (ENG-19, lower is better): green up to the green edge, amber up to the amber edge, red above.
+  -- The context's own switch is not used: this feature's switch decides whether anything is scored and coloured.
+  SELECT (c ->> 'green')::numeric, (c ->> 'amber')::numeric INTO g, a FROM jsonb_array_elements(public.rag_contexts_resolved()) c WHERE c ->> 'code' = 'delay_risk';
   FOR r IN SELECT x FROM jsonb_array_elements(cfg -> 'rules') x LOOP
     w := w || jsonb_build_object(r ->> 'code', r);
   END LOOP;
@@ -137,7 +131,7 @@ BEGIN
     FROM c
   ), q AS (SELECT p.*, least(100, round(p1 + p2 + p3 + p4))::int AS sc FROM p)
   SELECT q.sid, q.scode, q.rid, q.sc,
-    CASE WHEN q.sc >= (cfg ->> 'red_from')::numeric THEN 'red' WHEN q.sc >= (cfg ->> 'amber_from')::numeric THEN 'amber' ELSE 'green' END,
+    public.rag_colour(q.sc, g, a, 'lower'),
     jsonb_build_array(
       jsonb_build_object('code', 'milestone_open_tasks', 'count', q.n1, 'points', round(q.p1, 1), 'threshold_days', (w -> 'milestone_open_tasks' ->> 'days')::int),
       jsonb_build_object('code', 'repeated_snags', 'count', q.n2, 'points', round(q.p2, 1), 'threshold_days', (w -> 'repeated_snags' ->> 'days')::int),

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { useDelayRisk, useSetDelayRisk, type DelayRiskInput } from "@/api/delayRisk";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
@@ -14,8 +15,6 @@ interface RuleRow {
 }
 interface Draft {
   enabled: boolean;
-  amber_from: string;
-  red_from: string;
   rules: Record<string, RuleRow>;
 }
 
@@ -39,8 +38,6 @@ export function DelayRisk() {
   const d = q.data;
   const base: Draft = {
     enabled: d.enabled,
-    amber_from: String(d.amber_from),
-    red_from: String(d.red_from),
     rules: Object.fromEntries(
       d.rules.map((r) => [r.code, { enabled: r.enabled, weight: String(r.weight), days: String(r.days), full_at: String(r.full_at) }]),
     ),
@@ -59,20 +56,14 @@ export function DelayRisk() {
     if (!whole(r.full_at, 1, 1000)) return t("delayRisk.err_full");
     return null;
   };
-  const bandError =
-    whole(cur.amber_from, 1, 99) && whole(cur.red_from, 2, 100) && num(cur.amber_from) < num(cur.red_from) ? null : t("delayRisk.err_band");
-  const invalid = bandError !== null || d.rules.some((r) => ruleError(r.code) !== null);
+  const invalid = d.rules.some((r) => ruleError(r.code) !== null);
   const changed =
     cur.enabled !== base.enabled ||
-    cur.amber_from !== base.amber_from ||
-    cur.red_from !== base.red_from ||
     d.rules.some((r) => JSON.stringify(cur.rules[r.code]) !== JSON.stringify(base.rules[r.code]));
   const body = (reason: string) =>
     ({
       reason,
       enabled: cur.enabled,
-      amber_from: num(cur.amber_from),
-      red_from: num(cur.red_from),
       rules: Object.fromEntries(
         d.rules.map((r) => {
           const x = cur.rules[r.code]!;
@@ -141,33 +132,9 @@ export function DelayRisk() {
           );
         })}
       </ul>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm">
-          {t("delayRisk.amber_from")}
-          <input
-            className="input ms-1 w-20"
-            inputMode="numeric"
-            data-testid="delay-risk-amber"
-            value={cur.amber_from}
-            onChange={(e) => setDraft({ ...cur, amber_from: e.target.value })}
-          />
-        </label>
-        <label className="text-sm">
-          {t("delayRisk.red_from")}
-          <input
-            className="input ms-1 w-20"
-            inputMode="numeric"
-            data-testid="delay-risk-red"
-            value={cur.red_from}
-            onChange={(e) => setDraft({ ...cur, red_from: e.target.value })}
-          />
-        </label>
-        {bandError && (
-          <span className="text-xs text-lateInk" role="alert" data-testid="delay-risk-error-band">
-            {bandError}
-          </span>
-        )}
-      </div>
+      <p className="text-xs text-mute" data-testid="delay-risk-bands-note">
+        {t("delayRisk.bands_note")} <Link className="underline" to="/admin/settings/rag-thresholds">{t("delayRisk.bands_link")}</Link>
+      </p>
       <UnsavedGuard
         scope="settings"
         dirty={draft !== null && changed && !invalid}

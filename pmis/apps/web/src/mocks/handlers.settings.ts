@@ -561,9 +561,9 @@ const DR_RULES = [
   { code: 'slow_approvals', label_en: 'Slow approvals', label_ar: 'موافقات بطيئة', weight: 20, days: 5, full_at: 4, days_min: 1, days_max: 365 },
   { code: 'late_warehouse_issue', label_en: 'Late warehouse issue', label_ar: 'صرف مستودع متأخر', weight: 20, days: 3, full_at: 2, days_min: 1, days_max: 365 },
 ];
-let drState: { version: number; enabled: boolean; amber_from: number; red_from: number; saved: Record<string, { enabled: boolean; weight: number; days: number; full_at: number }>; updated_at: string | null } = { version: 0, enabled: false, amber_from: 30, red_from: 60, saved: {}, updated_at: null };
+let drState: { version: number; enabled: boolean; saved: Record<string, { enabled: boolean; weight: number; days: number; full_at: number }>; updated_at: string | null } = { version: 0, enabled: false, saved: {}, updated_at: null };
 const drView = () => ({
-  enabled: drState.enabled, amber_from: drState.amber_from, red_from: drState.red_from,
+  enabled: drState.enabled,
   rules: DR_RULES.map((c) => ({ code: c.code, label_en: c.label_en, label_ar: c.label_ar, days_min: c.days_min, days_max: c.days_max, default_weight: c.weight, default_days: c.days, default_full_at: c.full_at,
     enabled: drState.saved[c.code]?.enabled ?? true, weight: drState.saved[c.code]?.weight ?? c.weight, days: drState.saved[c.code]?.days ?? c.days, full_at: drState.saved[c.code]?.full_at ?? c.full_at })),
   version: drState.version, updated_at: drState.updated_at, updated_by: null,
@@ -933,7 +933,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, drState.version); if (p) return p;
-    const b = (await request.json()) as { enabled?: unknown; amber_from?: unknown; red_from?: unknown; rules?: Record<string, { enabled?: unknown; weight?: unknown; days?: unknown; full_at?: unknown }>; reason?: string };
+    const b = (await request.json()) as { enabled?: unknown; rules?: Record<string, { enabled?: unknown; weight?: unknown; days?: unknown; full_at?: unknown }>; reason?: string };
     const errs: { path: string; code: string }[] = [];
     const saved: typeof drState.saved = {};
     for (const c of DR_RULES) {
@@ -944,11 +944,10 @@ export const settingsHandlers = [
       else if (!Number.isInteger(it.full_at) || it.full_at < 1 || it.full_at > 1000) errs.push({ path: `/rules/${c.code}/full_at`, code: 'invalid' });
       else saved[c.code] = { enabled: it.enabled, weight: it.weight, days: it.days, full_at: it.full_at };
     }
-    if (typeof b.enabled !== 'boolean' || typeof b.amber_from !== 'number' || typeof b.red_from !== 'number') errs.push({ path: '/', code: 'required' });
-    else if (b.amber_from < 1 || b.amber_from >= b.red_from || b.red_from > 100) errs.push({ path: '/amber_from', code: 'invalid_order' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    drState = { version: drState.version + 1, enabled: b.enabled as boolean, amber_from: b.amber_from as number, red_from: b.red_from as number, saved, updated_at: new Date().toISOString() };
+    drState = { version: drState.version + 1, enabled: b.enabled as boolean, saved, updated_at: new Date().toISOString() };
     return HttpResponse.json(drView(), tag(drState.version));
   }),
   http.get(`${B}/dashboard/delay-risk`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: drState.enabled, summary: { green: 0, amber: 0, red: 0 }, items: [] }); }),

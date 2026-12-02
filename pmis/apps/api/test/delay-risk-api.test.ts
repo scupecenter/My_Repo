@@ -33,7 +33,7 @@ afterAll(async () => {
 const SET = '/settings/dashboard/delay-risk';
 const rule = (weight: number) => ({ enabled: true, weight, days: 14, full_at: 3 });
 const BODY = (over: Record<string, unknown> = {}) => ({
-  reason: 'Turn the delay risk on', enabled: true, amber_from: 30, red_from: 60,
+  reason: 'Turn the delay risk on', enabled: true,
   rules: { milestone_open_tasks: rule(35), repeated_snags: rule(25), slow_approvals: rule(20), late_warehouse_issue: rule(20) }, ...over,
 });
 
@@ -54,7 +54,7 @@ describe('delay risk', () => {
     expect((await plain.api.call('put', SET, BODY(), { 'If-Match': '"0"' })).status).toBe(403);
     expect((await admin.api.call('put', SET, BODY())).status).toBe(428);
     expect((await admin.api.call('put', SET, BODY(), { 'If-Match': '"9"' })).status).toBe(412);
-    const bad = await admin.api.call('put', SET, BODY({ amber_from: 70 }), { 'If-Match': '"0"' });
+    const bad = await admin.api.call('put', SET, BODY({ enabled: 'yes' }), { 'If-Match': '"0"' });
     expect(bad.status).toBe(422);
     const ok = await admin.api.call('put', SET, BODY(), { 'If-Match': '"0"' });
     expect(ok.status).toBe(200);

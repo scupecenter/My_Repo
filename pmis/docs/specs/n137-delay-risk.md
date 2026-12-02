@@ -24,12 +24,12 @@ Each rule gives 0 to its weight in points. The score is the sum, capped at 100. 
 
 Defaults (editable): weights 35, 25, 20, 20 (sum 100); windows 14 / 90 / 5 / 3 days; `full_at` 5 / 4 / 4 / 2.
 
-Bands: green below `amber_from`, amber from `amber_from` up to `red_from`, red from `red_from`. Defaults 30 and 60.
+Bands: the shared RAG context `delay_risk` of the unified engine (ENG-19; Settings > RAG thresholds, direction lower, defaults green up to 29, amber up to 59, red above). The server sends the band from `rag_colour`; this feature's own switch decides whether anything is scored and coloured, so the context's own switch is not needed.
 
 ## Base that is reused (nothing duplicated)
 - Setting storage and guards: the `settings` table key `dashboard.delay_risk` with a guarded reader and writer, the pattern of `dashboard.progress_rag` (migration 572): admin.settings edit, reason, If-Match, one audit row.
 - Existing forecast and RAG: the Risk figure sits beside the existing SPI and progress RAG; it does not replace or recompute them.
-- Colour: the RAG tone helper of the unified RAG engine (ENG-19) is the only place that turns a band into a colour. Until that engine lands, the web uses the one existing tone helper of the dashboard RAG (`lib/appearance.ts` RAG tones). The server returns the band (`green`, `amber`, `red`), never a colour.
+- Colour: the unified RAG engine (ENG-19). The band edges are its context `delay_risk`; the web colours the band with `RAG_TONE` of `lib/rag.ts`. The server returns the band (`green`, `amber`, `red`), never a colour.
 - Notifications: the alert rules (migration 341). A new closed kind `site_delay_risk {band}` fires once per site per period when the site reaches the band; the dedupe table, audience, templates, EN/AR and mail routing are the alert rules' own.
 - Region scope: every read runs under the caller's row security, so a user sees only the sites of their regions.
 

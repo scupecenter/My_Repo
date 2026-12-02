@@ -1,11 +1,10 @@
 import { useTranslation } from "react-i18next";
 import type { DelayRiskSite } from "@/api/delayRisk";
-import { RAG_CLASS, type RagTone } from "@/lib/progressRag";
+import { RAG_TONE, type RagTone } from "@/lib/rag";
 import { Tip } from "./Tip";
 
 /**
- * The delay risk score of a site as a coloured chip (N-137). The server sends the band; the colour comes from the one RAG tone map (RAG_CLASS), the single
- * place the unified RAG engine replaces. The tip lists the four parts so every point can be traced.
+ * The delay risk score of a site as a coloured chip (N-137). The server sends the band; the colour comes from the unified RAG engine (lib/rag RAG_TONE). The tip lists the four parts so every point can be traced.
  */
 export function riskTip(
   t: (k: string, o?: Record<string, unknown>) => string,
@@ -26,7 +25,7 @@ export function DelayRiskChip({ risk, testid }: { risk: DelayRiskSite | undefine
       <span
         data-testid={testid}
         data-band={risk.band}
-        className={`inline-flex min-w-9 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${RAG_CLASS[tone]}`}
+        className={`inline-flex min-w-9 items-center justify-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${RAG_TONE[tone]}`}
       >
         <span className="mono">{risk.score}</span>
         <span className="sr-only">{t(`delayRisk.band.${risk.band}`)}</span>

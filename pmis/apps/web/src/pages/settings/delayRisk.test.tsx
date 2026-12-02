@@ -24,7 +24,7 @@ describe('delay risk settings', () => {
     expect(screen.getByTestId('delay-risk-enabled')).toBeChecked();
   }, 30_000);
 
-  it('refuses a weight above 100 and an amber limit at or above red, with no save', async () => {
+  it('refuses a weight above 100, with no save', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
@@ -36,10 +36,5 @@ describe('delay risk settings', () => {
     await u.clear(w);
     await u.type(w, '20');
     expect(screen.queryByTestId('delay-risk-error-repeated_snags')).toBeNull();
-    const a = screen.getByTestId('delay-risk-amber');
-    await u.clear(a);
-    await u.type(a, '70');
-    expect(await screen.findByTestId('delay-risk-error-band')).toBeInTheDocument();
-    expect(screen.getByTestId('delay-risk-save')).toBeDisabled();
   }, 30_000);
 });

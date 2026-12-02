@@ -19,25 +19,25 @@ afterAll(async () => {
 
 describe('levels', () => {
   const t = { amber: 10, red: 25 };
-  it('a percentage is insufficient below the least sample, then ok, amber, red', () => {
-    expect(pctLevel(1, 2, t, 3).level).toBe('insufficient');
-    expect(pctLevel(0, 0, t, 3)).toEqual({ pct: null, level: 'insufficient' });
-    expect(pctLevel(0, 10, t, 3).level).toBe('ok');
+  it('a percentage is none below the least sample, then green, amber, red', () => {
+    expect(pctLevel(1, 2, t, 3).level).toBe('none');
+    expect(pctLevel(0, 0, t, 3)).toEqual({ pct: null, level: 'none' });
+    expect(pctLevel(0, 10, t, 3).level).toBe('green');
     expect(pctLevel(1, 10, t, 3).level).toBe('amber');
     expect(pctLevel(3, 10, t, 3)).toEqual({ pct: 30, level: 'red' });
   });
   it('the contract turns amber then red as the days left fall', () => {
     const d = { amber: 60, red: 15 };
-    expect(expiryLevel(null, d)).toBe('insufficient');
-    expect(expiryLevel(100, d)).toBe('ok');
+    expect(expiryLevel(null, d)).toBe('none');
+    expect(expiryLevel(100, d)).toBe('green');
     expect(expiryLevel(60, d)).toBe('amber');
     expect(expiryLevel(15, d)).toBe('red');
     expect(expiryLevel(-5, d)).toBe('red');
   });
   it('the overall level is the worst known one', () => {
-    expect(overall(['insufficient', 'insufficient'])).toBe('insufficient');
-    expect(overall(['ok', 'insufficient'])).toBe('ok');
-    expect(overall(['ok', 'red', 'amber'])).toBe('red');
+    expect(overall(['none', 'none'])).toBe('none');
+    expect(overall(['green', 'none'])).toBe('green');
+    expect(overall(['green', 'red', 'amber'])).toBe('red');
   });
 });
 

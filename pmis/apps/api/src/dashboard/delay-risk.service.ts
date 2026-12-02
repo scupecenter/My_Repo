@@ -10,8 +10,6 @@ import { delayRiskListQuery, delayRiskPutSchema } from "./delay-risk.schema";
 interface RiskJson {
   enabled: boolean;
   rules: unknown[];
-  amber_from: number;
-  red_from: number;
   version: number;
   updated_at: string | null;
   updated_by: string | null;
@@ -77,8 +75,6 @@ export class DelayRiskService {
     const b = parse(delayRiskPutSchema, raw);
     const value = {
       enabled: b.enabled,
-      amber_from: b.amber_from,
-      red_from: b.red_from,
       rules: b.rules,
     };
     const r = await this.db.tx.$queryRaw<{ j: RiskJson }[]>(Prisma.sql`

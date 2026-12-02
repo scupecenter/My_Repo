@@ -13,7 +13,7 @@ Settings > Dashboard > Delay risk. The switch is off until you turn it on and sa
 | Slow approvals | Tasks whose review or approval step has been open longer than the days. |
 | Late warehouse issue | Pending warehouse issue documents older than the days. |
 
-Each rule has: use it (on or off), the most points it can add (weight), the days, and the count that gives the full weight. A rule adds `weight x count / full-at` points, up to its weight. The score is the sum, at most 100. Amber starts at the amber limit (30 by default) and red at the red limit (60).
+Each rule has: use it (on or off), the most points it can add (weight), the days, and the count that gives the full weight. A rule adds `weight x count / full-at` points, up to its weight. The score is the sum, at most 100. The colour band is set in Settings > RAG thresholds (context "Site delay risk score"): green up to 29, amber up to 59, red above by default.
 
 ## Where you see it
 - Sites list: a Risk column with the colour. Hover or focus the chip to see the parts.

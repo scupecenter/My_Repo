@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useDelayRiskList } from "@/api/delayRisk";
 import { DelayRiskChip } from "@/components/DelayRiskChip";
-import { RAG_CLASS } from "@/lib/progressRag";
+import { RAG_TONE } from "@/lib/rag";
 import { Card } from "./dashboardBits";
 
 /** N-137: the delay risk card of the dashboard: the sites per band and the ten highest. Not drawn while the switch is off. */
@@ -15,7 +15,7 @@ export function DelayRiskCard() {
     <Card title={t("delayRisk.card_title")} testid="dash-delay-risk">
       <ul className="mb-3 flex flex-wrap gap-2" data-testid="dash-delay-risk-summary">
         {(["red", "amber", "green"] as const).map((b) => (
-          <li key={b} className={`rounded-md px-3 py-1 text-sm ${RAG_CLASS[b]}`} data-testid={`dash-delay-risk-${b}`}>
+          <li key={b} className={`rounded-md px-3 py-1 text-sm ${RAG_TONE[b]}`} data-testid={`dash-delay-risk-${b}`}>
             <span className="mono font-bold">{d.summary[b]}</span> {t(`delayRisk.band.${b}`)}
           </li>
         ))}
