@@ -2790,6 +2790,13 @@ export const settingsHandlers = [
     const b = (await request.json()) as { question?: string; confirmed?: { screen: string; filter: unknown; note?: string } };
     const q = (b.question ?? '').trim();
     if (q.length < 3) return fields({ path: '/question', code: 'too_short' });
+    // 3230: the anomaly digest (the caller's own alert-rule notifications, grouped; flags from the strip)
+    if (/digest|summary|what happened|ملخص|موجز/i.test(q))
+      return HttpResponse.json({
+        engine: 'digest', resolved: { engine: 'digest', days: 7 }, confirm_query: askState.confirm_query,
+        digest: { days: 7, total: 2, items: [{ title: 'Weekly status missing', fires: 2, last_fired_at: new Date().toISOString(), link: '/dashboard' }] },
+        checks: [], hints: ['checks_clear'],
+      });
     // 3220: the local-model tier - a generated query waits for the caller to echo it back as `confirmed`
     if (askState.tier === 'local_model') {
       if (b.confirmed)

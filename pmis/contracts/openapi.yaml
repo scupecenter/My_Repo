@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3230 (2026-12-02): N-140 "Ask" stage C, the anomaly digest (migration 3230, mirror `db/sql/3230_ask_stage_c.sql`). Additive. `POST /ask` (`askAsk`) gains the engine `digest` and its answer the `digest` object (`AskDigest`): the scheduled alert-rules results of the last 7 days grouped per rule title, the caller's own notifications only (`ask_alert_digest(days)`), plus the current flags from the anomaly engine's own output; fixed phrasing renders the rows, never a model. No table, grant or permission change.
     - 0.15.3220 (2026-12-02): N-140 "Ask" stage B, the local-model tier (migration 3220, mirror `db/sql/3220_ask_stage_b.sql`). Additive. `POST /ask` (`askAsk`) gains `confirmed` (`AskGenerated`) and its answer gains engine `model`, `pending` and `generated`; `ask.features` enforces https on `model_endpoint` for tier `local_model`. Details under the `/ask` path. No new grant, role or permission change; the model's output is validated through the filter catalogue and executed as the caller.
     - 0.15.3210 (2026-12-02): N-140 "Ask", the read-only query-and-summarization assistant (migration 3210, mirror `db/sql/3210_ask.sql`). Additive, default OFF behind the guarded setting `ask.features`. New: `POST /ask` (the deterministic engine: a question resolves onto the KPI catalogue, a scoped count over the filter catalogue, the on-demand alert checks, the saved views, the global search or a report link; computed as the caller, audited to the system log), `GET /ask/features`, `GET/PUT /settings/ask-features` (reason + If-Match, audited). No new table, permission key or grant; no other operation changes.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -31874,6 +31875,23 @@ components:
         confirm_query: { type: boolean }
         model_endpoint: { type: string, maxLength: 500, nullable: true }
         reason: { type: string, minLength: 3, maxLength: 500 }
+    AskDigest:
+      type: object
+      required: [days, total, items]
+      description: '0.15.3230: the scheduled alert-rules results of the last days, the caller''s own notifications only, grouped per rule title.'
+      properties:
+        days: { type: integer }
+        total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [title, fires, last_fired_at]
+            properties:
+              title: { type: string }
+              fires: { type: integer }
+              last_fired_at: { type: string, format: date-time }
+              link: { type: string, nullable: true }
     AskGenerated:
       type: object
       required: [screen, filter]
@@ -31887,11 +31905,12 @@ components:
       type: object
       required: [engine, resolved, confirm_query]
       properties:
-        engine: { type: string, enum: [kpi, count, check, view, search, report, model, none] }
+        engine: { type: string, enum: [kpi, count, check, view, search, report, model, digest, none] }
         resolved: { type: object, additionalProperties: true }
         confirm_query: { type: boolean }
         pending: { type: boolean, description: '0.15.3220: a generated query waits for the caller to echo it back as `confirmed`.' }
         generated: { $ref: '#/components/schemas/AskGenerated' }
+        digest: { $ref: '#/components/schemas/AskDigest' }
         kpis:
           type: array
           items:

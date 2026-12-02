@@ -22911,6 +22911,18 @@ export interface components {
             model_endpoint?: string | null;
             reason: string;
         };
+        /** @description 0.15.3230: the scheduled alert-rules results of the last days, the caller's own notifications only, grouped per rule title. */
+        AskDigest: {
+            days: number;
+            total: number;
+            items: {
+                title: string;
+                fires: number;
+                /** Format: date-time */
+                last_fired_at: string;
+                link?: string | null;
+            }[];
+        };
         /** @description 0.15.3220: the query the local model generated (or the caller confirmed): one filter tree of one list screen, validated through the filter catalogue. */
         AskGenerated: {
             /** @enum {string} */
@@ -22922,7 +22934,7 @@ export interface components {
         };
         AskAnswer: {
             /** @enum {string} */
-            engine: "kpi" | "count" | "check" | "view" | "search" | "report" | "model" | "none";
+            engine: "kpi" | "count" | "check" | "view" | "search" | "report" | "model" | "digest" | "none";
             resolved: {
                 [key: string]: unknown;
             };
@@ -22930,6 +22942,7 @@ export interface components {
             /** @description 0.15.3220: a generated query waits for the caller to echo it back as `confirmed`. */
             pending?: boolean;
             generated?: components["schemas"]["AskGenerated"];
+            digest?: components["schemas"]["AskDigest"];
             kpis?: {
                 code: string;
                 unit: string;

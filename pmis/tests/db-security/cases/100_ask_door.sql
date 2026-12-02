@@ -157,3 +157,28 @@ SET app.user_id = '{{ADMIN}}';
 SET app.region_ids = '*';
 SELECT admin_set_ask_features('{"enabled": false, "tier": "deterministic", "model_endpoint": null}'::jsonb, 'Reset after the stage B cases', NULL);
 -- @end
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 3230: the anomaly digest reads the caller's own rows only
+-- ---------------------------------------------------------------------------------------------------------------------
+-- @case ASK-16
+-- @title The digest groups the caller's own alert-rule notifications and ignores other kinds and other users
+-- @category ask-digest
+-- @actor ALICE
+-- @region 1
+-- @expect output 1
+SET app.user_id = '{{ALICE}}';
+WITH seeded AS (
+  INSERT INTO notifications (user_id, channel, kind, title, body) VALUES
+    ('{{ALICE}}', 'in_app', 'alert_rule', 'Weekly status missing', 'one'),
+    ('{{ALICE}}', 'in_app', 'alert_rule', 'Weekly status missing', 'two'),
+    ('{{ALICE}}', 'in_app', 'assigned', 'A task for you', 'not an alert'),
+    ('{{BOB}}', 'in_app', 'alert_rule', 'Idle records', 'not hers')
+  RETURNING 1
+)
+SELECT CASE WHEN (SELECT count(*) FROM seeded) = 4
+            AND (SELECT ask_alert_digest(7) ->> 'total') = '2'
+            AND (SELECT jsonb_array_length(ask_alert_digest(7) -> 'items')) = 1
+            AND (SELECT ask_alert_digest(7) -> 'items' -> 0 ->> 'fires') = '2'
+            AND ask_alert_digest(7) -> 'items' -> 0 ->> 'title' = 'Weekly status missing' THEN 1 ELSE 0 END;
+-- @end

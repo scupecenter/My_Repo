@@ -185,3 +185,38 @@ describe('Ask stage B (local model, migration 3220)', () => {
     await askOff();
   });
 });
+
+describe('Ask stage C (anomaly digest, migration 3230)', () => {
+  it('digests the caller\'s own alert-rule notifications, grouped per rule title', async () => {
+    await askOn();
+    const { u, uApi } = await pair();
+    const other = await makeUser(db, { assigned: true });
+    await db.query(
+      `INSERT INTO notifications (user_id, channel, kind, title, body) VALUES
+       ($1, 'in_app', 'alert_rule', 'Weekly status missing', 'Region 6 has no weekly status'),
+       ($1, 'in_app', 'alert_rule', 'Weekly status missing', 'Region 7 has no weekly status'),
+       ($1, 'in_app', 'assigned', 'A task for you', 'not an alert'),
+       ($2, 'in_app', 'alert_rule', 'Idle records', 'someone else''s alert')`,
+      [u.id, other.id],
+    );
+    const r = await uApi.call('post', '/ask', { question: 'what happened this week?' });
+    expect(r.status).toBe(200);
+    expect(r.body.engine).toBe('digest');
+    expect(r.body.digest.days).toBe(7);
+    expect(r.body.digest.total).toBe(2);
+    expect(r.body.digest.items).toHaveLength(1);
+    expect(r.body.digest.items[0].title).toBe('Weekly status missing');
+    expect(r.body.digest.items[0].fires).toBe(2);
+    expect(Array.isArray(r.body.checks)).toBe(true);
+  });
+
+  it('an empty digest says so, never a made-up list', async () => {
+    await askOn();
+    const { uApi } = await pair();
+    const r = await uApi.call('post', '/ask', { question: 'ملخص التنبيهات' });
+    expect(r.status).toBe(200);
+    expect(r.body.engine).toBe('digest');
+    expect(r.body.digest.total).toBe(0);
+    expect(r.body.digest.items).toHaveLength(0);
+  });
+});

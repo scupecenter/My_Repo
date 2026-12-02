@@ -176,20 +176,13 @@ export class AskService {
       const sample = rows.slice(0, 5).map((r) => ({ title: `${r.code} - ${r.name}`, href: `/sites/${r.id}` }));
       return { count: { screen: intent.screen, total, sample }, links: [{ key: 'sites', href: '/sites' }] };
     }
-    if (intent.engine === 'check') {
-      // On-demand checks (the plan's item 4): the dashboard alerts strip already computes the deterministic checks for
-      // the caller's scope on read; Ask only re-shapes its result. Structured kinds so the web renders EN/AR.
-      const s = await this.alertsStrip.strip();
-      const checks: Json[] = [];
-      for (const e of s.expiries)
-        checks.push({ kind: 'expiry', register_key: e.register_key, name_en: e.name_en, name_ar: e.name_ar, expired: e.expired, soon: e.soon, lead_days: e.lead_days, href: `/registers/${e.register_key}` });
-      if (s.failed_jobs && s.failed_jobs.count > 0)
-        checks.push({ kind: 'failed_jobs', count: s.failed_jobs.count, names: s.failed_jobs.names, href: '/admin/logs/job-runs' });
-      if (s.link_health && s.link_health.orphan_rows > 0)
-        checks.push({ kind: 'link_health', count: s.link_health.orphan_rows, href: '/admin/logs/integrity' });
-      if (s.team_certs && (s.team_certs.expired > 0 || s.team_certs.soon > 0))
-        checks.push({ kind: 'team_certs', expired: s.team_certs.expired, soon: s.team_certs.soon, lead_days: s.team_certs.lead_days, href: '/companies' });
-      return checks.length ? { checks } : { checks: [], hints: ['checks_clear'] };
+    if (intent.engine === 'check') return this.checkFlags();
+    if (intent.engine === 'digest') {
+      // 0.15.3230 (stage C): the scheduled alert-rules results of the last 7 days, the caller's own notifications only,
+      // plus the current flags from the anomaly engine's own output. Fixed phrasing renders the rows; never a model.
+      const digest = await this.run<Json>(Prisma.sql`SELECT ask_alert_digest(7) AS r`);
+      const flags = await this.checkFlags();
+      return { digest, ...flags };
     }
     if (intent.engine === 'kpi') {
       const d = (await this.extras.get(auth, {} as Query)) as { kpis?: KpiLine[] };
@@ -218,6 +211,6 @@ export class AskService {
       }
       return { report: { term: intent.term, href: '/templates', matched: null } };
     }
-    return { hints: ['kpi', 'count', 'check', 'view', 'search', 'report'] };
+    return { hints: ['kpi', 'count', 'check', 'view', 'search', 'report', 'digest'] };
   }
 }
