@@ -5,6 +5,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
 /** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
@@ -27,7 +28,7 @@ function split(raw: unknown): { reason: string | null; rest: Record<string, unkn
  */
 @Injectable()
 export class SettingsScreensService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     const r = await this.db.tx.$queryRaw<{ j: T }[]>(sql);
@@ -51,8 +52,9 @@ export class SettingsScreensService {
   }
 
   // ------------------------------------------------------------------ DLP
-  /** GET /settings/dlp (every signed-in user) */
-  dlp(): Promise<unknown> {
+  /** GET /settings/dlp (the security settings pages open only for admins and allowed roles, N-050) */
+  async dlp(): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
     return this.one(Prisma.sql`SELECT dlp_settings_json() AS j`);
   }
 

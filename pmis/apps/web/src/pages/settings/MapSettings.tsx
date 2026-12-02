@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { MAP_SEED, type UiMap } from '@/api/mapSettings';
@@ -30,7 +31,7 @@ export function MapSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="map-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiMap = f ?? { ...MAP_SEED, ...saved.map };
   const urlBad = !isSafeTileTemplate(v.tile_url);
