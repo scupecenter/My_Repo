@@ -239,7 +239,7 @@ function Movements() {
     { id: 'type', label: t('wh.type'), w: 220, multi: true, text: (m) => (m.record_type ?? m.kind).toUpperCase(),
       cell: (m) => <>{(m.record_type ?? m.kind).toUpperCase()}{m.exit_kind && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-mv-exit-${m.doc_no ?? m.id}`} title={m.exit_reason ?? undefined}>{t(`wh.qx_${m.exit_kind}`)}</span>}{m.doc_no_locked && <Lock size={12} className="ms-1 inline text-mute" aria-label={t('wh.locked_hint')} data-testid={`wh-mv-locked-${m.doc_no ?? m.id}`} />}</> },
     { id: 'site', label: t('wh.site'), w: 120, text: (m) => m.site_code ?? '', cell: (m) => m.site_code ?? '—' },
-    { id: 'qty', label: t('wh.qty'), w: 90, text: (m) => String(m.lines.reduce((a, l) => a + l.qty, 0)), cell: (m) => m.lines.reduce((a, l) => a + l.qty, 0) },
+    { id: 'qty', label: t('wh.qty'), w: 90, text: (m) => String(m.lines.reduce((a, l) => a + l.qty, 0)), cell: (m) => m.lines.reduce((a, l) => a + l.qty, 0) , num: (m) => m.lines.reduce((a, l) => a + l.qty, 0) },
     { id: 'status', label: t('wh.status'), w: 120, multi: true, text: (m) => t(`wh.st_${m.status}`), cell: (m) => <span className={`chip ${TONE[m.status]}`} data-testid={`wh-mv-status-${m.doc_no ?? m.id}`}>{t(`wh.st_${m.status}`)}</span> },
     { id: 'actions', label: '', w: 280, action: true, multi: true, text: () => '', cell: (m) => <span className="flex flex-wrap justify-end gap-1">{m.register_record_id && (m.status === 'pending'
         ? <button className="btn" data-testid={`wh-mv-edit-open-${m.doc_no ?? m.id}`} onClick={() => setEditing(m.id)}><Pencil size={14} />{t('wh.mv_edit')}</button>
@@ -369,7 +369,7 @@ function Stock() {
   const stdCols: StdCol<StockLevel>[] = [
     { id: 'code', label: t('wh.code'), w: 260, pinned: true, text: (s) => `${s.item_code} ${s.item_name}`, cell: (s) => <><b className="mono">{s.item_code}</b> {s.item_name}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (s) => s.uom ?? '', cell: (s) => s.uom },
-    ...cols.map((c): StdCol<StockLevel> => ({ id: c, label: t(`wh.${c}`), w: 120, multi: c === 'quarantine', text: (s) => String(s[c] ?? 0),
+    ...cols.map((c): StdCol<StockLevel> => ({ id: c, label: t(`wh.${c}`), w: 120, multi: c === 'quarantine', text: (s) => String(s[c] ?? 0), num: (s) => s[c] ?? 0,
       cell: (s) => <span data-testid={`wh-stock-${s.item_code}-${c}`} className={c === 'quarantine' && (s[c] ?? 0) > 0 ? 'text-lateInk' : ''} title={c === 'quarantine' ? t('wh.quarantine_hint') : undefined}>
         {(s[c] ?? 0).toLocaleString(i18n.language)}
         {c === 'quarantine' && (s.quarantine_pending ?? 0) > 0 && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-stock-${s.item_code}-qx-pending`}>{t('wh.qx_pending_n', { count: s.quarantine_pending })}</span>}
