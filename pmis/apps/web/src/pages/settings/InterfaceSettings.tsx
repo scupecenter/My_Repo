@@ -172,6 +172,18 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm font-semibold" title={t('ui.st_enabled_hint')}><input type="checkbox" disabled={!can} data-testid="ui-st-enabled" checked={v.shared_templates?.enabled === true} onChange={(e) => set('shared_templates', { enabled: e.target.checked })} />{t('ui.st_enabled')}</label>
         <p className="text-xs text-mute">{t('ui.st_enabled_hint')}</p>
         <FieldErr errs={errs} path="/sections/shared_templates" />
+      <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
+        <div>
+          <h2 className="font-bold">{t('ui.cf_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.cf_note')}</p>
+        </div>
+        {(['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'] as const).map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.cf_${k}_hint`)}>
+            <input type="checkbox" disabled={!can} data-testid={`ui-cf-${k}`} checked={v.calendar_feed?.[k] === true} onChange={(e) => set('calendar_feed', { [k]: e.target.checked })} />
+            <span>{t(`ui.cf_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.cf_${k}_hint`)}</span></span>
+          </label>
+        ))}
+        <FieldErr errs={errs} path="/sections/calendar_feed" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-behaviour">
         <div>
