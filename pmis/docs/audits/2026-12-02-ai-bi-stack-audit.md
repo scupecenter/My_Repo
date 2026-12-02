@@ -25,7 +25,10 @@ Scope: the AI stack (`apps/api/src/ai`, foundation 1661, retention 1662, masking
 5. Clearing a provider key: `POST /settings/ai/key/clear` (reason, step-up, audit without a value). Migration 3811 makes `ai_provider.key_enc` nullable and `ai_state` reads has_key as "key present"; the row stays, so no DELETE grant is needed.
 6. DNS re-resolution: the model call now uses `node:http(s)` with a guarded lookup. The connection resolves the name itself, applies the address rule (public only for external, private only for local) to every answer and connects to an address it just checked. This closes the gap between the endpoint check and the connection. It also never follows a redirect.
 
-The webhook sender (`integrations/outbound.service.ts`) has the same check-then-connect gap. It is outside the AI and BI scope and is not changed here.
+7. The webhook sender and Web Push had the same check-then-connect gap (Web Push had no address check at all). Fixed in its own PR against main (#2002, `integrations/net-guard.ts`). SMTP is the operator's internal relay from server config (internal by design) and there is no ICS fetch on main, so neither changes.
+8. The BI feed gate (off by default, owner accounts only, row cap) had no database test. Added `bi-feed-gate.test.ts` (CI only).
+
+The connection uses a fresh socket per call (`agent: false`): a kept-alive socket would skip the lookup check on reuse.
 
 ## Not verified
 

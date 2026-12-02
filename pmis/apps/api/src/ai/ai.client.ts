@@ -156,7 +156,7 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
     const url = new URL(`${p.endpoint_url.replace(/\/$/, "")}/chat/completions`);
     res = await new Promise<http.IncomingMessage>((resolve, reject) => {
       const rq = (url.protocol === "https:" ? https : http).request(url, {
-        method: "POST", signal: ac.signal, lookup: guardedLookup(kind) as http.RequestOptions["lookup"],
+        method: "POST", agent: false, signal: ac.signal, lookup: guardedLookup(kind) as http.RequestOptions["lookup"],
         headers: { "content-type": "application/json", "content-length": Buffer.byteLength(body), ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
       }, resolve);
       rq.on("error", reject);
