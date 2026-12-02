@@ -472,6 +472,7 @@ info:
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
+    - 0.15.4083 (2026-12-03): link enforcement needs a clean existing-data check (gap 5 of the links review; migration 4081, mirror `db/sql/4081_link_enforce_guard.sql`; spec `docs/plans/specs/link-enforce-guard.md`). Additive. `PUT /settings/register-links` refuses (422 `existing_data`, with the counts) switching a link to Enforce, or turning same site on under Enforce, while current records break it. New read only `GET /settings/register-links/check`. Switching off, and everything else, is unchanged. No table, column or setting.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
 
     ## Changes since 0.1
@@ -8147,6 +8148,34 @@ paths:
               schema: {$ref: '#/components/schemas/SiteMergeResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/register-links/check:
+    get:
+      tags: [settings]
+      operationId: checkRegisterLinkData
+      summary: What the existing records would do under Enforce (0.15.4083)
+      description: Read only, needs the settings view. Counts the current, not voided records of the register that hold a value in the link field (`rows_with_value`), those whose value is no current record of the target register (`orphan_rows`) and those whose target is in another site (`other_site_rows`). Counts only, never a value. 404 when no such link is declared.
+      parameters:
+      - {name: register, in: query, required: true, schema: {type: string}}
+      - {name: field, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [register, field, target_register, rows_with_value, orphan_rows, other_site_rows]
+                properties:
+                  register: {type: string}
+                  field: {type: string}
+                  target_register: {type: string}
+                  rows_with_value: {type: integer}
+                  orphan_rows: {type: integer}
+                  other_site_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/register-links:
     get:
       tags: [settings]
