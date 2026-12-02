@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { LinkTypesService } from "./link-types.service";
 
-/** 0.15.1763 (FR-2): the link types (names edited in Settings) and the links of one record. */
+/** 0.15.922 (FR-2): the link types (names edited in Settings) and the links of one record. */
 @Controller()
 export class LinkTypesController {
   constructor(private readonly svc: LinkTypesService) {}

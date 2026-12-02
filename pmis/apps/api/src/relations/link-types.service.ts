@@ -25,7 +25,7 @@ export const linkTypePatch = z
 type TypeJson = { code: string; version: number; [k: string]: unknown };
 
 /**
- * FR-2 (contract 0.15.1763): the link types and the links of one record. Anyone signed in reads the type list (names only, no records). The write goes through
+ * FR-2 (contract 0.15.922): the link types and the links of one record. Anyone signed in reads the type list (names only, no records). The write goes through
  * admin_save_link_type (admin.settings edit for all regions, reason, If-Match, audited). Inactive types are hidden, never deleted.
  */
 @Injectable()

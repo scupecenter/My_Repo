@@ -6,7 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings > Registers > Link types (FR-2, contract 0.15.1763): the kinds of link kept in the one link store. Names (EN and AR), the active flag and the order
+ * Settings > Registers > Link types (FR-2, contract 0.15.922): the kinds of link kept in the one link store. Names (EN and AR), the active flag and the order
  * are edited here; the kinds at both ends and where a link comes from are code. A type is hidden (inactive), never deleted. System Admin or an all-regions
  * delegate of admin.settings; a reason and If-Match; audited by the server.
  */
