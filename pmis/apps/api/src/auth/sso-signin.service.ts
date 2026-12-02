@@ -77,7 +77,7 @@ export class SsoSigninService {
     // Only a path on this app is ever returned to (an open redirect is not one).
     const target = returnTo && /^\/(?!\/)/.test(returnTo) && returnTo.length <= 512 ? returnTo : '/my-work';
     // ADR 0002 §9b: the identifier is resolved server-side only; a hint reaches the provider only when it is email-shaped.
-    const hint = identifier && /^[^@\s]{1,64}@[^@\s]{1,190}$/.test(identifier) ? identifier.toLowerCase() : undefined;
+    const hint = typeof identifier === 'string' && /^[^@\s]{1,64}@[^@\s]{1,190}$/.test(identifier) ? identifier.toLowerCase() : undefined;
 
     const encKey = parseEncKey(this.config.totpEncKey);
     if (!encKey) throw new ProblemException(404, 'not_found', { detail: 'SSO sign-in is not available.' });
