@@ -75,7 +75,7 @@ export class WeatherService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** GET /settings/weather */
-  async getConfig(_auth: AuthContext) {
+  async getConfig() {
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>`SELECT weather_config_json() AS j`;
     return this.dto(r[0]!.j);

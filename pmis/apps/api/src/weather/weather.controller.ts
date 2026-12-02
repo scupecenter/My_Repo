@@ -11,8 +11,8 @@ export class WeatherController {
   constructor(private readonly svc: WeatherService) {}
 
   @Get("settings/weather")
-  async getConfig(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getConfig(auth);
+  async getConfig(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getConfig();
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
