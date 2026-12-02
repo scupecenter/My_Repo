@@ -6,7 +6,7 @@ The list goes to the owner for an explicit yes before any migration code is writ
 
 ## 1. Approved scope
 
-1. Any user can start a thread with any other active user, replacing the direct-manager-only rule (existing rights still respected; see §6).
+1. Any user can start a thread with any other active user, replacing the direct-manager-only rule (existing rights still respected; see §7).
 2. Group threads: more than two participants.
 3. Attachments on messages, reusing the existing file store.
 4. Links to records inside the message: a site, a register record, or any record the workspace knows; shown as chips that open the record.
