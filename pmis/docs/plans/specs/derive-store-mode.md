@@ -2,7 +2,7 @@
 
 Problem: a derived value (a value a register shows from another register, migration 0363) was always computed when read, so nothing could sort or filter on it.
 
-Design (migration 1193, additive, no change to any permission, policy or grant of a role):
+Design (migration 1765, additive, no change to any permission, policy or grant of a role):
 - A rule in the setting `derive.rules` gets the optional key `mode`: `show` (default, today's behaviour, nothing stored) or `store`. Edited in Settings > Registers > Derived values; validated by `admin_save_derive_rules` (patched in place; reason, If-Match and audit unchanged).
 - The match of a rule is now one function, `derive_compute(rule, record)` (moved out of `derive_values`, logic unchanged), used by both modes.
 - `derive_stored` (rule key, target entity, value, time) and `derive_events` (dirty queue). Triggers queue the target when a target record changes, the targets of the same site or the link field when a source record changes, and every target of a store rule when the rules change (stored values of a rule that left store mode are removed).
@@ -13,7 +13,7 @@ Design (migration 1193, additive, no change to any permission, policy or grant o
 Rollout: applies to every derive rule (each can be switched in Settings; all existing rules stay `show`, nothing changes until an admin switches one). Not applicable: values that are not derive rules (roll-ups are LH-7, stored from the start).
 Follow-ups named: use the stored value as a list column, sort and filter on it, and export it.
 
-## List column, sort, filter, export (migration 1199)
+## List column, sort, filter, export (migration 1766)
 - Only `store` rules are columns: web column `d:<output>` (hidden by default), value from `derived[output]` (a party value reads as its name).
 - Sort `sort=derive:<output>` / `-derive:<output>`: the queue is drained first, records with no value come last, the cursor is an offset. Text order.
 - Filter field `derive:<output>`: text. Export: view export column `derive:<output>` and the selected-rows CSV.

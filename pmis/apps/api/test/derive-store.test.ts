@@ -6,7 +6,7 @@ import { GECOL, createRec, recPath, team } from './reg-helpers';
 import { plainAdmin } from './wf-helpers';
 import { partyWithContract } from './p4b-helpers';
 
-/** LH-14 (migration 1193): a derive rule in mode store keeps its value, follows a change of the source record, and reads the same as in mode show. */
+/** LH-14 (migration 1765): a derive rule in mode store keeps its value, follows a change of the source record, and reads the same as in mode show. */
 let app: NestExpressApplication;
 let db: PgClient;
 let saved: unknown;
@@ -64,7 +64,7 @@ describe('derive store mode', () => {
   });
 });
 
-describe('derive list column (migration 1199)', () => {
+describe('derive list column (migration 1766)', () => {
   it('offers a store rule as a column and sorts by it; a show rule is not a column', async () => {
     const t = await team(app, db, 'gecol', 'gecol', 7);
     await createRec(t, GECOL);

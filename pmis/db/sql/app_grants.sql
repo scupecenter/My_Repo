@@ -13,6 +13,8 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON departments, message_threads, message
   announcement_targets, announcement_recipients, announcement_responses FROM pmis_app;  -- 010: only through idm_*, msg_*, ann_*
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM pmis_app;  -- 014: the approval engine writes only through wf_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_checklist_items FROM pmis_app;  -- 0887: checklist items are written only through task_checklist_add / task_checklist_set / task_checklist_remove
+REVOKE ALL ON company_score_history FROM pmis_app;  -- 1181: frozen company scores are written only through admin_company_score_freeze / company_score_freeze_write and read through company_score_history_json
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_records, register_steps, register_level_actors, register_level_voters, register_definitions, register_fields, register_sections, register_task_sources, procurement_records, gecol_records, hlc_records, permit_records FROM pmis_app;  -- 0019: register records and their approved projections only through reg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON holidays, work_calendars, sla_rules, sla_rule_sets, sla_rule_set_items, permit_types FROM pmis_app;  -- 0017: calendar and SLA configuration only through admin_save_holiday, admin_delete_holiday, admin_save_weekend_days and the admin_*_sla_rule_set functions (audited, with a reason)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON structure_proposals FROM pmis_app;  -- 0560: written only through the admin_structure_proposal_* doors
@@ -125,4 +127,10 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM pmis_app;  -- 025
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner pmis_definer)
-REVOKE ALL ON derive_stored, derive_events FROM pmis_app;  -- 1193: stored derive values only through derive_values and derive_refresh (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM pmis_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner pmis_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM pmis_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM pmis_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM pmis_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner pmis_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM pmis_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner pmis_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when pmis_app writes the rules
+REVOKE ALL ON api_tokens FROM pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner pmis_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
+REVOKE ALL ON derive_stored, derive_events FROM pmis_app;  -- 1765: stored derive values only through derive_values and derive_refresh (owner pmis_definer)

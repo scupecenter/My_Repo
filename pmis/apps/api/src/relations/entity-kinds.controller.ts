@@ -1,7 +1,5 @@
 import { Body, Controller, Get, Headers, Param, Patch, Res } from "@nestjs/common";
 import type { Response } from "express";
-import type { AuthContext } from "../auth/auth.types";
-import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { EntityKindsService } from "./entity-kinds.service";
 
@@ -11,8 +9,8 @@ export class EntityKindsController {
   constructor(private readonly svc: EntityKindsService) {}
 
   @Get("entity-kinds")
-  list(@Auth() auth: AuthContext) {
-    return this.svc.list(auth);
+  list() {
+    return this.svc.list();
   }
 
   @Patch("settings/entity-kinds/:kind")

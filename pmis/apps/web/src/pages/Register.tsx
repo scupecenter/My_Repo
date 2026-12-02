@@ -208,7 +208,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     record_type: sp.get("record_type") ?? "",
     triage: sp.get("triage") ?? "",
   };
-  // 1199 (LH-14): the sort by a stored derive value lives in the URL too (`sort=derive:<code>`, a leading "-" is descending); the server refuses any other value
+  // 1766 (LH-14): the sort by a stored derive value lives in the URL too (`sort=derive:<code>`, a leading "-" is descending); the server refuses any other value
   const deriveSort = /^-?derive:[a-z][a-z0-9_]{0,40}$/.test(sp.get("sort") ?? "") ? (sp.get("sort") as string) : "";
   // F3 (0.15.31): the AND/OR filter tree lives in the URL as JSON (adv) and goes to the server as `filter`, which compiles it
   const adv = sp.get("adv") ?? "";
@@ -333,7 +333,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : null;
   // The catalogue only lists fields the caller may see, so a permission-hidden field never becomes a column (plan G1).
   const fieldCols = def.fields.filter((x) => x.in_list);
-  // 1199 (LH-14): the stored derive values of this register (`show` rules are never columns), shown as columns `d:<code>`
+  // 1766 (LH-14): the stored derive values of this register (`show` rules are never columns), shown as columns `d:<code>`
   const deriveCols = def.derived_columns ?? [];
   const defs: ColDef[] = [
     ROWNO_COL,
