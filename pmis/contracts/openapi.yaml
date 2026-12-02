@@ -7,7 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.3925 (2026-12-03): U-06 step a, one jobs list (migration 3925, mirror `db/sql/3925_jobs_overview.sql`). Additive. `GET /me/jobs`: the caller's own background jobs (zip, audit, security, master and media exports) in one list with one status set (queued, running, done, failed, expired). Read only; the table's own row-level policy applies and an admin sees only their own jobs here. No other operation changes.
+    - 0.15.3925 (2026-12-03): U-06, one jobs list (migration 3925, mirror `db/sql/3925_jobs_overview.sql`). Additive. `GET /me/jobs`: background jobs in one list with one status set (queued, running, done, failed, cancelled, expired): the caller's exports, import batch jobs and Master import apply jobs; with `scope=all` and the log-read right (System Admin or admin.system_log view) also everyone's, scheduled job runs, log integrity runs and data reset requests (id, status and times only). `scope=all` without that right returns own jobs only. Read only. No other operation changes.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -17196,13 +17196,15 @@ paths:
     get:
       tags: [me]
       operationId: listMyJobs
-      summary: My background jobs in one list (0.15.3925)
+      summary: Background jobs in one list (0.15.3925)
       description: |
-        0.15.3925. The caller's own export jobs of every kind, newest first, with one status set (`queued`, `running`, `done`, `failed`, `expired`). `kind` is a
-        comma list that narrows the result. Own jobs only, also for a System Admin.
+        0.15.3925. Newest first, one status set (`queued`, `running`, `done`, `failed`, `cancelled`, `expired`). Default: the caller's own export, import batch and Master
+        import apply jobs. `scope=all` adds everyone's jobs, scheduled job runs, log integrity runs and data reset requests (id, status and times only) for a caller
+        with the log-read right (System Admin or admin.system_log view); for anyone else it is ignored. `kind` is a comma list that narrows the result.
       parameters:
       - {name: kind, in: query, required: false, schema: {type: string}, description: 'Comma list of job kinds, for example `zip_export,master_export`.'}
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      - {name: scope, in: query, required: false, schema: {type: string, enum: [mine, all]}}
       responses:
         '200':
           description: The jobs.
@@ -27138,7 +27140,7 @@ components:
           $ref: '#/components/schemas/ExportView'
         job_id: { type: string, description: 'The `master_export` job (`GET /jobs/{job_id}`).' }
         created_at: { type: string, format: date-time }
-        status: { type: string, enum: [queued, running, done, failed, expired] }
+        status: { type: string, enum: [queued, running, done, failed, cancelled, expired] }
         regions: { type: array, items: { $ref: '#/components/schemas/RegionId' } }
         as_of: { type: string, format: date }
         row_count: { type: [integer, 'null'], description: 'Site rows written on the Master sheet (all data rows when the file has no Master sheet); null until the job is done.' }
@@ -34744,16 +34746,18 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/MyJob' } }
     MyJob:
       type: object
-      required: [kind, id, status, progress, created_at, finished_at, expires_at, error]
+      required: [kind, id, status, progress, created_at, finished_at, expires_at, error, label, owner_id]
       properties:
-        kind: { type: string, description: 'zip_export, audit_export, security_export, master_export, media_export, or export.' }
+        kind: { type: string, description: 'zip_export, audit_export, security_export, master_export, media_export, export, import_submit, import_decide, master_import_apply, job_run, log_integrity, data_reset.' }
         id: { type: string, format: uuid }
-        status: { type: string, enum: [queued, running, done, failed, expired] }
+        status: { type: string, enum: [queued, running, done, failed, cancelled, expired] }
         progress: { type: number }
         created_at: { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time }
         expires_at: { type: [string, 'null'], format: date-time }
         error: { type: [string, 'null'] }
+        label: { type: [string, 'null'], description: 'The job name (job_run) or the log (log_integrity).' }
+        owner_id: { type: [string, 'null'], format: uuid }
     JobRegistry:
       description: '0.15.1097. The scheduler registry door.'
       type: object
