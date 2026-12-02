@@ -1,6 +1,6 @@
 # Warehouse inbound chain: SSCC pallet labels and scan to receive
 
-Status: built (draft PR), default OFF. Migration 3550, contract 0.15.3550, mirror `db/sql/3550_wh_sscc_scan.sql`. Stacked on the packs and pallets (3250) and the asset QR and scan page (2450).
+Status: built (draft PR), default OFF. Migration 3550, contract 0.15.3550, mirror `db/sql/3550_wh_sscc_scan.sql`. Stacked on the packs and pallets (3250) and the asset QR and scan page (2451).
 
 ## Chain
 Shipment > Order > Pallet > Carton > Item. A pallet is the distinct pallet number of the packs of a receipt, a carton is the pack number, an item is the receipt line. Nothing is typed twice: `wh_pallets_sync` derives the pallets from the packs. A pallet number that is already a valid 18-digit SSCC keeps it. A parent or part shipment keeps its own pallets; the shipment view of 3250 already rolls the parts up.
