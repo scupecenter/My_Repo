@@ -29158,7 +29158,7 @@ export interface components {
                 action_kind: "propose_change" | "open_draft";
                 /** @enum {string} */
                 event_kind?: "approved" | "target_state_changed";
-                /** @description open_draft: record_type, map, daily_cap, notice_only. */
+                /** @description open_draft: record_type, map, daily_cap, notice_only, upload_required. */
                 params?: {
                     [key: string]: unknown;
                 };

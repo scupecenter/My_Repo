@@ -216,3 +216,28 @@ describe('link rule that only tells the entry holders (migration 4082, gap 13)',
     await db.query('ROLLBACK');
   });
 });
+
+describe('link rule that requires an upload (migration 4083, gap 13)', () => {
+  it('is refused with notice only, refused without a mandatory library document on the register, and the draft is never blocked by its notice', async () => {
+    const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
+        JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
+       WHERE k.is_active AND k.register_key <> k.target_register ORDER BY k.sort_order, k.register_key, k.field_code LIMIT 1`)).rows[0] as { register_key: string; field_code: string; target_register: string } | undefined;
+    expect(pick, 'a declared link between two registers').toBeTruthy();
+    const k = pick!;
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"upload_required":"yes"}'::jsonb, false, 'Not a boolean') AS j`, [k.register_key, k.field_code]), /./);
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"upload_required":true,"notice_only":true}'::jsonb, false, 'Needs a draft') AS j`, [k.register_key, k.field_code]), /./);
+    const placed = ((await db.query(`SELECT count(*)::int AS n FROM document_type_placements pl JOIN document_types dt ON dt.id = pl.doc_type_id
+       WHERE pl.kind = 'register' AND pl.register_key = $1 AND dt.is_active AND dt.lib_managed AND dt.is_mandatory`, [k.register_key])).rows[0].n as number) > 0;
+    if (!placed) {
+      await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"upload_required":true}'::jsonb, false, 'No document placed') AS j`, [k.register_key, k.field_code]), /./);
+    } else {
+      const id = (await db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"upload_required":true}'::jsonb, false, 'Add the upload rule') AS j`, [k.register_key, k.field_code])).rows[0].j.id as string;
+      const r = ((await db.query('SELECT link_triggers_json() AS j')).rows[0].j.triggers as J[]).find((x) => x.id === id)!;
+      expect(r).toMatchObject({ enabled: false, params: { upload_required: true } });
+    }
+    await db.query('ROLLBACK');
+  });
+});

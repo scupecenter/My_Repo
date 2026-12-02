@@ -10569,6 +10569,7 @@
     "event_approved": "The linked record is approved",
     "event_state": "The linked record moves to a state",
     "rule_notice": "Only tell the entry holders (a notice, no draft)",
+    "rule_upload": "The new draft needs its documents (tell the entry holders)",
     "rule_state": "State",
     "state_entry": "returned for correction",
     "state_in_review": "in review",

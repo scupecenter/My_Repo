@@ -76,6 +76,13 @@ describe('Link triggers (0.15.488)', () => {
     expect((screen.getByTestId('lr-from') as HTMLSelectElement).value).toBe('');
     await u.type(screen.getByTestId('lr-reason'), 'tell the holders only');
     expect(screen.getByTestId('lr-add')).toBeEnabled();
+    expect(screen.getByTestId('lr-upload')).toBeDisabled();
+    await u.click(screen.getByTestId('lr-notice'));
+    await u.click(screen.getByTestId('lr-upload'));
+    expect((screen.getByTestId('lr-upload') as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByTestId('lr-add')).toBeEnabled();
+    expect(en.linkTriggers.rule_upload).toBeTruthy();
+    expect(ar.linkTriggers.rule_upload).toBeTruthy();
     expect(en.linkTriggers.rule_notice).toBeTruthy();
     expect(ar.linkTriggers.rule_notice).toBeTruthy();
   }, 30_000);
