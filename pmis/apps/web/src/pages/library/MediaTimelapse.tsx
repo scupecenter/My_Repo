@@ -96,8 +96,8 @@ export function MediaTimelapse() {
                 </select>
               )}
             </label>
-            <label className="block text-xs font-semibold text-mute">{t('timelapse.from')}<DateInput value={from} onChange={setFrom} data-testid="tl-from" /></label>
-            <label className="block text-xs font-semibold text-mute">{t('timelapse.to')}<DateInput value={to} onChange={setTo} data-testid="tl-to" /></label>
+            <label className="block text-xs font-semibold text-mute">{t('timelapse.from')}<DateInput value={from} onChange={(e) => setFrom(e.target.value)} data-testid="tl-from" /></label>
+            <label className="block text-xs font-semibold text-mute">{t('timelapse.to')}<DateInput value={to} onChange={(e) => setTo(e.target.value)} data-testid="tl-to" /></label>
           </div>
           {siteId === '' ? <p className="text-sm text-mute" data-testid="tl-pick-site">{t('timelapse.pick_site')}</p>
             : tl.isLoading || tl.isError ? <QueryFallback queries={[tl]} testid="tl-frames-loading" />
