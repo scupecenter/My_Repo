@@ -570,6 +570,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | hgd_marks | Transaction markers (transient). |
 | notifications | Inbox. |
 | watches | Follows. |
+| notification_deliveries | Delivery state of a notification per channel (U-04, migration 4430); a log deleted with its notification and by the reset. |
 | progress_snapshots | Project Status snapshots. |
 | company_score_history | Frozen monthly company scores (part kpi). |
 | dash_snapshot_runs | KPI snapshot runs (TRUNCATE, see Guards). |
