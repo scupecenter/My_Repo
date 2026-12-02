@@ -88,6 +88,9 @@ export const useRelatedRecords = (key: string | null | undefined, entityId: stri
     queryKey: ['related-records', key, entityId], enabled: !!key && !!entityId,
     queryFn: () => api.get<{ groups: S['RelatedRecordGroup'][] }>(`/registers/${key}/${entityId}/related`).then((r) => r.groups),
   });
+/** LH-2: the next page of one group (`direction:register_key:field`) of the related records panel. */
+export const relatedPage = (key: string, entityId: string, group: string, offset: number) =>
+  api.get<{ groups: S['RelatedRecordGroup'][] }>(`/registers/${key}/${entityId}/related`, { query: { group, offset, limit: 25 } }).then((r) => r.groups[0]?.items ?? []);
 
 /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason; the server asks for a step-up). */
 export function useHlcLegacyMigration() {

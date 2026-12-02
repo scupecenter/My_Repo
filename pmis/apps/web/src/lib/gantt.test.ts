@@ -61,6 +61,7 @@ describe('critical path', () => {
   });
 });
 
+
 describe('what if', () => {
   const m = buildGantt([
     n('A', 'done', '2026-01-01', undefined, '2026-01-05'),
@@ -88,3 +89,4 @@ describe('what if', () => {
     expect(whatIf(m3, 'B', 10)!.conflicts).toEqual(['C']);
   });
 });
+

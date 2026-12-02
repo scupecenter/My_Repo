@@ -50,6 +50,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
           {driverRow && <> {t('gantt.critical_driver', { name: nm(driverRow.node), days: crit.added[driverRow.code] })}</>}
         </p>
       )}
+
       <div className="mb-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-line p-2 text-xs" data-testid="gantt-whatif" title={t('gantt.whatif_tip')}>
         <span className="font-semibold">{t('gantt.whatif')}</span>
         <label>{t('gantt.whatif_stage')}
@@ -71,6 +72,7 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
           </span>
         )}
       </div>
+
       <div className="relative">
         <ul className="space-y-1">
           {m.rows.map((r) => {
