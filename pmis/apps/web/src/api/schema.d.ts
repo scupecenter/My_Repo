@@ -9363,12 +9363,12 @@ export interface paths {
         };
         /**
          * The training check before a task is handed to a person (0.15.2001)
-         * @description 0.15.2001. The setting `training.assignment` (G-8).
+         * @description 0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
          */
         get: operations["getTrainingAssignment"];
         /**
          * Save the training check (reason, If-Match, audited)
-         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions.
+         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
          */
         put: operations["setTrainingAssignment"];
         post?: never;
