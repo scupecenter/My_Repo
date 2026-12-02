@@ -1,6 +1,6 @@
-# 3610 Handover package auto-generation (G-14)
+# 3620 Handover package auto-generation (G-14)
 
-Status: spec and plan in this draft PR; the implementation follows on the same branch. Migration range 3610-3639 (prisma dir = sql number + 1).
+Status: spec and plan in this draft PR; the implementation follows on the same branch. Migration range 3620-3639 (prisma dir = sql number + 1).
 
 ## Goal
 For each site, generate the handover package (for example the PAC package) automatically when the task or the warehouse receipt closes. It applies to Tower Installation (stream TE) and Civil Works (stream CW), including materials issued from the warehouse or bought directly from the supplier (linked to the warehouse movements and receipts). An uploaded HTML template is filled with the site data and is ready to print. A PDF template is supported by the same path (see Open points). Manual edits are kept.
