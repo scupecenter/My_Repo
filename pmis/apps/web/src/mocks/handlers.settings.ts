@@ -104,6 +104,11 @@ const isAdmin = () => viewer()?.key === 'pm';
 const targetPolicy: { manual_override: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
+const RULES_CATALOGUE = [
+  { kind: 'alert_rule', ref: '00000000-0000-4000-8000-0000000c0001', rule_key: 'weekly-status-missing', title_en: 'Weekly status missing', title_ar: 'حالة أسبوعية ناقصة', scope: 'weekly_status_missing', enabled: true, last_fired_at: '2026-12-01T06:00:00.000Z', last_edited_at: '2026-11-20T08:00:00.000Z', edited_by: 'Admin', editor_path: '/admin/settings/alerts/rules', has_fire_log: true },
+  { kind: 'scope_flag', ref: 'tower', rule_key: 'tower', title_en: 'Tower erection', title_ar: null, scope: 'site scope', enabled: true, last_fired_at: null, last_edited_at: null, edited_by: null, editor_path: '/admin/settings/sla/scope-flags', has_fire_log: false },
+  { kind: 'template_task_rule', ref: 'T1', rule_key: 'T1', title_en: 'Template exclude for task T1', title_ar: null, scope: 'templates', enabled: true, last_fired_at: null, last_edited_at: null, edited_by: null, editor_path: null, has_fire_log: false },
+];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -2519,6 +2524,24 @@ export const settingsHandlers = [
     return HttpResponse.json({ items: items.map(([key, done, count, l]) => ({ key, done, count, link: `/admin/settings/${l}` })), done: 2, total: items.length });
   }),
   http.get(`${B}/reports/contractors-completeness`, () => { const g = guard(); if (g) return g; return HttpResponse.json(COMPLETENESS); }),
+
+  // ------------------------------------------------------------------ the Rules registry (0.15.3950, U-12): read only
+  http.get(`${B}/settings/rules-catalogue`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url);
+    const kind = u.searchParams.get('kind'); const q = (u.searchParams.get('q') ?? '').toLowerCase();
+    const items = RULES_CATALOGUE.filter((r) => (!kind || r.kind === kind) && (!q || r.rule_key.toLowerCase().includes(q) || r.title_en.toLowerCase().includes(q)));
+    return HttpResponse.json({ total: items.length, items });
+  }),
+  http.get(`${B}/settings/rules-catalogue/kinds`, () => {
+    const g = needAdmin(); if (g) return g;
+    const kinds = Array.from(new Set(RULES_CATALOGUE.map((r) => r.kind)));
+    return HttpResponse.json({ items: kinds.map((k) => { const rs = RULES_CATALOGUE.filter((r) => r.kind === k); return { kind: k, total: rs.length, enabled_count: rs.filter((r) => r.enabled).length, last_fired_at: null, last_edited_at: null, editor_path: rs[0].editor_path, has_fire_log: rs[0].has_fire_log }; }) });
+  }),
+  http.get(`${B}/settings/rules-catalogue/:kind/:id/fires`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ kind: params.kind, ref: params.id, items: [{ fired_at: '2026-12-01T06:00:00.000Z', detail: '2026-W48 / user-1' }] });
+  }),
 
   // ------------------------------------------------------------------ link triggers (0.15.488, migration 0629): proposals only
   http.get(`${B}/settings/link-triggers`, () => {

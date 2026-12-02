@@ -5986,6 +5986,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/rules-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every rule of every rule store, in one list
+         * @description 0.15.3950 (migration 3950): System Admin or admin.settings. Read only. `kind` limits to one store, `q` matches the rule key, title or scope. `editor_path` is the Settings page that edits the rule (null when the store has no page). Sorted by kind then key.
+         */
+        get: operations["getRulesCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/rules-catalogue/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rule stores with their totals
+         * @description 0.15.3950 (migration 3950): System Admin or admin.settings. One row per store that holds at least one rule: how many, how many are on, the last fire, the last edit and the editor page.
+         */
+        get: operations["getRulesCatalogueKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/rules-catalogue/{kind}/{id}/fires": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recent fires of one rule
+         * @description 0.15.3950 (migration 3950): System Admin or admin.settings. Only alert rules (`alert_rule`, one row per period and target) and link triggers (`link_trigger`, one row per proposal) keep a log; any other kind is a 422.
+         */
+        get: operations["getRuleFires"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/partial-credit": {
         parameters: {
             query?: never;
@@ -22882,6 +22942,53 @@ export interface components {
             /** Format: uuid */
             id: string;
             version: number;
+        };
+        /** @enum {string} */
+        RuleKind: "alert_rule" | "link_trigger" | "link_fill" | "task_source" | "scenario_rule" | "template_task_rule" | "contractor_rules" | "need_rule" | "scope_flag" | "phase_gate" | "notification_policy" | "company_score";
+        RuleItem: {
+            kind: components["schemas"]["RuleKind"];
+            ref: string;
+            rule_key: string;
+            title_en: string;
+            title_ar: string | null;
+            scope: string | null;
+            enabled: boolean;
+            /** Format: date-time */
+            last_fired_at: string | null;
+            /** Format: date-time */
+            last_edited_at: string | null;
+            edited_by: string | null;
+            editor_path: string | null;
+            has_fire_log: boolean;
+        };
+        RulesCatalogueResponse: {
+            total: number;
+            items: components["schemas"]["RuleItem"][];
+        };
+        RuleKindItem: {
+            kind: components["schemas"]["RuleKind"];
+            total: number;
+            enabled_count: number;
+            /** Format: date-time */
+            last_fired_at: string | null;
+            /** Format: date-time */
+            last_edited_at: string | null;
+            editor_path: string | null;
+            has_fire_log: boolean;
+        };
+        RulesCatalogueKindsResponse: {
+            items: components["schemas"]["RuleKindItem"][];
+        };
+        RuleFiresResponse: {
+            /** @enum {string} */
+            kind: "alert_rule" | "link_trigger";
+            /** Format: uuid */
+            ref: string;
+            items: {
+                /** Format: date-time */
+                fired_at: string;
+                detail: string;
+            }[];
         };
         AlertRulesResponse: {
             rules: components["schemas"]["AlertRule"][];
@@ -41460,6 +41567,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRulesCatalogue: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["RuleKind"];
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesCatalogueResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRulesCatalogueKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stores. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesCatalogueKindsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getRuleFires: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                kind: "alert_rule" | "link_trigger";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fires, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleFiresResponse"];
                 };
             };
             401: components["responses"]["Unauthorized"];

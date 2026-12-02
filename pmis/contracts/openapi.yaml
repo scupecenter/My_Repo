@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3950 (2026-12-03): U-12 step 1, the Rules registry (migration 3950, mirror `db/sql/3950_rules_catalogue.sql`). Additive, read only, no new table, role or key. `GET /settings/rules-catalogue?kind=&q=&limit=&offset=` lists every rule of twelve stores in one shape (kind, ref, rule_key, titles, scope, enabled, last fire, last edit, who edited, editor page). `GET /settings/rules-catalogue/kinds` gives the totals per store. `GET /settings/rules-catalogue/{kind}/{id}/fires` gives the recent fires of one alert rule or link trigger. System Admin or admin.settings. Each store keeps its own editor, audit and dry run.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -9467,6 +9468,65 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AlertRuleSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/rules-catalogue:
+    get:
+      tags: [settings]
+      operationId: getRulesCatalogue
+      summary: Every rule of every rule store, in one list
+      description: |
+        0.15.3950 (migration 3950): System Admin or admin.settings. Read only. `kind` limits to one store, `q` matches the rule key, title or scope. `editor_path` is the Settings page that edits the rule (null when the store has no page). Sorted by kind then key.
+      x-db-path: rules_catalogue
+      parameters:
+      - {name: kind, in: query, required: false, schema: {$ref: '#/components/schemas/RuleKind'}}
+      - {name: q, in: query, required: false, schema: {type: string, maxLength: 100}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RulesCatalogueResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/rules-catalogue/kinds:
+    get:
+      tags: [settings]
+      operationId: getRulesCatalogueKinds
+      summary: The rule stores with their totals
+      description: |
+        0.15.3950 (migration 3950): System Admin or admin.settings. One row per store that holds at least one rule: how many, how many are on, the last fire, the last edit and the editor page.
+      x-db-path: rules_catalogue_kinds
+      responses:
+        '200':
+          description: The stores.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RulesCatalogueKindsResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/rules-catalogue/{kind}/{id}/fires:
+    get:
+      tags: [settings]
+      operationId: getRuleFires
+      summary: The recent fires of one rule
+      description: |
+        0.15.3950 (migration 3950): System Admin or admin.settings. Only alert rules (`alert_rule`, one row per period and target) and link triggers (`link_trigger`, one row per proposal) keep a log; any other kind is a 422.
+      x-db-path: rules_fire_log
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [alert_rule, link_trigger]}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: The fires, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RuleFiresResponse'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -31801,6 +31861,61 @@ components:
       properties:
         id: { type: string, format: uuid }
         version: { type: integer }
+    RuleKind:
+      type: string
+      enum: [alert_rule, link_trigger, link_fill, task_source, scenario_rule, template_task_rule, contractor_rules, need_rule, scope_flag, phase_gate, notification_policy, company_score]
+    RuleItem:
+      type: object
+      required: [kind, ref, rule_key, title_en, title_ar, scope, enabled, last_fired_at, last_edited_at, edited_by, editor_path, has_fire_log]
+      properties:
+        kind: {$ref: '#/components/schemas/RuleKind'}
+        ref: {type: string}
+        rule_key: {type: string}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        scope: {type: [string, 'null']}
+        enabled: {type: boolean}
+        last_fired_at: {type: [string, 'null'], format: date-time}
+        last_edited_at: {type: [string, 'null'], format: date-time}
+        edited_by: {type: [string, 'null']}
+        editor_path: {type: [string, 'null']}
+        has_fire_log: {type: boolean}
+    RulesCatalogueResponse:
+      type: object
+      required: [total, items]
+      properties:
+        total: {type: integer}
+        items: {type: array, items: {$ref: '#/components/schemas/RuleItem'}}
+    RuleKindItem:
+      type: object
+      required: [kind, total, enabled_count, last_fired_at, last_edited_at, editor_path, has_fire_log]
+      properties:
+        kind: {$ref: '#/components/schemas/RuleKind'}
+        total: {type: integer}
+        enabled_count: {type: integer}
+        last_fired_at: {type: [string, 'null'], format: date-time}
+        last_edited_at: {type: [string, 'null'], format: date-time}
+        editor_path: {type: [string, 'null']}
+        has_fire_log: {type: boolean}
+    RulesCatalogueKindsResponse:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RuleKindItem'}}
+    RuleFiresResponse:
+      type: object
+      required: [kind, ref, items]
+      properties:
+        kind: {type: string, enum: [alert_rule, link_trigger]}
+        ref: {type: string, format: uuid}
+        items:
+          type: array
+          items:
+            type: object
+            required: [fired_at, detail]
+            properties:
+              fired_at: {type: string, format: date-time}
+              detail: {type: string}
     AlertRulesResponse:
       type: object
       required: [rules, catalogue]
