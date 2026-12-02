@@ -7421,6 +7421,8 @@
     "bulk_lock": "Lock again",
     "col_locked": "Locked",
     "col_open": "Open",
+    "legend_locked": "Locked: the tasks of this site are held by their predecessors and gates until the workflow locks are opened. A System Admin or a user with the delegated right to unlock can open them (Workflow locks on the site, or in bulk from the list).",
+    "legend_open": "Open: the workflow locks of this site were opened, so its tasks are not held by predecessors or gates. A System Admin or a user with the delegated right to unlock can lock them again.",
     "field": "Workflow locks",
     "field_locked": "Locked (default)",
     "field_open_opt": "Open",
