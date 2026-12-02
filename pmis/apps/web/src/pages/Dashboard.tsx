@@ -1,5 +1,6 @@
 import { CardToolsHost } from "@/components/CardTools";
 import { AnimatedText } from "@/components/AnimatedNumber";
+import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
@@ -1852,6 +1853,7 @@ export function Dashboard() {
                         </div>
                       </div>
                     </section>
+                    <OnAirBoardCard />
                     {mileKpi("MS4", "rfi")}
                     {d.headline.on_air ? (
                       <Kpi
