@@ -15720,13 +15720,13 @@ export interface paths {
         };
         /**
          * The other current editors of an entity (0.15.246)
-         * @description 0.15.246 (migration 0345). Advisory "… is editing" presence: the editors of the entity other than the caller whose heartbeat is fresh (2 minutes). The caller themself is never listed.
+         * @description 0.15.246 (migration 0345). Advisory "… is editing" presence: the editors of the entity other than the caller whose heartbeat is fresh (2 minutes). The caller themself is never listed. 0.15.4284: 404 `not_found` when the entity does not exist or is not visible to the caller; one answer covers both, so an id cannot be probed.
          */
         get: operations["listEditPresence"];
         put?: never;
         /**
          * The caller is editing this entity (heartbeat, 0.15.246)
-         * @description 0.15.246 (migration 0345). Upserts the caller's row and sweeps stale rows. Send every 30 seconds while the editor is open.
+         * @description 0.15.246 (migration 0345). Upserts the caller's row and sweeps stale rows. Send every 30 seconds while the editor is open. 0.15.4284: 404 `not_found` when the entity does not exist or is not visible to the caller.
          */
         post: operations["pingEditPresence"];
         delete?: never;
@@ -15746,7 +15746,7 @@ export interface paths {
         put?: never;
         /**
          * The caller stopped editing this entity (0.15.246)
-         * @description 0.15.246 (migration 0345). Removes the caller's row at once instead of letting it fade out.
+         * @description 0.15.246 (migration 0345). Removes the caller's row at once instead of letting it fade out. Unconditional (0.15.4284): it deletes only the caller's own row, so a closed editor always cleans up, also when the entity is gone.
          */
         post: operations["stopEditPresence"];
         delete?: never;
@@ -58976,6 +58976,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -59000,6 +59001,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
