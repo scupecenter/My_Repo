@@ -6918,6 +6918,7 @@
     "event_record_status_changed": "Record status changed",
     "event_record_approved": "Record approved",
     "event_record_deleted": "Record deleted (voided)",
+    "event_call_logged": "Call logged (ids only, no number, off unless listed)",
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
