@@ -19,7 +19,10 @@ export class PendingDecisionsService {
   async mine(raw: unknown): Promise<{ items: unknown[]; counts: Record<string, number> }> {
     const q = parse(query, raw);
     const kinds = q.kind ? q.kind.split(',') : null;
-    const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM pending_decisions(${kinds}::text[], ${q.limit ?? 100}::int)`);
+    const first = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM pending_decisions(${kinds}::text[], ${q.limit ?? 100}::int)`);
+    // migration 4530: task approvals and register approvals, read by their own function with the tests of the Approvals inbox and the register inbox
+    const work = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM pending_decisions_work(${kinds}::text[], ${q.limit ?? 100}::int)`);
+    const rows = [...first, ...work];
     const items = rows
       .map((r) => ({ kind: r.kind, ref: r.ref, title: r.title, requester_id: r.requester_id, requester_name: r.requester_name, requested_at: r.requested_at.toISOString(), door: r.door }))
       .sort((a, b) => a.requested_at.localeCompare(b.requested_at) || a.ref.localeCompare(b.ref));

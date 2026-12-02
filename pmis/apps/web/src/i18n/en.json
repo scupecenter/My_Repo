@@ -11475,7 +11475,9 @@
     "kind_link_trigger": "Link proposal",
     "kind_data_reset": "Data reset",
     "kind_site_draft": "New site",
-    "kind_library_form_template": "Form template"
+    "kind_library_form_template": "Form template",
+    "kind_task_approval": "Task approval",
+    "kind_register_approval": "Register record approval"
   },
   "myDay": {
     "title": "My day",

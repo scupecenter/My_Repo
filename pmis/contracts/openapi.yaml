@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4530 (2026-12-03): pending-decisions list, two more kinds (migration 4530, mirror `db/sql/4530_pending_decisions_work.sql`). Additive. `GET /me/pending-decisions` also returns `task_approval` and `register_approval`. No new table, key or endpoint.
     - 0.15.4385 (2026-12-03): U-02 step 1, one pending-decisions list (migration 4385, mirror `db/sql/4385_pending_decisions.sql`). Additive. `GET /me/pending-decisions` (`listMyPendingDecisions`): the open requests of eight kinds (email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template) in one shape, oldest first, with counts per kind. Each kind is read through the door it already has, so a caller sees only the kinds they may decide; nothing is decided here. No new table or key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -17199,7 +17200,7 @@ paths:
       summary: Requests waiting for a decision, in one list (0.15.4385)
       description: |
         0.15.4385. Oldest first. Kinds: `email_change`, `phone_change`, `access_request`, `structure_proposal`, `link_trigger`, `data_reset`, `site_draft`,
-        `library_form_template`. Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
+        `library_form_template`, and from 0.15.4530 `task_approval` and `register_approval` (the review and approval levels where the caller is the holder, as the Approvals inbox and the register inbox decide it). Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
         (a kind with no right is absent, not an error). `door` is the screen where the decision is made; this endpoint decides nothing. `limit` caps each kind.
       parameters:
       - {name: kind, in: query, required: false, schema: {type: string}, description: 'Comma list of kinds.'}
@@ -27130,7 +27131,7 @@ components:
       type: object
       required: [kind, ref, title, requester_id, requester_name, requested_at, door]
       properties:
-        kind: {type: string, enum: [email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template]}
+        kind: {type: string, enum: [email_change, phone_change, access_request, structure_proposal, link_trigger, data_reset, site_draft, library_form_template, task_approval, register_approval]}
         ref: {type: string, format: uuid}
         title: {type: string}
         requester_id: {type: [string, 'null'], format: uuid}

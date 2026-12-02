@@ -22,6 +22,30 @@ const seed = async (): Promise<void> => {
   await db.query(`INSERT INTO access_requests (user_id, area, module_key, note, status, decided_at, decision_reason) VALUES ($1, 'u02 decided', 'sites', 'old', 'declined', now(), 'no')`, [otherId]);
 };
 
+describe('pending_decisions_work (4530)', () => {
+  it('a plain user without the Approvals right gets no rows, and an administrator reads without error, only the two kinds', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, userId);
+    expect((await db.query(`SELECT 1 FROM pending_decisions_work(NULL, 200)`)).rows).toHaveLength(0);
+    await beginAs(db, adminId);
+    const kinds = (await db.query(`SELECT DISTINCT kind FROM pending_decisions_work(NULL, 200)`)).rows as { kind: string }[];
+    expect(kinds.every((r) => ['task_approval', 'register_approval'].includes(r.kind))).toBe(true);
+    expect((await db.query(`SELECT 1 FROM pending_decisions_work(ARRAY['email_change'], 200)`)).rows).toHaveLength(0);
+    await db.query('ROLLBACK');
+  });
+
+  it('every row is a task or record that waits at review or approval, with its own door', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const rows = (await db.query(`SELECT kind, ref, door FROM pending_decisions_work(NULL, 200)`)).rows as { kind: string; ref: string; door: string }[];
+    for (const r of rows) {
+      if (r.kind === 'task_approval') expect(r.door).toBe('/approvals');
+      else expect(r.door).toBe(`/registers/${r.door.split('/')[2]}/records/${r.ref}`);
+    }
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('pending_decisions (4385)', () => {
   it('an administrator sees the open email change and access request, not the decided one', async () => {
     await db.query('BEGIN');

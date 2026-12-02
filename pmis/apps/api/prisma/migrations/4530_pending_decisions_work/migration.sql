@@ -1,0 +1,75 @@
+-- 4530_pending_decisions_work: U-02 pending-decisions list, the two kinds the first function does not read: task approvals and register-record approvals. Additive. No table, no policy, no permission key.
+-- Mirror: db/sql/4530_pending_decisions_work.sql (kept byte-identical to prisma/migrations/4530_pending_decisions_work/migration.sql).
+--
+-- pending_decisions_work(p_kinds, p_limit) returns the same shape as pending_decisions(text[], integer) (4385) and decides nothing. The API appends its rows to that list.
+-- Each kind applies the test its own inbox applies today:
+--   task_approval      task_instances in review/approval, in the regions of approvals.view and sites.view, where the caller is the actable holder of the current level
+--                      (all_members: an open vote of the caller; otherwise eligible, and the level is pinned to the caller, to nobody, or to someone no longer eligible;
+--                      a System Admin also sees a level that has no holder), as the Approvals inbox (workflow/approvals.service.ts).
+--   register_approval  current register_records in entry/review/approval of a register whose view the caller has (its regions, or a global record), with the same actable test
+--                      over reg_is_eligible and register_level_voters. Entry-level rows where the caller only enters are not decisions and are left out.
+-- p_limit caps each kind (1 to 200, default 100). A kind the caller may not read is absent, never an error.
+CREATE OR REPLACE FUNCTION pending_decisions_work(p_kinds text[] DEFAULT NULL, p_limit integer DEFAULT 100) RETURNS TABLE (
+  kind text, ref uuid, title text, requester_id uuid, requester_name text, requested_at timestamptz, door text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE lim integer := greatest(1, least(coalesce(p_limit, 100), 200)); me uuid := public.app_actor(); ar int[]; sr int[]; adm boolean;
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  adm := public.app_user_is_system_admin(me);
+
+  IF p_kinds IS NULL OR 'task_approval' = ANY (p_kinds) THEN
+    BEGIN
+      ar := public.wf_actor_regions('approvals', 'view');
+      sr := public.wf_actor_regions('sites', 'view');
+      IF (ar IS NULL OR cardinality(ar) > 0) AND (sr IS NULL OR cardinality(sr) > 0) THEN
+        RETURN QUERY
+        SELECT 'task_approval'::text, t.id, coalesce(s.site_code || ' / ', '') || td.code || ' ' || td.name_en, NULL::uuid, NULL::text,
+               coalesce(t.level_opened_at, t.updated_at), '/approvals'::text
+        FROM public.task_instances t
+        JOIN public.task_definitions td ON td.id = t.task_def_id
+        LEFT JOIN public.sites s ON s.id = t.site_id
+        CROSS JOIN LATERAL (SELECT public.wf_kind(CASE WHEN t.path_frozen_at IS NULL THEN public.wf_levels_live(t.id) ELSE t.levels_required END, t.current_level) AS kind) k
+        WHERE t.state::text IN ('in_review', 'in_approval') AND k.kind IN ('review', 'approve')
+          AND (ar IS NULL OR t.region_id = ANY (ar)) AND (sr IS NULL OR t.region_id = ANY (sr))
+          AND ((public.wf_rule(t.id, k.kind)::text = 'all_members'
+                AND EXISTS (SELECT 1 FROM public.task_level_voters v WHERE v.task_id = t.id AND v.level = t.current_level AND v.round = t.level_round AND v.user_id = me AND v.voted_at IS NULL))
+            OR (public.wf_rule(t.id, k.kind)::text <> 'all_members' AND public.wf_is_eligible(t.id, k.kind, me)
+                AND (t.ball_in_court_user_id IS NULL OR t.ball_in_court_user_id = me OR NOT public.wf_is_eligible(t.id, k.kind, t.ball_in_court_user_id)))
+            OR (adm AND NOT public.wf_has_holder(t.id, k.kind)))
+        ORDER BY coalesce(t.level_opened_at, t.updated_at), t.id LIMIT lim;
+      END IF;
+    EXCEPTION WHEN others THEN NULL;
+    END;
+  END IF;
+
+  IF p_kinds IS NULL OR 'register_approval' = ANY (p_kinds) THEN
+    BEGIN
+      RETURN QUERY
+      SELECT 'register_approval'::text, r.id, r.register_key || coalesce(' / ' || s.site_code, ''), r.created_by, u.display_name,
+             coalesce(r.level_opened_at, r.submitted_at, r.updated_at), '/registers/' || r.register_key || '/records/' || r.id::text
+      FROM public.register_records r
+      LEFT JOIN public.sites s ON s.id = r.site_id
+      LEFT JOIN public.users u ON u.id = r.created_by
+      CROSS JOIN LATERAL (SELECT public.wf_kind(public.reg_levels(r.id), greatest(r.current_level, 1)) AS kind) k
+      WHERE r.is_current AND r.state IN ('in_review', 'in_approval') AND k.kind IN ('review', 'approve')
+        AND (public.wf_actor_regions(r.register_key, 'view') IS NULL OR r.is_global OR r.region_id = ANY (public.wf_actor_regions(r.register_key, 'view')))
+        AND ((public.reg_rule(r.id, k.kind)::text = 'all_members'
+              AND EXISTS (SELECT 1 FROM public.register_level_voters v WHERE v.record_id = r.id AND v.level = r.current_level AND v.round = r.level_round AND v.user_id = me AND v.voted_at IS NULL))
+          OR (public.reg_rule(r.id, k.kind)::text <> 'all_members' AND public.reg_is_eligible(r.id, k.kind, me)
+              AND (r.ball_in_court_user_id IS NULL OR r.ball_in_court_user_id = me OR NOT public.reg_is_eligible(r.id, k.kind, r.ball_in_court_user_id)))
+          OR (adm AND NOT public.reg_has_holder(r.id, k.kind)))
+      ORDER BY coalesce(r.level_opened_at, r.submitted_at, r.updated_at), r.id LIMIT lim;
+    EXCEPTION WHEN others THEN NULL;
+    END;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION pending_decisions_work(text[], integer) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION pending_decisions_work(text[], integer) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION pending_decisions_work(text[], integer) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION pending_decisions_work(text[], integer) TO pmis_app;
+  END IF;
+END $$;
