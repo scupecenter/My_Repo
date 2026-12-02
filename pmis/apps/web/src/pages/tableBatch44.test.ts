@@ -4,15 +4,16 @@ import { describe, expect, it } from 'vitest';
 
 /** Table batch 44: these screens render through StandardTable (phone cards, shared header and row look), no raw <table>. Paths are relative to src/pages. */
 const SCREENS: Record<string, string> = {
-  'settings/Notifications.tsx': 'notif-matrix',
+  'settings/Notifications.tsx': 'screen="notif-matrix"',
+  'settings/DataQuality.tsx': 'screen={`dq-${check}`}',
 };
 
 describe('table batch 44 uses StandardTable', () => {
-  for (const [file, key] of Object.entries(SCREENS)) {
+  for (const [file, marker] of Object.entries(SCREENS)) {
     it(file, () => {
       const src = readFileSync(join(__dirname, file), 'utf8');
       expect(src).not.toMatch(/<table[\s>]/);
-      expect(src).toContain(`screen="${key}"`);
+      expect(src).toContain(marker);
     });
   }
 });
