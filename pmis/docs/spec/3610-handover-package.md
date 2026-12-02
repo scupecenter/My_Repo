@@ -18,8 +18,8 @@ The Library forms engine already exists (migration 150/151, 711): `library_form_
 7. Safety: no new table, no new permission key and no grant widening (columns added to an existing table; column grants for pmis_app extended for the new read-only fields only). Templates stay admin-approved; nothing generates before an admin turns the switch on and approves a template.
 
 ## Open points for the owner
-- PDF templates: the engine renders HTML. A PDF template is converted once on upload to an HTML layout, or filled as AcroForm fields; the choice needs the owner (recommendation: HTML layout, as the approved CW forms are).
-- "TI" is read as the TE stream (Tower Installation). Confirm.
+- PDF templates: decided by the owner relay: the uploaded PDF layout is converted to an HTML layout, as the approved CW forms are.
+- "TI": the repo has no stream code TI (the streams are CW and TE, TE = "Installation"; TI-01..06 in the stories mean template import). Read as the TE stream. Rules name streams in a list, so adding another is a setting change.
 - Hourly run means a package appears within an hour of the close; an immediate run after the closing request can be added if wanted.
 
 ## Tests (planned)
