@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
 /**
  * GR-11 (migration 1064), API side: GET /reports/data-dictionary, GET /reports/data-completeness and the stale_sites check of
@@ -16,9 +16,23 @@ type Api = Awaited<ReturnType<typeof loggedIn>>;
 let api: Api;
 let original: { enabled: boolean; checks: string[]; required_site_fields: string[]; max_rows: number; stale_days: number; register_owners: Record<string, string>; stage_rules: unknown[]; version: number };
 
-const state = async () => (await db.query('SELECT data_quality_state() AS j')).rows[0].j;
+let adminId: string;
+/** The doors need a signed-in actor: run each call in its own transaction as the admin and commit it (this suite commits its settings, see above). */
+const asAdmin = async <T>(f: () => Promise<T>): Promise<T> => {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, adminId);
+    const r = await f();
+    await db.query('COMMIT');
+    return r;
+  } catch (e) {
+    await db.query('ROLLBACK');
+    throw e;
+  }
+};
+const state = () => asAdmin(async () => (await db.query('SELECT data_quality_state() AS j')).rows[0].j);
 const setSettings = (body: unknown, reason: string, version: number) =>
-  db.query('SELECT admin_set_data_quality($1::jsonb, $2, $3::int) AS j', [JSON.stringify(body), reason, version]);
+  asAdmin(() => db.query('SELECT admin_set_data_quality($1::jsonb, $2, $3::int) AS j', [JSON.stringify(body), reason, version]));
 const dqAudit = async (): Promise<number> =>
   Number((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'data_quality_update' AND entity_id = 'data_quality.report'`)).rows[0].n);
 const tableCount = async (t: string): Promise<number> =>
@@ -27,7 +41,9 @@ const tableCount = async (t: string): Promise<number> =>
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  api = await loggedIn(app, await makeAdmin(db));
+  const admin = await makeAdmin(db);
+  adminId = admin.id;
+  api = await loggedIn(app, admin);
   original = await state();
 });
 afterAll(async () => {

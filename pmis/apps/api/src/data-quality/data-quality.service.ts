@@ -143,7 +143,7 @@ export class DataQualityService {
         SELECT * FROM (
           SELECT s.id::text AS site_id, s.site_code, s.name, s.region_id,
             (CURRENT_DATE - greatest(s.updated_at, coalesce((SELECT max(t.updated_at) FROM task_instances t WHERE t.site_id = s.id), s.updated_at),
-                                      coalesce((SELECT max(r.updated_at) FROM register_records r WHERE r.site_id = s.id), s.updated_at))::date)::int AS days_since_change
+                                      coalesce((SELECT max(r.updated_at) FROM register_records r WHERE r.site_id = s.id AND app_region_read(r.is_global, r.region_id)), s.updated_at))::date)::int AS days_since_change
           FROM sites s WHERE s.is_active ${scope('s')}) x
         WHERE x.days_since_change >= ${cfg.stale_days}`).then((all) => all as unknown as Row[]);
       const total = rows.length;
@@ -188,7 +188,7 @@ export class DataQualityService {
       rec AS (
         SELECT r.register_key, r.region_id, r.external_party_id, r.created_at, (nullif(btrim(r.data ->> ru.fc), '') IS NOT NULL) AS ok
         FROM register_records r JOIN rules ru ON ru.rk = r.register_key
-        WHERE r.state <> 'voided' AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
+        WHERE r.state <> 'voided' AND app_region_read(r.is_global, r.region_id) AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
           AND array_position(ARRAY['entry', 'in_review', 'in_approval', 'approved'], r.state) >= array_position(ARRAY['entry', 'in_review', 'in_approval', 'approved'], ru.st))`;
     const q = (sel: Prisma.Sql, extra: Prisma.Sql) => this.db.tx.$queryRaw<Row[]>(Prisma.sql`${base}
       SELECT ${sel}, count(*)::int AS total, (count(*) FILTER (WHERE rec.ok))::int AS complete,
