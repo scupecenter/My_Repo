@@ -1,0 +1,1 @@
+Four SQL mirrors renamed to match their migration folders exactly: 107_dashboard_settings -> 108_f20_dashboard_settings, 545_name_ar -> 546_name_ar_backfill, 1092_party_type_map -> 1092_party_type_map_settings, 1093_scope_flags -> 1093_scope_flags_settings. Content byte-identical.
