@@ -1,6 +1,6 @@
 # One holder and permission engine (ENG-22)
 
-Status: draft. This file is the read-only audit (2026-12-02, main at ff90cb373) and the design. Migrations for this item: 2970-2999 (max on remote tips at 16:25 was 2945, nothing at 2950+ except ENG-21's 2950).
+Status: draft. This file is the read-only audit (2026-12-02, origin/main at ff90cb373) and the design. Migrations for this item: 2970-2999 (max on remote tips at 16:25 was 2945, nothing at 2950+ except ENG-21's 2950).
 
 ## Audit: who is "eligible" to hold a task, snag or row (the holder engine)
 | # | Where | What it does | Notes |
@@ -18,7 +18,7 @@ Status: draft. This file is the read-only audit (2026-12-02, main at ff90cb373) 
 Finding: #1 and #2 are the same expansion written twice. They differ only in that `wf_eligible` fixes the module to `sites` and always has a region, and `wf_user_in_scope` is `reg_user_in_scope(user, region, 'sites')` without the `region IS NULL` branch. Everything else already goes through #2.
 
 ## Audit: admin permission gates
-SQL: `calc_require_admin` (016), `si_require_admin` (070), `hw_require_admin_stepup` (072), `aap_require_admin` (086), `ao_require_admin` (087), `data_reset_require_admin` (145), `guest_access_require_admin` (872), `api_tokens_require_admin` (890), on top of `app_actor_is_admin` and `app_actor_is_system_admin`. TS: `AccessService.requireAdmin` (about 200 call sites in 60 services). These gates are security code: this item does not change what any of them allows.
+SQL: `calc_require_admin` (016), `si_require_admin` (070), `hw_require_admin_stepup` (072), `aap_require_admin` (086), `ao_require_admin` (087), `data_reset_require_admin` (145), `guest_access_require_admin` (872), `api_tokens_require_admin` (890), on top of `app_actor_is_admin` and `app_actor_is_system_admin`. TS: `AccessService.requireAdmin` (213 references in 73 files). These gates are security code: this item does not change what any of them allows.
 
 ## Design (never widens access)
 1. `wf_eligible` becomes a view over `reg_eligible_cell(cell, region, 'sites', need)`. The old body stays beside it and a guarded setting `workflow.shared_holder_engine` (OFF by default, Settings > Workflow, reason and audit like the other guarded settings) picks the engine. OFF: the old body, byte for byte. ON: the shared one.
