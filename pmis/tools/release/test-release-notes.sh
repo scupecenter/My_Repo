@@ -21,4 +21,17 @@ first=$(grep -n '^## ' "$T/CHANGELOG.md" | head -1)
 echo "$first" | grep -q 'v0.2.0'
 grep -q '^## 2026-11-27 (old)' "$T/CHANGELOG.md"
 if bash "$S" --version 0.2.1 2>/dev/null; then echo "FAIL: empty release accepted"; exit 1; fi
+# the version must be X.Y.Z, an unknown option is refused, and the notes keep the kind order of the script (قرارات, إضافة, تعديل, أمان)
+printf 'kind: أمان\ntitle: س\n- أ\n' > "$T/changelog.d/3.md"; printf 'kind: إضافة\ntitle: ع\n- ب\n' > "$T/changelog.d/4.md"
+if bash "$S" --version 1.2 2>/dev/null; then echo "FAIL: bad version accepted"; exit 1; fi
+if bash "$S" --bogus 2>/dev/null; then echo "FAIL: unknown option accepted"; exit 1; fi
+ord=$(bash "$S" --version 0.3.0 | grep -n '^\*\*' | sed 's/^[0-9]*://' | tr '\n' ' ')
+[ "$ord" = "**إضافة** **أمان** " ] || { echo "FAIL: kind order: $ord"; exit 1; }
+# a failed --apply (bad version) changes nothing
+before=$(cat "$T/VERSION"); bash "$S" --version x --apply 2>/dev/null || true
+[ "$(cat "$T/VERSION")" = "$before" ] && [ -f "$T/changelog.d/3.md" ]
+# the repository's own VERSION is X.Y.Z and its fragments pass the check
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' "$REPO/VERSION"
+PMIS_ROOT="$REPO" bash "$S" --check
 echo "release-notes: ok"
