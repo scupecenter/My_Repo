@@ -209,7 +209,7 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// GR-7c (migration 1143): Approval Limits by Amount.
+// GR-7c (migration 3820): Approval Limits by Amount.
 export const approvalLimits: RegisterDefinition = {
   register_key: 'approval_limits', name_en: 'Approval Limits by Amount', name_ar: 'حدود الاعتماد حسب المبلغ', module_key: 'approval_limits', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [

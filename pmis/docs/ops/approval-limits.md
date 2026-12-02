@@ -1,4 +1,4 @@
-# Approval Limits by Amount register (GR-7c, migration 1143)
+# Approval Limits by Amount register (GR-7c, migration 3820)
 
 The limit rows and the switch. The switch is the setting approval_limits.enabled and is false in the seed. Nothing reads the rows yet, so turning it on changes no behaviour until the enforcement follow-up is approved and built.
 

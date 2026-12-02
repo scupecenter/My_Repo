@@ -1,4 +1,4 @@
-## GR-7c: Approval Limits by Amount (migration 1143)
+## GR-7c: Approval Limits by Amount (migration 3820)
 
 ### إضافة
 - the Settings table of approval limits by amount (who may approve a purchase order or advance above an amount) and its master switch, OFF by default. Table and switch only: no enforcement.

@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
-/** Migration 1143: GR-7c, the Approval Limits by Amount register. */
+/** Migration 3820: GR-7c, the Approval Limits by Amount register. */
 let app: NestExpressApplication;
 let db: PgClient;
 
