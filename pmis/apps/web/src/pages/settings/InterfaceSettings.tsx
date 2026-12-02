@@ -172,6 +172,7 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm font-semibold" title={t('ui.st_enabled_hint')}><input type="checkbox" disabled={!can} data-testid="ui-st-enabled" checked={v.shared_templates?.enabled === true} onChange={(e) => set('shared_templates', { enabled: e.target.checked })} />{t('ui.st_enabled')}</label>
         <p className="text-xs text-mute">{t('ui.st_enabled_hint')}</p>
         <FieldErr errs={errs} path="/sections/shared_templates" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
         <div>
           <h2 className="font-bold">{t('ui.cf_title')}</h2>
