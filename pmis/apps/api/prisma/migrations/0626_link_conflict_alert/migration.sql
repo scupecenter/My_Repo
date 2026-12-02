@@ -1,5 +1,5 @@
 -- 0626_link_conflict_alert: consistency alert of the register links catalogue. Notifications only, additive (contract 0.15.485).
--- Mirror: db/sql/625_link_conflict_alert.sql (kept identical to prisma/migrations/0626_link_conflict_alert/migration.sql).
+-- Mirror: db/sql/626_link_conflict_alert.sql (kept identical to prisma/migrations/0626_link_conflict_alert/migration.sql).
 --
 --   link_conflict  {register_key?, field_code?, min_rows 1..100000, optional default 1}  fires once per declared link (register_links, 0409) that has at
 --                  least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided).

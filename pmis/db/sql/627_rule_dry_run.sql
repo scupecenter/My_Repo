@@ -1,5 +1,5 @@
 -- 0627_rule_dry_run: the log of one rule and a dry run of a rule (contract 0.15.486). Read only for the data: nothing is notified and no journal row stays.
--- Mirror: db/sql/626_rule_dry_run.sql (kept identical to prisma/migrations/0627_rule_dry_run/migration.sql).
+-- Mirror: db/sql/627_rule_dry_run.sql (kept identical to prisma/migrations/0627_rule_dry_run/migration.sql).
 --
 --   alert_rule_dry_run_json(rule_id)  System Admin (admin.settings). Evaluates the rule as the daily run would today, inside a sub-transaction that is always
 --                                     rolled back, and returns what it would send now: {rule_id, would_fire (targets not yet notified this period), notifications
