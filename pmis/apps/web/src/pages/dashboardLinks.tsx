@@ -51,3 +51,15 @@ export function sitesLink(f: DashLinkFilters, phase?: string | null): string {
   const s = p.toString();
   return `/sites${s ? `?${s}` : ""}`;
 }
+
+/**
+ * The Warehouse page with the dashboard region as its movements filter (DB item 8, part 2). The movements filter tree already knows `region_id`, so the link
+ * only carries the tree; the page opens on the movements tab and shows the region as a removable pill. Cluster and phase are not fields of a movement, so they
+ * are not passed.
+ */
+export function warehouseLink(f: DashLinkFilters): string {
+  const p = new URLSearchParams();
+  p.set("tab", "movements");
+  if (f.region_id) p.set("adv", encodeFilter({ op: "and" as const, items: [{ field: "region_id", operator: "is" as const, value: f.region_id }] }));
+  return `/warehouse?${p.toString()}`;
+}

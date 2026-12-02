@@ -219,7 +219,7 @@ function Items() {
 function Movements() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
-  const [adv, setAdv] = useState('');
+  const [adv, setAdv] = useState(() => new URLSearchParams(window.location.search).get('adv') ?? '');
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
@@ -469,7 +469,11 @@ function Gaps() {
 
 export function Warehouse() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('items');
+  // DB item 8 (part 2): a dashboard card link opens the movements tab with the dashboard region as the filter (?tab=movements&adv=<tree>).
+  const [tab, setTab] = useState<Tab>(() => {
+    const v = new URLSearchParams(window.location.search).get('tab');
+    return (['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).includes(v as Tab) ? (v as Tab) : 'items';
+  });
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
