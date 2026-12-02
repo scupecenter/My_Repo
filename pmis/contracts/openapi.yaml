@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4134 (2026-12-03): links and relations gap 17, an optional related-record line on a notification (migration 4134, mirror `db/sql/4134_notification_context.sql`). Additive, off by default. The interface features setting gains the section `notification_context` (one switch, `line`). `GET /notifications` items gain `context` and `context_ar`, present only when the switch is on and the notification points at a task or a register record the caller may read. Display only. No table.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -31643,6 +31644,12 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiNotificationContext:
+      type: object
+      description: '0.15.4134: links and relations gap 17: the related-record line under a notification (Settings > Interface). Off by default. Display only.'
+      additionalProperties: false
+      properties:
+        line: { type: boolean }
     UiCalendarFeed:
       type: object
       description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
@@ -31717,6 +31724,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        notification_context: { $ref: '#/components/schemas/UiNotificationContext' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -31742,6 +31750,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        notification_context: { $ref: '#/components/schemas/UiNotificationContext' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -37561,6 +37570,8 @@ components:
         created_at: { type: string, format: date-time }
         read_at: { type: [string, 'null'], format: date-time }
         snoozed_until: { type: [string, 'null'], format: date-time, description: '0.4.10. Hidden from the default list until then.' }
+        context: { type: [string, 'null'], description: '0.15.4134. Present only when the switch notification_context.line is on: the record the notification is about (site and task, or register and record), English.' }
+        context_ar: { type: [string, 'null'], description: '0.15.4134. The same line with the Arabic names where they exist.' }
     WorkflowVia:
       type: string
       enum: [button, drag, bulk]

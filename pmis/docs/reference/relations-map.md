@@ -334,3 +334,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Notification context line (gap 17, migration 4134).** No table. With the switch `ui.features` > `notification_context.line` on, `GET /notifications` adds `context` and `context_ar` from `task_instances` (site, task definition) or, for a link to a register record, `register_records` and `register_definitions` (`reg_label`), read through the caller's row-level security. Display only.

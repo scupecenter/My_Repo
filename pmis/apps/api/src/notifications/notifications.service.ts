@@ -46,6 +46,8 @@ export interface NotificationDto {
   created_at: Date;
   read_at: Date | null;
   snoozed_until: Date | null;
+  context?: string | null;
+  context_ar?: string | null;
 }
 
 const COLS = Prisma.sql`n.id::text AS id, n.kind, n.title, n.body, n.task_id::text AS task_id, n.link, n.created_at, n.read_at, n.snoozed_until`;
@@ -87,6 +89,48 @@ export class NotificationsService {
     return Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
   }
 
+  /**
+   * Links and relations gap 17 (migration 4134, switch notification_context.line, off by default): the record a notification is about, as one line. A task gives
+   * "site code / task code name"; a link to a register record gives "register: record label". Read through the caller's own row-level security, so a record the caller
+   * may not read gives no line. Returns null when the switch is off (the list is unchanged).
+   */
+  private async contexts(page: Row[]): Promise<Map<string, { en: string; ar: string | null }> | null> {
+    const on = await this.db.tx.$queryRaw<{ on: boolean }[]>`SELECT notification_context_on() AS on`;
+    if (!on[0]?.on || page.length === 0) return null;
+    const out = new Map<string, { en: string; ar: string | null }>();
+    const taskIds = [...new Set(page.map((r) => r.task_id).filter((x): x is string => !!x && uuidSchema.safeParse(x).success))];
+    if (taskIds.length > 0) {
+      const t = await this.db.tx.$queryRaw<{ id: string; site_code: string | null; code: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`
+        SELECT ti.id::text AS id, si.site_code, td.code, td.name_en, td.name_ar
+        FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id JOIN sites si ON si.id = ti.site_id
+        WHERE ti.id = ANY(${taskIds}::uuid[])`);
+      const byTask = new Map(t.map((x) => [x.id, x]));
+      for (const r of page) {
+        const x = r.task_id ? byTask.get(r.task_id) : undefined;
+        if (x) out.set(r.id, { en: `${x.site_code ?? ''} / ${x.code} ${x.name_en}`.trim(), ar: `${x.site_code ?? ''} / ${x.code} ${x.name_ar ?? x.name_en}`.trim() });
+      }
+    }
+    const rec = new Map<string, string>();
+    for (const r of page) {
+      if (out.has(r.id) || !r.link) continue;
+      const m = /^\/registers\/[a-z0-9_]+\/records\/([0-9a-f-]{36})(?:[?#].*)?$/i.exec(r.link) ?? /^\/registers\/[a-z0-9_]+\?record=([0-9a-f-]{36})/i.exec(r.link);
+      if (m && uuidSchema.safeParse(m[1]).success) rec.set(r.id, m[1] as string);
+    }
+    if (rec.size > 0) {
+      const ids = [...new Set(rec.values())];
+      const t = await this.db.tx.$queryRaw<{ id: string; name_en: string; name_ar: string | null; label: string }[]>(Prisma.sql`
+        SELECT DISTINCT ON (r.id) r.id::text AS id, d.name_en, d.name_ar, reg_label(r.id) AS label
+        FROM register_records r JOIN register_definitions d ON d.register_key = r.register_key
+        WHERE r.id = ANY(${ids}::uuid[])`);
+      const byRec = new Map(t.map((x) => [x.id, x]));
+      for (const [nid, rid] of rec) {
+        const x = byRec.get(rid);
+        if (x) out.set(nid, { en: `${x.name_en}: ${x.label}`, ar: `${x.name_ar ?? x.name_en}: ${x.label}` });
+      }
+    }
+    return out;
+  }
+
   async list(auth: AuthContext, q: Record<string, unknown>) {
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeTypedCursor(oneParam(q, 'cursor'), ['ts', 'uuid']);
@@ -110,8 +154,9 @@ export class NotificationsService {
       SELECT count(*) AS n FROM notifications n WHERE n.user_id = ${me}::uuid AND n.channel = 'in_app' AND n.read_at IS NULL AND (n.snoozed_until IS NULL OR n.snoozed_until <= now()) AND ${seen}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
+    const ctx = await this.contexts(page);
     return {
-      items: page.map(dto),
+      items: page.map((r) => ({ ...dto(r), ...(ctx ? { context: ctx.get(r.id)?.en ?? null, context_ar: ctx.get(r.id)?.ar ?? null } : {}) })),
       page: { limit, next_cursor: rows.length > limit && last?.ts ? encodeCursor([last.ts, last.id]) : null },
       unread_count: Number(unread[0]?.n ?? 0),
     };
