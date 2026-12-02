@@ -9,6 +9,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.2779 (2026-12-03): settings deep review item 19, the organisation currency (migration 2779, mirror `db/sql/2779_org_currency.sql`). Additive. New setting `org.currency` {code, symbol_position}, default LYD and `locale`. Paths `GET` and `PUT /settings/org-currency`. Functions `org_currency_json` and `admin_save_org_currency`. The Finance hub answers read it instead of the literal LYD. No table, permission key or role.
+    - 0.15.2777 (2026-12-03): settings review item 19, stage 2a, a currency per row (migration 2777, mirror `db/sql/2777_register_currency_field.sql`). Additive. A currency column takes an optional `currency_field` option, the code of another text or list column of the register; the column save bodies and the column and field objects carry it. The record validator, the stored amounts and the exports are unchanged (the CSV keeps the raw number). No table, key, permission or role.
     - 0.15.2775 (2026-12-03): settings review item 19, stage 1, the currencies and the base currency (migration 2775, mirror `db/sql/2775_currencies.sql`). Additive. The setting `org.currencies` (list of code, symbol, decimals, active, symbol_after, and the base) with `GET` and `PUT /settings/currencies`. Functions `currencies_json` and `admin_save_currencies`. Display only, nothing is converted. No table, permission key or role.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
@@ -32990,6 +32991,7 @@ components:
         system_reason: { type: [string, 'null'] }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
+        currency_field: { type: [string, 'null'], description: '0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it.' }
         derived: { type: boolean }
         usage: { $ref: '#/components/schemas/RegisterColumnUsage' }
         version: { type: integer }
@@ -33049,6 +33051,7 @@ components:
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
+        currency_field: { type: [string, 'null'], description: '0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it.' }
         columns: { type: array, description: 'Only for child_list.', items: { type: object } }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -33072,6 +33075,7 @@ components:
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
+        currency_field: { type: [string, 'null'], description: '0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it.' }
         is_active: { type: boolean }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -33135,6 +33139,7 @@ components:
           items: { $ref: '#/components/schemas/RegisterFieldColumn' }
         in_list: { type: boolean }
         currency: { type: [string, 'null'], description: '0956. Currency code (ISO, three capitals) of a number column with the format `currency`; a label for screens and exports, nothing is converted.' }
+        currency_field: { type: [string, 'null'], description: '0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it.' }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         is_custom: { type: boolean }

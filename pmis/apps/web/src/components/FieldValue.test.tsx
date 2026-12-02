@@ -93,3 +93,15 @@ describe('FieldValue', () => {
     expect(relDay('not a date', now)).toBeNull();
   });
 });
+
+describe('a currency per row (2777)', () => {
+  const col = { code: 'amount', label_en: 'Amount', type: 'number', currency_field: 'cur' } as unknown as RegisterField;
+  it('takes the code of the row, and falls back to the base for an unlisted or empty code', () => {
+    const norm = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+    expect(norm(showValue(col, 1500, 'en', ((k: string) => k) as never, undefined, { row: { cur: 'usd' } }))).toContain('$');
+    expect(norm(showValue(col, 1500, 'en', ((k: string) => k) as never, undefined, { row: { cur: 'EUR' } }))).toContain('€');
+    expect(norm(showValue(col, 1500, 'en', ((k: string) => k) as never, undefined, { row: { cur: 'XXX' } }))).toContain('LYD');
+    expect(norm(showValue(col, 1500, 'en', ((k: string) => k) as never, undefined, { row: {} }))).toContain('LYD');
+    expect(showValue(col, 1500, 'en', ((k: string) => k) as never, undefined, { plain: true, row: { cur: 'USD' } })).toBe('1500');
+  });
+});
