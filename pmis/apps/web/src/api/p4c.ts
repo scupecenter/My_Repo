@@ -61,6 +61,13 @@ export const useInvoiceSuppliers = (enabled: boolean) =>
     queryFn: () => api.get<{ items: { id: string; name: string; type?: string }[] }>('/registers/invoices/supplier-options').then((r) => r.items),
   });
 
+/** GET /registers/procurement/supplier-options: the companies an order may name as its supplier (R-3 1a). */
+export const useProcurementSuppliers = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['procurement-suppliers'], enabled,
+    queryFn: () => api.get<{ items: { id: string; name: string; type?: string }[] }>('/registers/procurement/supplier-options').then((r) => r.items),
+  });
+
 /** GET /registers/issues/risk-options: the risks an Issue may name as realised (0322). */
 export const useIssueRisks = (enabled: boolean) =>
   useQuery({

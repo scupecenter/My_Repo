@@ -6861,6 +6861,7 @@
     "advance_hint": "Only approved advances of this site that are disbursed or being settled are listed.",
     "supplier_none": "No company (type the name below)",
     "supplier_hint": "Optional. Picking a company links the invoice to the Contractors list and fills the supplier name when it is empty.",
+    "supplier_hint_order": "Optional (Settings can make it required). The company that supplies this order. An invoice that names this order and no supplier takes this company.",
     "receipts_title": "Warehouse receipts against this order",
     "receipts_none": "No receipt names this order yet.",
     "receipts_qty": "{{lines}} line(s), quantity {{qty}}",

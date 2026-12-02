@@ -478,8 +478,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         ? <SiteTaskField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
                         : key === 'deliverables' && f.code === 'gate_code'
                         ? <SiteGateField id={`reg-field-${f.code}`} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} disabled={!editable} invalid={!!show} />
-                        : key === 'invoices' && f.code === 'supplier_party_id'
-                        ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
+                        : (key === 'invoices' || key === 'procurement') && f.code === 'supplier_party_id'
+                        ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} source={key} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
                         ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />

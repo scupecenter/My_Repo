@@ -683,6 +683,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
+  ['get', '/registers/procurement/supplier-options'],
   ['get', '/settings/register-rules'],
   ['put', '/settings/register-rules/:key'],
   // Contract 0.15.646 (migration 0770, automation item 4): the task source rules of the registers.

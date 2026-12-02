@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3670 (2026-12-02): R-3 group A, register completeness (migration 3670, mirror `db/sql/3670_r3a_register_completeness.sql`). Additive; no table, no grant, no permission change. New fields: `procurement.supplier_party_id` (a company of the Contractors list; errors `invalid`, `unknown_company`, `supplier_required`), `gecol.account_no`, `contractors.insurance_expiry` (with an expiry radar entry, off), `incidents.contractor_record_id` (declared link to contractors, company), `incidents.reportable`, `incidents.authority_notified_date` (errors `not_reportable`, `before_incident`, `reportable_required`), `change_control.cost_impact` and `time_impact_days` (errors `impact_required`, `whole_days`). Three new register rules in Settings > Register rules, all default off: `procurement.supplier_required`, `incidents.reportable_required`, `change_control.impact_required`. An invoice that names its order and no supplier reads `supplier_party_id` from the order (a typed supplier wins). New `GET /registers/procurement/supplier-options` (`listProcurementSupplierOptions`, Procurement view).
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -15060,6 +15061,26 @@ paths:
       summary: The companies an invoice may name as its supplier (0.15.330)
       description: |
         0.15.330. The active companies of the Contractors list (`id`, `name`, `type`). Needs the Invoices module view; no Procurement right is required, and nothing else about the companies is returned.
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { type: object, additionalProperties: true } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/procurement/supplier-options:
+    get:
+      tags: [registers]
+      operationId: listProcurementSupplierOptions
+      summary: The companies an order may name as its supplier (0.15.3670)
+      description: |
+        0.15.3670 (R-3 1a). The active companies of the Contractors list (`id`, `name`, `type`), for the `supplier_party_id` of a Procurement order. Needs the Procurement module view; nothing else about the companies is returned.
       responses:
         '200':
           description: The options.
