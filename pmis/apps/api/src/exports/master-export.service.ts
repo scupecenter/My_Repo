@@ -6,10 +6,12 @@ import { join } from 'node:path';
 import { zipSync } from 'fflate';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
+import { RateLimiter } from '../auth/rate-limiter';
 import type { AuthContext } from '../auth/auth.types';
 import { SyslogService } from '../auth/syslog.service';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { IdempotencyService } from '../common/idempotency.service';
+import { limit } from '../ops/ops-limits';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { ProjectStatusService } from '../dashboard/project-status.service';
@@ -132,6 +134,7 @@ export class MasterExportService {
     private readonly storage: StorageService,
     private readonly idem: IdempotencyService,
     private readonly syslog: SyslogService,
+    private readonly limiter: RateLimiter,
     private readonly sites: SitesService,
     private readonly registers: RegistersService,
     private readonly projectStatus: ProjectStatusService,
@@ -275,6 +278,14 @@ export class MasterExportService {
   // ------------------------------------------------------------------ start
   /** `notify` (0659): the owner gets a mail (kind export_ready) when this export is done or failed; set only by a scheduled export whose `mail` flag is on. */
   async start(auth: AuthContext, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void, notify?: { name: string }): Promise<Record<string, unknown>> {
+    const perMinute = limit('rate.export_per_minute'); // 0913 (S-3)
+    if (perMinute > 0) {
+      const wait = this.limiter.hit(`export:${auth.user.id}`, perMinute);
+      if (wait > 0) {
+        await this.syslog.write('warn', 'export_rate_limited', { limit: perMinute }, auth.user.id);
+        throw new ProblemException(429, 'rate_limited', { detail: 'Too many exports were started in the last minute. Try again later.', headers: { 'Retry-After': String(wait) }, commit: true });
+      }
+    }
     const body: Body = parse(bodySchema, raw ?? {});
     if (body.site_pack && (body.parts?.length || body.view || body.regions)) {
       throw problems.validation([{ path: '/site_pack', code: 'site_pack_exclusive', message: 'Send the site pack alone: not with parts, view or regions.' }]);
