@@ -1366,6 +1366,8 @@
     "duplicate": "Duplicate",
     "duplicate_tip": "Duplicate with the same settings, saved as a new inactive entry",
     "duplicate_title": "Duplicate: {{name}}",
+    "empty": "No roles yet",
+    "empty_hint": "Create the first role to start assigning access.",
     "title": "Roles",
     "subtitle": "Roles are defined by the admin. The seed roles can be renamed or deactivated.",
     "new": "New role",
@@ -1884,6 +1886,8 @@
     "blocker_tentative_remaining_other": "{{count}} holidays of {{year}} are still tentative: confirm them on the official announcement first."
   },
   "rules": {
+    "versions_empty": "No published versions",
+    "versions_empty_hint": "Publish the first version to set the rule dates.",
     "col_version": "Version",
     "set_project_status": "Project Status",
     "set_health_index": "Health index",
@@ -5713,6 +5717,8 @@
     "change_title": "Change: {{rule}}"
   },
   "links": {
+    "empty": "No register links",
+    "empty_hint": "Links between registers appear here once they are defined.",
     "title": "Register links",
     "note": "Settings for the links between registers (the D60 declaration). A link draws the picker of the record form, fills the Related records panel and, when Check on save is on, is checked on every save while the record is in entry. A link is switched off, never removed. Every change needs a reason and is audited.",
     "from": "From register",
@@ -5729,6 +5735,8 @@
     "toggle_title": "Change a link"
   },
   "regstate": {
+    "empty": "No register states",
+    "empty_hint": "Register states appear here once registers exist.",
     "title": "Register state",
     "note": "Switch a whole register off (it is hidden everywhere; nothing is deleted and switching it on again restores everything) or lock it (readable, but no new record and no change, except by a System Admin). Every change needs a reason and is audited.",
     "register": "Register",
@@ -6379,6 +6387,7 @@
     "m_avg_days_assigned_to_access": "Days from assignment to access"
   },
   "contractorPerf": {
+    "none_hint": "Performance rows appear once contractors have contracts and activity.",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
     "none": "No contractor to show.",
@@ -9796,6 +9805,8 @@
     "message": "Site {{code}} is On-Air"
   },
   "seq": {
+    "empty": "No number sequences",
+    "empty_hint": "Sequences appear here once a register or form uses numbering.",
     "title": "Numbering sequences",
     "note": "The next number of each document type and form. A change applies to the numbers issued from now on; issued numbers never change.",
     "col_key": "Key",
