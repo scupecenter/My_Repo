@@ -13,7 +13,7 @@ Contract 0.15.3640, migration 3640. Builds on the handover package work (G-14, s
 
 ## Open points (defaults chosen)
 - "Used" comes from the As-Built register only. Items with no linked As-Built item show no_usage. Another usage source (for example the material reconciliation report D17_RECON) needs a field to read; not invented here.
-- A warehouse-wide variance view is available through the same endpoint without site_id; no new warehouse screen in this PR.
+- Warehouse-wide view: Warehouse > Stock at handover tab (all visible sites, biggest variance first, filter by state), from the same endpoint without site_id.
 
 ## New objects
 No table, no permission key, no role. EXECUTE for pmis_app on the reader and the writer (admin_save_* convention).

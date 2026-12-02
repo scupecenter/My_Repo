@@ -3316,6 +3316,7 @@
     "name": "الاسم",
     "tab_dispatch": "صرف TE",
     "tab_gaps": "إعدادات ناقصة",
+    "tab_handover": "المخزون عند التسليم",
     "quarantine": "الحجر",
     "quarantine_hint": "المرتجعات المعيبة أو التالفة: غير متاحة للصرف.",
     "code_source": "مصدر الرمز",
@@ -11420,6 +11421,15 @@
       "state_closed": "مغلق",
       "state_surplus": "فائض",
       "state_shortfall": "عجز",
-      "state_no_usage": "لا كمية «كما نُفّذ»"
+      "state_no_usage": "لا كمية «كما نُفّذ»",
+    "off": "مفتاح تسليم المخزون متوقف (الإعدادات، السجلات، المقاولون).",
+    "state": "الحالة",
+    "col_site": "الموقع",
+    "col_item": "الصنف",
+    "col_handover_date": "التسليم",
+    "col_net": "صافي المصروف",
+    "col_used": "المستخدم",
+    "col_variance": "الفرق",
+    "col_state": "الحالة"
   }
 }
