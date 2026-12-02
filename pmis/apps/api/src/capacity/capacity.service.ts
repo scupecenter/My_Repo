@@ -88,6 +88,7 @@ export function cellOf(capacity: number, demand: number): CapacityCell {
 @Injectable()
 export class CapacityService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly view: TaskViewService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   private async one(sql: Prisma.Sql): Promise<CapacityPlanSettingsDto> {
     const rows = await this.db.tx.$queryRaw<{ r: CapacityPlanSettingsDto }[]>(sql);

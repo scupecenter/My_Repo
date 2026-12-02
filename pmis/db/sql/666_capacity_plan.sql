@@ -1,4 +1,4 @@
--- 0666: resource capacity planning (crews and skills per region against the planned tasks; Ahmed's approved suggestion list, item 2, 2026-11-28).
+-- 0666: resource capacity planning (crews and skills per region against the planned tasks).
 -- Mirror of this file: apps/api/prisma/migrations/0666_capacity_plan/migration.sql (kept byte-identical).
 --
 -- WHAT. One guarded setting `capacity.plan` = {skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks}:

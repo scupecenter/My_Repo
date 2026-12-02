@@ -1,8 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { RegisterDefinition, RegisterField } from '@/api/types';
+import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
+import { api } from '@/api/client';
+import { siteIdOf } from '@/mocks/sites';
 import { layoutsOf } from '@/components/RegisterViews';
 import { renderApp, signIn } from '@/test/utils';
 import { RegisterPage } from './Register';
@@ -51,11 +53,34 @@ describe('V2 register calendar', () => {
     expect(where()).toContain('layout=calendar');
   }, T);
 
+  it('dragging a draft record to another day saves the date field through the normal edit path', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    // a fresh draft is editable by its L1, so its chip can be dragged
+    const made = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id: siteIdOf(6), data: { scope: 'HLC', delivery: 'Outsourced', pr_no: 'PR-DRAG', pr_date: '2026-09-20', order_status: 'Open' } } });
+    renderApp(<App />, { route: '/registers/procurement?layout=calendar' });
+    await screen.findByTestId('register-calendar');
+    await toMonth(u, /September 2026/);
+    const cellOf = (d: string) => within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === d)!;
+    const chipEl = await waitFor(() => {
+      const c = within(cellOf('2026-09-20')).getAllByTestId('register-calendar-item').find((x) => x.getAttribute('draggable') === 'true');
+      expect(c).toBeTruthy();
+      return c!;
+    }, { timeout: 10_000 });
+    const dt = { data: {} as Record<string, string>, setData(k: string, v: string) { this.data[k] = v; }, getData(k: string) { return this.data[k] ?? ''; } };
+    fireEvent.dragStart(chipEl, { dataTransfer: dt });
+    fireEvent.drop(cellOf('2026-09-25'), { dataTransfer: dt });
+    await waitFor(async () => {
+      const saved = await api.get<RegisterRecord>(`/registers/procurement/records/${made.id}`);
+      expect(saved.data.pr_date).toBe('2026-09-25');
+    }, { timeout: 10_000 });
+  }, T);
+
   it('layoutsOf: the calendar only where the definition has a date field', () => {
     const base = { register_key: 'x', name_en: 'X', name_ar: 'X', module_key: 'x', site_scoped: false, fields: [] } as unknown as RegisterDefinition;
     const dateF = { code: 'd1', name_en: 'D', name_ar: 'D', type: 'date' } as unknown as RegisterField;
-    expect(layoutsOf({ ...base, fields: [{ code: 't', name_en: 'T', name_ar: 'T', type: 'text' } as unknown as RegisterField] })).toEqual(['list', 'wide', 'board', 'feed', 'chart']);
-    expect(layoutsOf({ ...base, fields: [dateF] })).toEqual(['list', 'wide', 'board', 'feed', 'calendar', 'chart']);
-    expect(layoutsOf({ ...base, site_scoped: true, fields: [dateF] })).toEqual(['list', 'wide', 'board', 'feed', 'map', 'calendar', 'chart']);
+    expect(layoutsOf({ ...base, fields: [{ code: 't', name_en: 'T', name_ar: 'T', type: 'text' } as unknown as RegisterField] })).toEqual(['list', 'wide', 'board', 'gallery', 'feed', 'chart', 'pivot']);
+    expect(layoutsOf({ ...base, fields: [dateF] })).toEqual(['list', 'wide', 'board', 'gallery', 'feed', 'calendar', 'timeline', 'chart', 'pivot']);
+    expect(layoutsOf({ ...base, site_scoped: true, fields: [dateF] })).toEqual(['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot']);
   });
 });
