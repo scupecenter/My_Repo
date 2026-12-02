@@ -61,11 +61,12 @@ export function BlockedByPanel({ taskId, siteId }: { taskId: string; siteId: str
   const q = useBlockedBy(taskId);
   if (q.isLoading) return <LoadingSkeleton rows={2} testid="blocked-loading" />;
   if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="blocked-error" />;
-  if (!q.data.blocked) return null;
+  const pending = q.data.linked_pending ?? [];
+  if (!q.data.blocked && pending.length === 0) return null;
   return (
     <section aria-labelledby="dr-blocked" data-testid="blocked-by" className="rounded-md border border-line p-3">
       <h3 id="dr-blocked" className="mb-1 flex items-center gap-1 font-semibold"><Link2 size={14} aria-hidden />{t('blocked.title')}</h3>
-      <ol className="space-y-1 text-sm">
+      {q.data.blocked && <ol className="space-y-1 text-sm">
         {q.data.items.map((i, n) => (
           <li key={n} data-kind={i.kind} className="flex flex-wrap items-baseline gap-2">
             <span className="chip bg-lockBg text-lockInk">{t(`blocked.kind_${i.kind}`, { defaultValue: t('blocked.kind_other') })}</span>
@@ -73,7 +74,21 @@ export function BlockedByPanel({ taskId, siteId }: { taskId: string; siteId: str
             {i.task && <Link className="font-semibold text-link underline" data-testid={`blocked-task-${i.task.task_code}`} to={`/sites/${siteId}?task=${i.task.id}`}>{i.task.task_code} · {t(`taskState.${i.task.state}`, { defaultValue: i.task.state })}</Link>}
           </li>
         ))}
-      </ol>
+      </ol>}
+      {pending.length > 0 && (
+        <div className="mt-2 text-sm" data-testid="blocked-linked-pending">
+          <p className="text-mute">{t('blocked.linked_pending')}</p>
+          <ul className="mt-1 space-y-1">
+            {pending.map((r) => (
+              <li key={r.record_id} className="flex flex-wrap items-baseline gap-2" data-testid={`blocked-linked-${r.register_key}`}>
+                <span className="chip bg-card2 text-mute">{t(`related.register.${r.register_key}`, { defaultValue: r.register_key })}</span>
+                <Link className="mono underline" to={`/registers/${r.register_key}?record=${r.record_id}`}>{r.title}</Link>
+                <span className="text-mute">{t(`regState.${r.state}`, { defaultValue: r.state })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
