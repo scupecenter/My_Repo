@@ -164,6 +164,8 @@ describe('X4 report per person and per team', () => {
 
 describe('X5 workload', () => {
   async function fixture() {
+    // Earlier fixture calls leave their open tasks behind, and the cells set below would hand them to the new holders
+    await db.query(`UPDATE task_instances SET state = 'approved' WHERE state IN ('open', 'entry', 'in_review', 'in_approval') AND region_id IN ($1, $2) AND task_def_id IN (SELECT id FROM task_definitions WHERE code IN ('B9', 'A2'))`, [R7, R6]);
     const h1 = await actor(app, db, { level: 'entry' });
     const h2 = await actor(app, db, { level: 'entry' });
     const h6 = await actor(app, db, { level: 'entry' });
