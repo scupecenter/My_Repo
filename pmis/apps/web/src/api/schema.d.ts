@@ -11212,6 +11212,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/pending-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests waiting for a decision, in one list (0.15.4385)
+         * @description 0.15.4385. Oldest first. Kinds: `email_change`, `phone_change`, `access_request`, `structure_proposal`, `link_trigger`, `data_reset`, `site_draft`,
+         *     `library_form_template`. Each kind is read through the door that already exists for it, so a caller sees the kinds they may decide and no others
+         *     (a kind with no right is absent, not an error). `door` is the screen where the decision is made; this endpoint decides nothing. `limit` caps each kind.
+         */
+        get: operations["listMyPendingDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/job-registry": {
         parameters: {
             query?: never;
@@ -18163,6 +18185,27 @@ export interface components {
             custom?: boolean;
             /** @description Shown by default on the list screen. */
             default_visible?: boolean;
+        };
+        /** @description 0.15.4385. Requests waiting for a decision. */
+        PendingDecisions: {
+            items: components["schemas"]["PendingDecision"][];
+            counts: {
+                [key: string]: number;
+            };
+        };
+        PendingDecision: {
+            /** @enum {string} */
+            kind: "email_change" | "phone_change" | "access_request" | "structure_proposal" | "link_trigger" | "data_reset" | "site_draft" | "library_form_template";
+            /** Format: uuid */
+            ref: string;
+            title: string;
+            /** Format: uuid */
+            requester_id: string | null;
+            requester_name: string | null;
+            /** Format: date-time */
+            requested_at: string;
+            /** @description Web path of the screen where the request is decided. */
+            door: string;
         };
         /** @description The current view of a list screen. The export has exactly these rows (filters), columns and order, in the Master layout of the source part. */
         ExportView: {
@@ -51044,6 +51087,32 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMyPendingDecisions: {
+        parameters: {
+            query?: {
+                /** @description Comma list of kinds. */
+                kind?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pending requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingDecisions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };
