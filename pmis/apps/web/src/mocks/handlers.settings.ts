@@ -2180,6 +2180,16 @@ export const settingsHandlers = [
           if (bools.includes(k)) { if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
           else if (k === 'lead_days') { if (!Array.isArray(o[k]) || (o[k] as unknown[]).length > 6 || !(o[k] as unknown[]).every((v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 90)) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
           else errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+      } else if (name === 'sla_alerts') {
+        const bools = ['start_alert', 'to_assignee', 'to_leads', 'missing_attachment', 'warn_before_breach', 'overdue_escalate'];
+        const ranges: Record<string, [number, number]> = { start_after_pct: [1, 100], missing_after_pct: [1, 100], warn_at_pct: [1, 100], overdue_after_days: [1, 30] };
+        for (const k of Object.keys(o)) {
+          if (bools.includes(k)) { if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else if (ranges[k]) { const [lo, hi] = ranges[k]!; if (!Number.isInteger(o[k]) || (o[k] as number) < lo || (o[k] as number) > hi) errs.push({ path: `${path}/${k}`, code: 'invalid' }); }
+          else if (k === 'clocks') {
+            const ok = Array.isArray(o[k]) && (o[k] as unknown[]).length <= 20 && (o[k] as Record<string, unknown>[]).every((c) => c && typeof c === 'object' && ['register_key', 'from_field', 'to_field'].every((f) => typeof c[f] === 'string' && /^[a-z0-9_]{1,60}$/.test(c[f] as string)) && Number.isInteger(c.days) && (c.days as number) >= 1 && (c.days as number) <= 365);
+            if (!ok) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+          } else errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         }
       } else if (name === 'field_pwa') {
         for (const k of Object.keys(o)) if (!['enabled', 'cache_hours', 'max_queue', 'max_photo_mb', 'sync_seconds', 'show_distance', 'distance_unit'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

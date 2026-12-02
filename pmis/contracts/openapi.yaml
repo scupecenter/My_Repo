@@ -8,6 +8,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.1570 (2026-12-01): R3 Due dates (migration 1570, mirror `db/sql/1570_due_date_alerts.sql`). Additive, off by default. The interface features setting gains the section `due_dates` (`enabled`, `lead_days`, five source switches, schema `UiDueDates`). The hourly notification step sends the in-app notice `due_date` from 07:00 for snag target dates, issue due dates, risk review and target dates, meeting action due dates and document expiry dates. Notify only. No other operation changes.
+    - 0.15.1560 (2026-12-01): SLA block, S1 (migration 1560, mirror `db/sql/1560_sla_start_alert.sql`). Additive, off by default. The interface features setting gains the section `sla_alerts` (`start_alert`, `start_after_pct`, `to_assignee`, `to_leads`, schema `UiSlaAlerts`). The hourly notification step sends the in-app notice `sla_not_started` for a step still not started after the set share of its SLA duration. No route, table, grant or permission change.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
     - **Auth**: session cookie `pmis_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
@@ -31131,6 +31132,34 @@ components:
         risk: { type: boolean }
         meeting_action: { type: boolean }
         document: { type: boolean }
+    UiSlaAlerts:
+      type: object
+      description: '0.15.1560: SLA alerts, each one off by default (Settings > Notifications > SLA). `start_alert`: a step still not started after `start_after_pct` percent of its SLA duration alerts the assignee (`to_assignee`) and the Team Leads (`to_leads`). `missing_attachment` (after `missing_after_pct`), `warn_before_breach` (at `warn_at_pct`), `overdue_escalate` (after `overdue_after_days`) and `clocks` (per-register SLA clocks, up to 20) are the keys of the following parts of the block.'
+      additionalProperties: false
+      properties:
+        start_alert: { type: boolean }
+        start_after_pct: { type: integer, minimum: 1, maximum: 100 }
+        to_assignee: { type: boolean }
+        to_leads: { type: boolean }
+        missing_attachment: { type: boolean }
+        missing_after_pct: { type: integer, minimum: 1, maximum: 100 }
+        warn_before_breach: { type: boolean }
+        warn_at_pct: { type: integer, minimum: 1, maximum: 100 }
+        overdue_escalate: { type: boolean }
+        overdue_after_days: { type: integer, minimum: 1, maximum: 30 }
+        clocks:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [register_key, from_field, to_field, days]
+            properties:
+              register_key: { type: string }
+              from_field: { type: string }
+              to_field: { type: string }
+              days: { type: integer, minimum: 1, maximum: 365 }
+              enabled: { type: boolean }
     UiDashPrint:
       type: object
       description: '0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard).'
@@ -31196,6 +31225,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         due_dates: { $ref: '#/components/schemas/UiDueDates' }
+        sla_alerts: { $ref: '#/components/schemas/UiSlaAlerts' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -31220,6 +31250,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         due_dates: { $ref: '#/components/schemas/UiDueDates' }
+        sla_alerts: { $ref: '#/components/schemas/UiSlaAlerts' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
