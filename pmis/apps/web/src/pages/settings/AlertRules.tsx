@@ -280,8 +280,8 @@ export function AlertRules() {
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_severity')}
                       <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-as-severity" value={v.as_severity} onChange={(e) => setF({ ...v, as_severity: e.target.value })} /></label>
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_scope')}
-                      <select className="input mt-1 font-normal" data-testid="ar-as-scope" value={v.as_scope} onChange={(e) => setF({ ...v, as_scope: e.target.value })}>
-                        <option value="CW">CW</option><option value="TE">TE</option></select></label>
+                      <Select className="input mt-1 font-normal" data-testid="ar-as-scope" value={v.as_scope} onChange={(e) => setF({ ...v, as_scope: e.target.value })}>
+                        <option value="CW">CW</option><option value="TE">TE</option></Select></label>
                     <p className="basis-full text-sm text-mute" data-testid="ar-auto-snag-note">{t('alertRules.auto_snag_note')}</p>
                   </div>
                 )}

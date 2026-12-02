@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Select } from '@/components/Select';
 import { useTranslation } from 'react-i18next';
 import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTriggerPreview } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
@@ -70,20 +71,20 @@ export function LinkTriggers() {
       <form className="flex flex-wrap items-end gap-3 rounded border border-line p-3 text-sm" data-testid="lt-form"
         onSubmit={(e) => { e.preventDefault(); if (canAdd && link) save.mutate({ id: null, body: { register_key: link.register_key, field_code: link.field_code, source_field: src, target_field: dst, enabled: false, reason: reason.trim() } }, { onSuccess: () => { setSrc(''); setDst(''); setReason(''); }, onError: fail }); }}>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.link')}</span>
-          <select className="input" data-testid="lt-link" value={linkKey} onChange={(e) => { setLinkKey(e.target.value); setSrc(''); setDst(''); }}>
+          <Select className="input" data-testid="lt-link" value={linkKey} onChange={(e) => { setLinkKey(e.target.value); setSrc(''); setDst(''); }}>
             <option value="">{t('registers.choose')}</option>
             {links.map((l) => <option key={`${l.register_key}.${l.field_code}`} value={`${l.register_key}.${l.field_code}`}>{l.register_key}.{l.field_code} → {l.target_register}</option>)}
-          </select></label>
+          </Select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.source_field')}</span>
-          <select className="input" data-testid="lt-src" value={src} onChange={(e) => { setSrc(e.target.value); setDst(''); }}>
+          <Select className="input" data-testid="lt-src" value={src} onChange={(e) => { setSrc(e.target.value); setDst(''); }}>
             <option value="">{t('registers.choose')}</option>
             {(link?.source_fields ?? []).map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
-          </select></label>
+          </Select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.target_field')}</span>
-          <select className="input" data-testid="lt-dst" value={dst} onChange={(e) => setDst(e.target.value)}>
+          <Select className="input" data-testid="lt-dst" value={dst} onChange={(e) => setDst(e.target.value)}>
             <option value="">{t('registers.choose')}</option>
             {dstOptions.map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
-          </select></label>
+          </Select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.reason')}</span>
           <input className="input w-64" data-testid="lt-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
         <button type="submit" className="btn btn-accent" disabled={!canAdd} data-testid="lt-add">{t('linkTriggers.add')}</button>
