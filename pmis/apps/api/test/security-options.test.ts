@@ -23,8 +23,7 @@ const OFF = { malware_scan: false, csp_enforce: false };
 const RESET = `UPDATE settings SET value = '{"malware_scan": false, "csp_enforce": false}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'security.options'`;
 
 beforeAll(async () => {
-  process.env.CSP_STATE_FILE = join(tmpdir(), `csp-mode-test-${process.pid}.conf`);
-  app = await startApp();
+  app = await startApp({ cspStateFile: join(tmpdir(), `csp-mode-test-${process.pid}.conf`) });
   db = await superDb();
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);

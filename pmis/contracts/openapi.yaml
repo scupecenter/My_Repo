@@ -13430,10 +13430,6 @@ paths:
   /settings/access-explanation:
     get:
       tags: [settings]
-      operationId: getSecurityOptions
-      summary: The upload malware scan and page policy options (0.15.1370)
-      description: Every signed-in user may read it. `can_edit` is true for a System Admin only. Both options are `false` until a System Admin turns one on; `csp_enforce` false means the page policy is report-only. `notices` lists what an administrator must be told while an option is off.
-      x-db-path: security_options_state
       operationId: getAccessExplanation
       summary: Why a user holds a (module, action) grant (0.15.899)
       description: |
@@ -13447,7 +13443,6 @@ paths:
       - { name: action, in: query, required: true, schema: { type: string, description: 'A PermissionAction value, e.g. view, edit, administer.' } }
       responses:
         '200':
-          description: The options.
           description: The explanation.
           content:
             application/json:
@@ -33660,25 +33655,15 @@ components:
             disable_export: { type: boolean }
     AccessExplanation:
       type: object
-      description: '0.15.1370. The upload malware scan and page policy options (setting `security.options`, migration 1370). Both are off by default.'
-      required: [malware_scan, csp_enforce, malware_scanner_installed, csp_apply_available, notices, version, can_edit]
       description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
       required: [user, module, action, allowed, sources]
-      description: '0.15.1121. The upload malware scan and page policy options (setting `security.options`, migration 1121). Both are off by default.'
-      required: [malware_scan, csp_enforce, malware_scanner_installed, notices, version, can_edit]
       properties:
-        malware_scan: { type: boolean, description: 'true: every upload is scanned with clamd. false (default): uploads are stored without the scan.' }
-        csp_enforce: { type: boolean, description: 'The administrator''s choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it.' }
-        malware_scanner_installed: { type: boolean, description: 'clamd is configured on the server. Without it the scan switch has nothing to turn on.' }
-        notices:
         user: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         module: { type: string }
         action: { type: string }
         allowed: { type: boolean, description: The same answer `app_has_permission` gives. }
         sources:
           type: array
-          description: 'What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off.'
-          items: { type: string, enum: [malware_scan_off, csp_report_only] }
           items:
             type: object
             description: 'One granting source: `system_admin` (System Admins group), `assignment` (role, profiles, grants, regions) or `delegation` (grantor, grants, regions, full).'
@@ -33705,6 +33690,17 @@ components:
         entity_types: { type: array, items: { type: string, enum: [staff, site, audit] }, description: 'Empty by default: nothing is recorded.' }
         allowed_types: { type: array, items: { type: string }, description: The values the setting accepts. }
     SecurityOptions:
+      type: object
+      description: '0.15.1121. The upload malware scan and page policy options (setting `security.options`, migration 1121). Both are off by default.'
+      required: [malware_scan, csp_enforce, malware_scanner_installed, notices, version, can_edit]
+      properties:
+        malware_scan: { type: boolean, description: 'true: every upload is scanned with clamd. false (default): uploads are stored without the scan.' }
+        csp_enforce: { type: boolean, description: 'The administrator''s choice. false (default): report-only. true: enforce. It is a record only: the nginx header is set by the installer (CSP_MODE) and this value does not change it.' }
+        malware_scanner_installed: { type: boolean, description: 'clamd is configured on the server. Without it the scan switch has nothing to turn on.' }
+        notices:
+          type: array
+          description: 'What an administrator must be told: `malware_scan_off` while the scan switch is off, `csp_report_only` while the policy enforcement is off.'
+          items: { type: string, enum: [malware_scan_off, csp_report_only] }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -33713,11 +33709,8 @@ components:
       allOf:
         - $ref: '#/components/schemas/WithReason'
         - type: object
-          required: [malware_scan, csp_enforce]
           required: [entity_types]
           properties:
-            malware_scan: { type: boolean }
-            csp_enforce: { type: boolean }
             entity_types: { type: array, items: { type: string, enum: [staff, site, audit] } }
     ViewLog:
       type: object
@@ -33738,6 +33731,13 @@ components:
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
     SecurityOptionsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [malware_scan, csp_enforce]
+          properties:
+            malware_scan: { type: boolean }
+            csp_enforce: { type: boolean }
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'

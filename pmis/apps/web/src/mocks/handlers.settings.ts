@@ -342,11 +342,6 @@ const secPagesView = () => ({
   ],
   updated_at: secPages.updated_at, updated_by: secPagesBy, version: secPages.version, can_edit: isAdmin(),
 });
-/** 0.15.1370: the upload malware scan and page policy options, in memory, both off by default. */
-const secOpts: { malware_scan: boolean; csp_enforce: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { malware_scan: false, csp_enforce: false, version: 1, updated_at: null, updated_by: null };
-const secOptsView = () => ({ ...secOpts, malware_scanner_installed: true,
-  notices: [...(secOpts.malware_scan ? [] : ['malware_scan_off']), 'csp_report_only'], can_edit: isAdmin() });
 /** 0.15.193: the download lock categories (templates, uploaded files, generated documents), in memory, all off by default. */
 export const dlocks: { templates: boolean; uploaded_files: boolean; generated_documents: boolean; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { templates: false, uploaded_files: false, generated_documents: false, version: 1, updated_at: null, updated_by: null };

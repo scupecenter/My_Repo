@@ -46,7 +46,7 @@ export function SecurityOptions() {
               <span className="font-semibold">{t(`secopt.${r.id}`)}</span>
               {(r.id === 'scan' ? cur.malware_scan : cur.csp_enforce) && <span className="chip ms-2 bg-state-locked-bg text-state-locked-fg" data-testid={`secopt-${r.id}-in-force`}>{t('seclocks.in_force')}</span>}
               <span className="block text-xs text-mute">{t(`secopt.${r.id}_note`)}</span>
-              {!r.usable && <span className="block text-xs text-mute" data-testid={`secopt-${r.id}-unusable`}>{t(r.unusable)}</span>}
+              {!r.usable && r.unusable && <span className="block text-xs text-mute" data-testid={`secopt-${r.id}-unusable`}>{t(r.unusable)}</span>}
             </span>
           </label>
         ))}
