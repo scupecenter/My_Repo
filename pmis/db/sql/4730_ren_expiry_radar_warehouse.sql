@@ -1,5 +1,5 @@
--- 1980 (REN-1, WH-12): the warehouse expiry source of the radar, re-applied over the merged 1450.
--- Mirror: db/sql/1980_ren_expiry_radar_warehouse.sql (kept identical to prisma/migrations/1980_ren_expiry_radar_warehouse/migration.sql).
+-- 4730 (REN-1, WH-12): the warehouse expiry source of the radar, re-applied over the merged 1450.
+-- Mirror: db/sql/4730_ren_expiry_radar_warehouse.sql (kept identical to prisma/migrations/4730_ren_expiry_radar_warehouse/migration.sql).
 --
 -- #624 landed 1450 while this branch carried the warehouse additions inside 1450 itself; an applied migration never changes, so the
 -- additions move here as in-place replacements of the two functions that carry them (0361 pattern, full bodies, no anchors):
