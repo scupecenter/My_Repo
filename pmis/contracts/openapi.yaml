@@ -34215,7 +34215,6 @@ components:
       type: object
       description: '0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26).'
       required: [as_of, scope_regions, procurement, permits_hse, gecol_hlc, contractor_scorecard, quality, approvals, changes_meetings, invoices_due, warehouse_pending, stale_open, registers_open, finance, compare, phase_scope]
-      required: [as_of, scope_regions, procurement, permits_hse, gecol_hlc, contractor_scorecard, quality, approvals, changes_meetings, invoices_due, warehouse_pending, stale_open, finance, compare, phase_scope]
       properties:
         as_of: {type: string, format: date-time}
         scope_regions:

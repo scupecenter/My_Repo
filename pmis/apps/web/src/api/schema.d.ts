@@ -28,6 +28,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/registers-open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rules of the card "Open work in every register" (0.15.891)
+         * @description 0.15.891 (L4). The setting `dashboard.registers_open`: the days after which a waiting record counts as idle (default 30) and, per register, the date field that makes a waiting
+         *     record overdue (default the field `due_date` when the register has one). `version` is 0 until the first save. Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getRegistersOpenSettings"];
+        /**
+         * Save the rules of the card "Open work in every register" (reason, If-Match, audited)
+         * @description 0.15.891. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/idle_days`
+         *     (1 to 365) or `/due_fields/<register>` (not an active register, or not a date field of it). One audit row `registers_open_update` with before and after values and the reason.
+         */
+        put: operations["setRegistersOpenSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/notification-prefs/snooze": {
         parameters: {
             query?: never;
@@ -10300,11 +10326,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-<<<<<<< HEAD
-    "/settings/dashboard/registers-open": {
-=======
     "/settings/dashboard/custom-widgets": {
->>>>>>> origin/main
         parameters: {
             query?: never;
             header?: never;
@@ -10312,19 +10334,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-<<<<<<< HEAD
-         * The rules of the card "Open work in every register" (0.15.891)
-         * @description 0.15.891 (L4). The setting `dashboard.registers_open`: the days after which a waiting record counts as idle (default 30) and, per register, the date field that makes a waiting
-         *     record overdue (default the field `due_date` when the register has one). `version` is 0 until the first save. Reads need `dashboard.view` (403 `module_forbidden` otherwise).
-         */
-        get: operations["getRegistersOpenSettings"];
-        /**
-         * Save the rules of the card "Open work in every register" (reason, If-Match, audited)
-         * @description 0.15.891. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/idle_days`
-         *     (1 to 365) or `/due_fields/<register>` (not an active register, or not a date field of it). One audit row `registers_open_update` with before and after values and the reason.
-         */
-        put: operations["setRegistersOpenSettings"];
-=======
          * The custom metric widgets of the dashboard (0.15.594)
          * @description 0.15.594. The setting `dashboard.custom_widgets`. `version` is 0 until the first save. Needs `dashboard.view`.
          */
@@ -10335,7 +10344,6 @@ export interface paths {
          *     422 when a filter or a date field is not one of the register's fields. One audit row `custom_widgets_update` with before and after values and the reason.
          */
         put: operations["setCustomWidgets"];
->>>>>>> origin/main
         post?: never;
         delete?: never;
         options?: never;
@@ -24205,24 +24213,63 @@ export interface components {
                 id: string;
                 name: string;
             } | null;
-            /**
-             * Format: date
-             * @description The day the site entered its column (see getSitesBoard).
-             */
-            entered_on: string;
-            /** @description Working days from entered_on to today. */
-            ageing_wd: number;
-            /**
-             * @description F2: the worst SLA colour of the open tasks of the site in its column.
-             * @enum {string|null}
-             */
-            sla_colour?: "green" | "amber" | "red" | null;
-            /** @description Open tasks of the column at L1. */
-            at_l1: number;
-            /** @description Open tasks of the column at L2. */
-            at_l2: number;
-            /** @description Open tasks of the column past their SLA maximum. */
-            late_count: number;
+        };
+        /** @description 0.15.891 (L4): the records still in entry, review or approval in every register of the catalogue the caller may see (view right of the register's own module and the dashboard region scope), with the idle and overdue ones. Counts and ages, no amounts. */
+        DashboardOpsRegistersOpen: {
+            /** @description False when the caller may see no register. */
+            available: boolean;
+            total: number | null;
+            /** @description Waiting records whose due date field lies before today (only registers that have such a field). */
+            overdue: number | null;
+            /** @description Waiting records with no change for idle_days days or more. */
+            idle: number | null;
+            /** @description The setting dashboard.registers_open (default 30). */
+            idle_days: number;
+            /** @description Most waiting first; a register with nothing waiting is left out. */
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar: string | null;
+                waiting: number;
+                entry: number;
+                in_review: number;
+                in_approval: number;
+                /** @description Days since the level opened (the last update when it has none) of the oldest waiting record. */
+                oldest_days: number | null;
+                /** @description The date field that decides overdue for this register (Settings > Dashboard), or null. */
+                due_field: string | null;
+                /** @description Null when the register has no due date field. */
+                overdue: number | null;
+                idle: number;
+            }[] | null;
+        };
+        RegistersOpenInput: {
+            idle_days: number;
+            /** @description Register key to the code of a date-type field of that register, or null for none. A register not named keeps its default (the field due_date when it has one). */
+            due_fields: {
+                [key: string]: string | null;
+            };
+        };
+        /** @description 0.15.891. The setting dashboard.registers_open. */
+        RegistersOpenSettings: components["schemas"]["RegistersOpenInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description Every active register with the date field in force (due_field, from the setting or the default) and the date fields to choose from. */
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar: string | null;
+                due_field: string | null;
+                /** @enum {string|null} */
+                due_source: "setting" | "default" | null;
+                date_fields: {
+                    code: string;
+                    label_en: string;
+                    label_ar: string | null;
+                }[];
+            }[];
         };
         /** @description 0.15.32 (F5). The sites board: columns, lanes and the cells where they meet (only cells with sites are listed). */
         SitesBoard: {
@@ -25688,63 +25735,6 @@ export interface components {
                 count: number;
             }[] | null;
             aging: components["schemas"]["DashboardOpsAging"] | null;
-        };
-        /** @description 0.15.891 (L4): the records still in entry, review or approval in every register of the catalogue the caller may see (view right of the register's own module and the dashboard region scope), with the idle and overdue ones. Counts and ages, no amounts. */
-        DashboardOpsRegistersOpen: {
-            /** @description False when the caller may see no register. */
-            available: boolean;
-            total: number | null;
-            /** @description Waiting records whose due date field lies before today (only registers that have such a field). */
-            overdue: number | null;
-            /** @description Waiting records with no change for idle_days days or more. */
-            idle: number | null;
-            /** @description The setting dashboard.registers_open (default 30). */
-            idle_days: number;
-            /** @description Most waiting first; a register with nothing waiting is left out. */
-            registers: {
-                register_key: string;
-                name_en: string;
-                name_ar: string | null;
-                waiting: number;
-                entry: number;
-                in_review: number;
-                in_approval: number;
-                /** @description Days since the level opened (the last update when it has none) of the oldest waiting record. */
-                oldest_days: number | null;
-                /** @description The date field that decides overdue for this register (Settings > Dashboard), or null. */
-                due_field: string | null;
-                /** @description Null when the register has no due date field. */
-                overdue: number | null;
-                idle: number;
-            }[] | null;
-        };
-        RegistersOpenInput: {
-            idle_days: number;
-            /** @description Register key to the code of a date-type field of that register, or null for none. A register not named keeps its default (the field due_date when it has one). */
-            due_fields: {
-                [key: string]: string | null;
-            };
-        };
-        /** @description 0.15.891. The setting dashboard.registers_open. */
-        RegistersOpenSettings: components["schemas"]["RegistersOpenInput"] & {
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description Every active register with the date field in force (due_field, from the setting or the default) and the date fields to choose from. */
-            registers: {
-                register_key: string;
-                name_en: string;
-                name_ar: string | null;
-                due_field: string | null;
-                /** @enum {string|null} */
-                due_source: "setting" | "default" | null;
-                date_fields: {
-                    code: string;
-                    label_en: string;
-                    label_ar: string | null;
-                }[];
-            }[];
         };
         /** @description 0.15.563 (L4): the open risks and issues with no change for stale_days days or more. Each register answers only with its own view right. */
         DashboardOpsStaleOpen: {
@@ -30722,6 +30712,61 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRegistersOpenSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersOpenSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRegistersOpenSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["RegistersOpenInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersOpenSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     snoozeMyNotifications: {
@@ -48514,11 +48559,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-<<<<<<< HEAD
-    getRegistersOpenSettings: {
-=======
     getCustomWidgets: {
->>>>>>> origin/main
         parameters: {
             query?: never;
             header?: never;
@@ -48527,33 +48568,21 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-<<<<<<< HEAD
-            /** @description The rules. */
-=======
             /** @description The widgets. */
->>>>>>> origin/main
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-<<<<<<< HEAD
-                    "application/json": components["schemas"]["RegistersOpenSettings"];
-=======
                     "application/json": components["schemas"]["CustomWidgets"];
->>>>>>> origin/main
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
-<<<<<<< HEAD
-    setRegistersOpenSettings: {
-=======
     setCustomWidgets: {
->>>>>>> origin/main
         parameters: {
             query?: never;
             header: {
@@ -48565,11 +48594,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-<<<<<<< HEAD
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["RegistersOpenInput"];
-=======
                 "application/json": components["schemas"]["WithReason"] & components["schemas"]["CustomWidgetsInput"];
->>>>>>> origin/main
             };
         };
         responses: {
@@ -48580,21 +48605,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-<<<<<<< HEAD
-                    "application/json": components["schemas"]["RegistersOpenSettings"];
-=======
                     "application/json": components["schemas"]["CustomWidgets"];
->>>>>>> origin/main
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-<<<<<<< HEAD
-=======
             428: components["responses"]["PreconditionRequired"];
->>>>>>> origin/main
         };
     };
     getSnapshotSchedule: {
