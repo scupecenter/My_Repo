@@ -8571,6 +8571,7 @@
     "note": "How a resolved comment thread is shown on tasks and on every register record. Display only; who may resolve is unchanged (anyone who can read and comment on the item).",
     "collapse": "Show a resolved thread collapsed to one line",
     "open_only": "Open a comment list on the open threads only"
+  },
   "levelsOv": {
     "title": "Approval levels",
     "note": "Every task and register record is approved on {{n}} fixed levels. This is one read-only view of how each kind is set up. The rules are edited in the Responsibility Matrix.",
