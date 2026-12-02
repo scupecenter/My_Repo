@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useContractorPerformance } from '@/api/settings';
@@ -26,7 +27,8 @@ export function ContractorPerformance() {
     <section className="card space-y-2 p-4" data-testid="cr-performance">
       <h2 className="font-bold">{t('contractorPerf.title')}</h2>
       <p className="text-sm text-mute">{t('contractorPerf.note')}</p>
-      {q.data && !q.data.items.length && <p className="text-sm">{t('contractorPerf.none')}</p>}
+      {!q.data && <QueryFallback queries={[q]} testid="cr-perf-loading" />}
+      {q.data && !q.data.items.length && <EmptyState testid="cr-perf-empty" title={t('contractorPerf.none')} hint={t('contractorPerf.none_hint')} />}
       {!!q.data?.items.length && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
