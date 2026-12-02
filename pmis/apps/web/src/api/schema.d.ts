@@ -41297,10 +41297,16 @@ export interface operations {
                         register_key: string;
                         field: string;
                         lead_days: number[];
+                        /** @description Per-source switch (1450). Absent keeps true. */
                         enabled?: boolean;
-                        /** @enum {string} */
+                        /**
+                         * @description Who is noticed (1450). Absent keeps matrix.
+                         * @enum {string}
+                         */
                         recipients?: "matrix" | "responsible" | "both";
+                        /** @description Repeat the notice every N days inside the smallest lead; 0 = off (1450). */
                         repeat_days?: number;
+                        /** @description One notice per record and date up to N days after the date; 0 = off (1450). */
                         overdue_days?: number;
                     }[];
                 };
