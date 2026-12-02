@@ -205,6 +205,7 @@ describe('who may write the library', () => {
     expect((await plain.api.call('post', `/document-library/${target.id}/publish`, { reason: 'test', effective_from: '2026-11-02', apply_to: 'new_only' }, ifm(g))).status).toBe(403);
     expect((await plain.api.call('post', `/document-library/${target.id}/blank-form`, undefined, ifm(g)).attach('file', PDF, 'f.pdf')).status).toBe(403);
     expect((await plain.api.call('get', '/document-library')).status).toBe(403);
+    expect((await plain.api.call('get', `/document-library/${target.id}/blank-form`)).status).toBe(403);
     expect((await plain.api.call('get', `/document-library/${target.id}/versions`)).status).toBe(403);
     expect((await q('SELECT name_en FROM document_types WHERE id = $1', [target.id]))[0]!.name_en).not.toBe('Hacked');
 
