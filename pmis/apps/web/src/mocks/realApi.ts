@@ -405,6 +405,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/reorder-limits'],
   ['put', '/warehouse/reorder-limits/:id'],
   ['get', '/warehouse/rma'],
+  ['get', '/warehouse/rma/suppliers'],
+  ['get', '/warehouse/rma/prefill'],
   ['post', '/warehouse/rma'],
   ['post', '/warehouse/rma/:id/status'],
   ['get', '/warehouse/config-gaps'],
@@ -839,6 +841,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
+  ['get', '/dashboard/on-air-board'],
   ['get', '/dashboard/ops'],
   // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
   ['get', '/settings/dashboard/custom-widgets'],
