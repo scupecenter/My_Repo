@@ -16672,7 +16672,7 @@ export interface components {
             };
             /** @description Write-only; stored in the definer-only encrypted store. */
             secret: string;
-            /** @description Optional separate SMTP password (IMAP) */
+            /** @description Optional separate SMTP password (IMAP), same encrypted envelope. */
             smtp_secret?: string;
         };
         MailMessageRow: {

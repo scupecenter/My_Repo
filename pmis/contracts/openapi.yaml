@@ -25678,8 +25678,8 @@ components:
       properties:
         enabled: {type: boolean}
         version: {type: integer}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: string, format: uuid, nullable: true}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
     MailModuleInput:
       type: object
       required: [enabled, reason]
@@ -25698,8 +25698,8 @@ components:
           type: object
           additionalProperties: true
         status: {type: string, enum: [pending, active, error, off]}
-        last_error: {type: string, nullable: true}
-        last_sync_at: {type: string, format: date-time, nullable: true}
+        last_error: {type: [string, 'null']}
+        last_sync_at: {type: [string, 'null'], format: date-time}
         created_at: {type: string, format: date-time}
     MailConnectInput:
       type: object
@@ -25713,7 +25713,7 @@ components:
           additionalProperties: true
           description: Provider-shaped; see the operation. Unknown keys are refused (422 at `/config/<key>`).
         secret: {type: string, minLength: 1, description: Write-only; stored in the definer-only encrypted store.}
-        smtp_secret: {type: string, description: Optional separate SMTP password (IMAP), same encrypted envelope.}
+        smtp_secret: {type: string, description: 'Optional separate SMTP password (IMAP), same encrypted envelope.'}
     MailMessageRow:
       type: object
       required: [id, folder, subject, from_address, to_addresses, cc_addresses, snippet, received_at, is_read, has_attachments]
@@ -25743,7 +25743,7 @@ components:
         required: [body_text, body_html, attachments]
         properties:
           body_text: {type: string}
-          body_html: {type: string, nullable: true, description: Sanitized with the Library allow-list (W5).}
+          body_html: {type: [string, 'null'], description: Sanitized with the Library allow-list (W5).}
           attachments:
             type: array
             items: {$ref: '#/components/schemas/MailAttachmentRef'}
@@ -25782,7 +25782,7 @@ components:
       type: object
       required: [id, name, address, members, reason]
       properties:
-        id: {type: string, format: uuid, nullable: true, description: Null creates a new inbox.}
+        id: {type: [string, 'null'], format: uuid, description: Null creates a new inbox.}
         name: {type: string, minLength: 1, maxLength: 200}
         address: {type: string, format: email}
         members: {type: array, items: {type: string, format: uuid}}
@@ -25797,8 +25797,8 @@ components:
         body_text: {type: string}
         received_at: {type: string, format: date-time}
         state: {type: string, enum: [open, claimed, done]}
-        claimed_by: {type: string, format: uuid, nullable: true}
-        claimed_at: {type: string, format: date-time, nullable: true}
+        claimed_by: {type: [string, 'null'], format: uuid}
+        claimed_at: {type: [string, 'null'], format: date-time}
         note: {type: string}
     MailSharedPostInput:
       type: object
