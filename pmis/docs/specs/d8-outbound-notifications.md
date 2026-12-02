@@ -21,5 +21,24 @@ https only; the host must resolve to public addresses (loopback, private, link-l
 ## Data
 `outbound_destinations` (configuration, kept by a data reset, archived never deleted) and `outbound_deliveries` (a log, one row per destination and notification). Setting `integrations.outbound_enabled`. Every change is audited with a reason; the audit rows never hold the secret.
 
+## Gateway example (WhatsApp, SMS, Telegram)
+The app does not talk to a messenger provider. A destination of kind webhook points to a gateway the owner runs; the gateway holds the provider key and sends the message. Choose the notification kinds on each destination; the master switch is off by default, so nothing leaves the app until it is turned on.
+
+Request body (JSON, only these fields):
+```json
+{"event":"task_assigned","title":"Task assigned","notification_id":"<uuid>","task_id":"<uuid>","link":"/tasks/<uuid>","at":"2026-11-29T09:00:00Z"}
+```
+Check the signature before acting (Node.js; reject a timestamp older than 5 minutes; compare the raw body bytes, not a re-serialised object):
+```js
+const { createHmac, timingSafeEqual } = require("node:crypto");
+function verify(secret, timestamp, rawBody, signatureHeader) {
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  const expected = "sha256=" + createHmac("sha256", secret).update(timestamp + "." + rawBody).digest("hex");
+  const a = Buffer.from(expected), b = Buffer.from(signatureHeader || "");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+```
+The headers are `x-gsdn-timestamp` and `x-gsdn-signature`. Answer with a 2xx status; any other answer is retried up to 3 times.
+
 ## Known limit
 The address is checked just before the request, but the request resolves the name again. A name that changes its answer in between could pass the check. An egress firewall on the API host closes that gap; recommended.

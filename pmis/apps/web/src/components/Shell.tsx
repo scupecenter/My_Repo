@@ -2,13 +2,16 @@ import { useExtra } from '@/lib/uiExtras';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { useQueryClient } from '@tanstack/react-query';
-import { Download, GraduationCap, Palette, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { WhatsNewDot } from '@/pages/WhatsNew';
+import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
+import { useUiFeatures } from '@/api/uiFeatures';
+import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
@@ -36,6 +39,7 @@ import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
+import { useToast } from './Toast';
 
 export { NAV };
 const WIDTH_KEY = 'pmis.nav.width';
@@ -60,6 +64,7 @@ function RouteAnnouncer() {
 function ShellFrame() {
   const skipOn = useExtra("skip_link");
   const { t } = useTranslation();
+  const toast = useToast();
   const me = useMe(true);
   const notes = useNotifications(true);
   const session = useSession();
@@ -96,6 +101,9 @@ function ShellFrame() {
   // 0130: the UI design follows the signed-in user's effective design (independent of the light/dark theme)
   const userBrand = me.data?.user.brand;
   useEffect(() => { if (userBrand) applyBrand(userBrand); }, [userBrand]);
+  // 0.15.849 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
+  const recentMax = useUiFeatures().records?.recent_max;
+  useEffect(() => { if (recentMax) setRecentRecordsMax(recentMax); }, [recentMax]);
   // 0241: the appearance profile follows the signed-in user (own choices, else the organization defaults)
   const userAppearance = me.data?.user.appearance;
   // 0243: the workspace logo of the identity replaces the built-in badge; nothing changes without an enabled logo.
@@ -158,7 +166,7 @@ function ShellFrame() {
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
   const savePref = (p: { locale?: 'en' | 'ar'; theme?: 'light' | 'dark' }) => {
     qc.setQueryData<typeof me.data>(['me'], (d) => (d ? { ...d, user: { ...d.user, ...p } } : d));
-    void api.patch('/me/preferences', { body: p }).catch(() => {});
+    void api.patch('/me/preferences', { body: p }).catch(() => toast(t('common.pref_save_failed'), 'err'));
   };
 
   const resize = (w: number) => { setWidth(w); storePref(WIDTH_KEY, w); };
@@ -256,6 +264,7 @@ function ShellFrame() {
         <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
+          <TrainingPill />
           <nav aria-label="breadcrumb" data-testid="breadcrumb" className="min-w-0 text-sm text-mute">
             <ol className="flex flex-wrap items-center gap-1">
               <li><Link className="hover:text-ink" to="/my-work">{t('app.name')}</Link></li>
@@ -285,6 +294,8 @@ function ShellFrame() {
             <Popover.Portal>
               <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className="card z-50 w-56 p-2">
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
+                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
                 <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-appearance" onClick={() => nav('/profile#pf-brand')}><Palette size={14} />{t('top.appearance')}</button></Popover.Close>
                 {session.data?.auth_method === 'local'
                   ? <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
@@ -321,6 +332,11 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
     allowed.has('absence') ? { key: 'absence', to: '/absence', label: t('top.qc_absence') } : null,
   ].filter((x): x is { key: string; to: string; label: string } => x !== null);
   if (items.length === 0) return null;
+  // N-119: when only one thing is allowed, the + opens it directly (no menu with a single entry).
+  if (items.length === 1) {
+    const only = items[0]!;
+    return <button className="btn" data-testid="topbar-quick-create" data-direct={only.key} aria-label={only.label} title={only.label} onClick={() => nav(only.to)}><Plus size={16} /></button>;
+  }
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
@@ -335,15 +351,29 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
   );
 }
 
-/** N-095 (0829): while the training mode is on, a calm line at the top of every screen says so. It changes nothing else. Shown to every signed-in user, in their language. */
+/**
+ * N-095 (0829, follow-up, owner decision as relayed by the coordinating agent): the training mode stays a banner only, with no separate database. So the banner says plainly that a training session is running
+ * and that this is the live system. It is a full-width strip with a strong border at the top of every screen, and a small "Training" pill stays in the sticky top bar while the
+ * strip is scrolled away. A System Admin also sees a link to the setting that switches it off. Shown to every signed-in user, in their language. It changes nothing else.
+ */
 function TrainingBanner() {
   const { t, i18n } = useTranslation();
   const q = useTrainingMode();
   if (!q.data?.on) return null;
   const text = (i18n.language === 'ar' ? q.data.text_ar : q.data.text_en) || t('training.default');
   return (
-    <div role="status" data-testid="training-banner" className="flex items-center justify-center gap-2 bg-warnSoft px-4 py-1 text-center text-sm font-semibold text-warnText">
-      <GraduationCap size={15} aria-hidden />{t('training.label')}: {text}
+    <div role="status" aria-live="polite" data-testid="training-banner" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b-4 border-warnText bg-warnSoft px-4 py-2 text-center text-base font-bold text-warnText">
+      <span className="inline-flex items-center gap-2 uppercase tracking-wide"><GraduationCap size={18} aria-hidden />{t('training.label')}</span>
+      <span>{text}</span>
+      {q.data.can_edit && <Link className="text-sm font-semibold underline" data-testid="training-banner-off" to="/admin/settings/data/training">{t('training.turn_off')}</Link>}
     </div>
   );
+}
+
+/** The small pill in the sticky top bar: the strip above scrolls away, the pill does not. */
+function TrainingPill() {
+  const { t } = useTranslation();
+  const q = useTrainingMode();
+  if (!q.data?.on) return null;
+  return <span className="inline-flex items-center gap-1 rounded border border-warnText bg-warnSoft px-2 py-0.5 text-xs font-bold uppercase text-warnText" data-testid="training-pill"><GraduationCap size={12} aria-hidden />{t('training.pill')}</span>;
 }
