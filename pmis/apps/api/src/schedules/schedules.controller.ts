@@ -29,4 +29,18 @@ export class SchedulesController {
   runNow(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.runNow(auth, body);
   }
+
+  @Get('settings/schedules/late-after')
+  async getLate(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getLate(auth);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/schedules/late-after')
+  async putLate(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putLate(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 }

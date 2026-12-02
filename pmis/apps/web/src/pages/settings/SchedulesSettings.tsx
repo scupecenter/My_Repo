@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useJobRegistry } from "@/api/jobRegistry";
-import { useRunNow, useSchedules, useSetSchedules, type RunNowCode, type SchedulesInput } from "@/api/schedules";
+import { useJobLateAfter, useRunNow, useSchedules, useSetJobLateAfter, useSetSchedules, type JobLateAfterInput, type RunNowCode, type SchedulesInput } from "@/api/schedules";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -10,6 +10,7 @@ import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
 
 const HOURS = ["daily", "storage_purge", "malware_rescan", "integrity"] as const;
+const LATE = ["daily", "notification_policy", "storage_purge", "malware_rescan", "integrity"] as const;
 const hh = (n: number) => `${String(n).padStart(2, "0")}:00`;
 
 /**
@@ -26,7 +27,12 @@ export function SchedulesSettings() {
   const [draft, setDraft] = useState<SchedulesInput | null>(null);
   const [open, setOpen] = useState(false);
   const [runCode, setRunCode] = useState<RunNowCode | null>(null);
+  const lateQ = useJobLateAfter();
+  const lateSave = useSetJobLateAfter();
+  const [lateDraft, setLateDraft] = useState<JobLateAfterInput | null>(null);
+  const [lateOpen, setLateOpen] = useState(false);
   const errs = fieldErrors(save.error);
+  const lateErrs = fieldErrors(lateSave.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="schedules-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="schedules-loading" />;
   const s = q.data;
@@ -54,6 +60,42 @@ export function SchedulesSettings() {
           <button type="button" className="btn" data-testid="schedules-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
         </div>
       </section>
+      {lateQ.data && (() => {
+        const l = lateQ.data;
+        const lv: JobLateAfterInput = lateDraft ?? { daily: l.daily, notification_policy: l.notification_policy, storage_purge: l.storage_purge, malware_rescan: l.malware_rescan, integrity: l.integrity };
+        return (
+          <section className="card space-y-3 p-4" data-testid="schedules-late">
+            <div><h3 className="font-semibold">{t("schedules.late_title")}</h3><p className="text-sm text-mute">{t("schedules.late_note")}</p></div>
+            <ul className="divide-y divide-line text-sm">
+              {LATE.map((k) => {
+                const row = l.status.find((x) => x.code === k);
+                return (
+                  <li key={k} className="flex flex-wrap items-center justify-between gap-3 py-2" data-testid={`schedules-late-row-${k}`}>
+                    <label className="flex items-center gap-2">
+                      <span className="font-semibold">{t(`schedules.run_${k}`)}</span>
+                      <input type="number" min={1} max={168} dir="ltr" className="input w-24" data-testid={`schedules-late-${k}`} value={lv[k]} onChange={(e) => setLateDraft({ ...lv, [k]: Number(e.target.value) })} />
+                      <span className="text-xs text-mute">{t("schedules.late_hours_hint", { def: l.defaults[k] })}</span>
+                    </label>
+                    <span data-testid={`schedules-late-state-${k}`} className={row?.state === "late" ? "font-semibold text-lateInk" : "text-mute"}>
+                      {t(`schedules.late_state_${row?.state ?? "never"}`, { h: row?.hours_since_ok ?? 0 })}
+                    </span>
+                    <span className="w-full"><FieldErr errs={lateErrs} path={`/${k}`} /></span>
+                  </li>
+                );
+              })}
+            </ul>
+            {l.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: l.updated_by.display_name, at: l.updated_at ?? "" })}</p>}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-accent" data-testid="schedules-late-save" disabled={!lateDraft} onClick={() => setLateOpen(true)}>{t("common.save")}</button>
+              <button type="button" className="btn" data-testid="schedules-late-discard" disabled={!lateDraft} onClick={() => setLateDraft(null)}>{t("common.cancel")}</button>
+            </div>
+            {lateOpen && (
+              <FormDialog open onClose={() => setLateOpen(false)} testid="schedules-late-dialog" title={t("schedules.late_title")} busy={lateSave.isPending} error={lateSave.isError && !Object.keys(lateErrs).length ? errText(lateSave.error, t) : null}
+                onSubmit={(reason) => lateSave.mutate({ version: l.version, body: { ...lv, reason } }, { onSuccess: () => { toast(t("settings.audited")); setLateOpen(false); setLateDraft(null); } })} />
+            )}
+          </section>
+        );
+      })()}
       <section className="card space-y-2 p-4" data-testid="schedules-run">
         <div><h3 className="font-semibold">{t("schedules.run_title")}</h3><p className="text-sm text-mute">{t("schedules.run_note")}</p></div>
         <ul className="divide-y divide-line text-sm">

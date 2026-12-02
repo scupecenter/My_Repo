@@ -73,6 +73,17 @@ const flEnv = [{ key: 'PMIS_IMPORT_MAX_BYTES', value: 5242880, source: 'default'
 
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
 const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
+const LA_DEFAULTS = { daily: 26, notification_policy: 3, storage_purge: 26, malware_rescan: 26, integrity: 26 };
+let laState = { ...LA_DEFAULTS, version: 0, updated_at: null as string | null, updated_by: null };
+/** Demo states: the daily job ran 30 hours ago (late at the default 26), the policy step 1 hour ago, the others have no good run yet. */
+const laOut = () => ({
+  ...laState, defaults: LA_DEFAULTS,
+  status: (Object.keys(LA_DEFAULTS) as (keyof typeof LA_DEFAULTS)[]).map((code) => {
+    const h = code === 'daily' ? 30 : code === 'notification_policy' ? 1 : null;
+    const lim = laState[code];
+    return { code, late_after_hours: lim, hours_since_ok: h, state: h === null ? 'never' : h > lim ? 'late' : 'ok', last_ok_at: h === null ? null : '2026-12-02T08:00:00.000Z', last_run_at: h === null ? null : '2026-12-02T08:00:00.000Z', last_outcome: h === null ? null : 'ok' };
+  }),
+});
 const SC_RUN = ['daily', 'notification_policy', 'storage_purge', 'malware_rescan', 'integrity'];
 let scState = { ...SC_DEFAULTS, version: 0, updated_at: null as string | null, updated_by: null };
 const scOut = () => ({ ...scState, defaults: SC_DEFAULTS, run_now: SC_RUN, enabled: true });
@@ -1870,6 +1881,19 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     scState = { ...scState, daily: b.daily as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: scState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(scOut(), tag(scState.version));
+  }),
+  http.get(`${B}/settings/schedules/late-after`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(laOut(), tag(laState.version)); }),
+  http.put(`${B}/settings/schedules/late-after`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, laState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const k of Object.keys(LA_DEFAULTS)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < 1 || (v as number) > 168) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
+    laState = { ...laState, daily: b.daily as number, notification_policy: b.notification_policy as number, storage_purge: b.storage_purge as number, malware_rescan: b.malware_rescan as number, integrity: b.integrity as number, version: laState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(laOut(), tag(laState.version));
   }),
   http.post(`${B}/settings/schedules/run-now`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
