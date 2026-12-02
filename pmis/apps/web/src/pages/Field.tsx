@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, PackageOpen, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, MessageSquarePlus, PackageOpen, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { FieldEquipment } from '@/components/FieldEquipment';
 import { FieldReceipt } from '@/components/FieldReceipt';
 import { CUSTODY_KIND, registerCustody, type CustodyPayload } from '@/lib/fieldCustody';
 import { RECEIPT_KIND, registerReceipt, type ReceiptLine, type ReceiptPayload } from '@/lib/fieldReceipt';
+import { COMMENT_KIND, registerComment, type CommentPayload } from '@/lib/fieldComment';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
@@ -63,6 +64,7 @@ export function Field() {
   const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [tab, setTab] = useState<FieldTab>('tasks');
+  const [cmt, setCmt] = useState<{ id: string; text: string } | null>(null);
   // auto-fill: the site last worked on (only its id, kept on this device)
   const siteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
   const [siteChoice, setSiteChoice] = useState<string | null | undefined>(undefined);
@@ -136,6 +138,8 @@ export function Field() {
   const equipment = useKept<RegisterRecord[]>(store, 'equipment', cfg.cache_hours, custodyOn, async () => (await api.get<Page<RegisterRecord>>('/registers/tools_equipment/records', { query: { limit: 200 } })).items.filter((r) => r.state !== 'voided'));
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
   const receiptOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(RECEIPT_KIND);
+  const commentOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(COMMENT_KIND);
+  useEffect(() => { if (commentOn) registerComment(); }, [commentOn]);
   useEffect(() => { if (receiptOn) registerReceipt(); }, [receiptOn]);
   const items = useKept<WarehouseItem[]>(store, 'wh-items', cfg.cache_hours, receiptOn, async () => (await api.get<Page<WarehouseItem>>('/warehouse/items', { query: { limit: 200 } })).items.filter((r) => r.is_active !== false));
 
@@ -163,6 +167,15 @@ export function Field() {
     if (!store) return;
     const r = await enqueue(store, { kind: RECEIPT_KIND, groupId: po, label: po, payload: { po, ...(docNo ? { doc_no: docNo } : {}), lines } satisfies ReceiptPayload }, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function comment(task: TaskSummary, text: string) {
+    if (!store || !text.trim()) return;
+    const r = await enqueue(store, { kind: COMMENT_KIND, groupId: task.id, label: `${task.site_code} ${task.name_en ?? ''}`.trim(), payload: { task_id: task.id, body: text.trim() } satisfies CommentPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    setCmt(null);
     await reload();
     toast(t('field.queued'));
     if (online) void sync();
@@ -223,6 +236,14 @@ export function Field() {
                 <Link to={`/sites/${x.site_id}`} className="font-mono text-link">{x.site_code}</Link>
                 <span>{x.name_en}</span><span className="chip bg-card text-ink">{x.state}</span>
                 {x.planned_date && <span className="text-mute">{x.planned_date}</span>}
+                {commentOn && queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length })}</span>}
+                {commentOn && <button type="button" className="btn ms-auto" data-testid={`field-cmt-open-${x.id}`} onClick={() => setCmt(cmt?.id === x.id ? null : { id: x.id, text: '' })}><MessageSquarePlus size={14} aria-hidden />{t('field.comment_add')}</button>}
+                {commentOn && cmt?.id === x.id && (
+                  <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); void comment(x, cmt.text); }}>
+                    <input className="input flex-1" data-testid="field-cmt-text" aria-label={t('field.comment_add')} placeholder={t('field.comment_hint')} maxLength={4000} value={cmt.text} onChange={(e) => setCmt({ id: x.id, text: e.target.value })} />
+                    <button type="submit" className="btn btn-accent" data-testid="field-cmt-queue" disabled={!cmt.text.trim()}>{t('field.comment_queue')}</button>
+                  </form>
+                )}
               </li>
             ))}
           </ul>

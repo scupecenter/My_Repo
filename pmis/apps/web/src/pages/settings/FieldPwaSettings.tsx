@@ -58,6 +58,13 @@ export function FieldPwaSettings() {
             {t('fps.q_po_receipt')}
           </label>
         </Tip>
+        <Tip text={t('fps.q_comment_hint')}>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid="fps-q-comment" checked={(v.queue_kinds ?? []).includes('comment')}
+              onChange={(e) => setF({ ...v, queue_kinds: e.target.checked ? [...new Set([...(v.queue_kinds ?? []), 'comment'])] : (v.queue_kinds ?? []).filter((k) => k !== 'comment') })} />
+            {t('fps.q_comment')}
+          </label>
+        </Tip>
         <FieldErr errs={errs} path="/sections/field_pwa/queue_kinds" />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
