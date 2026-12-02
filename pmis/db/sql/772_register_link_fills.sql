@@ -1,5 +1,5 @@
 -- 0772_register_link_fills (contract 0.15.648): "approval fills the linked record", edited in Settings (automation item 9).
--- Mirror: db/sql/771_register_link_fills.sql (kept byte-identical).
+-- Mirror: db/sql/772_register_link_fills.sql (kept byte-identical).
 --
 -- What already exists (D60, 0409/0410, 0713): register_links declares which field of a register points at a record of another register (for example an invoice
 -- points at its procurement record, an issue at its order). This migration adds the rule "when a record gets its final approval, copy field A of it into field B of
