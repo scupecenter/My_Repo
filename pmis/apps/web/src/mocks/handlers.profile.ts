@@ -139,6 +139,7 @@ const npBody = () => ({
 });
 let npLastTest = 0;
 let qsState = { version: 0, quiet_summary: false, channel_digest: false };
+let escState: { version: number; steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] } = { version: 0, steps: [] };
 const npHandlers = [
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
@@ -191,6 +192,21 @@ const npHandlers = [
     const b = (await request.json()) as { quiet_summary?: boolean; channel_digest?: boolean };
     qsState = { version: qsState.version + 1, quiet_summary: b.quiet_summary ?? qsState.quiet_summary, channel_digest: b.channel_digest ?? qsState.channel_digest };
     return HttpResponse.json(qsState);
+  }),
+  http.get(`${B}/admin/notification-escalation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(escState); }),
+  http.put(`${B}/admin/notification-escalation`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${escState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as { steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] };
+    escState = { version: escState.version + 1, steps: b.steps.map((x) => (x.to_role ? { kind: x.kind, after_hours: x.after_hours, to_role: x.to_role, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 })) };
+    return HttpResponse.json(escState);
+  }),
+  http.put(`${B}/admin/notification-escalation`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${escState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as { steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] };
+    escState = { version: escState.version + 1, steps: b.steps.map((x) => (x.to_role ? { kind: x.kind, after_hours: x.after_hours, to_role: x.to_role, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 })) };
+    return HttpResponse.json(escState);
   }),
 ];
 /** D4: the mock feed of the signed-in person (one link at a time, like the real one). */
