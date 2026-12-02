@@ -90,8 +90,12 @@ export class AskService {
 
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
     const f = await this.open();
-    const { question } = parse(askSchema, raw);
+    const { question, confirmed } = parse(askSchema, raw);
     const intent = resolveAsk(question);
+    // 3220: with the local-model tier on, an unrecognised question (and any `confirmed` echo) takes the model path.
+    if (f.tier === 'local_model' && (confirmed !== undefined || intent.engine === 'none')) {
+      return this.askModel(auth, f as Json & { tier: 'local_model' }, question, confirmed);
+    }
     const out = await this.execute(auth, intent);
     const counts = {
       kpis: (out.kpis as unknown[] | undefined)?.length ?? 0,
@@ -112,6 +116,45 @@ export class AskService {
     if (intent.engine === 'report') return { term: intent.term };
     if (intent.engine === 'count') return { screen: intent.screen, conditions: intent.conditions as unknown as Json[] };
     return {};
+  }
+
+  /** Stage B: the model path. `confirmed` echoes the generated query the caller approved and executes without a call. */
+  private async askModel(auth: AuthContext, f: Json & { tier: 'local_model' }, question: string, confirmed: GeneratedQuery | undefined): Promise<Json> {
+    let gen: GeneratedQuery;
+    if (confirmed) {
+      gen = confirmed;
+    } else {
+      const cfg = await this.run<Json>(Prisma.sql`SELECT ask_model_config() AS r`);
+      const endpoint = typeof cfg.endpoint === 'string' ? cfg.endpoint : null;
+      if (!endpoint) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The local model endpoint is not configured.' });
+      const desc = (await this.filters.describe('sites')) as { items: { key: string; type: string; label_en: string }[] };
+      const fields = desc.items.filter((x) => !/^[fc]:/.test(x.key)).map((x) => ({ key: x.key, type: x.type, label_en: x.label_en }));
+      let reply;
+      try {
+        reply = await callModel(endpoint, modelPayload(question, fields));
+      } catch {
+        throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The local model endpoint did not answer. Try again, or ask a simpler question.' });
+      }
+      if (reply.kind === 'none') {
+        return { engine: 'none', resolved: { engine: 'model' }, confirm_query: f.confirm_query !== false, hints: ['no_reliable_answer'] };
+      }
+      gen = reply.query;
+      if (f.confirm_query !== false) {
+        await this.filters.validate(gen.screen, gen.filter); // a query that fails validation is never offered
+        await this.syslog.write('info', 'ask_model_query', { phase: 'generated', question, generated: gen as unknown as Json }, auth.user.id);
+        return {
+          engine: 'model',
+          resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null },
+          confirm_query: true,
+          pending: true,
+          generated: { screen: gen.screen, filter: gen.filter, note: gen.note ?? null },
+        };
+      }
+    }
+    await this.filters.validate(gen.screen, gen.filter);
+    const out = await this.countSites(auth, gen.screen, JSON.stringify(gen.filter));
+    await this.syslog.write('info', 'ask_model_query', { phase: 'executed', question, generated: gen as unknown as Json, total: (out.count as { total: number }).total }, auth.user.id);
+    return { engine: 'model', resolved: { engine: 'model', screen: gen.screen, note: gen.note ?? null }, confirm_query: f.confirm_query !== false, ...out };
   }
 
   private async execute(auth: AuthContext, intent: AskIntent): Promise<Json> {

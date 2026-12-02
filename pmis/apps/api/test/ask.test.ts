@@ -126,3 +126,62 @@ describe('Ask (N-140 stage A)', () => {
     for (const c of r.body.checks) expect(c.href).toBeTruthy();
   });
 });
+
+describe('Ask stage B (local model, migration 3220)', () => {
+  const MODEL_ON = { tier: 'local_model', model_endpoint: 'https://model.invalid/ask' };
+
+  it('the door refuses tier local_model without an https endpoint, and takes a valid one', async () => {
+    await askOff();
+    const { aApi } = await pair();
+    const g = await aApi.call('get', '/settings/ask-features');
+    const noEndpoint = await aApi.call('put', '/settings/ask-features', { enabled: true, tier: 'local_model', reason: 'try' }, { 'If-Match': `"${g.body.version}"` });
+    expect(noEndpoint.status).toBe(422);
+    const http = await aApi.call('put', '/settings/ask-features', { enabled: true, tier: 'local_model', model_endpoint: 'http://llm.internal/ask', reason: 'try' }, { 'If-Match': `"${g.body.version}"` });
+    expect(http.status).toBe(422);
+    const ok = await aApi.call('put', '/settings/ask-features', { enabled: true, tier: 'local_model', model_endpoint: 'https://llm.internal/ask', reason: 'endpoint' }, { 'If-Match': `"${g.body.version}"` });
+    expect(ok.status).toBe(200);
+    await askOff();
+  });
+
+  it('a confirmed generated query validates against the catalogue and executes as the caller', async () => {
+    await askOn(MODEL_ON);
+    const { uApi } = await pair();
+    const code = `ASKB${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const wf = await db.query('SELECT id FROM workflow_definitions WHERE version = 1');
+    await db.query(
+      `INSERT INTO sites (site_code, owner_site_id, name, region_id, workflow_version_id, delivery_scenario, overall_status, scope_tower_erection, updated_at)
+       VALUES ($1, $2, $3, 6, $4, 'new_build', 'in_progress', 'yes', now())`,
+      [code, `OWN-${code}`, `Site ${code}`, wf.rows[0].id],
+    );
+    const r = await uApi.call('post', '/ask', {
+      question: 'sites in progress in region six',
+      confirmed: { screen: 'sites', filter: { op: 'and', items: [{ field: 'region_id', operator: 'is', value: '6' }, { field: 'overall_status', operator: 'is', value: 'in_progress' }] }, note: 'Sites in progress, region 6' },
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.engine).toBe('model');
+    expect(r.body.count.screen).toBe('sites');
+    expect(r.body.count.total).toBeGreaterThan(0);
+  });
+
+  it('a confirmed query that fails the catalogue validation answers 422', async () => {
+    await askOn(MODEL_ON);
+    const { uApi } = await pair();
+    const r = await uApi.call('post', '/ask', { question: 'anything', confirmed: { screen: 'sites', filter: { op: 'and', items: [{ field: 'no_such_field', operator: 'is', value: 'x' }] } } });
+    expect(r.status).toBe(422);
+  });
+
+  it('an unreachable endpoint answers 503, never a made-up answer', async () => {
+    await askOn(MODEL_ON);
+    const { uApi } = await pair();
+    const r = await uApi.call('post', '/ask', { question: '??' });
+    expect(r.status).toBe(503);
+  });
+
+  it('tier local_model with no endpoint configured answers 503', async () => {
+    await askOn({ tier: 'local_model', model_endpoint: null });
+    const { uApi } = await pair();
+    const r = await uApi.call('post', '/ask', { question: '??' });
+    expect(r.status).toBe(503);
+    await askOff();
+  });
+});

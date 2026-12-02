@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3220 (2026-12-02): N-140 "Ask" stage B, the local-model tier (migration 3220, mirror `db/sql/3220_ask_stage_b.sql`). Additive. `POST /ask` (`askAsk`) gains `confirmed` (`AskGenerated`) and its answer gains engine `model`, `pending` and `generated`; `ask.features` enforces https on `model_endpoint` for tier `local_model`. Details under the `/ask` path. No new grant, role or permission change; the model's output is validated through the filter catalogue and executed as the caller.
     - 0.15.3210 (2026-12-02): N-140 "Ask", the read-only query-and-summarization assistant (migration 3210, mirror `db/sql/3210_ask.sql`). Additive, default OFF behind the guarded setting `ask.features`. New: `POST /ask` (the deterministic engine: a question resolves onto the KPI catalogue, a scoped count over the filter catalogue, the on-demand alert checks, the saved views, the global search or a report link; computed as the caller, audited to the system log), `GET /ask/features`, `GET/PUT /settings/ask-features` (reason + If-Match, audited). No new table, permission key or grant; no other operation changes.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -1018,9 +1019,9 @@ paths:
     post:
       tags: [ask]
       operationId: askAsk
-      summary: Ask a question (the deterministic engine)
+      summary: Ask a question (deterministic engine; the local-model tier takes what it cannot resolve)
       description: |
-        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on.
+        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on. 0.15.3220 (migration 3220): with tier `local_model`, a question the deterministic engine cannot resolve goes to the self-hosted endpoint of `ask.features.model_endpoint` (https only, 15 s timeout; unreachable answers 503 `ask_model_unavailable`); the model's JSON (a filter tree of one list screen, validated against the filter catalogue before anything runs, or an explicit "no reliable answer") is never executed raw. With `confirm_query` on, the answer is `engine: model, pending: true, generated`; the caller echoes it back as `confirmed` to run it. Every model prompt, generated query and executed row count is written to the system log, whatever `audit_all` says.
       requestBody:
         required: true
         content:
@@ -1031,6 +1032,7 @@ paths:
               additionalProperties: false
               properties:
                 question: { type: string, minLength: 2, maxLength: 500 }
+                confirmed: { $ref: '#/components/schemas/AskGenerated' }
       responses:
         '200':
           description: The answer.
@@ -31872,13 +31874,24 @@ components:
         confirm_query: { type: boolean }
         model_endpoint: { type: string, maxLength: 500, nullable: true }
         reason: { type: string, minLength: 3, maxLength: 500 }
+    AskGenerated:
+      type: object
+      required: [screen, filter]
+      additionalProperties: false
+      description: '0.15.3220: the query the local model generated (or the caller confirmed): one filter tree of one list screen, validated through the filter catalogue.'
+      properties:
+        screen: { type: string, enum: [sites] }
+        filter: { type: object, additionalProperties: true }
+        note: { type: string, nullable: true, maxLength: 300 }
     AskAnswer:
       type: object
       required: [engine, resolved, confirm_query]
       properties:
-        engine: { type: string, enum: [kpi, count, check, view, search, report, none] }
+        engine: { type: string, enum: [kpi, count, check, view, search, report, model, none] }
         resolved: { type: object, additionalProperties: true }
         confirm_query: { type: boolean }
+        pending: { type: boolean, description: '0.15.3220: a generated query waits for the caller to echo it back as `confirmed`.' }
+        generated: { $ref: '#/components/schemas/AskGenerated' }
         kpis:
           type: array
           items:

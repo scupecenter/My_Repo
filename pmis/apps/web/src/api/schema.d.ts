@@ -294,8 +294,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask a question (the deterministic engine)
-         * @description 0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on.
+         * Ask a question (deterministic engine; the local-model tier takes what it cannot resolve)
+         * @description 0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on. 0.15.3220 (migration 3220): with tier `local_model`, a question the deterministic engine cannot resolve goes to the self-hosted endpoint of `ask.features.model_endpoint` (https only, 15 s timeout; unreachable answers 503 `ask_model_unavailable`); the model's JSON (a filter tree of one list screen, validated against the filter catalogue before anything runs, or an explicit "no reliable answer") is never executed raw. With `confirm_query` on, the answer is `engine: model, pending: true, generated`; the caller echoes it back as `confirmed` to run it. Every model prompt, generated query and executed row count is written to the system log, whatever `audit_all` says.
          */
         post: operations["askAsk"];
         delete?: never;
@@ -22911,13 +22911,25 @@ export interface components {
             model_endpoint?: string | null;
             reason: string;
         };
+        /** @description 0.15.3220: the query the local model generated (or the caller confirmed): one filter tree of one list screen, validated through the filter catalogue. */
+        AskGenerated: {
+            /** @enum {string} */
+            screen: "sites";
+            filter: {
+                [key: string]: unknown;
+            };
+            note?: string | null;
+        };
         AskAnswer: {
             /** @enum {string} */
-            engine: "kpi" | "count" | "check" | "view" | "search" | "report" | "none";
+            engine: "kpi" | "count" | "check" | "view" | "search" | "report" | "model" | "none";
             resolved: {
                 [key: string]: unknown;
             };
             confirm_query: boolean;
+            /** @description 0.15.3220: a generated query waits for the caller to echo it back as `confirmed`. */
+            pending?: boolean;
+            generated?: components["schemas"]["AskGenerated"];
             kpis?: {
                 code: string;
                 unit: string;
@@ -31671,6 +31683,7 @@ export interface operations {
             content: {
                 "application/json": {
                     question: string;
+                    confirmed?: components["schemas"]["AskGenerated"];
                 };
             };
         };
