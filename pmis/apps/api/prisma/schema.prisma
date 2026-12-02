@@ -3265,3 +3265,28 @@ model AssignmentReadiness {
   @@index([readiness], map: "assignment_readiness_state_idx")
   @@map("assignment_readiness")
 }
+
+// DI-3 (1629): a name from a file waiting for a reviewer, with the engine candidates; decided rows stay. Written only by intake_stage and intake_decide.
+model IntakeStaged {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batch         String
+  kind          String
+  value         String
+  value_norm    String
+  source        String?
+  decision      String
+  top_score     Int?
+  candidates    Json      @default("[]")
+  preselected   Boolean   @default(false)
+  status        String    @default("pending")
+  target_id     String?   @db.Uuid
+  decided_by    String?   @db.Uuid
+  decided_at    DateTime? @db.Timestamptz(6)
+  decision_note String?
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([status, kind, created_at])
+  @@index([batch])
+  @@map("intake_staged")
+}
