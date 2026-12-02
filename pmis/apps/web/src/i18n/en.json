@@ -11006,6 +11006,7 @@
     "o_running": "Running",
     "o_skipped": "Skipped"
   },
+  "mfa_banner": { "title": "Two-factor is off for your administrator account.", "cta": "Turn it on in My Profile" },
   "training": {
     "label": "Training mode",
     "default": "A training session is in progress. Follow your trainer's instructions. This is the live system: what you save is real data.",
