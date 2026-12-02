@@ -8,7 +8,7 @@
 -- No setting key, no permission key (the writer is admin.settings edit, like the currency list), no role. Three functions, owner pmis_definer, EXECUTE to pmis_app:
 --   1. currency_rates_json(limit): any signed-in user, newest first, with the name of who added each.
 --   2. admin_add_currency_rate(date, from, to, rate, reason): admin.settings edit for all regions, a reason; both codes listed in org.currencies and different; rate above 0 and below 1e12;
---      date not in the future; one audit row `currency_rate_add`.
+--      date at most one day ahead of the UTC date (timezone slack, so a rate dated tomorrow is accepted); one audit row `currency_rate_add`.
 --   3. currency_rate(from, to, date): the rate to turn an amount of `from` into `to` on that date, or NULL. Same code = 1. The newest row on or before the date for the pair, else the inverse
 --      of the newest row for the opposite pair, else the cross through the base currency when both legs exist. Never an invented number.
 
