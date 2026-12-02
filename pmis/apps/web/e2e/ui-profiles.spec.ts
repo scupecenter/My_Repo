@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login } from './helpers';
+import { answerAnnouncements, login } from './helpers';
 
 // Favourite UI profile (migration 0881): save a named profile, make it the favourite, delete it. EN, AR and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
@@ -7,6 +7,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     await page.setViewportSize({ width: c.w, height: 800 });
     await page.addInitScript((l) => { if (!localStorage.getItem('pmis.locale')) localStorage.setItem('pmis.locale', l); }, c.locale);
     await login(page, 'engineer');
+    await answerAnnouncements(page, 'agree');
     await page.goto('/admin/settings/screens/interface');
     await expect(page.getByTestId('ui-profiles')).toBeVisible();
     const name = `Profile ${c.locale} ${c.w}`;
