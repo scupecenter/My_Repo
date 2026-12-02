@@ -1,10 +1,12 @@
 import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
 import type { StatusHealth, StatusUpdate } from '@/api/types';
-import { useRegionHealth, useStatusOps, useStatusUpdates, type StatusFilter } from '@/api/x';
+import { useRegionHealth, useStatusOps, useStatusSiteLink, useStatusUpdates, type StatusFilter } from '@/api/x';
+import { SitePicker } from '@/components/RegisterFields';
 import { useListCatalogue } from '@/api/lists';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
@@ -60,19 +62,37 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
   const toast = useToast();
   const regions = useRegions();
   const ops = useStatusOps();
+  const siteLink = useStatusSiteLink();
+  const siteOn = siteLink.data?.enabled === true;
   const [scope, setScope] = useState<'region' | 'team'>(edit?.scope ?? 'region');
   const [region, setRegion] = useState(edit?.region_id ? String(edit.region_id) : '');
   const [team, setTeam] = useState<string>(edit?.team ?? 'cw');
   const teams = useStatusTeams();
   const [health, setHealth] = useState<StatusHealth>(edit?.health ?? 'on_track');
   const [summary, setSummary] = useState(edit?.summary ?? '');
+  const [site, setSite] = useState<{ id: string; code: string; region_id: number } | null>(edit?.site ? { id: edit.site.id, code: edit.site.site_code, region_id: edit.region_id ?? 0 } : null);
   const busy = ops.post.isPending || ops.edit.isPending;
   const err = ops.post.error ?? ops.edit.error;
   const invalid = !summary.trim() || (!edit && scope === 'region' && !region);
   const done = () => { toast(t(edit ? 'weekly.saved' : 'weekly.posted')); onClose(); };
+  const pickSite = (s2: { id: string; code: string; region_id: number } | null) => {
+    setSite(s2);
+    // a site belongs to one region: a region update names only a site of its own region
+    if (!edit && scope === 'region' && s2) setRegion(String(s2.region_id));
+  };
+  const pickRegion = (r: string) => {
+    setRegion(r);
+    if (site && r && site.region_id !== Number(r)) setSite(null);
+  };
   const submit = () => {
-    if (edit) ops.edit.mutate({ u: edit, health, summary: summary.trim() }, { onSuccess: done });
-    else ops.post.mutate({ scope, health, summary: summary.trim(), ...(region ? { region_id: Number(region) } : {}), ...(scope === 'team' ? { team } : {}) }, { onSuccess: done });
+    const siteNow = siteOn ? site : null;
+    if (edit) {
+      const prev = edit.site?.id ?? null;
+      const next = siteNow?.id ?? null;
+      ops.edit.mutate({ u: edit, health, summary: summary.trim(), ...(next !== prev ? { site_id: next } : {}) }, { onSuccess: done });
+    } else {
+      ops.post.mutate({ scope, health, summary: summary.trim(), ...(region ? { region_id: Number(region) } : {}), ...(scope === 'team' ? { team } : {}), ...(siteNow ? { site_id: siteNow.id } : {}) }, { onSuccess: done });
+    }
   };
   return (
     <FormDialog open onClose={onClose} withReason={false} testid="status-dialog" title={t(edit ? 'weekly.edit_title' : 'weekly.new_title')} submitLabel={t('common.save')} disabled={invalid} busy={busy} onSubmit={submit}
@@ -84,7 +104,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
               <label key={s} className="flex items-center gap-2"><input type="radio" name="status-scope" data-testid={`status-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`weekly.scope_${s}`)}</label>))}</div>
           </fieldset>
           <label className="block text-sm font-semibold">{t(scope === 'region' ? 'weekly.region' : 'weekly.region_optional')}
-            <select className="input mt-1 font-normal" data-testid="status-region" value={region} onChange={(e) => setRegion(e.target.value)}>
+            <select className="input mt-1 font-normal" data-testid="status-region" value={region} onChange={(e) => pickRegion(e.target.value)}>
               <option value="">{scope === 'region' ? t('weekly.choose') : t('sites.all_regions')}</option>
               {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
             </select>
@@ -97,6 +117,12 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
             </label>
           )}
         </>
+      )}
+      {siteOn && (
+        <div className="block text-sm font-semibold">{t('weekly.site')}
+          <div className="mt-1 font-normal"><SitePicker value={site} onChange={pickSite} /></div>
+          <span className="text-xs font-normal text-mute">{t('weekly.site_note')}</span>
+        </div>
       )}
       <fieldset><legend className="text-sm font-semibold">{t('weekly.health')}</legend>
         <div className="mt-1 flex flex-wrap gap-3 text-sm">{HEALTH.map((h) => (
@@ -115,8 +141,11 @@ export function StatusUpdates() {
   const { t, i18n } = useTranslation();
   const me = useMe(true);
   const regions = useRegions();
-  const [f, setF] = useState<StatusFilter>({ scope: '', region_id: '', team: '' });
+  const [f, setF] = useState<StatusFilter>({ scope: '', region_id: '', team: '', site_id: '' });
   const q = useStatusUpdates(f);
+  const siteLink = useStatusSiteLink();
+  const siteOn = siteLink.data?.enabled === true;
+  const [fsite, setFsite] = useState<{ id: string; code: string; region_id: number } | null>(null);
   const [dialog, setDialog] = useState<null | { edit: StatusUpdate | null }>(null);
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   const lead = canReassign(me.data);
@@ -136,6 +165,11 @@ export function StatusUpdates() {
           <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="status-filter-region" value={f.region_id} onChange={(e) => setF({ ...f, region_id: e.target.value })}>
             <option value="">{t('sites.all_regions')}</option>{(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
           </select>
+          {siteOn && (
+            <span className="w-56" data-testid="status-filter-site">
+              <SitePicker value={fsite} onChange={(s2) => { setFsite(s2); setF({ ...f, site_id: s2?.id ?? '' }); }} />
+            </span>
+          )}
         </>}
         primary={lead ? <button className="btn btn-primary" data-testid="status-new" onClick={() => setDialog({ edit: null })}><Plus size={16} aria-hidden />{t('weekly.new')}</button> : undefined}
       />
@@ -150,6 +184,7 @@ export function StatusUpdates() {
                 <li key={u.id} className="card p-3" data-testid={`status-update-${u.id}`} data-health={u.health}>
                   <div className="flex flex-wrap items-center gap-2">
                     <b>{u.scope === 'region' ? rname(u.region_id) : `${teamLabel(u.team ?? 'cw')} · ${u.region_id ? rname(u.region_id) : t('sites.all_regions')}`}</b>
+                    {u.site && <Link className="chip bg-hover text-ink mono" data-testid={`status-site-chip-${u.id}`} to={`/sites/${u.site.id}`}>{u.site.site_code}</Link>}
                     <span className={`chip ${TONE[u.health]}`} data-testid={`status-health-chip-${u.id}`}>{t(`weekly.health_${u.health}`)}</span>
                     <span className="ms-auto text-sm text-mute">{t('weekly.by')} <PersonTag name={u.author.display_name} employeeId={u.author.employee_id} /></span>
                     {u.editable && <button className="btn px-2 py-1 text-xs" data-testid={`status-edit-${u.id}`} onClick={() => setDialog({ edit: u })}><Pencil size={14} aria-hidden />{t('common.edit')}</button>}
