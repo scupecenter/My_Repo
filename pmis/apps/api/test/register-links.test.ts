@@ -104,6 +104,24 @@ describe('register links (migration 0409)', () => {
   });
 });
 
+describe('link suggestions (migration 1625)', () => {
+  it('ranks the exact number first, then the same site, and returns at most three', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}S`.toUpperCase() });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO1`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO2`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO3`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO4`, order_status: 'Active' });
+    const j = (await db.query(`SELECT register_link_suggest('invoices', 'procurement_record_id', $1::uuid, $2) AS j`, [site.id, `${PREFIX}-SPO3`])).rows[0].j as { label: string; reason: string }[];
+    expect(j.length).toBeLessThanOrEqual(3);
+    expect(j[0]).toMatchObject({ reason: 'exact' });
+    expect(j[0]?.label).toContain(`${PREFIX}-SPO3`);
+    expect(j.slice(1).every((x) => x.reason === 'same_site' || x.reason === 'recent')).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('relations map of a site (migration 0859)', () => {
   it('counts the rows that hold a link and the ones that are broken, per declared link, for one site', async () => {
     await db.query('BEGIN');
@@ -157,6 +175,18 @@ describe('extra register links (migration 0596, L10)', () => {
     const fields = await db.query(
       `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('lessons_learned', 'incident_id'), ('lessons_learned', 'issue_id'), ('incidents', 'permit_id')) AND required = false`);
     expect(fields.rows[0].c).toBe(3);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('GECOL procurement link (migration 1080)', () => {
+  it('declares the link with its optional field, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1080_gecol_procurement_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT target_register, enforce FROM register_links WHERE register_key = 'gecol' AND field_code = 'procurement_record_id'`);
+    expect(r.rows).toEqual([{ target_register: 'procurement', enforce: false }]);
     await db.query('ROLLBACK');
   });
 });

@@ -15,7 +15,7 @@ type Json = Record<string, unknown>;
 
 export const COLUMN_TYPES = [
   'text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'multi_site',
-  'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'child_list',
+  'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan', 'child_list',
 ] as const;
 
 // An auto-number column (0955): prefix, zero padding, yearly restart and the first number; the database checks them again.
@@ -54,6 +54,7 @@ const showIfRule = z.object({
   roles: z.array(z.string().min(1).max(100)).min(1).max(30).optional(),
 }).strict();
 const showIfBody = z.object({ rule: showIfRule.nullable(), reason }).strict();
+const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
 const sectionCreate = z.object({ name_en: label, name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
@@ -159,6 +160,13 @@ export class RegisterColumnsService {
     const b = parse(showIfBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_show_if_set(${key}::text, ${field}::text, ${JSON.stringify(b.rule)}::jsonb, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** 0.15.731 (B3): the prefill_from_last flag of a column; the register form prefills the column from the latest record of the chosen site on a new record (never applied by the server). */
+  async setPrefill(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(prefillBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_prefill_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
   /** Hard delete when no record ever held a value; otherwise the column is deactivated with the reason (the answer says which). */
