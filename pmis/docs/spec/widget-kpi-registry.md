@@ -31,9 +31,16 @@ Switch: setting `dashboard.widget_registry`, OFF by default, `PUT /settings/widg
 - SQL: `widget_registry_enabled()`, `widget_registry_entries()`, `widget_registry_json()`, `admin_save_widget_registry(boolean,text,integer)`.
 - Web: `useWidgetRegistry()`, `resolveWidgets(reg, surface, kinds, items, codeOf)`, `registryLabel(reg, surface, code, lang, fallback)`.
 
-## Wired so far
+## Proof that the per-user layout and the card renderers are already one model
 
-Data hub and Finance hub grids (`HubGrid`, one place), the dashboard KPI tiles (`KpiDisciplinesCard`). Dashboard cards and custom widgets already read the one catalogue (1 and 2), so they are the registry's source, not a second list.
+- Per-user layout (3): migration 716 validates card codes against `dashboard_settings_catalogue()` (716 lines 11, 49, 153), the same catalogue the registry reads. It has no second catalogue.
+- One layout resolver: `effectiveLayout()` in `dashboardLayout.ts` is called from exactly two places, `Dashboard.tsx` (the page) and `dashboardWidgets.tsx` (the arrange panel).
+- One renderer map: `orderBlocks()` in `Dashboard.tsx` is the only place that turns a card code into a block; custom widgets join it from the same catalogue (`custom_<n>`).
+A card added to the catalogue appears in the registry, the layouts and the page with no other change.
+
+## Wired
+
+Data hub and Finance hub: grid order and every widget title (`HubGrid`, `HubWidget`, budget card). Dashboard KPI tiles: order and names. Registry labels equal each screen's own EN/AR strings, so the switch changes no wording. Dashboard cards and custom widgets already read the one catalogue (1 and 2), so they are the registry's source, not a second list.
 
 ## Permissions
 
