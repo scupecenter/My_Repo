@@ -559,6 +559,8 @@ export class SitesService {
     const regions = await this.access.requireRegions('sites', 'view');
     const site = await this.siteRow(regions, id);
     if (!site) throw problems.notFound('The site does not exist or is not visible to you.');
+    // N-092 (0899): a served site record is a 'site' who-viewed row when that type is on.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('site'::text, ${String(site.id)}::text, ${String(site.id)}::uuid, ${site.region_id ?? null}::int)`);
     const [item] = await this.listItems([site], undefined, undefined);
     if (!item) throw problems.notFound();
 
