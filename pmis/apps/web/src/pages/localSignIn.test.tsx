@@ -273,7 +273,7 @@ describe('hybrid mode list', () => {
       'GET /template-mapping', 'POST /template-mapping', 'GET /import-aliases', 'PUT /import-aliases', 'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
       // contract 0.4.10 and 0.7.1: phase 4b (inbox, follow, register comments, time in state, workload, blocked-by, status updates)
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read', 'POST /notifications/:id/unread', 'POST /notifications/:id/snooze',
-      'GET /me/follows', 'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow',
+      'GET /me/follows', 'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'GET /sites/:id/shift-handovers', 'POST /sites/:id/shift-handovers', 'PATCH /sites/:id/shift-handovers/:hid', 'DELETE /sites/:id/shift-handovers/:hid', 'POST /sites/:id/shift-handovers/:hid/submit', 'POST /sites/:id/shift-handovers/:hid/confirm', 'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow',
       'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments',
       // contract 0.15.247: a reaction and a resolved flag on any comment
       'PUT /comments/:id/reactions', 'DELETE /comments/:id/reactions', 'PUT /comments/:id/resolved', 'DELETE /comments/:id/resolved', 'GET /plan-freezes', 'POST /plan-freezes', 'DELETE /plan-freezes/:id', 'GET /plan-freezes/:id/report',
