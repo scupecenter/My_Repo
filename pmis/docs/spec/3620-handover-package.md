@@ -17,10 +17,10 @@ The Library forms engine already exists (migration 150/151, 711): `library_form_
 6. Web: the generated package shows on the site's Library archive row as "auto" with an edit button. EN and AR.
 7. Safety: no new table, no new permission key and no grant widening (columns added to an existing table; column grants for pmis_app extended for the new read-only fields only). Templates stay admin-approved; nothing generates before an admin turns the switch on and approves a template.
 
-## Open points for the owner
-- PDF templates: decided by the owner relay: the uploaded PDF layout is converted to an HTML layout, as the approved CW forms are.
-- "TI": the repo has no stream code TI (the streams are CW and TE, TE = "Installation"; TI-01..06 in the stories mean template import). Read as the TE stream. Rules name streams in a list, so adding another is a setting change.
-- Hourly run means a package appears within an hour of the close; an immediate run after the closing request can be added if wanted.
+## Open questions for the owner (not decided; built with the default shown)
+1. PDF templates. Question: "Should an uploaded PDF layout be converted to an HTML layout, as the approved CW forms are, or should the PDF itself be filled?" Default built: HTML layout only. No decision from the owner is on record in this repo; an earlier version of this file said one was made, and that line is removed.
+2. Stream "TI". Question: "In the handover package request, does TI mean the TE stream (Tower Installation)?" Default built: TE (the repo has no stream code TI). Rules name streams in a list, so adding another stream later is a setting change.
+3. Timing. The hourly run means a package appears within an hour of the close; an immediate run after the closing request can be added if wanted.
 
 ## Tests (planned)
 API: switch off does nothing; approved template plus closed task generates once; second run writes nothing; unapproved template skipped; edit kept after a run; void then regenerate. Web: settings card, archive edit.
