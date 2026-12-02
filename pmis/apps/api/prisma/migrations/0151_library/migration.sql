@@ -1,5 +1,5 @@
 -- 0151_library: the Library menu, Forms and Archive (W5 of plan 2026-11-23-next-ui-cleanup, contract 0.15.70, CHANGELOG 205).
--- Mirror: db/sql/150_library.sql (kept byte-identical).
+-- Mirror: db/sql/151_library.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS.
 --   1. library_form_templates (configuration, KEEP in the data reset): the approved document forms. One row per version of a form (code, version), an HTML

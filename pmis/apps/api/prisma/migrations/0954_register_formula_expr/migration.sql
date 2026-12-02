@@ -1,5 +1,5 @@
 -- 0954_register_formula_expr: Register columns, formula expressions.
--- Mirror: db/sql/953_register_formula_expr.sql (kept identical to prisma/migrations/0954_register_formula_expr/migration.sql).
+-- Mirror: db/sql/954_register_formula_expr.sql (kept identical to prisma/migrations/0954_register_formula_expr/migration.sql).
 --
 -- A computed column may hold {"expr": tree} next to the two-column form {"op","a","b"} of 0095 (which keeps working unchanged).
 --   node = {"field": code} | {"const": number} | {"op": add|sub|mul|div|min|max|round, "args": [node, ...], "digits": 0..6 (round only)}

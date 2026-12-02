@@ -1,4 +1,4 @@
--- 0045_logs_core: enterprise logging core (contract 0.10.0). Mirrored byte-identically as db/sql/044_logs_core.sql.
+-- 0045_logs_core: enterprise logging core (contract 0.10.0). Mirrored byte-identically as db/sql/45_logs_core.sql.
 --   1. Request context reaches the database: the API sets app.ip, app.user_agent, app.request_id, app.session_id, app.auth_method, app.mfa,
 --      app.stepup, app.via, app.device and app.job_name next to app.user_id (set_config(..., true)). A BEFORE INSERT trigger on audit_log fills
 --      ip, user_agent, request_id and the new columns from them when the row leaves them null, so every SECURITY DEFINER function, existing or

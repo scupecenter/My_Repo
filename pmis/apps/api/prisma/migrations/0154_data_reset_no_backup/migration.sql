@@ -1,5 +1,5 @@
 -- 0154_data_reset_no_backup: the backup precondition of the Settings data reset becomes a choice of each request (owner decision 2026-11-25; contract 0.15.72,
--- CHANGELOG 209). Mirror: db/sql/153_data_reset_no_backup.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
+-- CHANGELOG 209). Mirror: db/sql/154_data_reset_no_backup.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
 --
 -- Owner decision 2026-11-25: "I need an option to choose if I need to take a backup or not; if I do not need a backup I can clean and reset the data."
 --

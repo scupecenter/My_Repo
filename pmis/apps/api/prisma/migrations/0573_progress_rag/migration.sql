@@ -1,5 +1,5 @@
 -- 0573_progress_rag (contract 0.15.432): green and amber thresholds for three progress figures of the dashboard, editable in Settings > Dashboard.
--- Mirror: db/sql/572_progress_rag.sql (kept byte-identical).
+-- Mirror: db/sql/573_progress_rag.sql (kept byte-identical).
 --
 -- The three figures are: the progress vs plan index (SPI), the progress against plan in points (progress minus planned, can be negative) and the weekly velocity of
 -- the progress curve (points per week). None of them has a colour today. Owner choice (relayed 2026-11-28): nothing changes on deploy. A figure is coloured

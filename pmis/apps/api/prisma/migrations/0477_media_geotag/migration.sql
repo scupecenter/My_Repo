@@ -1,5 +1,5 @@
 -- 0477_media_geotag: where a photo was taken, and panorama and drone files (Media gallery; contract 0.15.539).
--- Mirror: db/sql/476_media_geotag.sql (kept identical to prisma/migrations/0477_media_geotag/migration.sql).
+-- Mirror: db/sql/477_media_geotag.sql (kept identical to prisma/migrations/0477_media_geotag/migration.sql).
 --
 -- Additive: one derived table, one setting, six functions. No existing table or function changes.
 --   media_geo: one row per scanned image (a document file or a QC snag photo): the GPS point read from the file (EXIF) or, for a snag photo without one,

@@ -1,7 +1,7 @@
 -- 0144_master_import_na_routing: the Master import reads "Pending" and "N/A" as the owner means them, skips the placeholder rows of the register sheets,
 -- routes the GECOL purchase requests of the PR-PO sheet into the GECOL register, derives an empty Order Status, and selects the one candidate that holds a
 -- contract sign-off (owner decisions 2026-11-22; CHANGELOG 195; contract 0.15.58).
--- Mirror: db/sql/143_master_import_na_routing.sql (kept byte-identical).
+-- Mirror: db/sql/144_master_import_na_routing.sql (kept byte-identical).
 --
 -- WHY (the owner's real Site Master, error summary with counts only): date columns of the Master sheet hold the text "N/A" or "Pending" (D10 window, KPI dates
 -- and Cutover Result N/A in 469 rows; D11 SSV Date N/A 282; D8 MW Alignment Date N/A 205 and Pending 30; D8 Measured RSL N/A 203; D9 Integration Date Pending

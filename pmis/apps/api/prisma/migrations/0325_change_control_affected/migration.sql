@@ -1,5 +1,5 @@
 -- 0325_change_control_affected: a Change Control record can name the Procurement order and the task it affects, both picked from lists.
--- Mirror: db/sql/324_change_control_affected.sql (kept identical to prisma/migrations/0325_change_control_affected/migration.sql).
+-- Mirror: db/sql/325_change_control_affected.sql (kept identical to prisma/migrations/0325_change_control_affected/migration.sql).
 --
 --   Item F2 of the approved relations review: a change request said what it changes in free text only. Two optional fields now point at the records it touches:
 --   `procurement_order_id` (an approved, active Procurement order of the same site that the caller may see) and `affected_task_code` (a task code of the workflow).

@@ -1,5 +1,5 @@
 -- 0282_ui_panel: item 8 of the 2026-11-27 PM-platforms research (the sliding inbox panel behind the bell) joins the guarded ui.features setting as the section
--- "panel". Mirror: db/sql/281_ui_panel.sql (kept byte-identical). Additive: only ui_features_seed() and ui_features_validate() are replaced, with the bodies of
+-- "panel". Mirror: db/sql/282_ui_panel.sql (kept byte-identical). Additive: only ui_features_seed() and ui_features_validate() are replaced, with the bodies of
 -- 0281 plus the panel section (nothing of an earlier section is dropped). No table, no new function, no permission change, nothing public. A stored value
 -- without the section takes the seed, so nothing has to be backfilled.
 --

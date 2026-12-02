@@ -6,7 +6,7 @@
 --   without the section takes the seed. Only ui_features_seed() and ui_features_validate() are patched in place (idempotent); no table, no permission
 --   change, nothing public. The page itself reads the registers with the same visibility their screens use; advance amounts follow
 --   fin_amounts_visible() (amounts are only counted for the caller that rule already shows them to).
--- Mirror: db/sql/405_finance_hub.sql (kept byte-identical).
+-- Mirror: db/sql/406_finance_hub.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 

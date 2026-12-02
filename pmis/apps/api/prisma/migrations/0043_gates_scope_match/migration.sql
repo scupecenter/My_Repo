@@ -1,5 +1,5 @@
 -- 0043_gates_scope_match: the gate-lock exempt list (owner decision 2026-11-02) and the team specialization / scope match of Procurement (Q97).
--- Mirror: db/sql/042_gates_scope_match.sql (kept byte-identical).
+-- Mirror: db/sql/43_gates_scope_match.sql (kept byte-identical).
 --
 -- Nothing of an earlier migration is edited. Two parts:
 --

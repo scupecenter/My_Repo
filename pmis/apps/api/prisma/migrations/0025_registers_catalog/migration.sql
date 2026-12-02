@@ -1,5 +1,5 @@
 -- 0025_registers_catalog: nine more registers on the generic register framework of 0019 (no new endpoint, no new table; Dismantle 0021 is the pattern).
--- Mirror: db/sql/024_registers_catalog.sql (kept identical).
+-- Mirror: db/sql/25_registers_catalog.sql (kept identical).
 --
 --   Enabled here: contractors, quality, issues, risks, change_control, readiness_handover, meetings, rf_design, acquisition.
 --   Warehouse comes with its own tables in 0026 and As-Built with its editable item list in 0027. Deliverables (Q71) stays disabled.

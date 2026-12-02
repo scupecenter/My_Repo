@@ -1,7 +1,7 @@
 -- 0171_issue_task_map: package 4a of the issue work. Where a site is stopped (its latest open, late or blocked task) gets an issue CATEGORY and BLOCKER REASON from an
 -- editable map: task code -> category + reason. Owner decision 2026-11-26 (20:16, relayed by Main): the category and reason follow where the site is stopped
 -- (stopped in acquisition -> acquisition problem, civil work -> civil, GECOL -> GECOL, likewise the other work groups); the map is seeded from the task group,
--- shown in Settings and editable. Mirror: db/sql/170_issue_task_map.sql (kept identical).
+-- shown in Settings and editable. Mirror: db/sql/171_issue_task_map.sql (kept identical).
 --
 --   1. Table issue_task_map: one row per task CODE (follows the task through new workflow versions): category (a value of the list IssueCategory) and reason
 --      (a value of the list BlockerReason, optional), `is_active`, who and when. Nothing is deleted: a row is hidden with is_active = false.

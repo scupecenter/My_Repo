@@ -4,7 +4,7 @@
 --   * library_archive_columns() lists the two new columns, so Settings > Documents > Archive can switch them on. A project that already saved its column list keeps
 --     it as it is (the new columns are off until an administrator turns them on); a project that never saved one gets them in the default order.
 -- Nothing blocks: no status, gate or approval reads the markers.
--- Mirror: db/sql/473_archive_marks.sql (kept identical to prisma/migrations/0474_archive_marks/migration.sql).
+-- Mirror: db/sql/474_archive_marks.sql (kept identical to prisma/migrations/0474_archive_marks/migration.sql).
 
 GRANT SELECT ON audit_log TO pmis_definer;
 

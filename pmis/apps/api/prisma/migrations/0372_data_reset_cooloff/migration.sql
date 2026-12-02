@@ -1,5 +1,5 @@
 -- 0372_data_reset_cooloff: a waiting period between the approval and the run of a project data reset (Data entry proposal P6, contract 0.15.268).
--- Mirror: db/sql/371_data_reset_cooloff.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
+-- Mirror: db/sql/372_data_reset_cooloff.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
 --
 -- The waiting period is a setting of the reset (Settings > Data > Data reset, next to the request expiry and the backup age): immediately (0), 30 minutes,
 -- 24 hours (default) or any number of minutes up to 30 days. A request inherits the value when it is made, the approver sees it, and it cannot change afterwards

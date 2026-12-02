@@ -1,5 +1,5 @@
 -- 0170_sla_explicit_choice: every task has an explicit SLA status. Owner decision 2026-11-26 (relayed 19:59 and 20:01): at task creation the SLA is an explicit
--- choice (set it, or say "this task has no SLA"), never silently empty, and every task shows in Settings > SLA. Mirror: db/sql/169_sla_explicit_choice.sql (kept identical).
+-- choice (set it, or say "this task has no SLA"), never silently empty, and every task shows in Settings > SLA. Mirror: db/sql/170_sla_explicit_choice.sql (kept identical).
 --
 --   1. Table task_sla_choices: one row per task CODE for which somebody explicitly chose "no SLA" (is_none, reason, who, when). Keyed by code, not by version row,
 --      so it follows the task through new workflow versions without touching the version copy functions. Nothing is deleted: clearing the choice sets is_none = false.

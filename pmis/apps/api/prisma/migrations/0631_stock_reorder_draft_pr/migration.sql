@@ -1,5 +1,5 @@
 -- 0631_stock_reorder_draft_pr: the low-stock kind opens a prefilled purchase request (extras item 3; contract 0.15.490). Additive, notifications only.
--- Mirror: db/sql/630_stock_reorder_draft_pr.sql (kept identical to prisma/migrations/0631_stock_reorder_draft_pr/migration.sql).
+-- Mirror: db/sql/631_stock_reorder_draft_pr.sql (kept identical to prisma/migrations/0631_stock_reorder_draft_pr/migration.sql).
 --
 --   stock_below_reorder (0475) gains one optional param: {draft_pr: true}. The notification of such a rule links to the new Procurement form with the request
 --   type PR and a remark that names the item, the available stock, the level and the suggested quantity (the reorder quantity of the item, when set). The link is

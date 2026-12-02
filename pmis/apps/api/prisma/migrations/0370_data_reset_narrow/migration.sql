@@ -1,5 +1,5 @@
 -- 0370_data_reset_narrow: the project data reset can be narrowed inside a register part (Data entry proposal P1, approved by the owner 2026-11-27).
--- Mirror: db/sql/369_data_reset_narrow.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
+-- Mirror: db/sql/370_data_reset_narrow.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
 --
 --   A part chosen for reset may be narrowed to the register entities that match ALL of: a region (one or more), the import batch they came from (the
 --   historical-direct batch of the record or the batch of its row), and the date the entity was first created (inclusive, Africa/Tripoli calendar days).

@@ -1,5 +1,5 @@
 -- 0673_budget_cost: planned budgets per site and per contractor/supplier, for the planned versus actual cost view (Ahmed-approved item, contract 0.15.673).
--- Mirror: db/sql/672_budget_cost.sql (kept identical to prisma/migrations/0673_budget_cost/migration.sql).
+-- Mirror: db/sql/673_budget_cost.sql (kept identical to prisma/migrations/0673_budget_cost/migration.sql).
 --
 --   1. What is added. One setting, `finance.budgets`, and its two doors: finance_budgets_json() (read, every signed-in user; the planned amounts are
 --      shown by the API only to a setting editor or a reader of the Invoices register) and admin_set_finance_budgets() (System Admin or an all-regions

@@ -1,5 +1,5 @@
 -- 0037_templates_import: approved-template entry (CLAUDE.md "Approved templates only", "Two entry ways everywhere", "Data entry works three ways", Q73).
--- Mirror: db/sql/036_templates_import.sql (kept identical).
+-- Mirror: db/sql/37_templates_import.sql (kept identical).
 --
 -- What it builds
 --   1. The template catalogue. template_definitions gets the kind (register, stream, master), the register it enters, the keys that match a row to a record

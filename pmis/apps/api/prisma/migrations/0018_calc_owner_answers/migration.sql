@@ -1,5 +1,5 @@
 -- 0018_calc_owner_answers: owner answers Q76 to Q84 (docs/spec/owner-answers-2026-10-29.md, section "SLA and gate questions").
--- Mirror: db/sql/017_calc_owner_answers.sql (kept byte-identical).
+-- Mirror: db/sql/18_calc_owner_answers.sql (kept byte-identical).
 --
 -- Nothing of 0015 to 0017 is edited in place: every function below is CREATE OR REPLACE (owner and grants of the existing ones are kept),
 -- the one new table and the new functions get their ownership and rights in the last part.

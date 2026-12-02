@@ -1,5 +1,5 @@
 -- 0056_p6_documents_snags: work package P6 of the owner answers of 2026-11-04 (documents, QC snags and storage; contract 0.12.4; CHANGELOG 82).
--- Mirrored byte-identically as db/sql/055_p6_documents_snags.sql.
+-- Mirrored byte-identically as db/sql/56_p6_documents_snags.sql.
 --
 -- What this adds (every write is a SECURITY DEFINER function with a fixed search_path; the audit rows go through log_audit_write):
 --   Q195  storage_scan_states: the scan state of a list of stored objects, so the zip export leaves out every file that has not passed the virus scan
