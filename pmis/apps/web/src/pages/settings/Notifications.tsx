@@ -11,6 +11,7 @@ import { isLocked, LIMITS, thresholdErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
+import { NotificationEscalationCard } from '@/components/NotificationEscalationCard';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
@@ -101,6 +102,7 @@ export function Notifications() {
         <p className="mt-2 text-xs text-mute">{t('np.sensitive_note')}</p>
       </section>
       <NotificationPersonalCard />
+      <NotificationEscalationCard />
       <div className="flex gap-2">
         <button className="btn btn-accent" data-testid="np-save" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
         {draft && <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>}

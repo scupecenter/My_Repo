@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { na } from "@/lib/dashFormat";
 import type { Dashboard } from "@/api/dashboard";
 import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { Card, pct } from "./dashboardBits";
@@ -53,7 +54,7 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
     { id: "progress", label: t("dash.pst.col_progress"), w: 90, text: (a) => (a.measured ? pct(a.progress_pct) : ""),
       cell: (a) => <span className="tnum">{a.measured ? pct(a.progress_pct) : <span className="text-xs font-normal text-mute">{t("dash.ps.no_data")}</span>}</span> },
     { id: "weight", label: t("dash.pst.col_weight"), w: 70, text: (a) => `${a.weight}%`, cell: (a) => <span className="tnum">{a.weight}%</span> },
-    { id: "sites", label: t("dash.pst.col_sites"), w: 90, text: sites, cell: (a) => <span className="tnum">{sites(a) === "–" ? "–" : <bdi dir="ltr">{sites(a)}</bdi>}</span> },
+    { id: "sites", label: t("dash.pst.col_sites"), w: 90, text: sites, cell: (a) => <span className="tnum">{sites(a) === "–" ? na() : <bdi dir="ltr">{sites(a)}</bdi>}</span> },
   ];
   const hints: Record<string, string> = { progress: t("dash.pst.progress_hint"), weight: t("dash.pst.weight_hint"), sites: t("dash.pst.sites_hint") };
   return (
@@ -83,9 +84,9 @@ export function PsDetailTable({ activities }: { activities: Activity[] | undefin
                 <div key={i.code} className="flex items-baseline gap-3 py-0.5 ps-5 pe-2 text-sm text-mute" data-testid={`dash-pst-item-${i.code}`}
                   title={i.reason ? t(`dash.pst.reason_${i.reason}`) : undefined}>
                   <span className="min-w-0 flex-1 truncate"><span className="tnum">{i.code}</span> {name(i)}</span>
-                  <span className="tnum">{i.measured ? pct(i.progress_pct) : "–"}</span>
+                  <span className="tnum">{i.measured ? pct(i.progress_pct) : na()}</span>
                   <span className="tnum">{i.weight}%</span>
-                  <span className="tnum">{i.applicable !== undefined ? <bdi dir="ltr">{`${i.done ?? 0} / ${i.applicable}`}</bdi> : "–"}</span>
+                  <span className="tnum">{i.applicable !== undefined ? <bdi dir="ltr">{`${i.done ?? 0} / ${i.applicable}`}</bdi> : na()}</span>
                 </div>
               ))}
             </div>
