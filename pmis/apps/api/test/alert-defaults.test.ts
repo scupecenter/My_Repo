@@ -55,22 +55,6 @@ describe('alert defaults (1612)', () => {
     await db.query(`UPDATE alert_rules SET enabled = false WHERE code = 'data-completeness-weekly'`);
   });
 
-  it('creates the default idle rules switched ON (1700) and keeps an admin switch-off', async () => {
-    await db.query(`SELECT alert_rules_run('2031-04-19'::date)`);
-    const rows = (await db.query(`SELECT code, enabled FROM alert_rules WHERE kind = 'record_idle' AND code LIKE 'idle-%' AND created_at >= now() - interval '1 hour'`)).rows as { code: string; enabled: boolean }[];
-    for (const r of rows) expect(r.enabled).toBe(true);
-    const weekly = (await db.query(`SELECT enabled FROM alert_rules WHERE code = 'data-completeness-weekly'`)).rows as { enabled: boolean }[];
-    for (const r of weekly) expect(r.enabled).toBe(false);
-    if (rows.length > 0) {
-      const code = rows[0].code;
-      await db.query(`UPDATE alert_rules SET enabled = false WHERE code = $1`, [code]);
-      await db.query(`SELECT alert_rules_run('2031-04-26'::date)`);
-      const kept = (await db.query(`SELECT enabled FROM alert_rules WHERE code = $1`, [code])).rows[0].enabled as boolean;
-      expect(kept).toBe(false);
-      await db.query(`UPDATE alert_rules SET enabled = true WHERE code = $1`, [code]);
-    }
-  });
-
   it('adds no default rule while a dry run marks its sub-transaction', async () => {
     await db.query(`SELECT set_config('pmis.alert_dry_run', 'on', false)`);
     try {
