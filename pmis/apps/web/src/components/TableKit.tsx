@@ -48,6 +48,7 @@ import {
 import { cleanRules, type FormatRule } from "@/lib/condFormat";
 import { Tip } from "./Tip";
 import { canKeepOnServer, putScreenLayout, useScreenLayouts, type ScreenLayout } from "@/api/layouts";
+import { KIND_TONE, type StateKind } from "@/lib/stateKind";
 
 export const SEL_W = 36;
 export const HEADER_H = 37;
@@ -256,6 +257,11 @@ export function StatusChip({
       </span>
     </Tip>
   );
+}
+
+/** A state chip: the colour comes from the state's kind (lib/stateKind), the shape and tooltip from StatusChip. */
+export function StateChip({ kind, tone, children, testid, text, stateAttr }: { kind?: StateKind; tone?: string; children: ReactNode; testid?: string; text?: string; stateAttr?: string }) {
+  return <StatusChip tone={tone ?? (kind ? KIND_TONE[kind] : "bg-lockBg text-lockInk")} testid={testid} text={text} stateAttr={stateAttr}>{children}</StatusChip>;
 }
 
 export function SelectBox({
