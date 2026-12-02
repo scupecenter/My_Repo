@@ -12,6 +12,7 @@ import { MyWorkService } from './my-work.service';
 import { OverridesService } from './overrides.service';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
 import { TransitionAction, TransitionResultDto, WorkflowService } from './workflow.service';
+import { downloadHeaders } from '../documents/naming';
 
 
 /** PM item 18: the reaction body is exactly `{emoji: "👍"}`; anything else is a plain 422 (the database re-checks the emoji list). */
@@ -235,10 +236,7 @@ export class TasksController {
   @Get('me/tasks.ics')
   async myTasksIcs(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<string> {
     const body = await this.myWork.ics(auth);
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="my-work.ics"');
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: 'my-work.ics', contentType: 'text/calendar; charset=utf-8' });
     return body;
   }
 
