@@ -82,7 +82,7 @@ export const nextMilestone = (milestones: M[], code: string): M | undefined => m
 export type UndoOp =
   | { door: 'msLight'; body: { code: string; name_en: string; name_ar: string } }
   | { door: 'gateLight'; body: { code: string; name_en: string; name_ar: string; sla_min_wd?: number; sla_max_wd?: number; conditions: GateCondition[] } }
-  | { door: 'updateTask'; body: { code: string; name_en?: string; name_ar?: string | null; is_active?: boolean; stage_code?: string } }
+  | { door: 'updateTask'; body: { code: string; name_en?: string; name_ar?: string | null; is_active?: boolean; stage_code?: string; claim_pool?: boolean } }
   | { door: 'setPreds'; body: { code: string; predecessors: string[] } }
   | { door: 'setClosing'; body: { code: string; closing: boolean } }
   | { door: 'saveSla'; body: Omit<SlaRuleInput, 'reason'> & { code: string } }
@@ -139,6 +139,7 @@ export function undoPlan(ch: Change, parent: Struct, draft: Struct, parentSw: Sw
       return ok({ door: 'setPreds', body: { code: ch.code, predecessors: pt.predecessors ?? [] } }, false, 'restore');
     }
     case 't_closing': return pt ? ok({ door: 'setClosing', body: { code: ch.code, closing: !!pt.is_milestone_task } }, true, 'restore') : { ok: false, why: 'removed' };
+    case 't_pool': return pt ? ok({ door: 'updateTask', body: { code: ch.code, claim_pool: !!pt.claim_pool } }, false, 'restore') : { ok: false, why: 'removed' };
     case 'sla_changed': {
       const r = ps?.sla;
       if (r) return ok({ door: 'saveSla', body: { code: ch.code, min_working_days: r.min_working_days, max_working_days: r.max_working_days, start_event: r.start_event, unit: r.unit, calendar_code: r.calendar_code, warning_pct: r.warning_pct, breach_owner_role: r.breach_owner_role, escalation_role: r.escalation_role, pause_on_client_wait: r.pause_on_client_wait } }, false, 'restore');
