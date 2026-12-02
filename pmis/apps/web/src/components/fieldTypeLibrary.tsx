@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ReactElement } from 'react';
+import type { KeyboardEvent, ReactElement } from 'react';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
@@ -121,7 +121,7 @@ export const FIELD_TYPE_CODES = Object.keys(FIELD_INPUTS);
 
 /** One input for one register field, from its contract type. `has_expiry` and other yes/no fields are switches (Q63c). */
 /** R3-1: what a screen may add to the input of one field without leaving the library: its own test id and id, the limits and the hint of the control. Nothing here changes the type or the stored value. */
-export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string; dir?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'data-input'?: string; autoComplete?: string;
+export type FieldExtra = { id?: string; testid?: string; min?: number | string; max?: number | string; step?: number | string; minLength?: number; maxLength?: number; placeholder?: string; required?: boolean; className?: string; inputMode?: string; dir?: string; 'aria-label'?: string; 'aria-invalid'?: boolean; 'data-input'?: string; autoComplete?: string; name?: string; rows?: number; list?: string; title?: string; 'aria-required'?: boolean; 'aria-describedby'?: string; onKeyDown?: (e: KeyboardEvent) => void;
   /** a number control keeps the text as typed (a screen that holds the text, so a half-typed 0.0 is not turned into 0) */
   raw?: boolean };
 
@@ -140,14 +140,23 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx, ext
 
 /** R3-1: the library input of a plain type for a screen that holds its own values (a dialog, an inline form): same input, the screen's own limits and test ids in `extra`. The value is text.
  *  `longtext` (a text area), `yes_no` (a checkbox, the value is 'true' or '') and `list` (the screen's own options, no empty option added) are screen-level kinds: they are not contract field types and the register inputs do not change. */
-export type PlainOption = { value: string; label: string };
-export function PlainInput({ type, code, value, onChange, extra, options, disabled }: { type: 'text' | 'number' | 'date' | 'longtext' | 'yes_no' | 'list'; code: string; value: string; onChange: (v: string) => void; extra?: FieldExtra; options?: PlainOption[]; disabled?: boolean }) {
-  if (type === 'longtext' || type === 'yes_no' || type === 'list') {
+/** `group` puts the option under an optgroup of that label (options of one group are kept together, in the order given). */
+export type PlainOption = { value: string; label: string; testid?: string; title?: string; group?: string };
+const optionEl = (o: PlainOption) => <option key={o.value} value={o.value} title={o.title} data-testid={o.testid}>{o.label}</option>;
+function PlainOptions({ options }: { options: PlainOption[] }) {
+  const groups = [...new Set(options.filter((o) => o.group).map((o) => o.group as string))];
+  return <>{options.filter((o) => !o.group).map(optionEl)}{groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map(optionEl)}</optgroup>)}</>;
+}
+type PlainKind = 'text' | 'number' | 'date' | 'longtext' | 'yes_no' | 'list' | 'radio' | 'time' | 'search';
+export function PlainInput({ type, code, value, onChange, extra, options, disabled }: { type: PlainKind; code: string; value: string; onChange: (v: string) => void; extra?: FieldExtra; options?: PlainOption[]; disabled?: boolean }) {
+  if (type === 'longtext' || type === 'yes_no' || type === 'list' || type === 'radio' || type === 'time' || type === 'search') {
     const e = extra ?? {};
-    const attrs = { id: e.id, 'data-testid': e.testid ?? e.id, disabled, required: e.required, dir: e.dir, 'aria-label': e['aria-label'], 'aria-invalid': e['aria-invalid'], 'data-input': e['data-input'], autoComplete: e.autoComplete };
-    if (type === 'yes_no') return <input type="checkbox" {...attrs} checked={value === 'true'} onChange={(ev) => onChange(ev.target.checked ? 'true' : '')} />;
-    if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} value={value} onChange={(ev) => onChange(ev.target.value)}>{(options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
-    return <textarea className={e.className ?? 'input'} {...attrs} maxLength={e.maxLength} minLength={e.minLength} placeholder={e.placeholder} value={value} onChange={(ev) => onChange(ev.target.value)} />;
+    const attrs = { id: e.id, 'data-testid': e.testid ?? e.id, disabled, required: e.required, dir: e.dir, title: e.title, 'aria-label': e['aria-label'], 'aria-invalid': e['aria-invalid'], 'aria-required': e['aria-required'], 'aria-describedby': e['aria-describedby'], 'data-input': e['data-input'], autoComplete: e.autoComplete, onKeyDown: e.onKeyDown };
+    if (type === 'yes_no') return <input type="checkbox" {...attrs} className={e.className} checked={value === 'true'} onChange={(ev) => onChange(ev.target.checked ? 'true' : '')} />;
+    if (type === 'radio') return <input type="radio" {...attrs} className={e.className} name={e.name} checked={value === 'true'} onChange={(ev) => { if (ev.target.checked) onChange('true'); }} />;
+    if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} value={value} onChange={(ev) => onChange(ev.target.value)}><PlainOptions options={options ?? []} /></select>;
+    if (type === 'time' || type === 'search') return <input type={type} className={e.className ?? 'input'} {...attrs} placeholder={e.placeholder} maxLength={e.maxLength} list={e.list} value={value} onChange={(ev) => onChange(ev.target.value)} />;
+    return <textarea className={e.className ?? 'input'} {...attrs} rows={e.rows} maxLength={e.maxLength} minLength={e.minLength} placeholder={e.placeholder} value={value} onChange={(ev) => onChange(ev.target.value)} />;
   }
   const field = { code, label_en: code, type } as RegisterField;
   return <FieldInput field={field} value={value} disabled={disabled} onChange={(v) => onChange(v === null || v === undefined ? '' : String(v))} extra={type === 'number' ? { raw: true, ...extra } : extra} />;
