@@ -68,7 +68,7 @@ export function ReportCenter() {
     const companyName = companies.find((x) => x.id === companyId)?.name ?? companyId;
     return [regionId && `${t('reportCenter.region')} ${regionName}`, companyId && `${t('reportCenter.company')} ${companyName}`, from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[];
   }, [regionId, companyId, from, to, by, t, regions, companies, ar]);
-  const params = { ...(regionId ? { region_id: Number(regionId) } : {}), ...(companyId ? { company_id: companyId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) };
+  const params = { ...(regionId ? { region_id: Number(regionId) } : {}), ...(companyId ? { company_id: companyId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(sortCol && result?.columns.some((c) => c.code === sortCol) ? { sort_by: sortCol, sort_dir: sortDir } : {}) };
   const doRun = () => { setSnap(null); run.mutate({ key, params }); };
   const sortedRows = useMemo(() => {
     const rows = result?.rows ?? [];

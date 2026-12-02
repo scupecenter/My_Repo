@@ -10,6 +10,7 @@ import { DbService } from '../db/db.service';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { MailService } from '../mail/mail.service';
 import { RegistersService } from '../registers/registers.service';
+import { sortRunRows } from './report-sort';
 import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } from './report-catalogue';
 
 /** One report run reads at most this many rows (Settings > Reports sets a lower limit in step 5). */
@@ -35,6 +36,9 @@ const runShape = {
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+  /** Sort the rows by one column of the report (0.15.1742). */
+  sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
+  sort_dir: z.enum(['asc', 'desc']).optional(),
 };
 const runBody = z.object(runShape).strict();
 const sendBody = z.object({ ...runShape, recipients: z.array(z.string().uuid()).min(1).max(20), note: z.string().max(500).optional() }).strict();
@@ -191,7 +195,12 @@ export class ReportsService {
     const cfg = (await this.configJson()).config;
     if (!def || cfg.hidden.includes(key)) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
-    if (def.source === 'company_score') return this.rankingRun(auth, def, cfg, p.group_by ?? def.group_by);
+    if (def.source === 'company_score') {
+      const ranked = await this.rankingRun(auth, def, cfg, p.group_by ?? def.group_by);
+      const sortedRanking = sortRunRows(ranked, p.sort_by, p.sort_dir);
+      if (!sortedRanking) throw problems.validation([{ path: '/sort_by', code: 'invalid', message: 'The report has no such column.' }]);
+      return sortedRanking;
+    }
     const by: ReportBy = p.group_by ?? def.group_by;
     const columns = await this.columnsOf(def.register);
     const rows: Item[] = [];
@@ -215,6 +224,9 @@ export class ReportsService {
       cursor = page.page.next_cursor;
       if (!cursor || truncated) break;
     }
+    const sortedRows = sortRunRows({ columns, rows }, p.sort_by, p.sort_dir);
+    if (!sortedRows) throw problems.validation([{ path: '/sort_by', code: 'invalid', message: 'The report has no such column.' }]);
+    rows.splice(0, rows.length, ...sortedRows.rows);
     const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
     const groups = new Map<string, { key: string; label: string; count: number; sums: Record<string, number> }>();
     const totals = { count: rows.length, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };

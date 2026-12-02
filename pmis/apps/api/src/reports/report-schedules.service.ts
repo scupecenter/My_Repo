@@ -21,6 +21,8 @@ const itemSchema = z.object({
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     company_id: z.string().uuid().optional(),
     group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
+    sort_by: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/).optional(),
+    sort_dir: z.enum(['asc', 'desc']).optional(),
   }).strict().default({}),
   recipients: z.array(z.string().uuid()).min(1).max(20),
   note: z.string().max(500).optional(),

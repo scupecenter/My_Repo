@@ -54,6 +54,9 @@ describe('Report Center', () => {
       await waitFor(() => expect(cellText()).toEqual([...unsorted].sort((a, b) => a!.localeCompare(b!))));
       fireEvent.click(screen.getByTestId('rc-sort-dir'));
       await waitFor(() => expect(cellText()).toEqual([...unsorted].sort((a, b) => b!.localeCompare(a!))));
+      // the sort also goes to the next run (and so to the PDF, the send and the schedule), which sort on the server
+      fireEvent.click(screen.getByTestId('rc-view'));
+      await waitFor(() => expect(bodies.at(-1)).toMatchObject({ sort_by: 'site_code', sort_dir: 'desc' }));
     } finally { globalThis.fetch = orig; }
   });
 
