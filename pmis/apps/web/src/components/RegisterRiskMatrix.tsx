@@ -1,8 +1,6 @@
 import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
-import { useRagThresholds } from '@/api/ragThresholds';
-import { ragContext } from '@/lib/rag';
 import { BAND_TONE, riskBandOf, type RiskThresholds } from '@/lib/riskBands';
 
 /**
@@ -19,7 +17,7 @@ export const hasRiskMatrix = (def: RegisterDefinition): boolean => RATING_FIELDS
 
 const rating = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null);
 
-export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, partial, admin }: {
+export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, partial, admin, riskTh }: {
   def: RegisterDefinition;
   records: RegisterRecord[];
   onOpen: (id: string) => void;
@@ -27,13 +25,11 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
   onRefused?: (why: string) => void;
   partial: { shown: number; total: number } | null;
   admin: boolean;
+  /** ENG-19 (0.15.2860): the band edges from the risk_matrix context of the shared thresholds store (the catalogue default when not given). */
+  riskTh?: RiskThresholds;
 }) {
   const { t, i18n } = useTranslation();
   const [dragId, setDragId] = useState<string | null>(null);
-  // ENG-19 (0.15.2860): the band edges come from the risk_matrix context of the shared thresholds store (the catalogue default until an admin saves one).
-  const ragQ = useRagThresholds();
-  const riskCtx = ragContext(ragQ.data?.items, 'risk_matrix');
-  const riskTh: RiskThresholds | undefined = riskCtx ? { green: riskCtx.green, amber: riskCtx.amber } : undefined;
   const field = (code: string): RegisterField | undefined => def.fields.find((f) => f.code === code);
   const title = (r: RegisterRecord): string => {
     const f = def.fields.find((y) => y.in_list && !RATING_FIELDS.includes(y.code as never) && typeof r.data[y.code] === 'string' && r.data[y.code] !== '');
