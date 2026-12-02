@@ -5,6 +5,7 @@ import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
+import { RAG_TONE } from "@/lib/rag";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
@@ -2094,6 +2095,17 @@ export function Dashboard() {
                           if (!n) return null;
                           return (
                             <span data-testid={`dash-node-${m.code}`}>
+                              {/* ENG-19 (0.15.2860): the milestone colour from the milestone_late_days context (null while off) */}
+                              {n.rag && (
+                                <span
+                                  className={`chip ${RAG_TONE[n.rag]}`}
+                                  data-testid={`dash-node-rag-${m.code}`}
+                                  data-colour={n.rag}
+                                  title={t("dash.pipeline.rag_title")}
+                                >
+                                  {t("dash.pipeline.rag", { days: n.late_days })}
+                                </span>
+                              )}{" "}
                               <span className="mono">
                                 {n.completed}/{n.sites_total}
                               </span>
