@@ -163,6 +163,8 @@ export class RegisterColumnsService {
     const b = parse(showIfBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_show_if_set(${key}::text, ${field}::text, ${JSON.stringify(b.rule)}::jsonb, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
   /** 0.15.731 (B3): the prefill_from_last flag of a column; the register form prefills the column from the latest record of the chosen site on a new record (never applied by the server). */
   async setPrefill(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(prefillBody, raw);

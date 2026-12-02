@@ -11097,8 +11097,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/registers/{register_key}/fields/{code}/logic": {
     "/registers/{register_key}/fields/{code}/prefill-from-last": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the prefill-from-latest-record flag of a register column
+         * @description 0.15.731 (B3). System Admin or a delegate of `fields.edit` (403 otherwise). On a NEW record the register form fills a flagged column from the latest record of the chosen site and shows it as prefilled; the server never applies it by itself (a template import, an API call or a record saved without the column stay as sent). `enabled` false switches the flag off. If-Match (the column version) is optional. Audited (`register_field_prefill`). Setting the flag never changes a record.
+         */
+        put: operations["setRegisterFieldPrefill"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/fields/{code}/logic": {
         parameters: {
             query?: never;
             header?: never;
@@ -11131,10 +11150,6 @@ export interface paths {
          * @description 0.15.864 (N-084). System Admin or a delegate of `fields.edit` (403 otherwise). The register form hides the column while the rule is false and does not send its value; the server does not refuse a value for a hidden column. `rule` is `{field, op, value}`: `field` is another active column of the same register (422 `unknown_column`; 422 `loop` when that column is shown only by this one), `op` is eq, ne (text value), in (list of 1 to 50 texts), filled or empty (no value). `rule` null clears it. If-Match (the column version) is optional. Audited (`register_field_show_if`).
          */
         put: operations["setRegisterFieldShowIf"];
-         * Switch the prefill-from-latest-record flag of a register column
-         * @description 0.15.731 (B3). System Admin or a delegate of `fields.edit` (403 otherwise). On a NEW record the register form fills a flagged column from the latest record of the chosen site and shows it as prefilled; the server never applies it by itself (a template import, an API call or a record saved without the column stay as sent). `enabled` false switches the flag off. If-Match (the column version) is optional. Audited (`register_field_prefill`). Setting the flag never changes a record.
-         */
-        put: operations["setRegisterFieldPrefill"];
         post?: never;
         delete?: never;
         options?: never;

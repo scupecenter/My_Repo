@@ -477,6 +477,9 @@ describe('required-if and default-from of a column (0970)', () => {
     expect((await lg('c_lg_why', { required_if: null, default_from: null })).status).toBe(200);
     expect((await lg('c_lg_copy', { required_if: null, default_from: null })).status).toBe(200);
     expect((await field('c_lg_why'))?.required_if ?? null).toBeNull();
+  });
+});
+
 describe('prefill from the latest record of the site (0776, B3)', () => {
   const prefill = (code: string, enabled: boolean, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/prefill-from-last`, { enabled, reason: REASON }, headers);
   it('sets, serves to the form, is admin only and audited; the team columns are seeded on; the server never fills a record', async () => {

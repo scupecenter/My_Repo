@@ -1,7 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
 import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useUiFeatures } from '@/api/uiFeatures';
@@ -273,7 +272,6 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const typedCodes = useRef<Set<string>>(new Set());
   const dfRules = record ? {} : defaultFromOf(rawDef?.fields ?? []);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); typedCodes.current.add(code); setData((d) => { const nx = { ...d, [code]: v }; return { ...nx, ...defaultsAfter(code, dfRules, nx, typedCodes.current) }; }); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
-  const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
   const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
