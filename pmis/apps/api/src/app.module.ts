@@ -219,6 +219,8 @@ import { GeoService } from './media/geo.service';
 import { MediaExportService } from './media/media-export.service';
 import { SettingsScreensController } from './settings/settings-screens.controller';
 import { SettingsScreensService } from './settings/settings-screens.service';
+import { RegisterPageSizeController } from './settings/register-page-size.controller';
+import { RegisterPageSizeService } from './settings/register-page-size.service';
 import { AlertRulesController } from './settings/alert-rules.controller';
 import { AlertRulesService } from './settings/alert-rules.service';
 import { LinkTriggersController } from './settings/link-triggers.controller';
@@ -350,6 +352,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
+      RegisterPageSizeController, // 0.15.4070 (own line): the page size of the register record lists
       OnAirBoardController, // 0.15.896 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
@@ -408,6 +411,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
       MediaService, // 0.15.292
+      RegisterPageSizeService, // 0.15.4070 (own line)
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)

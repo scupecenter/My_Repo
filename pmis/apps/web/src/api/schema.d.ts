@@ -10802,6 +10802,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-page-size": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The page size of the register record lists (0.15.4070)
+         * @description 0.15.4070. The setting `registers.page_size`: the rows a page in every register record list (10 to 500; the default 100 is
+         *     the size the code used before). Every signed-in user reads it. `version` is the seconds of the last change (0 when never changed).
+         */
+        get: operations["getRegisterPageSize"];
+        /**
+         * Save the register page size (reason, If-Match, audited) (0.15.4070)
+         * @description 0.15.4070. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise).
+         *     A whole number 10 to 500 (422 `validation_failed` at `/page_size`). 428 `precondition_required` without If-Match, 412
+         *     `precondition_failed` on a stale one. One audit row `register_page_size_update` with the value before and after and the reason.
+         */
+        put: operations["putRegisterPageSize"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/goals": {
         parameters: {
             query?: never;
@@ -26778,6 +26805,20 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.4070. The page size of the register record lists (setting registers.page_size). */
+        RegisterPageSize: {
+            /** @description Rows a page. Default 100. */
+            page_size: number;
+            /** @description Seconds of the last change; 0 when never changed. */
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** @description 0.15.4070. Save the register page size. */
+        RegisterPageSizeInput: {
+            reason: string;
+            page_size: number;
         };
         /** @description 0.15.433. The change log of the Dashboard settings or the Goals settings. */
         SettingsChangeLog: {
@@ -49960,6 +50001,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterPageSize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page size. */
+            200: {
+                headers: {
+                    /** @description "<version>" */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPageSize"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putRegisterPageSize: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterPageSizeInput"];
+            };
+        };
+        responses: {
+            /** @description The saved page size. */
+            200: {
+                headers: {
+                    /** @description "<version>" */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPageSize"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getGoals: {

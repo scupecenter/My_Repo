@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4070 (2026-12-03): settings review SET-DEEP-21, the page size of the register record lists (migration 2784, mirror `db/sql/2784_register_page_size.sql`). Additive. The setting `registers.page_size` (a whole number 10 to 500, default 100, the size the code used before) with `GET` and `PUT /settings/register-page-size`. Every signed-in user reads it; a change needs `admin.settings` edit for all regions, a reason and If-Match, one audit row `register_page_size_update`. Functions `register_page_size_json` and `admin_save_register_page_size`. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -16657,6 +16658,49 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-page-size:
+    get:
+      tags: [settings]
+      operationId: getRegisterPageSize
+      summary: The page size of the register record lists (0.15.4070)
+      description: |
+        0.15.4070. The setting `registers.page_size`: the rows a page in every register record list (10 to 500; the default 100 is
+        the size the code used before). Every signed-in user reads it. `version` is the seconds of the last change (0 when never changed).
+      responses:
+        '200':
+          description: The page size.
+          headers: {ETag: {schema: {type: string}, description: '"<version>"'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterPageSize'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: putRegisterPageSize
+      summary: Save the register page size (reason, If-Match, audited) (0.15.4070)
+      description: |
+        0.15.4070. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise).
+        A whole number 10 to 500 (422 `validation_failed` at `/page_size`). 428 `precondition_required` without If-Match, 412
+        `precondition_failed` on a stale one. One audit row `register_page_size_update` with the value before and after and the reason.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegisterPageSizeInput'}
+      responses:
+        '200':
+          description: The saved page size.
+          headers: {ETag: {schema: {type: string}, description: '"<version>"'}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterPageSize'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/goals:
     get:
       tags: [settings]
@@ -35789,6 +35833,22 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    RegisterPageSize:
+      description: '0.15.4070. The page size of the register record lists (setting registers.page_size).'
+      type: object
+      required: [page_size, version, updated_at]
+      properties:
+        page_size: { type: integer, minimum: 10, maximum: 500, description: 'Rows a page. Default 100.' }
+        version: { type: integer, description: 'Seconds of the last change; 0 when never changed.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+    RegisterPageSizeInput:
+      description: '0.15.4070. Save the register page size.'
+      type: object
+      required: [reason, page_size]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        page_size: { type: integer, minimum: 10, maximum: 500 }
+      additionalProperties: false
     SettingsChangeLog:
       description: '0.15.433. The change log of the Dashboard settings or the Goals settings.'
       type: object
