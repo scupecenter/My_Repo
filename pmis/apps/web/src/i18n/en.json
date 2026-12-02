@@ -1878,6 +1878,14 @@
     "no_columns": "No date field is defined for this screen."
   },
   "cal": {
+    "engine_title": "Shared calendar engine",
+    "engine_on": "On. Working days are counted by the one shared engine.",
+    "engine_off": "Off. Every screen counts as it did before.",
+    "engine_note": "When on, the escalation of the notification policy counts working days with the default calendar, holidays taken out, and the dashboard calendar flag is read from the same engine.",
+    "engine_turn_on": "Turn the shared engine on",
+    "engine_turn_off": "Turn the shared engine off",
+    "engine_confirm_on": "Escalation will count holidays as non-working days. Write the reason.",
+    "engine_confirm_off": "Every screen goes back to the earlier counting. Write the reason.",
     "reminder_title": "Tentative holiday reminder",
     "reminder_note_one": "The System Admins are reminded {{count}} day before a tentative holiday.",
     "reminder_note_other": "The System Admins are reminded {{count}} days before a tentative holiday.",
