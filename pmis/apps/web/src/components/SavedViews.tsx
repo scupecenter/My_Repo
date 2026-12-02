@@ -136,23 +136,15 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>
       <Bookmark size={14} aria-hidden className="text-mute" />
       {foldersOn && foldersOf(items).length > 0 && (
-        <select className="input w-auto" aria-label={t('savedViews.folder')} title={t('savedViews.folder_hint')} data-testid="views-folder" value={folder} onChange={(e) => { setFolder(e.target.value); if (cur && e.target.value && folderOf(view) !== e.target.value) { setCur(''); apply(undefined); } }}>
-          <option value="">{t('savedViews.all_folders')}</option>
-          {foldersOf(items).map((f) => <option key={f} value={f}>{f}</option>)}
-        </select>
+        <PlainInput type="list" code="folder" value={folder} onChange={(v) => { setFolder(v); if (cur && v && folderOf(view) !== v) { setCur(''); apply(undefined); } }} extra={{ testid: 'views-folder', className: 'input w-auto', 'aria-label': t('savedViews.folder'), title: t('savedViews.folder_hint') }}
+          options={[{ value: '', label: t('savedViews.all_folders') }, ...foldersOf(items).map((f) => ({ value: f, label: f }))]} />
       )}
       <ViewTabs screen={screen} cur={cur} items={foldersOn && folder ? items.filter((v) => folderOf(v) === folder) : items} onPick={(id) => { setCur(id); apply(items.find((x) => x.id === id)); }} />
-      <select className="input w-auto md:hidden" aria-label={t('savedViews.label')} data-testid="views-select" value={cur}
-        onChange={(e) => { setCur(e.target.value); apply(items.find((x) => x.id === e.target.value)); }}>
-        <option value="">{t('savedViews.default')}</option>
-        {!!mine.length && <optgroup label={t('savedViews.mine')}>{mine.map((v) => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}</option>)}</optgroup>}
-        {!!shared.length && <optgroup label={t('savedViews.shared_with_me')}>{shared.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.owner.display_name}</option>)}</optgroup>}
-      </select>
+      <PlainInput type="list" code="view" value={cur} onChange={(v) => { setCur(v); apply(items.find((x) => x.id === v)); }} extra={{ testid: 'views-select', className: 'input w-auto md:hidden', 'aria-label': t('savedViews.label') }}
+        options={[{ value: '', label: t('savedViews.default') }, ...mine.map((v) => ({ value: v.id, group: t('savedViews.mine'), label: `${v.name}${v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}` })), ...shared.map((v) => ({ value: v.id, group: t('savedViews.shared_with_me'), label: `${v.name} · ${v.owner.display_name}` }))]} />
       {foldersOn && recent.length > 0 && (
-        <select className="input w-auto" aria-label={t('savedViews.recent')} title={t('savedViews.recent_hint')} data-testid="views-recent" value="" onChange={(e) => { const r = recent[Number(e.target.value)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }}>
-          <option value="">{t('savedViews.recent')}</option>
-          {recent.map((r, i) => <option key={i} value={i}>{Object.entries(r as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : String(v)}`).join(' · ').slice(0, 80) || '…'}</option>)}
-        </select>
+        <PlainInput type="list" code="recent" value="" onChange={(v) => { const r = recent[Number(v)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }} extra={{ testid: 'views-recent', className: 'input w-auto', 'aria-label': t('savedViews.recent'), title: t('savedViews.recent_hint') }}
+          options={[{ value: '', label: t('savedViews.recent') }, ...recent.map((r, i) => ({ value: String(i), label: Object.entries(r as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : String(v)}`).join(' · ').slice(0, 80) || '…' }))]} />
       )}
       {view?.stripped_columns ? <span className="chip bg-waitBg text-waitInk" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</span> : null}
       {view?.owner_left && <span className="chip bg-lateBg text-lateInk" data-testid="views-owner-left">{t('savedViews.owner_left')}</span>}
@@ -169,9 +161,9 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view?.can_edit && <button type="button" className="btn px-2" data-testid="views-delete" aria-label={t('savedViews.deactivate')} title={t('savedViews.deactivate')}
         onClick={() => ops.deactivate.mutate({ view, reason: view.is_owner ? undefined : t('savedViews.deactivate') }, { onSuccess: () => { setCur(''); toast(t('savedViews.deactivated')); }, onError: fail })}><Trash2 size={14} aria-hidden /></button>}
       {naming
-        ? <>{foldersOn && <input className="input w-32" data-testid="views-folder-name" aria-label={t('savedViews.folder')} placeholder={t('savedViews.folder')} maxLength={60} list={`views-folders-${screen}`} value={newFolder} onChange={(e) => setNewFolder(e.target.value)} />}
+        ? <>{foldersOn && <PlainInput type="text" code="folder_name" value={newFolder} onChange={setNewFolder} extra={{ testid: 'views-folder-name', className: 'input w-32', 'aria-label': t('savedViews.folder'), placeholder: t('savedViews.folder'), maxLength: 60, list: `views-folders-${screen}` }} />}
           {foldersOn && <datalist id={`views-folders-${screen}`}>{foldersOf(items).map((f) => <option key={f} value={f} />)}</datalist>}
-          <input className="input w-40" data-testid="views-name" aria-label={t('savedViews.name')} placeholder={t('savedViews.name')} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
+          <PlainInput type="text" code="name" value={name} onChange={setName} extra={{ testid: 'views-name', className: 'input w-40', 'aria-label': t('savedViews.name'), placeholder: t('savedViews.name'), maxLength: 120, onKeyDown: (e) => { if (e.key === 'Enter') save(); } }} />
           <button type="button" className="btn btn-accent" data-testid="views-name-ok" disabled={ops.create.isPending} onClick={save}>{t('common.save')}</button></>
         : <button type="button" className="btn" data-testid="views-save" onClick={() => setNaming(true)}>{t('savedViews.save')}</button>}
       {sharing && <ShareDialog view={sharing} scope={q.data?.can_share ?? 'none'} manager={!!q.data?.can_manage} onClose={() => setSharing(null)}
@@ -240,20 +232,20 @@ function ShareDialog({ view, scope, manager, onClose, onSave, busy }: {
       <div><div className="mb-1 text-sm font-semibold">{t('savedViews.people')}</div><PeoplePicker id="views-share-people" value={people} onChange={setPeople} /></div>
       {rolesQ.isSuccess && !!rolesQ.data.length && (
         <fieldset className="max-h-32 overflow-y-auto text-sm" data-testid="views-share-roles"><legend className="font-semibold">{t('savedViews.roles')}</legend>
-          {rolesQ.data.filter((r) => r.is_active).map((r) => <label key={r.id} className="flex items-center gap-2"><input type="checkbox" checked={roles.has(r.id)} onChange={() => setRoles((s) => flip(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
+          {rolesQ.data.filter((r) => r.is_active).map((r) => <label key={r.id} className="flex items-center gap-2"><PlainInput type="yes_no" code={`role_${r.id}`} value={roles.has(r.id) ? 'true' : ''} onChange={() => setRoles((s) => flip(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
         </fieldset>
       )}
       {regionsQ.isSuccess && !!regionsQ.data.length && (
         <fieldset className="text-sm" data-testid="views-share-regions"><legend className="font-semibold">{t('savedViews.regions')}</legend>
           <p className="text-xs text-mute">{t('savedViews.regions_hint')}</p>
           <div className="flex flex-wrap gap-x-4">
-            {regionsQ.data.map((r) => <label key={r.id} className="flex items-center gap-2"><input type="checkbox" data-testid={`views-share-region-${r.id}`} checked={regions.has(r.id)} onChange={() => setRegions((s) => flipN(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
+            {regionsQ.data.map((r) => <label key={r.id} className="flex items-center gap-2"><PlainInput type="yes_no" code={`region_${r.id}`} value={regions.has(r.id) ? 'true' : ''} onChange={() => setRegions((s) => flipN(s, r.id))} extra={{ testid: `views-share-region-${r.id}` }} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
           </div>
         </fieldset>
       )}
       {groupsQ.isSuccess && !!groupsQ.data.length && (
         <fieldset className="max-h-32 overflow-y-auto text-sm" data-testid="views-share-groups"><legend className="font-semibold">{t('savedViews.groups')}</legend>
-          {groupsQ.data.map((g) => <label key={g.id} className="flex items-center gap-2"><input type="checkbox" checked={groups.has(g.id)} onChange={() => setGroups((s) => flip(s, g.id))} />{g.name}</label>)}
+          {groupsQ.data.map((g) => <label key={g.id} className="flex items-center gap-2"><PlainInput type="yes_no" code={`group_${g.id}`} value={groups.has(g.id) ? 'true' : ''} onChange={() => setGroups((s) => flip(s, g.id))} />{g.name}</label>)}
         </fieldset>
       )}
     </FormDialog>

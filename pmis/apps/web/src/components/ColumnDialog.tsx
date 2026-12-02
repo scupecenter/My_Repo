@@ -161,8 +161,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
         <fieldset className="space-y-2 rounded border border-line p-3" data-testid="col-list-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.list_legend')}</legend>
           <div className="flex gap-4 text-sm">
-            <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-existing" checked={!newList} onChange={() => setNewList(false)} />{t('regcols.list_existing')}</label>
-            <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-new" checked={newList} onChange={() => setNewList(true)} />{t('regcols.list_new')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="radio" code="list_existing" value={!newList ? 'true' : ''} onChange={() => setNewList(false)} extra={{ testid: 'col-list-existing', name: 'col-list-mode' }} />{t('regcols.list_existing')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="radio" code="list_new" value={newList ? 'true' : ''} onChange={() => setNewList(true)} extra={{ testid: 'col-list-new', name: 'col-list-mode' }} />{t('regcols.list_new')}</label>
           </div>
           {!newList
             ? <PlainInput type="list" code="catalogue" value={catalogue} onChange={setCatalogue} extra={{ testid: 'col-list-pick', className: 'input', 'aria-label': t('regcols.list_existing') }} options={[{ value: '', label: t('regcols.list_pick') }, ...(lists.data ?? []).map((c) => ({ value: c.code, label: (i18n.language === 'ar' && c.name_ar) || c.name_en }))]} />
@@ -212,7 +212,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       <fieldset className="rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t('regcols.visibility')}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {(['in_list', 'in_filter', 'in_template', 'in_export'] as const).map((k) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`col-${k}`} checked={vis[k]} onChange={() => flip(k)} />{t(`regcols.${k}`)}</label>)}
+          {(['in_list', 'in_filter', 'in_template', 'in_export'] as const).map((k) => <label key={k} className="flex items-center gap-1"><PlainInput type="yes_no" code={k} value={vis[k] ? 'true' : ''} onChange={() => flip(k)} extra={{ testid: `col-${k}` }} />{t(`regcols.${k}`)}</label>)}
         </div>
       </fieldset>
 
