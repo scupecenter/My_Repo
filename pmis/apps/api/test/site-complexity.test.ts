@@ -43,7 +43,9 @@ const EXPECTED_COEFF_SQL = `
     JOIN public.task_definitions td ON td.workflow_id = s.workflow_version_id AND td.code = k.task_code
     JOIN public.task_instances t ON t.site_id = s.id AND t.task_def_id = td.id
     WHERE s.is_active AND s.overall_status IS DISTINCT FROM 'cancelled'
-      AND t.state NOT IN ('na', 'skipped') AND NOT t.is_na
+      -- 0879: the pipeline call below passes p_excl true, so its coefficient map skips admin-override
+      -- task instances; the expectation mirrors that (an unfiltered call keeps the 0593/0871 map exactly).
+      AND t.state NOT IN ('na', 'skipped') AND NOT t.is_na AND NOT t.admin_override
   ), sw AS (SELECT site_id, min(site_code) AS site_code, sum(iw) AS w FROM si GROUP BY site_id),
   av AS (SELECT avg(w) AS a FROM sw)
   SELECT sw.site_code, sw.w::float8 AS w, av.a::float8 AS av,

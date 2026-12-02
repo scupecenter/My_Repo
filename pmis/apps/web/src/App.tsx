@@ -3,20 +3,23 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
-import { useSession } from '@/api/hooks';
+import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
+import { Portal, guestAssignment } from '@/pages/Portal';
 import { PeopleAdminLayout } from '@/components/PeopleAdmin';
 import { Approvals } from '@/pages/Approvals';
 import { Field } from '@/pages/Field';
 import { Inbox } from '@/pages/Inbox';
+import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
 import { CompanyRecords } from '@/pages/CompanyRecords';
 import { Workload } from '@/pages/Workload';
 import { Dashboard } from '@/pages/Dashboard';
+import { SharedDashboard } from '@/components/DashboardShare';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
@@ -114,6 +117,26 @@ function gated(session: Session) {
   if (session.must_change_password) return <ChangePassword forced />;
   if (session.needs_employee_id) return <EmployeeId />;
   if (session.status === 'pending_assignment') return <Pending session={session} />;
+  return <GuestOrStaff />;
+}
+
+/** A guest account sees only the calm read-only portal (spec `docs/spec/client-readonly-portal.md`); the staff shell never renders for it. */
+function GuestOrStaff() {
+  const me = useMe(true);
+  if (me.isLoading || !me.data) return null;
+  if (guestAssignment(me.data)) {
+    return (
+      <Routes>
+        <Route path="portal" element={<Portal me={me.data} />} />
+        <Route path="change-password" element={<ChangePassword />} />
+        <Route path="*" element={<Navigate to="/portal" replace />} />
+      </Routes>
+    );
+  }
+  return staffRoutes();
+}
+
+function staffRoutes() {
   return (
     <Routes>
       <Route element={<Shell />}>
@@ -126,6 +149,7 @@ function gated(session: Session) {
         <Route path="my-work/daily-plan" element={<DailyPlan />} />
         <Route path="approvals" element={<Approvals />} />
         <Route path="inbox" element={<Inbox />} />
+        <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
         <Route path="companies" element={<Companies />} />
@@ -133,6 +157,7 @@ function gated(session: Session) {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
