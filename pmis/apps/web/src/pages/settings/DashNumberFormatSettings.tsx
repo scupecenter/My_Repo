@@ -11,8 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
- * open threads only. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_number_format). Display only.
+ * Settings > Screens > Dashboard, card (DB-P12, migration 1071): the one number format of the dashboard (thousands separator, digit style). Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_number_format). Display only.
  */
 export function DashNumberFormatSettings() {
   const { t } = useTranslation();

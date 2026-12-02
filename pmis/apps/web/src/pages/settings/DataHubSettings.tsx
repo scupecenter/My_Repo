@@ -1,5 +1,6 @@
 import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { DATA_HUB_SEED, HUB_SCREENS, HUB_VIEWS, HUB_WIDGETS, type HubScreen, type HubView, type HubWidget, type UiDataHub } from '@/api/dataHub';
@@ -27,7 +28,7 @@ export function DataHubSettings() {
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
   const inShell = useSettingsPageBar({ id: 'dh', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'dh-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dh-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const base: UiDataHub = { ...DATA_HUB_SEED, ...saved.data_hub, widgets: { ...DATA_HUB_SEED.widgets, ...saved.data_hub?.widgets }, default_view: { ...DATA_HUB_SEED.default_view, ...saved.data_hub?.default_view } };
   const v = f ?? base;
