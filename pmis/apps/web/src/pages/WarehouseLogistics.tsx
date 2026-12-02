@@ -39,12 +39,9 @@ export function ReorderLimits() {
     <div data-testid="wh-reorder">
       <p className="mb-2 text-sm text-mute">{t('wh.rl_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} />{t('wh.rl_only_below')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="below" value={below ? 'true' : ''} onChange={(v) => setBelow(v === 'true')} extra={{ testid: 'wh-rl-below' }} />{t('wh.rl_only_below')}</label>
         {admin && (
-          <select className="input ms-auto w-auto" aria-label={t('wh.rl_add')} data-testid="wh-rl-add" value="" onChange={(e) => { const i = free.find((x) => x.id === e.target.value); if (i) open(i.id, `${i.code}`); }}>
-            <option value="">{t('wh.rl_add')}</option>
-            {free.map((i) => <option key={i.id} value={i.id}>{i.code}</option>)}
-          </select>
+          <PlainInput type="list" code="add" value="" onChange={(v) => { const i = free.find((x) => x.id === v); if (i) open(i.id, `${i.code}`); }} extra={{ testid: 'wh-rl-add', className: 'input ms-auto w-auto', 'aria-label': t('wh.rl_add') }} options={[{ value: '', label: t('wh.rl_add') }, ...free.map((i) => ({ value: i.id, label: i.code }))]} />
         )}
       </div>
       <div className="card overflow-x-auto">
@@ -101,10 +98,7 @@ export function SupplierReturns() {
     <div data-testid="wh-rma">
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-rma-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">{t('wh.rma_all')}</option>
-          {['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => <option key={s} value={s}>{t(`wh.rma_${s}`)}</option>)}
-        </select>
+        <PlainInput type="list" code="status" value={status} onChange={setStatus} extra={{ testid: 'wh-rma-filter', className: 'input w-auto', 'aria-label': t('wh.status') }} options={[{ value: '', label: t('wh.rma_all') }, ...['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => ({ value: s, label: t(`wh.rma_${s}`) }))]} />
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
       <div className="card overflow-x-auto">
