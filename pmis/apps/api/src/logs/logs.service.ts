@@ -12,12 +12,14 @@ import { IdempotencyService } from '../common/idempotency.service';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { Query, isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { attachmentHeader } from '../documents/naming';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { applyContext, jobContext, parseDevice } from './context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
+import { limit } from '../ops/ops-limits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/;
@@ -28,7 +30,6 @@ const SEC_EVENTS = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mi
 /** "Online" = real activity inside this window (contract ActiveSession.status). */
 export const PRESENCE_MINUTES = 5;
 /** Rows per log export file (owner answer Q170): a larger export is refused with 422 `too_many_rows`, never cut. */
-export const EXPORT_MAX_ROWS = 100_000;
 const SEVERITIES = ['info', 'low', 'medium', 'high', 'critical'] as const;
 
 type UserRef = { id: string; display_name: string; employee_id: string | null } | null;
@@ -158,12 +159,15 @@ interface JobRow { id: string; requested_by: string; scope: { kind?: string; fil
 export class LogsService {
   private readonly log = new Logger('Logs');
   private readonly running = new Set<Promise<void>>();
-  /** The cap per export file (EXPORT_MAX_ROWS; a test lowers it instead of writing 100 000 rows). */
-  exportMaxRows = EXPORT_MAX_ROWS;
+  private exportMaxRowsOverride: number | undefined;
+  /** The cap per export file: the export.max_rows limit (Settings > Security > Limits). A test sets it instead of writing 100 000 rows. */
+  get exportMaxRows(): number { return this.exportMaxRowsOverride ?? limit('export.max_rows'); }
+  set exportMaxRows(v: number) { this.exportMaxRowsOverride = v; }
 
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
     private readonly sessions: SessionService,
     private readonly idem: IdempotencyService,
     private readonly storage: StorageService,
@@ -240,6 +244,8 @@ export class LogsService {
     const rows = await this.db.tx.$queryRaw<(AuditRow & { win_n?: bigint })[]>(this.auditSql(f, limit + 1, adv));
     const u = await this.users(rows.flatMap((r) => [r.actor_id, r.on_behalf_of]));
     const out = this.page(rows.map((r) => this.auditDto(r, u)), limit, (l) => [l.at, String(l.id)]);
+    // N-092 (0899): a served audit-log page is an 'audit' who-viewed row when that type is on.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('audit'::text, 'list'::text, NULL::uuid, NULL::int)`);
     return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
   }
 
@@ -558,6 +564,7 @@ export class LogsService {
 
   async retention(auth: AuthContext) {
     await this.requireSettingsView(auth);
+    await this.access.requireSecuritySettingsView();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_retention_json() AS j`;
     return this.settingsDto(r[0]!.j);
   }
@@ -575,6 +582,7 @@ export class LogsService {
 
   async alertSettings(auth: AuthContext) {
     await this.requireSettingsView(auth);
+    await this.access.requireSecuritySettingsView();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_alert_settings_json() AS j`;
     return this.settingsDto(r[0]!.j);
   }
@@ -768,6 +776,8 @@ function alertDetail(rule: string, d: Record<string, unknown> | null): string | 
     case 'retention_reduced': return `Retention reduced (audit row ${String(d.audit_id)}).`;
     case 'audit_integrity_failure': return `${String(d.log)} log: ${String(d.break_count)} break(s).`;
     case 'backup_missing': return d.last_success_at ? `Last successful backup: ${String(d.last_success_at)}. The window is ${String(d.window_hours)} hours.` : `No successful backup is recorded. The window is ${String(d.window_hours)} hours.`;
+    case 'backup_late': return typeof d.message === 'string' ? d.message : null;
+    case 'job_failed': return `Job ${String(d.job)}: ${String(d.error)}`;
     default: return null;
   }
 }

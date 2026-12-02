@@ -21,6 +21,24 @@ const Routed = () => (
 );
 
 describe('Templates page', () => {
+  it('Exports tab (0.15.269): the log of the exports with scope, state, rows, expiry and a download with a hint; the schedule link is for the admin; the templates stay on the other tab', async () => {
+    await signIn('pm');
+    await api.post('/exports/master', { body: { parts: ['car_dispatcher', 'incidents'] } });
+    renderApp(<Routed />, { route: '/templates' });
+    const u = userEvent.setup();
+    await screen.findByTestId('tpl-row-TPL-GECOL');
+    expect(screen.queryByTestId('export-log')).not.toBeInTheDocument();
+    await u.click(screen.getByTestId('tpl-tab-exports'));
+    expect(await screen.findByTestId('export-log')).toBeInTheDocument();
+    expect(screen.queryByTestId('tpl-row-TPL-GECOL')).not.toBeInTheDocument();
+    const row = await waitFor(() => { const r = screen.getByTestId('exlog-table').querySelector('tbody tr'); expect(r).not.toBeNull(); return r as HTMLElement; }, { timeout: 10000 });
+    expect(row).toHaveTextContent('Parts');
+    expect(screen.getByTestId('exlog-schedule-link')).toHaveAttribute('href', '/admin/settings/data/export');
+    await waitFor(() => expect(row.querySelector('button[aria-label="Download"]')).not.toBeNull(), { timeout: 10000 });
+    await u.click(screen.getByTestId('tpl-tab-templates'));
+    expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+  });
+
   it('lists the approved template of each register with its version and downloads it blank or pre-filled', async () => {
     await signIn('pm');
     const asked: string[] = [];
@@ -86,6 +104,9 @@ describe('Templates page', () => {
     await userEvent.click(await screen.findByTestId('tpl-upload-TPL-GECOL'));
     expect(await screen.findByTestId('template-upload-dialog')).toHaveTextContent('رفع');
     expect(screen.getByTestId('template-upload-dialog')).toHaveTextContent('يُرفض الملف المأخوذ من إصدار أقدم');
+    // N-038: the size and row limits come from the server, before a file is chosen
+    await waitFor(() => expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('5'));
+    expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('2000');
   });
 });
 
@@ -126,7 +147,7 @@ describe('Batch review with the shapes of the real API', () => {
     expect(screen.getByTestId('batch-cell-error-6-request_date')).toHaveTextContent('GECOL Request Date');
     expect(screen.getByTestId('batch-cell-error-6-survey_date')).toHaveTextContent('Cells must hold values, not formulas.');
     expect(screen.getByTestId('batch-decision-3')).toHaveTextContent('Held: previous version open');
-    expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row(s) wait for the previous version');
+    expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row waits for the previous version');
     expect(screen.getByTestId('batch-open-record-2').getAttribute('href')).toBe('/registers/gecol?record=a0000000-0000-4000-8000-000000000050');
     expect(screen.getByTestId('batch-count-held')).toHaveTextContent('1 held');
     await u.click(screen.getByTestId('batch-approve-all'));

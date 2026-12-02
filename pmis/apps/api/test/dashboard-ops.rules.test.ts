@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   ptwCheckGaps,
+  phaseScope,
+  autoMonthlyOnAir,
+  targetInForce,
   PTW_CHECK_KEYS,
   AGE_BUCKETS,
   ageBucket,
   bucketAges,
   receivePct,
   scorecardSummary,
+  compareContractors,
+  approvalsByRole,
+  changesSummary,
+  actionsSummary,
+  financeSummary,
+  invoiceAges,
   firstPassPct,
   meanDays,
   ScorecardItem,
@@ -166,5 +175,198 @@ describe("item 6 rules: quality (0.15.203)", () => {
     expect(firstPassPct(9, 1)).toBe(90);
     expect(firstPassPct(1, 2)).toBe(33.3);
     expect(firstPassPct(3, 0)).toBe(100);
+  });
+});
+
+describe("item 7 rules: pending approvals by role (0.15.204)", () => {
+  const row = (role_id: string | null, days: number, state: string, name_en = "PM") => ({
+    role_id,
+    name_en: role_id ? name_en : null,
+    name_ar: null,
+    days,
+    state,
+  });
+
+  it("groups the waiting tasks by role, most waiting first, and counts the unassigned", () => {
+    const r = approvalsByRole([
+      row("r1", 3, "in_review", "PM"),
+      row("r1", 40, "in_approval", "PM"),
+      row("r2", 9, "in_review", "QC"),
+      row(null, 20, "in_review"),
+    ]);
+    expect(r.total).toBe(4);
+    expect(r.review).toBe(3);
+    expect(r.approve).toBe(1);
+    expect(r.unassigned).toBe(1);
+    expect(r.by_role.map((x) => x.role_id)).toEqual(["r1", "r2"]);
+    expect(r.by_role[0]?.count).toBe(2);
+    expect(r.by_role[0]?.oldest_days).toBe(40);
+    expect(r.by_role[0]?.buckets.find((b) => b.key === "over_30")?.count).toBe(1);
+    expect(r.waiting.total).toBe(4);
+    expect(r.waiting.oldest_days).toBe(40);
+  });
+
+  it("answers an empty shape when nothing waits", () => {
+    const r = approvalsByRole([]);
+    expect(r.total).toBe(0);
+    expect(r.review).toBe(0);
+    expect(r.approve).toBe(0);
+    expect(r.unassigned).toBe(0);
+    expect(r.by_role).toEqual([]);
+    expect(r.waiting.total).toBe(0);
+    expect(r.waiting.oldest_days).toBeNull();
+  });
+});
+
+describe("item 8 rules: change requests and meeting actions (0.15.205)", () => {
+  it("counts the pending change requests per kind with their ages and the approved ones not yet applied", () => {
+    const r = changesSummary([
+      { kind: "scope_change", status: "requested", days: 3 },
+      { kind: "scope_change", status: "requested", days: 40 },
+      { kind: "date_change", status: "requested", days: 10 },
+      { kind: "date_change", status: "approved", days: 90 },
+      { kind: "other", status: "rejected", days: 5 },
+      { kind: "other", status: "applied", days: 5 },
+    ]);
+    expect(r.pending).toBe(3);
+    expect(r.approved_not_applied).toBe(1);
+    expect(r.by_kind).toEqual([
+      { kind: "scope_change", count: 2 },
+      { kind: "date_change", count: 1 },
+    ]);
+    expect(r.pending_aging.oldest_days).toBe(40);
+    expect(r.pending_aging.buckets.find((b) => b.key === "over_30")?.count).toBe(1);
+  });
+
+  it("counts the open meeting actions, the overdue ones with their days late, and those without a due date", () => {
+    const r = actionsSummary([
+      { status: "open", days_overdue: 5 },
+      { status: "in_progress", days_overdue: 35 },
+      { status: "open", days_overdue: -3 },
+      { status: "open", days_overdue: null },
+      { status: "closed", days_overdue: 50 },
+      { status: "na", days_overdue: 50 },
+    ]);
+    expect(r.open).toBe(4);
+    expect(r.overdue).toBe(2);
+    expect(r.no_due_date).toBe(1);
+    expect(r.overdue_aging.oldest_days).toBe(35);
+  });
+
+  it("answers empty shapes when there is nothing", () => {
+    expect(changesSummary([]).pending).toBe(0);
+    expect(changesSummary([]).pending_aging.oldest_days).toBeNull();
+    expect(actionsSummary([]).overdue).toBe(0);
+  });
+});
+
+describe("item 9 rules: restricted financial summary (0.15.206)", () => {
+  const adv = (over: Partial<Parameters<typeof financeSummary>[0][number]>) => ({
+    state: "disbursed",
+    approved: 1000,
+    disbursed: 800,
+    returned: 0,
+    days_since_disbursed: 10,
+    assignment_id: "a1",
+    assignment_done: false,
+    amounts_hidden: false,
+    ...over,
+  });
+
+  it("sums the amounts, ages the open advances and splits the disbursed amount by assignment completion", () => {
+    const r = financeSummary([
+      adv({}),
+      adv({ assignment_id: "a2", assignment_done: true, disbursed: 500, days_since_disbursed: 45 }),
+      adv({ state: "settled", assignment_id: "a2", assignment_done: true, disbursed: 200, returned: 50 }),
+    ]);
+    expect(r.advances).toEqual({ total: 3, open: 2, hidden_amounts: 0 });
+    expect(r.amounts).toEqual({ approved: 3000, disbursed: 1500, returned: 50, open_disbursed: 1300 });
+    expect(r.open_aging.total).toBe(2);
+    expect(r.open_aging.oldest_days).toBe(45);
+    expect(r.achievement.assignments).toBe(2);
+    expect(r.achievement.completed).toBe(1);
+    expect(r.achievement.completion_pct).toBe(50);
+    expect(r.achievement.disbursed_on_completed).toBe(700);
+    expect(r.achievement.disbursed_on_open_work).toBe(800);
+  });
+
+  it("ages the open invoices from the invoice date and counts those past their due date (Paid and Cancelled are left out)", () => {
+    const r = invoiceAges([
+      { state: "Received", days_since_invoice: 5, days_past_due: -10 },
+      { state: "Approved", days_since_invoice: 40, days_past_due: 3 },
+      { state: "Paid", days_since_invoice: 90, days_past_due: 60 },
+      { state: "Cancelled", days_since_invoice: 70, days_past_due: 20 },
+      { state: null, days_since_invoice: null, days_past_due: null },
+    ]);
+    expect(r.open).toBe(3);
+    expect(r.overdue).toBe(1);
+    expect(r.aging.total).toBe(2);
+    expect(r.aging.oldest_days).toBe(40);
+  });
+
+  it("has no invoice figures without invoice records", () => {
+    expect(financeSummary([adv({})]).invoices).toBeNull();
+    expect(financeSummary([adv({})], [{ state: "Received", days_since_invoice: 1, days_past_due: null }]).invoices?.open).toBe(1);
+  });
+
+  it("counts a record with hidden amounts but adds no amount of it", () => {
+    const r = financeSummary([adv({ amounts_hidden: true, disbursed: 9999 }), adv({})]);
+    expect(r.advances.hidden_amounts).toBe(1);
+    expect(r.advances.total).toBe(2);
+    expect(r.amounts.disbursed).toBe(800);
+  });
+
+  it("answers an empty shape and no completion rate without assignments", () => {
+    const r = financeSummary([]);
+    expect(r.advances.total).toBe(0);
+    expect(r.amounts.disbursed).toBe(0);
+    expect(r.achievement.completion_pct).toBeNull();
+  });
+});
+
+describe('phase scope (0.15.367)', () => {
+  const row = (phase: string | null, sites: number, on_air: number) => ({ phase, sites, completed: 0, in_progress: sites - on_air, not_started: 0, on_hold: 0, on_air });
+  it('counts the sites per phase, derives the target from them and puts no phase last', () => {
+    const r = phaseScope([row(null, 4, 0), row('Phase 10', 10, 5), row('Phase 2', 20, 5)]);
+    expect(r.phases.map((p) => p.phase)).toEqual(['Phase 2', 'Phase 10', null]);
+    expect(r.phases[0]).toMatchObject({ sites: 20, target_sites: 20, progress_pct: 25 });
+    expect(r.total).toMatchObject({ sites: 34, target_sites: 34, on_air: 10, progress_pct: 29.4 });
+    expect(phaseScope([]).total).toMatchObject({ sites: 0, progress_pct: null });
+  });
+  it('spreads the sites not yet on air over the months left, never below one month', () => {
+    expect(autoMonthlyOnAir(30, '2027-03-01', '2026-11-27')).toEqual({ value: 8, months_left: 4 });
+    expect(autoMonthlyOnAir(30, '2026-11-01', '2026-11-27')).toEqual({ value: 30, months_left: 1 });
+    expect(autoMonthlyOnAir(30, null, '2026-11-27')).toEqual({ value: null, months_left: null });
+    expect(autoMonthlyOnAir(0, '2027-03-01', '2026-11-27')).toEqual({ value: null, months_left: null });
+  });
+});
+
+describe('target in force (0.15.367)', () => {
+  it('uses the typed number only while the manual override is on and the number is positive', () => {
+    expect(targetInForce(false, 4, 8)).toEqual({ value: 8, source: 'derived' });
+    expect(targetInForce(true, 4, 8)).toEqual({ value: 4, source: 'manual' });
+    expect(targetInForce(true, null, 8)).toEqual({ value: 8, source: 'derived' });
+    expect(targetInForce(true, 0, 8)).toEqual({ value: 8, source: 'derived' });
+    expect(targetInForce(false, null, null)).toEqual({ value: null, source: 'derived' });
+  });
+});
+
+describe('compareContractors (0.15.207, item 10)', () => {
+  const it1 = (n: string, over: Record<string, unknown> = {}) => ({
+    party_id: n, name: n, type: 'contractor', delay_days: 3, issues_open: 0,
+    snags: { total: 10, open: 4, overdue: 2, returned: 1 }, quality: { total: 20, failed: 1 }, level: 'amber' as const, ...over,
+  });
+  it('keeps the report order, shows the figures and no amounts', () => {
+    const r = compareContractors([it1('A'), it1('B', { quality: { total: 0, failed: 0 } })]);
+    expect(r.map((x) => x.name)).toEqual(['A', 'B']);
+    expect(r[0]).toMatchObject({ snags_open: 4, snags_overdue: 2, quality_failed: 1, quality_fail_pct: 5 });
+    expect(r[1]?.quality_fail_pct).toBeNull();
+    expect(Object.keys(r[0] ?? {}).some((k) => /amount|value|cost/.test(k))).toBe(false);
+  });
+  it('is capped at the limit', () => {
+    const many = Array.from({ length: 15 }, (_, i) => it1(`P${i}`));
+    expect(compareContractors(many)).toHaveLength(10);
+    expect(compareContractors(many, 3)).toHaveLength(3);
+    expect(compareContractors([])).toEqual([]);
   });
 });

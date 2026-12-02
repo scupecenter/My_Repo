@@ -76,7 +76,7 @@ function slotsOfRecord(key: string, id: string): DocumentSlot[] | null {
 // ---------------------------------------------------------------- Q132: snags
 const TYPES: SnagType[] = [
   { id: uid('snagtype-QC_GENERAL'), code: 'QC_GENERAL', name_en: 'General QC snag', name_ar: 'ملاحظة جودة عامة', photo_rules: { min_count: 1, shot_types: [], formats: ['JPG', 'PNG', 'HEIC'], max_size_mb: 20 }, stream: null, blocking_rule: 'always', blocks_preliminary_acceptance: true, is_active: true, version: 1 },
-  { id: uid('snagtype-CRACK'), code: 'CRACK', name_en: 'Concrete crack', name_ar: 'شرخ خرساني', photo_rules: { min_count: 2, shot_types: ['wide', 'close'], formats: ['JPG'], max_size_mb: 20 }, stream: 'CW', blocking_rule: 'by_severity', blocks_preliminary_acceptance: true, is_active: true, version: 1 },
+  { id: uid('snagtype-CRACK'), code: 'CRACK', name_en: 'Concrete crack', name_ar: 'شرخ خرساني', photo_rules: { min_count: 2, shot_types: ['wide', 'close'], formats: ['JPG', 'WEBM', 'MP4'], max_size_mb: 20 }, stream: 'CW', blocking_rule: 'by_severity', blocks_preliminary_acceptance: true, is_active: true, version: 1 },
 ];
 // ---------------------------------------------------------------- P6 (contract 0.12.4): severities (Q233) and the documents / QC settings (Q229, Q232)
 const SEVERITIES_SEED: SnagSeverity[] = [
@@ -210,7 +210,7 @@ export const qcHandlers = [
     if (b.identity) {
       const idn = b.identity, site = detail(siteIndex(id)), m = siteMeta(siteIndex(id));
       const bad = (path: string, code: string) => errs.push({ path: `/identity/${path}`, code });
-      for (const k of Object.keys(idn)) if (!['name', 'name_ar', 'latitude', 'longitude', 'region_id', 'cluster_code', 'site_code'].includes(k)) bad(k, 'unknown_field');
+      for (const k of Object.keys(idn)) if (!['name', 'name_ar', 'address', 'latitude', 'longitude', 'region_id', 'cluster_code', 'site_code'].includes(k)) bad(k, 'unknown_field');
       if ('site_code' in idn) bad('site_code', 'immutable');                                 // the Site ID never changes
       if ('name' in idn) {
         const v = String(idn.name ?? '').trim();
@@ -221,6 +221,14 @@ export const qcHandlers = [
         const v = idn.name_ar === null ? '' : String(idn.name_ar).trim(), was = site.name_ar ?? '';
         if (v.length > 200) bad('name_ar', 'too_long'); else if (v === was) bad('name_ar', 'unchanged');
         else drafts.push({ field: 'name_ar', old_value: was || '(none)', new_value: v || '(none)' });
+      }
+      if ('address' in idn) {
+        if (typeof idn.address !== 'string' && idn.address !== null) bad('address', 'invalid');
+        else {
+          const v = idn.address === null ? '' : String(idn.address).trim(), was = site.address ?? '';
+          if (v.length > 500) bad('address', 'too_long'); else if (v === was) bad('address', 'unchanged');
+          else drafts.push({ field: 'address', old_value: was || '(none)', new_value: v || '(none)' });
+        }
       }
       if ('latitude' in idn || 'longitude' in idn) {
         const lat = idn.latitude, lon = idn.longitude;

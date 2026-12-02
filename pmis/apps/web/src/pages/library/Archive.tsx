@@ -10,12 +10,14 @@ import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetti
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { LibraryTabs } from './LibraryTabs';
 import { PageHeader } from '@/components/PageHeader';
+import { LayoutPanel } from '@/components/LayoutPanel';
 import { SavedViews } from '@/components/SavedViews';
 import { EmptyState, QueryFallback } from '@/components/States';
-import { ColumnMenu, DensityToggle, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
-import { DisplayMenu, displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
+import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
+import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar, toCsv } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
+import { StateChip } from '@/components/TableKit';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
 
@@ -26,7 +28,7 @@ export const STATUS_TONE: Record<LibraryDocStatus, string> = {
 };
 export function StatusChip({ status }: { status: LibraryDocStatus }) {
   const { t } = useTranslation();
-  return <span className={`chip ${STATUS_TONE[status]}`} data-testid="lib-status" data-status={status}>{t(`lib.status.${status}`)}</span>;
+  return <StateChip tone={STATUS_TONE[status]} testid="lib-status" stateAttr={status}>{t(`lib.status.${status}`)}</StateChip>;
 }
 
 /** Library > Archive (W5): one card per document type with a file or a generated copy, grouped by stream, with the counts approved, waiting review, missing. */
@@ -73,7 +75,7 @@ export function LibraryArchive() {
 
 const COLS: ColDef[] = [ROWNO_COL, { id: 'site', w: 120, min: 90, pinned: true }, { id: 'site_name', w: 200, min: 120 }, { id: 'region', w: 110, min: 80 }, { id: 'cluster', w: 110, min: 80 },
   { id: 'doc_type', w: 220, min: 120 }, { id: 'doc_number', w: 170, min: 110 }, { id: 'version', w: 80, min: 60 }, { id: 'status', w: 160, min: 110 }, { id: 'task', w: 200, min: 120 },
-  { id: 'uploaded_by', w: 170, min: 110 }, { id: 'uploaded_at', w: 120, min: 100 }, { id: 'approved_by', w: 170, min: 110 }, { id: 'approved_at', w: 120, min: 100 }, { id: 'actions', w: 150, min: 120 }];
+  { id: 'uploaded_by', w: 170, min: 110 }, { id: 'uploaded_at', w: 120, min: 100 }, { id: 'approved_by', w: 170, min: 110 }, { id: 'approved_at', w: 120, min: 100 }, { id: 'signed', w: 110, min: 90 }, { id: 'stamped', w: 110, min: 90 }, { id: 'actions', w: 150, min: 120 }];
 const EMPTY = { q: '', superseded: '' };
 
 /** The preview of an uploaded file (from the existing audited download): images and PDFs in a sandboxed frame, nothing else. */
@@ -129,6 +131,14 @@ function VersionHistory({ row, onClose }: { row: LibraryArchiveRow; onClose: () 
   );
 }
 
+/** 0474: the signed or stamped marker of the current version; "Needed" when the document type asks for it and no version carries it. Informs only. */
+function MarkChip({ yes, needed, label, id }: { yes?: boolean | null; needed?: boolean; label: string; id: string }) {
+  const { t } = useTranslation();
+  if (yes) return <span className="chip bg-doneBg text-doneInk" data-testid={`lib-mark-${id}`}>{label}</span>;
+  if (needed && yes !== null && yes !== undefined) return <span className="chip bg-waitBg text-waitInk" data-testid={`lib-mark-needed-${id}`}>{t('lib.mark_needed')}</span>;
+  return <Empty />;
+}
+
 /** One row of the Archive list. */
 function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: number; tbl: TableApi; onPreview: (r: LibraryArchiveRow) => void; onHistory: (r: LibraryArchiveRow) => void }) {
   const gate = useDownloadGate();
@@ -151,6 +161,8 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
       case 'uploaded_at': return r.uploaded_at ? String(r.uploaded_at).slice(0, 10) : <Empty />;
       case 'approved_by': return r.approved_by ? <Trunc text={r.approved_by.display_name} /> : <Empty />;
       case 'approved_at': return r.approved_at ?? <Empty />;
+      case 'signed': return <MarkChip yes={r.signed} needed={r.needs_signature} label={t('docs.signed')} id={`signed-${r.key}`} />;
+      case 'stamped': return <MarkChip yes={r.stamped} needed={r.needs_stamp} label={t('docs.stamped')} id={`stamped-${r.key}`} />;
       default: return (
         <span className="flex items-center gap-1">
           {r.file_id && <Tip text={t('lib.preview_file')}><button type="button" className="btn px-1.5 py-0.5" aria-label={t('lib.preview_file')} data-testid={`lib-row-preview-${r.key}`} onClick={() => onPreview(r)}><Eye size={14} /></button></Tip>}
@@ -204,6 +216,7 @@ export function ArchiveList() {
         site: r.site_code, site_name: r.site_name ?? '', region: r.region_name ?? '', cluster: r.cluster ?? '', doc_type: `${r.doc_code} ${r.doc_name_en}`, doc_number: r.doc_number ?? '',
         version: r.version ? String(r.version) : '', status: t(`lib.status.${r.status}`), task: r.task_code ?? r.register_key ?? '', uploaded_by: r.uploaded_by?.display_name ?? '',
         uploaded_at: r.uploaded_at ? String(r.uploaded_at).slice(0, 10) : '', approved_by: r.approved_by?.display_name ?? '', approved_at: r.approved_at ?? '',
+        signed: r.signed ? t('common.yes') : '', stamped: r.stamped ? t('common.yes') : '',
       } as Record<string, string>)[id] ?? '';
       const blob = new Blob(['\ufeff', toCsv(['#', ...cols.map((c) => label(c.id))], all.map((r, i) => [i + 1, ...cols.map((c) => val(r, c.id))]))], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
@@ -224,7 +237,7 @@ export function ArchiveList() {
     <div data-testid="page-library-archive-list" data-doc={docCode}>
       <PageHeader title={title} subtitle={t('lib.lifecycle_note')} context={<Link to="/library/archive" className="btn ms-auto px-2 py-1 text-xs" data-testid="lib-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('lib.back')}</Link>} />
       <TableToolbar testid="lib-archive-toolbar"
-        views={<SavedViews screen="library-archive" value={{ q, superseded: superseded ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={EMPTY} table={tbl}
+        views={<SavedViews screen="library-archive" sharedScreen value={{ q, superseded: superseded ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={EMPTY} table={tbl}
           onApply={(v) => { const x = v as Record<string, unknown>; setParams({ q: String(x.q ?? ''), superseded: String(x.superseded ?? ''), adv: encodeFilter((v as { advanced?: FilterTree }).advanced) }); }} />}
         search={<SearchBox testid="lib-archive-search" value={q} onChange={(v) => setParams({ q: v })} placeholder={t('lib.search_docs')} />}
         filter={<UnifiedFilter screen="library-archive" value={advTree} onChange={(tree) => setParams({ adv: encodeFilter(tree) })} onClearAll={() => setParams({ adv: '', superseded: '' })}
@@ -232,11 +245,10 @@ export function ArchiveList() {
         extra={<PastedChip search={rows.data?.pages[0]?.search} />}
         count={<TableCount testid="lib-archive-count" noun="documents" total={counts?.total} filtered={counts?.filtered} active={active} onClear={() => setParams({ q: '', adv: '', superseded: '' })} />}
         primary={<Tip text={t('lib.zip')}><button type="button" className="btn" data-testid="lib-archive-zip" aria-label={t('lib.zip')} disabled={zipping || gate.exportLocked || !items.some((r) => r.file_id)} title={gate.note(gate.exportLocked)} onClick={() => void zip()}><FileArchive size={16} /></button></Tip>}
-        columns={<ColumnMenu api={tbl} label={label} />}
-        density={<DensityToggle api={tbl} />}
-        display={<DisplayMenu api={tbl} />}
+        columns={<ColumnMenu density={false} api={tbl} label={label} />}
+        layout={<LayoutPanel testid="lib-archive-layout" table={tbl} />}
         exporter={<Tip text={t('tstd.export_view')}><button type="button" className="btn" data-testid="lib-archive-export" aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void exportView()}><Download size={16} /></button></Tip>} />
-      <div className="card gx overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
+      <div className="card gx relative overflow-auto" {...displayAttrs(tbl.display)} data-testid="lib-archive-table" role="table" aria-label={title}>
         <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="lib-archive-head" /></div>
         <div role="rowgroup" style={{ minWidth: totalWidth(tbl.cols, false) }}>
           {items.map((r) => <Row key={r.key} r={r} n={++n} tbl={tbl} onPreview={setPreview} onHistory={setHistory} />)}

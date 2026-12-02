@@ -3,7 +3,7 @@
 NestJS 11, TypeScript strict, Prisma 6 client, PostgreSQL 16. Built so far: local sign-in (ADR 0012), `/me`, users and groups
 administration. Contract: `../../contracts/openapi.yaml` (0.3.0). Every route not in that list answers problem+json 404 `not_found`.
 
-## Commands (Node 22, npm)
+## Commands (Node 24, npm)
 
 ```
 npm ci                 # installs and generates the Prisma client (postinstall)
@@ -28,7 +28,7 @@ Document files and zip exports (ADR 0008): `STORAGE_DIR` (local disk, the defaul
 ## Tests
 
 `test/global-setup.ts` creates two fresh databases (`pmis_api_test` and `pmis_api_test_solo`, names overridable with `TEST_DB_NAME`),
-applies `prisma/migrations/0*/migration.sql` as the superuser, then `../../db/sql/app_grants.sql`, seeds the 7 regions, bootstraps an
+applies `prisma/migrations/0*/migration.sql` as the superuser, then `../../db/sql/app_grants.sql`, seeds the regions, bootstraps an
 admin with `idm_bootstrap_admin`, and drops both afterwards (`TEST_KEEP_DB=1` keeps them). The API under test connects as `pmis_app`.
 
 ```

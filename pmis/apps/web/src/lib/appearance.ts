@@ -1,6 +1,6 @@
 /**
  * Appearance profiles (owner approval 2026-11-27, the improvement proposal items 1-3; migration 0241, contract 0.15.230).
- * Seven dimensions, each changeable alone, applied at once on <html> as data-ui-* attributes; the token blocks live in styles/appearance.css.
+ * Eight dimensions, each changeable alone, applied at once on <html> as data-ui-* attributes; the token blocks live in styles/appearance.css.
  * The effective set comes from the server (GET /me user.appearance: own choices, else the organization defaults); the last seen set is cached
  * so a reload does not flash. Independent of the UI design (brand) and of the light/dark theme.
  */
@@ -14,6 +14,11 @@ export const APPEARANCE_OPTIONS = {
   icon_style: ['light', 'regular', 'bold'],
   menu_style: ['default', 'rail', 'autohide'],
   accent: ['default', 'teal', 'blue', 'violet', 'green', 'orange', 'red', 'amber'],
+  contrast: ['standard', 'high'], // 0347 (item 19): the high-contrast mode
+  inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a movable floating window or docked at the edge
+  more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
+  settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
+  inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
 } as const;
 
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;
@@ -21,15 +26,15 @@ export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTI
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
 export const APPEARANCE_PRESETS: Record<'classic' | 'comfortable' | 'night' | 'compact', { theme: 'light' | 'dark'; prefs: Appearance }> = {
-  classic: { theme: 'light', prefs: { density: 'standard', font_scale: 'small', radius: 'sharp', motion: 'full', icon_style: 'light', menu_style: 'default', accent: 'default' } },
-  comfortable: { theme: 'light', prefs: { density: 'comfortable', font_scale: 'standard', radius: 'rounded', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default' } },
-  night: { theme: 'dark', prefs: { density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'reduced', icon_style: 'regular', menu_style: 'default', accent: 'blue' } },
-  compact: { theme: 'light', prefs: { density: 'compact', font_scale: 'small', radius: 'sharp', motion: 'reduced', icon_style: 'light', menu_style: 'rail', accent: 'default' } },
+  classic: { theme: 'light', prefs: { density: 'standard', font_scale: 'small', radius: 'sharp', motion: 'full', icon_style: 'light', menu_style: 'default', accent: 'default', contrast: 'standard' } },
+  comfortable: { theme: 'light', prefs: { density: 'comfortable', font_scale: 'standard', radius: 'rounded', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard' } },
+  night: { theme: 'dark', prefs: { density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'reduced', icon_style: 'regular', menu_style: 'default', accent: 'blue', contrast: 'standard' } },
+  compact: { theme: 'light', prefs: { density: 'compact', font_scale: 'small', radius: 'sharp', motion: 'reduced', icon_style: 'light', menu_style: 'rail', accent: 'default', contrast: 'standard' } },
 };
 
 const KEY = 'pmis.appearance';
