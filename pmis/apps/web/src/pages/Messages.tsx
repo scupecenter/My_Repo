@@ -1,4 +1,4 @@
-import { ArrowLeft, Forward, Link2, Paperclip, Pencil, Send, SquarePen, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Bookmark, Forward, Link2, Paperclip, Pencil, Send, SquarePen, Trash2, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  useDeleteMessage, useEditMessage, useForwardMessage, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useReply, useStartThread, useThread, useUploadAttachment,
+  useDeleteMessage, useDeleteSavedReply, useEditMessage, useForwardMessage, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useReply, useSavedReplies, useSaveSavedReply, useStartThread, useThread, useUploadAttachment,
   type MessageExtras,
 } from '@/api/msg';
 import { useSites } from '@/api/sites';
@@ -263,6 +263,40 @@ function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenA
   );
 }
 
+// MSG-1 GAP-2 (2894): my saved replies - insert one into the draft, save the draft as one, delete one.
+function SavedRepliesBar({ draft, onInsert }: { draft: string; onInsert: (body: string) => void }) {
+  const { t } = useTranslation();
+  const replies = useSavedReplies();
+  const save = useSaveSavedReply();
+  const del = useDeleteSavedReply();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const rows = replies.data ?? [];
+  return (
+    <div>
+      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="saved-replies-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Bookmark size={12} aria-hidden />{t('messages.saved_replies')}</button>
+      {open && (
+        <div className="mt-1 space-y-1 rounded border border-line p-2" data-testid="saved-replies-panel">
+          {rows.length === 0 && <p className="text-xs text-mute" data-testid="saved-replies-empty">{t('messages.saved_empty')}</p>}
+          {rows.map((r) => (
+            <div key={r.id} className="flex items-center gap-2" data-testid={`saved-reply-${r.id}`}>
+              <button type="button" className="text-start text-sm underline" data-testid={`saved-insert-${r.id}`} onClick={() => onInsert(r.body)}>{r.title}</button>
+              <button type="button" className="btn ms-auto px-1 py-0 text-xs" data-testid={`saved-delete-${r.id}`} aria-label={t('messages.saved_delete')} onClick={() => del.mutate(r.id)}>
+                <Trash2 size={12} aria-hidden /></button>
+            </div>
+          ))}
+          <div className="flex items-center gap-1 pt-1">
+            <input className="input flex-1 px-1 py-0.5 text-xs" data-testid="saved-reply-title" maxLength={80} placeholder={t('messages.saved_title_placeholder')} value={title} onChange={(e) => setTitle(e.target.value)} />
+            <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="saved-reply-save" disabled={!title.trim() || !draft.trim() || save.isPending}
+              onClick={() => save.mutate({ title: title.trim(), body: draft.trim() }, { onSuccess: () => setTitle('') })}>{t('messages.saved_save')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
   const me = useMe(true);
@@ -304,6 +338,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
       <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
+        <SavedRepliesBar draft={body} onInsert={(txt) => setBody((cur) => (cur.trim() ? `${cur.replace(/\s+$/, '')}\n${txt}` : txt))} />
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
         {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="reply" features={features} />}

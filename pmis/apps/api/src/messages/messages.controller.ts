@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { MessageAttachmentDto, MessageContactsDto, MessageSearchHitDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
+import { MessageAttachmentDto, MessageContactsDto, MessageSavedReplyDto, MessageSearchHitDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 
 const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });
 type Uploaded = { buffer: Buffer; originalname: string } | undefined;
@@ -94,6 +94,30 @@ export class MessagesController {
   @HttpCode(204)
   async readMessage(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
     await this.messages.markMessageRead(auth, id);
+  }
+
+  // ---------------------------------------------------------------- MSG-1 GAP-2 (2894): personal saved replies
+
+  @Get('saved-replies')
+  savedReplies(): Promise<MessageSavedReplyDto[]> {
+    return this.messages.savedReplies();
+  }
+
+  @Post('saved-replies')
+  @HttpCode(201)
+  savedReplyCreate(@Body() body: unknown): Promise<MessageSavedReplyDto> {
+    return this.messages.savedReplyCreate(body);
+  }
+
+  @Put('saved-replies/:id')
+  savedReplyUpdate(@Param('id') id: string, @Body() body: unknown): Promise<MessageSavedReplyDto> {
+    return this.messages.savedReplyUpdate(id, body);
+  }
+
+  @Delete('saved-replies/:id')
+  @HttpCode(204)
+  async savedReplyRemove(@Param('id') id: string): Promise<void> {
+    await this.messages.savedReplyDelete(id);
   }
 
 }
