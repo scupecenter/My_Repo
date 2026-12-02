@@ -1,5 +1,5 @@
 -- 0953_pm_schedule_units (R2-8, contract 0.15.953): recurring records. A schedule can now repeat every N days, weeks, months, quarters or years (was weeks and months).
--- Mirror: db/sql/952_pm_schedule_units.sql (kept identical to prisma/migrations/0953_pm_schedule_units/migration.sql).
+-- Mirror: db/sql/953_pm_schedule_units.sql (kept identical to prisma/migrations/0953_pm_schedule_units/migration.sql).
 --
 --   Same mechanism as 0261: the schedules stay in the settings key 'pm.schedules', a schedule still creates nothing by itself (a person presses Create draft and the
 --   draft goes through the register's own create path and the normal review and approval). Only the closed list of units grows: the catalogue, the writer's check
