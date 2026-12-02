@@ -11302,5 +11302,35 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "approvalEngine": {
+    "title": "Approval engine",
+    "note": "One record of every approval decision, and one set of named stages. Each area keeps its own rules, its own permission check and its own states. The engine only records and names.",
+    "enabled": "Record approval decisions",
+    "enabled_note": "Off by default. While it is off nothing is recorded and every area works as before. Turning it on does not change who may approve.",
+    "stages": "Named stages",
+    "stages_note": "A name for level 1, 2 and so on of an area, optionally for one register. It labels the record and the screens. It does not decide who may approve. No stages is fine.",
+    "no_stages": "No stages are named. Decisions are recorded with their level number.",
+    "area": "Area",
+    "register": "Register",
+    "register_ph": "Register key (optional)",
+    "seq": "Level",
+    "name_en": "Name (English)",
+    "name_ar": "Name (Arabic)",
+    "rule": "Rule",
+    "any_one": "Any one",
+    "all_members": "All members",
+    "add_stage": "Add a stage",
+    "dup": "Two stages have the same area, register and level.",
+    "readonly": "Only a System Admin can change these settings.",
+    "confirm": "Save the approval engine settings. The change is recorded with the reason.",
+    "record": "Decisions",
+    "all_areas": "All areas",
+    "record_empty": "No decisions are recorded yet.",
+    "when": "When",
+    "decision": "Decision",
+    "by": "By",
+    "bypass": "direct approval",
+    "remove": "Remove the stage"
+  }
 }
