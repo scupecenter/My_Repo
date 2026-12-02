@@ -1,5 +1,5 @@
--- 3302_mat_recon_variance_retro: the computed variance and the retro path of Material Reconciliation (B2; contract 0.15.3300).
--- Mirror: db/sql/3302_mat_recon_variance_retro.sql (kept identical to prisma/migrations/3302_mat_recon_variance_retro/migration.sql). Stacked on 3300.
+-- 4533_mat_recon_variance_retro: the computed variance and the retro path of Material Reconciliation (B2; contract 0.15.3300).
+-- Mirror: db/sql/4533_mat_recon_variance_retro.sql (kept identical to prisma/migrations/4533_mat_recon_variance_retro/migration.sql). Stacked on 3300.
 --
 -- Additive: two register fields, two patches of reg_validate_core in place (idempotent, anchored). No table, column, policy, role or permission key.
 --   variance_computed (derived, never typed): the computed remaining of the record's site and item (mat_recon_computed, the
@@ -25,13 +25,13 @@ BEGIN
   IF position('mat_recon_retro' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'reg_validate_core() has no V4 loop to patch'; END IF;
     EXECUTE replace(def, anchor,
-      '-- mat_recon_retro (3302)' || E'\n' ||
+      '-- mat_recon_retro (4533)' || E'\n' ||
       'FOR f IN SELECT x.code, x.label_en FROM public.register_fields x WHERE x.register_key = r.register_key AND x.required AND x.is_active AND NOT x.derived' || E'\n' ||
       '  AND NOT (r.register_key = ''material_reconciliation'' AND lower(coalesce(dd ->> ''retro_entry'', '''')) = ''yes'') LOOP');
   END IF;
 END $$;
 
--- The variance reason is needed only for the variance (3302).
+-- The variance reason is needed only for the variance (4533).
 DO $$
 DECLARE def text; anchor text := 'IF r.site_id IS NOT NULL AND NOT public.reg_scope_ok(r.register_key, r.site_id) THEN';
         blk text;
@@ -82,4 +82,4 @@ SELECT tpl_sync_all();
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('mat_recon_variance_retro_applied', 'material_reconciliation', NULL,
         jsonb_build_object('fields', jsonb_build_array('retro_entry', 'variance_computed'), 'validation', 'variance_reason_required'),
-        'Material Reconciliation: computed variance and the retro path (migration 3302).');
+        'Material Reconciliation: computed variance and the retro path (migration 4533).');

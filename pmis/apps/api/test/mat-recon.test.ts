@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeAdmin, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 
-/** B2 (migrations 3300 and 3302): computed material reconciliation, the computed variance and the retro path. */
+/** B2 (migrations 3300 and 4533): computed material reconciliation, the computed variance and the retro path. */
 let db: PgClient;
 beforeAll(async () => { db = await superDb(); });
 afterAll(async () => { await db.end(); });
@@ -20,7 +20,7 @@ describe('material reconciliation switches', () => {
   });
 });
 
-describe('computed figures from real movements (3300/3302)', () => {
+describe('computed figures from real movements (3300/4533)', () => {
   it('supplied, issued, returned, installed and remaining come from movements and as-built; the variance rule needs a reason only for the variance; retro rows are not blocked', async () => {
     const admin = await makeAdmin(db);
     const site = await makeSite(db, 8);

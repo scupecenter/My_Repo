@@ -8,7 +8,7 @@ const asNum = (v: unknown): number | null => (typeof v === 'number' ? v : typeof
 /**
  * B2: the computed reconciliation of the record's site, inside the Material Reconciliation form. Supplied, issued, returned, installed and remaining come from posted
  * movements and the As-Built record; nothing here is typed. The typed physical count and the variance reason stay on the record fields; when the record names an item of
- * the table, the row also shows the typed count and the computed variance (computed remaining minus the typed count, 3302). Mobile: the table scrolls sideways.
+ * the table, the row also shows the typed count and the computed variance (computed remaining minus the typed count, 4533). Mobile: the table scrolls sideways.
  */
 export function MatReconPanel({ siteId, record }: { siteId: string | undefined; record?: RegisterRecord }) {
   const { t } = useTranslation();

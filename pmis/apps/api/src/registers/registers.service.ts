@@ -659,7 +659,7 @@ export class RegistersService {
         }
       }
     }
-    // B2 (migration 3302): the computed variance of a Material Reconciliation record, derived and read only. For a non-retro
+    // B2 (migration 4533): the computed variance of a Material Reconciliation record, derived and read only. For a non-retro
     // record with a typed physical count (installed_qty): the computed remaining of the record's site and item
     // (mat_recon_computed, the caller's own views) minus the typed count. The item comes from the record's Contract Quantity
     // line (boq_record_id), else the item code typed in item_desc. A retro row keeps its typed figures; a record without a
