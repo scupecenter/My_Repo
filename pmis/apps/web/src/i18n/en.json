@@ -10816,6 +10816,19 @@
     "zoom_out": "Zoom out",
     "reset": "Reset the view"
   },
+  "u22storage": {
+    "title": "Document storage (unification)",
+    "snag_title": "Snag photos",
+    "snag_note": "Where the file facts and the blocking photo counts of a snag are read from: the snag photo row (as before) or the document slots (the unified store). The photo, its date, place, review and evidence stay on the row either way.",
+    "gallery_title": "Media gallery: snag photos",
+    "gallery_note": "Where the gallery takes the file facts of a snag photo from. With document slots, a photo without its slot file is not listed; the review and evidence state always comes from the row.",
+    "source": "Read from",
+    "row": "The snag photo rows",
+    "slots": "The document slots",
+    "readonly": "Only a System Admin changes these settings.",
+    "confirm_snag": "Switch where snag photo files are read from? The change is recorded with your reason.",
+    "confirm_gallery": "Switch where the gallery reads snag photo files from? The change is recorded with your reason."
+  },
   "mediaGeo": {
     "title": "Photo location and panoramas",
     "note": "Reads where a photo was taken from the file, flags a photo far from its site, and finds 360 degree panoramas and drone files. The file is never changed.",

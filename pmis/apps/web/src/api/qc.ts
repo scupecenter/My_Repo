@@ -9,6 +9,18 @@ export type SnagPhoto = S['SnagPhoto'];
 export type SnagType = S['SnagType'];
 export type SnagInput = S['SnagInput'];
 export type SiteCustomField = S['SiteCustomField'];
+export type SnagPhotosStorage = S['SnagPhotosStorage'];
+export type SnagPhotosStorageInput = S['SnagPhotosStorageInput'];
+/** U-22 step 4 (migration 4480, contract 0.15.4480): where the file facts and the blocking counts of a snag photo are read from. */
+export const useSnagPhotosStorage = () => useQuery({ queryKey: ['snag-photos-storage'], queryFn: () => api.get<SnagPhotosStorage>('/settings/snag-photos-storage') });
+export const useSetSnagPhotosStorage = () => {
+  const qc = useQueryClient();
+  return useMutation<SnagPhotosStorage, ApiError, { version: number } & SnagPhotosStorageInput>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/snag-photos-storage', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['snag-photos-storage'] }); },
+  });
+};
+
 
 // ------------------------------------------------------------------------------------------------- Q130: the site's custom fields (near_airport)
 export function useUpdateSite(siteId: string) {

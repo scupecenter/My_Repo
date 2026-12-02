@@ -90,6 +90,7 @@ const SETTINGS_SEED: DocumentsQcSettings = {
   scan: { mode: 'clamd', on_failure: 'fail_closed', uploads: true, generated_exports: false, zip_leaves_out_unscanned: true }, version: 1, updated_at: null,
 };
 let qcSettings: DocumentsQcSettings = { ...SETTINGS_SEED };
+let snagPhotosStorage = { file_from: 'row' as 'row' | 'slots', version: 1, updated_at: '2026-12-03T00:00:00.000Z', updated_by: null as string | null };
 const SNAGS = new Map<string, Snag[]>();
 const me = () => { const v = viewer()!; return { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null }; };
 const missingOf = (s: Snag) => {
@@ -424,6 +425,21 @@ export const qcHandlers = [
     qcSettings = { ...qcSettings, ...(typeof b.new_version_inherit === 'boolean' ? { new_version_inherit: b.new_version_inherit } : {}), ...(typeof h === 'number' ? { exif_tolerance_hours: h } : {}),
       version: qcSettings.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(qcSettings, { headers: { ETag: `"${qcSettings.version}"` } });
+  }),
+  // ---------------------------------------------------- U-22 (4480): the guarded read switch of the snag photo files
+  http.get(`${B}/settings/snag-photos-storage`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ file_from: snagPhotosStorage.file_from, defaults: { file_from: 'row' }, updated_at: snagPhotosStorage.updated_at, updated_by: snagPhotosStorage.updated_by, version: snagPhotosStorage.version, can_edit: true }, { headers: { ETag: `"${snagPhotosStorage.version}"` } }); }),
+  http.put(`${B}/settings/snag-photos-storage`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isPm()) return problem(403, 'action_forbidden', 'Only the admin changes the settings');
+    const m = ifMatchOf(request);
+    if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
+    if (m !== snagPhotosStorage.version) return problem(412, 'precondition_failed', 'The settings changed');
+    const b = (await request.json().catch(() => ({}))) as { reason?: string; file_from?: string };
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (b.file_from !== 'row' && b.file_from !== 'slots') return fields({ path: '/file_from', code: 'invalid' });
+    snagPhotosStorage = { file_from: b.file_from, version: snagPhotosStorage.version + 1, updated_at: new Date().toISOString(), updated_by: null };
+    return HttpResponse.json({ file_from: snagPhotosStorage.file_from, defaults: { file_from: 'row' }, updated_at: snagPhotosStorage.updated_at, updated_by: snagPhotosStorage.updated_by, version: snagPhotosStorage.version, can_edit: true }, { headers: { ETag: `"${snagPhotosStorage.version}"` } });
   }),
   ...(['submit', 'review', 'approve', 'reject'] as const).map((op) => http.post(`${B}/snags/:id/${op}`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
