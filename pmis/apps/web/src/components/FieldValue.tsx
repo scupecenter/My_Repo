@@ -28,10 +28,10 @@ export function relDay(v: string, now: Date): number | null {
   return Math.round((d.getTime() - today.getTime()) / DAY);
 }
 
-export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; v: unknown; testid?: string; /** Decision V8 (0.15.573): Display > Value colours off draws the plain text (the stored colour is untouched) */ colors?: boolean }) {
+export function FieldValue({ f, v, testid, colors = true, row }: { f: RegisterField; v: unknown; testid?: string; /** 2777: the record's data, for a currency column that takes its code from another column */ row?: Record<string, unknown> | null; /** Decision V8 (0.15.573): Display > Value colours off draws the plain text (the stored colour is untouched) */ colors?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  if (v === undefined || v === null || v === '') return <>{showValue(f, v, lang, t)}</>;
+  if (v === undefined || v === null || v === '') return <>{showValue(f, v, lang, t, undefined, { row })}</>;
   if (colors && f.type === 'list' && typeof v === 'string') {
     const o = f.options?.find((x) => x.value === v);
     if (o?.colour) return (
@@ -75,11 +75,11 @@ export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; 
       return <span className={`block truncate ${tone}`} title={v} data-testid={testid} data-rel-days={d}>{rel}<span className="text-mute"> · {v}</span></span>;
     }
   }
-  if (f.type === 'number' && f.currency && typeof v === 'number' && Number.isFinite(v)) {
+  if (f.type === 'number' && (f.currency || f.currency_field) && typeof v === 'number' && Number.isFinite(v)) {
     // a currency string is wider than a plain number and ellipsizes in a narrow column; truncate like the date cell
     // and keep the full exact amount readable: a hover title for pointer users, and for keyboard and touch users the
     // row's existing interactions (Space for the quick preview, opening the record drawer) always show it in full.
-    const txt = showValue(f, v, lang, t);
+    const txt = showValue(f, v, lang, t, undefined, { row });
     return <span className="block truncate" title={txt} data-testid={testid}>{txt}</span>;
   }
   return <span data-testid={testid}>{showValue(f, v, lang, t)}</span>;

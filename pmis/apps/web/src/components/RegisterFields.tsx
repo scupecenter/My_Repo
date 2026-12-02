@@ -5,7 +5,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
-import { fmtMoney } from '@/lib/money';
+import { baseCurrency, currencyList, fmtMoney } from '@/lib/money';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
@@ -112,12 +112,21 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
 }
 
 /** Read-only text of a value (list label, yes/no, person name). `plain` keeps machine-readable numbers (the CSV export): a currency column stays its raw number there. */
-export function showValue(f: RegisterField, v: unknown, lang: string, t: ReturnType<typeof useTranslation>['t'], ctx?: FieldCtx, opts?: { plain?: boolean }): string {
+/** 2777: the currency of one amount. A column with `currency_field` takes the code from that column of the same row when it is a listed, active currency; else the fixed code of the column; else the base currency. */
+export function rowCurrency(f: { currency?: string | null; currency_field?: string | null }, row?: Record<string, unknown> | null): string | undefined {
+  const own = f.currency ?? undefined;
+  if (!f.currency_field) return own;
+  const raw = row?.[f.currency_field];
+  const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+  return code && currencyList().some((c) => c.code === code && c.active) ? code : own ?? baseCurrency();
+}
+
+export function showValue(f: RegisterField, v: unknown, lang: string, t: ReturnType<typeof useTranslation>['t'], ctx?: FieldCtx, opts?: { plain?: boolean; row?: Record<string, unknown> | null }): string {
   if (v === undefined || v === null || v === '') return '—';
   const typed = showTyped(f, v, lang, t, ctx);
   if (typed !== null) return typed;
   // 0956: a number column that names its currency shows through the shared currency formatter on screen (never in the export, which keeps the raw number)
-  if (!opts?.plain && f.type === 'number' && f.currency && typeof v === 'number' && Number.isFinite(v)) return fmtMoney(v, lang, f.currency);
+  if (!opts?.plain && f.type === 'number' && (f.currency || f.currency_field) && typeof v === 'number' && Number.isFinite(v)) return fmtMoney(v, lang, rowCurrency(f, opts?.row));
   if (f.code === 'risk_level' && typeof v === 'string') return t(`registers.risk_level_${v}`, { defaultValue: v });
   if (f.type === 'yes_no') return v ? t('common.yes') : t('common.no');
   if (f.type === 'user') return typeof v === 'string' ? (ctx?.refs?.users?.[v]?.display_name ?? v) : ((v as Person).display_name ?? '—');

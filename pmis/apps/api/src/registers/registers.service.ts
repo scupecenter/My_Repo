@@ -354,7 +354,7 @@ export class RegistersService {
       }
       const multiple = f.field_type === 'list_code' && (f.options as { multiple?: boolean } | null)?.multiple === true;
       // 0956: a number column with the format `currency` names its currency as a label for screens and exports (nothing is converted)
-      const cur = f.field_type === 'number' ? (f.options as { format?: string; currency?: string } | null) : null;
+      const cur = f.field_type === 'number' ? (f.options as { format?: string; currency?: string; currency_field?: string } | null) : null;
       out.push({
         code: f.code,
         label_en: f.label_en,
@@ -367,6 +367,8 @@ export class RegistersService {
         in_list: f.in_list,
         is_custom: false,
         ...(cur?.format === 'currency' && cur.currency ? { currency: cur.currency } : {}),
+        // 2777: the code of each row comes from another column of the register
+        ...(cur?.format === 'currency' && cur.currency_field ? { currency_field: cur.currency_field } : {}),
         ...(f.section ? { section: f.section } : {}),
         ...(f.section_ar ? { section_ar: f.section_ar } : {}),
         ...(f.default_value !== null && f.default_value !== undefined ? { default_value: f.default_value } : {}),

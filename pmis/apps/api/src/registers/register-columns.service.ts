@@ -41,7 +41,7 @@ const newList = z.object({
 const visibility = { in_list: z.boolean().optional(), in_filter: z.boolean().optional(), in_template: z.boolean().optional(), in_export: z.boolean().optional() };
 const fieldBase = {
   label_en: label.optional(), label_ar: label.nullable().optional(), required: z.boolean().optional(), section: z.string().trim().min(1).max(120).nullable().optional(),
-  sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), auto_number: autoNumber.optional(), currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ...visibility,
+  sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), auto_number: autoNumber.optional(), currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), currency_field: z.string().min(1).max(60).nullable().optional(), ...visibility,
   columns: z.array(z.record(z.string(), z.unknown())).min(1).max(30).optional(),
   import_aliases: z.array(label).max(20).optional(),
 };

@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2777 (2026-12-03): settings review item 19, stage 2a, a currency per row (migration 2777, mirror `db/sql/2777_register_currency_field.sql`). Additive. A currency column takes an optional `currency_field` option, the code of another text or list column of the register; the column save bodies and the column and field objects carry it. The record validator, the stored amounts and the exports are unchanged (the CSV keeps the raw number). No table, key, permission or role.
     - 0.15.2775 (2026-12-03): settings review item 19, stage 1, the currencies and the base currency (migration 2775, mirror `db/sql/2775_currencies.sql`). Additive. The setting `org.currencies` (list of code, symbol, decimals, active, symbol_after, and the base) with `GET` and `PUT /settings/currencies`. Functions `currencies_json` and `admin_save_currencies`. Display only, nothing is converted. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -32507,6 +32508,7 @@ components:
         system_reason: { type: [string, 'null'] }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
+        currency_field: { type: [string, 'null'], description: '0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it.' }
         derived: { type: boolean }
         usage: { $ref: '#/components/schemas/RegisterColumnUsage' }
         version: { type: integer }
@@ -32566,6 +32568,7 @@ components:
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
+        currency_field: { type: [string, 'null'], description: '0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it.' }
         columns: { type: array, description: 'Only for child_list.', items: { type: object } }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -32589,6 +32592,7 @@ components:
         formula: { $ref: '#/components/schemas/RegisterColumnFormula' }
         auto_number: { $ref: '#/components/schemas/RegisterColumnAutoNumber' }
         currency: { type: [string, 'null'], pattern: '^[A-Z]{3}$', description: 'Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it.' }
+        currency_field: { type: [string, 'null'], description: '0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it.' }
         is_active: { type: boolean }
         in_list: { type: boolean }
         in_filter: { type: boolean }
@@ -32652,6 +32656,7 @@ components:
           items: { $ref: '#/components/schemas/RegisterFieldColumn' }
         in_list: { type: boolean }
         currency: { type: [string, 'null'], description: '0956. Currency code (ISO, three capitals) of a number column with the format `currency`; a label for screens and exports, nothing is converted.' }
+        currency_field: { type: [string, 'null'], description: '0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it.' }
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         is_custom: { type: boolean }
