@@ -239,7 +239,7 @@ describe('hybrid mode list', () => {
       'POST /auth/local/2fa', 'POST /auth/local/2fa/device-code', 'POST /auth/local/2fa/passkey/options', 'POST /auth/local/2fa/passkey', 'POST /auth/local/2fa/enrol/start', 'POST /auth/local/2fa/enrol/confirm', 'POST /auth/local/2fa/recovery-codes',
       'GET /auth/session', 'POST /auth/logout', 'GET /me',
       'GET /users', 'GET /users/picker', 'GET /users/deleted', 'POST /users', 'GET /users/:id', 'PATCH /users/:id', 'POST /users/:id/password-reset', 'PUT /users/:id/two-factor', 'POST /users/:id/two-factor/reset', 'POST /users/:id/two-factor/enrol-code', 'POST /users/:id/delete', 'POST /users/:id/restore', 'GET /groups', 'GET /groups/:id',
-      'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId',
+      'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId', 'PATCH /groups/:id/members/:userId',
       // contract 0.4.0
       'GET /departments', 'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org',
       'GET /messages/contacts', 'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies', 'POST /messages/threads/:id/read',

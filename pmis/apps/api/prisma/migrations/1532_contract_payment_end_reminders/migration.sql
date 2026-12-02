@@ -30,10 +30,19 @@ BEGIN
 END $$;
 COMMENT ON COLUMN external_party_contracts.payment_every_months IS '1532: optional payment period in months (6 or 12). Reminder only; no invoice is created.';
 
-INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order) VALUES
-  ('contractors', 'payment_every_months', 'Payment every (months)',  'الدفع كل (أشهر)',      'list', false, false, false, '["6", "12"]'::jsonb, false, 'Contract', 48),
-  ('contractors', 'next_payment_date',    'Next payment date',       'تاريخ الدفعة القادمة', 'date', false, false, false, NULL, false, 'Contract', 49),
-  ('contractors', 'payment_note',         'Payment note',            'ملاحظة الدفع',         'text', false, false, false, NULL, false, 'Contract', 51)
+-- The payment period is a code of a list (Settings > Registers > Lists), like every other list field of a register.
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
+  ('ContractPaymentPeriod', 'Contract payment period', 'دورة دفع العقد', false, 'confirmed', false, 'How often a contract payment falls due, in months. Reminder only; no invoice is created.')
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
+  ('ContractPaymentPeriod', '6', 'Every 6 months', 'كل 6 أشهر', 10),
+  ('ContractPaymentPeriod', '12', 'Every 12 months', 'كل 12 شهرًا', 20)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, list_catalogue, in_list, section, sort_order) VALUES
+  ('contractors', 'payment_every_months', 'Payment every (months)',  'الدفع كل (أشهر)',      'list', false, false, false, NULL, 'ContractPaymentPeriod', false, 'Contract', 48),
+  ('contractors', 'next_payment_date',    'Next payment date',       'تاريخ الدفعة القادمة', 'date', false, false, false, NULL, NULL, false, 'Contract', 49),
+  ('contractors', 'payment_note',         'Payment note',            'ملاحظة الدفع',         'text', false, false, false, NULL, NULL, false, 'Contract', 51)
 ON CONFLICT (register_key, code) DO NOTHING;
 
 -- In-place, idempotent patches of the two contract functions of 0061 (never rebuilt from an old base).
