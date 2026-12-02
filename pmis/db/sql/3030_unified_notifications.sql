@@ -42,11 +42,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 CREATE OR REPLACE FUNCTION notifications_module_json() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false), 'version', coalesce((s.value ->> 'version')::int, 0),
-                            'updated_at', s.updated_at, 'updated_by', s.updated_by)
-  FROM public.settings s WHERE s.key = 'notifications.module'
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE;
+BEGIN
+  -- who may read it: the same rule as the notification policy (0145): view or edit on admin.settings
+  PERFORM public.notif_require_reader();
+  SELECT * INTO s FROM public.settings WHERE s.key = 'notifications.module';
+  RETURN jsonb_build_object('enabled', coalesce((s.value ->> 'enabled')::boolean, false), 'version', coalesce((s.value ->> 'version')::int, 0),
+                            'updated_at', s.updated_at, 'updated_by', s.updated_by);
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_notifications_module(p_enabled boolean, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

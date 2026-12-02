@@ -175,6 +175,8 @@ export type ContractorPerformanceSettings = S['ContractorPerformanceSettings'];
 export type SlaTaskItem = S['SlaTaskItem'];
 export type SlaTaskList = S['SlaTaskList'];
 export type NotificationPolicy = S['NotificationPolicy'];
+/** ENG-24 (3030): the unified notifications switch, off by default. */
+export type NotificationsModule = S['NotificationsModule'];
 export type NotificationPolicyInput = S['NotificationPolicyInput'];
 export type NotificationPolicyRow = S['NotificationPolicyRow'];
 export type NotificationThresholds = S['NotificationThresholds'];

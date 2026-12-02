@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -11347,6 +11348,55 @@ paths:
               schema: {$ref: '#/components/schemas/GecolHlcCounts'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/notifications-module:
+    get:
+      tags: [settings]
+      operationId: getNotificationsModule
+      summary: The unified notifications switch (ENG-24, off by default)
+      description: Needs `view` on `admin.settings`. While OFF nothing changes anywhere; while ON every in-app notification is written by the shared engine.
+      responses:
+        '200':
+          description: The module state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setNotificationsModule
+      summary: Turn the unified notifications module on or off (System Admin only)
+      description: 'Off by default; while off every notification path behaves exactly as before. A reason, a step-up and If-Match; the database audits (`notifications_module_update`). Closed schema: only `enabled` (boolean) and `reason`.'
+      x-step-up: always
+      x-db-path: admin_set_notifications_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - type: object
+                required: [enabled]
+                properties:
+                  enabled: {type: boolean}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -36980,6 +37030,14 @@ components:
         channels: { $ref: '#/components/schemas/NotificationChannels' }
         mandatory: { type: boolean, readOnly: true, description: 'From the catalogue; a mandatory type cannot be switched off.' }
         cells: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyCell' }, description: 'On or off per column. A column without a cell uses the catalogue default recipients.' }
+    NotificationsModule:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: { type: boolean, description: 'Off by default; while off nothing changes anywhere (ENG-24).' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     NotificationPolicy:
       type: object
       required: [enabled, timezone, digest_hour, work_days_follow_calendar, work_days, thresholds, columns, matrix, version]

@@ -2669,6 +2669,21 @@ export const settingsHandlers = [
     return HttpResponse.json(C().policy, tag(C().policy.version));
   }),
 
+  // ENG-24 (0.15.3030): the unified notifications switch, off by default (in memory, reset with the module).
+  http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version)); }),
+  http.put(`${B}/settings/notifications-module`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = C().notificationsModule, p = ver(request, cur.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    for (const k of Object.keys(b)) if (!['reason', 'enabled'].includes(k)) return fields({ path: `/${k}`, code: 'unknown_key' });
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'invalid' });
+    const r = reasonErr(b.reason); if (r) return r;
+    if (C().actingDelegate) return problem(403, 'delegate_forbidden', 'Only a System Admin acting without delegation may change this');
+    if (!stepUpValid()) return stepUp();
+    C().notificationsModule = { enabled: b.enabled, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: me() }; save();
+    return HttpResponse.json(C().notificationsModule, tag(C().notificationsModule.version));
+  }),
+
   // ------------------------------------------------------------------ log retention
   http.get(`${B}/settings/log-retention`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().retention, tag(C().retention.version)); }),
   http.put(`${B}/settings/log-retention`, async ({ request }) => {
