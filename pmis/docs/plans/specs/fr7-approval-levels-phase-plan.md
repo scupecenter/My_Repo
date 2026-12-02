@@ -1,6 +1,6 @@
 # FR-7: approval levels, remaining phases (draft phase plan, nothing built)
 
-Status: draft for the owner's review. This PR changes only this doc. Sequence relayed from the owner on 2026-12-01 13:23: all remaining phases in order, phase 2 first, a read model that feeds the existing workflow engine, no engine rewrite, each phase a small PR stacked after #1225. Anything that touches who may approve beyond what this plan states goes back for his decision before code.
+Status: draft for the owner's review. This PR changes only this doc. Sequence: all remaining phases in order, phase 2 first, a read model that feeds the existing workflow engine, no engine rewrite, each phase a small PR stacked after #1225. Anything that touches who may approve beyond what this plan states goes back for his decision before code.
 
 ## What exists today
 - Phase 1 (#1225, open, migration 1167): `level_engine_overview()` reads the fixed two levels and the Responsibility Matrix cells of workflow stages and registers, and Settings > Workflow > Approval levels shows how many cells use each rule (any one, all members). Read only; stores nothing; the functions that decide who may act (`wf_task_levels`, `wf_cell`, `wf_rule`, `wf_eligible`, the `reg_*` functions) are not touched. The migration header lists what phase 1 leaves out: one engine behind the task, register and snag paths, and editing the rule, claim, delegate and cover from the screen.
