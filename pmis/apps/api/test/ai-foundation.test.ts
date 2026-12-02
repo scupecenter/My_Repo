@@ -193,4 +193,22 @@ describe('the client against a fake model server', () => {
     await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow();
     await new Promise((r) => plain.close(r));
   });
+  it('does not follow a redirect (the checked endpoint is the only place the key goes)', async () => {
+    let hit = false;
+    const target = createServer((_q, r) => { hit = true; r.end('x'); });
+    await new Promise<void>((r) => target.listen(0, '127.0.0.1', r));
+    const redir = createServer((req, res) => { req.resume(); req.on('end', () => { res.statusCode = 302; res.setHeader('location', `http://127.0.0.1:${(target.address() as AddressInfo).port}/v1/chat/completions`); res.end(); }); });
+    await new Promise<void>((r) => redir.listen(0, '127.0.0.1', r));
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(redir.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000 };
+    await expect(callModel('external', p, 'm', 'sk-fake-key', 'hi')).rejects.toThrow();
+    expect(hit).toBe(false);
+    await new Promise((r) => redir.close(r)); await new Promise((r) => target.close(r));
+  });
+  it('refuses a stream line that never ends', async () => {
+    const endless = createServer((req, res) => { req.resume(); req.on('end', () => { res.setHeader('content-type', 'text/event-stream'); res.write('data: ' + 'a'.repeat(1_100_000)); res.end(); }); });
+    await new Promise<void>((r) => endless.listen(0, '127.0.0.1', r));
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(endless.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000 };
+    await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow();
+    await new Promise((r) => endless.close(r));
+  });
 });
