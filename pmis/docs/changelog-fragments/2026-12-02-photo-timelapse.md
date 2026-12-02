@@ -1,0 +1,1 @@
+N-131: Photo timelapse. Library > Timelapse shows the photos of one site in time order (one frame per day, week or month) with play, slider and a before/after compare. Reads the Media gallery, stores nothing. Settings > Documents > Media > Site photo timelapse, OFF by default. Migration 2550 (setting `media.timelapse`), contract 0.15.2550.

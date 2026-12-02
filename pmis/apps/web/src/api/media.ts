@@ -92,3 +92,23 @@ export function mediaLinkTo(l: Record<string, unknown>): string | null {
 /** The original image through the session cookie (the audited download route), as an object URL, for the viewer. */
 export const useMediaOriginal = (it: MediaItem, enabled: boolean) =>
   useQuery({ queryKey: ['media-original', it.kind, it.id], enabled, staleTime: 5 * 60_000, retry: false, queryFn: async () => URL.createObjectURL(await fetchBlob(it.download_url)) });
+
+// ---------------------------------------------------------------------------------------------------------------- N-131 photo timelapse (contract 0.15.2550)
+export type MediaTimelapseSettings = S['MediaTimelapseSettings'];
+export type MediaTimelapseSettingsInput = S['MediaTimelapseSettingsInput'];
+export type MediaTimelapse = S['MediaTimelapse'];
+export type TimelapseFrame = MediaTimelapse['frames'][number];
+export const useTimelapseSettings = () => useQuery({ queryKey: ['media-timelapse-settings'], queryFn: () => api.get<MediaTimelapseSettings>('/media/timelapse/settings') });
+export const useSetTimelapseSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<MediaTimelapseSettings, ApiError, { version: number } & MediaTimelapseSettingsInput>({
+    mutationFn: ({ version, ...body }) => api.put('/media/timelapse/settings', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['media-timelapse-settings'] }); void qc.invalidateQueries({ queryKey: ['media-timelapse'] }); },
+  });
+};
+/** The frames of one site, oldest first; nothing is asked until a site is chosen and the timelapse is on. */
+export const useTimelapse = (siteId: string, from: string, to: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['media-timelapse', siteId, from, to], enabled: enabled && siteId !== '',
+    queryFn: () => api.get<MediaTimelapse>('/media/timelapse', { query: { site_id: siteId, ...(from ? { uploaded_from: from } : {}), ...(to ? { uploaded_to: to } : {}) } }),
+  });
