@@ -12400,6 +12400,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-intake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The review queue of the data intake (DI-3)
+         * @description 0.15.1629. `templates` edit for all regions (403 `action_forbidden` otherwise). Rows of one status (default pending), pre-selected first, then by score; `counts` is the number of rows per status.
+         */
+        get: operations["getImportIntake"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put written names in the review queue (links nothing)
+         * @description 0.15.1629. Up to 500 names of one kind. A name that already means a record (its code or an active alias) is not staged; a name already waiting is not staged twice.
+         */
+        post: operations["stageImportIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or reject staged names (a reason is required)
+         * @description 0.15.1629. `accept` writes an entity alias and the decision on the row, nothing else; `ids` left out means every pending pre-selected row (of `batch` when given). `target` (one row only) names another record: the Site ID, the contractor name, the email or employee id of the person. `reject` needs `ids`. Rows that could not be decided are in `failed` with a reason (`no_candidate`, `target_not_found`, `target_ambiguous`).
+         */
+        post: operations["decideImportIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-aliases": {
         parameters: {
             query?: never;
@@ -24305,6 +24365,85 @@ export interface components {
             /** @description The ETag value. */
             version: number;
             can_edit: boolean;
+        };
+        IntakeRow: {
+            /** Format: uuid */
+            id: string;
+            batch: string;
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            /** @description The name as the file wrote it. */
+            value: string;
+            source?: string | null;
+            /** @enum {string} */
+            decision: "match" | "review" | "none";
+            top_score?: number | null;
+            candidates: {
+                /** Format: uuid */
+                target_id: string;
+                code: string;
+                label: string;
+                score: number;
+                /** @enum {string} */
+                reason: "code" | "alias" | "name" | "similar";
+            }[];
+            preselected: boolean;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "rejected" | "conflict";
+            /** Format: uuid */
+            target_id?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            decision_note?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        IntakeQueue: {
+            items: components["schemas"]["IntakeRow"][];
+            counts: {
+                [key: string]: number;
+            };
+            thresholds: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+        };
+        IntakeStageInput: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            values: (string | {
+                value: string;
+                source?: string;
+            })[];
+            batch?: string;
+        };
+        IntakeStageResult: {
+            batch: string;
+            staged: number;
+            already_known: number;
+            already_waiting: number;
+            skipped: number;
+        };
+        IntakeDecideInput: {
+            /** @enum {string} */
+            action: "accept" | "reject";
+            ids?: string[];
+            target?: string;
+            batch?: string;
+            reason: string;
+        };
+        IntakeDecideResult: {
+            accepted: number;
+            rejected: number;
+            conflicts: number;
+            failed: {
+                /** Format: uuid */
+                id: string;
+                value: string;
+                /** @enum {string} */
+                reason: "no_candidate" | "target_not_found" | "target_ambiguous";
+            }[];
         };
         /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
         ImportsMatch: {
@@ -52297,6 +52436,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateMappingResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getImportIntake: {
+        parameters: {
+            query?: {
+                status?: "pending" | "accepted" | "rejected" | "conflict";
+                kind?: "site" | "contractor" | "user";
+                batch?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    stageImportIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeStageInput"];
+            };
+        };
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeStageResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideImportIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeDecideInput"];
+            };
+        };
+        responses: {
+            /** @description What happened. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDecideResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
