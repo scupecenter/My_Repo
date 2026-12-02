@@ -6,7 +6,7 @@ import { OutboundService } from "../src/integrations/outbound.service";
 import { loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from "./helpers";
 
 /**
- * N-063 (migration 1981, contract 0.15.1007): the messenger channels on the outbound engine. Everything is off by default; nothing is queued while the master switch or the
+ * N-063 (migration 3813, contract 0.15.1007): the messenger channels on the outbound engine. Everything is off by default; nothing is queued while the master switch or the
  * channel is off; the key is write-only; quiet time holds a delivery; retry and dead follow the channel settings.
  */
 let app: NestExpressApplication;
@@ -403,6 +403,32 @@ describe("quiet-time summary and channel digest (contract 0.15.1011)", () => {
       await putChannel("whatsapp", { enabled: false, to_recipient: false });
       const m2 = await admin.call("get", B);
       if (m2.body.enabled === true) await admin.call("put", `${B}/enabled`, { reason: "test master", enabled: false }, { "If-Match": `"${m2.body.version}"` });
+    }
+  });
+
+  it("the summary also covers a person with no channel: 2 or more unread bell notices that came in during quiet time, once, never a mandatory kind, originals untouched", async () => {
+    const u = await makeUser(db, { status: "active" });
+    const ago = async (kind: string, hours: number) => {
+      const r = await db.query(`INSERT INTO notifications (user_id, channel, kind, title, link) VALUES ($1, 'in_app', $2, 'held ' || gen_random_uuid()::text, '/x/' || gen_random_uuid()::text) RETURNING id`, [u.id, kind]);
+      await db.query(`UPDATE notifications SET created_at = now() - $2 * interval '1 hour' WHERE id = $1`, [r.rows[0].id, hours]);
+      return r.rows[0].id as string;
+    };
+    try {
+      expect((await qs({ quiet_summary: true })).status).toBe(200);
+      await db.query(`INSERT INTO notification_user_prefs (user_id, snooze_until) VALUES ($1, now() - interval '1 hour')`, [u.id]);   // the snooze ended an hour ago
+      const a = await ago("task_assigned", 3);
+      await ago("mention", 3);
+      await ago("security_alert", 3);                                                                // mandatory: never counted
+      await ago("task_assigned", 0.5);                                                               // after quiet time ended: not counted
+      expect(await tick()).toBe(1);
+      const s = await mineRows(u.id);
+      expect(s).toHaveLength(1);
+      expect(s[0]!.title).toBe("While you were away: 2");
+      expect(s[0]).toMatchObject({ link: "/notifications" });
+      expect((await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [a])).rows[0].read_at).toBeNull();
+      expect(await tick()).toBe(0);                                                                  // once
+    } finally {
+      await qs({ quiet_summary: false });
     }
   });
 });

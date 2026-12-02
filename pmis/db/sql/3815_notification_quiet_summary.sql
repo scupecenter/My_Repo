@@ -1,5 +1,5 @@
--- 1009_notification_quiet_summary (FINAL-T5 (c), contract 0.15.1011): the quiet-time summary and the channel digest. Spec: docs/plans/specs/final-t5-digest-quiet-hours-escalation.md (#1478).
--- Mirror: db/sql/1983_notification_quiet_summary.sql (kept byte-identical). Needs the channel path of 1005 and 1006 (N-063).
+-- 3815_notification_quiet_summary (was 1009; FINAL-T5 (c), contract 0.15.1011): the quiet-time summary and the channel digest. Spec: docs/plans/specs/final-t5-digest-quiet-hours-escalation.md (#1478).
+-- Mirror: db/sql/1983_notification_quiet_summary.sql (kept byte-identical). Needs the channel path of 3813 and 3814 (N-063; were 1005 and 1006).
 --
 -- SETTING. `notifications.quiet_summary` is {"version": 0, "quiet_summary": false, "channel_digest": false}: both off by default, one guarded door (System Admin, reason, If-Match, audited).
 -- QUIET-TIME SUMMARY. Quiet time (0583: snooze or do-not-disturb) already holds a person's channel deliveries (1005: held_since). When quiet time has ended and a person has 2 or more held
@@ -7,6 +7,7 @@
 --   link to the bell) is written, which also goes to the person's own channels through the same checks as the other recipient deliveries (channel on, to_recipient on, a valid number, no opt-out,
 --   quiet time again). Mandatory kinds are never held, so never merged. The original notices stay readable in the bell. Shared destinations are not touched (a held delivery with a destination stays).
 -- CHANNEL DIGEST. With channel_digest on, the daily and weekly digest notices (0714, 0166) of the last 36 hours also go to the person's own channels, once, by the same checks.
+-- The summary also covers a person with no channel: the bell notices that arrived in their quiet time (2 or more, mandatory kinds never counted, originals unchanged).
 -- Both are skipped while the notification policy is off. Nothing here changes a record, a permission or a grant; no mail.
 
 INSERT INTO settings (key, value, description, updated_at)
@@ -92,6 +93,26 @@ BEGIN
       RETURNING id INTO nid;
       n := n + 1;
       PERFORM public.notif_enqueue_own_channels(nid);
+    END LOOP;
+  END IF;
+  -- Bell notices of a person who has no channel: the same summary for the unread, non-mandatory notices that arrived during the person's own quiet time (snooze or do-not-disturb, checked at
+  -- the notice's own time) since their last quiet_summary (else 7 days), 2 or more. A person who got a summary above has the cursor moved to it, so nothing is counted twice.
+  IF coalesce((cfg ->> 'quiet_summary')::boolean, false) THEN
+    FOR u IN SELECT p.user_id FROM public.notification_user_prefs p JOIN public.users x ON x.id = p.user_id
+              WHERE x.status = 'active' AND x.deleted_at IS NULL AND NOT x.is_break_glass ORDER BY p.user_id
+    LOOP
+      IF public.notif_user_quiet(u.user_id, p_now) THEN CONTINUE; END IF;
+      SELECT count(*)::integer, string_agg(coalesce(k.label, k.kind) || ': ' || k.c::text, ', ' ORDER BY k.c DESC, k.kind) INTO v_total, v_body
+      FROM (SELECT h.kind, count(*) AS c, (SELECT t ->> 'label_en' FROM jsonb_array_elements(public.notif_catalogue()) t WHERE t ->> 'kind' = h.kind LIMIT 1) AS label
+              FROM public.notifications h
+             WHERE h.user_id = u.user_id AND h.channel = 'in_app' AND h.read_at IS NULL AND h.kind NOT IN ('quiet_summary', 'escalation_notice') AND NOT public.notif_kind_mandatory(h.kind)
+               AND h.created_at > coalesce((SELECT max(q.created_at) FROM public.notifications q WHERE q.user_id = u.user_id AND q.kind = 'quiet_summary'), p_now - interval '7 days')
+               AND h.created_at <= p_now AND public.notif_user_quiet(u.user_id, h.created_at)
+             GROUP BY h.kind) k;
+      IF coalesce(v_total, 0) < 2 THEN CONTINUE; END IF;
+      INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
+      VALUES (u.user_id, 'in_app', 'quiet_summary', 'While you were away: ' || v_total::text, v_body || '. Open the bell to read them.', '/notifications', 'sites');
+      n := n + 1;
     END LOOP;
   END IF;
   IF coalesce((cfg ->> 'channel_digest')::boolean, false) AND public.outbound_enabled_now() THEN
