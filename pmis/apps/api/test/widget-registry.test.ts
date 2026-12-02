@@ -55,7 +55,7 @@ describe("widget registry (migration 3090)", () => {
     expect(on.body.enabled).toBe(true);
     expect((await admin.api.call("get", "/widget-registry")).body.enabled).toBe(true);
     const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'widget_registry_update' AND entity_id = 'dashboard.widget_registry'`);
-    expect(au.rows.length).toBe(1);
+    expect(au.length).toBe(1);
 
     // switching to the same state changes nothing
     const same = await admin.api.call("put", "/settings/widget-registry", { enabled: true, reason: "again" }, { "If-Match": on.headers.etag as string });
