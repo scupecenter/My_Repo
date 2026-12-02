@@ -1,4 +1,4 @@
--- 1221_seed_role_presets: seeded roles and teams with default permission presets. Additive. Mirror: db/sql/1220_seed_role_presets.sql (kept byte-identical).
+-- 1221_seed_role_presets: seeded roles and teams with default permission presets. Additive. Mirror: db/sql/1221_seed_role_presets.sql (kept byte-identical).
 --
 -- Only seed rows, in the existing tables, through the existing mechanism (roles.default_profile_id points at an existing permission profile):
 --   * Level 1 = data entry only: the `data_entry` profile (all engineers and staff under the leads).
