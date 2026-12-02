@@ -11755,6 +11755,13 @@
     "moduleTurnOn": "شغّل",
     "moduleTurnOff": "عطّل",
     "reason": "السبب",
-    "accountTitle": "بريدي"
+    "accountTitle": "بريدي",
+    "smtpNote": "يُرسَل البريد عبر SMTP (خادم صندوق البريد نفسه).",
+    "smtpHost": "خادم SMTP",
+    "smtpPort": "منفذ SMTP",
+    "smtpTls": "تشفير SMTP",
+    "smtpTlsNone": "بدون",
+    "smtpUsername": "اسم مستخدم SMTP (اختياري: يُستخدم مستخدم البريد)",
+    "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
   }
 }

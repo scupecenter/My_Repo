@@ -11654,6 +11654,13 @@
     "moduleTurnOn": "Turn on",
     "moduleTurnOff": "Turn off",
     "reason": "Reason",
-    "accountTitle": "My mailbox"
+    "accountTitle": "My mailbox",
+    "smtpNote": "Sending goes over SMTP (the relay of the same mailbox).",
+    "smtpHost": "SMTP host",
+    "smtpPort": "SMTP port",
+    "smtpTls": "SMTP encryption",
+    "smtpTlsNone": "None",
+    "smtpUsername": "SMTP username (optional: the mailbox user is used)",
+    "smtpSecret": "SMTP password (optional: the mailbox password is used)"
   }
 }

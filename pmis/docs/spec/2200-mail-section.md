@@ -15,7 +15,7 @@ Tokens and passwords are encrypted API-side (AES-256-GCM envelope `v1:`, the acc
 `apps/api/src/mailbox/providers.ts` is the provider-agnostic interface (`check`, `fetch`, `send`):
 - **graph**: Microsoft Graph per-user OAuth (refresh token in the secret store, tenant_id + client_id in config); delta sync with a cursor; sendMail.
 - **ews**: on-prem Exchange Web Services over HTTPS (SOAP, basic auth): FindItem sync, CreateItem send.
-- **imap**: on-prem IMAP over TLS (LOGIN/SELECT/FETCH). Read-only: sending needs an SMTP relay, which this build does not carry — use graph or ews for sending.
+- **imap**: on-prem IMAP over TLS (LOGIN/SELECT/FETCH) for reading; sending goes over SMTP (RFC 5321, EHLO/STARTTLS/AUTH LOGIN, dot-escaped DATA) using the `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username` config keys. The SMTP password is the mailbox password, or an optional separate one carried in the same encrypted envelope.
 
 ## Sync and retention
 The sync is on demand (`POST /mailbox/sync`): the API fetches from the provider, sanitizes every HTML body with the Library allow-list (W5, `sanitizeHtml`) and stores through `mail_sync_write`. The employee chooses the sync window in Settings → Mail (`config.sync_window_days`, 1-365 days); older mail is not stored. There is no auto-delete of stored mail.

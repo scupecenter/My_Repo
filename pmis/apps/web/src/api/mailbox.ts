@@ -1,24 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
+import type { components } from './schema';
 
-/** M5 (migration 2200): the Mail section. Types are local until contracts/openapi.yaml is regenerated for 2200. */
-export interface MailModuleState { enabled: boolean; version: number; updated_at: string | null; updated_by: string | null }
-export interface MailAccount {
-  id: string; provider: 'graph' | 'ews' | 'imap'; email_address: string; display_name: string;
-  config: Record<string, unknown>; status: 'pending' | 'active' | 'error' | 'off';
-  last_error: string | null; last_sync_at: string | null; created_at: string;
-}
-export interface MailMessageRow {
-  id: string; folder: string; subject: string; from_address: string; to_addresses: string[]; cc_addresses: string[];
-  snippet: string; received_at: string; is_read: boolean; has_attachments: boolean;
-}
-export interface MailMessage extends MailMessageRow { body_text: string; body_html: string | null; attachments: { id: string; filename: string; mime_type: string; size_bytes: number }[] }
-export interface MailSyncLogRow { id: string; kind: 'connect' | 'sync' | 'send'; status: 'ok' | 'error'; detail: string; created_at: string }
-export interface MailSharedInbox { id: string; name: string; address: string; members: string[]; open_count: number }
-export interface MailSharedItem {
-  id: string; subject: string; from_address: string; body_text: string; received_at: string;
-  state: 'open' | 'claimed' | 'done'; claimed_by: string | null; claimed_at: string | null; note: string;
-}
+/** M5 (migration 2200): the Mail section. Types come from contracts/openapi.yaml (npm run gen:api). */
+export type MailModuleState = components['schemas']['MailModule'];
+export type MailAccount = components['schemas']['MailAccount'];
+export type MailMessageRow = components['schemas']['MailMessageRow'];
+export type MailMessage = components['schemas']['MailMessage'];
+export type MailSyncLogRow = components['schemas']['MailSyncLogRow'];
+export type MailSharedInbox = components['schemas']['MailSharedInbox'];
+export type MailSharedItem = components['schemas']['MailSharedItem'];
 
 export const useMailModule = () => useQuery({ queryKey: ['mailbox', 'module'], queryFn: () => api.get<MailModuleState>('/mailbox/module'), retry: false });
 export const useSetMailModule = () => {
@@ -33,7 +24,7 @@ export const useMailAccount = () =>
   useQuery({ queryKey: ['mailbox', 'account'], queryFn: () => api.get<MailAccount | null>('/mailbox/account'), retry: false });
 export const useConnectMail = () => {
   const qc = useQueryClient();
-  return useMutation<MailAccount, ApiError, { provider: string; email_address: string; display_name: string; config: Record<string, unknown>; secret: string }>({
+  return useMutation<MailAccount, ApiError, { provider: string; email_address: string; display_name: string; config: Record<string, unknown>; secret: string; smtp_secret?: string }>({
     mutationFn: (b) => api.put('/mailbox/account', { body: b }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
   });

@@ -64,9 +64,11 @@ export class MailboxService {
     const display = str(b.display_name, '/display_name', false) ?? '';
     const config = obj(b.config, '/config');
     const secret = str(b.secret, '/secret', true);
+    const smtpSecret = str(b.smtp_secret, '/smtp_secret', false);
     const acc = await this.call<J>(Prisma.sql`SELECT public.mail_account_save(${provider}::text, ${address}::text, ${display}::text, ${JSON.stringify(config)}::jsonb) AS j`);
     const id = str((acc as J).id, '/id', true);
-    const enc = encryptSecret(this.encKey(), id, Buffer.from(secret, 'utf8'));
+    // One envelope per account: the main secret, and an optional separate SMTP password for setups where they differ.
+    const enc = encryptSecret(this.encKey(), id, Buffer.from(JSON.stringify({ main: secret, smtp: smtpSecret }), 'utf8'));
     await this.call<null>(Prisma.sql`SELECT public.mail_secret_put(${id}::uuid, ${enc}::text) AS j`);
     return acc;
   }
@@ -76,25 +78,30 @@ export class MailboxService {
   }
 
   /** The account row of the caller with its decrypted secret, for the provider adapters only. */
-  private async accountWithSecret(): Promise<{ acc: MailboxAccountShape; secret: string }> {
+  private async accountWithSecret(): Promise<{ acc: MailboxAccountShape; secret: string; smtpSecret: string | null }> {
     const acc = await this.myAccount();
     if (!acc || typeof (acc as J).id !== 'string') throw problems.validation([{ path: '/', code: 'no_mailbox', message: 'Connect your mailbox first (Settings → Mail).' }]);
     const a = acc as unknown as MailboxAccountShape;
     const enc = await this.call<string | null>(Prisma.sql`SELECT public.mail_secret_take(${a.id}::uuid) AS j`);
     if (!enc) throw problems.validation([{ path: '/', code: 'no_secret', message: 'The mailbox token is missing. Connect the mailbox again.' }]);
     let secret: string;
+    let smtpSecret: string | null = null;
     try {
-      secret = decryptSecret(this.encKey(), a.id, enc).toString('utf8');
+      const plain = decryptSecret(this.encKey(), a.id, enc).toString('utf8');
+      const parsed = JSON.parse(plain) as { main?: unknown; smtp?: unknown };
+      if (typeof parsed.main !== 'string') throw new Error('shape');
+      secret = parsed.main;
+      smtpSecret = typeof parsed.smtp === 'string' && parsed.smtp !== '' ? parsed.smtp : null;
     } catch {
       throw problems.validation([{ path: '/', code: 'bad_secret', message: 'The mailbox token cannot be read. Connect the mailbox again.' }]);
     }
-    return { acc: a, secret };
+    return { acc: a, secret, smtpSecret };
   }
 
   /** An on-demand sync: fetch from the provider, sanitize every body, store through the door, record the outcome. */
   async sync() {
-    const { acc, secret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret);
+    const { acc, secret, smtpSecret } = await this.accountWithSecret();
+    const provider = mailProviderFor(acc, secret, smtpSecret);
     try {
       await provider.check();
       const f = await provider.fetch(null, 50);
@@ -158,8 +165,8 @@ export class MailboxService {
     if (bodyText.length > 20000) throw problems.validation([{ path: '/body_text', code: 'too_long', message: 'Up to 20000 characters.' }]);
     const refused = await this.call<string | null>(Prisma.sql`SELECT public.mail_send_guard(${to}::text) AS j`);
     if (refused) throw problems.validation([{ path: '/to', code: 'mail_policy', message: `The mail policy refuses this address: ${refused}` }]);
-    const { acc, secret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret);
+    const { acc, secret, smtpSecret } = await this.accountWithSecret();
+    const provider = mailProviderFor(acc, secret, smtpSecret);
     try {
       const detail = await provider.send(to, subject, bodyText);
       await this.call<J>(Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'send', 'ok', ${`${detail}: ${to}`}::text, NULL::jsonb, NULL::text, NULL::text) AS j`);

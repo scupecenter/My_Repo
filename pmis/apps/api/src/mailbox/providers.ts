@@ -225,7 +225,7 @@ class EwsProvider implements MailProvider {
 
 /** imap: a minimal IMAP4rev1 client over TLS (LOGIN, SELECT, FETCH, APPEND-less send is left to the relay). */
 class ImapProvider implements MailProvider {
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -330,20 +330,116 @@ class ImapProvider implements MailProvider {
     });
   }
 
-  async send(): Promise<string> {
-    // IMAP reads mail; sending goes through the company relay and is not part of this adapter.
-    throw new Error('imap: sending needs an SMTP relay, which this build does not carry; use graph or ews for sending.');
+  /** IMAP reads mail; sending goes over SMTP (config smtp_host/smtp_port/smtp_tls; smtp_username and the optional separate SMTP password of the envelope). */
+  async send(to: string, subject: string, bodyText: string): Promise<string> {
+    const host = typeof this.acc.config.smtp_host === 'string' ? this.acc.config.smtp_host.trim() : '';
+    if (host === '') throw new Error('imap: sending needs the SMTP relay of the account (config smtp_host), set it in Settings → Mail');
+    const port = Number(this.acc.config.smtp_port ?? 587);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('imap config: smtp_port is 1-65535');
+    const mode = typeof this.acc.config.smtp_tls === 'string' ? this.acc.config.smtp_tls : 'starttls';
+    if (!['none', 'starttls', 'tls'].includes(mode)) throw new Error('imap config: smtp_tls is none, starttls or tls');
+    const user = typeof this.acc.config.smtp_username === 'string' && this.acc.config.smtp_username.trim() !== '' ? this.acc.config.smtp_username.trim() : this.cfg('username');
+    const pass = this.smtpSecret ?? this.secret;
+    const from = this.acc.email_address;
+    const esc = (v: string): string => v.replace(/[\r\n]+/g, ' ').trim();
+    const id = `<${Date.now()}.${Math.random().toString(36).slice(2, 10)}@pmis-mailbox>`;
+    const data = [
+      `From: ${esc(from)}`, `To: ${esc(to)}`, `Subject: ${esc(subject)}`, `Date: ${new Date().toUTCString()}`, `Message-ID: ${id}`,
+      'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', bodyText,
+    ].join('\r\n');
+    // dot-escaping: a line that starts with a dot gets one more (RFC 5321 §4.5.2)
+    const payload = data.split('\r\n').map((l) => (l.startsWith('.') ? `.${l}` : l)).join('\r\n') + '\r\n.\r\n';
+    const b64 = (v: string): string => Buffer.from(v, 'utf8').toString('base64');
+
+    const net = await import('node:net');
+    const tls = await import('node:tls');
+    type Sock = import('node:net').Socket | import('node:tls').TLSSocket;
+    let sock: Sock;
+    let buf = '';
+    // Read one reply: continuation lines ("250-...") share the code of the last line ("250 ..."), which ends the reply.
+    const readReply = (): Promise<string> =>
+      new Promise<string>((resolve, reject) => {
+        let reply = '';
+        const onErr = (e: Error): void => reject(e);
+        const poll = (): void => {
+          for (;;) {
+            const i = buf.indexOf('\r\n');
+            if (i < 0) break;
+            const l = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            reply += l + ' ';
+            if (!/^\d{3}-/.test(l)) {
+              sock.off('error', onErr);
+              resolve(reply.trim());
+              return;
+            }
+          }
+          setImmediate(poll);
+        };
+        sock.once('error', onErr);
+        poll();
+      });
+    const expect = async (want: number[], what: string): Promise<void> => {
+      const r = await readReply();
+      if (!want.includes(Number(r.slice(0, 3)))) throw new Error(`smtp ${what}: ${r.slice(0, 200)}`);
+    };
+    const cmd = async (c: string, want: number[], what: string): Promise<void> => {
+      sock.write(c + '\r\n');
+      await expect(want, what);
+    };
+    const onData = (d: Buffer): void => {
+      buf += d.toString('utf8');
+    };
+    sock = await new Promise<Sock>((resolve, reject) => {
+      const s: Sock = mode === 'tls' ? tls.connect({ host, port, servername: host }) : net.connect({ host, port });
+      s.once('error', reject);
+      s.on('data', onData);
+      s.once(mode === 'tls' ? 'secureConnect' : 'connect', () => {
+        s.off('error', reject);
+        resolve(s);
+      });
+    });
+    try {
+      await expect([220], 'greeting');
+      await cmd(`EHLO pmis-mailbox`, [250], 'ehlo');
+      if (mode === 'starttls') {
+        await cmd('STARTTLS', [220], 'starttls');
+        // Wrap the live socket; the plain one stops feeding the buffer (its bytes are now TLS records).
+        (sock as import('node:net').Socket).removeListener('data', onData);
+        sock = await new Promise<Sock>((resolve, reject) => {
+          const secure = tls.connect({ socket: sock as import('node:net').Socket, servername: host }, () => {
+            secure.off('error', reject);
+            resolve(secure);
+          });
+          secure.once('error', reject);
+          secure.on('data', onData);
+        });
+        await cmd(`EHLO pmis-mailbox`, [250], 'ehlo after starttls');
+      }
+      await cmd('AUTH LOGIN', [334], 'auth');
+      await cmd(b64(user), [334], 'auth user');
+      await cmd(b64(pass), [235], 'auth password');
+      await cmd(`MAIL FROM:<${from}>`, [250], 'mail from');
+      await cmd(`RCPT TO:<${to}>`, [250, 251], 'rcpt to');
+      await cmd('DATA', [354], 'data');
+      sock.write(payload);
+      await expect([250], 'send');
+      await cmd('QUIT', [221], 'quit');
+    } finally {
+      sock.end();
+    }
+    return 'sent by smtp';
   }
 }
 
-export function mailProviderFor(acc: MailboxAccountShape, secret: string): MailProvider {
+export function mailProviderFor(acc: MailboxAccountShape, secret: string, smtpSecret: string | null = null): MailProvider {
   switch (acc.provider) {
     case 'graph':
       return new GraphProvider(acc, secret);
     case 'ews':
       return new EwsProvider(acc, secret);
     case 'imap':
-      return new ImapProvider(acc, secret);
+      return new ImapProvider(acc, secret, smtpSecret);
     default:
       throw new Error(`unknown provider ${acc.provider}`);
   }

@@ -15,6 +15,8 @@
 --     mail_messages_json, mail_message_one, mail_message_mark, mail_sync_write, mail_sync_log_json, mail_shared_json, admin_mail_shared_save,
 --     mail_shared_claim, mail_shared_done. Writes go through the doors; pmis_app keeps SELECT on the owner-checked tables only where RLS limits it.
 --   * Data reset: the eight tables join the KEEP list of data_reset_plan (patched in place); a reset of operational data does not touch mail.
+--   * IMAP accounts send over SMTP (config smtp_host/smtp_port/smtp_tls, an optional smtp_username; an optional separate SMTP
+--     password lives in the same encrypted envelope). Graph and EWS send over their own protocol.
 --   * Permission key mail.self: every mail door requires it (System Admin passes app_can always); no grant is seeded,
 --     a System Admin grants it per role in the Matrix (the 0702 notice lists it until then). No grant outside the door convention.
 
@@ -243,8 +245,21 @@ BEGIN
   IF p_config IS NULL OR jsonb_typeof(p_config) <> 'object' THEN errs := errs || public.reg_err_item('/config', 'invalid', 'An object.'); END IF;
   IF jsonb_typeof(p_config) = 'object' THEN
     FOR k IN SELECT jsonb_object_keys(p_config) LOOP
-      IF k NOT IN ('tenant_id', 'client_id', 'ews_url', 'host', 'port', 'tls', 'username', 'sync_window_days') THEN errs := errs || public.reg_err_item('/config/' || k, 'unknown_key', 'Unknown key.'); END IF;
+      IF k NOT IN ('tenant_id', 'client_id', 'ews_url', 'host', 'port', 'tls', 'username', 'sync_window_days', 'smtp_host', 'smtp_port', 'smtp_tls', 'smtp_username') THEN errs := errs || public.reg_err_item('/config/' || k, 'unknown_key', 'Unknown key.'); END IF;
     END LOOP;
+  END IF;
+  IF p_config ? 'smtp_host' AND (jsonb_typeof(p_config -> 'smtp_host') <> 'string' OR char_length(p_config ->> 'smtp_host') NOT BETWEEN 1 AND 253) THEN
+    errs := errs || public.reg_err_item('/config/smtp_host', 'invalid', 'A host name.');
+  END IF;
+  IF p_config ? 'smtp_port' AND (jsonb_typeof(p_config -> 'smtp_port') <> 'number' OR (p_config ->> 'smtp_port')::numeric < 1 OR (p_config ->> 'smtp_port')::numeric > 65535
+      OR (p_config ->> 'smtp_port')::numeric <> trunc((p_config ->> 'smtp_port')::numeric)) THEN
+    errs := errs || public.reg_err_item('/config/smtp_port', 'invalid', 'A port 1 to 65535.');
+  END IF;
+  IF p_config ? 'smtp_tls' AND (jsonb_typeof(p_config -> 'smtp_tls') <> 'string' OR (p_config ->> 'smtp_tls') NOT IN ('none', 'starttls', 'tls')) THEN
+    errs := errs || public.reg_err_item('/config/smtp_tls', 'invalid', 'none, starttls or tls.');
+  END IF;
+  IF p_config ? 'smtp_username' AND (jsonb_typeof(p_config -> 'smtp_username') <> 'string' OR char_length(p_config ->> 'smtp_username') > 200) THEN
+    errs := errs || public.reg_err_item('/config/smtp_username', 'invalid', 'Text up to 200 characters.');
   END IF;
   IF p_config ? 'sync_window_days' AND (jsonb_typeof(p_config -> 'sync_window_days') <> 'number'
       OR (p_config ->> 'sync_window_days')::numeric < 1 OR (p_config ->> 'sync_window_days')::numeric > 365

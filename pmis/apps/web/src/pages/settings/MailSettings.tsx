@@ -44,6 +44,7 @@ export function MailAccountSettings() {
   const [provider, setProvider] = useState('graph');
   const [address, setAddress] = useState('');
   const [secret, setSecret] = useState('');
+  const [smtpSecret, setSmtpSecret] = useState('');
   const [window, setWindowDays] = useState('30');
   const [cfg, setCfg] = useState<Record<string, string>>({});
   if (q.isError && q.error instanceof ApiError && (q.error.status === 403 || q.error.problem.code === 'mail_off')) {
@@ -56,7 +57,11 @@ export function MailAccountSettings() {
     const c: Record<string, unknown> = {};
     if (provider === 'graph') { c.tenant_id = cfg.tenant_id ?? ''; c.client_id = cfg.client_id ?? ''; }
     if (provider === 'ews') { c.ews_url = cfg.ews_url ?? ''; c.username = cfg.username ?? ''; }
-    if (provider === 'imap') { c.host = cfg.host ?? ''; c.port = Number(cfg.port ?? '993'); c.tls = true; c.username = cfg.username ?? ''; }
+    if (provider === 'imap') {
+      c.host = cfg.host ?? ''; c.port = Number(cfg.port ?? '993'); c.tls = true; c.username = cfg.username ?? '';
+      c.smtp_host = cfg.smtp_host ?? ''; c.smtp_port = Number(cfg.smtp_port ?? '587'); c.smtp_tls = cfg.smtp_tls ?? 'starttls';
+      if ((cfg.smtp_username ?? '') !== '') c.smtp_username = cfg.smtp_username;
+    }
     const w = Number(window);
     if (Number.isInteger(w) && w >= 1 && w <= 365) c.sync_window_days = w;
     return c;
@@ -74,9 +79,10 @@ export function MailAccountSettings() {
       )}
       <form className="space-y-2" data-testid="mail-connect-form" onSubmit={(e) => {
         e.preventDefault();
+        const smtp_secret = provider === 'imap' && smtpSecret.trim() !== '' ? smtpSecret.trim() : undefined;
         connect.mutate(
-          { provider, email_address: address, display_name: '', config: configFor(), secret },
-          { onSuccess: () => { setSecret(''); toast(t('mailbox.connected')); }, onError: (err) => toast(err.problem.detail ?? err.problem.code) },
+          { provider, email_address: address, display_name: '', config: configFor(), secret, smtp_secret },
+          { onSuccess: () => { setSecret(''); setSmtpSecret(''); toast(t('mailbox.connected')); }, onError: (err) => toast(err.problem.detail ?? err.problem.code) },
         );
       }}>
         <p className="text-sm text-mute">{acc ? t('mailbox.reconnectNote') : t('mailbox.connectNote')}</p>
@@ -105,6 +111,18 @@ export function MailAccountSettings() {
             <input className="input w-full" data-testid="mail-imap-host" placeholder={t('mailbox.imapHost')} value={cfg.host ?? ''} onChange={(e) => setC('host', e.target.value)} required />
             <input className="input w-full" data-testid="mail-imap-port" placeholder={t('mailbox.imapPort')} value={cfg.port ?? '993'} onChange={(e) => setC('port', e.target.value)} required />
             <input className="input w-full" data-testid="mail-imap-user" placeholder={t('mailbox.username')} value={cfg.username ?? ''} onChange={(e) => setC('username', e.target.value)} required />
+            <p className="text-xs text-mute">{t('mailbox.smtpNote')}</p>
+            <input className="input w-full" data-testid="mail-smtp-host" placeholder={t('mailbox.smtpHost')} value={cfg.smtp_host ?? ''} onChange={(e) => setC('smtp_host', e.target.value)} required />
+            <input className="input w-full" data-testid="mail-smtp-port" placeholder={t('mailbox.smtpPort')} value={cfg.smtp_port ?? '587'} onChange={(e) => setC('smtp_port', e.target.value)} required />
+            <label className="block text-sm">{t('mailbox.smtpTls')}
+              <select className="input ms-2" data-testid="mail-smtp-tls" value={cfg.smtp_tls ?? 'starttls'} onChange={(e) => setC('smtp_tls', e.target.value)}>
+                <option value="starttls">STARTTLS</option>
+                <option value="tls">TLS</option>
+                <option value="none">{t('mailbox.smtpTlsNone')}</option>
+              </select>
+            </label>
+            <input className="input w-full" data-testid="mail-smtp-user" placeholder={t('mailbox.smtpUsername')} value={cfg.smtp_username ?? ''} onChange={(e) => setC('smtp_username', e.target.value)} />
+            <input className="input w-full" data-testid="mail-smtp-secret" placeholder={t('mailbox.smtpSecret')} type="password" value={smtpSecret} onChange={(e) => setSmtpSecret(e.target.value)} autoComplete="new-password" />
           </>
         )}
         <input className="input w-full" data-testid="mail-secret" placeholder={provider === 'graph' ? t('mailbox.secretToken') : t('mailbox.secretPassword')} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} required autoComplete="new-password" />
