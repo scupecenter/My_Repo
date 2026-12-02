@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lookupWhItem, useCreateWhReceipt, type WhReceiptInput } from '@/api/whImport';
+import { fetchWhAsn } from '@/api/whAsn';
 import { useWhShipments } from '@/api/whPacking';
 import { errText } from '@/components/FormDialog';
 
@@ -14,9 +15,17 @@ export function WhReceiptForm() {
   const [lines, setLines] = useState<L[]>([blank()]);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const create = useCreateWhReceipt();
   const ships = useWhShipments();
   const setL = (i: number, p: Partial<L>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  const fillAsn = async () => {
+    setErr(null); setDone(null); setInfo(null);
+    const a = await fetchWhAsn(h.shipment_no.trim());
+    if (a.items.length === 0) { setErr(t('whAsn.none_filled')); return; }
+    setLines(a.items.map((i) => ({ code: i.variant_code ?? i.item_code, qty: String(i.qty), pack_no: i.pack_no ?? '', pallet_no: i.pallet_no ?? '', pallet_type: '', serials: '' })));
+    setInfo(t('whAsn.filled', { n: a.items.length }));
+  };
   const submit = async () => {
     setErr(null); setDone(null);
     const out: NonNullable<WhReceiptInput['lines']> = [];
@@ -68,10 +77,12 @@ export function WhReceiptForm() {
             </div>
           </div>
         ))}
+        <button type="button" className="btn me-2" data-testid="wh-rc-fill-asn" disabled={h.shipment_no.trim() === ''} onClick={() => void fillAsn()}>{t('whAsn.fill')}</button>
         <button type="button" className="btn" data-testid="wh-rc-add-line" onClick={() => setLines([...lines, blank()])}>{t('whReceipt.add_line')}</button>
       </div>
       {err && <p role="alert" className="text-sm text-bad" data-testid="wh-rc-error">{err}</p>}
       {create.isError && <p role="alert" className="text-sm text-bad">{errText(create.error, t)}</p>}
+      {info && <p className="text-sm" data-testid="wh-rc-info">{info}</p>}
       {done && <p className="text-sm" data-testid="wh-rc-done">{t('whReceipt.created', { doc: done })}</p>}
       <button type="button" className="btn btn-accent" data-testid="wh-rc-save" disabled={create.isPending} onClick={() => void submit()}>{t('whReceipt.save')}</button>
     </section>

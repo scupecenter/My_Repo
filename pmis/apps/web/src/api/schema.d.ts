@@ -13380,6 +13380,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/asn-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The advance shipping notice setting (0.15.3450) */
+        get: operations["getWhAsnSettings"];
+        /** Set the advance shipping notice setting (reason, step-up, If-Match, audited) (0.15.3450) */
+        put: operations["setWhAsnSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/asn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The expected lines of a shipment, shaped as receipt lines (0.15.3450) */
+        get: operations["getWhAsn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/asn/{shipment_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the expected lines of a shipment (0.15.3450)
+         * @description Item master right of the Warehouse, reason, step-up, audited. An empty list clears the ASN.
+         */
+        put: operations["saveWhAsn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/asn-variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expected against received per item (0.15.3450)
+         * @description Derived on read from the receipts of the Shipment No. and their parts (not cancelled). A difference inside the tolerance counts as matched.
+         */
+        get: operations["getWhAsnVariance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/inbound/shipments": {
         parameters: {
             query?: never;
@@ -16715,6 +16790,58 @@ export interface components {
             reason?: string;
             /** Format: uuid */
             adj_entity_id?: string;
+        };
+        /** @description 0.15.3450. Setting `warehouse.asn` (migration 3450). Off by default. */
+        WhAsnState: {
+            enabled: boolean;
+            tolerance_pct: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        WhAsnInput: {
+            enabled: boolean;
+            tolerance_pct: number;
+            reason: string;
+        };
+        WhAsnSaveInput: {
+            lines: {
+                /** Format: uuid */
+                item_id: string;
+                qty: number;
+                variant_code?: string | null;
+                pack_no?: string | null;
+                pallet_no?: string | null;
+            }[];
+            reason: string;
+        };
+        WhAsn: {
+            shipment_no: string;
+            items: {
+                /** Format: uuid */
+                item_id: string;
+                item_code: string;
+                variant_code?: string;
+                qty: number;
+                pack_no?: string;
+                pallet_no?: string;
+            }[];
+        };
+        WhAsnVariance: {
+            shipment_no: string;
+            variances: number;
+            items: {
+                /** Format: uuid */
+                item_id: string;
+                item_code: string;
+                expected: number;
+                received: number;
+                diff: number;
+                /** @enum {string} */
+                status: "matched" | "short" | "over" | "unexpected" | "not_received";
+            }[];
         };
         WhItemVariantInput: {
             code: string;
@@ -55012,6 +55139,143 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWhAsnSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhAsnState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhAsnSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhAsnInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhAsnState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWhAsn: {
+        parameters: {
+            query: {
+                shipment_no: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expected lines (empty when there is no ASN). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhAsn"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveWhAsn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhAsnSaveInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        shipment_no: string;
+                        lines: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWhAsnVariance: {
+        parameters: {
+            query: {
+                shipment_no: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The variance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhAsnVariance"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listWhShipments: {

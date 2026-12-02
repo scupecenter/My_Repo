@@ -34,6 +34,7 @@ info:
 
     ## Versions
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
+    - 0.15.3450 (2026-12-02): warehouse advance shipping notice (migration 3450, mirror `db/sql/3450_wh_asn.sql`). Additive. Setting `warehouse.asn` (off by default): `GET/PUT /warehouse/inbound/asn-settings`. `PUT /warehouse/inbound/asn/{shipment_no}` replaces the expected lines of a shipment. `GET /warehouse/inbound/asn?shipment_no=` (receipt pre-fill). `GET /warehouse/inbound/asn-variance?shipment_no=` (expected against received per item). New table `wh_asn_lines`. No new permission key.
     - 0.15.3430 (2026-12-02): warehouse quality inspection on receipt (migration 3430, mirror `db/sql/3430_wh_receipt_inspection.sql`). Additive. Setting `warehouse.inspection` (off by default): `GET/PUT /warehouse/inbound/inspection-settings`. `GET /warehouse/inbound/inspections` (the queue of posted receipt lines: pending, partial, done). `POST /warehouse/inbound/inspections/{line_id}` accepts or rejects a quantity of a line; a rejected quantity makes a draft negative ADJ (submit and approval as any adjustment). New table `wh_line_inspections`. No new permission key (item master right of the Warehouse).
     - 0.15.3381 (2026-12-02): warehouse receipt form (no migration). Additive. `POST /warehouse/movements` takes the optional shipment fields `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date`, `parent_receipt_id` and `is_retro` (receipts; the P1 and P2 database rules apply). Web: Warehouse > Receive, single receipt form.
     - 0.15.3380 (2026-12-02): warehouse inbound chain P4 (no migration; the 3380 range is unused). Additive. New `POST /warehouse/inbound/import` (`importWhReceipts`): the bulk retro import of receipts. One row is one line of a receipt of a shipment from before the system; rows are grouped by Doc No. (or Shipment No. plus Invoice No.), each receipt is created through the same call as `POST /warehouse/movements` (all its rules and grants apply) and marked `is_retro`. An item is written as its primary code or a variant code. Missing shipment, pack, pallet or serial data never blocks; wrong data stops that receipt only. `dry_run` checks without creating. No table, permission key or grant change.
@@ -20558,6 +20559,111 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/asn-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhAsnSettings
+      summary: The advance shipping notice setting (0.15.3450)
+      x-db-path: wh_asn_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhAsnState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhAsnSettings
+      summary: Set the advance shipping notice setting (reason, step-up, If-Match, audited) (0.15.3450)
+      x-step-up: true
+      x-db-path: admin_set_wh_asn
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhAsnInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhAsnState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/asn:
+    get:
+      tags: [warehouse]
+      operationId: getWhAsn
+      summary: The expected lines of a shipment, shaped as receipt lines (0.15.3450)
+      x-db-path: wh_asn_prefill
+      parameters:
+      - {name: shipment_no, in: query, required: true, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The expected lines (empty when there is no ASN).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhAsn'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/asn/{shipment_no}:
+    put:
+      tags: [warehouse]
+      operationId: saveWhAsn
+      summary: Replace the expected lines of a shipment (0.15.3450)
+      description: Item master right of the Warehouse, reason, step-up, audited. An empty list clears the ASN.
+      x-step-up: true
+      x-db-path: admin_save_wh_asn
+      parameters:
+      - {name: shipment_no, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhAsnSaveInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [shipment_no, lines]
+                properties:
+                  shipment_no: { type: string }
+                  lines: { type: integer }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/asn-variance:
+    get:
+      tags: [warehouse]
+      operationId: getWhAsnVariance
+      summary: Expected against received per item (0.15.3450)
+      description: Derived on read from the receipts of the Shipment No. and their parts (not cancelled). A difference inside the tolerance counts as matched.
+      x-db-path: wh_asn_variance
+      parameters:
+      - {name: shipment_no, in: query, required: true, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The variance.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhAsnVariance'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/inbound/shipments:
     get:
       tags: [warehouse]
@@ -25771,6 +25877,79 @@ components:
         rejected: { type: number }
         reason: { type: string }
         adj_entity_id: { type: string, format: uuid }
+    WhAsnState:
+      type: object
+      description: '0.15.3450. Setting `warehouse.asn` (migration 3450). Off by default.'
+      required: [enabled, tolerance_pct, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        tolerance_pct: { type: number }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    WhAsnInput:
+      type: object
+      required: [enabled, tolerance_pct, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        tolerance_pct: { type: number, minimum: 0, maximum: 100 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhAsnSaveInput:
+      type: object
+      required: [lines, reason]
+      additionalProperties: false
+      properties:
+        lines:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [item_id, qty]
+            additionalProperties: false
+            properties:
+              item_id: { type: string, format: uuid }
+              qty: { type: number, exclusiveMinimum: 0 }
+              variant_code: { type: [string, 'null'], maxLength: 60 }
+              pack_no: { type: [string, 'null'], maxLength: 60 }
+              pallet_no: { type: [string, 'null'], maxLength: 60 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhAsn:
+      type: object
+      required: [shipment_no, items]
+      properties:
+        shipment_no: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [item_id, item_code, qty]
+            properties:
+              item_id: { type: string, format: uuid }
+              item_code: { type: string }
+              variant_code: { type: string }
+              qty: { type: number }
+              pack_no: { type: string }
+              pallet_no: { type: string }
+    WhAsnVariance:
+      type: object
+      required: [shipment_no, items, variances]
+      properties:
+        shipment_no: { type: string }
+        variances: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [item_id, item_code, expected, received, diff, status]
+            properties:
+              item_id: { type: string, format: uuid }
+              item_code: { type: string }
+              expected: { type: number }
+              received: { type: number }
+              diff: { type: number }
+              status: { type: string, enum: [matched, short, over, unexpected, not_received] }
     WhItemVariantInput:
       type: object
       required: [code, reason]

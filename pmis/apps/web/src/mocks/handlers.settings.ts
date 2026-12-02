@@ -663,7 +663,22 @@ const whpView = () => ({ ...whpState, updated_at: null, updated_by: null, can_ed
 
 let whiState = { version: 1, enabled: false, inspect_retro: false, reject_reasons: ['Damaged', 'Wrong item'] };
 const whiView = () => ({ enabled: whiState.enabled, inspect_retro: whiState.inspect_retro, reject_reasons: whiState.reject_reasons, version: whiState.version, can_edit: true, updated_at: null, updated_by: null });
+let whaState = { version: 1, enabled: false, tolerance_pct: 0 };
+const whaView = () => ({ ...whaState, can_edit: true, updated_at: null, updated_by: null });
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ warehouse ASN (contract 0.15.3450)
+  http.get(`${B}/warehouse/inbound/asn-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whaView(), tag(whaState.version)); }),
+  http.put(`${B}/warehouse/inbound/asn-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whaState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tolerance_pct?: number; reason?: string };
+    if (typeof b.enabled !== 'boolean' || typeof b.tolerance_pct !== 'number' || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    whaState = { version: whaState.version + 1, enabled: b.enabled, tolerance_pct: b.tolerance_pct };
+    return HttpResponse.json(whaView(), tag(whaState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/asn`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [] }); }),
+  http.get(`${B}/warehouse/inbound/asn-variance`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [], variances: 0 }); }),
   // ------------------------------------------------------------------ warehouse receipt inspection (contract 0.15.3430)
   http.get(`${B}/warehouse/inbound/inspection-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whiView(), tag(whiState.version)); }),
   http.put(`${B}/warehouse/inbound/inspection-settings`, async ({ request }) => {

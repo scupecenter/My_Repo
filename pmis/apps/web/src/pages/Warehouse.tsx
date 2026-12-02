@@ -20,6 +20,7 @@ import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { WhItemVariantsPanel } from './warehouse/WhItemVariantsPanel';
+import { WhAsnPanel } from './warehouse/WhAsnPanel';
 import { WhInspectionQueue } from './warehouse/WhInspectionQueue';
 import { WhReceiptForm } from './warehouse/WhReceiptForm';
 import { WhReceiptImport } from './warehouse/WhReceiptImport';
@@ -593,7 +594,7 @@ export function Warehouse() {
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'inspect' && <WhInspectionQueue />}{tab === 'receive' && <div className="space-y-4"><WhReceiptForm /><WhReceiptImport /></div>}{tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
+      {tab === 'inspect' && <WhInspectionQueue />}{tab === 'receive' && <div className="space-y-4"><WhAsnPanel /><WhReceiptForm /><WhReceiptImport /></div>}{tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }
