@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateInput } from '@/components/DateInput';
+import { useAskLeave, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
 import { toValue, type BulkInput, type BulkValue } from '@/lib/siteBulkEdit';
 
 /**
@@ -48,6 +49,10 @@ export function BulkEditFlow({ testid = 'bulk-edit', title, rights, noFields, pr
   const shown = phase === 'form' ? plan : snap;
   const skipCount = (r: string) => shown?.skipped.filter((s) => s.reason === r).length ?? 0;
   const failed = outcomes.filter((o) => o.error !== undefined);
+  // Decision 11: a value picked or typed in the flow (or the clear choice) is guarded, as FormDialog input is; closing the dialog by Cancel, Esc or a click outside asks first
+  const src: GuardSource = { scope: 'dialogs', dirty: () => phase === 'form' && (clear || (draft !== '' && draft !== undefined)), label: title };
+  useUnsavedGuard(src);
+  const ask = useAskLeave(src);
 
   const confirm = async () => {
     if (!field || !plan || !plan.change.length) return;
@@ -71,7 +76,7 @@ export function BulkEditFlow({ testid = 'bulk-edit', title, rights, noFields, pr
     : <input id={`${testid}-value`} data-testid={`${testid}-value`} data-input={field.kind} type={field.kind} step={field.kind === 'number' ? 'any' : undefined} className="input w-full" value={String(draft ?? '')} onChange={(e) => setDraft(e.target.value)} />;
 
   return (
-    <Dialog.Root open onOpenChange={(o) => { if (!o && phase !== 'running') onClose(phase === 'done' ? failed.map((f) => f.id) : undefined); }}>
+    <Dialog.Root open onOpenChange={(o) => { if (!o && phase !== 'running') ask(() => onClose(phase === 'done' ? failed.map((f) => f.id) : undefined)); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
         <Dialog.Content data-testid={testid} className="card fixed inset-x-0 top-[6vh] z-[70] mx-auto max-h-[88vh] w-[min(560px,94vw)] space-y-3 overflow-y-auto p-5">
@@ -108,7 +113,7 @@ export function BulkEditFlow({ testid = 'bulk-edit', title, rights, noFields, pr
                 </>
               )}
               <div className="flex justify-end gap-2">
-                <button type="button" className="btn" data-testid={`${testid}-cancel`} onClick={() => onClose()}>{t('common.cancel')}</button>
+                <button type="button" className="btn" data-testid={`${testid}-cancel`} onClick={() => ask(() => onClose())}>{t('common.cancel')}</button>
                 <button type="button" className="btn btn-accent" data-testid={`${testid}-confirm`} disabled={!plan || !plan.change.length} onClick={() => void confirm()}>{t('sites.wide_bulk_confirm')}</button>
               </div>
             </>
