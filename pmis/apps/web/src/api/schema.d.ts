@@ -47811,9 +47811,12 @@ export interface operations {
                             linked: boolean;
                         }[];
                         edges: {
+                            kind?: "register" | "table" | "item";
                             from: string;
                             field: string;
                             to: string;
+                            to_name_en?: string;
+                            to_name_ar?: string;
                             rows: number;
                             resolved: number;
                             broken: number;
