@@ -1,5 +1,5 @@
 -- 1163_view_subscriptions (contract 0.15.1163, FR-11): subscribe to a saved view and get a digest of how many rows it matches.
--- Mirror: db/sql/1162_view_subscriptions.sql (kept identical).
+-- Mirror: db/sql/1163_view_subscriptions.sql (kept identical).
 --
 -- Additive. Personal and permission-respecting, like the home pins (0344): a subscription is the caller's own, the subscribe check is the view's own
 -- read check (sv_can_read), and the count in a digest is computed by the screen's own list endpoint for the caller (the web app reads it and posts it
