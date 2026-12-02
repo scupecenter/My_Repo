@@ -1,4 +1,4 @@
--- 0603: planned dates proposed from the predecessors and the working calendars (A4). Mirror: db/sql/602_planned_date_proposals.sql (kept byte-identical).
+-- 0603: planned dates proposed from the predecessors and the working calendars (A4). Mirror: db/sql/603_planned_date_proposals.sql (kept byte-identical).
 -- Nothing is stored per task: a proposal is computed on read from what exists (task_predecessors, the SLA rule of the task and its work calendar, the actual or planned
 -- dates of the predecessors). A task is proposed a date only when it has at least one predecessor, every predecessor has a date, its SLA rule is known, it has no actual
 -- date and it is not closed (approved, na, skipped). The proposed date is the latest predecessor date (actual, else planned, else the proposal of that predecessor when
