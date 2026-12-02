@@ -1,7 +1,25 @@
 {
   "untyped_ref": {
     "contract_boq.boq_no": "The BOQ line number is the register's own key for the line, typed by the user on that line. It does not point at another record, so there is nothing to link to.",
-    "warranty_dlp.serial_no": "The serial number is free text copied from the installed asset's plate, as with tools_equipment.serial_no. No register holds serials as records, so it is a value, not a reference."
+    "warranty_dlp.serial_no": "The serial number is free text copied from the installed asset's plate, as with tools_equipment.serial_no. No register holds serials as records, so it is a value, not a reference.",
+    "acquisition.contract_no": "The lease or contract number copied from the signed document of this acquisition record; a value, not a reference. The contract is not a register of its own.",
+    "car_dispatcher.plate_no": "The plate number of a vehicle as printed on the plate; a value kept next to the vehicle link car_dispatcher.vehicle_id, which is the declared link.",
+    "car_dispatcher.site_id": "A system copy of the booking record's own site, written by the booking creation (fa_new_draft); the typed site link is the record's site column, not this field.",
+    "change_control.change_id": "The register's own key for the record (typed or numbered on this record); other registers link to it, it does not point at another record.",
+    "change_control.change_ticket_id": "The number of the ticket in the customer's or an outside change system, typed as given; no register holds that ticket as a record.",
+    "deliverables.deliverable_no": "The register's own key for the record (typed or numbered on this record); other registers link to it, it does not point at another record.",
+    "gecol.meter_no": "The meter number printed on the electricity meter, typed as read; a value, not a record of another register.",
+    "invoices.invoice_no": "The register's own key for the record (typed or numbered on this record); other registers link to it, it does not point at another record.",
+    "invoices.supplier_party_id": "Already a typed picker: the record form selects the company of the Contractors list (D58, P4cPanels) and stores its external_parties id. It is not a register, so it cannot be a register link; the picker and its API route are the typing.",
+    "procurement.po_wo_no": "The register's own key for the record (typed or numbered on this record); other registers link to it, it does not point at another record. Gecol, invoices and warehouse records link to the order record through procurement_record_id.",
+    "procurement.pr_no": "The register's own key for the record (typed or numbered on this record); other registers link to it, it does not point at another record.",
+    "rf_design.cluster_id": "The cluster code of the site identity (Master sheet), written to the site; the declared picker for the same thing is rf_design.cluster_link_id (1088). This text field stays for the data already entered.",
+    "rf_design.site_owner_id": "The site owner's own code for the site (Master sheet), copied to sites.owner_site_id by the site identity sync; a value. The declared picker for the owner contact is rf_design.site_owner_contact_id (1088).",
+    "risks.risk_id": "The register's own key for the record (typed or numbered on this record); other registers link to it, it does not point at another record.",
+    "tools_equipment.certificate_no": "A value read off a document or an asset and typed on this record; it does not point at a record of another register.",
+    "tools_equipment.equipment_no": "The register's own key for the record (typed or numbered on this record); other registers link to it, it does not point at another record.",
+    "tools_equipment.serial_no": "A value read off a document or an asset and typed on this record; it does not point at a record of another register. Same class as warranty_dlp.serial_no.",
+    "warehouse.doc_no": "The document number of the delivery or receipt note, assigned by the warehouse numbering (own key of the record); movement lines and other registers reach the record through its id."
   },
   "orphan_list": {
     "AbsenceKind": "A system list read by code for the absence screen (the absence kind codes are fixed). It types a column of the absence table, not a register field; labels and order are editable in Settings > Lists.",
