@@ -29,6 +29,10 @@ export class RegistersController {
   companyStatus(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.registers.companyStatus(auth, id);
   }
+  @Get(':key/duplicate-check')
+  duplicateCheck(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
+    return this.registers.duplicateCheck(auth, key, q);
+  }
 
   @Get(':key/records')
   records(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
