@@ -3,6 +3,7 @@ import { api, ApiError, downloadFile, type RequestOptions } from './client';
 import type { WarehouseLots, LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ApiToken, ApiTokenSetting, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
+  AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
@@ -260,6 +261,29 @@ export const useSetOpsLimits = () => {
 };
 /** 0.15.829 (migration 0829): the training mode banner (setting ui.training_mode). Every signed-in user reads it; a System Admin changes it. */
 export const useTrainingMode = () => useQuery({ queryKey: ['training-mode'], queryFn: () => api.get<TrainingMode>('/settings/training-mode'), staleTime: 60_000 });
+
+/** 0.15.899 (N-092, read-only part; migration 0899): access transparency. */
+export const useAccessExplanation = (userId: string | null, module: string, action: string) => useQuery({
+  queryKey: ['access-explanation', userId, module, action],
+  queryFn: () => api.get<AccessExplanation>('/settings/access-explanation', { query: { user_id: userId!, module, action } }),
+  enabled: !!userId && !!module && !!action,
+});
+export const useAccessReview = (module: string | null) => useQuery({
+  queryKey: ['access-review', module],
+  queryFn: () => api.get<AccessReview>('/settings/access-review', { query: { module: module! } }),
+  enabled: !!module,
+});
+export const useViewLogSettings = () => useQuery({ queryKey: ['view-log-settings'], queryFn: () => api.get<ViewLogSettings>('/settings/view-log-settings') });
+export const useSetViewLogSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<ViewLogSettings, ApiError, { version: number; entity_types: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/view-log-settings', { version, body }), onSettled: () => refresh(qc, 'view-log-settings', 'view-log'),
+  });
+};
+export const useViewLog = (entityType: string | null) => useQuery({
+  queryKey: ['view-log', entityType],
+  queryFn: () => api.get<ViewLog>('/settings/view-log', { query: { entity_type: entityType ?? undefined } }),
+});
 export const useSetTrainingMode = () => {
   const qc = useQueryClient();
   return useMutation<TrainingMode, ApiError, { version: number; on: boolean; text_en: string; text_ar: string; reason: string }>({
@@ -668,6 +692,10 @@ export const useSaveIssueTaskMap = () => {
 export const useIssueStoppedRows = () => useQuery({ queryKey: ['issueStoppedRows'], queryFn: () => api.get<IssueStoppedRowList>('/issues/stopped-rows') });
 export const useAlertRules = () => useQuery({ queryKey: ['alertRules'], queryFn: () => api.get<AlertRulesResponse>('/settings/alert-rules') });
 export const useAlertRuleRuns = () => useQuery({ queryKey: ['alertRuleRuns'], queryFn: () => api.get<{ runs: AlertRuleRun[] }>('/settings/alert-rules/runs') });
+export interface AlertRuleDryRun { rule_id: string; would_fire: number; notifications: number; targets: { period_key: string; target: string }[] }
+export interface AlertRuleLog { runs: { run_at: string; fired: number }[]; fires: { fired_at: string; period_key: string; target: string }[] }
+export const getAlertRuleDryRun = (id: string) => api.get<AlertRuleDryRun>(`/settings/alert-rules/${id}/dry-run`);
+export const getAlertRuleLog = (id: string) => api.get<AlertRuleLog>(`/settings/alert-rules/${id}/log`);
 export const useCreateAlertRule = () => {
   const qc = useQueryClient();
   return useMutation<AlertRuleSaved, ApiError, AlertRuleInput & { reason: string }>({
