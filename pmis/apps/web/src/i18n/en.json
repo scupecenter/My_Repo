@@ -1689,6 +1689,7 @@
   },
   "np": {
     "title": "Notification policy",
+    "category": "Category",
     "enabled": "Notifications on",
     "enabled_note": "Mandatory types are still sent when this is off.",
     "timezone": "Time zone",
