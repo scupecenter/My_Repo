@@ -56,7 +56,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
     );
   };
   const agenda = [...dated].filter((i) => i.date.slice(0, 7) === `${ym.y}-${pad(ym.m)}`).sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
-  const onDrop = (id: string, date: string) => { const it = dated.find((x) => x.id === id); if (it && it.date !== date && onMove) onMove(id, date); };
+  const onDrop = (id: string, date: string) => { const it = dated.find((x) => x.id === id); if (it && it.movable !== false && it.date !== date && onMove) onMove(id, date); };
   const body = (
     <div data-testid={testid}>
       <div className="mb-2 flex flex-wrap items-center gap-2">

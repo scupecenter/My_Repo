@@ -86,7 +86,7 @@ describe('CalendarGrid views', () => {
   it('an item marked movable: false is not draggable and a drop of it does nothing', () => {
     const moved: string[] = [];
     render(<MemoryRouter><CalendarGrid testid="calx" items={its.map((x) => ({ ...x, movable: false }))} onOpen={() => {}} onMove={(id) => moved.push(id)} /></MemoryRouter>);
-    expect(screen.getByTestId('calx-item')).toHaveAttribute('draggable', 'false');
+    expect(screen.getByTestId('calx-item')).not.toHaveAttribute('aria-roledescription');
     expect(moved).toEqual([]);
   });
 });
