@@ -1,115 +1,28 @@
 import { CardToolsHost } from "@/components/CardTools";
-import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
-import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
-import { Sparkline } from "./dashboardSpark";
-import { ActivityCalendarCard } from "./dashboardActivity";
-import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
-import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
+import { PeriodCompareSelect } from "./dashboardPeriod";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
-import { loadPref, savePref } from "@/lib/localPref";
-import { useDashPrefs } from "@/lib/dashPrefs";
+import { savePref } from "@/lib/localPref";
 import { DashViewMenu } from "@/components/DashViewMenu";
-import { useDownloadGate } from '@/lib/downloadGate';
-import { useDashPrintSettings } from "@/api/dashPrint";
-import { filterSummary } from "@/lib/dashPrint";
-import { useDashKeyboardSettings } from "@/api/dashKeyboard";
-import { useDashCardKeys, useDashStill } from "@/lib/dashKeys";
-import { useDashCompareAllSettings } from "@/api/dashCompareAll";
-import { DefaultFilterBar, useApplyDefaultFilter } from "./dashboardDefaultFilter";
-import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
-import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
-import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
-import { setDashFormat, na } from "@/lib/dashFormat";
-import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
-import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
-import { fmtDate } from "@/lib/time";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useMe } from "@/api/hooks";
-import {
-  downloadDashboard,
-  useDashboard,
-  useDashboardExtras,
-  useDashboardOps,
-  useSparklines,
-  useProjectStatusByPhase,
-  useIssuesTrend,
-  useProjectStatusSnapshots,
-  type Dashboard as Dash,
-  type DashboardExtras,
-  type DashboardQuery,
-  type ExportFormat,
-} from "@/api/dashboard";
-import type { PipelineNode } from "@/api/types";
-import { useRegions } from "@/api/sites";
-import { useRegionHealth } from "@/api/x";
-import { EChart, type Palette } from "@/components/EChart";
-import { errText } from "@/components/FormDialog";
-import { Pipeline } from "@/components/Pipeline";
-import { SiteMap } from "@/components/SiteMap";
-import { CustomWidgetCard } from "./dashboardCustomWidget";
+import { DefaultFilterBar } from "./dashboardDefaultFilter";
+import { type ReactNode, Fragment } from "react";
+import { Link } from "react-router-dom";
+import { type ExportFormat } from "@/api/dashboard";
 import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
-import { DashboardSkeleton } from "./DashboardSkeleton";
 import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
-import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
-import { tripoliToday } from "@/lib/today";
 import { effectiveLayout, effectiveSpan, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { CardFrame, DashboardWidgets } from "./dashboardWidgets";
-import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
-import {
-  Bar,
-  Card,
-  Kpi,
-  MiniShare,
-  MoreLine,
-  num,
-  pct,
-  signed,
-} from "./dashboardBits";
-import { OpsProcurementCard } from "./dashboardOps";
-import { PsDetailTable } from "./dashboardPsTable";
-import { WarehouseStockCard } from "./dashboardStock";
-import { OpsPhaseCard } from "./dashboardPhase";
-import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
-import { PinnedViewsCard } from "./dashboardPins";
-import { OpsScurveCard } from "./dashboardScurve";
-import { OpsPermitsCard } from "./dashboardPermits";
-import { OpsReadinessCard } from "./dashboardReadiness";
-import { KpiDisciplinesCard } from "./dashboardKpis";
-import { OpsScorecardCard } from "./dashboardScorecard";
-import { OpsQualityCard } from "./dashboardQuality";
-import { OpsApprovalsCard } from "./dashboardApprovals";
-import { OpsChangesCard } from "./dashboardChanges";
-import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
-import { HubCardsCard } from "./dashboardHubCards";
-import { OpsFinanceCard } from "./dashboardFinance";
-import { OpsCompareCard } from "./dashboardCompare";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
-import { useDashboardSettings, useProgressRag } from "@/api/dashboardSettings";
-import { RAG_CLASS, ragTone } from "@/lib/progressRag";
-import { GoalsPanel } from "@/components/GoalsPanel";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
-import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
-import {
-  DASH_TABS,
-  readRemembered,
-  resolveTab,
-  allowedTabs,
-  clampTab,
-  tabView,
-  teamTabs,
-  writeRemembered,
-  type DashTab,
-} from "./dashboardTabs";
+import { encodeFilter, type FilterTree } from "@/api/views";
+import { DASH_TABS, tabView } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
-import { NoAccess } from "./dashboardNoAccess";
 import { useDashCtx } from "./dashboardCtx";
 import { dashboardCards } from "./dashboardCards";
-import { DashMilestone, STATUSES, STATUS_TONE, BAND_TONE, FONT, BAND_CELL, COUNTER_TONE, DASH_VIEW_EMPTY, REGION_HEALTH_TONE, type DashStream, type DelayItem, delayName } from "./dashboardShared";
+import { DASH_VIEW_EMPTY } from "./dashboardShared";
 
 /** What a saved view of the dashboard keeps (0.15.49): the quick parameters; the filter tree is the key `advanced`. */
 
