@@ -6,6 +6,10 @@
 export interface TabLayout {
   order: string[];
   hidden: string[];
+  /** DB-R: the cards shown at half width (absent or empty = every card full width). */
+  half?: string[];
+  /** DB-R: a heading shown above a card, by card code. */
+  sections?: Record<string, string>;
   /** Columns a card spans on the 6 column grid (personal layouts only; a card without an entry is full width). */
   widths?: Record<string, number>;
 }
@@ -13,6 +17,8 @@ export interface TabLayout {
 /** Per-user card widths (contract 0.15.862): a third, half, two thirds or the full row of a 6 column grid. */
 export const CARD_SPANS = [2, 3, 4, 6] as const;
 export const FULL_SPAN = 6;
+/** The span of the half-width preset. */
+export const HALF_SPAN = 3;
 
 /** The columns a card spans (full when it has no valid entry). */
 export function spanOf(widths: Record<string, number> | undefined, code: string): number {
@@ -39,9 +45,21 @@ export function compactWidths(widths: Record<string, number>): Record<string, nu
   return Object.fromEntries(Object.entries(widths).filter(([, v]) => (CARD_SPANS as readonly number[]).includes(v) && v !== FULL_SPAN));
 }
 
+/**
+ * One width model for both ways of setting a card's width. The span of a card is its own entry in `widths` when it has a valid one; otherwise a card in
+ * `half` takes half a row (the half-width preset of DB-R is a span of 3); otherwise the full row. Layouts saved with only `half` render as they always did.
+ */
+export function effectiveSpan(widths: Record<string, number> | undefined, half: readonly string[] | undefined, code: string): number {
+  const w = widths?.[code];
+  if ((CARD_SPANS as readonly number[]).includes(w ?? 0)) return w as number;
+  return half?.includes(code) ? HALF_SPAN : FULL_SPAN;
+}
+
 export interface CardRow {
   code: string;
   shown: boolean;
+  half?: boolean;
+  section?: string;
 }
 
 /** The rows of one tab in display order: shown cards first (as stored, then the unlisted ones), hidden cards last. Unknown codes are dropped. */
@@ -52,6 +70,9 @@ export function tabRows(
   const order = layout?.order ?? [];
   const hidden = layout?.hidden ?? [];
   const known = (c: string) => cards.includes(c);
+  const half = new Set(layout?.half ?? []);
+  const sections = layout?.sections ?? {};
+  const flag = (r: CardRow): CardRow => ({ ...r, ...(half.has(r.code) ? { half: true } : {}), ...(sections[r.code] ? { section: sections[r.code] } : {}) });
   return [
     ...order.filter(known).map((code) => ({ code, shown: true })),
     ...cards
@@ -61,15 +82,39 @@ export function tabRows(
       .filter(known)
       .filter((c) => !order.includes(c))
       .map((code) => ({ code, shown: false })),
-  ];
+  ].map(flag);
 }
 
 /** The stored layout of the rows: every card is listed once, in `order` if shown, in `hidden` otherwise. */
 export function toLayout(rows: CardRow[]): TabLayout {
+  const half = rows.filter((r) => r.half).map((r) => r.code);
+  const sections = Object.fromEntries(rows.filter((r) => r.section?.trim()).map((r) => [r.code, r.section!.trim().slice(0, 60)]));
   return {
     order: rows.filter((r) => r.shown).map((r) => r.code),
     hidden: rows.filter((r) => !r.shown).map((r) => r.code),
+    ...(half.length ? { half } : {}),
+    ...(Object.keys(sections).length ? { sections } : {}),
   };
+}
+
+/** DB-R: sets (or clears, with an empty text) the heading shown above one card. */
+export function setSection(rows: CardRow[], code: string, text: string): CardRow[] {
+  return rows.map((r) => (r.code === code ? { ...r, section: text } : r));
+}
+
+/** DB-R: flips one card between half and full width. */
+export function toggleWidth(rows: CardRow[], code: string): CardRow[] {
+  return rows.map((r) => (r.code === code ? { ...r, half: !r.half } : r));
+}
+
+/** DB-R: the CSS classes of one card cell on a tab whose layout has half-width cards (two columns from the medium breakpoint). */
+export function cellClass(half: boolean): string {
+  return half ? "min-w-0" : "min-w-0 md:col-span-2";
+}
+
+/** The width presets on the unified span model: the half flag of a row is a span of 3, and a card set to a preset drops its own span so the preset applies. */
+export function presetWidths(widths: Record<string, number>, code: string): Record<string, number> {
+  return Object.fromEntries(Object.entries(widths).filter(([k]) => k !== code));
 }
 
 /** Moves the row at `index` one place up (`-1`) or down (`+1`); a move past either end changes nothing. */
