@@ -203,6 +203,8 @@ jobs:
         run: node tools/check-rls.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
+      - name: Cell cleaning rules, API source and web copy identical
+        run: bash pmis/tools/checks/check-cell-clean.sh
 
   installer:
     name: Installer scripts (syntax and shellcheck)
