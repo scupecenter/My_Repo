@@ -506,3 +506,41 @@ describe('POST /assignments/copy', () => {
     expect(noView.status).toBe(403);
   });
 });
+
+describe('G-8 (b): the training check on bulk-assign', () => {
+  it('does nothing until the Settings screen was saved, then warns (409 training_warning), goes on with training_ack and refuses (422 training_missing) while block is on', async () => {
+    const s = await setup();
+    try {
+    // fresh install (setting never saved): no check, same as before
+    const first = await s.api.call('post', '/assignments/bulk-assign', assignBody(s, [await pending()]), { 'Idempotency-Key': key() });
+    expect(first.status).toBe(200);
+
+    const saved = await s.api.call('put', '/settings/training-assignment', { reason: 'turn the check on', warn: true, block: false, required_types: ['Induction'] }, { 'If-Match': '"0"' });
+    expect([200, 204]).toContain(saved.status);
+
+    const person = await pending();
+    const warned = await s.api.call('post', '/assignments/bulk-assign', assignBody(s, [person]), { 'Idempotency-Key': key() });
+    expect(warned.status).toBe(409);
+    expect(warned.body.code).toBe('training_warning');
+    expect(await count('SELECT count(*) AS n FROM user_role_assignments WHERE user_id = $1', [person.id])).toBe(0);
+
+    const dry = await s.api.call('post', '/assignments/bulk-assign', { ...assignBody(s, [person]), dry_run: true }, { 'Idempotency-Key': key() });
+    expect(dry.status).toBe(200); // a preview is never held back
+
+    const acked = await s.api.call('post', '/assignments/bulk-assign', { ...assignBody(s, [person]), training_ack: true }, { 'Idempotency-Key': key() });
+    expect(acked.status).toBe(200);
+    expect(acked.body.done).toHaveLength(1);
+
+    const cur = await s.api.call('get', '/settings/training-assignment');
+    await s.api.call('put', '/settings/training-assignment', { reason: 'block on', warn: true, block: true, required_types: ['Induction'] }, { 'If-Match': `"${cur.body.version}"` });
+    const other = await pending();
+    const blocked = await s.api.call('post', '/assignments/bulk-assign', { ...assignBody(s, [other]), training_ack: true }, { 'Idempotency-Key': key() });
+    expect(blocked.status).toBe(422);
+    expect(blocked.body.code).toBe('training_missing');
+    expect(await count('SELECT count(*) AS n FROM user_role_assignments WHERE user_id = $1', [other.id])).toBe(0);
+    } finally {
+      // back to a fresh install (version 0) so no other test file meets the check
+      await db.query("UPDATE settings SET updated_by = NULL, value = '{\"warn\": true, \"block\": false, \"required_types\": [\"Induction\"]}'::jsonb WHERE key = 'training.assignment'");
+    }
+  });
+});

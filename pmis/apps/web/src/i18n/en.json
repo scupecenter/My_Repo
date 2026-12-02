@@ -961,6 +961,7 @@
     "search": "Search name, ID, role or group",
     "no_options": "Nothing to add.",
     "all_members": "All members must approve",
+    "publish_anyway": "Publish anyway",
     "published": "Matrix published.",
     "empty_cell": "A used level needs at least one holder.",
     "changes_one": "{{count}} unpublished change",

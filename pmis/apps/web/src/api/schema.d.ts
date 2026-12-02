@@ -16407,6 +16407,8 @@ export interface components {
             reason: components["schemas"]["Reason"];
             /** @default false */
             dry_run: boolean;
+            /** @description 0.15.2002 (G-8 b). The caller has seen the training warning; without it the call answers 409 `training_warning` (422 `training_missing` while `block` is on). */
+            training_ack?: boolean;
         };
         PermissionCatalogue: {
             modules: {
@@ -17507,6 +17509,8 @@ export interface components {
             }[];
         };
         MatrixPatch: {
+            /** @description 0.15.2002 (G-8 b). The caller has seen the training warning; without it the call answers 409 `training_warning` (422 `training_missing` while `block` is on). */
+            training_ack?: boolean;
             workflow_version?: number;
             stage_levels?: {
                 /** @description A stage code of the workflow version, or the code of a register or Dismantle row (0.4.6). */
@@ -30723,6 +30727,8 @@ export interface operations {
                     to_user_ids: string[];
                     /** @enum {string} */
                     mode: "add" | "replace";
+                    /** @description 0.15.2002 (G-8 b). The caller has seen the training warning; without it the call answers 409 `training_warning` (422 `training_missing` while `block` is on). */
+                    training_ack?: boolean;
                     reason: components["schemas"]["Reason"];
                     /** @default true */
                     dry_run?: boolean;

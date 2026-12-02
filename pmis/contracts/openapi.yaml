@@ -31,6 +31,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.2002 (2026-12-02): the G-8 training check (setting `training.assignment`, 1147) now also runs on `POST /assignments/bulk-assign` and `POST /assignments/copy` (not a dry run) and `PATCH /matrix` (new assignees only: a person, the members of a group or the holders of a role). Additive: optional `training_ack` on those three bodies; new answers 409 `training_warning` and, while the Settings switch `block` is on, 422 `training_missing`. The check runs only after the setting was saved once on the Settings screen (`version` above 0); until then these paths behave exactly as before. Once saved: warn on, block off by default. No migration, table, key or grant.
     - 0.15.2001 (2026-12-02): Settings screen for the G-8 training check (migration 2001, mirror `db/sql/2000_training_assignment_settings.sql`). Additive: `GET`/`PUT /settings/training-assignment` (`getTrainingAssignment`, `setTrainingAssignment`) read and save the setting `training.assignment` (`warn`, `block`, `required_types`; defaults of 1147: warn on, block OFF, Induction). The write is a System Admin or a delegate of `admin.settings` edit for all regions, with a reason, If-Match and one audit row `training_assignment_update`. No new table, permission key or policy.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -3303,6 +3304,7 @@ paths:
               required: [from_user_id, to_user_ids, mode, reason]
               properties:
                 from_user_id: { type: string, format: uuid }
+                training_ack: { type: boolean, default: false, description: '0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
                 to_user_ids:
                   type: array
                   minItems: 1
@@ -24586,6 +24588,7 @@ components:
               required: [permission_level]
         reason: { $ref: '#/components/schemas/Reason' }
         dry_run: { type: boolean, default: false }
+        training_ack: { type: boolean, default: false, description: '0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
     PermissionCatalogue:
       type: object
       required: [modules, actions, delegable_rights]
@@ -25546,6 +25549,7 @@ components:
       required: [reason]
       minProperties: 2
       properties:
+        training_ack: { type: boolean, default: false, description: '0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`.' }
         workflow_version: { type: integer }
         stage_levels:
           type: array

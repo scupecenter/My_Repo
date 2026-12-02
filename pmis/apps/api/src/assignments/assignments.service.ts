@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { trainingCheckUsers } from '../training-assignment/training-check';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -45,6 +46,7 @@ const bulkAssignSchema = z.object({
   defaults: z.object({ ...patchShape, permission_level: z.enum(LEVELS) }).strict(),
   reason,
   dry_run: z.boolean().default(false),
+  training_ack: z.boolean().optional(),
 }).strict();
 
 const versionedRef = z.object({ id: z.guid(), version: z.number().int().min(1) }).strict();
@@ -66,6 +68,7 @@ const copySchema = z.object({
   mode: z.enum(['add', 'replace']),
   reason,
   dry_run: z.boolean().default(true),
+  training_ack: z.boolean().optional(),
 }).strict();
 
 interface Issue { ref: string; code: ErrorCode; message?: string; conflicts?: string[] }
@@ -178,6 +181,7 @@ export class AssignmentsService {
     await this.access.requireAdmin('assignments', 'create');
     await this.stepUp.require(auth);
     const b = parse(bulkAssignSchema, raw);
+    if (!b.dry_run) await trainingCheckUsers(this.db.tx, b.user_ids, b.training_ack, '/user_ids'); // G-8 (b)
     return this.idem.run(auth.user.id, 'bulk-assign', key, raw, () => this.runAssign(auth, b, requestId));
   }
 
@@ -209,6 +213,7 @@ export class AssignmentsService {
       throw new ProblemException(403, 'self_beneficiary', { detail: 'You cannot copy assignments to yourself.' });
     }
     if (b.mode === 'replace') await this.access.requireAdmin('assignments', 'delete');
+    if (!b.dry_run) await trainingCheckUsers(this.db.tx, b.to_user_ids, b.training_ack, '/to_user_ids'); // G-8 (b)
     return this.idem.run(auth.user.id, 'copy', key, raw, () => this.runCopy(auth, b, requestId));
   }
 

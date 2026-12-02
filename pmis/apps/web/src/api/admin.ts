@@ -105,7 +105,7 @@ export function useEndByRole() {
 }
 export const useCopyAssignments = () => {
   const qc = useQueryClient();
-  return useMutation<BulkResult, ApiError, { from_user_id: string; to_user_ids: string[]; mode: 'add' | 'replace'; reason: string; dry_run: boolean }>({
+  return useMutation<BulkResult, ApiError, { from_user_id: string; to_user_ids: string[]; mode: 'add' | 'replace'; reason: string; dry_run: boolean; training_ack?: boolean }>({
     mutationFn: (body) => api.post<BulkResult>('/assignments/copy', { idempotencyKey: crypto.randomUUID(), body }),
     onSettled: () => refresh(qc, 'users', 'user'),
   });

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { useCopyAssignments, useEditAssignments, useEndAssignments, useGroups, useMfa, useProfiles, useSetMfa, useUser } from '@/api/admin';
 import { useMe } from '@/api/hooks';
+import { ApiError } from '@/api/client';
 import { useRegions } from '@/api/sites';
 import type { Assignment, UserDetail, UserPickerItem } from '@/api/types';
 import { AssignDialog, LEVELS } from '@/components/AssignDialog';
@@ -50,11 +51,12 @@ function CopyDialog({ fromId, onClose }: { fromId: string; onClose: () => void }
   const { t } = useTranslation();
   const toast = useToast();
   const copy = useCopyAssignments();
+  const warned = copy.isError && copy.error instanceof ApiError && copy.error.code === 'training_warning'; // G-8 (b)
   const [people, setPeople] = useState<UserPickerItem[]>([]);
   const [mode, setMode] = useState<'add' | 'replace'>('add');
   return (
-    <FormDialog open onClose={onClose} testid="copy-dialog" title={t('assign.copy_title')} busy={copy.isPending} disabled={!people.length} error={copy.isError ? errText(copy.error, t) : null}
-      onSubmit={(reason) => copy.mutate({ from_user_id: fromId, to_user_ids: people.map((p) => p.id), mode, reason, dry_run: false }, { onSuccess: (r) => { toast(t('assign.result', { done: r.done.length, skipped: r.skipped.length })); onClose(); } })}>
+    <FormDialog open onClose={onClose} testid="copy-dialog" submitLabel={warned ? t('cover.assign_anyway') : undefined} title={t('assign.copy_title')} busy={copy.isPending} disabled={!people.length} error={copy.isError ? errText(copy.error, t) : null}
+      onSubmit={(reason) => copy.mutate({ from_user_id: fromId, to_user_ids: people.map((p) => p.id), mode, reason, dry_run: false, ...(warned ? { training_ack: true } : {}) }, { onSuccess: (r) => { toast(t('assign.result', { done: r.done.length, skipped: r.skipped.length })); onClose(); } })}>
       <PeoplePicker id="copy-people" value={people} onChange={setPeople} />
       <label className="block text-sm font-semibold">{t('assign.copy_mode')}
         <select className="input mt-1 font-normal" data-testid="copy-mode" value={mode} onChange={(e) => setMode(e.target.value as 'add' | 'replace')}><option value="add">{t('assign.mode_add')}</option><option value="replace">{t('assign.mode_replace')}</option></select></label>

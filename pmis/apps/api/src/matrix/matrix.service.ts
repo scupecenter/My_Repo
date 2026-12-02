@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { trainingCheckMatrixCells } from '../training-assignment/training-check';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -28,6 +29,7 @@ const patchSchema = z.object({
     assignees: z.array(z.object({ kind: z.enum(['user', 'role', 'group']), ref_id: z.guid() }).strict()).max(100),
   }).strict()).max(300).optional(),
   reason,
+  training_ack: z.boolean().optional(),
 }).strict().refine((b) => (b.stage_levels?.length ?? 0) + (b.cells?.length ?? 0) > 0, { message: 'Change at least one cell or level count.', path: [] });
 
 export type MatrixPatchBody = z.infer<typeof patchSchema>;
@@ -274,6 +276,7 @@ export class MatrixService {
     const cells = (b.cells ?? []).map((c) => ({
       code: c.stage_code, task_code: c.task_code ?? null, level: c.level, region_id: c.region_id ?? null, rule: c.rule, assignees: c.assignees,
     }));
+    await trainingCheckMatrixCells(this.db.tx, b.cells, b.training_ack); // G-8 (b)
     await this.db.tx.$queryRaw(Prisma.sql`
       SELECT matrix_save(${wf.version}::int, ${version}::int, ${JSON.stringify(levels)}::jsonb, ${JSON.stringify(cells)}::jsonb, ${b.reason}::text)`);
     return this.read(wf, undefined);

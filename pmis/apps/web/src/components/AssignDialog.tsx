@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBulkAssign, useProfiles, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
+import { ApiError } from '@/api/client';
 import type { BulkAssignRequest, BulkResult, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
@@ -40,9 +41,11 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
   const fresh = preview?.key === key ? preview.result : null;
   // Rows are created with the role's default profile unless one is picked; a role without a default and no pick would be refused row by row.
   const needsProfile = !profile && roleIds.some((id) => !roles.data?.find((r) => r.id === id)?.default_profile_id);
+  // G-8 (b): the first answer 409 training_warning is shown as the warning; the same button then reads "assign anyway" and sends the acknowledgement
+  const warned = assign.isError && assign.error instanceof ApiError && assign.error.code === 'training_warning';
   const tooMany = people.length > 500;
   const bad = needsProfile || tooMany || !people.length || !roleIds.length || (reg !== 'all' && !reg.length) || (mods !== 'all' && !mods.length) || (mode === 'person' && people.length !== 1) || (mode === 'role' && roleIds.length !== 1);
-  const run = (reason: string, dry: boolean) => assign.mutate(body(reason, dry), {
+  const run = (reason: string, dry: boolean) => assign.mutate({ ...body(reason, dry), ...(warned && !dry ? { training_ack: true } : {}) }, {
     onSuccess: (r) => {
       if (dry) return setPreview({ result: r, key });
       toast(t('assign.after_result', { done: r.done.length, skipped: r.skipped.length, failed: r.failed.length }));
@@ -63,7 +66,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
   const rname = (r: { name_en: string; name_ar?: string | null }) => (ar && r.name_ar) || r.name_en;
 
   return (
-    <FormDialog open={open} onClose={onClose} testid="assign-dialog" wide title={t('assign.title')} submitLabel={t('assign.submit')} busy={assign.isPending} error={assign.isError ? errText(assign.error, t) : null} disabled={bad || !fresh || !fresh.done.length} onSubmit={(r) => run(r, false)}>
+    <FormDialog open={open} onClose={onClose} testid="assign-dialog" wide title={t('assign.title')} submitLabel={warned ? t('cover.assign_anyway') : t('assign.submit')} busy={assign.isPending} error={assign.isError ? errText(assign.error, t) : null} disabled={bad || !fresh || !fresh.done.length} onSubmit={(r) => run(r, false)}>
       <div role="group" aria-label={t('assign.mode')} className="flex gap-2">
         {(['role', 'person'] as const).map((m) => (
           <button key={m} type="button" data-testid={`assign-mode-${m}`} aria-pressed={mode === m} className={`btn ${mode === m ? 'btn-accent' : ''}`} onClick={() => switchMode(m)}>{t(`assign.by_${m}`)}</button>
