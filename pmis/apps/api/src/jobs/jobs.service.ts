@@ -7,9 +7,6 @@ import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
-/** Fallback of the setting calendar.tentative_reminder_days (Settings > Workflow > Calendar, migration 0849). */
-export const REMINDER_DAYS = 14;
-
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;
 const POLICY_TICK_MS = 3_600_000;
