@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { relatedPage, useRelatedRecords } from '@/api/p4c';
 import { useRegisterLinkCatalogue } from '@/api/registerLinks';
 import { useState } from 'react';
+import { useLabelOps, useLabels } from '@/api/labels';
 import type { components } from '@/api/schema';
 
 type Group = components['schemas']['RelatedRecordGroup'];
@@ -19,12 +20,37 @@ export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { re
   // LH-2: the pages loaded with "Show more", by group
   const [more, setMore] = useState<Record<string, Item[]>>({});
   const [busy, setBusy] = useState('');
+  const labels = useLabels();
+  const ops = useLabelOps();
+  const [pick, setPick] = useState('');
+  const [labelled, setLabelled] = useState<number | null>(null);
   if (q.isError || (groups.length === 0 && incoming.length === 0)) return null;
   const newUrl = (from: string, field: string) => {
     const p = new URLSearchParams({ record: 'new', link_field: field, link_to: entityId });
     if (siteId) { p.set('link_site', siteId); if (siteCode) p.set('link_site_code', siteCode); }
     p.set('link_label', `${t(`related.register.${registerKey}`, { defaultValue: registerKey })}${siteCode ? ` (${siteCode})` : ''}`);
     return `/registers/${from}?${p.toString()}`;
+  };
+  // LNK-S2: one of my labels on every linked record (the pages not yet loaded are read first); a record I cannot read is not in the reader, so it is not labelled
+  const labelAll = async () => {
+    if (!pick) return;
+    setBusy('label'); setLabelled(null);
+    try {
+      const targets = new Map<string, { id: string; context: string }>();
+      for (const g of groups) {
+        const gk = `${g.direction}:${g.register_key}:${g.field}`;
+        const have = [...g.items, ...(more[gk] ?? [])];
+        let all = have;
+        while (all.length < g.total) {
+          const next = await relatedPage(registerKey, entityId, gk, all.length);
+          if (next.length === 0) break;
+          all = [...all, ...next];
+        }
+        for (const i of all) targets.set(`${g.register_key}:${i.record_id}`, { id: i.record_id, context: g.register_key });
+      }
+      for (const x of targets.values()) await ops.assign.mutateAsync({ id: pick, kind: 'register_record', ref_id: x.id, context: x.context, on: true });
+      setLabelled(targets.size);
+    } finally { setBusy(''); }
   };
   const load = async (g: Group, gk: string) => {
     setBusy(gk);
@@ -55,6 +81,16 @@ export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { re
           );
         })}
       </ul>
+      {groups.length > 0 && labels.data && labels.data.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="reg-related-label">
+          <select className="input min-h-8" aria-label={t('related.label_pick')} data-testid="reg-related-label-pick" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">{t('related.label_pick')}</option>
+            {labels.data.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <button type="button" className="btn min-h-8" disabled={!pick || busy === 'label'} data-testid="reg-related-label-all" onClick={() => void labelAll()}>{t('related.label_all')}</button>
+          {labelled !== null && <span className="text-mute" data-testid="reg-related-label-done">{t('related.label_done', { count: labelled })}</span>}
+        </div>
+      )}
       {incoming.length > 0 && (
         <div className="flex flex-wrap gap-2" data-testid="reg-related-new">
           {incoming.map((l) => (

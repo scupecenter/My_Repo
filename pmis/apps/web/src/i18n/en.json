@@ -10386,6 +10386,9 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "label_pick": "Choose one of your labels",
+    "label_all": "Label all linked records",
+    "label_done": "{{count}} linked record(s) labelled.",
     "new_linked": "New {{register}} linked to this record",
     "open": "Related",
     "empty": "Nothing is linked to this record.",
