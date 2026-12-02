@@ -10,7 +10,7 @@ import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/a
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
-import { Field, Switch } from '@/components/ui';
+import { Field, OptionCard, OptionGroup, Switch } from '@/components/ui';
 
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
@@ -53,6 +53,7 @@ export function Identity() {
   const [open, setOpen] = useState(false);
   const [logoDialog, setLogoDialog] = useState<'upload' | 'hide' | 'show' | null>(null);
   const logoFile = useRef<File | null>(null);
+  const logoPick = useRef<HTMLInputElement>(null);
   if (!q.data) return <QueryFallback queries={[q]} testid="identity-loading" />;
   const cur = q.data;
   const v = draft ?? { brand: cur.default_brand, allow: cur.allow_user_choice, defaults: cur.defaults ?? {} };
@@ -65,27 +66,23 @@ export function Identity() {
         <h2 className="font-bold">{t('identity.title')}</h2>
         <p className="text-sm text-mute">{t('identity.note')}</p>
       </div>
-      <fieldset>
-        <legend className="mb-2 text-sm font-semibold">{t('identity.default')}</legend>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label={t('identity.default')}>
+      <OptionGroup legend={t('identity.default')}>
+        <div className="mt-1 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {BRANDS.map((b) => {
             const on = v.brand === b;
             return (
-              <label key={b} data-testid={`identity-card-${b}`} data-selected={on || undefined}
-                className={`card flex cursor-pointer flex-col gap-2 p-3 ${on ? 'ring-2 ring-accent' : ''} ${ro ? 'cursor-default' : ''}`}>
-                <BrandPreview brand={b} />
-                <span className="flex items-center gap-2">
-                  <input type="radio" name="identity-default" value={b} checked={on} disabled={ro} data-testid={`identity-default-${b}`}
-                    onChange={() => setDraft({ ...v, brand: b })} />
-                  <span className="font-semibold">{t(`brand.${b}`)}</span>
-                  {b === cur.default_brand && <span className="chip bg-accentSoft text-accentText" data-testid={`identity-current-${b}`}>{t('identity.in_force')}</span>}
-                </span>
-                <span className="text-xs text-mute">{t(`brand.${b}_desc`)}</span>
-              </label>
+              <OptionCard key={b} testid={`identity-card-${b}`}
+                control={<input type="radio" name="identity-default" value={b} checked={on} disabled={ro} data-testid={`identity-default-${b}`}
+                  onChange={() => setDraft({ ...v, brand: b })} />}
+                label={t(`brand.${b}`)}
+                hint={t(`brand.${b}_desc`)}
+                preview={<BrandPreview brand={b} />}
+                badge={b === cur.default_brand ? <span className="chip bg-accentSoft text-accentText" data-testid={`identity-current-${b}`}>{t('identity.in_force')}</span> : undefined}
+              />
             );
           })}
         </div>
-      </fieldset>
+      </OptionGroup>
       <fieldset>
         <legend className="mb-1 text-sm font-semibold">{t('identity.defaults_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('identity.defaults_note')}</p>
@@ -112,11 +109,13 @@ export function Identity() {
           </span>
           {!ro && (
             <>
-              <label className="btn" data-testid="identity-logo-choose">
-                {cur.logo ? t('identity.logo_replace') : t('identity.logo_upload')}
-                <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="hidden" data-testid="identity-logo-file"
-                  onChange={(e) => { const f = e.target.files?.[0] ?? null; if (f) { logoFile.current = f; setLogoDialog('upload'); } e.target.value = ''; }} />
-              </label>
+              <Field label={t('identity.logo_file')} className="w-auto">
+                <button type="button" className="btn" data-testid="identity-logo-choose" onClick={() => logoPick.current?.click()}>
+                  {cur.logo ? t('identity.logo_replace') : t('identity.logo_upload')}
+                </button>
+              </Field>
+              <input ref={logoPick} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="hidden" data-testid="identity-logo-file" aria-label={t('identity.logo_file')}
+                onChange={(e) => { const f = e.target.files?.[0] ?? null; if (f) { logoFile.current = f; setLogoDialog('upload'); } e.target.value = ''; }} />
               {cur.logo?.enabled && <button className="btn" data-testid="identity-logo-hide" onClick={() => setLogoDialog('hide')}>{t('identity.logo_hide')}</button>}
               {cur.logo && !cur.logo.enabled && <button className="btn" data-testid="identity-logo-show" onClick={() => setLogoDialog('show')}>{t('identity.logo_show')}</button>}
             </>

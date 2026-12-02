@@ -7239,6 +7239,7 @@
     "logo_note": "Shown in the sidebar instead of the built-in badge. PNG, JPEG, SVG or WebP, 256 KiB at most.",
     "logo_none": "No logo uploaded; the built-in badge shows.",
     "logo_hidden": "The logo is hidden; the built-in badge shows. Hiding keeps the file.",
+    "logo_file": "Logo file",
     "logo_upload": "Upload logo",
     "logo_replace": "Replace logo",
     "logo_hide": "Hide logo",
