@@ -38,7 +38,7 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
       {error && <p role="alert" data-testid={`${testid}-error`} className="text-lateInk">{error}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-accent" data-testid={`${testid}-submit`} disabled={busy || disabled} onClick={() => (short ? setTouched(true) : onSubmit(reason.trim()))}>{submitLabel ?? t('common.save')}</button>
+        <button type="button" className="btn btn-accent" data-testid={`${testid}-submit`} aria-busy={busy || undefined} disabled={busy || disabled} onClick={() => (short ? setTouched(true) : onSubmit(reason.trim()))}>{submitLabel ?? t('common.save')}</button>
       </div>
     </Tag>
   );
