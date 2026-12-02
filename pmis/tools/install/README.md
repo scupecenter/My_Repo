@@ -80,6 +80,16 @@ shell-expanded. `test-templates.sh` renders every template with sample values.
 
 CI checks the scripts with `bash -n` and `shellcheck --severity=error` ("Installer scripts (syntax and shellcheck)").
 
+## Secret files
+
+`pmis.env` holds the generated keys (mode 640, root and the service user only); `install.conf` holds no secrets (mode 600).
+`check-secrets.sh` verifies the modes, owners and key formats and fails when one drifted:
+
+    sudo bash pmis/tools/install/check-secrets.sh
+
+The installer prints the list of keys to copy offline at the end of a run, and [`../../docs/ops/key-rotation.md`](../../docs/ops/key-rotation.md)
+describes how to rotate them.
+
 ## Stored files: encryption, virus scan and backup (ADR 0008, Q134)
 
 - `FILE_ENC_KEY` (the master key of the encrypted stored files) is generated on the first run and kept on every update, like `TOTP_ENC_KEY`.
