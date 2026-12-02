@@ -56,6 +56,12 @@ export const p4cHandlers = [
     return HttpResponse.json(toRecord(r), { headers: { ETag: `"${r.version}"` } });
   }),
 
+  // L8: the relations map of a site (the demo has no declared link; a test overrides it)
+  http.get(`${B}/registers/site-relations/:site_id`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ nodes: [], edges: [] });
+  }),
+
   // D60 phase 3: the Linked records of a site (the demo groups the site's mock records by register; links are the order links of the mock declaration)
   http.get(`${B}/registers/site-linked/:site_id`, ({ params }) => {
     const g = guard(); if (g) return g;
@@ -85,6 +91,10 @@ export const p4cHandlers = [
     if (ORDER_LINKS[key]) items.push({ field: ORDER_LINKS[key]!, target_register: 'procurement', target_record_type: null, same_site: key !== 'car_dispatcher', enforce: false });
     if (key === 'financial_advances') items.push({ field: 'advance_id', target_register: 'financial_advances', target_record_type: 'advance', same_site: true, enforce: false });
     return HttpResponse.json({ items });
+  }),
+  http.get(`${B}/registers/:key/link-suggest/:field`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
   }),
   http.get(`${B}/registers/:key/link-options/:field`, ({ request, params }) => {
     const g = guard(); if (g) return g;
