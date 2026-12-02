@@ -17444,6 +17444,25 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /registers/{register_key}/duplicate-check:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: checkRegisterDuplicateNumber
+      summary: Does another record already hold this PR / PO number (warn only)
+      description: '0.15.783 (B2). For Procurement (`pr_no`, `po_wo_no`) and GECOL (`pr_no`); 422 for any other register or field. Counts the other current records of the register, not voided, that the caller may see (region scope), comparing the trimmed value without case. Needs the register view right. Nothing is refused by this check or by the save.'
+      parameters:
+      - {name: field, in: query, required: true, schema: {type: string, enum: [pr_no, po_wo_no]}}
+      - {name: value, in: query, required: true, schema: {type: string, maxLength: 200}}
+      - {name: entity_id, in: query, description: 'The record being edited, left out of the count.', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The count of other records holding the number.
+          content:
+            application/json:
+              schema:
+                type: object
                 required: [field, count, sites]
                 properties:
                   field: {type: string}
