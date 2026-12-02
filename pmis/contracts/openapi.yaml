@@ -26182,7 +26182,7 @@ components:
         enabled: { type: boolean, description: 'While false, the only member.' }
         steps: { type: integer, description: 'The levels this document needs: the setting capped by the approval levels of its task.' }
         can_sign: { type: boolean, description: 'The caller holds `sign_documents` of the document module in its region.' }
-        next_level: { type: [integer, 'null'], enum: [1, 2, 'null'], description: 'The level the caller may sign next (null: none).' }
+        next_level: { type: [integer, 'null'], enum: [1, 2, null], description: 'The level the caller may sign next (null: none).' }
         signoffs: { type: array, items: { $ref: '#/components/schemas/SignoffListItem' } }
     SignoffSignInput:
       type: object

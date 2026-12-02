@@ -60,12 +60,13 @@ interface SignoffRow {
   signer_employee_id: string | null;
   reason: string | null;
   copy_kind: 'stamped' | 'certificate' | null;
+  copy_key: string | null;
   created_at: Date;
 }
 
 const ROWS = Prisma.sql`
   SELECT s.id::text AS id, s.event::text AS event, s.level, s.revokes_id::text AS revokes_id, s.signer_id::text AS signer_id,
-    s.signer_name, s.signer_employee_id, s.reason, s.copy_kind, s.created_at
+    s.signer_name, s.signer_employee_id, s.reason, s.copy_kind, s.copy_key::text AS copy_key, s.created_at
   FROM document_signoffs s`;
 
 const readAll = async (stream: AsyncIterable<unknown>): Promise<Buffer> => {
