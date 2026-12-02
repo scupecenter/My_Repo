@@ -13,6 +13,8 @@ import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
 import { PeopleAdminLayout } from '@/components/PeopleAdmin';
 import { LinkProposals } from '@/pages/LinkProposals';
+
+
 import { SharedDashboard } from '@/components/DashboardShare';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
@@ -35,6 +37,7 @@ const WhatsNew = lazy(() => import('@/pages/WhatsNew').then((m) => ({ default: m
 const Guide = lazy(() => import('@/pages/Guide').then((m) => ({ default: m.Guide })));
 const Workload = lazy(() => import('@/pages/Workload').then((m) => ({ default: m.Workload })));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
 const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
 const MatrixPage = lazy(() => import('@/pages/Matrix').then((m) => ({ default: m.MatrixPage })));
 const MyWork = lazy(() => import('@/pages/MyWork').then((m) => ({ default: m.MyWork })));
@@ -158,6 +161,7 @@ function staffRoutes() {
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
         <Route path="workload" element={<Workload />} />
+        <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyRecords />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
