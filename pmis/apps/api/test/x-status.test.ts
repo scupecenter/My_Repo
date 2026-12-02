@@ -137,7 +137,7 @@ describe('X7 the week and the audit', () => {
       input({ team: 'cw' }), // a region update has no team
       { scope: 'team', health: 'on_track', summary: 'x' }, // a team update needs a team
       { scope: 'team', team: 'xx', health: 'on_track', summary: 'x' },
-      input({ region_id: 8 }), input({ region_id: 0 }), input({ health: 'fine' }), input({ summary: '' }), input({ summary: '   ' }), input({ summary: 'x'.repeat(4001) }),
+      input({ region_id: 100 }), input({ region_id: 0 }), input({ health: 'fine' }), input({ summary: '' }), input({ summary: '   ' }), input({ summary: 'x'.repeat(4001) }),
       input({ scope: 'planet' }), input({ author_id: l.user.id }), input({ week_start: '2026-01-04' }),
     ];
     for (const body of bad) expect((await l.api.call('post', '/status-updates', body)).status, JSON.stringify(body).slice(0, 70)).toBe(422);
@@ -212,7 +212,7 @@ describe('X7 reading: regions, filters and pages', () => {
     const one = await l.api.call('get', '/status-updates?week_start=2026-01-11');
     expect(mine(one, l).map((x) => x.id)).toEqual([made['2026-01-11']]);
     expect(mine(one, l)[0]).toMatchObject({ week_end: '2026-01-17', editable: false });
-    for (const q of ['week_start=2026-02-30', 'week_start=yesterday', 'scope=planet', 'team=xx', 'region_id=8', 'region_id=0', 'limit=0', 'limit=500']) {
+    for (const q of ['week_start=2026-02-30', 'week_start=yesterday', 'scope=planet', 'team=xx', 'region_id=100', 'region_id=0', 'limit=0', 'limit=500']) {
       expect((await l.api.call('get', `/status-updates?${q}`)).status, q).toBe(422);
     }
     const forged = (parts: string[]) => Buffer.from(JSON.stringify(parts)).toString('base64url');
