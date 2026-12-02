@@ -355,6 +355,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/activity'],
   // Contract 0.12.3: logs, monitoring and the mail service (apps/api: logs, mail; migration 0055). Mail delivery, the integrity checks as jobs, the health check.
   ['get', '/admin/mail/status'],
+  ['get', '/settings/env'], // 0.15.3271 (Settings deep review item 13)
   ['post', '/admin/mail/test'],
   ['get', '/admin/mail/outbox'],
   ['post', '/admin/mail/outbox/:id/retry'],

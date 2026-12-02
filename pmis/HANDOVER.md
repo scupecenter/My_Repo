@@ -8,6 +8,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 > **Settings review item 3 (2026-12-02):** the hour of the four nightly jobs (daily, storage purge, malware rescan, log integrity check) is the setting `jobs.hours` (Settings > Data > Schedules, migration 2772, contract 0.15.2772, spec `docs/specs/s3-schedules.md`), with a run-now button per job. Defaults are the former hours. Intervals stay in code, on/off stays in `job_registry`. No table.
 > **Settings review item 5 (2026-12-02):** four limits that sat in the code (company file size, media export items, online presence minutes, finance control rows) are one setting `files.limits` (Settings > Data > Files and exports limits, migration 2771, contract 0.15.2771, spec `docs/specs/s5-file-limits.md`). Defaults are the former values. No table. Security limits stay in Settings > Security > Limits.
 
+> **Settings review item 13 (2026-12-03):** the settings the API reads from its environment are listed read-only in Settings > Data > Health (contract 0.15.3271, spec `docs/specs/s13-env-settings.md`): name, group, required and set-or-not only, never a value. `GET /settings/env`, System Admin. No migration, no table, no key.
+
 ## 1. Read in this order
 1. `CLAUDE.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.

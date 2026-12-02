@@ -7228,6 +7228,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The environment settings, set or not set (0.15.3271)
+         * @description 0.15.3271 (Settings deep review item 13). System Admin only (403 `action_forbidden` otherwise). Every setting the API reads from its environment:
+         *     the `name`, the `group`, whether it is `required` for the server to start, whether it is a `secret`, and only whether it is `set`. The value is
+         *     never returned, for secret and non-secret rows alike. Read only; nothing is stored, changed or sent.
+         */
+        get: operations["getEnvSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/notification-policy": {
         parameters: {
             query?: never;
@@ -26122,6 +26144,22 @@ export interface components {
                 updated_by_name: string | null;
             }[];
         };
+        /** @description 0.15.3271. One environment setting: the name, the group and the state only, never the value. */
+        EnvSetting: {
+            name: string;
+            /** @enum {string} */
+            group: "core" | "database" | "security" | "storage" | "scan" | "push" | "mail" | "links" | "logs" | "imports" | "pdf" | "dashboard" | "setup";
+            /** @description The server refuses to start without it. */
+            required: boolean;
+            /** @description A key, password or connection string. The value is never returned, for secret and non-secret rows alike. */
+            secret: boolean;
+            /** @description A non-empty value is present in the environment. */
+            set: boolean;
+        };
+        /** @description 0.15.3271. The read-only catalogue of the environment settings (Settings deep review item 13). */
+        EnvSettings: {
+            items: components["schemas"]["EnvSetting"][];
+        };
         MailPolicyInput: {
             enabled: boolean;
             /** @enum {string} */
@@ -44106,6 +44144,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GecolHlcCounts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getEnvSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
