@@ -1,0 +1,1 @@
+G-10: The installed quantity of a site item (Warehouse, per site) was never filled. It now follows the approved As-Built record of the site through the Warehouse link of the As-Built item, and stays in step when the record or a link changes. Migration 3900, no new table or permission.
