@@ -8,8 +8,7 @@
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
 #   - optional: ClamAV virus scan of uploads, and a nightly encrypted backup of the stored files (install-clamav.sh, install-file-backup.sh)
-#   - the web app (apps/web) served by nginx over HTTPS. Sign-in and users talk to the API; the other screens still
-#     use sample data (MSW) until their API is built.
+#   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; GSDN_DEMO=1 builds a demo on purpose)
 #
 # Every value (address, ports, database name, passwords) is asked here, on the server, and nothing secret is written to
 # the repository. Answers are kept in /etc/gsdn-pmis/install.conf, so running it again (after git pull) only needs Enter.
@@ -751,8 +750,17 @@ if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; ba
 say "Building the web app"
 cd "$WEB_DIR"
 npm ci --no-audit --no-fund
-# Sign-in and users go to the real API; the other screens keep sample data until their API exists (ADR 0012).
-VITE_USE_MOCKS=true VITE_REAL_API=auth-users VITE_API_BASE_URL=/api/v1 npm run build
+# Real API only: every screen talks to /api/v1 and no sample data or mock worker is in the build. A demo build (sample data for the screens whose
+# API is not wired, sign-in and users real) is made only on purpose: GSDN_DEMO=1 on the command line.
+if [[ ${GSDN_DEMO-} == 1 ]]; then
+  warn "GSDN_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
+  VITE_USE_MOCKS=true VITE_REAL_API=auth-users VITE_API_BASE_URL=/api/v1 npm run build
+else
+  VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run build
+  # The worker file is copied from public/ into every build; nothing registers it in a real build, so it is removed. A mock bundle would be a mistake: stop.
+  rm -f dist/mockServiceWorker.js
+  if grep -rlE 'setupWorker|mockServiceWorker' dist >/dev/null 2>&1; then die "The web build contains the mock worker. It was not installed."; fi
+fi
 install -d "$WEB_ROOT"
 rm -rf "${WEB_ROOT:?}"/*
 cp -a dist/. "$WEB_ROOT/"
@@ -1055,6 +1063,20 @@ Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MI
 Settings:        $CONF_DIR/pmis.env (secrets; readable by root and the API service only)
 Upgrade later:   git pull, then run this script again and press Enter at each question
 Security:        $( [[ ${HARDENING:-on} != off ]] && echo "automatic security updates on, fail2ban watches SSH" || echo "host hardening skipped (HARDENING=off)" )
+EOF
+cat <<EOF
+
+Keep an offline copy (paper or a USB stick in a safe, NOT on this server). Without it a lost disk means lost
+data and every user signs up for two-factor again. The values are in $CONF_DIR/pmis.env and stay on the server:
+  - DB_PASSWORD         the database password
+  - FILE_ENC_KEY        encrypts the uploaded documents (keep FILE_ENC_KEY_ID and FILE_ENC_OLD_KEYS with it)
+  - LOG_HMAC_KEY        masks identifiers in the security log
+  - TOTP_ENC_KEY        encrypts the two-factor secrets
+  - PMIS_CONTEXT_KEY    signs each database session
+When install-db-backup.sh ran, also copy the backup cipher keys in /etc/pgbackrest/conf.d/secret.conf; a backup
+cannot be read without them.
+Check the permissions of these files at any time:  sudo bash tools/install/check-secrets.sh
+Rotate the keys as docs/ops/key-rotation.md describes.
 EOF
 # S-4: password sign-in over SSH is the most common way into a server like this. The installer does not change sshd (a wrong
 # edit locks everyone out); it prints the recommendation instead.
