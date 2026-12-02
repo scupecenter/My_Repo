@@ -17056,6 +17056,8 @@ export interface components {
             /** @enum {string} */
             status: "generated" | "voided";
             /** Format: uuid */
+            register_entity_id?: string | null;
+            /** Format: uuid */
             template_id?: string;
             template_code?: string;
             template_version?: number;
@@ -17064,8 +17066,8 @@ export interface components {
             site_code: string;
             region_id?: components["schemas"]["RegionId"];
             /** Format: uuid */
-            task_id: string;
-            task_code?: string;
+            task_id?: string | null;
+            task_code?: string | null;
             doc_code: string;
             remarks?: string | null;
             sha256?: string | null;
@@ -53480,8 +53482,13 @@ export interface operations {
             content: {
                 "application/json": {
                     /** Format: uuid */
-                    site_id: string;
-                };
+                    site_id?: string;
+                    /**
+                     * Format: uuid
+                     * @description Generate from an approved current register record (its site is used). Needs "Documents: generate" for the region; else 404/403; a record not approved is 422 `record_not_approved`.
+                     */
+                    record_id?: string;
+                } & (unknown | unknown);
             };
         };
         responses: {
@@ -53516,9 +53523,11 @@ export interface operations {
             content: {
                 "application/json": {
                     /** Format: uuid */
-                    site_id: string;
+                    site_id?: string;
+                    /** Format: uuid */
+                    record_id?: string;
                     remarks?: string | null;
-                };
+                } & (unknown | unknown);
             };
         };
         responses: {
