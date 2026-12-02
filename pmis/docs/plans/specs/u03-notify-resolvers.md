@@ -1,16 +1,16 @@
-# U-03 step 2: recipient resolvers and a module-aware writer (migration 3911)
+# U-03 step 2: notify_admins (migration 3911), stacked after ENG-24 (#1943)
 
-## Scope
-- `notif_admin_ids()`: active System Admins (active, not deleted, not break-glass), the same rule as `p4b_admins()`.
-- `notify_admins(event, entity, entity_id, title, body, link)`: `notify()` to those people.
-- `notify_module(..., module_key)`: `notify()` that also sets `module_key`, the one thing the security and system notices set with a direct insert today.
-- Spec basis: `unified-record-tools.md` U-03 in `docs/plans/specs/notify-pipeline.md`; the guard is in the step 1 PR.
+## What ENG-24 (3030) already has, reused
+`notify_admin_ids()` (the one admin set), `notify_emit()` (multi-recipient write, region, module key, five dedupe modes), `notify_one()`, `notify_kind_checked()`, `notify()` re-implemented over `notify_emit`, the `notifications.module` switch.
+
+## What this PR adds (ENG-24 lacks it)
+`notify_admins(event, entity, entity_id, title, body, link)`: `notify()` to `notify_admin_ids()`. One call for the most common recipient group, with notify()'s validation. Nothing else: the earlier draft of this PR also had `notif_admin_ids()` and `notify_module()`; both are dropped because `notify_admin_ids()` and `notify_emit(..., p_module)` do the same.
 
 ## Variants found (not changed here)
-Admin lookups differ today: 044 and 054 notify admins without the deleted and break-glass filters; 060 `p4b_admins()` has them. Converting a site to `notify_admins` changes its recipient set only where that filter matters, so each conversion PR names it.
+Admin lookups in 044 and 054 lack the deleted and break-glass filters; 060 `p4b_admins()` has them. ENG-24 producer waves name the recipient set per conversion.
 
-## Excluded
-- Converting the 56 baseline files (next PRs, by module, each with a same-users-same-rows test). Team-lead, region-lead and holder resolvers (each needs its table read first).
+## Not in this PR
+Converting callers (ENG-24 waves W2 to W4). Team-lead, region-lead and holder resolvers: each needs its table read first.
 
 ## Rollout
-Additive functions, owner `pmis_definer`. No table, RLS, role or permission key. EXECUTE: `notif_admin_ids()`, `notify_admins(text,text,uuid,text,text,text)`, `notify_module(text,text,uuid,uuid[],text,text,text,text)` to `pmis_definer` and `pmis_app`; revoked from PUBLIC.
+Additive function, owner `pmis_definer`, revoked from PUBLIC. No table, RLS, role or permission key. EXECUTE: `notify_admins(text,text,uuid,text,text,text)` to `pmis_definer` and `pmis_app`. Requires 3030 (merge order: #1943 first).
