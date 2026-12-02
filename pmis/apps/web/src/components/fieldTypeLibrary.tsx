@@ -6,6 +6,7 @@ import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
 import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
+import { ScanButton } from './ScanButton';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
 export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
@@ -111,7 +112,15 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
 // fall-through types share the input of the first one
 FIELD_INPUTS.external_party = FIELD_INPUTS.list!;
 const TEXT_INPUT = (p: InputProps) => {
-    const { value, onChange, common } = p;
+    const { field, value, onChange, common, id, ro } = p;
+    if (field.scan && !ro) {
+      return (
+        <div className="flex items-center gap-2">
+          <input className="input flex-1" dir="ltr" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />
+          <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
+        </div>
+      );
+    }
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   };
 
