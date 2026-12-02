@@ -19140,6 +19140,10 @@ export interface components {
             };
         };
         DocumentFile: {
+            /** @description N-132: a stamped copy exists; GET /files/{file_id}/download?variant=stamped returns it. */
+            photo_stamped?: boolean;
+            /** @description N-132: taken outside the site radius (photo stamp setting). */
+            outside_radius?: boolean;
             /**
              * Format: date-time
              * @description Photos: the EXIF capture date; null when the file has none.

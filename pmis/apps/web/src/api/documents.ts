@@ -88,6 +88,8 @@ export const suggestSlots = (taskId: string, file_names: string[]) =>
 
 /** Download one file; the server audits it and names it SITE_TASK_DOC_APPROVEDDATE.ext. */
 export const downloadDocument = (fileId: string) => downloadFile(`/files/${fileId}/download`);
+/** N-132: the stamped copy of a photo (the original download is unchanged). */
+export const downloadStamped = (fileId: string) => downloadFile(`/files/${fileId}/download?variant=stamped`);
 /** Open (view) a stored file in a new tab when it is a PDF or an image; any other type is downloaded. */
 export const openDocument = (fileId: string, mime?: string | null) => viewFile(`/files/${fileId}/download`, mime);
 

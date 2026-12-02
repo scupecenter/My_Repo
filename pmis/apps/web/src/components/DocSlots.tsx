@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
 import { GenerateDialog } from '@/pages/library/Forms';
-import { downloadDocument, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
+import { downloadDocument, downloadStamped, openDocument, suggestSlots, taskTarget, useAddSlot, useSlotUpload, useWithdrawFile, type DocumentSlot, type SlotSuggestion, type SlotTarget } from '@/api/documents';
 import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
@@ -133,6 +133,8 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
       <span className="text-xs">{size(f.size_bytes)}</span>
       {f.signed && <span className="chip bg-doneBg text-doneInk" data-testid={`file-signed-${f.id}`}>{t('docs.signed')}</span>}
       {f.stamped && <span className="chip bg-doneBg text-doneInk" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</span>}
+      {f.outside_radius && <span className="chip bg-waitBg text-waitInk" data-testid={`file-outside-${f.id}`}>{t('photoStamp.outside_flag')}</span>}
+      {f.photo_stamped && <button type="button" className="chip bg-card2" data-testid={`file-stamped-copy-${f.id}`} onClick={() => void downloadStamped(f.id)}>{t('photoStamp.stamped_copy')}</button>}
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
       {canUpload && !old && <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}

@@ -28245,6 +28245,8 @@ components:
       type: object
       required: [id, file_group_id, version, is_current, original_name, download_name, size_bytes, uploaded_at]
       properties:
+        photo_stamped: { type: boolean, description: 'N-132: a stamped copy exists; GET /files/{file_id}/download?variant=stamped returns it.' }
+        outside_radius: { type: boolean, description: 'N-132: taken outside the site radius (photo stamp setting).' }
         capture_date: { type: [string, 'null'], format: date-time, description: 'Photos: the EXIF capture date; null when the file has none.' }
         unknown_capture_date: { type: boolean, description: 'A photo without an EXIF date: accepted and flagged for the reviewer.' }
         qc_status: { type: string, enum: [pending, accepted, rejected], description: 'Q-02: the decision on this photo.' }

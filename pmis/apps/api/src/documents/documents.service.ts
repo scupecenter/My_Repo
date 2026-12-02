@@ -65,6 +65,9 @@ export interface DocumentFileDto {
   signed?: boolean;
   stamped?: boolean;
   /** 2600: per-photo QC of a review-required photo slot. */
+  /** N-132: a stamped copy of this photo exists (download it with ?variant=stamped), and the photo was taken outside the site radius. */
+  photo_stamped?: boolean;
+  outside_radius?: boolean;
   qc_status: 'pending' | 'accepted' | 'rejected';
   qc_reason: string | null;
   qc_by?: UserRefDto;
@@ -172,6 +175,8 @@ interface FileRow {
   unknown_capture_date: boolean;
   superseded_by: string | null;
   withdrawn_at: Date | null;
+  photo_stamped?: boolean | null;
+  photo_outside?: boolean | null;
   qc_status?: string;
   qc_reason?: string | null;
   qc_by?: string | null;
@@ -429,6 +434,8 @@ export class DocumentsService {
         SELECT f.id::text AS id, f.slot_id::text AS slot_id, f.file_group_id::text AS file_group_id, f.version, f.is_current, f.original_name, f.stored_name, f.ext, f.mime_type,
           f.size_bytes, f.sha256, f.uploaded_by::text AS uploaded_by, f.uploaded_at, f.approved_date::text AS approved_date, f.capture_date, f.unknown_capture_date,
           f.superseded_by::text AS superseded_by, f.withdrawn_at, f.qc_status, f.qc_reason, f.qc_by::text AS qc_by, f.qc_at,
+          (SELECT g.stamped_storage_key IS NOT NULL FROM media_geo g WHERE g.doc_file_id = f.id) AS photo_stamped,
+          (SELECT g.outside_radius FROM media_geo g WHERE g.doc_file_id = f.id) AS photo_outside,
           ${ORD} AS ord
         FROM document_files f WHERE f.slot_id = ANY(${slotIds}::uuid[])) x ORDER BY x.uploaded_at, x.id`);
   }
@@ -454,6 +461,8 @@ export class DocumentsService {
       qc_reason: f.qc_reason ?? null,
       qc_at: f.qc_at ?? null,
     };
+    if (f.photo_stamped) dto.photo_stamped = true;
+    if (f.photo_outside) dto.outside_radius = true;
     const qr = f.qc_by ? refs.get(f.qc_by) : undefined;
     if (qr) dto.qc_by = qr;
     if (u) dto.uploaded_by = u;
