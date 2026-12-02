@@ -37,6 +37,25 @@ describe('report library and run', () => {
     expect(r.body.chart.series.length).toBe(r.body.groups.length);
   });
 
+  it('m076: the region and company options narrow the run', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const all = await api.call('post', '/reports/procurement_status/run', {});
+    expect(all.status).toBe(200);
+    const byRegion = await api.call('post', '/reports/procurement_status/run', { region_id: 1 });
+    expect(byRegion.status).toBe(200);
+    expect(byRegion.body.rows.every((r: { region: number }) => r.region === 1)).toBe(true);
+    expect(byRegion.body.totals.count).toBeLessThanOrEqual(all.body.totals.count);
+    const noCompany = await api.call('post', '/reports/procurement_status/run', { company_id: '00000000-0000-4000-8000-0000000000ff' });
+    expect(noCompany.status).toBe(200);
+    expect(noCompany.body.totals.count).toBe(0);
+    const named = new Set(all.body.rows.map((r: { external_party_id?: string }) => r.external_party_id).filter(Boolean));
+    for (const c of named) {
+      const one = await api.call('post', '/reports/procurement_status/run', { company_id: c });
+      expect(one.body.totals.count).toBeGreaterThan(0);
+      expect(one.body.rows.every((r: { external_party_id?: string }) => r.external_party_id === c)).toBe(true);
+    }
+  });
+
   it('an unknown report is 404 and a bad body is 422', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
     expect((await api.call('post', '/reports/nope/run', {})).status).toBe(404);

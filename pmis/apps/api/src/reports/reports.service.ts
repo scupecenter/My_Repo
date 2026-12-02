@@ -206,6 +206,8 @@ export class ReportsService {
         const day = created.slice(0, 10);
         if (p.from && day && day < p.from) continue;
         if (p.to && day && day > p.to) continue;
+        // m076: the company option of the Report Center narrows the run to the records that name the company (record column external_party_id)
+        if (p.company_id && String(it.external_party_id ?? '') !== p.company_id) continue;
         if (it.state === 'voided') continue;
         if (rows.length >= cfg.row_limit) { truncated = true; break; }
         rows.push(this.flat(it, created, columns));
@@ -297,6 +299,7 @@ export class ReportsService {
       else out[c.code] = data[c.code] ?? null;
     }
     out.record_type = it.record_type ?? null;
+    out.external_party_id = it.external_party_id ?? null;
     out.id = it.id ?? it.entity_id ?? null;
     return out;
   }

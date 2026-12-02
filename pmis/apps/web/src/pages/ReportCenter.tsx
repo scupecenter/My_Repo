@@ -3,6 +3,8 @@ import { Download, Eye, FileText, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { postDownload } from '@/api/client';
 import { fetchReportSnapshot, useReportLibrary, useReportsSettings, useRunReport, type ReportRun } from '@/api/reports';
+import { useContractorCompanies } from '@/api/registers';
+import { useRegions } from '@/api/sites';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDeliveryLog } from '@/components/ReportDeliveryLog';
 import { ReportSchedulePanel } from '@/components/ReportSchedulePanel';
@@ -40,6 +42,15 @@ export function ReportCenter() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [by, setBy] = useState('');
+  // m076: the region and company pickers narrow the run (the API options of 0.15.598); the sort orders the rows on screen
+  const regionsData = useRegions().data;
+  const regions = useMemo(() => (regionsData ?? []).filter((r) => r.visible), [regionsData]);
+  const companiesData = useContractorCompanies().data;
+  const companies = useMemo(() => companiesData ?? [], [companiesData]);
+  const [regionId, setRegionId] = useState('');
+  const [companyId, setCompanyId] = useState('');
+  const [sortCol, setSortCol] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const items = lib.data?.items ?? [];
   const key = picked || items[0]?.key || '';
   const current = items.find((i) => i.key === key);
@@ -51,8 +62,25 @@ export function ReportCenter() {
   const live = run.data && run.data.key === key ? run.data : undefined;
   const result = snap ?? live;
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
-  const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
-  const doRun = () => { setSnap(null); run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) } }); };
+  const filters = useMemo(() => {
+    const r = regions.find((x) => x.id === Number(regionId));
+    const regionName = r ? ((ar && r.name_ar) || r.name_en) : regionId;
+    const companyName = companies.find((x) => x.id === companyId)?.name ?? companyId;
+    return [regionId && `${t('reportCenter.region')} ${regionName}`, companyId && `${t('reportCenter.company')} ${companyName}`, from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[];
+  }, [regionId, companyId, from, to, by, t, regions, companies, ar]);
+  const params = { ...(regionId ? { region_id: Number(regionId) } : {}), ...(companyId ? { company_id: companyId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) };
+  const doRun = () => { setSnap(null); run.mutate({ key, params }); };
+  const sortedRows = useMemo(() => {
+    const rows = result?.rows ?? [];
+    if (!sortCol) return rows;
+    const kind = result?.columns.find((c) => c.code === sortCol)?.kind;
+    const dir = sortDir === 'asc' ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const av = a[sortCol]; const bv = b[sortCol];
+      if (kind === 'number') { const an = Number(av); const bn = Number(bv); return ((Number.isFinite(an) ? an : -Infinity) - (Number.isFinite(bn) ? bn : -Infinity)) * dir; }
+      return String(av ?? '').localeCompare(String(bv ?? ''), ar ? 'ar' : 'en') * dir;
+    });
+  }, [result, sortCol, sortDir, ar]);
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
@@ -64,7 +92,7 @@ export function ReportCenter() {
   const [pdfErr, setPdfErr] = useState(false);
   const pdf = async () => {
     setPdfErr(false);
-    try { await postDownload(`/reports/${key}/pdf`, { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }); } catch { setPdfErr(true); }
+    try { await postDownload(`/reports/${key}/pdf`, params); } catch { setPdfErr(true); }
   };
   const max = Math.max(1, ...(result?.chart.series.map((s) => s.value) ?? [1]));
   const numeric = result?.columns.filter((c) => c.kind === 'number') ?? [];
@@ -87,6 +115,18 @@ export function ReportCenter() {
             </label>
             <label className="text-sm">{t('reportCenter.from')}<input type="date" className="input block" data-testid="rc-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
             <label className="text-sm">{t('reportCenter.to')}<input type="date" className="input block" data-testid="rc-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="text-sm">{t('reportCenter.region')}
+              <select className="input block" data-testid="rc-region" value={regionId} onChange={(e) => setRegionId(e.target.value)}>
+                <option value="">{t('reportCenter.all_regions')}</option>
+                {regions.map((r) => <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">{t('reportCenter.company')}
+              <select className="input block" data-testid="rc-company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+                <option value="">{t('reportCenter.all_companies')}</option>
+                {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
             <label className="text-sm">{t('reportCenter.group_by')}
               <select className="input block" data-testid="rc-by" value={by} onChange={(e) => setBy(e.target.value)}>
                 <option value="">{t('reportCenter.by_default')}</option>
@@ -108,6 +148,13 @@ export function ReportCenter() {
             <div role="group" aria-label={t('reportCenter.display')} className="flex gap-1">
               {VIEWS.map((v) => <button key={v} type="button" className={`btn ${view === v ? 'btn-primary' : ''}`} aria-pressed={view === v} data-testid={`rc-mode-${v}`} onClick={() => setView(v)}>{t(`reportCenter.mode.${v}`)}</button>)}
             </div>
+            <label className="text-sm">{t('reportCenter.sort')}
+              <select className="input ms-1" data-testid="rc-sort" value={sortCol} onChange={(e) => setSortCol(e.target.value)}>
+                <option value="">{t('reportCenter.sort_none')}</option>
+                {(result?.columns ?? []).map((c) => <option key={c.code} value={c.code}>{ar ? c.label_ar : c.label_en}</option>)}
+              </select>
+            </label>
+            <button type="button" className="btn" data-testid="rc-sort-dir" aria-label={t(`reportCenter.sort_${sortDir}`)} disabled={!sortCol} onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')}>{t(`reportCenter.sort_${sortDir}`)}</button>
             <span className="ms-auto flex gap-2">
               <Tip text={gate.exportLocked ? gate.note(true) : t('reportCenter.download_hint')}>
                 {allowed.includes('csv') && <button type="button" className="btn" data-testid="rc-download" aria-label={t('reportCenter.download')} disabled={gate.exportLocked} onClick={download}><Download size={16} />{t('reportCenter.download')}</button>}
@@ -129,12 +176,12 @@ export function ReportCenter() {
           {view === 'table' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-table">
               <thead className="text-mute"><tr>{result.columns.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
-              <tbody>{result.rows.map((r, i) => <tr key={i} className="border-t border-line">{result.columns.map((c) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
+              <tbody>{sortedRows.map((r, i) => <tr key={i} className="border-t border-line">{result.columns.map((c) => <td key={c.code} className="p-2">{String(r[c.code] ?? '')}</td>)}</tr>)}</tbody>
             </table></div>
           )}
           {view === 'cards' && (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="rc-cards">
-              {result.rows.map((r, i) => <div key={i} className="card p-3 text-sm">{result.columns.slice(0, 6).map((c) => <div key={c.code}><span className="text-mute">{ar ? c.label_ar : c.label_en}: </span>{String(r[c.code] ?? '')}</div>)}</div>)}
+              {sortedRows.map((r, i) => <div key={i} className="card p-3 text-sm">{result.columns.slice(0, 6).map((c) => <div key={c.code}><span className="text-mute">{ar ? c.label_ar : c.label_en}: </span>{String(r[c.code] ?? '')}</div>)}</div>)}
             </div>
           )}
           {view === 'grouped' && (
@@ -151,8 +198,8 @@ export function ReportCenter() {
           )}
         </PrintSheet>
       )}
-      <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
-      <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }} />
+      <ReportSendDialog reportKey={key} params={params} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
+      <ReportSchedulePanel reportKey={key} params={params} />
       <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
     </div>
   );
