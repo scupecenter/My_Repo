@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -81,7 +81,8 @@ export function FinanceHubPage() {
   const outstanding = useFinanceHubOutstanding(w.outstanding);
   const s: FinanceHubSummary | undefined = summary.data;
   const [b0, b1] = cfg.aging_days ?? FINANCE_HUB_SEED.aging_days;
-  const anyCard = w.advances || w.invoices || w.quick_links || w.templates || w.outstanding;
+  const ctl = useFinanceControls(!!w.controls).data;
+  const anyCard = w.advances || w.invoices || w.controls || w.quick_links || w.templates || w.outstanding;
   const noAccess = s && s.advances == null && s.invoices == null && outstanding.data?.rows == null;
   return (
     <div className="space-y-4" data-testid="page-finance-hub">
@@ -113,6 +114,38 @@ export function FinanceHubPage() {
               <Stat label={t('fhub.inv_age_second', { from: b0 + 1, to: b1 })} value={s.invoices.aging.second} testid="fh-inv-age-second" />
               <Stat label={t('fhub.inv_age_third', { days: b1 })} value={s.invoices.aging.third} testid="fh-inv-age-third" />
             </div>
+          </Card>
+        )}
+        {w.controls && ctl && (ctl.match != null || ctl.duplicates != null || ctl.custody != null) && (
+          <Card id="controls" icon="financeHub" title={t('fhub.ctl_title')}>
+            <p className="text-xs text-mute">{t('fhub.ctl_note', { pct: ctl.tolerance_pct, days: ctl.grace_days })}</p>
+            {ctl.match != null && (
+              <div data-testid="fh-ctl-match">
+                <Stat label={t('fhub.ctl_match')} value={`${ctl.match.flagged}/${ctl.match.orders_checked}`} testid="fh-ctl-match-count" tone={ctl.match.flagged > 0 ? 'late' : undefined} />
+                <ul className="text-xs">{ctl.match.rows.map((r) => (
+                  <li key={r.order_id} className="flex flex-wrap justify-between gap-2 border-t border-line py-1" data-testid="fh-ctl-match-row">
+                    <span className="mono">{r.po_wo_no ?? r.order_id.slice(0, 8)}</span>
+                    <span>{r.flags.map((x) => t(`fhub.ctl_flag_${x}`)).join(', ')}</span>
+                    <span className="mono">{fmtAmount(r.invoiced ?? 0, i18n.language)} / {fmtAmount(r.ordered_value, i18n.language)}</span>
+                  </li>))}</ul>
+                {ctl.match.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
+              </div>)}
+            {ctl.duplicates != null && (
+              <div className="mt-1 border-t border-line pt-2" data-testid="fh-ctl-dup">
+                <Stat label={t('fhub.ctl_dup')} value={ctl.duplicates.groups} testid="fh-ctl-dup-count" tone={ctl.duplicates.groups > 0 ? 'late' : undefined} />
+                <ul className="text-xs">{ctl.duplicates.rows.map((r) => (
+                  <li key={`${r.supplier}|${r.invoice_no}`} className="flex justify-between gap-2 py-0.5" data-testid="fh-ctl-dup-row"><span>{r.supplier ?? '-'}</span><span className="mono">{r.invoice_no} x{r.count}</span></li>))}</ul>
+              </div>)}
+            {ctl.custody != null && (
+              <div className="mt-1 border-t border-line pt-2" data-testid="fh-ctl-custody">
+                <Stat label={t('fhub.ctl_custody')} value={ctl.custody.people} testid="fh-ctl-custody-count" />
+                <ul className="text-xs">{ctl.custody.rows.map((r) => (
+                  <li key={r.custodian_user_id} className="flex flex-wrap justify-between gap-2 py-0.5" data-testid="fh-ctl-custody-row">
+                    <span>{r.name ?? r.custodian_user_id.slice(0, 8)}</span>
+                    <span>{t('fhub.ctl_custody_line', { open: r.open_advances, overdue: r.overdue_advances })}</span>
+                    <span className="mono">{r.open_balance != null ? fmtAmount(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
+                  </li>))}</ul>
+              </div>)}
           </Card>
         )}
         {w.invoices && s?.invoices && <BudgetCard />}
