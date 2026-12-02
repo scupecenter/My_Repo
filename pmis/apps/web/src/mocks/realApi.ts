@@ -540,6 +540,15 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/imports/match/test'],
   ['get', '/settings/template-change-notice'],
   ['put', '/settings/template-change-notice'],
+  // Contract 2210 (M6): click-to-call, call log and PBX CDR import.
+  ['get', '/voip/module'],
+  ['put', '/voip/module'],
+  ['get', '/voip/calls'],
+  ['post', '/voip/calls'],
+  ['get', '/voip/cdr'],
+  ['put', '/voip/cdr'],
+  ['post', '/voip/cdr/token'],
+  ['post', '/integrations/cdr'],
   // Contract 0.15.1 (migration 0081; apps/api: settings): the shared layout of the side menu.
   ['get', '/settings/nav-layout'],
   ['put', '/settings/nav-layout'],

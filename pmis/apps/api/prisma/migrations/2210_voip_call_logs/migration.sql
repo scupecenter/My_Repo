@@ -276,3 +276,8 @@ BEGIN
   END IF;
 END $$;
 GRANT SELECT, UPDATE ON public.call_logs TO pmis_reset_owner;
+
+-- The screen in the side menu (My Work > Calls): its key in the catalogue that validates a saved menu layout (0081).
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('calls', 'work', 6, '2210')
+ON CONFLICT (key) DO NOTHING;
