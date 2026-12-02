@@ -1,5 +1,5 @@
 -- 1141_om_tickets_register: the post-handover O&M register: preventive-maintenance plan rows and fault tickets linked to the as-built serial, the warranty record and spares used.
--- Mirror: db/sql/1140_om_tickets_register.sql (kept identical).
+-- Mirror: db/sql/1141_om_tickets_register.sql (kept identical).
 -- Row G-6 of the build list. Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening).
 -- Rollout (decRC-1): Applies to: a new register with its template, Settings lists, Matrix row, nav entry, data-reset part and declared register links. In scope now as an addition. Links to As-Built, Contractors and the Warranty tracker (GR-4, link skipped until that register is merged; follow-up migration 1155 declares it). The next maintenance date feeds the expiry radar (14, 7, 1 days). Follow-ups named on this row: fault ticket SLA clock and auto-creating the next plan date after a completed visit. No permission change: no grant seeded, Matrix row empty. No security settings touched.
 SELECT set_config('app.region_ids', '*', true);
