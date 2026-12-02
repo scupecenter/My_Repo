@@ -245,6 +245,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** The scheduled dashboard snapshots (migrations 0039, 0046); its own transaction and its own lock, so a failure leaves the other job steps alone. Returns the sites stored. */
   private async snapshot(): Promise<number> {
+    if (!(await this.jobEnabled('dashboard_snapshot'))) return 0;
     try {
       return await this.db.client.$transaction(async (tx) => {
         const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.dashboard_snapshot')) AS ok`;
@@ -307,6 +308,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
    * and an audit row written by the database; a failure is logged and leaves the other steps alone.
    */
   private async calendarYearReset(): Promise<number> {
+    if (!(await this.jobEnabled('calendar_year_reset'))) return 0;
     const n = await this.runs.run('calendar_year_reset', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT cal_official_confirmed_reset() AS n`)[0]?.n ?? 0));
     if (n === null) {
       this.log.warn('calendar year reset failed');
@@ -331,6 +333,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   /** 0342: the generic alert rules, in-app notifications only; alert_rules_run finds the targets of the day and writes one notification per
    * recipient per rule per period and target (deduped), so a second run the same day adds nothing. A failure is logged and leaves the other steps alone. */
   private async alertRules(): Promise<number> {
+    if (!(await this.jobEnabled('alert_rules'))) return 0;
     const n = await this.runs.run('alert_rules', async (tx) => {
       const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
@@ -350,6 +353,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0629 (L5): the link triggers propose, never write: one proposal per trigger and source version, a notice to the entry holders of the target row. */
   private async linkTriggers(): Promise<number> {
+    if (!(await this.jobEnabled('link_triggers'))) return 0;
     const n = await this.runs.run('link_triggers', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT link_triggers_run() AS n`)[0]?.n ?? 0));
     if (n === null) {
       this.log.warn('link triggers failed');

@@ -334,3 +334,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Complete job registry (4180, gap 31).** `job_registry` has 13 rows. `jobs.service.ts` asks `job_enabled(code)` before alert_rules, link_triggers, calendar_year_reset and dashboard_snapshot as it already did for the nine of 1097. A missing row still means ON. No table.
