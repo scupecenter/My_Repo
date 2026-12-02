@@ -72,3 +72,30 @@ Checklist mechanics:
 
 ## Out of scope
 `hlc_pr_links` and `hlc_legacy_migrations` (in the reset list but not among the 13 models), `snags` (U-17's subject), `vehicle_reservations` (U-19). Issues and risks stay until PR 2's deep read maps every reader to a register-records equivalent (the counts show live code, as the proposal warns).
+
+## PR 1 build addendum (2026-12-03): full live-reader inventory
+
+Live objects still reading the 11 PR-1 tables (scan over latest definitions), beyond the audit:
+
+**Views (DONE in 3991, commit e51e945b05):** site360_master_values (132 branches: procurement x6, permit x2, gecol, hlc — repointed to DISTINCT ON (entity_id) latest-approved register_records subqueries, voided EXISTS clauses dropped as redundant), v_purchase_requests (041, re-stated).
+
+**Permit helper chain (design settled):** permit_na_ok / permit_valid_on / permit_start take `public.permit_records` composite params, which vanish with the table. Plan: DROP FUNCTION the three old signatures, recreate with scalar params (na_ok: status,na_reason,na_approved_by; valid_on: status,valid_from,valid_to,has_expiry,p_on; start: status,valid_from,permit_type,stop_work,stop_lifted_date), re-grant EXECUTE to pmis_definer + pmis_app (guarded by pg_roles). Rewrite the 2 live callers: gate_eval (latest 127, 3 permit subqueries incl. stop_work_blocks) and register_save_warnings (1626, GROUP BY with bool_or(permit_valid_on)). permit_default_expiry (016 trigger fn, orphaned by the drop): DROP FUNCTION.
+
+**Other querying functions to repoint (register subqueries, full column sets as in reg_apply 018/041/061/071):**
+- reg_hlc_pr (041:221): procurement where scope='HLC', order by hlc_approval_date.
+- baseline_proposal (051:1078): hlc read.
+- p4b_order_problems (060:800,824): procurement + permit reads.
+- sla_task_close (073:309-311): gecol + hlc reads.
+- lib_cw_form_data (711:239,249,284,295,313): procurement x4, quality_inspections x1.
+- plan_freeze_report (874:36,50): procurement x2.
+- quality_snag_site_report (882:11): quality_inspections.
+- Meetings family: reg_meeting_convert (056:921,959), qc_cancel_snag_record (067:209), search_party_text (098:64), table_link_options (1089:70,79), meeting_action_followup (883:50), calendar_feed_kind_on (1444:76).
+
+**Text-mapping functions (remove the 11 names from their lists/CASEs, in-place anchor-checked):**
+field_table (006:97-103), idm_field_permission_set (008:656), matrix_backstop (019:133-141), tpl_fields_changed (036:282-284), list_catalogues_guard (056:191,207), sv_hidden_column (064:249), catalog_on_approved (065:318), guest_access_modules (872:90), fk_orphan_report (181:27-32), data_reset_parts (183:101), data_reset_register_part (183:122-124).
+
+**Section 4 (planned):** site_merge_tables (822:62-64) CREATE OR REPLACE without the 10 PR-1 names; data_reset_plan (150:695-702) and data_reset_core (151:363-364) array patches.
+
+**Section 5 (planned):** DROP TABLE meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records, permit_records, quality_inspections, readiness_handover, as_built_records; drop orphaned permit_default_expiry; remove the 11 prisma models.
+
+**Then:** API reader repoints (6 files, audit line numbers), API test re-seeding, guard test, HANDOVER + fragment + PR body.
