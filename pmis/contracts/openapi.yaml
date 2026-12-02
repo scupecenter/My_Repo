@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3925 (2026-12-03): U-06 step a, one jobs list (migration 3925, mirror `db/sql/3925_jobs_overview.sql`). Additive. `GET /me/jobs`: the caller's own background jobs (zip, audit, security, master and media exports) in one list with one status set (queued, running, done, failed, expired). Read only; the table's own row-level policy applies and an admin sees only their own jobs here. No other operation changes.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -17191,6 +17192,25 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/jobs:
+    get:
+      tags: [me]
+      operationId: listMyJobs
+      summary: My background jobs in one list (0.15.3925)
+      description: |
+        0.15.3925. The caller's own export jobs of every kind, newest first, with one status set (`queued`, `running`, `done`, `failed`, `expired`). `kind` is a
+        comma list that narrows the result. Own jobs only, also for a System Admin.
+      parameters:
+      - {name: kind, in: query, required: false, schema: {type: string}, description: 'Comma list of job kinds, for example `zip_export,master_export`.'}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The jobs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MyJobs'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/job-registry:
     get:
       tags: [settings]
@@ -34716,6 +34736,24 @@ components:
         is_active: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by_name: { type: [string, 'null'] }
+    MyJobs:
+      description: '0.15.3925. The caller''s own background jobs.'
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MyJob' } }
+    MyJob:
+      type: object
+      required: [kind, id, status, progress, created_at, finished_at, expires_at, error]
+      properties:
+        kind: { type: string, description: 'zip_export, audit_export, security_export, master_export, media_export, or export.' }
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running, done, failed, expired] }
+        progress: { type: number }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        error: { type: [string, 'null'] }
     JobRegistry:
       description: '0.15.1097. The scheduler registry door.'
       type: object

@@ -11137,6 +11137,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My background jobs in one list (0.15.3925)
+         * @description 0.15.3925. The caller's own export jobs of every kind, newest first, with one status set (`queued`, `running`, `done`, `failed`, `expired`). `kind` is a
+         *     comma list that narrows the result. Own jobs only, also for a System Admin.
+         */
+        get: operations["listMyJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/job-registry": {
         parameters: {
             query?: never;
@@ -25860,6 +25881,26 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             updated_by_name: string | null;
+        };
+        /** @description 0.15.3925. The caller's own background jobs. */
+        MyJobs: {
+            items: components["schemas"]["MyJob"][];
+        };
+        MyJob: {
+            /** @description zip_export, audit_export, security_export, master_export, media_export, or export. */
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed" | "expired";
+            progress: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** Format: date-time */
+            expires_at: string | null;
+            error: string | null;
         };
         /** @description 0.15.1097. The scheduler registry door. */
         JobRegistry: {
@@ -50590,6 +50631,32 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMyJobs: {
+        parameters: {
+            query?: {
+                /** @description Comma list of job kinds, for example `zip_export,master_export`. */
+                kind?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The jobs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyJobs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
         };
     };
