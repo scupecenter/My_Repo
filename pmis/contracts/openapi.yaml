@@ -33308,6 +33308,7 @@ components:
         at_l1: { type: integer, description: 'Open tasks of the column at L1.' }
         at_l2: { type: integer, description: 'Open tasks of the column at L2.' }
         late_count: { type: integer, description: 'Open tasks of the column past their SLA maximum.' }
+        health: { type: [string, 'null'], enum: [green, amber, red, null], description: 'ENG-19 (0.15.2860): the site health — the worst colour of the enabled site-health contexts of Settings > RAG thresholds (late tasks, open snags, missing required documents, SLA breaches of the open tasks). Null while every site context is off, so nothing changes on deploy.' }
     SitesBoard:
       type: object
       description: '0.15.32 (F5). The sites board: columns, lanes and the cells where they meet (only cells with sites are listed).'

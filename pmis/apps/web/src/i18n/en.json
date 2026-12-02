@@ -7915,6 +7915,8 @@
     "ageing_other": "{{count}} working days",
     "ageing_title": "In this milestone since {{date}}",
     "sla_green": "On time",
+    "health": "Health",
+    "health_title": "Worst of the enabled site-health figures (Settings > RAG thresholds)",
     "sla_amber": "Near limit",
     "sla_red": "Late",
     "ball": "L1 {{l1}} · L2 {{l2}}",

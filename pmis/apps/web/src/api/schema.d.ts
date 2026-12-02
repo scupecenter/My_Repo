@@ -24501,6 +24501,11 @@ export interface components {
             at_l2: number;
             /** @description Open tasks of the column past their SLA maximum. */
             late_count: number;
+            /**
+             * @description ENG-19 (0.15.2860): the site health — the worst colour of the enabled site-health contexts of Settings > RAG thresholds (late tasks, open snags, missing required documents, SLA breaches of the open tasks). Null while every site context is off, so nothing changes on deploy.
+             * @enum {string|null}
+             */
+            health?: "green" | "amber" | "red" | null;
         };
         /** @description 0.15.32 (F5). The sites board: columns, lanes and the cells where they meet (only cells with sites are listed). */
         SitesBoard: {
