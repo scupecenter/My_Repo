@@ -6134,6 +6134,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/expiry-radar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expiry radar setting (0.15.640)
+         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+         */
+        get: operations["getExpiryRadarSetting"];
+        /**
+         * Save the expiry radar (0.15.640)
+         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+         */
+        put: operations["setExpiryRadarSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/daily-plans": {
         parameters: {
             query?: never;
@@ -16572,6 +16596,11 @@ export interface components {
         };
         NotificationPrefs: {
             version: number;
+            /**
+             * @description default keeps the daily digest and the weekly summary (0.15.1009).
+             * @enum {string}
+             */
+            digest_frequency?: "default" | "daily" | "weekly" | "off";
             types: {
                 code: string;
                 kind: string;
@@ -22779,6 +22808,41 @@ export interface components {
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
         };
+        ExpiryRadarRegister: {
+            register_key: string;
+            name_en?: string | null;
+            name_ar?: string | null;
+            field: string;
+            field_label_en?: string | null;
+            field_label_ar?: string | null;
+            /** @description Ascending. */
+            lead_days: number[];
+            enabled?: boolean;
+            /** @enum {string} */
+            recipients?: "matrix" | "responsible" | "both";
+            repeat_days?: number;
+            overdue_days?: number;
+        };
+        ExpiryRadarCandidate: {
+            register_key: string;
+            name_en?: string;
+            name_ar?: string | null;
+            fields: {
+                code: string;
+                label_en: string;
+                label_ar?: string | null;
+            }[];
+        };
+        ExpiryRadarSetting: {
+            enabled: boolean;
+            version: number;
+            registers: components["schemas"]["ExpiryRadarRegister"][];
+            /** @description Active, enabled registers with at least one active date field. */
+            candidates: components["schemas"]["ExpiryRadarCandidate"][];
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"];
+        };
         /** @enum {string} */
         DailyPlanColumn: "no" | "site_code" | "site_name" | "tower_owner" | "owner_id" | "latitude" | "longitude" | "region" | "site_type" | "sow" | "contractor" | "aat_se" | "access_valid" | "planned_work" | "actual_work" | "reason" | "remark" | "plan_type" | "assignee" | "company" | "overall_status" | "delivery_scenario";
         DailyPlanNeedsAction: {
@@ -24299,6 +24363,12 @@ export interface components {
             register_key: string;
             /** @description The link field (a key of the record data) that holds the id. */
             field: string;
+            /** @description 0.15.1000. The records of this group the caller may read, counted before paging (the reader returns at most 200 per group). */
+            total: number;
+            /** @description 0.15.1000. The first item of this page. */
+            offset: number;
+            /** @description 0.15.1000. True when the group holds the 200-record maximum of the reader, so `total` may be higher. */
+            capped: boolean;
             items: {
                 /** Format: uuid */
                 entity_id: string;
@@ -30868,6 +30938,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    digest_frequency?: "default" | "daily" | "weekly" | "off";
                     types?: {
                         [key: string]: {
                             in_app?: boolean;
@@ -41452,6 +41524,82 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getExpiryRadarSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryRadarSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExpiryRadarSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                    registers: {
+                        register_key: string;
+                        field: string;
+                        lead_days: number[];
+                        /** @description Per-source switch (1450). Absent keeps true. */
+                        enabled?: boolean;
+                        /**
+                         * @description Who is noticed (1450). Absent keeps matrix.
+                         * @enum {string}
+                         */
+                        recipients?: "matrix" | "responsible" | "both";
+                        /** @description Repeat the notice every N days inside the smallest lead; 0 = off (1450). */
+                        repeat_days?: number;
+                        /** @description One notice per record and date up to N days after the date; 0 = off (1450). */
+                        overdue_days?: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryRadarSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getDailyPlans: {
         parameters: {
             query: {
@@ -47729,7 +47877,14 @@ export interface operations {
     };
     listRelatedRecords: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 0.15.1000. Page size of each group, 1 to 100, default 10. */
+                limit?: number;
+                /** @description 0.15.1000. With `group`: the first item of the page (0 to 100000). */
+                offset?: number;
+                /** @description 0.15.1000. `direction:register_key:field` of one group: only that group is returned, from `offset`. */
+                group?: string;
+            };
             header?: never;
             path: {
                 register_key: string;
