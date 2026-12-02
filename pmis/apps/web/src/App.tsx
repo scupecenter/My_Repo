@@ -47,6 +47,7 @@ import { ReconciliationPage } from '@/pages/Reconciliation';
 import { AsBuiltItems } from '@/pages/AsBuiltItems';
 import { MenuGroup } from './pages/MenuGroup';
 import { Warehouse } from '@/pages/Warehouse';
+import { WarehouseScan } from '@/pages/WarehouseScan';
 import { Site } from '@/pages/Site';
 import { Sites } from '@/pages/Sites';
 import { NewSite } from '@/pages/NewSite';
@@ -169,6 +170,7 @@ function staffRoutes() {
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />
         <Route path="warehouse" element={<Warehouse />} />
+        <Route path="warehouse/scan/:code" element={<WarehouseScan />} />
         <Route path="as-built/items" element={<AsBuiltItems />} />
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />

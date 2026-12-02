@@ -247,6 +247,28 @@ const ITEM_SELECT = Prisma.sql`
     coalesce(i.custom, '{}'::jsonb) AS custom, wh_item_deletable(i.id) AS deletable
   FROM warehouse_items i`;
 
+/** N-128 (2450): one serial unit with its item and where it is now. */
+interface SerialRow {
+  serial_no: string;
+  status: string;
+  item_id: string;
+  item_code: string;
+  name_en: string;
+  name_ar: string | null;
+  uom: string | null;
+  site_id: string | null;
+  site_code: string | null;
+  pl_invoice_no: string | null;
+  dn_no: string | null;
+  rn_no: string | null;
+  return_condition: string | null;
+}
+
+const SERIAL_SELECT = Prisma.sql`
+  SELECT s.serial_no, s.status, s.item_id::text, i.item_code, i.name AS name_en, i.name_ar, i.unit AS uom,
+    s.site_id::text, st.site_code, s.pl_invoice_no, s.dn_no, s.rn_no, s.return_condition
+  FROM warehouse_serials s JOIN warehouse_items i ON i.id = s.item_id LEFT JOIN sites st ON st.id = s.site_id`;
+
 interface MovementRow {
   id: string;
   record_type: string;
@@ -512,6 +534,91 @@ export class WarehouseService {
   }
 
   // ------------------------------------------------------------------ stock
+  /** N-128 (migration 2450): the Asset QR labels reads exist only while the module is ON in Settings; while OFF they are not found. */
+  private async requireAssetLabelsOn(): Promise<void> {
+    const rows = await this.db.tx.$queryRaw<{ en: boolean | null }[]>(
+      Prisma.sql`SELECT (value ->> 'enabled')::boolean AS en FROM settings WHERE key = 'asset_labels.module'`,
+    );
+    if (rows[0]?.en !== true)
+      throw problems.notFound(
+        "The Asset QR labels module is switched off in Settings.",
+      );
+  }
+
+  /**
+   * N-128 (2450): GET /warehouse/asset-lookup?code= — what one scanned code is: an active item code or a serial number.
+   * A pasted label address resolves too (its ?code= or /warehouse/scan/<code> segment is taken).
+   */
+  async assetLookup(
+    auth: AuthContext,
+    q: Query,
+  ): Promise<
+    { kind: "item"; item: ItemRow } | { kind: "serial"; serial: SerialRow }
+  > {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    await this.requireAssetLabelsOn();
+    let code = (oneParam(q, "code") ?? "").trim();
+    const m =
+      /[?&]code=([^&#]+)/.exec(code) ?? /\/warehouse\/scan\/([^/?#]+)/.exec(code);
+    if (m) code = decodeURIComponent(m[1] ?? "").trim();
+    if (!code)
+      throw problems.validation([
+        {
+          path: "/code",
+          code: "required",
+          message: "The scanned code is required.",
+        },
+      ]);
+    code = code.slice(0, 200);
+    const items = await this.db.tx.$queryRaw<ItemRow[]>(
+      Prisma.sql`${ITEM_SELECT} WHERE i.is_active AND upper(i.item_code) = upper(${code}) LIMIT 1`,
+    );
+    if (items[0]) return { kind: "item", item: items[0] };
+    const sers = await this.db.tx.$queryRaw<SerialRow[]>(
+      Prisma.sql`${SERIAL_SELECT} WHERE s.serial_no = ${code} ${
+        regs === null
+          ? Prisma.empty
+          : Prisma.sql`AND (s.is_global OR s.region_id = ANY(${regs}::int[]))`
+      } LIMIT 1`,
+    );
+    if (sers[0]) return { kind: "serial", serial: sers[0] };
+    throw problems.notFound("No item or serial carries this code.");
+  }
+
+  /** N-128 (2450): GET /warehouse/serials — the serial list a counting round works against (the expected units). */
+  async serials(auth: AuthContext, q: Query): Promise<{ items: SerialRow[] }> {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    await this.requireAssetLabelsOn();
+    const conds: Prisma.Sql[] = [Prisma.sql`true`];
+    const item = oneParam(q, "item_id");
+    if (item !== undefined) {
+      if (!uuidSchema.safeParse(item).success)
+        throw problems.validation([
+          { path: "/item_id", code: "invalid", message: "item_id is a uuid." },
+        ]);
+      conds.push(Prisma.sql`s.item_id = ${item}::uuid`);
+    }
+    const status = oneParam(q, "status");
+    if (status !== undefined) {
+      if (!["In Stock", "Dispatched", "Returned"].includes(status))
+        throw problems.validation([
+          { path: "/status", code: "invalid", message: "Unknown serial status." },
+        ]);
+      conds.push(Prisma.sql`s.status = ${status}`);
+    }
+    const text = oneParam(q, "q");
+    if (text) conds.push(Prisma.sql`s.serial_no ILIKE ${likePattern(text)}`);
+    if (regs !== null)
+      conds.push(
+        Prisma.sql`(s.is_global OR s.region_id = ANY(${regs}::int[]))`,
+      );
+    const limit = Math.min(parseLimit(oneParam(q, "limit")), 1000);
+    const items = await this.db.tx.$queryRaw<SerialRow[]>(
+      Prisma.sql`${SERIAL_SELECT} WHERE ${Prisma.join(conds, " AND ")} ORDER BY s.serial_no COLLATE "C" LIMIT ${limit}`,
+    );
+    return { items };
+  }
+
   async stock(
     auth: AuthContext,
     q: Query,

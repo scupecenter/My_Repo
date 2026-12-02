@@ -1,11 +1,13 @@
-import { Lock, Pencil, Plus } from 'lucide-react';
+import { Lock, Pencil, Plus, Printer } from 'lucide-react';
 import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
+import { AssetLabelsPrintDialog, AssetQrButton, assetLabelLinks } from '@/components/AssetQr';
 import { ScanButton } from '@/components/ScanButton';
+import { useAssetLabelsModule } from '@/api/settings';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
 import { useRegisterRecord, useUpdateRecord } from '@/api/registers';
@@ -29,8 +31,9 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
+import { WarehouseCount } from './WarehouseCount';
 
-type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
+type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps' | 'count';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
 type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
@@ -44,8 +47,13 @@ function Items() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const name = useName();
+  const nav = useNavigate();
   const admin = isAdmin(useMe(true).data);
-  const [q, setQ] = useState('');
+  // N-128: an item label carries /warehouse?tab=items&q=<code>, so the list starts filtered from the address.
+  const [sp] = useSearchParams();
+  const labelsOn = useAssetLabelsModule().data?.enabled === true;
+  const [printOpen, setPrintOpen] = useState(false);
+  const [q, setQ] = useState(sp.get('q') ?? '');
   const [inactive, setInactive] = useState(false);
   const list = useWhItems({ q, include_inactive: inactive });
   const save = useSaveItem<WarehouseItem>('/warehouse/items', 'wh-items');
@@ -55,6 +63,14 @@ function Items() {
   const [dlg, setDlg] = useState<Dlg>(null);
   const [f, setF] = useState<Form>(EMPTY);
   const cols = useItemColumns().data ?? [];
+  /** N-128: a scanned label address resolves (a serial or an unknown code goes to the scan page); a bare code filters, as before. */
+  const onScan = (v: string) => {
+    const scan = /\/warehouse\/scan\/([^/?#]+)/.exec(v);
+    if (scan) return nav(`/warehouse/scan/${scan[1]}`);
+    const qq = /[?&]q=([^&#]+)/.exec(v);
+    if (/^https?:\/\//.test(v) && !qq) return nav(`/warehouse/scan/${encodeURIComponent(v)}`);
+    setQ(decodeURIComponent(qq?.[1] ?? v));
+  };
   /** P6: the values of the extra columns in the form, as text ('true'/'false' for yes/no); empty = no value. */
   const [cv, setCv] = useState<Record<string, string>>({});
   const [fe, setFe] = useState<Record<string, string>>({});
@@ -129,13 +145,15 @@ function Items() {
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
     { id: 'related', label: t('related.title'), w: 100, action: true, text: () => '', cell: (x) => <EntityRelatedButton kind="warehouse_item" id={x.id} testid={`wh-related-${x.code}`} /> },
-    { id: 'actions', label: '', w: 260, action: true, multi: true, text: () => '', cell: (x) => admin ? <span className="flex flex-wrap justify-end gap-1">
+    { id: 'actions', label: '', w: 300, action: true, multi: true, text: () => '', cell: (x) => (admin || labelsOn) ? <span className="flex flex-wrap justify-end gap-1">
+      {labelsOn && <AssetQrButton testId={`wh-qr-${x.code}`} label={{ code: x.code, name: name(x), nameAr: x.name_ar, url: assetLabelLinks.item(x.code) }} />}
+      {admin && <>
       <button className="btn" data-testid={`wh-history-${x.code}`} onClick={() => setHist(x)}>{t('history.open')}</button>
       {x.is_active && <>
       <button className="btn" data-testid={`wh-edit-${x.code}`} onClick={() => open({ mode: 'edit', item: x })}>{t('wh.edit')}</button>
       <button className="btn" data-testid={`wh-off-${x.code}`} onClick={() => open({ mode: 'off', item: x })}>{t('wh.deactivate')}</button>
       {x.deletable && <button className="btn" data-testid={`wh-del-${x.code}`} onClick={() => open({ mode: 'del', item: x })}>{t('wh.delete')}</button>}</>}
-      <EntityLockButton kind="wh_item" id={x.id} testid={`wh-lock-${x.code}`} /></span> : null },
+      <EntityLockButton kind="wh_item" id={x.id} testid={`wh-lock-${x.code}`} /></>}</span> : null },
   ];
   return (
     <div data-testid="wh-items">
@@ -147,8 +165,9 @@ function Items() {
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-items" noun="items"
         query={q} onQuery={setQ} searchTestId="wh-search"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-items" value={{ q, inactive }} empty={{ q: '', inactive: false }} onApply={(v) => { setQ(String(v.q ?? '')); setInactive(v.inactive === true); }} />}
-        extra={<><ScanButton testId="wh-scan" onScan={setQ} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label></>}
+        extra={<><ScanButton testId="wh-scan" onScan={onScan} /><label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>{labelsOn && <button className="btn" data-testid="wh-print-labels" onClick={() => setPrintOpen(true)}><Printer size={16} />{t('assetqr.print_labels')}</button>}</>}
         primary={admin ? <button className="btn btn-primary" data-testid="wh-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button> : undefined} />
+      {labelsOn && printOpen && <AssetLabelsPrintDialog labels={items.map((x) => ({ code: x.code, name: name(x), nameAr: x.name_ar, url: assetLabelLinks.item(x.code) }))} open onClose={() => setPrintOpen(false)} />}
       {hist && <HistoryPanel testid="wh-history-dialog" title={t('history.title_item', { code: hist.code })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)}
         onRestore={(e) => {
           // Restore = the old values through the normal writer (PATCH items/:id): rights, locks, reason and audit as for any edit
@@ -575,7 +594,8 @@ export function Warehouse() {
   const { t } = useTranslation();
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
-  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
+  const labelsOn = useAssetLabelsModule().data?.enabled === true;
+  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps', 'count'] as const).find((x) => x === wanted) ?? 'items');
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
@@ -583,12 +603,12 @@ export function Warehouse() {
         <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-        {(['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
+        {(['items', 'movements', 'stock', ...(labelsOn ? ['count'] : []), 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
+      {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'count' && labelsOn && <WarehouseCount />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }

@@ -104,6 +104,17 @@ export class WarehouseController {
     return this.wh.listItems(auth, q);
   }
 
+  // N-128 (migration 2450): the Asset QR labels reads. Both exist only while the module is ON in Settings.
+  @Get("asset-lookup")
+  assetLookup(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.wh.assetLookup(auth, q);
+  }
+
+  @Get("serials")
+  serials(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.wh.serials(auth, q);
+  }
+
   @Post("items")
   @HttpCode(201)
   async createItem(

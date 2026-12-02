@@ -427,6 +427,8 @@ export function cleanNavLayout(raw: unknown): { layout: unknown; errors: { path:
 /** 0.14.6: imports.async_rows (a store saved before 0.14.6 starts from the seed). */
 const IM = () => (C().imports ??= initCfg().imports);
 const TN = { enabled: true, days: 14, version: 1, updated_at: null as string | null };
+const ALB = { enabled: false, version: 1, updated_at: null as string | null };
+const assetLabelsView = () => ({ enabled: ALB.enabled, updated_at: ALB.updated_at, updated_by: null, version: ALB.version, can_edit: isAdmin() });
 const tplNoticeView = () => ({ enabled: TN.enabled, days: TN.days, default_days: 14, min: 1, max: 365, updated_at: TN.updated_at, updated_by: null, version: TN.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
 const importsView = () => {
   const c = IM();
@@ -1239,6 +1241,21 @@ export const settingsHandlers = [
     if (TN.enabled === b.enabled && TN.days === b.days) return problem(409, 'invalid_transition', 'These values are already set.');
     Object.assign(TN, { enabled: b.enabled as boolean, days: b.days as number, version: TN.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(tplNoticeView(), tag(TN.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.2450 (N-128): the Asset QR labels module switch
+  http.get(`${B}/settings/asset-labels-module`, () => { const g = guard(); if (g) return g; return HttpResponse.json(assetLabelsView(), tag(ALB.version)); }),
+  http.put(`${B}/settings/asset-labels-module`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, ALB.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (errs.length) return fields(...errs);
+    Object.assign(ALB, { enabled: b.enabled as boolean, version: ALB.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(assetLabelsView(), tag(ALB.version));
   }),
 
   // ------------------------------------------------------------------ 0.15.41: Settings, Identity & themes (the organization default UI design)
