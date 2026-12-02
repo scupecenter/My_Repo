@@ -7803,7 +7803,7 @@ paths:
     get:
       tags: [finance]
       operationId: getInvoiceMatch
-      summary: The invoice-receipt (3-way) match of one invoice (0.15.3290)
+      summary: The invoice-receipt (3-way) match of one invoice (0.15.3280)
       description: Order value, received value, invoiced before and this invoice, and the verdict, derived on read. Each figure is null when the caller cannot view its register. Nothing is stored or refused here.
       parameters:
       - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -31369,7 +31369,7 @@ components:
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
     InvoiceMatch:
       type: object
-      description: 0.15.3290 (I1). The invoice-receipt match of one invoice; derived, read only.
+      description: 0.15.3280 (I1). The invoice-receipt match of one invoice; derived, read only.
       required: [state, mode, tolerance_pct, order_id, po_wo_no, ordered_value, received_value, invoiced_before, this_invoice, over_billed_by]
       properties:
         state: { type: string, enum: [matched, over_billed, under_billed, no_order, no_baseline, received_not_visible, not_visible] }
