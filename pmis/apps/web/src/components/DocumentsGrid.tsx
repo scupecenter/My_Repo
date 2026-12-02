@@ -1,9 +1,12 @@
 import { AlertTriangle, CheckCircle2, Circle, Clock, Lock, Minus, MinusCircle, PlayCircle, XCircle } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { GRID_STATUSES, useDocsGrid, useDocsGridView, useMarkNotRequired, useSaveDocsGridView, type GridColumn, type GridRow, type GridStatus } from '@/api/docsGrid';
+import { GRID_STATUSES, useDocsGrid, useDocsGridView, useMarkNotRequired, type GridColumn, type GridRow, type GridStatus } from '@/api/docsGrid';
+import { importLocalViews, useDefaultViewOps, useSavedViewOps, useSavedViews, type SavedView } from '@/api/views';
+import { useQueryClient } from '@tanstack/react-query';
+import { SavedViews } from './SavedViews';
 import { useToast } from './Toast';
 import { pin, rowPad } from './TableKit';
 import { useTableDisplayDefaults } from '@/api/display';
@@ -22,9 +25,15 @@ const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
   not_applicable: { tone: 'bg-card2 text-mute', Icon: Minus },
 };
 
+/** The saved views screen of this grid (U-14, migration 3990), the name of the person's own column view and the one-time import key of the old column set. */
+export const DOCS_GRID_SCREEN = 'documents-grid';
+const MY_COLUMNS = 'My columns';
+type GridViewValue = { site_code: string; status: string; from: string; to: string; cols: string[] };
+const GRID_EMPTY: GridViewValue = { site_code: '', status: '', from: '', to: '', cols: [] };
+
 /**
  * The documents grid (contract 0.15.14, migration 0097): sites in rows, document types in columns, one status per cell. Paste many Site IDs,
- * filter by cell status and upload dates, choose the visible columns (saved per user), and mark a document not required for one site with a reason.
+ * filter by cell status and upload dates, choose the visible columns (a saved view, like every list: U-14), and mark a document not required for one site with a reason.
  */
 export function DocumentsGrid() {
   const { t, i18n } = useTranslation();
@@ -36,17 +45,40 @@ export function DocumentsGrid() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [draft, setDraft] = useState<string[] | null>(null);
+  const [savedCols, setSavedCols] = useState<string[] | null>(null); // the column set last saved or applied from a view: the draft is only dirty against it
   const [open, setOpen] = useState<{ row: GridRow; col: GridColumn } | null>(null);
   const [reason, setReason] = useState('');
   const view = useDocsGridView();
-  const saveView = useSaveDocsGridView();
+  const qc = useQueryClient();
+  const views = useSavedViews(DOCS_GRID_SCREEN);
+  const viewOps = useSavedViewOps(DOCS_GRID_SCREEN);
+  const defOps = useDefaultViewOps();
+  const imported = useRef(false);
   const mark = useMarkNotRequired();
   const g = useDocsGrid({ site_code: paste || undefined, status: status || undefined, uploaded_from: from || undefined, uploaded_to: to || undefined });
   const pages = g.data?.pages ?? [];
   const columns = pages[0]?.columns ?? [];
   const rows = pages.flatMap((p) => p.rows);
-  const saved = view.data ?? [];
+  const saved = useMemo(() => view.data ?? [], [view.data]);
   const chosen = draft ?? saved;
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(savedCols);
+  const viewValue: GridViewValue = { site_code: paste, status, from, to, cols: draft ?? [] };
+  // First use after U-14: the old per-person column set becomes the person's first view, once (idempotent on the server per local id).
+  useEffect(() => {
+    if (imported.current || !views.isSuccess || !view.isSuccess || saved.length === 0 || views.data.items.length > 0) return;
+    imported.current = true;
+    void importLocalViews(DOCS_GRID_SCREEN, [{ id: 'documents-grid-columns', name: MY_COLUMNS, filter: { ...GRID_EMPTY, cols: saved } }])
+      .then((r) => { const v = r.items[0]; if (v) defOps.set.mutate(v.id); void qc.invalidateQueries({ queryKey: ['saved-views', DOCS_GRID_SCREEN] }); })
+      .catch(() => { imported.current = false; });
+  }, [views.isSuccess, views.data, view.isSuccess, saved, defOps.set, qc]);
+  // Save columns: update the person's "My columns" view (or create it as their default), keeping the filters as they are now.
+  const saveColumns = (cols: string[], ok: () => void, bad: () => void) => {
+    const mine: SavedView | undefined = (views.data?.items ?? []).find((v) => v.can_edit && v.name === MY_COLUMNS);
+    const filters = { ...viewValue, cols };
+    if (mine) viewOps.update.mutate({ view: mine, patch: { filters } }, { onSuccess: ok, onError: bad });
+    else viewOps.create.mutate({ name: MY_COLUMNS, filters }, { onSuccess: (v) => { defOps.set.mutate(v.id); ok(); }, onError: bad });
+  };
+  const savingColumns = viewOps.create.isPending || viewOps.update.isPending;
   const visible = columns.filter((c) => chosen.length === 0 || chosen.includes(c.doc_code));
   const name = (c: GridColumn) => (i18n.language === 'ar' && c.name_ar) || c.name_en;
   const label = (s: GridStatus) => t(`docsGrid.status_values.${s}`);
@@ -65,6 +97,8 @@ export function DocumentsGrid() {
   const canMark = !!cellOpen && cellOpen.status !== 'not_required' && cellOpen.status !== 'not_applicable';
   return (
     <section data-testid="docs-grid" aria-label={t('docsGrid.title')} className="space-y-3">
+      <SavedViews<GridViewValue> screen={DOCS_GRID_SCREEN} value={viewValue} empty={GRID_EMPTY}
+        onApply={(v) => { setPaste(v.site_code ?? ''); setStatus((v.status ?? '') as GridStatus | ''); setFrom(v.from ?? ''); setTo(v.to ?? ''); const c = Array.isArray(v.cols) && v.cols.length ? v.cols : null; setDraft(c); setSavedCols(c); }} />
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex-1 text-sm">{t('docsGrid.paste')}
           <textarea className="input mt-1 h-16 w-full font-mono" data-testid="docs-grid-paste" value={paste} onChange={(e) => setPaste(e.target.value)} />
@@ -88,9 +122,9 @@ export function DocumentsGrid() {
           ))}
         </div>
         <div className="mt-2 flex gap-2">
-          <UnsavedGuard scope="inline" dirty={draft !== null} label={t('docsGrid.save_columns')} onSave={() => new Promise<boolean>((res) => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); res(true); }, onError: () => res(false) }))} />
-          <button type="button" className="btn btn-accent" data-testid="docs-grid-save-columns" disabled={saveView.isPending || draft === null}
-            onClick={() => saveView.mutate(draft ?? [], { onSuccess: () => { toast(t('docsGrid.columns_saved')); setDraft(null); } })}>{t('docsGrid.save_columns')}</button>
+          <UnsavedGuard scope="inline" dirty={dirty} label={t('docsGrid.save_columns')} onSave={() => new Promise<boolean>((res) => saveColumns(draft ?? [], () => { toast(t('docsGrid.columns_saved')); setSavedCols(draft ?? []); res(true); }, () => res(false)))} />
+          <button type="button" className="btn btn-accent" data-testid="docs-grid-save-columns" disabled={savingColumns || !dirty}
+            onClick={() => saveColumns(draft ?? [], () => { toast(t('docsGrid.columns_saved')); setSavedCols(draft ?? []); }, () => toast(t('docsGrid.error'), 'err'))}>{t('docsGrid.save_columns')}</button>
           <button type="button" className="btn" onClick={() => setDraft([])}>{t('docsGrid.show_all')}</button>
         </div>
       </details>

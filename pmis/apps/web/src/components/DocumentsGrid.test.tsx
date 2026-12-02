@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DocumentsGrid } from './DocumentsGrid';
 import { renderApp, signIn } from '@/test/utils';
+import { API_BASE } from '@/api/client';
 
 describe('documents grid', () => {
   it('shows one status per cell from the contract set', async () => {
@@ -32,5 +33,33 @@ describe('documents grid', () => {
     await waitFor(() => expect((screen.getByTestId('docs-grid-mark') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByTestId('docs-grid-mark'));
     await waitFor(() => expect(screen.queryByTestId('docs-grid-panel')).toBeNull());
+  });
+
+  it('U-14: the old column set becomes the first saved view, once, and it is the default', async () => {
+    await signIn('pm');
+    renderApp(<DocumentsGrid />);
+    await screen.findByTestId('docs-grid-table');
+    // the old per-person set (A2, B1) is imported as "My columns" on first use
+    await waitFor(async () => {
+      const r = await fetch(`${API_BASE}/saved-views?screen_key=documents-grid`).then((x) => x.json()) as { items: { name: string; filters: { cols?: string[] } }[] };
+      expect(r.items.map((v) => v.name)).toEqual(['My columns']);
+      expect(r.items[0]?.filters.cols).toEqual(['A2', 'B1']);
+    });
+    const d = await fetch(`${API_BASE}/me/default-views`).then((x) => x.json()) as { items: { screen_key: string }[] };
+    expect(d.items.map((x) => x.screen_key)).toContain('documents-grid');
+  });
+
+  it('U-14: saving the columns writes the saved view, not the old column door', async () => {
+    await signIn('pm');
+    renderApp(<DocumentsGrid />);
+    await screen.findByTestId('docs-grid-table');
+    await waitFor(async () => { const r = await fetch(`${API_BASE}/saved-views?screen_key=documents-grid`).then((x) => x.json()) as { items: unknown[] }; expect(r.items.length).toBe(1); });
+    fireEvent.click(screen.getByText('Columns'));
+    fireEvent.click(screen.getByTestId('docs-grid-col-A2'));
+    fireEvent.click(screen.getByTestId('docs-grid-save-columns'));
+    await waitFor(async () => {
+      const r = await fetch(`${API_BASE}/saved-views?screen_key=documents-grid`).then((x) => x.json()) as { items: { filters: { cols?: string[] } }[] };
+      expect(r.items[0]?.filters.cols).not.toContain('A2');
+    });
   });
 });
