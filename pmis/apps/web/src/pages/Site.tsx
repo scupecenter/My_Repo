@@ -1,4 +1,3 @@
-import { EntityLockButton } from '@/components/EntityLocks';
 import { LabelPicker } from '@/components/LabelPicker';
 import { EntityRelated } from '@/components/EntityRelated';
 import { OnAirCelebration } from '@/components/OnAirCelebration';
@@ -6,6 +5,7 @@ import { SiteActivity } from '@/components/SiteActivity';
 import { SiteStageTimes } from '@/components/StageTimes';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { EntityLockButton } from '@/components/EntityLocks';
 import { SiteGantt } from '@/components/SiteGantt';
 import { SiteSummaryStrip } from '@/components/SiteSummaryStrip';
 import type { TasksExportColumnCode } from '@/api/types';
