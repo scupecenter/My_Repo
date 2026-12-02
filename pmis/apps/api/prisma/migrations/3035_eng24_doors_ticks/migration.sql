@@ -309,8 +309,7 @@ DECLARE def text; anchor text := $E24$INSERT INTO public.notifications (user_id,
             AND (x.module_key IS NULL OR a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules mo WHERE mo.assignment_id = a.id AND mo.module_key = x.module_key)))
         AND NOT EXISTS (SELECT 1 FROM public.notifications nt WHERE nt.user_id = r.user_id AND nt.kind = 'escalation_notice' AND nt.title = 'Escalated: ' || x.title
                         AND nt.link IS NOT DISTINCT FROM x.link AND nt.task_id IS NOT DISTINCT FROM x.task_id)
-      ORDER BY r.user_id, x.id;
-      GET DIAGNOSTICS c = ROW_COUNT
+      ORDER BY r.user_id, x.id
       ) q;$E24$;
 BEGIN
   def := pg_get_functiondef('public.notif_escalation_tick(timestamptz)'::regprocedure);
