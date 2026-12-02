@@ -147,6 +147,13 @@ export async function superDbHgd(): Promise<PgClient> {
   return c;
 }
 
+/** Superuser connection to the shared calendar engine database (migration 3150, ENG-28; see global-setup). */
+export async function superDbCale(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_CALE });
+  await c.connect();
+  return c;
+}
+
 /** Superuser connection to the historical manual-milestone database (migration 0129; see global-setup). */
 export async function superDbHmm(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_HMM });
