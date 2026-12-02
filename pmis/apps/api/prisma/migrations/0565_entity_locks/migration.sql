@@ -1,5 +1,5 @@
 -- Migration 0565 (hardening layer 1a, owner choices relayed 2026-11-27): locks for the Warehouse item master and movements, on the same
--- model as the register locks of 0103. Additive. Mirror: db/sql/565_entity_locks.sql (kept identical).
+-- model as the register locks of 0103. Additive. Mirror: db/sql/564_entity_locks.sql (kept identical).
 --   1. entity_locks / entity_column_locks: one open lock per target (kind + id) or per column (kind + code); lock and unlock are both kept.
 --      Kinds: wh_item, wh_movement now; daily_plan and daily_plan_row are used by the next migration (0566). The 0103 tables are untouched.
 --   2. ent_lock_require / ent_lock_check / ent_lock_set / ent_column_lock_set: the same administer right, reason, audit; System Admins exempt.

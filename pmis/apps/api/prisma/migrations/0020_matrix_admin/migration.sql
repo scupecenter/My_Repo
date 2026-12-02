@@ -1,4 +1,4 @@
--- 0020_matrix_admin: the Responsibility Matrix as an administered, audited screen (P1-BE-12). Mirror: db/sql/20_matrix_admin.sql (kept byte-identical).
+-- 0020_matrix_admin: the Responsibility Matrix as an administered, audited screen (P1-BE-12). Mirror: db/sql/019_matrix_admin.sql (kept byte-identical).
 --
 -- One model for the register rows (decision B11). Migration 0019 already keys the cells of a register row with matrix_cells.register_key and keeps the
 -- level count of the row in register_definitions.approval_levels; the reg_* functions read exactly those. This migration builds on them and adds no

@@ -16,7 +16,7 @@
 --      columns (the token is not one of them). The answer is identical.
 -- Not touched: the grants, the data reset plan (the table stays KEEP, docs/ops/data-reset.md), the share lock, any
 -- permission rule.
--- Mirror: db/sql/1120_dashboard_share_links_rls.sql (kept identical to prisma/migrations/1120_dashboard_share_links_rls/migration.sql).
+-- Mirror: db/sql/1119_dashboard_share_links_rls.sql (kept identical to prisma/migrations/1120_dashboard_share_links_rls/migration.sql).
 
 ALTER TABLE dashboard_share_links ENABLE ROW LEVEL SECURITY;
 

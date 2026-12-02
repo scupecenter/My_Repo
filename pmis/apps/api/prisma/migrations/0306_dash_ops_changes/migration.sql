@@ -1,5 +1,5 @@
 -- 0306_dash_ops_changes (contract 0.15.205): the dashboard follow-up card "Change requests and overdue meeting actions" (owner approval
--- 2026-11-26, dashboard proposals item 8). Mirror: db/sql/306_dash_ops_changes.sql (kept identical).
+-- 2026-11-26, dashboard proposals item 8). Mirror: db/sql/305_dash_ops_changes.sql (kept identical).
 --
 -- Additive: one card code, ops_changes, is added to the dashboard settings catalogue (migration 0108), so the card can be shown,
 -- hidden and ordered per tab in Settings > Dashboard like every other card; the cards of the earlier dashboard migrations are restated unchanged.

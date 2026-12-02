@@ -1,5 +1,5 @@
 -- 0017_sla_calendar_gates: the calculation layer (working-day calendar, SLA per task, milestone dates, gate conditions, permit validity).
--- Mirror: db/sql/17_sla_calendar_gates.sql (kept byte-identical).
+-- Mirror: db/sql/016_sla_calendar_gates.sql (kept byte-identical).
 --
 -- Why in the database: the dates are derived data that must agree for every reader (task grid, site pipeline, exports, the Master
 -- comparison), and pmis_app is read-mostly (ADR 0003 item 7). Writes of this layer run in SECURITY DEFINER functions (owner

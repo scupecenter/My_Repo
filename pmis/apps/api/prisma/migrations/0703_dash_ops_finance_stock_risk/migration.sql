@@ -1,5 +1,5 @@
 -- 0703_dash_ops_finance_stock_risk (contract 0.15.563): three dashboard cards from the L4 priority map: invoice ages and due dates (ops_invoices), pending warehouse movements
--- (ops_warehouse) and stale open risks and issues (ops_stale). Mirror: db/sql/703_dash_ops_finance_stock_risk.sql (kept identical).
+-- (ops_warehouse) and stale open risks and issues (ops_stale). Mirror: db/sql/702_dash_ops_finance_stock_risk.sql (kept identical).
 --
 -- Additive: three card codes are added to the dashboard settings catalogue (migration 0108), so each card can be shown, hidden and ordered per tab in Settings > Dashboard like
 -- every other ops card (0300-0306); the stored function text is patched, never replaced whole, so every other card stays. A card in the catalogue that no saved list names is

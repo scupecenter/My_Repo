@@ -1,5 +1,5 @@
 -- 0596_extra_register_links: five extra register links, declared with their fields (L10, D60 follow-up, contract 0.15.456). Additive; no table, no grant, no permission change; nothing is deleted.
--- Mirror: db/sql/596_extra_register_links.sql (kept identical to prisma/migrations/0596_extra_register_links/migration.sql).
+-- Mirror: db/sql/595_extra_register_links.sql (kept identical to prisma/migrations/0596_extra_register_links/migration.sql).
 --
 -- Each link is a field that holds the id of a record of another register, declared once in `register_links` (0409) so it gets the generic picker, the Related records panel
 -- (both sides), the orphan report and the filters without new code. All three are optional text fields, same site, declared with enforce = false: switch the check on in

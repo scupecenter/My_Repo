@@ -1,5 +1,5 @@
 -- 0576_settings_change_log (contract 0.15.433): a read-only change log for the Dashboard settings and the Goals settings.
--- Mirror: db/sql/576_settings_change_log.sql (kept byte-identical).
+-- Mirror: db/sql/575_settings_change_log.sql (kept byte-identical).
 --
 -- Both screens show only a version number and the last editor. Every save already writes an audit row with the actor, the time, the reason and the values before
 -- and after (dashboard_settings_update, goals_update and the guarded writers of the single dashboard settings). This migration adds only a guarded reader of those

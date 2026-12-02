@@ -4,7 +4,7 @@
 --     Only ui_features_seed() and ui_features_validate() are replaced; no table, no permission change, nothing public.
 --  2. data_hub_my_downloads(): the caller's own last download of each template (version and time), read from the audit rows template_download that
 --     every download already writes. It reads only rows whose actor is the caller, so it opens nothing new ("Your last downloads" on the hub).
--- Mirror: db/sql/400_data_hub.sql (kept byte-identical).
+-- Mirror: db/sql/399_data_hub.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 

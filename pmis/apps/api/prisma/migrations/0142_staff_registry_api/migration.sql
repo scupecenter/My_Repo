@@ -1,5 +1,5 @@
 -- 0142_staff_registry_api: the staff registry in the database and the four routes the web calls (owner request 2026-10-25, settles B13; CHANGELOG 192;
--- contract 0.15.56). Mirror: db/sql/142_staff_registry_api.sql (kept byte-identical).
+-- contract 0.15.56). Mirror: db/sql/141_staff_registry_api.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS. Until now the registry lived only in the contract and the web mocks: no table, no function (open question Q155). This migration adds
 --   1. staff_registry: one row per Aljeel employee (employee ID of 4 digits, name EN/AR, email, phone, position, team, main role, home region, status, notes,

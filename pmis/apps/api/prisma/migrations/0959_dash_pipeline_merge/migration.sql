@@ -1,5 +1,5 @@
 -- 0959_dash_pipeline_merge (contract 0.15.959): the dashboard cards "sites_treemap" and "pipeline_funnel" (0802) leave the card catalogue because the funnel is now
--- a style of the Pipeline card and the treemap is a style of the Region health card (DB-M). Mirror: db/sql/959_dash_pipeline_merge.sql (kept identical).
+-- a style of the Pipeline card and the treemap is a style of the Region health card (DB-M). Mirror: db/sql/958_dash_pipeline_merge.sql (kept identical).
 --
 -- Additive in effect: no table, no data, no grant, no permission change. A saved layout that still names a removed card is ignored by the screen
 -- (an unknown code is dropped when the rows are built), so nothing breaks and nothing needs rewriting.

@@ -1,5 +1,5 @@
 -- 0303_dash_ops_contractors (contract 0.15.202): the dashboard follow-up card "Contractor and supplier scorecard" (owner approval
--- 2026-11-26, dashboard proposals item 5). Mirror: db/sql/303_dash_ops_contractors.sql (kept identical).
+-- 2026-11-26, dashboard proposals item 5). Mirror: db/sql/302_dash_ops_contractors.sql (kept identical).
 --
 -- Additive: one card code, ops_contractors, is added to the dashboard settings catalogue (migration 0108), so the card can be shown,
 -- hidden and ordered per tab in Settings > Dashboard like every other card; the stored function text is patched, so every other card stays as it is.

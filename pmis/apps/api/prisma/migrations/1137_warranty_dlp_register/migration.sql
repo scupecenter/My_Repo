@@ -1,5 +1,5 @@
 -- 1137_warranty_dlp_register: the Warranty and Defects Liability Period tracker: a counter per site and per as-built serial, starting at PAC (preliminary acceptance) and ended by FAC; the start point is a list in Settings; alert before expiry; claims linked to supplier or contractor and snags.
--- Mirror: db/sql/1137_warranty_dlp_register.sql (kept identical).
+-- Mirror: db/sql/1136_warranty_dlp_register.sql (kept identical).
 -- Row GR-4 of the build list. Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening).
 -- Rollout (decRC-1): Applies to: a new register with its template, Settings lists, Matrix row, nav entry, data-reset part and declared register links. Start basis is a Settings list (default PAC). Months by scope type and contractor are rows of the register itself (months field) and the next follow-up adds the Settings table of default months. Follow-ups named on this row: auto-create the site counter when PAC is approved; as-built serial rows created from the as-built register. No permission change: no grant seeded, Matrix row empty. No security settings touched.
 SELECT set_config('app.region_ids', '*', true);

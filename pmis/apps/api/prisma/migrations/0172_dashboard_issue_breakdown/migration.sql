@@ -1,6 +1,6 @@
 -- 0172_dashboard_issue_breakdown: package 3 of the issue work. The Dashboard issues section gains two read-only
 -- breakdowns of the open issues: per category (the IssueCategory list) and per blocker reason (the BlockerReason
--- list). Mirror: db/sql/172_dashboard_issue_breakdown.sql (kept identical).
+-- list). Mirror: db/sql/171_dashboard_issue_breakdown.sql (kept identical).
 --
 --   1. What is added. `dash_sec_issues` returns two more arrays, `by_category` and `by_reason`. Each row carries the
 --      list code (null when the field is empty on the issue), the list labels (null when there is no code), the count

@@ -1,4 +1,4 @@
--- 0600_calendar_feed: the personal, revocable calendar feed (D4, contract 0.15.460). Mirror: db/sql/600_calendar_feed.sql (kept identical).
+-- 0600_calendar_feed: the personal, revocable calendar feed (D4, contract 0.15.460). Mirror: db/sql/599_calendar_feed.sql (kept identical).
 -- Additive: one table and four functions, no change to an existing table.
 --   * calendar_feed_tokens holds at most one feed per person: only the SHA-256 hash of the secret link is stored (the secret itself is shown once, when it is made).
 --   * Nothing is public by default: a person has no feed until they turn it on in their own settings; they can rotate (the old link stops at once) or revoke.

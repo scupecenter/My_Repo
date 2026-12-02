@@ -1,5 +1,5 @@
 -- 0138_saved_views_site360_dashboard: saved views for the screens site360-<menu> and dashboard (owner request 2026-11-22, closes an open item of CHANGELOG 183;
--- contract 0.15.49, CHANGELOG 185). Mirror: db/sql/138_saved_views_site360_dashboard.sql (kept byte-identical).
+-- contract 0.15.49, CHANGELOG 185). Mirror: db/sql/137_saved_views_site360_dashboard.sql (kept byte-identical).
 --
 -- WHAT THIS CHANGES. The unified filter of 0.15.45 added the screens `site360-<menu>` (master, design_acq, sow, cw, te, hoto, dismantle, om) and `dashboard` to the
 -- filter builder but gave them no saved views, because sv_screen_module did not know them. This migration lets a user save, share and open a view of them with the
