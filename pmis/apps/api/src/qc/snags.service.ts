@@ -89,6 +89,8 @@ const settingsBody = z
   .strict()
   .refine((v) => Object.keys(v).length >= 2, 'send at least one setting besides the reason');
 
+const storageReadBody = z.object({ file_from: z.enum(['row', 'slots']), reason: z.string().trim().min(3).max(1000) }).strict();
+
 interface TypeRow {
   id: string;
   code: string;
@@ -295,6 +297,18 @@ export class SnagsService {
     const { reason, ...patch } = parse(settingsBody, raw);
     const j = await this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT admin_save_documents_qc(${JSON.stringify(patch)}::jsonb, ${reason}::text, ${version}::int) AS r`);
     return this.settingsDto(j);
+  }
+
+  /** GET /settings/snag-photos-storage (U-22, 4480): the read switch of the snag photo files, row of 0046 or document slots. */
+  async storageRead(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'admin.settings');
+    return this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT u22_snag_photos_read_json() AS r`);
+  }
+
+  /** PUT /settings/snag-photos-storage (U-22, 4480): settings admin, a reason, If-Match; audited in the database. */
+  async saveStorageRead(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(storageReadBody, raw);
+    return this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT admin_set_u22_snag_photos_read(${b.file_from}::text, ${b.reason}::text, ${parseIfMatch(ifMatch)}::int) AS r`);
   }
 
   // ------------------------------------------------------------------ snags: reads
