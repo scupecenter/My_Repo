@@ -34,6 +34,7 @@ info:
 
     ## Versions
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
+    - 0.15.4033 (2026-12-03): unification U-21 step 1, one picker over people and companies. Additive, read only, no migration, no table, role, permission or setting key. New `GET /parties/picker?q=&kinds=` (`pickParties`): people from the `/users/picker` reader, companies for a caller with `view` on `contractors`; a kind the caller may not read is left out, not refused.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -2792,6 +2793,30 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/DeletedUser' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /parties/picker:
+    get:
+      tags: [users]
+      operationId: pickParties
+      summary: One name picker over people and companies (U-21, 0.15.4033)
+      description: |
+        Read only; nothing stored. People come from the same reader as `GET /users/picker` (any signed-in user; name and employee ID only, never email). Companies come from the active external parties and are returned only to a caller who holds `view` on `contractors` (the check the global search makes). A kind the caller may not read is left out and not named in `kinds`; the call is not refused. Guests are people here: the guest table is not readable by the application role. At most 20 of each kind; `q` of 2 to 100 characters is required.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { name: kinds, in: query, description: 'person, company, or both separated by a comma. Default both.', schema: { type: string, examples: ['person,company'] } }
+      responses:
+        '200':
+          description: The matches, people first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, kinds]
+                properties:
+                  items: { type: array, maxItems: 40, items: { $ref: '#/components/schemas/PartyPickerItem' } }
+                  kinds: { type: array, items: { type: string, enum: [person, company] }, description: 'The kinds that were searched for this caller.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /users/picker:
     get:
       tags: [users]
@@ -26671,6 +26696,15 @@ components:
               region_id: { type: integer }
               href: { type: string }
         not_found: { type: array, items: { type: string } }
+    PartyPickerItem:
+      type: object
+      additionalProperties: false
+      required: [party_kind, id, display_name, code]
+      properties:
+        party_kind: { type: string, enum: [person, company] }
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        code: { type: [string, 'null'], description: 'The employee ID of a person, the company type of a company.' }
     UserPickerItem:
       type: object
       additionalProperties: false

@@ -1684,6 +1684,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/parties/picker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One name picker over people and companies (U-21, 0.15.4033)
+         * @description Read only; nothing stored. People come from the same reader as `GET /users/picker` (any signed-in user; name and employee ID only, never email). Companies come from the active external parties and are returned only to a caller who holds `view` on `contractors` (the check the global search makes). A kind the caller may not read is left out and not named in `kinds`; the call is not refused. Guests are people here: the guest table is not readable by the application role. At most 20 of each kind; `q` of 2 to 100 characters is required.
+         */
+        get: operations["pickParties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/picker": {
         parameters: {
             query?: never;
@@ -17649,6 +17669,15 @@ export interface components {
                 href: string;
             }[];
             not_found: string[];
+        };
+        PartyPickerItem: {
+            /** @enum {string} */
+            party_kind: "person" | "company";
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            /** @description The employee ID of a person, the company type of a company. */
+            code: string | null;
         };
         UserPickerItem: {
             /** Format: uuid */
@@ -33641,6 +33670,36 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    pickParties: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description person, company, or both separated by a comma. Default both. */
+                kinds?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matches, people first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PartyPickerItem"][];
+                        /** @description The kinds that were searched for this caller. */
+                        kinds: ("person" | "company")[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     pickUsers: {
