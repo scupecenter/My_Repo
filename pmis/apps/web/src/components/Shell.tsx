@@ -310,7 +310,6 @@ function ShellFrame() {
         <RouteAnnouncer />
         <AutoHints />
         <TextSelectionGuard />
-        <main className="p-6"><Outlet context={{ items: sideItems }} /></main>
         <main id="main-content" tabIndex={-1} data-testid="main-content" className="p-6 outline-none"><Outlet context={{ items: sideItems }} /></main>
       </div>
       <ExportDialog open={exp} onClose={() => setExp(false)} />

@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /**
- * Every word on a screen can be selected with the mouse and copied (owner request 2026-11-28). Two things used to stop it:
+ * Every word on a screen can be selected with the mouse and copied. Two things used to stop it:
  * 1. A draggable card, row or header starts a drag when the press lands on its text, so the text could not be highlighted.
  *    Now an element marked `draggable` drags only from a `DragGrip` inside it; a press anywhere else selects text.
  * 2. After a drag-select across a row or card, the browser sends a click to it, which opened the record or followed the link.
