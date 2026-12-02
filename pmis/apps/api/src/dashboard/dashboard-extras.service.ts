@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { Query } from "../common/query";
+import { riskThresholdsOf } from "../common/rag";
 import { DbService } from "../db/db.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { SCENARIOS, dashboardParams } from "./dashboard.service";
@@ -164,11 +165,15 @@ export class DashboardExtrasService {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${scope}::int[]))`}
       ${region ? Prisma.sql`AND (r.is_global OR r.region_id = ${region})` : Prisma.empty}`;
+    // ENG-19 (0.15.2860): the band edges come from the risk_matrix context of the shared thresholds store.
+    const ctx = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
+    const riskTh = riskThresholdsOf(ctx[0]?.j);
     const rows = await this.db.tx.$queryRaw<RiskRow[]>(Prisma.sql`
       SELECT r.risk_code, r.statement, r.probability, r.impact, r.status::text AS status, r.risk_owner, r.region_id, r.is_global
       FROM risks r WHERE r.status IN ('open', 'in_progress') ${where}`);
     const matrix = buildRiskMatrix(
       rows.map((r) => ({ probability: r.probability, impact: r.impact })),
+      riskTh,
     );
     const scored: {
       risk_code: string;
@@ -184,7 +189,7 @@ export class DashboardExtrasService {
     }[] = [];
     for (const r of rows) {
       const score = riskScore(r.probability, r.impact);
-      const band = score === null ? null : riskBand(score);
+      const band = score === null ? null : riskBand(score, riskTh);
       if (score === null || band === null) continue;
       scored.push({
         risk_code: r.risk_code,
