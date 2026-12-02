@@ -1,5 +1,5 @@
 -- 1131_acceptance_tests_register: the Acceptance Test and Commissioning Results register: one row per test of a site, sector or equipment with the measured value against the limits, pass or fail, retest, and the evidence reference.
--- Mirror: db/sql/1130_acceptance_tests_register.sql (kept identical).
+-- Mirror: db/sql/1131_acceptance_tests_register.sql (kept identical).
 -- Row G-2 of the build list. Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening).
 -- Rollout (decRC-1): Applies to: a new register with its template, Settings lists, Matrix row, nav entry, data-reset part and declared register links. Follow-ups named on this row: a failed result opens a snag, a pass closes the milestone gate, and the first-time pass rate joins the contractor performance report (G-7 reads the same contractor link). No permission change: no grant seeded, Matrix row empty. No security settings touched.
 SELECT set_config('app.region_ids', '*', true);
