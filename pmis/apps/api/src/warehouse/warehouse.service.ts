@@ -226,6 +226,8 @@ interface ItemRow {
   serial_tracked: boolean;
   manufacturer: string | null;
   contract_qty: number | null;
+  /** B1: where contract_qty comes from: 'boq' (the Contract Quantities lines), 'item' (typed on the item) or null. Read only. */
+  contract_qty_source: 'boq' | 'item' | null;
   planned_delivery_date: string | null;
   expiry_date: string | null;
   progress_item_code: string | null;
@@ -240,7 +242,7 @@ interface ItemRow {
 
 const ITEM_SELECT = Prisma.sql`
   SELECT i.id::text AS id, i.item_code AS code, i.name AS name_en, i.name_ar, i.unit AS uom, i.item_group AS category, i.serialised AS serial_tracked, i.manufacturer,
-    i.contract_qty::float8 AS contract_qty, i.planned_delivery_date::text AS planned_delivery_date, i.expiry_date::text AS expiry_date, i.progress_item_code, i.code_source, i.is_active, i.version,
+    (SELECT q.qty::float8 FROM wh_contract_qty(i.id) q) AS contract_qty, (SELECT q.source FROM wh_contract_qty(i.id) q) AS contract_qty_source, i.planned_delivery_date::text AS planned_delivery_date, i.expiry_date::text AS expiry_date, i.progress_item_code, i.code_source, i.is_active, i.version,
     (SELECT ab.code FROM as_built_items ab WHERE ab.warehouse_item_id = i.id) AS as_built_item_code,
     coalesce((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'need_unit', n.need_unit, 'quantity', n.quantity::float8, 'status', n.status, 'quantity_rule', n.quantity_rule, 'applies_when', n.applies_when)
                               ORDER BY n.sort_order, n.id) FROM warehouse_item_need_rules n WHERE n.item_id = i.id), '[]'::jsonb) AS need_rules,

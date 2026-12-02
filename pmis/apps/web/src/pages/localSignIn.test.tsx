@@ -391,6 +391,8 @@ describe('hybrid mode list', () => {
       // contract 0.15.3300: the computed material reconciliation
       'GET /warehouse/reconciliation/settings', 'PUT /warehouse/reconciliation/settings', 'GET /warehouse/reconciliation/sites/:site_id', 'POST /warehouse/reconciliation/sites/:site_id/override',
       // contract 0.15.539: the media geotag
+      // contract 0.15.3270: the contract baseline switch
+      'GET /warehouse/contract-baseline/settings', 'PUT /warehouse/contract-baseline/settings',
       'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
       'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
       'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/security-locks', 'PUT /settings/security-locks', 'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log', 'GET /settings/security-pages-access', 'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'GET /settings/download-locks', 'PUT /settings/download-locks', 'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',
