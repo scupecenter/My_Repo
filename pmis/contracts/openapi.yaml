@@ -7,6 +7,9 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3271 (2026-12-03): Settings deep review item 13, the environment settings (no migration, no table, no key). Additive, read only.
+      New `GET /settings/env` (`getEnvSettings`; System Admin): every environment setting the API reads, with its group, whether it is required
+      and whether it is a secret, and only whether it is set, never the value. Nothing is stored. No permission, role or grant change.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -11355,6 +11358,23 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/GecolHlcCounts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/env:
+    get:
+      tags: [settings]
+      operationId: getEnvSettings
+      summary: The environment settings, set or not set (0.15.3271)
+      description: |
+        0.15.3271 (Settings deep review item 13). System Admin only (403 `action_forbidden` otherwise). Every setting the API reads from its environment:
+        the `name`, the `group`, whether it is `required` for the server to start, whether it is a `secret`, and only whether it is `set`. The value is
+        never returned, for secret and non-secret rows alike. Read only; nothing is stored, changed or sent.
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EnvSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/notification-policy:
@@ -34754,6 +34774,24 @@ components:
               description: { type: [string, 'null'] }
               updated_at: { type: [string, 'null'], format: date-time }
               updated_by_name: { type: [string, 'null'] }
+    EnvSetting:
+      description: '0.15.3271. One environment setting: the name, the group and the state only, never the value.'
+      type: object
+      required: [name, group, required, secret, set]
+      properties:
+        name: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+        group: { type: string, enum: [core, database, security, storage, scan, push, mail, links, logs, imports, pdf, dashboard, setup] }
+        required: { type: boolean, description: 'The server refuses to start without it.' }
+        secret: { type: boolean, description: 'A key, password or connection string. The value is never returned, for secret and non-secret rows alike.' }
+        set: { type: boolean, description: 'A non-empty value is present in the environment.' }
+    EnvSettings:
+      description: '0.15.3271. The read-only catalogue of the environment settings (Settings deep review item 13).'
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EnvSetting' }
     MailPolicyInput:
       type: object
       required: [enabled, mode, internal_domains, kinds]

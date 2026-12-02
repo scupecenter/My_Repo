@@ -6,6 +6,8 @@ Status on 2026-11-28: **the system is built far beyond the first phases. Read `C
 The approval model is **two levels**: L1 Data Entry and L2 Data Reviewer & Approver (owner decision 2026-11-01, migrations 0032, 0035, 0050, 0054, contract 0.6.1). Any older text that says Entry, Review, Approve, or three levels, is out of date.
 The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream-views-documents.md`; they have been built since (see `CHANGELOG.md`).
 
+> **Settings review item 13 (2026-12-03):** the settings the API reads from its environment are listed read-only in Settings > Data > Health (contract 0.15.3271, spec `docs/specs/s13-env-settings.md`): name, group, required and set-or-not only, never a value. `GET /settings/env`, System Admin. No migration, no table, no key.
+
 ## 1. Read in this order
 1. `CLAUDE.md`: the binding rules and every owner decision. If code and this file disagree, this file wins until an ADR changes it.
 2. `CHANGELOG.md`: why and when each rule changed, newest first. Add an entry with every PR.
