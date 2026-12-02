@@ -26,6 +26,17 @@ describe('table paste', () => {
     expect(applicable(items).map((x) => `${x.r}:${x.c}`)).toEqual(['1:0']);
     expect(planPaste([['a'], ['b'], ['c']], { r: 1, c: 0 }, 2, 2, cellOf)).toHaveLength(1);
   });
+  it('FR-16: the screen rule (check) marks a cell with its reason in a paste and in a fill down, and never writes it', () => {
+    const check = (v: string | number | boolean) => (Number(v) > 100 ? 'Above the limit' : null);
+    const cellOf = () => ({ row: 'R', col: 'C', edit: { input: 'number' as const, initial: '', check } });
+    const items = planPaste([['5'], ['500'], ['']], { r: 0, c: 0 }, 3, 1, cellOf);
+    expect(items.map((x) => x.ok)).toEqual([true, false, true]);
+    expect(items[1]).toMatchObject({ error: 'rule', reason: 'Above the limit' });
+    expect(applicable(items).map((x) => x.r)).toEqual([0]);
+    const fill = planFillDown({ a: { r: 0, c: 0 }, b: { r: 2, c: 0 } }, () => '500', 3, 1, cellOf);
+    expect(fill.every((x) => x.error === 'rule')).toBe(true);
+  });
+
   it('fills down the first cell of a range', () => {
     const cellOf = (r: number, c: number) => ({ row: `R${r}`, col: `C${c}`, edit: { input: 'text' as const, initial: '' } });
     const items = planFillDown({ a: { r: 0, c: 0 }, b: { r: 2, c: 0 } }, () => 'v', 5, 1, cellOf);
