@@ -98,7 +98,7 @@ pmis/
 
 ## Getting Started
 
-Prerequisites: Node.js 22 and PostgreSQL 16.
+Prerequisites: Node.js 24 and PostgreSQL 16.
 
 ```bash
 # API
