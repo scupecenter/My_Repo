@@ -71,6 +71,13 @@ export const attendanceHandlers = [
     const date = new URL(request.url).searchParams.get('date') ?? '';
     return HttpResponse.json({ date, is_workday: true, holiday: null, rows: entries.filter((e) => e.local_date === date).map((e) => ({ ...e, late_min: 0 })) });
   }),
+  http.get(`${B}/admin/attendance/exceptions`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const from = u.searchParams.get('from') ?? '', to = u.searchParams.get('to') ?? '';
+    const items = entries.filter((e) => e.local_date >= from && e.local_date <= to).map((e) => ({ ...e, reasons: [...(e.approval === 'pending' ? ['pending_decision'] : []), ...(!e.in_on_site ? ['out_of_range'] : [])] })).filter((e) => e.reasons.length > 0);
+    return HttpResponse.json({ from, to, items });
+  }),
   http.get(`${B}/admin/attendance/payroll`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ month: new URL(request.url).searchParams.get('month'), rows: [] }); }),
   http.get(`${B}/admin/attendance/payroll.csv`, () => { const g = guard(); if (g) return g; return new HttpResponse('\uFEFFuser_id\r\n', { headers: { 'Content-Type': 'text/csv' } }); }),
   http.post(`${B}/admin/attendance/entries/:id/decide`, async ({ params, request }) => {

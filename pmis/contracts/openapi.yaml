@@ -907,6 +907,23 @@ paths:
               schema: {$ref: '#/components/schemas/AttendanceDaily'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/attendance/exceptions:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceExceptions
+      summary: Punches that need a manager's look
+      description: 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceExceptions'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /admin/attendance/payroll:
     get:
       tags: [attendance]
@@ -25962,6 +25979,20 @@ components:
         is_workday: { type: boolean }
         holiday: { type: string, nullable: true }
         rows: { type: array, items: {$ref: '#/components/schemas/AttendanceEntry'} }
+    AttendanceExceptionItem:
+      allOf:
+        - $ref: '#/components/schemas/AttendanceEntry'
+        - type: object
+          required: [reasons]
+          properties:
+            reasons: { type: array, items: { type: string, enum: [pending_decision, out_of_range, missing_clock_out, late, on_absence] } }
+    AttendanceExceptions:
+      type: object
+      required: [from, to, items]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        items: { type: array, items: {$ref: '#/components/schemas/AttendanceExceptionItem'} }
     AttendancePayrollRow:
       type: object
       required: [user_id, display_name, email, days, payable_minutes, holiday_minutes, off_site_entries, pending_entries, rejected_entries, open_entries, adjusted_entries]

@@ -370,6 +370,37 @@ BEGIN
   RETURN jsonb_build_object('date', p_date, 'is_workday', public.cal_is_workday(p_date), 'holiday', hol, 'rows', rows);
 END $$;
 
+-- The exceptions queue for managers (admin.settings or attendance.read, region-scoped): punches that need a look. Reasons: pending_decision (an out-of-range clock-in waits),
+-- out_of_range (clock-in or clock-out outside the radius), missing_clock_out (still open on a later day), late (after shift start plus grace), on_absence (the person has a recorded
+-- absence that day; only the fact is shown, never the kind). Read only: it changes nothing.
+CREATE OR REPLACE FUNCTION attendance_exceptions(p_from date, p_to date) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE regs integer[]; cfg jsonb := public.attendance_cfg(); tz text := public.attendance_tz(); today date := (now() AT TIME ZONE public.attendance_tz())::date;
+BEGIN
+  regs := public.attendance_read_scope();
+  IF p_from IS NULL OR p_to IS NULL OR p_to < p_from OR p_to - p_from > 62 THEN RAISE EXCEPTION 'from and to are dates, at most 62 days apart' USING ERRCODE = 'check_violation'; END IF;
+  RETURN jsonb_build_object('from', p_from, 'to', p_to, 'items', coalesce((
+    SELECT jsonb_agg(public.attendance_entry_json(x.e) || jsonb_build_object('display_name', x.nm, 'late_min', x.late, 'reasons', x.reasons) ORDER BY (x.e).local_date DESC, x.nm)
+    FROM (
+      SELECT q.e, q.nm, q.late,
+             array_remove(ARRAY[
+               CASE WHEN (q.e).approval = 'pending' THEN 'pending_decision' END,
+               CASE WHEN NOT (q.e).in_on_site OR (q.e).out_on_site IS FALSE THEN 'out_of_range' END,
+               CASE WHEN (q.e).out_at IS NULL AND (q.e).local_date < today THEN 'missing_clock_out' END,
+               CASE WHEN q.late > 0 THEN 'late' END,
+               CASE WHEN q.absent THEN 'on_absence' END], NULL) AS reasons
+      FROM (
+        SELECT e, u.display_name AS nm,
+          coalesce((SELECT greatest(0, (extract(hour FROM (coalesce(e.adj_in_at, e.in_at) AT TIME ZONE tz)::time)::integer * 60 + extract(minute FROM (coalesce(e.adj_in_at, e.in_at) AT TIME ZONE tz)::time)::integer)
+                              - (extract(hour FROM (sh ->> 'start')::time)::integer * 60 + extract(minute FROM (sh ->> 'start')::time)::integer) - (sh ->> 'grace_min')::integer)
+                    FROM jsonb_array_elements(cfg -> 'shifts') sh WHERE sh ->> 'code' = e.shift_code), 0) AS late,
+          EXISTS (SELECT 1 FROM public.absences ab WHERE ab.user_id = e.user_id AND e.local_date BETWEEN ab.from_date AND ab.to_date) AS absent
+        FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id JOIN public.sites st ON st.id = e.site_id
+        WHERE e.local_date BETWEEN p_from AND p_to AND (regs IS NULL OR st.region_id = ANY (regs))
+        LIMIT 5000) q
+    ) x WHERE cardinality(x.reasons) > 0), '[]'::jsonb));
+END $$;
+
 -- The monthly payroll figures per person (admin.settings or attendance.read). Payable minutes: closed entries that are not waiting for or refused by the off-site decision.
 CREATE OR REPLACE FUNCTION attendance_payroll(p_month text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -416,11 +447,11 @@ BEGIN
   REVOKE ALL ON public.attendance_entries, public.attendance_adjustments FROM PUBLIC;
   GRANT SELECT, INSERT, UPDATE ON public.attendance_entries TO pmis_definer;
   GRANT SELECT, INSERT ON public.attendance_adjustments TO pmis_definer;
-  GRANT SELECT ON settings, sites, users, task_instances, task_level_voters, holidays TO pmis_definer;
+  GRANT SELECT ON settings, sites, users, task_instances, task_level_voters, holidays, absences TO pmis_definer;
   GRANT SELECT, UPDATE ON public.attendance_entries, public.attendance_adjustments TO pmis_reset_owner;
   FOREACH f IN ARRAY ARRAY['attendance_cfg()', 'attendance_site_radius(uuid)', 'attendance_config_get()', 'attendance_config_set(jsonb,integer,text)', 'attendance_my_sites()',
                            'attendance_entry_json(public.attendance_entries)', 'attendance_clock_in(uuid,numeric,numeric,numeric)', 'attendance_clock_out(numeric,numeric,numeric)',
-                           'attendance_today()', 'attendance_read_scope()', 'attendance_decide(uuid,boolean,text)', 'attendance_adjust(uuid,timestamptz,timestamptz,text)', 'attendance_daily(date,uuid)', 'attendance_payroll(text)'] LOOP
+                           'attendance_today()', 'attendance_read_scope()', 'attendance_decide(uuid,boolean,text)', 'attendance_adjust(uuid,timestamptz,timestamptz,text)', 'attendance_daily(date,uuid)', 'attendance_exceptions(date,date)', 'attendance_payroll(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -428,6 +459,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION attendance_config_get(), attendance_config_set(jsonb, integer, text), attendance_my_sites(), attendance_clock_in(uuid, numeric, numeric, numeric),
       attendance_clock_out(numeric, numeric, numeric), attendance_today(), attendance_decide(uuid, boolean, text), attendance_adjust(uuid, timestamptz, timestamptz, text),
-      attendance_daily(date, uuid), attendance_payroll(text) TO pmis_app;
+      attendance_daily(date, uuid), attendance_exceptions(date, date), attendance_payroll(text) TO pmis_app;
   END IF;
 END $$;

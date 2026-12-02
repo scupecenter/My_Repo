@@ -23,6 +23,9 @@ export interface AttendancePosition { site_id?: string; latitude: number; longit
 export const useAttendanceToday = () => useQuery({ queryKey: ['attendance', 'today'], queryFn: () => api.get<AttendanceToday>('/me/attendance') });
 export const useAttendanceSites = (enabled: boolean) => useQuery({ queryKey: ['attendance', 'sites'], enabled, queryFn: () => api.get<{ items: AttendanceSite[] }>('/me/attendance/sites') });
 export const useAttendanceConfig = () => useQuery({ queryKey: ['attendance', 'config'], queryFn: () => api.get<AttendanceConfig>('/admin/attendance/config') });
+export type AttendanceReason = 'pending_decision' | 'out_of_range' | 'missing_clock_out' | 'late' | 'on_absence';
+export interface AttendanceExceptionItem extends AttendanceEntry { reasons: AttendanceReason[] }
+export const useAttendanceExceptions = (from: string, to: string) => useQuery({ queryKey: ['attendance', 'exceptions', from, to], queryFn: () => api.get<{ from: string; to: string; items: AttendanceExceptionItem[] }>('/admin/attendance/exceptions', { query: { from, to } }) });
 export const useAttendanceDaily = (date: string) => useQuery({ queryKey: ['attendance', 'daily', date], queryFn: () => api.get<AttendanceDaily>('/admin/attendance/daily', { query: { date } }) });
 
 const useInvalidate = () => { const qc = useQueryClient(); return () => { void qc.invalidateQueries({ queryKey: ['attendance'] }); }; };

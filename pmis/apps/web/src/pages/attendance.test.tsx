@@ -128,4 +128,19 @@ describe('M4 Attendance', () => {
     await u.click(screen.getByTestId('atts-adjust-submit'));
     await waitFor(() => expect(screen.queryByTestId('atts-adjust')).toBeNull());
   });
+
+  it('the exceptions queue lists an out-of-range punch with its reason', async () => {
+    await signIn('pm');
+    const first = renderApp(<App />, { route: '/admin/settings/screens/attendance' });
+    await enable({ beyond: 'mark_off_site' });
+    first.unmount();
+    at(MOCK_ATT_SITE.latitude + 0.01, MOCK_ATT_SITE.longitude);
+    const page = renderApp(<App />, { route: '/attendance' });
+    await userEvent.setup().click(await screen.findByTestId('att-in'));
+    await screen.findByTestId('att-since');
+    page.unmount();
+    renderApp(<App />, { route: '/admin/settings/screens/attendance' });
+    const box = await screen.findByTestId('atts-exceptions');
+    await waitFor(() => expect(box.textContent).toMatch(/Out of range/));
+  });
 });

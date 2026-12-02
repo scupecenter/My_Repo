@@ -325,6 +325,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/admin/attendance/config'],
   ['put', '/admin/attendance/config'],
   ['get', '/admin/attendance/daily'],
+  ['get', '/admin/attendance/exceptions'],
   ['get', '/admin/attendance/payroll'],
   ['get', '/admin/attendance/payroll.csv'],
   ['post', '/admin/attendance/entries/:id/decide'],

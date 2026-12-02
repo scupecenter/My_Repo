@@ -41,3 +41,7 @@ One component, `AttendanceClockCard`, used on the Attendance page, the site page
 
 ## Not built
 Per-person shift assignment, an "absent" list (the daily report lists who punched), the adjustment screen (the API door exists), push notices of pending off-site punches.
+
+## Exceptions queue
+
+`GET /admin/attendance/exceptions?from&to` (admin.settings, or attendance.read within the grant's regions) lists punches that need a look: pending_decision, out_of_range, missing_clock_out, late, on_absence. The absence reason is the fact only, never the kind. Read only. It is shown as a card on the attendance settings screen.

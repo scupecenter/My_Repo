@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { attendanceCsvUrl, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig, type AttendanceEntry } from '@/api/attendance';
+import { attendanceCsvUrl, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useAttendanceExceptions, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig, type AttendanceEntry } from '@/api/attendance';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -18,6 +18,7 @@ export function AttendanceSettings() {
   return (
     <div className="space-y-4" data-testid="page-atts">
       <ConfigCard key={q.data.version} c={q.data} />
+      <ExceptionsCard />
       <DailyCard />
       <PayrollCard />
     </div>
@@ -109,6 +110,24 @@ function DailyCard() {
       {pick && (
         <FormDialog open onClose={() => setPick(null)} testid="atts-decide" title={t(pick.approve ? 'atts.approve' : 'atts.reject')} busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
           onSubmit={(note) => decide.mutate({ ...pick, note }, { onSuccess: () => setPick(null) })} />
+      )}
+    </section>
+  );
+}
+
+function ExceptionsCard() {
+  const { t } = useTranslation();
+  const [{ from, to }] = useState(() => ({ to: today(), from: new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10) }));
+  const q = useAttendanceExceptions(from, to);
+  return (
+    <section className="card space-y-3 p-4" data-testid="atts-exceptions">
+      <div><h2 className="font-bold">{t('atts.exceptions')}</h2><p className="text-sm text-mute">{t('atts.exceptions_note')}</p></div>
+      {!q.data ? <QueryFallback queries={[q]} testid="atts-exc-loading" /> : q.data.items.length === 0 ? <p className="text-sm text-mute" data-testid="atts-exc-empty">{t('atts.exceptions_empty')}</p> : (
+        <ul className="divide-y text-sm">{q.data.items.map((e) => (
+          <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-testid={`atts-exc-${e.id}`}>
+            <span className="font-medium">{e.display_name} <span className="text-mute">{e.site_code} {e.local_date}</span></span>
+            <span className="flex flex-wrap gap-1">{e.reasons.map((r) => <span key={r} className="chip bg-card2">{t(`atts.reason_${r}`)}</span>)}</span>
+          </li>))}</ul>
       )}
     </section>
   );

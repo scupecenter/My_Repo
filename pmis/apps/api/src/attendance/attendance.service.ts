@@ -107,6 +107,10 @@ export class AttendanceService {
     return this.run<Json>(Prisma.sql`SELECT attendance_daily(${d}::date, ${s}::uuid) AS r`);
   }
 
+  exceptions(from: unknown, to: unknown): Promise<Json> {
+    return this.run<Json>(Prisma.sql`SELECT attendance_exceptions(${parse(dateSchema, from)}::date, ${parse(dateSchema, to)}::date) AS r`);
+  }
+
   payroll(month: unknown): Promise<Json> {
     return this.run<Json>(Prisma.sql`SELECT attendance_payroll(${parse(monthSchema, month)}::text) AS r`);
   }

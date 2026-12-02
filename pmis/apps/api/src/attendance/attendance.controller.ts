@@ -55,6 +55,11 @@ export class AttendanceController {
     return this.svc.daily(date, site);
   }
 
+  @Get('admin/attendance/exceptions')
+  exceptions(@Query('from') from: string | undefined, @Query('to') to: string | undefined) {
+    return this.svc.exceptions(from, to);
+  }
+
   @Get('admin/attendance/payroll')
   payroll(@Query('month') month: string | undefined) {
     return this.svc.payroll(month);
