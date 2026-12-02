@@ -19,6 +19,7 @@ A reviewer accepts or rejects each photo inside a task photo slot. Off by defaul
 - Re-upload goes into the same slot through the existing upload path.
 - Review and approval are refused (409) while a review-required slot holds a current photo that is not accepted (`doc_photo_qc_open`).
 - Notification `photo_rejected` to each rejected photo's uploader, link `/tasks/{task}?slot={slot}`.
+- `photo_rejected` is a governed type in the notification catalogue (entry 26, recipients: the uploader; in-app on, email off by default).
 - Queue: `GET /photo-qc/queue`, page `/photo-qc` (link on the Approvals page), thumbnails, per-photo accept/reject, 44px touch targets.
 - `camera_only` is enforced on the server: an upload to such a placement must be an image sent with `capture_source=camera` (set by the camera button). A browser cannot prove the source cryptographically, so this blocks picked files, not a forged request.
 

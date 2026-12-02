@@ -4,4 +4,4 @@
 3. Contract: new paths and fields, schema.d.ts regenerated.
 4. Web: PhotoReview component, DocSlots integration, PhotoQc page and route, Settings switch, EN and AR strings.
 5. Tests: PhotoReview component test. DB-backed API tests run in CI.
-6. Follow-up: notification preference catalogue entry for `photo_rejected`; offline field sync sends `capture_source` for camera photos.
+6. Follow-up: offline field sync sends `capture_source` for camera photos.
