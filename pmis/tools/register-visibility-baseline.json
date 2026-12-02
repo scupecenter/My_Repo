@@ -1,5 +1,4 @@
 [
-  "contractors/contractor-performance.service.ts#reportData",
   "contractors/contractors.service.ts#gecolHlcCounts",
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",
@@ -12,8 +11,6 @@
   "logs/logs.service.ts#fieldDtos",
   "logs/logs.service.ts#visibleChanges",
   "qc/snags.service.ts#(top level)",
-  "registers/registers.service.ts#acceptanceFollowUps",
-  "registers/registers.service.ts#acceptanceRefresh",
   "registers/registers.service.ts#baseSelect",
   "registers/registers.service.ts#comments",
   "registers/registers.service.ts#dtos",
