@@ -25537,6 +25537,13 @@ export interface components {
             allowlist: string[];
             /** @description SPF and DKIM must both pass (default true). */
             require_auth_results: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            /** @description A System Admin only. */
+            can_edit: boolean;
         };
         /** @description 0.15.899. Why a user holds a (module, action) grant (migration 0899). */
         AccessExplanation: {

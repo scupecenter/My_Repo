@@ -34382,6 +34382,10 @@ components:
         has_token: { type: boolean, description: 'Whether a shared token is set (the token itself is never returned).' }
         allowlist: { type: array, items: { type: string }, description: 'Senders that may stage mail: full addresses or @domain entries.' }
         require_auth_results: { type: boolean, description: 'SPF and DKIM must both pass (default true).' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
     AccessExplanation:
       type: object
       description: '0.15.899. Why a user holds a (module, action) grant (migration 0899).'
