@@ -389,12 +389,16 @@ function Stock() {
 
 /** 1510: the stock per lot, oldest expiry first. Shown only while the lots option is on and a lot exists; otherwise nothing about lots appears. */
 function StockLots() {
+  const [cutoffs] = useState(() => {
+    const now = Date.now();
+    return { today: new Date(now).toISOString().slice(0, 10), soon: new Date(now + 30 * 86400000).toISOString().slice(0, 10) };
+  });
   const { t, i18n } = useTranslation();
   const q = useStockLots();
   const d = q.data;
   if (!d || !d.enabled || d.items.length === 0) return null;
-  const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const today = new Date().toISOString().slice(0, 10);
+  const soon = cutoffs.soon;
+  const today = cutoffs.today;
   return (
     <section className="card mt-3 p-3" data-testid="wh-lots">
       <h2 className="mb-1 font-semibold" title={t('whlots.stock_hint')}>{t('whlots.stock_title')}</h2>
