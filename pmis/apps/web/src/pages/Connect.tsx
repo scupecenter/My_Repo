@@ -22,7 +22,7 @@ function PresencePicker() {
   const [status, setStatus] = useState<'available' | 'busy' | 'away' | 'dnd'>('available');
   const [message, setMessage] = useState('');
   const [duration, setDuration] = useState('');
-  const myId = me.data?.id;
+  const myId = me.data?.user.id;
   const presence = usePresenceOf(myId ? [myId] : []);
   const cur = (myId ? presence.data?.[myId]?.status : undefined) ?? 'available';
   return (
