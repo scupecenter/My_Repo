@@ -2547,7 +2547,7 @@ export const settingsHandlers = [
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (LINK_TRIGGERS.some((x) => x.action_kind === 'open_draft' && x.register_key === b.register_key && x.field_code === b.field_code)) return fields({ path: '/field_code', code: 'duplicate' });
     const id = `00000000-0000-4000-8000-00000000c${String(LINK_TRIGGERS.length + 1).padStart(3, '0')}`;
-    LINK_TRIGGERS.push({ id, register_key: String(b.register_key), field_code: String(b.field_code), source_field: null, target_field: null, enabled: b.enabled === true, rev: 1, action_kind: 'open_draft', params: { record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 } });
+    LINK_TRIGGERS.push({ id, register_key: String(b.register_key), field_code: String(b.field_code), source_field: null, target_field: null, enabled: b.enabled === true, rev: 1, action_kind: 'open_draft', event_kind: b.event_kind === 'target_state_changed' ? 'target_state_changed' : 'approved', params: { to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 } });
     return HttpResponse.json({ id });
   }),
   http.put(`${B}/settings/link-triggers/rules/:id`, async ({ request, params }) => {
@@ -2556,7 +2556,7 @@ export const settingsHandlers = [
     const x = LINK_TRIGGERS.find((t) => t.id === String(params.id) && t.action_kind === 'open_draft');
     if (!x) return problem(404, 'not_found', 'Not found');
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    x.params = { record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 }; x.enabled = b.enabled === undefined ? x.enabled : b.enabled === true; x.rev += 1;
+    x.event_kind = b.event_kind === 'target_state_changed' ? 'target_state_changed' : 'approved'; x.params = { to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 }; x.enabled = b.enabled === undefined ? x.enabled : b.enabled === true; x.rev += 1;
     return HttpResponse.json({ id: x.id });
   }),
   http.put(`${B}/settings/link-triggers/:id`, async ({ request, params }) => {
@@ -2806,7 +2806,7 @@ export const settingsHandlers = [
 
 import { SEC_LOG } from './settingsData';
 const SEC_LOG_LEN = () => SEC_LOG.length;
-const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string | null; target_field: string | null; enabled: boolean; rev: number; action_kind?: 'propose_change' | 'open_draft'; params?: Record<string, unknown> }[] = [];
+const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string | null; target_field: string | null; enabled: boolean; rev: number; action_kind?: 'propose_change' | 'open_draft'; event_kind?: 'approved' | 'target_state_changed'; params?: Record<string, unknown> }[] = [];
 const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = [
   { id: '00000000-0000-4000-8000-00000000b001', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a001', target_version: 1, target_code: 'PO-001', target_field: 'delivery_date', before: '2031-01-01', after: '2031-02-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
   { id: '00000000-0000-4000-8000-00000000b002', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a002', target_version: 1, target_code: 'PO-002', target_field: 'delivery_date', before: null, after: '2031-03-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },

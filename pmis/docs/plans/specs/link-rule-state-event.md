@@ -1,0 +1,20 @@
+# Link rule event: the linked record moves to a state (contract 0.15.3906)
+Status: built in this PR (Q6), stacked on Q7 (`link-rule-open-draft.md`, 3905). Additive. No new table, column, role, policy, permission key or row trigger. Off by default.
+
+## What
+- `link_triggers.event_kind` accepts `target_state_changed` next to `approved`. `params.to_state` names the state: `entry` (returned for correction), `in_review`, `in_approval` or `voided`. For approval use the event `approved` (3905).
+- Action: the same as 3905. When a record of the linked register moves to that state, one entry draft opens in the register that holds the link, with the back link and the mapped fields. Never submitted or approved; the entry holders are notified.
+- Save: `link_rule_save` (re-created, same signature) takes `event_kind` and `to_state` in `params`; `POST` and `PUT /settings/link-triggers/rules`. A state event without a state, or `approved` as state, is refused (422).
+- Dry run: samples the records now in that state with the data a draft would carry; writes nothing.
+
+## Reuse and host
+The Q7 table, screen, journal, `fa_new_draft`, guards and save door. The call `link_rule_state_event(record, old state)` is added in place to `doc_record_state_moved`, the existing generic AFTER UPDATE OF state trigger on `register_records` (WHEN the state changes). The row-trigger budget (register_records 49 of 50) does not change. With no rule on, the cost is one EXISTS.
+
+## Guards (same as 3905)
+Entry drafts only; once per rule and record (a record that moves to the state again opens nothing); daily cap per rule (default 50, max 200); chain depth 3; at most 5 enabled rules per register; static loop check at save; its own block, so a failure rolls back its draft, writes one `link_rule_failed` audit row and never blocks the change of state. Rollback: switch the rule off.
+
+## Not covered
+- A link has one draft rule, so one event: approved or a state.
+- Records already in the state when the rule is switched on are not opened (it acts on moves).
+- The state `approved` is the other event; moves between other states than the chosen one open nothing.
+- Notice-only or upload-required actions are not part of this PR.

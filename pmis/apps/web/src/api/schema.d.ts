@@ -29185,6 +29185,17 @@ export interface components {
             register_key: string;
             /** @description The declared link of register_key; the draft opens when a record of the register it points to is approved. */
             field_code: string;
+            /**
+             * @description When the draft opens: the linked record is approved, or moves to to_state.
+             * @default approved
+             * @enum {string}
+             */
+            event_kind: "approved" | "target_state_changed";
+            /**
+             * @description Required with target_state_changed; refused with approved.
+             * @enum {string|null}
+             */
+            to_state?: "entry" | "in_review" | "in_approval" | "voided" | null;
             /** @description A record type of register_key. */
             record_type?: string | null;
             map?: {
@@ -29235,7 +29246,7 @@ export interface components {
                  */
                 action_kind: "propose_change" | "open_draft";
                 /** @enum {string} */
-                event_kind?: "approved";
+                event_kind?: "approved" | "target_state_changed";
                 /** @description open_draft: record_type, map, daily_cap. */
                 params?: {
                     [key: string]: unknown;

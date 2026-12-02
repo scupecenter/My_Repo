@@ -29,6 +29,8 @@ export function LinkTriggers() {
   const [rFrom, setRFrom] = useState('');
   const [rTo, setRTo] = useState('');
   const [rCap, setRCap] = useState('50');
+  const [rEvent, setREvent] = useState<'approved' | 'target_state_changed'>('approved');
+  const [rState, setRState] = useState<'entry' | 'in_review' | 'in_approval' | 'voided'>('in_review');
   const [rReason, setRReason] = useState('');
   const [shown, setShown] = useState<{ id: string; data: LinkTriggerPreview } | null>(null);
   if (!q.data) return <QueryFallback queries={[q]} testid="lt-loading" />;
@@ -56,7 +58,7 @@ export function LinkTriggers() {
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-semibold" dir="ltr">{x.register_key}.{x.field_code} → {x.target_register}</span>
                 {x.action_kind === 'open_draft'
-                  ? <span className="text-mute" dir="ltr" data-testid={`lt-draft-${x.id}`}>{t('linkTriggers.draft_kind', { from: x.target_register, to: x.register_key })}{(x.params as { map?: { from: string; to: string }[] }).map?.map((m) => ` ${m.from}→${m.to}`).join(',') ?? ''} · {t('linkTriggers.draft_count', { today: x.drafts_today ?? 0, total: x.drafts_total ?? 0, cap: Number((x.params as { daily_cap?: number }).daily_cap ?? 50) })}</span>
+                  ? <span className="text-mute" dir="ltr" data-testid={`lt-draft-${x.id}`}>{x.event_kind === 'target_state_changed' ? t('linkTriggers.draft_kind_state', { from: x.target_register, to: x.register_key, state: t(`linkTriggers.state_${(x.params as { to_state?: string }).to_state ?? 'in_review'}`) }) : t('linkTriggers.draft_kind', { from: x.target_register, to: x.register_key })}{(x.params as { map?: { from: string; to: string }[] }).map?.map((m) => ` ${m.from}→${m.to}`).join(',') ?? ''} · {t('linkTriggers.draft_count', { today: x.drafts_today ?? 0, total: x.drafts_total ?? 0, cap: Number((x.params as { daily_cap?: number }).daily_cap ?? 50) })}</span>
                   : <span className="text-mute" dir="ltr">{x.source_field} → {x.target_field}</span>}
                 {x.action_kind !== 'open_draft' && <span className="text-mute">{t('linkTriggers.open', { n: x.open_proposals })}</span>}
                 <label className="ms-auto flex items-center gap-2">
@@ -65,8 +67,8 @@ export function LinkTriggers() {
                       const r = window.prompt(t('linkTriggers.reason'));
                       if (!r || r.trim().length < 3) return;
                       if (x.action_kind === 'open_draft') {
-                        const prm = x.params as { record_type?: string | null; map?: { from: string; to: string }[]; daily_cap?: number };
-                        saveRule.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, record_type: prm.record_type ?? null, map: prm.map ?? [], daily_cap: prm.daily_cap ?? 50, enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
+                        const prm = x.params as { to_state?: 'entry' | 'in_review' | 'in_approval' | 'voided' | null; record_type?: string | null; map?: { from: string; to: string }[]; daily_cap?: number };
+                        saveRule.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, event_kind: x.event_kind, to_state: prm.to_state ?? null, record_type: prm.record_type ?? null, map: prm.map ?? [], daily_cap: prm.daily_cap ?? 50, enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
                       } else {
                         save.mutate({ id: x.id, body: { register_key: x.register_key, field_code: x.field_code, source_field: x.source_field ?? '', target_field: x.target_field ?? '', enabled: e.target.checked, reason: r.trim() } }, { onError: fail });
                       }
@@ -114,13 +116,23 @@ export function LinkTriggers() {
         <p className="w-full text-xs text-mute">{t('linkTriggers.add_help')}</p>
       </form>
       <form className="flex flex-wrap items-end gap-3 rounded border border-line p-3 text-sm" data-testid="lr-form"
-        onSubmit={(e) => { e.preventDefault(); if (canAddRule && rule) saveRule.mutate({ id: null, body: { register_key: rule.register_key, field_code: rule.field_code, record_type: rType === '' ? null : rType, map: rFrom === '' ? [] : [{ from: rFrom, to: rTo }], daily_cap: capNum, enabled: false, reason: rReason.trim() } }, { onSuccess: () => { setRFrom(''); setRTo(''); setRType(''); setRReason(''); }, onError: fail }); }}>
+        onSubmit={(e) => { e.preventDefault(); if (canAddRule && rule) saveRule.mutate({ id: null, body: { register_key: rule.register_key, field_code: rule.field_code, event_kind: rEvent, to_state: rEvent === 'target_state_changed' ? rState : null, record_type: rType === '' ? null : rType, map: rFrom === '' ? [] : [{ from: rFrom, to: rTo }], daily_cap: capNum, enabled: false, reason: rReason.trim() } }, { onSuccess: () => { setRFrom(''); setRTo(''); setRType(''); setRReason(''); }, onError: fail }); }}>
         <h3 className="w-full text-sm font-semibold">{t('linkTriggers.rule_title')}</h3>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_link')}</span>
           <select className="input" data-testid="lr-link" value={rLink} onChange={(e) => { setRLink(e.target.value); setRFrom(''); setRTo(''); setRType(''); }}>
             <option value="">{t('registers.choose')}</option>
             {links.map((l) => <option key={`${l.register_key}.${l.field_code}`} value={`${l.register_key}.${l.field_code}`}>{t('linkTriggers.draft_kind', { from: l.target_register, to: l.register_key })} ({l.field_code})</option>)}
           </select></label>
+        <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_event')}</span>
+          <select className="input" data-testid="lr-event" value={rEvent} onChange={(e) => setREvent(e.target.value as 'approved' | 'target_state_changed')}>
+            <option value="approved">{t('linkTriggers.event_approved')}</option>
+            <option value="target_state_changed">{t('linkTriggers.event_state')}</option>
+          </select></label>
+        {rEvent === 'target_state_changed' && (
+          <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_state')}</span>
+            <select className="input" data-testid="lr-state" value={rState} onChange={(e) => setRState(e.target.value as 'entry' | 'in_review' | 'in_approval' | 'voided')}>
+              {(['entry', 'in_review', 'in_approval', 'voided'] as const).map((st) => <option key={st} value={st}>{t(`linkTriggers.state_${st}`)}</option>)}
+            </select></label>)}
         {(rule?.draft_types.length ?? 0) > 0 && (
           <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.rule_type')}</span>
             <select className="input" data-testid="lr-type" value={rType} onChange={(e) => setRType(e.target.value)}>
