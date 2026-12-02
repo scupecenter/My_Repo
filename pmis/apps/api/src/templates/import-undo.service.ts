@@ -44,6 +44,7 @@ export class ImportUndoService {
              r.task_instance_id::text AS task_instance_id, r.site_draft_id::text AS site_draft_id, r.task_submitted_at,
              (r.diff IS NOT NULL AND r.diff <> '{}'::jsonb) AS has_old,
              CASE WHEN r.register_record_id IS NOT NULL THEN EXISTS (SELECT 1 FROM register_records c WHERE c.entity_id = (SELECT x.entity_id FROM register_records x WHERE x.id = r.register_record_id)
+                                                                      AND app_region_read(c.is_global, c.region_id)
                                                                       AND c.version_no > (SELECT x.version_no FROM register_records x WHERE x.id = r.register_record_id))
                   WHEN r.task_instance_id IS NOT NULL AND r.decided_at IS NOT NULL THEN EXISTS (SELECT 1 FROM audit_log a WHERE a.entity_id = r.task_instance_id::text AND a.at > r.decided_at)
                   ELSE false END AS changed
