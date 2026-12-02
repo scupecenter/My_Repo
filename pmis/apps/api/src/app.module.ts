@@ -213,6 +213,8 @@ import { DataQualityService } from './data-quality/data-quality.service';
 import { MediaController } from './media/media.controller';
 import { WhInboundController } from './warehouse-inbound/wh-inbound.controller';
 import { WhInboundService } from './warehouse-inbound/wh-inbound.service';
+import { WhInspectionController } from './warehouse-inbound/wh-inspection.controller';
+import { WhInspectionService } from './warehouse-inbound/wh-inspection.service';
 import { WhPackingController } from './warehouse-inbound/wh-packing.controller';
 import { WhPackingService } from './warehouse-inbound/wh-packing.service';
 import { WhImportService } from './warehouse-inbound/wh-import.service';
@@ -356,6 +358,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       WhInboundController, // 0.15.3240 (own line)
       WhPackingController, // 0.15.3250 (own line)
+      WhInspectionController, // 0.15.3430 (own line)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
@@ -414,6 +417,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       MediaService, // 0.15.292
       WhInboundService, // 0.15.3240 (own line)
       WhPackingService, // 0.15.3250 (own line)
+      WhInspectionService, // 0.15.3430 (own line)
       WhImportService, // 0.15.3380 (own line)
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538

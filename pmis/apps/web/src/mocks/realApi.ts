@@ -413,6 +413,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/warehouse/inbound/settings'],
   ['get', '/warehouse/inbound/report'],
   // Contract 0.15.3250 (migration 3250): packs and pallets setting, shipments, item variants.
+  ['get', '/warehouse/inbound/inspection-settings'],
+  ['put', '/warehouse/inbound/inspection-settings'],
+  ['get', '/warehouse/inbound/inspections'],
+  ['post', '/warehouse/inbound/inspections/:line_id'],
   ['get', '/warehouse/inbound/packing-settings'],
   ['put', '/warehouse/inbound/packing-settings'],
   ['get', '/warehouse/inbound/shipments'],
