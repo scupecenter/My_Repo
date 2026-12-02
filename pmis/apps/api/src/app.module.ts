@@ -15,6 +15,8 @@ import { WarehouseService } from './warehouse/warehouse.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { WarehouseBinsController } from './warehouse/warehouse-bins.controller';
 import { WarehouseBinsService } from './warehouse/warehouse-bins.service';
+import { WarehouseLocationsController } from './warehouse/warehouse-locations.controller';
+import { WarehouseLocationsService } from './warehouse/warehouse-locations.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
 import { ImportBatchesController, TemplatesController } from './templates/templates.controller';
@@ -350,6 +352,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       PartialCreditController, // 0.15.269 progress standards
       EntityLockSettingsController, // 0.15.1470 site and document locks
       WarehouseBinsController, // 0.15.1491 bin per item per store
+      WarehouseLocationsController, // 0.15.3490 aisle, rack and bin locations
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
@@ -409,6 +412,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       PartialCreditService, // 0.15.269 progress standards
       EntityLockSettingsService, // 0.15.1470 site and document locks
       WarehouseBinsService, // 0.15.1491 bin per item per store
+      WarehouseLocationsService, // 0.15.3490 aisle, rack and bin locations
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Migration 1491 (item 10): the bin or shelf of an item in one store (site). Off by default (Settings > Registers > Warehouse bins). */
-export type WarehouseBin = { item_id: string; site_id: string; site_code: string; bin_location: string; version: number; updated_at?: string };
+export type WarehouseBin = { item_id: string; site_id: string; site_code: string; bin_location: string; location_id?: string | null; location_path?: string | null; version: number; updated_at?: string };
 export type WarehouseBinsSetting = { enabled: boolean; version: number; updated_at: string | null; updated_by: string | null };
 
 /** All bins the caller may see (or one item's). `enabled` false = the setting is off and the screens show nothing. */
