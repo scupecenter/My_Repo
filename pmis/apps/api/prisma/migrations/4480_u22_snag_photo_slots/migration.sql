@@ -251,7 +251,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['qc_snag_snap(uuid)', 'qc_transition_snag(uuid,integer,text,text,boolean,jsonb)',
-      'u22_snag_photos_read_json()', 'admin_set_u22_snag_photos_read(text,text,integer)'] LOOP
+      'u22_snag_photos_file_from()', 'u22_snag_photos_read_json()', 'admin_set_u22_snag_photos_read(text,text,integer)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;

@@ -33,6 +33,8 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.4481 (2026-12-03): unification U-22 step 5, the media gallery reads the snag photo files from document slots (migration 4481, mirror `db/sql/4481_u22_media_gallery_slots.sql`). New `GET`/`PUT /media/settings/snag-source` (`getMediaSnagSource`, `setMediaSnagSource`): the guarded read switch of the snag photo file facts in the gallery, `row` (default) or `slots`, settings admin with a reason and If-Match, audited (`u22_media_gallery_read_update`). When `slots`, the gallery's snag branch takes the mime type, size and storage key from the slot file (the file id IS the snag_photos id) and a photo without its slot file is not listed; the review and evidence state always comes from the row. No table, grant, role or permission change.
+    - 0.15.4480 (2026-12-03): unification U-22 step 4, the snag photos of 0046 onto document slots (migration 4480, mirror `db/sql/4480_u22_snag_photo_slots.sql`). A mirror document type per (snag type, shot type) with a `qc` placement; one slot per (snag, shot type), no new owner column, named in `candidate_label`; one `document_files` row per photo (the file id IS the snag_photos id), mirrored by trigger on every write the photo guard allows; copy first, nothing deleted, the row keeps the EXIF, GPS, geofence, review and evidence state and stays the record. New `GET`/`PUT /settings/snag-photos-storage` (`getSnagPhotosStorage`, `setSnagPhotosStorage`): the guarded read switch, `row` (default) or `slots`, settings admin with a reason and If-Match, audited (`u22_snag_photos_read_update`). The blocking-photo counts and the photo download read the slot files when the switch is `slots`. No grant, role or permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
@@ -11481,6 +11483,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/snag-photos-storage:
+    get:
+      tags: [settings]
+      operationId: getSnagPhotosStorage
+      summary: The read switch of the snag photo files (row or slots)
+      description: 0.15.4480 (migration 4480, U-22 step 4). Needs the Settings screen (`admin.settings` view). The ETag is the version of the setting.
+      responses:
+        '200':
+          description: The source in force and its defaults.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnagPhotosStorage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSnagPhotosStorage
+      summary: Set the read switch (reason, If-Match, audited)
+      description: |
+        0.15.4480. System Admin, or a delegation of `admin.settings` edit for all regions. `file_from` is `row` (the file facts stay on the snag_photos row of 0046) or `slots` (they come from the slot file; the file id IS the photo id). The key is guarded: a plain database write is refused. Audited as `u22_snag_photos_read_update`.
+        Field errors: `invalid`.
+      x-db-path: admin_set_u22_snag_photos_read
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SnagPhotosStorageInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SnagPhotosStorage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/security-alerts:
     get:
       tags: [settings]
@@ -12998,6 +13044,50 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /media/settings/snag-source:
+    get:
+      tags: [media]
+      operationId: getMediaSnagSource
+      summary: The read switch of the snag photo files in the gallery (row or slots)
+      description: 0.15.4481 (migration 4481, U-22 step 5). Needs the Settings screen (`admin.settings` view). The ETag is the version of the setting.
+      responses:
+        '200':
+          description: The source in force and its defaults.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaSnagSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [media]
+      operationId: setMediaSnagSource
+      summary: Set the gallery snag source (reason, If-Match, audited)
+      description: |
+        0.15.4481. System Admin, or a delegation of `admin.settings` edit for all regions. `snag_photos_from` is `row` (the gallery reads the snag_photos row) or `slots` (the file facts come from the slot file; the file id IS the photo id, a photo without its slot file is not listed). The key is guarded: a plain database write is refused. Audited as `u22_media_gallery_read_update`.
+        Field errors: `invalid`.
+      x-db-path: admin_set_u22_media_gallery_read
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaSnagSourceInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaSnagSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /media/items:
     get:
       tags: [media]
@@ -33896,6 +33986,29 @@ components:
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }
+    MediaSnagSource:
+      type: object
+      additionalProperties: false
+      required: [snag_photos_from, defaults, version, can_edit]
+      properties:
+        snag_photos_from: { type: string, enum: [row, slots], description: 'Where the gallery reads the snag photo file facts from.' }
+        defaults:
+          type: object
+          additionalProperties: false
+          required: [snag_photos_from]
+          properties:
+            snag_photos_from: { type: string, enum: [row, slots] }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string, format: uuid, nullable: true }
+        version: { type: integer }
+        can_edit: { type: boolean, description: 'True for a System Admin or a delegation of admin.settings edit for all regions.' }
+    MediaSnagSourceInput:
+      type: object
+      additionalProperties: false
+      required: [snag_photos_from, reason]
+      properties:
+        snag_photos_from: { type: string, enum: [row, slots] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     MediaSettings:
       type: object
       description: '0.15.292. Setting `media.gallery` (migration 0396).'
@@ -36616,6 +36729,29 @@ components:
         - type: object
           minProperties: 2
     # ---------------------------------------------------------- QC snags
+    SnagPhotosStorage:
+      type: object
+      additionalProperties: false
+      required: [file_from, defaults, version, can_edit]
+      properties:
+        file_from: { type: string, enum: [row, slots], description: 'Where the file facts and the blocking counts of a snag photo are read from.' }
+        defaults:
+          type: object
+          additionalProperties: false
+          required: [file_from]
+          properties:
+            file_from: { type: string, enum: [row, slots] }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string, format: uuid, nullable: true }
+        version: { type: integer }
+        can_edit: { type: boolean, description: 'True for a System Admin or a delegation of admin.settings edit for all regions.' }
+    SnagPhotosStorageInput:
+      type: object
+      additionalProperties: false
+      required: [file_from, reason]
+      properties:
+        file_from: { type: string, enum: [row, slots] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     SnagType:
       type: object
       required: [id, code, name_en, photo_rules, blocks_preliminary_acceptance, is_active, version]

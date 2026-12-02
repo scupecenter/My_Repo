@@ -7309,6 +7309,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/snag-photos-storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The read switch of the snag photo files (row or slots)
+         * @description 0.15.4480 (migration 4480, U-22 step 4). Needs the Settings screen (`admin.settings` view). The ETag is the version of the setting.
+         */
+        get: operations["getSnagPhotosStorage"];
+        /**
+         * Set the read switch (reason, If-Match, audited)
+         * @description 0.15.4480. System Admin, or a delegation of `admin.settings` edit for all regions. `file_from` is `row` (the file facts stay on the snag_photos row of 0046) or `slots` (they come from the slot file; the file id IS the photo id). The key is guarded: a plain database write is refused. Audited as `u22_snag_photos_read_update`.
+         *     Field errors: `invalid`.
+         */
+        put: operations["setSnagPhotosStorage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/security-alerts": {
         parameters: {
             query?: never;
@@ -8284,6 +8309,31 @@ export interface paths {
          */
         get: operations["getDataQualityReport"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/settings/snag-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The read switch of the snag photo files in the gallery (row or slots)
+         * @description 0.15.4481 (migration 4481, U-22 step 5). Needs the Settings screen (`admin.settings` view). The ETag is the version of the setting.
+         */
+        get: operations["getMediaSnagSource"];
+        /**
+         * Set the gallery snag source (reason, If-Match, audited)
+         * @description 0.15.4481. System Admin, or a delegation of `admin.settings` edit for all regions. `snag_photos_from` is `row` (the gallery reads the snag_photos row) or `slots` (the file facts come from the slot file; the file id IS the photo id, a photo without its slot file is not listed). The key is guarded: a plain database write is refused. Audited as `u22_media_gallery_read_update`.
+         *     Field errors: `invalid`.
+         */
+        put: operations["setMediaSnagSource"];
         post?: never;
         delete?: never;
         options?: never;
@@ -25029,6 +25079,29 @@ export interface components {
                 }[];
             }[];
         };
+        MediaSnagSource: {
+            /**
+             * @description Where the gallery reads the snag photo file facts from.
+             * @enum {string}
+             */
+            snag_photos_from: "row" | "slots";
+            defaults: {
+                /** @enum {string} */
+                snag_photos_from: "row" | "slots";
+            };
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: uuid */
+            updated_by?: string | null;
+            version: number;
+            /** @description True for a System Admin or a delegation of admin.settings edit for all regions. */
+            can_edit: boolean;
+        };
+        MediaSnagSourceInput: {
+            /** @enum {string} */
+            snag_photos_from: "row" | "slots";
+            reason: string;
+        };
         /** @description 0.15.292. Setting `media.gallery` (migration 0396). */
         MediaSettings: {
             enabled: boolean;
@@ -27664,6 +27737,29 @@ export interface components {
             section: "cw" | "te";
         };
         AsBuiltItemPatch: components["schemas"]["AsBuiltItemFields"] & components["schemas"]["WithReason"] & Record<string, never>;
+        SnagPhotosStorage: {
+            /**
+             * @description Where the file facts and the blocking counts of a snag photo are read from.
+             * @enum {string}
+             */
+            file_from: "row" | "slots";
+            defaults: {
+                /** @enum {string} */
+                file_from: "row" | "slots";
+            };
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: uuid */
+            updated_by?: string | null;
+            version: number;
+            /** @description True for a System Admin or a delegation of admin.settings edit for all regions. */
+            can_edit: boolean;
+        };
+        SnagPhotosStorageInput: {
+            /** @enum {string} */
+            file_from: "row" | "slots";
+            reason: string;
+        };
         SnagType: {
             /** Format: uuid */
             id: string;
@@ -43943,6 +44039,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSnagPhotosStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source in force and its defaults. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnagPhotosStorage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSnagPhotosStorage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnagPhotosStorageInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnagPhotosStorage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getSecurityAlertSettings: {
         parameters: {
             query?: never;
@@ -45751,6 +45903,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMediaSnagSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source in force and its defaults. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSnagSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMediaSnagSource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaSnagSourceInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaSnagSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listMediaItems: {
