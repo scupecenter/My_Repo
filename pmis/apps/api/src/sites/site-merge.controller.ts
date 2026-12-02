@@ -23,4 +23,21 @@ export class SiteMergeController {
   merge(@Body() body: unknown) {
     return this.svc.merge(body);
   }
+
+  /** 1851: the merge of a duplicate contractor (same door, same setting). */
+  @Get('settings/contractor-merge/preview')
+  contractorPreview(@Query() q: unknown) {
+    return this.svc.contractorPreview(q);
+  }
+
+  @Get('settings/contractor-merge/log')
+  contractorLog() {
+    return this.svc.contractorLog();
+  }
+
+  @Post('settings/contractor-merge')
+  @HttpCode(200)
+  contractorMerge(@Body() body: unknown) {
+    return this.svc.contractorMerge(body);
+  }
 }

@@ -717,6 +717,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.1851 (migration 1851): the merge of a duplicate contractor.
+  ['get', '/settings/contractor-merge/preview'],
+  ['post', '/settings/contractor-merge'],
+  ['get', '/settings/contractor-merge/log'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],

@@ -5113,6 +5113,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/contractor-merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the merge of a duplicate contractor (read only)
+         * @description 0.15.1851. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. 403 `action_forbidden` unless the caller may merge (`merge_allowed`).
+         */
+        get: operations["getContractorMergePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractor-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate contractor into the one that stays (reason, audited)
+         * @description 0.15.1851. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for.
+         */
+        post: operations["mergeContractors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractor-merge/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of contractor merges
+         * @description 0.15.1851. For the people who may merge (403 otherwise).
+         */
+        get: operations["getContractorMergeLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/site-merge/log": {
         parameters: {
             query?: never;
@@ -24433,6 +24493,58 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
+        ContractorRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: string;
+        };
+        ContractorMergePreview: {
+            ok: boolean;
+            keep?: components["schemas"]["ContractorRef"];
+            duplicate?: components["schemas"]["ContractorRef"];
+            moves?: {
+                table: string;
+                column: string;
+                rows: number;
+            }[];
+            aliases?: number;
+            conflicts: {
+                code: string;
+                table?: string;
+                column?: string;
+            }[];
+        };
+        ContractorMergeInput: {
+            /** @description An exact contractor name or id. */
+            keep: string;
+            duplicate: string;
+            reason: string;
+        };
+        ContractorMergeResult: {
+            ok: boolean;
+            keep: components["schemas"]["ContractorRef"];
+            duplicate: components["schemas"]["ContractorRef"];
+            moved: {
+                table: string;
+                column: string;
+                rows: number;
+            }[];
+            aliases: number;
+        };
+        ContractorMergeLog: {
+            items: {
+                /** Format: uuid */
+                duplicate_id: string;
+                duplicate_name: string;
+                /** Format: uuid */
+                keep_id: string;
+                keep_name: string;
+                /** Format: date-time */
+                merged_at?: string | null;
+                merged_by?: string | null;
+            }[];
+        };
         /** @description 0.15.1850. The setting `imports.merge`. */
         ImportsMerge: {
             templates_owner: boolean;
@@ -39392,6 +39504,81 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getContractorMergePreview: {
+        parameters: {
+            query: {
+                keep: string;
+                duplicate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mergeContractors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractorMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Merged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContractorMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getSiteMergeLog: {
