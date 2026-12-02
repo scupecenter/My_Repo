@@ -57,6 +57,8 @@ export class ProblemFilter implements ExceptionFilter {
     if (problem.opts.extra) Object.assign(body, problem.opts.extra);
 
     for (const [k, v] of Object.entries(problem.opts.headers ?? {})) res.setHeader(k, v);
+    // RFC 9110: a 401 carries the challenge, so API, OData and BI clients know to send a bearer token.
+    if (status === 401 && !res.hasHeader('WWW-Authenticate')) res.setHeader('WWW-Authenticate', 'Bearer');
     res.status(status).type('application/problem+json').send(JSON.stringify(body));
   }
 
