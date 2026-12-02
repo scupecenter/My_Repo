@@ -122,6 +122,13 @@ export type RegisterLink = { field: string; target_register: string; target_sour
 export const useRegisterLinks = (key: string) =>
   useQuery({ queryKey: ['register-links', key], staleTime: 5 * 60_000, queryFn: () => api.get<{ items: RegisterLink[] }>(`/registers/${key}/links`).then((r) => r.items) });
 
+/** L2: GET /registers/{key}/link-suggest/{field}: up to 3 closest records for an empty link field (exact number, contains, same site, recent). */
+export type LinkSuggestion = { entity_id: string; label: string; reason: 'exact' | 'contains' | 'same_site' | 'recent'; site_id?: string };
+export const useRegisterLinkSuggest = (key: string, field: string, siteId: string | null | undefined, hint: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['register-link-suggest', key, field, siteId ?? null, hint], enabled, staleTime: 30_000,
+    queryFn: () => api.get<{ items: LinkSuggestion[] }>(`/registers/${key}/link-suggest/${field}`, { query: { ...(siteId ? { site_id: siteId } : {}), ...(hint ? { hint } : {}) } }).then((r) => r.items),
+  });
 /** D60 follow-up: orphan counts per declared link (GET /registers/links/orphans, System Admin only). */
 export type RegisterLinkOrphan = { register_key: string; field_code: string; target_register: string; rows_with_value: number; orphan_rows: number };
 export const useRegisterLinkOrphans = (enabled = true) =>
