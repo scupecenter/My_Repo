@@ -1,15 +1,23 @@
 -- 0775 (spec: docs/plans/specs/k2b-company-status-orders.md): company status details, status history and the order value.
 -- Additive only: new register fields (optional), a validation block patched in place, one read function. No permission, role, grant or default change.
 --   * contractors: status_reason (text), status_date (date). Required (checked at submit) only when company_status is Suspended or Blacklisted.
---   * procurement: po_value (number) and po_currency (list), optional.
+--   * procurement: po_value (number) and po_currency (list, new PoCurrency catalogue: LYD, USD, EUR), optional.
 --   * company_status_json(party): the current status with reason and date, and the status history read from the approved versions (the approver is the
 --     version's approved_by, so no typed approver field exists).
 
-INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order) VALUES
-  ('contractors', 'status_reason', 'Status reason', 'سبب الحالة', 'text', false, false, false, NULL, false, 'Contract', 62),
-  ('contractors', 'status_date',   'Status date',   'تاريخ الحالة', 'date', false, false, false, NULL, false, 'Contract', 64),
-  ('procurement', 'po_value',      'Order value',   'قيمة الأمر', 'number', false, false, false, NULL, false, 'Order', 66),
-  ('procurement', 'po_currency',   'Order currency', 'عملة الأمر', 'list', false, false, false, '["LYD", "USD", "EUR"]'::jsonb, false, 'Order', 67)
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
+  ('PoCurrency', 'Order currency', 'عملة أمر الشراء', false, 'pending', false, 'Currency of a procurement order value (0775).')
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order)
+SELECT 'PoCurrency', v.code, v.en, v.ar, v.ord FROM (VALUES
+  ('LYD', 'LYD', 'دينار ليبي', 10), ('USD', 'USD', 'دولار أمريكي', 20), ('EUR', 'EUR', 'يورو', 30)) AS v(code, en, ar, ord)
+ON CONFLICT (catalogue_code, code) DO NOTHING;
+
+INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
+  ('contractors', 'status_reason', 'Status reason', 'سبب الحالة', 'text', false, false, false, NULL, false, 'Contract', 62, NULL),
+  ('contractors', 'status_date',   'Status date',   'تاريخ الحالة', 'date', false, false, false, NULL, false, 'Contract', 64, NULL),
+  ('procurement', 'po_value',      'Order value',   'قيمة الأمر', 'number', false, false, false, NULL, false, 'Order', 66, NULL),
+  ('procurement', 'po_currency',   'Order currency', 'عملة الأمر', 'list', false, false, false, NULL, false, 'Order', 67, 'PoCurrency')
 ON CONFLICT (register_key, code) DO NOTHING;
 
 -- A company record may carry the two new fields, and Suspended or Blacklisted needs a reason and a date. Patched in place, anchored on two lines of the
