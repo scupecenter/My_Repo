@@ -2,16 +2,40 @@ import { Lock, SearchX, Inbox, CircleAlert, PlugZap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
+import { useLoadingPolish } from '@/lib/loadingPolish';
 import { errText } from './FormDialog';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
-/** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
-export function LoadingSkeleton({ rows = 5, testid = 'state-loading' }: { rows?: number; testid?: string }) {
+export type SkeletonVariant = 'list' | 'table' | 'text';
+
+/**
+ * Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry.
+ * 0.15.1940 (LP): the loading skeleton has three shapes - `list` (the bars it always drew, default), `table` (a header
+ * row and grid rows) and `text` (lines of mixed widths) - and the shimmer sweep follows the loading polish level of
+ * Settings > Screens > Interface (level subtle, or the switch off: static blocks; reduced motion kills the sweep by CSS).
+ */
+export function LoadingSkeleton({ rows = 5, variant = 'list', testid = 'state-loading' }: { rows?: number; variant?: SkeletonVariant; testid?: string }) {
   const { t } = useTranslation();
+  const { shimmer } = useLoadingPolish();
+  const block = `motion-safe rounded-md bg-card2${shimmer ? ' motion-shimmer' : ''}`;
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} className="space-y-2 p-4">
-      {Array.from({ length: rows }, (_, i) => <div key={i} className="h-8 motion-shimmer rounded-md bg-card2" />)}
+    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} data-variant={variant} className="space-y-2 p-4">
+      {variant === 'text' &&
+        Array.from({ length: rows }, (_, i) => (
+          <div key={i} className={`${block} h-4`} style={{ width: `${[92, 100, 78, 88, 60][i % 5]}%` }} />
+        ))}
+      {variant === 'list' && Array.from({ length: rows }, (_, i) => <div key={i} className={`${block} h-8`} />)}
+      {variant === 'table' && (
+        <div className="space-y-2">
+          <div className={`${block} h-6 w-full`} />
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className="grid grid-cols-4 gap-2">
+              {Array.from({ length: 4 }, (_, c) => <div key={c} className={`${block} h-7`} />)}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -89,7 +113,10 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  */
 export function QueryFallback({ queries, testid = 'state-loading' }: { queries: QueryLike[]; testid?: string }) {
   const { t } = useTranslation();
+  const { enabled } = useLoadingPolish();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
+  // 0.15.1940 (LP): with the loading polish on, a short list skeleton stands in for the plain "Loading..." line.
+  if (enabled) return <LoadingSkeleton rows={3} testid={testid} />;
   return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
 }

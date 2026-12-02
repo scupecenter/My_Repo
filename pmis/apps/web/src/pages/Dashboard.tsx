@@ -68,6 +68,7 @@ import {
   pct,
   signed,
 } from "./dashboardBits";
+import { CountUp } from "@/components/CountUp";
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
 import { WarehouseStockCard } from "./dashboardStock";
@@ -420,7 +421,7 @@ function F13Panel({
                   {t("dash.f13.dq_checked")}
                 </dt>
                 <dd className="text-2xl font-bold tnum">
-                  <Link to={sitesLink()}>{dq.sites_checked}</Link>
+                  <Link to={sitesLink()}><CountUp value={dq.sites_checked} format={(v) => String(Math.round(v))} /></Link>
                 </dd>
               </div>
               <div>
@@ -431,7 +432,7 @@ function F13Panel({
                   className="text-2xl font-bold tnum"
                   data-testid="dash-dq-with-gaps"
                 >
-                  {dq.sites_with_gaps}
+                  <CountUp value={dq.sites_with_gaps} format={(v) => String(Math.round(v))} />
                 </dd>
               </div>
               <div>
@@ -440,7 +441,7 @@ function F13Panel({
                   className="text-2xl font-bold tnum"
                   data-testid="dash-dq-gaps"
                 >
-                  {dq.gaps_total}
+                  <CountUp value={dq.gaps_total} format={(v) => String(Math.round(v))} />
                 </dd>
               </div>
             </dl>
