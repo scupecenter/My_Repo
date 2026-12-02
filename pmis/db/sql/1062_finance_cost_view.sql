@@ -1,7 +1,7 @@
 -- 1062 (G-4): cost baseline, committed, invoiced and forecast per package on the Finance hub. Derived only: no table, no new input but the budget per package,
 -- which is a setting. Additive: the finance_hub section of the guarded ui.features setting gets the widget `cost` (the card can be hidden, like the others)
 -- and `cost_budget` (package code to budget, validated against the BoqPackage list). Only ui_features_seed() and ui_features_validate() are patched in place
--- (idempotent, anchor checked). No permission change; the card reads the contract_boq and invoices registers with the visibility their screens use.
+-- (idempotent, anchor checked). Anchors follow the 0816 finance_hub seed shape (the outstanding widget landed after this migration was written). No permission change; the card reads the contract_boq and invoices registers with the visibility their screens use.
 -- Mirror: db/sql/1062_finance_cost_view.sql (kept byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -24,15 +24,15 @@ $blk$;
 BEGIN
   src := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   IF position('cost_budget' IN src) = 0 THEN
-    IF position('"templates": true}, "settle_warn_days"' IN src) = 0 THEN RAISE EXCEPTION 'ui_features_seed(): the finance_hub seed is missing'; END IF;
-    EXECUTE replace(src, '"templates": true}, "settle_warn_days"', '"templates": true, "cost": true}, "cost_budget": {}, "settle_warn_days"');
+    IF position('"templates": true, "outstanding": true}, "settle_warn_days"' IN src) = 0 THEN RAISE EXCEPTION 'ui_features_seed(): the finance_hub seed is missing'; END IF;
+    EXECUTE replace(src, '"templates": true, "outstanding": true}, "settle_warn_days"', '"templates": true, "outstanding": true, "cost": true}, "cost_budget": {}, "settle_warn_days"');
   END IF;
   src := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
   IF position('cost_budget' IN src) = 0 THEN
-    IF position('''widgets'', ''settle_warn_days'', ''aging_days''' IN src) = 0 OR position('''advances'', ''invoices'', ''quick_links'', ''templates''' IN src) = 0
+    IF position('''widgets'', ''settle_warn_days'', ''aging_days''' IN src) = 0 OR position('''advances'', ''invoices'', ''quick_links'', ''templates'', ''outstanding''' IN src) = 0
        OR position(E'      IF s ? ''settle_warn_days'' THEN' IN src) = 0 THEN RAISE EXCEPTION 'ui_features_validate(): the finance_hub block is missing'; END IF;
     src := replace(src, '''widgets'', ''settle_warn_days'', ''aging_days''', '''widgets'', ''cost_budget'', ''settle_warn_days'', ''aging_days''');
-    src := replace(src, '''advances'', ''invoices'', ''quick_links'', ''templates''', '''advances'', ''invoices'', ''quick_links'', ''templates'', ''cost''');
+    src := replace(src, '''advances'', ''invoices'', ''quick_links'', ''templates'', ''outstanding''', '''advances'', ''invoices'', ''quick_links'', ''templates'', ''outstanding'', ''cost''');
     src := replace(src, E'      IF s ? ''settle_warn_days'' THEN', blk || E'      IF s ? ''settle_warn_days'' THEN');
     EXECUTE src;
   END IF;
