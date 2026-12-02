@@ -46,6 +46,8 @@ CREATE TABLE email_in_drafts (
 CREATE UNIQUE INDEX email_in_drafts_message_id ON email_in_drafts (message_id) WHERE message_id IS NOT NULL;
 CREATE INDEX email_in_drafts_pending ON email_in_drafts (received_at DESC) WHERE status = 'pending';
 
+ALTER TABLE email_in_drafts ENABLE ROW LEVEL SECURITY;  -- no policy: reads and writes go through the definer doors (email_in_receive, email_in_draft_review, email_in_drafts); closed to every non-owner role
+
 CREATE OR REPLACE FUNCTION email_in_drafts_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
