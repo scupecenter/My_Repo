@@ -218,6 +218,11 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hrfixDb = await buildDatabase(adminUrl, hrfix, appPassword);
   process.env.TEST_DATABASE_URL_HRFIX = hrfixDb.appUrl;
   process.env.TEST_SUPER_URL_HRFIX = hrfixDb.superUrl;
+  // The R-3 W database (migration 3700): the suite switches the register rule warehouse.invoice_link_required on, which every other suite that creates a receipt must not meet.
+  const r3w = `${dbName}_r3w`;
+  const r3wDb = await buildDatabase(adminUrl, r3w, appPassword);
+  process.env.TEST_DATABASE_URL_R3W = r3wDb.appUrl;
+  process.env.TEST_SUPER_URL_R3W = r3wDb.superUrl;
   // The historical no-source database (migration 0126): the suite runs the one-time catch-up, which reads every site of a historical load approved directly
   // in its database, re-applies historical Master files (which discard every open historical Master batch of its database) and reads the milestones and the
   // current stage of its sites, so it shares no database.

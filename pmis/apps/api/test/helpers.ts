@@ -254,6 +254,13 @@ export async function superDbDash2(): Promise<PgClient> {
   return c;
 }
 
+/** Superuser connection to the R-3 W database (migration 3700; see global-setup). */
+export async function superDbR3w(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_R3W });
+  await c.connect();
+  return c;
+}
+
 /** Superuser connection to the P2 dashboard database (migration 0059; see global-setup). */
 export async function superDbDashP2(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_DASHP2 });
