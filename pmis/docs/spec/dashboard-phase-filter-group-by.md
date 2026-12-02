@@ -4,7 +4,7 @@ Status: BUILT. This PR now carries the build (contract 0.15.368, no migration).
 Part 2 of the Phase scope package. Parts 1 and 3 (Phase scope card, derived targets, manual override) are in draft PR #465.
 
 ## Agreed requirements
-- Source: Ahmed, relayed by Main, 2026-11-27 20:27-20:28 EET (phase scope "decide and execute", items 1-3 confirmed).
+- Source: the owner, relayed by Main, 2026-11-27 20:27-20:28 EET (phase scope "decide and execute", items 1-3 confirmed).
 - A quick filter by Phase on the dashboard, and a group-by Phase on Project Status.
 - Phase today lives only in the filter tree (site field `project_phase`). The quick filter must not widen anyone's data: it only narrows, like the filter tree.
 - Everything automatic: no typed numbers. Phase values come from the sites table.
