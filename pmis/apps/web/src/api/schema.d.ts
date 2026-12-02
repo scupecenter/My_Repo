@@ -13243,6 +13243,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/rma/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active supplier parties for the RMA picker (0.15.1517)
+         * @description 0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500).
+         */
+        get: operations["listWarehouseRmaSuppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/rma/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517)
+         * @description 0.15.1517 (WH-11). Needs the warehouse view right. `movement` is the latest quarantine exit "returned to supplier" of the item that has no RMA yet (movement id, the quantity of its line, time), or null. `supplier` and `supplier_party_id` come from the latest RMA of the item, or null. A suggestion only; nothing is written.
+         */
+        get: operations["getWarehouseRmaPrefill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/rma/{rma_id}/status": {
         parameters: {
             query?: never;
@@ -27365,6 +27405,11 @@ export interface components {
             item_name: string;
             qty: number;
             supplier: string;
+            /**
+             * Format: uuid
+             * @description 1517: the supplier party chosen for the return, when one was.
+             */
+            supplier_party_id?: string | null;
             /** @enum {string} */
             status: "sent" | "replaced" | "credited" | "rejected" | "closed";
             reason: string;
@@ -54250,7 +54295,13 @@ export interface operations {
                     /** Format: uuid */
                     item_id: string;
                     qty: number;
-                    supplier: string;
+                    /** @description 1517: may be empty when `supplier_party_id` is given (then filled from the party name); one of the two is required (422 `supplier`). */
+                    supplier?: string;
+                    /**
+                     * Format: uuid
+                     * @description 1517 (WH-11): an active supplier party (422 `unknown_supplier` otherwise).
+                     */
+                    supplier_party_id?: string | null;
                     reason: string;
                     /** Format: uuid */
                     movement_id?: string | null;
@@ -54268,6 +54319,69 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWarehouseRmaSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suppliers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWarehouseRmaPrefill: {
+        parameters: {
+            query: {
+                item_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        movement: {
+                            /** Format: uuid */
+                            movement_id: string;
+                            qty: number;
+                            at: string;
+                        } | null;
+                        supplier: string | null;
+                        /** Format: uuid */
+                        supplier_party_id: string | null;
                     };
                 };
             };
