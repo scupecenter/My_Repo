@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, PackageOpen, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -7,9 +7,11 @@ import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
-import type { RegisterRecord, TaskSummary } from '@/api/types';
+import type { RegisterRecord, TaskSummary, WarehouseItem } from '@/api/types';
 import { FieldEquipment } from '@/components/FieldEquipment';
+import { FieldReceipt } from '@/components/FieldReceipt';
 import { CUSTODY_KIND, registerCustody, type CustodyPayload } from '@/lib/fieldCustody';
+import { RECEIPT_KIND, registerReceipt, type ReceiptLine, type ReceiptPayload } from '@/lib/fieldReceipt';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
@@ -22,7 +24,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'equipment' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'equipment' | 'receiving' | 'queue';
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -133,6 +135,9 @@ export function Field() {
   useEffect(() => { if (custodyOn) registerCustody(); }, [custodyOn]);
   const equipment = useKept<RegisterRecord[]>(store, 'equipment', cfg.cache_hours, custodyOn, async () => (await api.get<Page<RegisterRecord>>('/registers/tools_equipment/records', { query: { limit: 200 } })).items.filter((r) => r.state !== 'voided'));
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
+  const receiptOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(RECEIPT_KIND);
+  useEffect(() => { if (receiptOn) registerReceipt(); }, [receiptOn]);
+  const items = useKept<WarehouseItem[]>(store, 'wh-items', cfg.cache_hours, receiptOn, async () => (await api.get<Page<WarehouseItem>>('/warehouse/items', { query: { limit: 200 } })).items.filter((r) => r.is_active !== false));
 
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
     if (!store) return;
@@ -149,6 +154,14 @@ export function Field() {
     if (!store || !me) return;
     const d = rec.data as { equipment_no?: string; name?: string };
     const r = await enqueue(store, { kind: CUSTODY_KIND, groupId: rec.id, label: `${d.equipment_no ?? ''} ${d.name ?? ''}`.trim(), payload: { op, code: code.slice(0, 200), person: { id: me.user.id, display_name: me.user.display_name } } satisfies CustodyPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function receipt(po: string, docNo: string, lines: ReceiptLine[]) {
+    if (!store) return;
+    const r = await enqueue(store, { kind: RECEIPT_KIND, groupId: po, label: po, payload: { po, ...(docNo ? { doc_no: docNo } : {}), lines } satisfies ReceiptPayload }, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     await reload();
     toast(t('field.queued'));
@@ -172,6 +185,7 @@ export function Field() {
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
     ...(custodyOn ? [{ key: 'equipment' as FieldTab, label: t('field.tab_equipment'), icon: Wrench, badge: 0 }] : []),
+    ...(receiptOn ? [{ key: 'receiving' as FieldTab, label: t('field.tab_receiving'), icon: PackageOpen, badge: 0 }] : []),
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -216,6 +230,8 @@ export function Field() {
       </section>}
 
       {tab === 'equipment' && custodyOn && <FieldEquipment records={equipment.data?.data ?? []} meId={me?.user.id} pending={(id) => queue.filter((a) => a.kind === CUSTODY_KIND && a.groupId === id && a.state !== 'done').length} onAct={(r, op, c) => void custody(r, op, c)} />}
+
+      {tab === 'receiving' && receiptOn && <FieldReceipt items={items.data?.data ?? []} pending={(po) => queue.filter((a) => a.kind === RECEIPT_KIND && a.groupId === po && a.state !== 'done').length} onAct={(po, d, ls) => void receipt(po, d, ls)} />}
 
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">

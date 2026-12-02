@@ -22422,7 +22422,7 @@ export interface components {
              * @enum {string}
              */
             distance_unit?: "km" | "mi";
-            /** @description Migration 1991. Optional (default empty = off). The kinds of action Field mode may queue on the device besides the snag photo and submit; a kind this version of the app does not know is ignored. Known: equipment_custody (check-out / check-in of a Tools and Equipment record, with scan). */
+            /** @description Migration 1991. Optional (default empty = off). The kinds of action Field mode may queue on the device besides the snag photo and submit; a kind this version of the app does not know is ignored. Known: equipment_custody (check-out / check-in of a Tools and Equipment record, with scan), po_receipt (receive goods against a purchase order, with scan). */
             queue_kinds?: string[];
         };
         /** @description 0.15.341. The site map on real tiles (Settings > Screens > Map). `enabled` is the switch (off by default); `tile_url` is empty (no tiles, the outline map stays) or a path on this server with {z}, {x} and {y}, such as /tiles/{z}/{x}/{y}.png: never another host, so the Content-Security-Policy is unchanged. Tiles are served by the customer server (self-hosted); no external account or key. */
