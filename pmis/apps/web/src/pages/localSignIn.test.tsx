@@ -316,6 +316,7 @@ describe('hybrid mode list', () => {
       'GET /sites/:id/gate-events', 'GET /settings/scope-flags', 'PUT /settings/scope-flags', 'GET /settings/scenario-rules', 'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns',
       // contract 0.12.1: P7 warehouse (TE dispatch, region WL vendors, missing configuration, numbering)
       'GET /warehouse/dispatch-status',
+      'GET /warehouse/materials-flow',
       'GET /warehouse/dispatch-status/:id',
       'GET /warehouse/region-vendors',
       'PUT /warehouse/region-vendors/:id',
