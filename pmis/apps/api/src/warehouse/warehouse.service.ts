@@ -205,6 +205,13 @@ const movementInput = z
     reason: z.string().trim().min(1).max(200).optional(),
     remark: z.string().trim().min(1).max(2000).optional(),
     procurement_order_id: z.string().trim().min(1).max(64).optional(),
+    // 0.15.3381 (receipt form): the shipment fields of a receipt (P1) and the retro mark. All optional; the database rules of P1/P2 apply.
+    shipment_no: z.string().trim().min(1).max(60).optional(),
+    invoice_no: z.string().trim().min(1).max(60).optional(),
+    bol_awb_no: z.string().trim().min(1).max(60).optional(),
+    ship_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    parent_receipt_id: z.guid().optional(),
+    is_retro: z.boolean().optional(),
     lines: z.array(line).min(1).max(500),
   })
   .strict();
@@ -847,6 +854,12 @@ export class WarehouseService {
       "reason",
       "remark",
       "procurement_order_id",
+      "shipment_no",
+      "invoice_no",
+      "bol_awb_no",
+      "ship_date",
+      "parent_receipt_id",
+      "is_retro",
     ] as const)
       if (b[k] !== undefined) data[k] = b[k];
     const id = await this.call<string>(
