@@ -609,6 +609,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-options/:field'],
+  // L-A7: the roll-up counts of linked records for the records of a page.
+  ['post', '/registers/:register_key/link-counts'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
   ['get', '/settings/register-rules'],
