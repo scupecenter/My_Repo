@@ -12,7 +12,7 @@ Status: built (draft PR), default OFF. Migration 2150, contract 0.15.2150, mirro
 - Reuses the media geotag distance: same haversine and earth radius as `media/geo.ts` `distanceM`, in SQL as `attendance_distance_m`.
 
 ## Tables
-`attendance_entries` (not `time_entries`: that name belongs to the timesheet, migration 1452, PR #1168) and `attendance_adjustments`. Row-level security on, no grant to the app role; every door is a SECURITY DEFINER function. KEEP in the data reset, next to `absences`.
+`attendance_entries` (not `time_entries`: that name belongs to the timesheet, migration 1452, PR #1168) and `attendance_adjustments`. Row-level security on, no grant to the app role; every door is a SECURITY DEFINER function. In the data reset the punches go with their site (sites part, ON DELETE CASCADE; the guard lets only the running reset delete), like task_checklist_items.
 
 ## Setting `attendance.config` (guarded, versioned, reason and audit on every change)
 `enabled` (false), `radius_m` (50), `site_radius` {site: m}, `beyond_radius` refuse | mark_off_site, `off_site_approval` (false), `accuracy_floor_m` (100), `shifts` [{code, start, end, grace_min}].

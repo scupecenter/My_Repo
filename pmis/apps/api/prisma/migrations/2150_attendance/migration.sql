@@ -21,7 +21,7 @@ ON CONFLICT (key) DO NOTHING;
 CREATE TABLE IF NOT EXISTS public.attendance_entries (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id         uuid NOT NULL REFERENCES public.users (id),
-  site_id         uuid NOT NULL REFERENCES public.sites (id),
+  site_id         uuid NOT NULL REFERENCES public.sites (id) ON DELETE CASCADE,
   task_id         uuid REFERENCES public.task_instances (id) ON DELETE SET NULL,
   shift_code      text,
   local_date      date NOT NULL,
@@ -55,7 +55,7 @@ CREATE INDEX IF NOT EXISTS attendance_entries_user_day ON public.attendance_entr
 
 CREATE TABLE IF NOT EXISTS public.attendance_adjustments (
   id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  entry_id    uuid NOT NULL REFERENCES public.attendance_entries (id),
+  entry_id    uuid NOT NULL REFERENCES public.attendance_entries (id) ON DELETE CASCADE,
   adjusted_by uuid NOT NULL REFERENCES public.users (id),
   reason      text NOT NULL,
   before_json jsonb NOT NULL,
@@ -73,6 +73,7 @@ ALTER TABLE public.attendance_adjustments FORCE ROW LEVEL SECURITY;
 CREATE OR REPLACE FUNCTION attendance_entries_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF TG_OP = 'DELETE' AND current_user = 'pmis_reset_owner' AND public.data_reset_deleting() THEN RETURN OLD; END IF;
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'attendance entries cannot be deleted' USING ERRCODE = 'check_violation'; END IF;
   IF (NEW.user_id, NEW.site_id, NEW.task_id, NEW.shift_code, NEW.local_date, NEW.in_at, NEW.in_lat, NEW.in_lon, NEW.in_accuracy_m, NEW.in_distance_m, NEW.in_radius_m, NEW.in_on_site, NEW.created_at)
      IS DISTINCT FROM (OLD.user_id, OLD.site_id, OLD.task_id, OLD.shift_code, OLD.local_date, OLD.in_at, OLD.in_lat, OLD.in_lon, OLD.in_accuracy_m, OLD.in_distance_m, OLD.in_radius_m, OLD.in_on_site, OLD.created_at) THEN
@@ -427,15 +428,26 @@ BEGIN
       WHERE e.local_date BETWEEN a AND b AND (regs IS NULL OR st.region_id = ANY (regs)) GROUP BY e.user_id, u.display_name, u.email) g), '[]'::jsonb));
 END $$;
 
--- Data reset coverage: the entries are about people, not sites. KEEP, next to absences (the same reason). data_reset_plan() is patched in place, once, and raises when the anchor is gone.
+-- Data reset coverage (0152 pattern, as task_checklist_items 0887): a punch belongs to a site, so it goes with its site in the sites part (ON DELETE CASCADE from sites; the adjustments cascade
+-- from the entry). The immutable-punch guard lets the running reset through, and nothing else. data_reset_plan() and data_reset_core() are accumulating functions: patch the stored text
+-- once, idempotently, and raise when the anchor is gone.
 DO $$
-DECLARE def text; anchor text := '''absences'','; hits int;
+DECLARE def text; anchor text := '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''attendance_entries''' IN def) = 0 THEN
-    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
-    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one absences row to patch, found %', hits; END IF;
-    EXECUTE replace(def, anchor, anchor || ' ''attendance_entries'', ''attendance_adjustments'',');
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the task_level_voters row was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ' (''attendance_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''attendance_adjustments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text; anchor text := '''team_scope_checks'', ''comment_mentions'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''attendance_entries''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || '''attendance_entries'', ''attendance_adjustments'', ');
   END IF;
 END $$;
 
@@ -448,7 +460,7 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON public.attendance_entries TO pmis_definer;
   GRANT SELECT, INSERT ON public.attendance_adjustments TO pmis_definer;
   GRANT SELECT ON settings, sites, users, task_instances, task_level_voters, holidays, absences TO pmis_definer;
-  GRANT SELECT, UPDATE ON public.attendance_entries, public.attendance_adjustments TO pmis_reset_owner;
+  GRANT SELECT, DELETE ON public.attendance_entries, public.attendance_adjustments TO pmis_reset_owner;
   FOREACH f IN ARRAY ARRAY['attendance_cfg()', 'attendance_site_radius(uuid)', 'attendance_config_get()', 'attendance_config_set(jsonb,integer,text)', 'attendance_my_sites()',
                            'attendance_entry_json(public.attendance_entries)', 'attendance_clock_in(uuid,numeric,numeric,numeric)', 'attendance_clock_out(numeric,numeric,numeric)',
                            'attendance_today()', 'attendance_read_scope()', 'attendance_decide(uuid,boolean,text)', 'attendance_adjust(uuid,timestamptz,timestamptz,text)', 'attendance_daily(date,uuid)', 'attendance_exceptions(date,date)', 'attendance_payroll(text)'] LOOP
