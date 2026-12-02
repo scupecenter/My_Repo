@@ -149,7 +149,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
         <p className="text-sm text-mute">{t(mode === "burndown" ? "dash.scurve.burndown_hint" : "dash.scurve.hint")}</p>
         <div role="group" aria-label={t("dash.scurve.view_label")} className="inline-flex overflow-hidden rounded-md border border-line text-sm" data-testid="dash-scurve-mode">
           {(["progress", "burndown"] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} title={t(`dash.scurve.mode_${m}_hint`)} data-testid={`dash-scurve-mode-${m}`} className={`px-3 py-1 ${mode === m ? "bg-accent text-white" : "bg-card"}`} onClick={() => setMode(m)}>
+            <button key={m} type="button" aria-pressed={mode === m} title={t(`dash.scurve.mode_${m}_hint`)} data-testid={`dash-scurve-mode-${m}`} className={`px-3 py-1 ${mode === m ? "bg-accent text-accentInk" : "bg-card"}`} onClick={() => setMode(m)}>
               {t(`dash.scurve.mode_${m}`)}
             </button>
           ))}
