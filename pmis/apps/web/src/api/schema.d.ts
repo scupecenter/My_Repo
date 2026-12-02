@@ -9214,6 +9214,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/org-timezone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organisation time zone (0.15.2773)
+         * @description 0.15.2773. The setting `calc.timezone` (an IANA name, default `Africa/Tripoli`): the zone of "today", of business dates and of the dates the screens show. Every signed-in user reads it.
+         *     `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getOrgTimezone"];
+        /**
+         * Save the organisation time zone (reason, If-Match, audited)
+         * @description 0.15.2773. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The name must exist in the database zone list (422 `validation_failed`,
+         *     path `/timezone`). One audit row `org_timezone_update` with the old and new zone and the reason. The server code takes the new zone within 30 seconds; SQL date rules take it at once.
+         */
+        put: operations["setOrgTimezone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -25698,6 +25724,13 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             minutes?: number;
+        };
+        OrgTimezone: {
+            timezone: string;
+            default: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
         };
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
@@ -47314,6 +47347,63 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getOrgTimezone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The zone. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgTimezone"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setOrgTimezone: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    timezone: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgTimezone"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

@@ -1,9 +1,11 @@
-/** Date and time as the project sees it (Africa/Tripoli), in the language of the screen. */
+import { getOrgZone } from './orgZone';
+
+/** Date and time as the project sees it (the organisation time zone, calc.timezone), in the language of the screen. */
 export function fmtDateTime(iso: string | null | undefined, locale: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Tripoli' }).format(d);
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: getOrgZone() }).format(d);
 }
 
 /** Codes of `errors[]` of a failed call (for example `no_recipients`, `manager_loop`). */

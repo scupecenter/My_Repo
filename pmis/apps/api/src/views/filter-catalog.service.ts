@@ -606,9 +606,9 @@ export class FilterCatalogService {
         field('signed', 'Signed copy', 'نسخة موقعة', 'bool', Prisma.sql`s.signed`, undefined, doc),
         field('stamped', 'Stamped copy', 'نسخة مختومة', 'bool', Prisma.sql`s.stamped`, undefined, doc),
         field('task_code', 'Task code', 'رمز المهمة', 'text', Prisma.sql`s.task_code`, undefined, G.task),
-        field('uploaded_at', 'Upload date', 'تاريخ الرفع', 'date', Prisma.sql`(s.uploaded_at AT TIME ZONE 'Africa/Tripoli')::date`, undefined, G.dates),
+        field('uploaded_at', 'Upload date', 'تاريخ الرفع', 'date', Prisma.sql`cal_local_date(s.uploaded_at)`, undefined, G.dates),
         field('approved_at', 'Approval date', 'تاريخ الاعتماد', 'date', Prisma.sql`s.approved_at`, undefined, G.dates),
-        field('generated_at', 'Generation date', 'تاريخ التوليد', 'date', Prisma.sql`(s.generated_at AT TIME ZONE 'Africa/Tripoli')::date`, undefined, G.dates),
+        field('generated_at', 'Generation date', 'تاريخ التوليد', 'date', Prisma.sql`cal_local_date(s.generated_at)`, undefined, G.dates),
       ],
     };
   }

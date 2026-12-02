@@ -101,6 +101,8 @@ import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
 import { SnagsService } from './qc/snags.service';
 import { JobsService } from './jobs/jobs.service';
+import { OrgZoneController } from './org-zone/org-zone.controller';
+import { OrgZoneService } from './org-zone/org-zone.service';
 import { TxInterceptor } from './db/tx.interceptor';
 import { PmSchedulesController } from './registers/pm-schedules.controller';
 import { PmSchedulesService } from './registers/pm-schedules.service';
@@ -364,6 +366,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      OrgZoneController, // 0.15.2773 (own line)
       PasskeySettingController, PasskeyController, // S4
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
@@ -420,6 +423,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      OrgZoneService, // 0.15.2773 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,

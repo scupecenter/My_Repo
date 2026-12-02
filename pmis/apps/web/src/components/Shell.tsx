@@ -27,6 +27,7 @@ import { API_BASE } from '@/api/client';
 import { PALETTE_HIDDEN_KEY, sanitizeUiNav, withoutHidden, type UiNav } from '@/lib/sidebarPrefs';
 import { useUpdateMyProfile } from '@/api/profile';
 import { applyBrand } from '@/lib/brands';
+import { useSyncOrgZone } from '@/api/orgTimezone';
 import { ExportDialog } from './ExportDialog';
 import { CommandPalette } from './CommandPalette';
 import { CardSwipe } from './CardSwipe';
@@ -66,6 +67,7 @@ function ShellFrame() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true);
+  useSyncOrgZone(!!me.data);
   const notes = useNotifications(true);
   const session = useSession();
   const nav = useNavigate();

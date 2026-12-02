@@ -66,6 +66,9 @@ const scoreOf = () => {
     flow: { tasks: 10, late_tasks: 2, late_days: 6, sites: 4, started_in_time: 3, avg_days_access_to_start: 4.5, avg_days_assigned_to_access: 9, po_value: null, rate_per_day: null, currency: null, delay_cost: null },
   };
 };
+/** The organisation time zone (contract 0.15.2773): the setting calc.timezone. */
+let tzState = { timezone: 'Africa/Tripoli', default: 'Africa/Tripoli', version: 0, updated_at: null as string | null };
+
 const PERF_ROWS = [
   { party_id: '11111111-1111-4111-8111-111111111101', name: 'Delta Build', type: 'cw_contractor', delay_days: 42, issues_total: 5, issues_open: 2,
     snags: { total: 10, open: 4, overdue: 3, overdue_pct: 30, overdue_level: 'red' as const, returned: 2, returned_pct: 20, returned_level: 'amber' as const },
@@ -1831,6 +1834,22 @@ export const settingsHandlers = [
     Object.assign(training, { on: b.on as boolean, text_en: en, text_ar: ar, version: training.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
     const j = trainingView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+  // ------------------------------------------------------------------ organisation time zone (contract 0.15.2773)
+  http.get(`${B}/settings/org-timezone`, () => { const g = guard(); if (g) return g; return HttpResponse.json(tzState, tag(tzState.version)); }),
+  http.put(`${B}/settings/org-timezone`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, tzState.version); if (p) return p;
+    const b = (await request.json()) as { timezone?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    let known = false;
+    try { new Intl.DateTimeFormat('en-CA', { timeZone: b.timezone }); known = !!b.timezone; } catch { known = false; }
+    if (!known) errs.push({ path: '/timezone', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    tzState = { ...tzState, timezone: b.timezone as string, version: tzState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(tzState, tag(tzState.version));
   }),
   http.get(`${B}/settings/ops-limits`, () => { const g = guard(); if (g) return g; const j = opsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/ops-limits`, async ({ request }) => {

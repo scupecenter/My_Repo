@@ -1711,6 +1711,7 @@
     "section_screens_interface": "Interface",
     "section_screens_field-mode": "Field mode",
     "section_screens_map": "Map",
+    "section_screens_regional": "Regional",
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",
@@ -8739,6 +8740,14 @@
     "never": "Never changed. Replies are on.",
     "readonly": "Only a System Admin can change this.",
     "confirm": "Save the comment thread settings?"
+  },
+  "orgTz": {
+    "title": "Organisation time zone",
+    "note": "The time zone of the organisation. It decides today, the business date of every record and the dates the screens show. Dates already saved do not move: only the day they fall on and how they are shown can change.",
+    "zone": "Time zone",
+    "hint": "Default {{def}}.",
+    "now": "Now in this zone:",
+    "updated": "Last changed {{at}}"
   },
   "tstd": {
     "empty": "Nothing to show.",
