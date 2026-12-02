@@ -1,4 +1,4 @@
--- 0980_dash_issue_causes (contract 0.15.980): the dashboard card "Issues by cause" (dashboard decision 6, item 2). Mirror: db/sql/980_dash_issue_causes.sql (kept identical).
+-- 0980_dash_issue_causes (contract 0.15.980): the dashboard card "Issues by cause" (dashboard decision 6, item 2). Mirror: db/sql/0980_dash_issue_causes.sql (kept identical).
 --
 -- Additive: one card code, ops_issue_causes, is added to the dashboard settings catalogue (migration 0108), so the card is shown, hidden and ordered per tab in
 -- Settings > Dashboard like every other card. The data is the new read-only GET /issues/stage-causes (every in-delivery site with its current stage cause, counted by
