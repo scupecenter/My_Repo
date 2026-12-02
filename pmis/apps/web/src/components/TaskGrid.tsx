@@ -288,15 +288,17 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         <div ref={box} role="grid" tabIndex={0} aria-label={t('grid.title')} aria-rowcount={rows.length} aria-multiselectable data-testid="task-grid-body" className="relative overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ height: viewport }}
           onScroll={(e) => { v.onScroll(e); sessionStorage.setItem(`pmis.scroll.grid.${siteId}`, String(e.currentTarget.scrollTop)); }} onKeyDown={onKey}>
           <HeaderRow api={api2} label={label} testid="task-grid-head" select={{ checked: allPicked, indeterminate: picked.size > 0, onChange: () => setPicked(allPicked ? new Set() : new Set(allIds)), label: t('table.select_all'), testid: 'grid-select-all' }} />
-          <div className="relative" style={{ height: v.total, minWidth: W }}>
+          <div role="rowgroup" className="relative" style={{ height: v.total, minWidth: W }}>
             {rows.slice(v.start, v.end).map((r, k) => {
               const ix = v.start + k, pos = { insetBlockStart: ix * ROW, height: ROW };
               if (r.kind === 'stage') {
                 const open = !collapsed.has(r.code);
                 return (
                   <div key={r.code} role="row" aria-rowindex={ix + 1} data-testid={`grid-stage-${r.code}`} className={`absolute inset-x-0 flex items-center gap-2 border-b border-line bg-card2 px-3 font-semibold ${active.row === ix ? 'outline outline-2 -outline-offset-2 outline-accent' : ''}`} style={pos}>
-                    <button type="button" tabIndex={-1} aria-expanded={open} aria-label={r.name} onClick={() => setCollapsed((c) => { const n = new Set(c); if (open) n.add(r.code); else n.delete(r.code); return n; })}>{open ? <ChevronDown size={16} className="rtl:rotate-90" /> : <ChevronRight size={16} className="rtl:rotate-180" />}</button>
-                    {r.name} <span className="mono text-mute">{r.done}/{r.total}</span>
+                    <div role="gridcell" className="flex min-w-0 items-center gap-2">
+                      <button type="button" tabIndex={-1} aria-expanded={open} aria-label={r.name} onClick={() => setCollapsed((c) => { const n = new Set(c); if (open) n.add(r.code); else n.delete(r.code); return n; })}>{open ? <ChevronDown size={16} className="rtl:rotate-90" /> : <ChevronRight size={16} className="rtl:rotate-180" />}</button>
+                      {r.name} <span className="mono text-mute">{r.done}/{r.total}</span>
+                    </div>
                   </div>
                 );
               }
@@ -306,6 +308,8 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
                   data-zebra={(rowNo.get(task.id) ?? 0) % 2 === 0 ? '1' : '0'} className={`absolute inset-x-0 grid items-center border-b border-line text-sm ${on ? 'bg-accentSoft' : active.row === ix ? 'bg-hover' : api2.display.zebra && (rowNo.get(task.id) ?? 0) % 2 === 0 ? 'bg-card2' : 'bg-card'} ${cur ? 'ring-2 ring-inset ring-accent' : ''}`} style={{ ...pos, gridTemplateColumns: tracks(cols, hasSel) }}>
                   <div className="sticky start-0 z-sticky flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
                   {cols.map((c) => { const p = pin(c, hasSel, cols); return <div key={c.id} data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
+                  <div role="gridcell" className="sticky start-0 z-10 flex justify-center bg-inherit"><SelectBox checked={on} onChange={() => flipPick(task.id)} label={t('table.select_row', { code: task.task_code })} testid={`grid-select-${task.id}`} /></div>
+                  {cols.map((c) => { const p = pin(c, hasSel, cols); return <div key={c.id} role="gridcell" data-col={c.id} className={`min-w-0 px-2 ${p.className}`} style={p.style}>{c.id === 'rowno' ? <RowNo n={rowNo.get(task.id) ?? ix + 1} /> : cell(c.id, task, ix, name)}</div>; })}
                 </div>
               );
             })}
