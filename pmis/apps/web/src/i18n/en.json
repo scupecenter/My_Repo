@@ -1474,6 +1474,8 @@
     "duplicate": "Duplicate",
     "duplicate_tip": "Duplicate with the same settings, saved as a new inactive entry",
     "duplicate_title": "Duplicate: {{name}}",
+    "empty": "No roles yet",
+    "empty_hint": "Create the first role to start assigning access.",
     "title": "Roles",
     "subtitle": "Roles are defined by the admin. The seed roles can be renamed or deactivated.",
     "new": "New role",
@@ -1993,6 +1995,8 @@
     "blocker_tentative_remaining_other": "{{count}} holidays of {{year}} are still tentative: confirm them on the official announcement first."
   },
   "rules": {
+    "versions_empty": "No published versions",
+    "versions_empty_hint": "Publish the first version to set the rule dates.",
     "col_version": "Version",
     "set_project_status": "Project Status",
     "set_health_index": "Health index",
@@ -5905,6 +5909,8 @@
     "change_title": "Change: {{rule}}"
   },
   "links": {
+    "empty": "No register links",
+    "empty_hint": "Links between registers appear here once they are defined.",
     "title": "Register links",
     "note": "Settings for the links between registers (the D60 declaration). A link draws the picker of the record form, fills the Related records panel and, when Check on save is on, is checked on every save while the record is in entry. A link is switched off, never removed. Every change needs a reason and is audited.",
     "from": "From register",
@@ -5921,6 +5927,8 @@
     "toggle_title": "Change a link"
   },
   "regstate": {
+    "empty": "No register states",
+    "empty_hint": "Register states appear here once registers exist.",
     "title": "Register state",
     "note": "Switch a whole register off (it is hidden everywhere; nothing is deleted and switching it on again restores everything) or lock it (readable, but no new record and no change, except by a System Admin). Every change needs a reason and is audited.",
     "register": "Register",
@@ -6571,6 +6579,7 @@
     "m_avg_days_assigned_to_access": "Days from assignment to access"
   },
   "contractorPerf": {
+    "none_hint": "Performance rows appear once contractors have contracts and activity.",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
     "none": "No contractor to show.",
@@ -9993,6 +10002,8 @@
     "message": "Site {{code}} is On-Air"
   },
   "seq": {
+    "empty": "No number sequences",
+    "empty_hint": "Sequences appear here once a register or form uses numbering.",
     "title": "Numbering sequences",
     "note": "The next number of each document type and form. A change applies to the numbers issued from now on; issued numbers never change.",
     "col_key": "Key",
@@ -10230,6 +10241,20 @@
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
     "my_day_change_days": "Followed sites changed within (days)",
+    "cf_title": "Calendar feed: more kinds of lines",
+    "cf_note": "What else the personal calendar feed (ICS) carries besides planned work and permit expiry. Every kind is off by default and shows only your own rows. Saved with a reason and recorded in the settings history.",
+    "cf_dlp_end": "End of the defect liability period",
+    "cf_dlp_end_hint": "A line on the end date of the warranty or defect liability period, for the contracts you manage.",
+    "cf_tool_calibration": "Tool calibration due",
+    "cf_tool_calibration_hint": "A line on the next calibration date of tools and equipment you hold as custodian.",
+    "cf_meeting": "Meetings",
+    "cf_meeting_hint": "A line for each meeting you organise or attend.",
+    "cf_field_trip": "Field trips",
+    "cf_field_trip_hint": "A line for each vehicle booking where you are the engineer or the driver.",
+    "cf_vehicle_due": "Vehicle inspection and insurance due",
+    "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
+    "cf_pm_due": "Preventive maintenance due",
+    "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
@@ -10925,6 +10950,12 @@
     "unit_attempts": "attempts",
     "media_thumbnails_per_minute": "New thumbnails per person",
     "media_thumbnails_per_minute_hint": "How many thumbnails one person can ask the Media gallery to make in a minute. A thumbnail that is already made is always shown and never counted. Above the limit the system answers \"try again later\" for a new thumbnail, and the original file is still available. 0 means no limit.",
+    "rate_export_per_minute": "Exports per minute",
+    "rate_export_per_minute_hint": "How many exports one person can start in a minute. 0 means no limit.",
+    "rate_import_per_minute": "Imports per minute",
+    "rate_import_per_minute_hint": "How many imports one person can start in a minute. 0 means no limit.",
+    "rate_search_per_minute": "Searches per minute",
+    "rate_search_per_minute_hint": "How many searches one person can run in a minute. 0 means no limit.",
     "unit_hours": "hours",
     "unit_seconds": "seconds",
     "unit_rows": "rows",
