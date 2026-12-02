@@ -1,9 +1,7 @@
-# Table link source: warehouse item
+# contract_boq.warehouse_item_id as a Warehouse item field
 
-Follows the links guard (#2012). `contract_boq.warehouse_item_id` (migration 1130) is a text field that holds the warehouse item id, which the finance match already compares with the item id of the warehouse receipt lines. It was a guard baseline entry because no link typed it.
+Follows the links guard (#2012). `contract_boq.warehouse_item_id` (migration 1130) was a text field holding the warehouse item id, which the finance match compares with the item id of the warehouse receipt lines. The guard flagged it because no link typed it.
 
-Migration 3730 (additive, no grant change) adds one source to the table link picker of 1088 and 1089: `warehouse_item`, listing the active rows of the item master (`warehouse_items`: code and name, searchable, at most 500, ordered by code). The value is the item id. It adds `contract_boq.warehouse_item_id` to `register_table_links` (same_site off). Stored values do not change; the field becomes a picker with a label.
+The system already has a field type `warehouse_item` (the item picker, the label and the inactive-item check on save). Migration 3730 (additive) switches this one field to that type. Stored values do not change. It switches only when every stored value is empty or an existing item id; otherwise it leaves the field as text and raises a notice. No new table, no new link source, no config row, no grant. Removed from the guard baseline: contract_boq.warehouse_item_id (a field that is not `text` is not an untyped reference).
 
-Reused: the picker, `register_table_links`, `table_link_options` (replaced with one more branch; every earlier branch is unchanged), the Settings link list. Removed from the guard baseline: contract_boq.warehouse_item_id.
-
-The link row is configuration. Its merge waits for the owner's yes.
+An earlier version of this PR added a `warehouse_item` table-link source; it is removed because the field type already does the job.
