@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { RequiredMark } from './RequiredMark';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -142,6 +143,12 @@ function Cell({ col, value, onChange, id, ctx, lang }: { col: RegisterFieldColum
     case 'task': return typeof value === 'string' && ctx?.refs?.tasks?.[value]
       ? <span className="mono" data-testid={id}>{ctx.refs.tasks[value]}</span>
       : <input aria-label={aria} data-testid={id} className="input mono" placeholder={t('fieldTypes.task_hint')} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'issue': return typeof value === 'string' && ctx?.refs?.issues?.[value]
+      ? <span data-testid={id}>{ctx.refs.issues[value]}</span>
+      : <input aria-label={aria} data-testid={id} className="input mono" placeholder={t('fieldTypes.issue_hint')} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'risk': return typeof value === 'string' && ctx?.refs?.risks?.[value]
+      ? <span className="mono" data-testid={id}>{ctx.refs.risks[value]}</span>
+      : <input aria-label={aria} data-testid={id} className="input mono" placeholder={t('fieldTypes.risk_hint')} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
     default: return <input aria-label={aria} data-testid={id} className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
   }
 }
@@ -156,7 +163,7 @@ export function ChildListInput({ field, value, onChange, ctx, disabled }: { fiel
   return (
     <div className="overflow-x-auto" data-testid={id}>
       <table className="w-full text-sm">
-        <thead className="text-mute"><tr>{cols.map((c) => <th key={c.code} className="p-1 text-start">{label(i18n.language, c)}{c.required ? ' *' : ''}</th>)}<th /></tr></thead>
+        <thead className="text-mute"><tr>{cols.map((c) => <th key={c.code} className="p-1 text-start">{label(i18n.language, c)}{c.required && <RequiredMark />}</th>)}<th /></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={(r.id as string) ?? `new-${i}`} className="border-t border-line" data-testid={`${id}-row-${i}`}>
@@ -182,6 +189,8 @@ export function showCell(c: RegisterFieldColumn, v: unknown, lang: string, t: Re
   if (c.type === 'yes_no') return v ? t('common.yes') : t('common.no');
   if (c.type === 'user' && typeof v === 'string') return ctx?.refs?.users?.[v]?.display_name ?? v;
   if (c.type === 'task' && typeof v === 'string') return ctx?.refs?.tasks?.[v] ?? v;
+  if (c.type === 'issue' && typeof v === 'string') return ctx?.refs?.issues?.[v] ?? v;
+  if (c.type === 'risk' && typeof v === 'string') return ctx?.refs?.risks?.[v] ?? v;
   if (c.type === 'list') { const o = c.options?.find((x) => x.value === v); return o ? label(lang, o) : String(v); }
   return String(v);
 }

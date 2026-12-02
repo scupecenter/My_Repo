@@ -80,6 +80,19 @@ export class P4cService {
     return { items };
   }
 
+  /** GET /registers/site-linked/{site_id} (D60 phase 3): the records of a site per register with the records they point to; each register is filtered by the caller's rights. */
+  async siteLinked(auth: AuthContext, siteId: string): Promise<{ items: unknown[] }> {
+    if (!uuidSchema.safeParse(siteId).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT site_linked_records(${siteId}::uuid) AS r`);
+    return { items };
+  }
+
+  /** GET /registers/site-relations/{site_id} (L8): the relations map of a site, nodes (registers with records) and edges (declared links with exact counts). Read only. */
+  async siteRelations(auth: AuthContext, siteId: string): Promise<{ nodes: unknown[]; edges: unknown[] }> {
+    if (!uuidSchema.safeParse(siteId).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    return this.registers.call<{ nodes: unknown[]; edges: unknown[] }>(auth, Prisma.sql`SELECT site_relations_map(${siteId}::uuid) AS r`);
+  }
+
   /** GET /registers/{key}/links (D60): the declared links of the register (field, target register, check on or off). Needs the register view. */
   async registerLinks(auth: AuthContext, key: string): Promise<{ items: unknown[] }> {
     if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
@@ -103,10 +116,11 @@ export class P4cService {
     const text = oneParam(q, 'q');
     if (text && text.length > 100) throw problems.validation([{ path: '/q', code: 'invalid', message: 'q is up to 100 characters.' }]);
     await this.access.requireRegions(key, 'view');
-    const links = await this.registers.call<{ field: string; target_register: string }[]>(auth, Prisma.sql`SELECT register_links_of(${key}::text) AS r`);
+    const links = await this.registers.call<{ field: string; target_register: string; target_source?: string }[]>(auth, Prisma.sql`SELECT register_links_of(${key}::text) AS r`);
     const link = links.find((l) => l.field === field);
     if (!link) throw problems.notFound('link');
-    await this.access.requireRegions(link.target_register, 'view');
+    // migration 1088: a table link (target_source) names the view register of its source, or '' when the region rule alone decides
+    if (link.target_register) await this.access.requireRegions(link.target_register, 'view');
     const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT register_link_options(${key}::text, ${field}::text, ${site ?? null}::uuid, ${text ?? null}::text) AS r`);
     return { items };
   }
