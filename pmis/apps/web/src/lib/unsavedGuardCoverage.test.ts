@@ -26,8 +26,10 @@ const EXCLUDED: Record<string, string> = {
   'components/TaskRegisterFields.tsx': 'edit mode toggle; each field commits on change',
   'components/SitesBulkEdit.tsx': 'the bulk edit runs inside a FormDialog',
   'components/AnnouncementPopup.tsx': 'drafts are per announcement and live inside the popup dialog',
+  'components/CardTools.tsx': 'the editing flag only opens a small note panel (a note kept in this browser, 500 characters at most) with its own Save and Cancel buttons; nothing is sent to the server',
   // OPEN GAPS found by this scan, still to be wired (listed so the test stays honest; remove the entry when wired). None left: SlaRules and NavLayoutEditor are wired.
   'pages/settings/RecycleBin.tsx': 'row selector for a FormDialog',
+  'pages/settings/FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /unsavedGuard|useReportDirty/;

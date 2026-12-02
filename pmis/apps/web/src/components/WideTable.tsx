@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, NoResults } from '@/components/States';
 import { displayAttrs } from '@/components/TableStandard';
+import { pin, rowPad } from '@/components/TableKit';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
 
@@ -36,6 +37,8 @@ export interface WideCell {
 
 const HEAD = 30; // px: height of one header row, so the second and third header rows stick right under the first
 const NUM_W = 80, ID_W = 110;
+// the two frozen identity columns (row number, site code) use TableKit's pin offsets, so they sit exactly as in every other grid
+const FROZEN = [{ id: 'num', px: NUM_W, pinned: true }, { id: 'site', px: ID_W, pinned: true }];
 
 /**
  * The shared wide table (owner request 2026-11-22; generalised for every register and log by W2 of plan 2026-11-23-next-ui-cleanup): one row per
@@ -101,7 +104,7 @@ export function WideTable<R extends WideTableRow>({
       setEditing((cur) => (cur ? { ...cur, pending: false, error: m } : cur));
     }
   };
-  const stick = (left: number, z: number) => ({ position: 'sticky' as const, insetInlineStart: left, zIndex: z });
+  const stick = (id: 'num' | 'site', z: number) => ({ position: 'sticky' as const, insetInlineStart: pin(FROZEN.find((c) => c.id === id)!, false, FROZEN).style?.insetInlineStart, zIndex: z });
   const th = 'border-b border-e border-line bg-card2 px-2 text-xs font-semibold whitespace-nowrap';
   const minW = (c: WideColumn) => c.minWidth ?? 150;
   const name = (c: WideColumn, top: number, extra = '') => (
@@ -114,8 +117,8 @@ export function WideTable<R extends WideTableRow>({
         <table dir="ltr" aria-label={label} className="border-separate border-spacing-0 text-sm" data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
           <thead>
             <tr style={{ height: HEAD }}>
-              <th rowSpan={levels} scope="col" className={`${th} text-center`} style={{ ...stick(0, 40), top: 0, width: NUM_W, minWidth: NUM_W }} data-testid="wide-col-num"><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_all')} data-testid="wide-select-all" checked={rows.length > 0 && rows.every((r) => picked.has(r.key ?? r.code))} onChange={onPickAll} />#</span></th>
-              <th rowSpan={levels} scope="col" className={`${th} text-start`} style={{ ...stick(NUM_W, 40), top: 0, width: ID_W, minWidth: ID_W }} data-testid="wide-col-site">{idHeader}</th>
+              <th rowSpan={levels} scope="col" className={`${th} text-center`} style={{ ...stick('num', 40), top: 0, width: NUM_W, minWidth: NUM_W }} data-testid="wide-col-num"><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_all')} data-testid="wide-select-all" checked={rows.length > 0 && rows.every((r) => picked.has(r.key ?? r.code))} onChange={onPickAll} />#</span></th>
+              <th rowSpan={levels} scope="col" className={`${th} text-start`} style={{ ...stick('site', 40), top: 0, width: ID_W, minWidth: ID_W }} data-testid="wide-col-site">{idHeader}</th>
               {levels === 1
                 ? cols.map((c) => name(c, 0))
                 : groups.map((g, i) => <th key={i} colSpan={g.n} scope="colgroup" className={`${th} text-start text-mute`} style={{ position: 'sticky', top: 0, zIndex: 30, height: HEAD }} data-testid="wide-group">{g.top}</th>)}
@@ -143,14 +146,14 @@ export function WideTable<R extends WideTableRow>({
               const n = r.rowNo ?? i + 1;
               return (
                 <tr key={r.id} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`hover:bg-hover ${bg}`}>
-                  <td className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick(0, 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></td>
-                  <td className={`border-b border-e border-line px-2 ${bg}`} style={stick(NUM_W, 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></td>
+                  <td className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></td>
+                  <td className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></td>
                   {cols.map((c) => {
                     const x = cell(r, c);
                     const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{x.text || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
-                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason} className={`border-b border-e border-line px-2 ${display?.density === 'compact' ? 'py-0.5' : display?.density === 'normal' ? 'py-1' : 'py-1.5'} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
+                      <td key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason} className={`border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
                         {isEditing && x.edit && editing ? (
                           <span className="flex flex-col gap-0.5">
                           <span className="flex items-center gap-1">
