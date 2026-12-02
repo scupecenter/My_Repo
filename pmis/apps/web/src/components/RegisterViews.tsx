@@ -412,7 +412,7 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
                     ))}
                   </dl>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
-                    <StateChip tone={STATE_TONE[r.state]} data-testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</StateChip>
+                    <StateChip tone={STATE_TONE[r.state]} testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</StateChip>
                     {r.region_id ? <span data-testid={`register-gallery-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
                     {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                     {r.locked && <span className="chip bg-hover" data-testid={`register-gallery-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
@@ -565,7 +565,7 @@ export function RegisterFeed({ def, records, regionName, onOpen, partial }: {
                 aria-label={t('regviews.card', { code: r.site_code ?? '', title: titleOf(r) })}>
                 {r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}
                 <span className="font-medium" data-testid={`register-feed-title-${r.id}`}>{titleOf(r)}</span>
-                <StateChip tone={STATE_TONE[r.state]} data-testid={`register-feed-value-${r.id}-state`}>{t(`regState.${r.state}`)}</StateChip>
+                <StateChip tone={STATE_TONE[r.state]} testid={`register-feed-value-${r.id}-state`}>{t(`regState.${r.state}`)}</StateChip>
                 {r.region_id ? <span className="text-xs text-mute" data-testid={`register-feed-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
                 {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                 {r.locked && <span className="chip bg-hover" data-testid={`register-feed-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
