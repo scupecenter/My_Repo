@@ -12,8 +12,8 @@ import_batch_jobs, mi_apply_jobs, job_runs, log_integrity_runs and data_reset_re
 ## Not jobs
 `alert_rule_runs` (fire log) and `dash_snapshot_runs` (tick log) stay out.
 
-## Excluded
-The Jobs web screen (follows as its own PR on this API).
+## Web
+The Jobs screen at `/my-jobs` (`pages/MyJobs.tsx`, `api/jobs.ts`, mock `handlers.jobs.ts`, en and ar strings, test `MyJobs.test.tsx`). Own jobs by default; the check "everyone and the logs" asks `scope=all`. No navigation entry yet (route only, like My labels); a nav entry is a nav catalogue change for the owner.
 
 ## Rollout
 Additive function. No table, RLS or new permission key (admin.system_log exists). EXECUTE: `jobs_overview(text[], integer, boolean)` to pmis_definer and pmis_app, revoked from PUBLIC.
