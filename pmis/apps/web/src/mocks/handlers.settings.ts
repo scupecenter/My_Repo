@@ -665,7 +665,22 @@ let whiState = { version: 1, enabled: false, inspect_retro: false, reject_reason
 const whiView = () => ({ enabled: whiState.enabled, inspect_retro: whiState.inspect_retro, reject_reasons: whiState.reject_reasons, version: whiState.version, can_edit: true, updated_at: null, updated_by: null });
 let whaState = { version: 1, enabled: false, tolerance_pct: 0 };
 const whaView = () => ({ ...whaState, can_edit: true, updated_at: null, updated_by: null });
+let whdState = { version: 1, enabled: false, reasons: ['Short', 'Over', 'Damaged', 'Wrong item', 'Other'] };
+const whdView = () => ({ ...whdState, can_edit: true, updated_at: null, updated_by: null });
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ warehouse discrepancy reason codes (contract 0.15.3470)
+  http.get(`${B}/warehouse/inbound/discrepancy-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whdView(), tag(whdState.version)); }),
+  http.put(`${B}/warehouse/inbound/discrepancy-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whdState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; reasons?: string[]; reason?: string };
+    if (typeof b.enabled !== 'boolean' || !Array.isArray(b.reasons) || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    whdState = { version: whdState.version + 1, enabled: b.enabled, reasons: b.reasons };
+    return HttpResponse.json(whdView(), tag(whdState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/discrepancy-suggest`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [] }); }),
+  http.get(`${B}/warehouse/inbound/discrepancies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], totals: [] }); }),
   // ------------------------------------------------------------------ warehouse ASN (contract 0.15.3450)
   http.get(`${B}/warehouse/inbound/asn-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whaView(), tag(whaState.version)); }),
   http.put(`${B}/warehouse/inbound/asn-settings`, async ({ request }) => {

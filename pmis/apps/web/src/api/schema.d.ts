@@ -13455,6 +13455,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/discrepancy-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The discrepancy reason codes setting (0.15.3470) */
+        get: operations["getWhDiscrepancySettings"];
+        /** Set the discrepancy reason codes setting (reason, step-up, If-Match, audited) (0.15.3470) */
+        put: operations["setWhDiscrepancySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/discrepancy-suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Variance lines of a shipment with a suggested reason code (0.15.3470) */
+        get: operations["suggestWhDiscrepancies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/discrepancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Discrepancy report with totals per reason code (0.15.3470)
+         * @description The rows carry no region, so only a reader without a region limit sees them.
+         */
+        get: operations["listWhDiscrepancies"];
+        put?: never;
+        /**
+         * Record a discrepancy of a shipment (0.15.3470)
+         * @description Item master right of the Warehouse, reason, step-up, audited. The code must be on the list of Settings when the list is not empty.
+         */
+        post: operations["createWhDiscrepancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/discrepancies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a discrepancy or its claim status (0.15.3470) */
+        put: operations["updateWhDiscrepancy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/inbound/shipments": {
         parameters: {
             query?: never;
@@ -16842,6 +16918,66 @@ export interface components {
                 diff: number;
                 /** @enum {string} */
                 status: "matched" | "short" | "over" | "unexpected" | "not_received";
+            }[];
+        };
+        /** @description 0.15.3470. Setting `warehouse.discrepancy` (migration 3470). Off by default. */
+        WhDiscrepancyState: {
+            enabled: boolean;
+            reasons: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        WhDiscrepancyInput: {
+            enabled: boolean;
+            reasons: string[];
+            reason: string;
+        };
+        WhDiscrepancySaveInput: {
+            shipment_no: string;
+            /** Format: uuid */
+            item_id: string;
+            reason_code: string;
+            qty: number;
+            note?: string | null;
+            /** @enum {string} */
+            claim_status?: "open" | "claimed" | "resolved";
+            reason: string;
+        };
+        WhDiscrepancyRow: {
+            /** Format: uuid */
+            id: string;
+            shipment_no: string;
+            /** Format: uuid */
+            item_id: string;
+            item_code?: string;
+            reason_code: string;
+            qty: number;
+            note?: string;
+            /** @enum {string} */
+            claim_status: "open" | "claimed" | "resolved";
+            /** Format: date-time */
+            created_at?: string;
+        };
+        WhDiscrepancyReport: {
+            items: components["schemas"]["WhDiscrepancyRow"][];
+            totals: {
+                reason_code: string;
+                count: number;
+                qty: number;
+            }[];
+        };
+        WhDiscrepancySuggest: {
+            shipment_no: string;
+            items: {
+                /** Format: uuid */
+                item_id: string;
+                item_code: string;
+                qty: number;
+                status: string;
+                reason_code: string;
             }[];
         };
         WhItemVariantInput: {
@@ -55277,6 +55413,171 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhDiscrepancySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhDiscrepancyState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhDiscrepancySettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhDiscrepancyInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhDiscrepancyState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    suggestWhDiscrepancies: {
+        parameters: {
+            query: {
+                shipment_no: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhDiscrepancySuggest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWhDiscrepancies: {
+        parameters: {
+            query?: {
+                status?: "open" | "claimed" | "resolved";
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhDiscrepancyReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createWhDiscrepancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhDiscrepancySaveInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhDiscrepancyRow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    updateWhDiscrepancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhDiscrepancySaveInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhDiscrepancyRow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     listWhShipments: {

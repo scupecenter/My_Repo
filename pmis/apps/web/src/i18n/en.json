@@ -11462,5 +11462,31 @@
     "note_s": "Expected lines before arrival, receipt pre-fill and automatic variance. Off by default.",
     "readonly": "Only a System Admin can change this setting.",
     "confirm": "This changes the ASN setting and is recorded in the audit log."
+  },
+  "whDisc": {
+    "title": "Receipt discrepancies",
+    "note": "Record why a received quantity differs from the expected one, with a reason code, and follow the supplier claim. The suggestions come from the expected shipment (ASN) variance. Off by default in Settings, but you can record at any time.",
+    "shipment_no": "Shipment No.",
+    "suggest": "Show variance",
+    "reason": "Reason for the change",
+    "no_variance": "No difference found for this Shipment No.",
+    "code": "Reason code",
+    "record": "Record",
+    "report": "Recorded discrepancies",
+    "claim": "Claim status",
+    "cl_all": "All",
+    "cl_open": "Open",
+    "cl_claimed": "Claimed",
+    "cl_resolved": "Resolved",
+    "empty": "None recorded.",
+    "title_s": "Receipt discrepancy reason codes",
+    "note_s": "The list of reason codes for a receipt variance, used for supplier claims and reports. Off by default.",
+    "enabled": "Use reason codes",
+    "reasons_h": "Reason codes",
+    "remove": "Remove",
+    "reason_ph": "New code",
+    "add": "Add",
+    "readonly": "Only a System Admin can change this setting.",
+    "confirm": "This changes the reason codes and is recorded in the audit log."
   }
 }

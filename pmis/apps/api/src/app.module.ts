@@ -215,6 +215,8 @@ import { WhInboundController } from './warehouse-inbound/wh-inbound.controller';
 import { WhInboundService } from './warehouse-inbound/wh-inbound.service';
 import { WhAsnController } from './warehouse-inbound/wh-asn.controller';
 import { WhAsnService } from './warehouse-inbound/wh-asn.service';
+import { WhDiscrepancyController } from './warehouse-inbound/wh-discrepancy.controller';
+import { WhDiscrepancyService } from './warehouse-inbound/wh-discrepancy.service';
 import { WhInspectionController } from './warehouse-inbound/wh-inspection.controller';
 import { WhInspectionService } from './warehouse-inbound/wh-inspection.service';
 import { WhPackingController } from './warehouse-inbound/wh-packing.controller';
@@ -362,6 +364,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       WhPackingController, // 0.15.3250 (own line)
       WhInspectionController, // 0.15.3430 (own line)
       WhAsnController, // 0.15.3450 (own line)
+      WhDiscrepancyController, // 0.15.3470 (own line)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
@@ -422,6 +425,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       WhPackingService, // 0.15.3250 (own line)
       WhInspectionService, // 0.15.3430 (own line)
       WhAsnService, // 0.15.3450 (own line)
+      WhDiscrepancyService, // 0.15.3470 (own line)
       WhImportService, // 0.15.3380 (own line)
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538

@@ -34,6 +34,7 @@ info:
 
     ## Versions
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
+    - 0.15.3470 (2026-12-02): warehouse discrepancy reason codes (migration 3470, mirror `db/sql/3470_wh_discrepancy.sql`). Additive. Setting `warehouse.discrepancy` (off by default, a list of reason codes): `GET/PUT /warehouse/inbound/discrepancy-settings`. `GET /warehouse/inbound/discrepancy-suggest?shipment_no=` (the not matched lines of the ASN variance with a suggested code). `POST /warehouse/inbound/discrepancies` and `PUT /warehouse/inbound/discrepancies/{id}` (record or change one, with a claim status open, claimed, resolved). `GET /warehouse/inbound/discrepancies` (report with totals per reason code). New table `wh_discrepancies`. No new permission key.
     - 0.15.3450 (2026-12-02): warehouse advance shipping notice (migration 3450, mirror `db/sql/3450_wh_asn.sql`). Additive. Setting `warehouse.asn` (off by default): `GET/PUT /warehouse/inbound/asn-settings`. `PUT /warehouse/inbound/asn/{shipment_no}` replaces the expected lines of a shipment. `GET /warehouse/inbound/asn?shipment_no=` (receipt pre-fill). `GET /warehouse/inbound/asn-variance?shipment_no=` (expected against received per item). New table `wh_asn_lines`. No new permission key.
     - 0.15.3430 (2026-12-02): warehouse quality inspection on receipt (migration 3430, mirror `db/sql/3430_wh_receipt_inspection.sql`). Additive. Setting `warehouse.inspection` (off by default): `GET/PUT /warehouse/inbound/inspection-settings`. `GET /warehouse/inbound/inspections` (the queue of posted receipt lines: pending, partial, done). `POST /warehouse/inbound/inspections/{line_id}` accepts or rejects a quantity of a line; a rejected quantity goes to the quarantine (out of on_hand and available, into quarantine, with its serials) and leaves it through the quarantine exits; while the setting is ON a line not yet inspected is held out of the available stock (`wh_stock_levels` patched in place). New table `wh_line_inspections`. No new permission key (item master right of the Warehouse).
     - 0.15.3381 (2026-12-02): warehouse receipt form (no migration). Additive. `POST /warehouse/movements` takes the optional shipment fields `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date`, `parent_receipt_id` and `is_retro` (receipts; the P1 and P2 database rules apply). Web: Warehouse > Receive, single receipt form.
@@ -20664,6 +20665,130 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/discrepancy-settings:
+    get:
+      tags: [warehouse]
+      operationId: getWhDiscrepancySettings
+      summary: The discrepancy reason codes setting (0.15.3470)
+      x-db-path: wh_discrepancy_state
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhDiscrepancyState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setWhDiscrepancySettings
+      summary: Set the discrepancy reason codes setting (reason, step-up, If-Match, audited) (0.15.3470)
+      x-step-up: true
+      x-db-path: admin_set_wh_discrepancy
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhDiscrepancyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhDiscrepancyState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/discrepancy-suggest:
+    get:
+      tags: [warehouse]
+      operationId: suggestWhDiscrepancies
+      summary: Variance lines of a shipment with a suggested reason code (0.15.3470)
+      x-db-path: wh_discrepancy_suggest
+      parameters:
+      - {name: shipment_no, in: query, required: true, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The suggestions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhDiscrepancySuggest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/discrepancies:
+    get:
+      tags: [warehouse]
+      operationId: listWhDiscrepancies
+      summary: Discrepancy report with totals per reason code (0.15.3470)
+      description: The rows carry no region, so only a reader without a region limit sees them.
+      x-db-path: wh_discrepancy_report
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [open, claimed, resolved]}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhDiscrepancyReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [warehouse]
+      operationId: createWhDiscrepancy
+      summary: Record a discrepancy of a shipment (0.15.3470)
+      description: Item master right of the Warehouse, reason, step-up, audited. The code must be on the list of Settings when the list is not empty.
+      x-step-up: true
+      x-db-path: admin_save_wh_discrepancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhDiscrepancySaveInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhDiscrepancyRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/inbound/discrepancies/{id}:
+    put:
+      tags: [warehouse]
+      operationId: updateWhDiscrepancy
+      summary: Change a discrepancy or its claim status (0.15.3470)
+      x-step-up: true
+      x-db-path: admin_save_wh_discrepancy
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhDiscrepancySaveInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhDiscrepancyRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /warehouse/inbound/shipments:
     get:
       tags: [warehouse]
@@ -25951,6 +26076,80 @@ components:
               received: { type: number }
               diff: { type: number }
               status: { type: string, enum: [matched, short, over, unexpected, not_received] }
+    WhDiscrepancyState:
+      type: object
+      description: '0.15.3470. Setting `warehouse.discrepancy` (migration 3470). Off by default.'
+      required: [enabled, reasons, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        reasons: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    WhDiscrepancyInput:
+      type: object
+      required: [enabled, reasons, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        reasons: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 40 } }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhDiscrepancySaveInput:
+      type: object
+      required: [shipment_no, item_id, reason_code, qty, reason]
+      additionalProperties: false
+      properties:
+        shipment_no: { type: string, minLength: 1, maxLength: 60 }
+        item_id: { type: string, format: uuid }
+        reason_code: { type: string, minLength: 1, maxLength: 40 }
+        qty: { type: number, exclusiveMinimum: 0 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        claim_status: { type: string, enum: [open, claimed, resolved] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    WhDiscrepancyRow:
+      type: object
+      required: [id, shipment_no, item_id, reason_code, qty, claim_status]
+      properties:
+        id: { type: string, format: uuid }
+        shipment_no: { type: string }
+        item_id: { type: string, format: uuid }
+        item_code: { type: string }
+        reason_code: { type: string }
+        qty: { type: number }
+        note: { type: string }
+        claim_status: { type: string, enum: [open, claimed, resolved] }
+        created_at: { type: string, format: date-time }
+    WhDiscrepancyReport:
+      type: object
+      required: [items, totals]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WhDiscrepancyRow' } }
+        totals:
+          type: array
+          items:
+            type: object
+            required: [reason_code, count, qty]
+            properties:
+              reason_code: { type: string }
+              count: { type: integer }
+              qty: { type: number }
+    WhDiscrepancySuggest:
+      type: object
+      required: [shipment_no, items]
+      properties:
+        shipment_no: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [item_id, item_code, qty, status, reason_code]
+            properties:
+              item_id: { type: string, format: uuid }
+              item_code: { type: string }
+              qty: { type: number }
+              status: { type: string }
+              reason_code: { type: string }
     WhItemVariantInput:
       type: object
       required: [code, reason]
