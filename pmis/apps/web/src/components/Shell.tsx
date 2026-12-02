@@ -1,6 +1,7 @@
 import { useExtra } from '@/lib/uiExtras';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
+import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
 import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
@@ -35,6 +36,8 @@ import { NotificationBell } from './NotificationPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
 import { QuickTour } from './QuickTour';
+import { NavGadgets } from './NavGadgets';
+import { useFocusMode } from '@/lib/navGadgets';
 import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
@@ -71,6 +74,7 @@ function ShellFrame() {
   const nav = useNavigate();
   const loc = useLocation();
   const qc = useQueryClient();
+  const [focus] = useFocusMode();
   const logout = useLogout();
   // 0241: the menu style of the appearance profile is the default while the user has not switched the rail/pin in this browser
   const menuStyle = me.data?.user.appearance?.menu_style;
@@ -235,8 +239,9 @@ function ShellFrame() {
 
   return (
     <div className="flex min-h-screen">
-      {auto && <div className="hidden shrink-0 md:block" style={{ width: 56 }} aria-hidden />}
+      {auto && !focus && <div className="hidden shrink-0 md:block" style={{ width: 56 }} aria-hidden />}
       {skipOn && <a href="#main-content" data-testid="skip-link" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-dialog focus:rounded focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:shadow" onClick={(e) => { e.preventDefault(); document.getElementById("main-content")?.focus(); }}>{t("a11y.skip_to_content")}</a>}
+      {!focus && <>
       <aside ref={asideRef} data-testid="sidebar" data-auto={auto ? 'true' : 'false'} aria-label={t('nav.sidebar_label')} style={{ width: rail ? 56 : width }}
         onPointerDown={auto ? (e) => { if (e.pointerType === 'touch') setHover(true); } : undefined} onMouseEnter={auto ? () => setHover(true) : undefined} onMouseLeave={auto ? () => setHover(false) : undefined}
         onFocus={auto ? () => setHover(true) : undefined} onBlur={auto ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false); } : undefined}
@@ -247,6 +252,7 @@ function ShellFrame() {
         {!rail && import.meta.env.VITE_USE_MOCKS === 'true' && !HYBRID && <div className="border-t border-line px-4 py-3 text-xs text-faint">Synthetic data</div>}
         {!rail && <SidebarSplitter width={width} onChange={resize} asideRef={asideRef} />}
       </aside>
+      </>}
       {drawer && (
         <div className="fixed inset-0 z-overlay md:hidden" data-testid="sidebar-drawer-root">
           <button className="absolute inset-0 bg-scrim" aria-label={t('nav.close_menu')} tabIndex={-1} onClick={() => setDrawer(false)} />
@@ -261,7 +267,7 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
-        <header className="sticky top-0 z-dropdown flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
+        {!focus && <header className="sticky top-0 z-dropdown flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
           <TrainingPill />
@@ -304,12 +310,17 @@ function ShellFrame() {
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
-        </header>
+        </header>}
         {HYBRID && <div role="status" data-testid="hybrid-banner" className="border-b border-line bg-waitBg px-4 py-1 text-xs text-waitInk">{t('hybrid.banner')}</div>}
         <RouteAnnouncer />
         <AutoHints />
+
+
+        <PageTitle />
         <main id="main-content" tabIndex={-1} data-testid="main-content" className="p-6 outline-none"><Outlet context={{ items: sideItems }} /></main>
+
       </div>
+      <NavGadgets />
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />
