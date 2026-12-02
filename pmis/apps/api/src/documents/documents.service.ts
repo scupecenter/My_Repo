@@ -19,6 +19,7 @@ import { formatAllowed, sniff } from './sniff';
 import { StorageService, newObjectKey } from './storage.service';
 import { thumbKeysOf } from '../media/thumbs';
 import { suggestSlots } from './suggest';
+import { parseDevice, PhotoStampService, type SiteFacts } from '../media/photo-stamp.service';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
 
 /** 2600: the review state of a slot, derived from its current photos: any rejected one makes it rejected, all accepted makes it accepted, else pending. */
@@ -240,6 +241,7 @@ export class DocumentsService {
     private readonly view: TaskViewService,
     private readonly storage: StorageService,
     private readonly geo: GeoService,
+    private readonly stamp: PhotoStampService,
   ) {}
 
   // ----------------------------------------------------------------------------------------------------------------- task context
@@ -802,6 +804,20 @@ export class DocumentsService {
         throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${pr.maxMb} MB at most.`, extra: { max_size_mb: pr.maxMb } });
       }
     }
+    // N-132: the in-app camera rule of the type (photo_rules.camera_only) and the photo stamp check (distance to the site), before any byte is stored
+    const device = parseDevice(body);
+    let siteFacts: SiteFacts = { site_name: null, site_code: owner.site_code, site_lat: null, site_lon: null, task: owner.name_code };
+    let stampChk: Awaited<ReturnType<PhotoStampService['check']>> | null = null;
+    if (sn.image && slot.kind === 'photo') {
+      if (slot.camera_only && !device.in_app) {
+        const msg = 'This photo type is taken with the camera of the app: use the Camera button.';
+        throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'camera_only' }, errors: [{ path: '/in_app_camera', code: 'camera_only', message: msg }] });
+      }
+      const sr = await this.db.tx.$queryRaw<{ n: string | null; c: string | null; la: number | null; lo: number | null }[]>(Prisma.sql`
+        SELECT si.name AS n, si.site_code AS c, si.latitude::float8 AS la, si.longitude::float8 AS lo FROM document_slots s JOIN sites si ON si.id = s.site_id WHERE s.id = ${slotId}::uuid`);
+      if (sr[0]) siteFacts = { site_name: sr[0].n, site_code: sr[0].c ?? owner.site_code, site_lat: sr[0].la, site_lon: sr[0].lo, task: owner.name_code };
+      stampChk = await this.stamp.check(device, siteFacts);
+    }
     const current = slot.files.filter((f) => f.is_current).length;
     if (replaces === null && slot.max_files !== null && current >= slot.max_files) {
       const msg = `The slot holds ${slot.max_files} file(s) at most: replace one.`;
@@ -828,7 +844,9 @@ export class DocumentsService {
       throw e;
     }
     // Media geotag (0477): the point, the capture time and the media kind of an image are read from the bytes in hand (never fails the upload)
-    if (sn.image) await this.geo.record('document_file', fileId, file.buffer, sn.mime);
+    if (sn.image) await this.geo.record('document_file', fileId, file.buffer, sn.mime, device.lat !== null ? { lat: device.lat, lon: device.lon } : null);
+    // N-132: the camera record and, when the stamp setting is on, the stamped copy (the original above stays as uploaded; never fails the upload)
+    if (sn.image && stampChk) await this.stamp.apply('document_file', fileId, file.buffer, sn.mime, device, siteFacts, stampChk);
     // 0555: the uploader may mark this version as the signed and the stamped copy (form fields signed and stamped)
     const flag = (v: unknown) => v === true || v === 'true' || v === '1';
     if (body && (body.signed !== undefined || body.stamped !== undefined)) {
@@ -874,7 +892,7 @@ export class DocumentsService {
     return this.access.requireRegions(SITE_DOCS, 'download_documents');
   }
 
-  async download(auth: AuthContext, fileId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
+  async download(auth: AuthContext, fileId: string, variant?: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
     const regions = await this.downloadRegions();
     if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<(FileRow & { site_id: string; region_id: number; site_code: string; task_code: string | null; doc_code: string; candidate_label: string | null; slot_status: string })[]>(Prisma.sql`
@@ -888,7 +906,7 @@ export class DocumentsService {
     const f = rows[0] as (typeof rows)[number] & { storage_key?: string } | undefined;
     if (f && f.site_code === null) f.site_code = 'GLOBAL';
     if (!f || (regions !== null && f.region_id !== null && !regions.includes(f.region_id))) {
-      const photo = await this.downloadSnagPhoto(fileId, regions);
+      const photo = await this.downloadSnagPhoto(fileId, regions, variant);
       return photo ?? this.downloadBlank(fileId, regions);
     }
     const name = displayName({ site_code: f.site_code, task_code: f.task_code, doc_code: f.doc_code, candidate_label: f.candidate_label, approved_date: f.approved_date, uploaded_at: f.uploaded_at, ext: f.ext ?? 'bin', version: f.version, is_current: f.is_current, ordinal: f.ord });
@@ -896,6 +914,15 @@ export class DocumentsService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_file_download', 'document_file', ${f.id}::text, ${f.site_id}::uuid, ${f.region_id}::int,
       ${JSON.stringify({ file_id: f.id, download_name: name, original_name: f.original_name, version: f.version, is_current: f.is_current, size_bytes: Number(f.size_bytes), sha256: f.sha256, slot_status: f.slot_status })}::jsonb)`);
     void auth;
+    // N-132: ?variant=stamped serves the stamped copy of a photo (the original download is unchanged and stays the evidence)
+    const copy = variant === 'stamped' ? await this.stamp.copyOf('document_file', f.id) : null;
+    if (variant === 'stamped' && !copy) throw problems.notFound('This photo has no stamped copy.');
+    if (copy) {
+      return {
+        file: new StreamableFile(await this.storage.store.get(copy.key), { type: copy.mime, disposition: attachmentHeader(name.replace(/(\.[^.]+)$/, '_STAMPED$1')), length: copy.size }),
+        headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+      };
+    }
     const stream = await this.storage.store.get(f.storage_key as string);
     return {
       file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
@@ -904,7 +931,7 @@ export class DocumentsService {
   }
 
   /** A QC snag photo (Q132), served through the same download path and audit (SnagPhoto.file_id). Null when the id is not a visible snag photo. */
-  private async downloadSnagPhoto(id: string, regions: number[] | null): Promise<{ file: StreamableFile; headers: Record<string, string> } | null> {
+  private async downloadSnagPhoto(id: string, regions: number[] | null, variant?: string): Promise<{ file: StreamableFile; headers: Record<string, string> } | null> {
     const rows = await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`
       SELECT p.id::text AS id, p.snag_id::text AS snag_id, s.site_id::text AS site_id, s.region_id, si.site_code, s.scope, p.storage_key, p.mime_type, p.ext, p.size_bytes, p.sha256, p.uploaded_at, p.shot_type
       FROM snag_photos p JOIN snags s ON s.id = p.snag_id JOIN sites si ON si.id = s.site_id WHERE p.id = ${id}::uuid`);
@@ -916,6 +943,14 @@ export class DocumentsService {
     const name = displayName({ site_code: p.site_code, task_code: `SNAG-${p.scope}`, doc_code: p.snag_id.slice(0, 8).toUpperCase(), candidate_label: p.shot_type, approved_date: null, uploaded_at: p.uploaded_at, ext: p.ext ?? 'jpg', version: 1, is_current: true });
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_file_download', 'snag_photo', ${p.id}::text, ${p.site_id}::uuid, ${p.region_id}::int,
       ${JSON.stringify({ photo_id: p.id, snag_id: p.snag_id, download_name: name, sha256: p.sha256, size_bytes: Number(p.size_bytes) })}::jsonb)`);
+    const copy = variant === 'stamped' ? await this.stamp.copyOf('snag_photo', p.id) : null;
+    if (variant === 'stamped' && !copy) throw problems.notFound('This photo has no stamped copy.');
+    if (copy) {
+      return {
+        file: new StreamableFile(await this.storage.store.get(copy.key), { type: copy.mime, disposition: attachmentHeader(name.replace(/(\.[^.]+)$/, '_STAMPED$1')), length: copy.size }),
+        headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
+      };
+    }
     return {
       file: new StreamableFile(await this.storage.store.get(p.storage_key), { type: p.mime_type, disposition: attachmentHeader(name), length: Number(p.size_bytes) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },

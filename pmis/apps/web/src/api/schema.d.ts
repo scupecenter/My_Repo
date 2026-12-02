@@ -8247,6 +8247,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/stamp/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The photo stamp settings (0.15.2570)
+         * @description Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. Off by default.
+         */
+        get: operations["getMediaStampSettings"];
+        /**
+         * Set the photo stamp settings (reason, step-up, If-Match, audited) (0.15.2570)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_stamp_update` with before and after.
+         */
+        put: operations["setMediaStampSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/geo/status": {
         parameters: {
             query?: never;
@@ -25136,6 +25160,31 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        MediaStampSettingsInput: {
+            enabled: boolean;
+            /** @enum {string} */
+            corner: "top_left" | "top_right" | "bottom_left" | "bottom_right";
+            lines: ("site_name" | "site_code" | "coordinates" | "date_time" | "gps_accuracy" | "uploader" | "task")[];
+            radius_m: number;
+            /** @enum {string} */
+            outside_radius: "warn" | "block";
+            reason: string;
+        };
+        /** @description 0.15.2570. Setting `media.photo_stamp` (migration 2570). */
+        MediaStampSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            corner: "top_left" | "top_right" | "bottom_left" | "bottom_right";
+            lines: ("site_name" | "site_code" | "coordinates" | "date_time" | "gps_accuracy" | "uploader" | "task")[];
+            radius_m: number;
+            /** @enum {string} */
+            outside_radius: "warn" | "block";
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
         MediaGeoStatus: {
             scanned: number;
             with_location: number;
@@ -36310,6 +36359,19 @@ export interface operations {
                      * @description Set to upload a new version of an existing file.
                      */
                     replaces_file_group_id?: string;
+                    /** @description N-132: the photo was taken with the camera of the app. A slot whose type has photo_rules.camera_only refuses a photo without it (422 file_rejected, reason camera_only). */
+                    in_app_camera?: boolean;
+                    /** @description N-132: latitude of the phone when the photo was taken. */
+                    device_lat?: number;
+                    /** @description N-132: longitude of the phone when the photo was taken. */
+                    device_lon?: number;
+                    /** @description N-132: the accuracy the phone reported for that point, in metres. */
+                    device_accuracy_m?: number;
+                    /**
+                     * Format: date-time
+                     * @description N-132: when the phone took the photo (printed on the stamp when it is on).
+                     */
+                    captured_at?: string;
                 };
             };
         };
@@ -36747,7 +36809,10 @@ export interface operations {
     };
     downloadFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description N-132 (0.15.2570): `stamped` returns the stamped copy of a photo (404 when it has none). Without it the original is returned, unchanged. */
+                variant?: "stamped";
+            };
             header?: never;
             path: {
                 file_id: string;
@@ -45624,6 +45689,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaGeoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMediaStampSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaStampSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMediaStampSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaStampSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaStampSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -55928,6 +56049,9 @@ export interface operations {
                     device_lat?: number;
                     device_lon?: number;
                     in_app_camera?: boolean;
+                    device_accuracy_m?: number;
+                    /** Format: date-time */
+                    captured_at?: string;
                 };
             };
         };

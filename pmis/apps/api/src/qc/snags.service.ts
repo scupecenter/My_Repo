@@ -1,4 +1,5 @@
 import { GeoService } from '../media/geo.service';
+import { parseDevice, PhotoStampService, type SiteFacts } from '../media/photo-stamp.service';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -173,6 +174,7 @@ export class SnagsService {
     private readonly storage: StorageService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly geo: GeoService,
+    private readonly stamp: PhotoStampService,
   ) {}
 
   private async call<T>(auth: AuthContext, sql: Prisma.Sql): Promise<T> {
@@ -517,6 +519,12 @@ export class SnagsService {
     }
     const shot = typeof body?.shot_type === 'string' && body.shot_type.trim() !== '' ? body.shot_type.trim() : null;
     const num = (v: unknown): number | null => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+    // N-132: the camera record and the photo stamp check (distance to the site) before any byte is stored
+    const device = parseDevice(body);
+    const sr = await this.db.tx.$queryRaw<{ n: string | null; c: string | null; la: number | null; lo: number | null }[]>(Prisma.sql`
+      SELECT si.name AS n, si.site_code AS c, si.latitude::float8 AS la, si.longitude::float8 AS lo FROM snags s JOIN sites si ON si.id = s.site_id WHERE s.id = ${id}::uuid`);
+    const siteFacts: SiteFacts = { site_name: sr[0]?.n ?? null, site_code: sr[0]?.c ?? null, site_lat: sr[0]?.la ?? null, site_lon: sr[0]?.lo ?? null, task: 'SNAG' };
+    const stampChk = sn.image ? await this.stamp.check(device, siteFacts) : null;
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');
     await this.storage.store.put(key, file.buffer);
@@ -528,6 +536,7 @@ export class SnagsService {
       const pid = await this.call<string>(auth, Prisma.sql`SELECT qc_attach_photo(${id}::uuid, ${JSON.stringify(meta)}::jsonb)::text AS r`);
       // Media geotag (0477): the point of the file, else the device point of the in-app camera (never fails the upload)
       if (sn.image) await this.geo.record('snag_photo', pid, file.buffer, sn.mime, { lat: meta.device_lat, lon: meta.device_lon });
+      if (sn.image && stampChk) await this.stamp.apply('snag_photo', pid, file.buffer, sn.mime, device, siteFacts, stampChk);
       const after = await this.get(auth, id);
       const photo = (after.photos as { id: string }[]).find((p) => p.id === pid);
       if (!photo) throw problems.notFound();
