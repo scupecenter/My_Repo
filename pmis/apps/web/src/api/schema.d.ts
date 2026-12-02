@@ -15253,6 +15253,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/shift-handovers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The shift handover log of a site (0.15.2830, N-138)
+         * @description Needs `sites.view` in the site's region (otherwise 404). Newest first, at most 100 entries. `confirms` lists who read each submitted note; `confirmed_by_me` marks the caller's own read.
+         */
+        get: operations["listShiftHandovers"];
+        put?: never;
+        /**
+         * Write an end-of-shift note (0.15.2830, N-138)
+         * @description Needs `sites.edit` in the site's region (403 `action_forbidden`). With `submit` true the note is submitted at once and the next shift is notified. A draft can still be edited.
+         */
+        post: operations["addShiftHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/shift-handovers/{handover_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                handover_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Void a handover note (0.15.2830, N-138)
+         * @description Needs `sites.edit` in the site's region. A void hides the note; nothing is deleted.
+         */
+        delete: operations["voidShiftHandover"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft handover note (0.15.2830, N-138)
+         * @description Needs `sites.edit` in the site's region. Only a draft can be edited (409 `invalid_transition`).
+         */
+        patch: operations["updateShiftHandover"];
+        trace?: never;
+    };
+    "/sites/{site_id}/shift-handovers/{handover_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                handover_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a draft handover note (0.15.2830, N-138)
+         * @description Needs `sites.edit` in the site's region. Idempotent. On the first submit the users in the site's read scope (except the author) get an in-app notification (kind `shift_handover`).
+         */
+        post: operations["submitShiftHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/shift-handovers/{handover_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                handover_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm you read a submitted handover note (0.15.2830, N-138)
+         * @description Needs `sites.view` in the site's region. Idempotent per reader (one confirmation per handover and user). Only a submitted note can be confirmed (409 `invalid_transition`).
+         */
+        post: operations["confirmShiftHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{task_id}/checklist": {
         parameters: {
             query?: never;
@@ -19329,6 +19428,42 @@ export interface components {
             };
             /** Format: date-time */
             done_at: string | null;
+        };
+        ShiftHandoverList: {
+            /** Format: uuid */
+            site_id: string;
+            items: components["schemas"]["ShiftHandover"][];
+        };
+        ShiftHandover: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            site_id: string;
+            /** Format: date */
+            shift_date: string;
+            shift_label: string;
+            notes: string;
+            /** @enum {string} */
+            status: "draft" | "submitted";
+            /** Format: date-time */
+            submitted_at: string | null;
+            author: {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+            } | null;
+            confirms: {
+                /** Format: uuid */
+                user_id: string;
+                display_name: string;
+                /** Format: date-time */
+                confirmed_at: string;
+            }[];
+            confirmed_by_me: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         TaskChecklist: {
             /** Format: uuid */
@@ -57960,6 +58095,181 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listShiftHandovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The handover entries of the site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftHandoverList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addShiftHandover: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    shift_date?: string;
+                    shift_label: string;
+                    notes: string;
+                    submit?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The new handover entry. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftHandover"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    voidShiftHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                handover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry is voided. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateShiftHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                handover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    shift_date?: string;
+                    shift_label: string;
+                    notes: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftHandover"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    submitShiftHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                handover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The submitted entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftHandover"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    confirmShiftHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                handover_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry with the caller's confirmation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftHandover"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listTaskChecklist: {

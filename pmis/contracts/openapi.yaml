@@ -37,6 +37,8 @@ info:
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
+    - 0.15.2830 (2026-12-02): shift handover log (N-138; migration 2830, mirror `db/sql/2830_shift_handover.sql`). Additive. New tables `shift_handovers` (one end-of-shift note per site: shift date, label, notes, draft/submitted, soft void) and `shift_handover_confirms` (one read confirmation per reader, unique per handover and user). New `GET`/`POST /sites/{site_id}/shift-handovers`, `PATCH`/`DELETE /sites/{site_id}/shift-handovers/{handover_id}` (a draft only), `POST /sites/{site_id}/shift-handovers/{handover_id}/submit` and `/confirm`. Reading needs `sites.view` in the site's region (404 otherwise); writing needs `sites.edit` there (403 `action_forbidden`); confirming needs the read scope and is idempotent per reader. A submit notifies every user in the site's read scope except the author (in-app, kind `shift_handover`). The whole feature sits behind the setting `shift_handover.enabled` (default off). No grant, role or permission change; the tables join the sites part of the data reset plan (confirmations cascade with their handover).
+
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
@@ -23399,6 +23401,135 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /sites/{site_id}/shift-handovers:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [sites]
+      operationId: listShiftHandovers
+      summary: The shift handover log of a site (0.15.2830, N-138)
+      description: Needs `sites.view` in the site's region (otherwise 404). Newest first, at most 100 entries. `confirms` lists who read each submitted note; `confirmed_by_me` marks the caller's own read.
+      responses:
+        '200':
+          description: The handover entries of the site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftHandoverList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [sites]
+      operationId: addShiftHandover
+      summary: Write an end-of-shift note (0.15.2830, N-138)
+      description: Needs `sites.edit` in the site's region (403 `action_forbidden`). With `submit` true the note is submitted at once and the next shift is notified. A draft can still be edited.
+      x-db-path: shift_handover_add
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [shift_label, notes]
+              properties:
+                shift_date: {type: string, format: date}
+                shift_label: {type: string, minLength: 1, maxLength: 60}
+                notes: {type: string, minLength: 1, maxLength: 4000}
+                submit: {type: boolean}
+      responses:
+        '201':
+          description: The new handover entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftHandover'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sites/{site_id}/shift-handovers/{handover_id}:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: handover_id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [sites]
+      operationId: updateShiftHandover
+      summary: Edit a draft handover note (0.15.2830, N-138)
+      description: Needs `sites.edit` in the site's region. Only a draft can be edited (409 `invalid_transition`).
+      x-db-path: shift_handover_update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [shift_label, notes]
+              properties:
+                shift_date: {type: string, format: date}
+                shift_label: {type: string, minLength: 1, maxLength: 60}
+                notes: {type: string, minLength: 1, maxLength: 4000}
+      responses:
+        '200':
+          description: The updated entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftHandover'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [sites]
+      operationId: voidShiftHandover
+      summary: Void a handover note (0.15.2830, N-138)
+      description: Needs `sites.edit` in the site's region. A void hides the note; nothing is deleted.
+      x-db-path: shift_handover_void
+      responses:
+        '204': {description: The entry is voided.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /sites/{site_id}/shift-handovers/{handover_id}/submit:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: handover_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [sites]
+      operationId: submitShiftHandover
+      summary: Submit a draft handover note (0.15.2830, N-138)
+      description: Needs `sites.edit` in the site's region. Idempotent. On the first submit the users in the site's read scope (except the author) get an in-app notification (kind `shift_handover`).
+      x-db-path: shift_handover_submit
+      responses:
+        '200':
+          description: The submitted entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftHandover'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /sites/{site_id}/shift-handovers/{handover_id}/confirm:
+    parameters:
+    - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+    - {name: handover_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [sites]
+      operationId: confirmShiftHandover
+      summary: Confirm you read a submitted handover note (0.15.2830, N-138)
+      description: Needs `sites.view` in the site's region. Idempotent per reader (one confirmation per handover and user). Only a submitted note can be confirmed (409 `invalid_transition`).
+      x-db-path: shift_handover_confirm
+      responses:
+        '200':
+          description: The entry with the caller's confirmation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ShiftHandover'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /tasks/{task_id}/checklist:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -28317,6 +28448,43 @@ components:
               id: {type: string, format: uuid}
               display_name: {type: string}
         done_at: {type: [string, 'null'], format: date-time}
+    ShiftHandoverList:
+      type: object
+      required: [site_id, items]
+      properties:
+        site_id: {type: string, format: uuid}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ShiftHandover'}
+    ShiftHandover:
+      type: object
+      required: [id, site_id, shift_date, shift_label, notes, status, submitted_at, author, confirms, confirmed_by_me, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        site_id: {type: string, format: uuid}
+        shift_date: {type: string, format: date}
+        shift_label: {type: string}
+        notes: {type: string}
+        status: {type: string, enum: [draft, submitted]}
+        submitted_at: {type: [string, 'null'], format: date-time}
+        author:
+          type: [object, 'null']
+          required: [id, display_name]
+          properties:
+            id: {type: string, format: uuid}
+            display_name: {type: string}
+        confirms:
+          type: array
+          items:
+            type: object
+            required: [user_id, display_name, confirmed_at]
+            properties:
+              user_id: {type: string, format: uuid}
+              display_name: {type: string}
+              confirmed_at: {type: string, format: date-time}
+        confirmed_by_me: {type: boolean}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
     TaskChecklist:
       type: object
       required: [task_id, can_edit, done, total, items]
