@@ -816,6 +816,12 @@ describe("related records of a record (0324)", () => {
     const ok = await t.entry.api.call("get", `/registers/warehouse/${rec.body.entity_id}/related`);
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(ok.body.groups).toEqual([]);
+    // LH-2: paging parameters are checked
+    const rel = `/registers/warehouse/${rec.body.entity_id}/related`;
+    expect((await t.entry.api.call("get", rel).query({ limit: 0 })).status).toBe(422);
+    expect((await t.entry.api.call("get", rel).query({ offset: -1 })).status).toBe(422);
+    expect((await t.entry.api.call("get", rel).query({ group: "bad" })).status).toBe(422);
+    expect((await t.entry.api.call("get", rel).query({ limit: 5, offset: 0, group: "from:issues:risk_entity_id" })).body.groups).toEqual([]);
     expect((await t.entry.api.call("get", "/registers/warehouse/not-an-id/related")).status).toBe(422);
     expect((await t.entry.api.call("get", `/registers/Bad-Key/${rec.body.entity_id}/related`)).status).toBe(422);
     const none = await admin.api.call("get", `/registers/warehouse/${randomUUID()}/related`);
