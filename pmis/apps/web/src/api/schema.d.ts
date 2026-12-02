@@ -13240,6 +13240,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/inbound/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The inbound shipment setting (0.15.3240)
+         * @description Every signed-in user may read it. `enabled` is true by default (all shipment fields are optional); `required` lists the fields that count for `complete`.
+         */
+        get: operations["getWhInboundSettings"];
+        /**
+         * Set the inbound shipment setting (reason, step-up, If-Match, audited) (0.15.3240)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and unknown field codes are refused.
+         */
+        put: operations["setWhInboundSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/inbound/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receipts that miss a required shipment field (0.15.3240)
+         * @description Needs the warehouse module view; row-level security limits the rows to the caller's regions. Current receipts (PL, OPEN) that are not voided, newest first. Read only.
+         */
+        get: operations["getWhInboundReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/config-gaps": {
         parameters: {
             query?: never;
@@ -16369,6 +16413,47 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        WhInboundInput: {
+            enabled: boolean;
+            required: ("shipment_no" | "invoice_no" | "bol_awb_no" | "ship_date")[];
+            reason: string;
+        };
+        /** @description 0.15.3240. Setting `warehouse.inbound` (migration 3240). `enabled` is true by default. */
+        WhInboundState: {
+            enabled: boolean;
+            required: string[];
+            fields: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.3240. Receipts that miss a required shipment field. */
+        WhInboundReport: {
+            enabled: boolean;
+            required: string[];
+            total: number;
+            incomplete: number;
+            items: {
+                /** Format: uuid */
+                entity_id: string;
+                /** Format: uuid */
+                record_id: string;
+                record_type: string;
+                state: string;
+                /** Format: uuid */
+                site_id?: string;
+                doc_no?: string;
+                doc_date?: string;
+                shipment_no?: string;
+                invoice_no?: string;
+                bol_awb_no?: string;
+                /** Format: uuid */
+                parent_receipt_id?: string;
+                missing: string[];
+            }[];
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -54251,6 +54336,87 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWhInboundSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhInboundState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setWhInboundSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhInboundInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhInboundState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWhInboundReport: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhInboundReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

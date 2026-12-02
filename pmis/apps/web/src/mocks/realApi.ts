@@ -408,6 +408,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/warehouse/rma'],
   ['post', '/warehouse/rma/:id/status'],
   ['get', '/warehouse/config-gaps'],
+  // Contract 0.15.3240 (migration 3240; apps/api: warehouse-inbound): the inbound shipment setting and the completeness report.
+  ['get', '/warehouse/inbound/settings'],
+  ['put', '/warehouse/inbound/settings'],
+  ['get', '/warehouse/inbound/report'],
   // Contract 0.13.1 (follow-up B, Q270, migration 0067): the quarantine exit documents.
   ['post', '/warehouse/quarantine-exits'],
   // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.
