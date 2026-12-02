@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4430 (2026-12-03): U-04, one delivery record per notification and channel (migration 4430, mirror `db/sql/4430_notification_deliveries.sql`). Additive. New table `notification_deliveries` (in_app, push, mail, webhook; queued, sent, failed, skipped), written by database triggers and the push sender, read only through `GET /admin/notification-deliveries` (`getNotificationDeliveries`, System Admin or a delegate of admin.settings; filters channel, status, limit). No existing operation, field or grant changes.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -1008,6 +1009,25 @@ paths:
               schema: {$ref: '#/components/schemas/AdminWebPush'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/notification-deliveries:
+    get:
+      tags: [notifications]
+      operationId: getNotificationDeliveries
+      summary: Did the notification reach them, per channel (System Admin, read only)
+      description: 0.15.4430. Counts by channel and status, and the latest delivery rows with the person and the kind. 403 for anyone without admin.settings view.
+      parameters:
+        - {name: channel, in: query, required: false, schema: {type: string, enum: [in_app, push, mail, webhook]}}
+        - {name: status, in: query, required: false, schema: {type: string, enum: [queued, sent, failed, skipped]}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200':
+          description: The counts and rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationDeliveries'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/document-search-index:
     get:
       tags: [documents]
@@ -25747,6 +25767,40 @@ components:
         public_key: { type: [string, 'null'], description: 'The VAPID public key (public by design); null while push is off.' }
         count: { type: integer }
         this_browser: { type: boolean }
+    NotificationDeliveries:
+      type: object
+      additionalProperties: false
+      required: [counts, items]
+      properties:
+        counts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [channel, status, count]
+            properties:
+              channel: { type: string, enum: [in_app, push, mail, webhook] }
+              status: { type: string, enum: [queued, sent, failed, skipped] }
+              count: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, notification_id, kind, title, user, channel, status, attempts, next_attempt_at, last_error, created_at, updated_at]
+            properties:
+              id: { type: string, format: uuid }
+              notification_id: { type: string, format: uuid }
+              kind: { type: string }
+              title: { type: string }
+              user: { type: [object, 'null'], additionalProperties: true }
+              channel: { type: string, enum: [in_app, push, mail, webhook] }
+              status: { type: string, enum: [queued, sent, failed, skipped] }
+              attempts: { type: integer }
+              next_attempt_at: { type: [string, 'null'], format: date-time }
+              last_error: { type: [string, 'null'] }
+              created_at: { type: string, format: date-time }
+              updated_at: { type: string, format: date-time }
     AdminWebPush:
       type: object
       additionalProperties: false

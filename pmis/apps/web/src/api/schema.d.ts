@@ -264,6 +264,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notification-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Did the notification reach them, per channel (System Admin, read only)
+         * @description 0.15.4430. Counts by channel and status, and the latest delivery rows with the person and the kind. 403 for anyone without admin.settings view.
+         */
+        get: operations["getNotificationDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/document-search-index": {
         parameters: {
             query?: never;
@@ -16773,6 +16793,38 @@ export interface components {
             count: number;
             this_browser: boolean;
         };
+        NotificationDeliveries: {
+            counts: {
+                /** @enum {string} */
+                channel: "in_app" | "push" | "mail" | "webhook";
+                /** @enum {string} */
+                status: "queued" | "sent" | "failed" | "skipped";
+                count: number;
+            }[];
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                notification_id: string;
+                kind: string;
+                title: string;
+                user: {
+                    [key: string]: unknown;
+                } | null;
+                /** @enum {string} */
+                channel: "in_app" | "push" | "mail" | "webhook";
+                /** @enum {string} */
+                status: "queued" | "sent" | "failed" | "skipped";
+                attempts: number;
+                /** Format: date-time */
+                next_attempt_at: string | null;
+                last_error: string | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+            }[];
+        };
         AdminWebPush: {
             enabled: boolean;
             subscriptions: number;
@@ -31625,6 +31677,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getNotificationDeliveries: {
+        parameters: {
+            query?: {
+                channel?: "in_app" | "push" | "mail" | "webhook";
+                status?: "queued" | "sent" | "failed" | "skipped";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts and rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDeliveries"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDocumentSearchIndex: {
