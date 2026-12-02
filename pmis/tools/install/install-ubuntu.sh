@@ -1053,6 +1053,20 @@ Settings:        $CONF_DIR/pmis.env (secrets; readable by root and the API servi
 Upgrade later:   git pull, then run this script again and press Enter at each question
 Security:        $( [[ ${HARDENING:-on} != off ]] && echo "automatic security updates on, fail2ban watches SSH" || echo "host hardening skipped (HARDENING=off)" )
 EOF
+cat <<EOF
+
+Keep an offline copy (paper or a USB stick in a safe, NOT on this server). Without it a lost disk means lost
+data and every user signs up for two-factor again. The values are in $CONF_DIR/pmis.env and stay on the server:
+  - DB_PASSWORD         the database password
+  - FILE_ENC_KEY        encrypts the uploaded documents (keep FILE_ENC_KEY_ID and FILE_ENC_OLD_KEYS with it)
+  - LOG_HMAC_KEY        masks identifiers in the security log
+  - TOTP_ENC_KEY        encrypts the two-factor secrets
+  - PMIS_CONTEXT_KEY    signs each database session
+When install-db-backup.sh ran, also copy the backup cipher keys in /etc/pgbackrest/conf.d/secret.conf; a backup
+cannot be read without them.
+Check the permissions of these files at any time:  sudo bash tools/install/check-secrets.sh
+Rotate the keys as docs/ops/key-rotation.md describes.
+EOF
 # S-4: password sign-in over SSH is the most common way into a server like this. The installer does not change sshd (a wrong
 # edit locks everyone out); it prints the recommendation instead.
 warn "SSH: once signing in with a key works, turn password sign-in off (PasswordAuthentication no in sshd_config, then reload ssh)."
