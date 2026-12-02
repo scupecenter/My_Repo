@@ -67,7 +67,7 @@ BEGIN
     PERFORM public.wf_err('reason_required', jsonb_build_object('detail', 'A reason is required.'));
   END IF;
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('meetings.features') THEN
-    PERFORM public.wf_err('version_conflict', jsonb_build_object('detail', 'The meeting settings changed since they were read.'));
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The meeting settings changed since they were read.'));
   END IF;
   cur := public.meetings_features();
   before := cur;
@@ -264,7 +264,7 @@ BEGIN
   IF m.created_by <> a THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the organizer changes the meeting.')); END IF;
   IF m.status = 'cancelled' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The meeting is cancelled.')); END IF;
   IF p_version IS NOT NULL AND p_version <> m.version THEN
-    PERFORM public.wf_err('version_conflict', jsonb_build_object('detail', 'The meeting changed since it was read.'));
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The meeting changed since it was read.'));
   END IF;
   IF p_title IS NULL OR char_length(btrim(p_title)) > 200 OR btrim(p_title) = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A title of 1 to 200 characters.'));
@@ -332,7 +332,7 @@ BEGIN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the organizer writes the minutes.'));
   END IF;
   IF p_version IS NOT NULL AND p_version <> m.version THEN
-    PERFORM public.wf_err('version_conflict', jsonb_build_object('detail', 'The meeting changed since it was read.'));
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The meeting changed since it was read.'));
   END IF;
   UPDATE public.meetings SET minutes = NULLIF(left(coalesce(p_minutes, ''), 20000), ''), minutes_at = now(), minutes_by = a,
          updated_at = now(), version = version + 1 WHERE id = p_meeting;
