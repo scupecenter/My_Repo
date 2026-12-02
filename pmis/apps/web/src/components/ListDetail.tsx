@@ -12,9 +12,11 @@ const WIDTH: Record<'narrow' | 'medium' | 'wide', string> = { narrow: 'lg:grid-c
  * (below the list on a phone). J and K (or the arrow keys) move the choice, Escape closes the pane. Layout only: the rows and the pane content
  * come from the screen, so what a person sees here is exactly what the screen already lets them see. The side peek of other screens must reuse this component.
  */
-export function ListDetail({ items, selected, onSelect, detail, width = 'medium', openFirst = false, testid, footer }: {
+export function ListDetail({ items, selected, onSelect, detail, width = 'medium', openFirst = false, testid, footer, listLabel, paneLabel }: {
   items: ListDetailItem[]; selected: string; onSelect: (id: string) => void; detail: (id: string) => ReactNode;
   width?: 'narrow' | 'medium' | 'wide'; openFirst?: boolean; testid: string; footer?: ReactNode;
+  /** names of the two sides for screen readers; the Sites defaults stay for the first adopter */
+  listLabel?: string; paneLabel?: string;
 }) {
   const { t } = useTranslation();
   const list = useRef<HTMLUListElement>(null);
@@ -35,7 +37,7 @@ export function ListDetail({ items, selected, onSelect, detail, width = 'medium'
   return (
     <div className={`grid gap-3 ${selected ? WIDTH[width] : ''}`} data-testid={testid} data-pane={selected ? 'open' : 'closed'}>
       <div className="card overflow-hidden">
-        <ul ref={list} role="listbox" aria-label={t('listDetail.list')} tabIndex={0} onKeyDown={key} data-testid={`${testid}-list`} className="max-h-[70vh] overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <ul ref={list} role="listbox" aria-label={listLabel ?? t('listDetail.list')} tabIndex={0} onKeyDown={key} data-testid={`${testid}-list`} className="max-h-[70vh] overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-accent">
           {items.map((it) => (
             <li key={it.id} role="option" aria-selected={it.id === selected} data-id={it.id} data-testid={`${testid}-row-${it.id}`} onClick={() => onSelect(it.id)}
               className={`flex cursor-pointer items-center gap-2 border-b border-line px-3 py-2 ${it.id === selected ? 'bg-accentSoft' : 'hover:bg-black/5'}`}>
@@ -47,7 +49,7 @@ export function ListDetail({ items, selected, onSelect, detail, width = 'medium'
         {footer}
       </div>
       {selected && (
-        <aside className="card space-y-2 p-3" role="complementary" aria-label={t('listDetail.pane')} data-testid={`${testid}-pane`}>
+        <aside className="card space-y-2 p-3" role="complementary" aria-label={paneLabel ?? t('listDetail.pane')} data-testid={`${testid}-pane`}>
           <div className="flex justify-end">
             <Tip text={t('listDetail.close')}><button type="button" className="btn px-2 py-1" aria-label={t('listDetail.close')} data-testid={`${testid}-close`} onClick={() => onSelect('')}><X size={14} aria-hidden /></button></Tip>
           </div>

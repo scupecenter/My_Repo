@@ -1,5 +1,5 @@
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
-import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, Pencil } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, Clock, Columns3, Inbox, List, PanelRight, Pencil } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import type { TaskSummary } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
 import { MyDayStrip } from '@/components/MyDayStrip';
 import { MyWorkCalendar } from '@/components/MyWorkCalendar';
+import { MyWorkListDetail } from '@/components/MyWorkListDetail';
 import { PersonTag } from '@/components/PersonTag';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from '@/components/TaskTiming';
@@ -85,6 +86,7 @@ export function MyWork() {
   // F5 (0.15.32): List (the three buckets) or Board (the tasks board by approval state); the layout, the "mine" switch and the F3 tree live in the URL
   const [sp, setSp] = useSearchParams();
   const board = sp.get('layout') === 'board';
+  const split = sp.get('layout') === 'split';
   const mine = sp.get('mine') === 'true';
   const adv = sp.get('adv') ?? '';
   // Item 9: the segment of the group summary bars that filters every group (kept in the URL, like the other filters of the screen)
@@ -106,10 +108,11 @@ export function MyWork() {
   const clearAll = () => setParams({ q: '', adv: '' });
   const myViews: ViewOption[] = [
     { id: 'list', label: t('board.list'), hint: t('view.mywork_list_hint'), icon: <List size={14} />, testid: 'my-work-layout-list' },
+    { id: 'split', label: t('listDetail.title'), hint: t('listDetailTasks.view_hint'), icon: <PanelRight size={14} />, testid: 'my-work-layout-split' },
     { id: 'board', label: t('board.board'), hint: t('view.mywork_board_hint'), icon: <Columns3 size={14} />, testid: 'my-work-layout-board' },
   ];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
-  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
+  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : split ? 'split' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' || id === 'split' ? id : '' }) }} table={board || split ? undefined : tbl} grouped />;
   let n = 0;
   return (
     <div className="space-y-4" data-testid="page-my-work">
@@ -135,7 +138,21 @@ export function MyWork() {
           </div>
           <TasksBoard query={{ filter: adv || undefined, mine: mine || undefined }} />
         </div>
-      ) : (<>
+      ) : split ? (<>
+      <TableToolbar testid="my-work-toolbar"
+        views={<SavedViews screen="my-work" value={{ q, ...(advTree ? { advanced: advTree } : {}) }} empty={LIST_EMPTY} table={tbl}
+          onApply={(v) => setParams({ q: String((v as Record<string, unknown>).q ?? ''), adv: encodeFilter((v as { advanced?: FilterTree }).advanced) })} />}
+        search={<SearchBox testid="my-work-search" value={q} onChange={(v) => setParams({ q: v })} />}
+        filter={<UnifiedFilter screen="tasks-board" value={advTree} onChange={(tree) => setParams({ adv: encodeFilter(tree) })} onClearAll={clearAll} />}
+        extra={<PastedChip search={late.data?.search ?? doNow.data?.search ?? waiting.data?.search} />}
+        count={<TableCount testid="my-work-count" noun="tasks" total={screenTotal} filtered={filtered} active={active} onClear={clearAll} />}
+        layout={switcher} />
+      <MyWorkListDetail buckets={BUCKETS.map(([id]) => ({ id, items: qs[id].data?.items ?? [] }))} slaPick={slaPick} onOpen={setOpen} />
+      <TaskDrawer taskId={open} onClose={() => setOpen(null)} />
+      {loaded && total === 0 && !active && (
+        <div className="card p-10 text-center" data-testid="my-work-empty"><Check className="mx-auto" /><h2 className="font-bold">{t('myWork.empty_title')}</h2><p className="text-mute">{t('myWork.empty_body')}</p></div>
+      )}
+      </>) : (<>
       <TableToolbar testid="my-work-toolbar"
         views={<SavedViews screen="my-work" value={{ q, ...(advTree ? { advanced: advTree } : {}) }} empty={LIST_EMPTY} table={tbl}
           onApply={(v) => setParams({ q: String((v as Record<string, unknown>).q ?? ''), adv: encodeFilter((v as { advanced?: FilterTree }).advanced) })} />}
