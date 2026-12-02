@@ -3,7 +3,7 @@
 --   live {enabled} - the screens open the live stream (GET /live/stream) and refresh the affected records and lists at once. Default on; off: only the normal refresh stays.
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
--- Mirror: db/sql/1164_ui_live_updates.sql (kept byte-identical).
+-- Mirror: db/sql/1165_ui_live_updates.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
