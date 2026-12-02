@@ -14,11 +14,15 @@ Source: unification proposal U-25 (unification-opportunities-2026-12-02). Approv
 | meeting | register meetings | meeting_date, organiser as the person |
 | tool_calibration | register tools_equipment | next_due_date, custodian as the person |
 | dlp_end | register warranty_dlp | end_date |
+| holiday | holidays (work calendars) | reference data, readable by the application role |
+| absence | absences, only through `rsn_visible_absences()` | the caller's own, those of the people they lead, all for a System Admin (the rule of the absences API) |
 
 The function is `SECURITY INVOKER`: the caller sees exactly what their own row security shows. It reads only `register_records` and `vehicle_reservations`, which the application role can already read.
 
-## Not in step 1, and why
-Absences, holidays and work calendars, the daily plan, preventive-maintenance schedules, capacity and SLA due dates are readable by the application role only through definer functions with their own access checks. Reading them in one function would decide who sees whose absence or plan, a rights decision for the owner. They join as extra branches once Ahmed decides (each branch keeps the existing check of its own reader).
+## Step 3a (released by the owner at 01:07, no widening)
+Holidays are reference data the application role already reads. Absences are read only through `rsn_visible_absences()` (0140), the reader behind the absences API: own, the people the caller leads (`rsn_leads_person`), all for a System Admin. The branch is skipped without a signed-in actor and when a site filter is given (an absence has no site). It cannot show an absence that `GET /absences` would not.
+
+Still to join, each through the reader that already holds its rule (no new rule): the daily plan (`daily_plan_json`, region and `dp_right` checks), preventive-maintenance schedules (settings `pm.schedules`), capacity, SLA due dates. These return jsonb or sit in settings, so each branch needs its shape read first.
 
 ## Plan
 1. Step 1 (this PR, migration 4031): the function and its test.
@@ -26,4 +30,4 @@ Absences, holidays and work calendars, the daily plan, preventive-maintenance sc
 3. Step 3: the definer-only stores, after the owner's decision.
 
 ## Not changed
-No table, setting key, role or permission. One `EXECUTE` grant for the new read function (definer and application role), as for `alias_norm` and `entity_alias_resolve`. No existing function or endpoint changes.
+No table, setting key, role or permission; no widening of who sees what. One `EXECUTE` grant for the new read function (definer and application role), as for `alias_norm` and `entity_alias_resolve`. No existing function or endpoint changes.

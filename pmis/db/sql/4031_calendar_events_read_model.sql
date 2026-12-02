@@ -10,16 +10,19 @@
 --   calendar_events(p_from date, p_to date, p_site uuid DEFAULT NULL) returns
 --     source (the store), kind, ref_id (the id in that store), who_user_id (person when the line has one), vehicle_entity_id (vehicle when it has one),
 --     site_id, title (a fixed code, never record text), from_date, to_date (both inclusive).
---   kinds: vehicle_booking (vehicle_reservations, state reserved), field_trip (Car Dispatcher booking, not cancelled or rejected), vehicle_inspection and
+--   kinds: absence, holiday, vehicle_booking (vehicle_reservations, state reserved), field_trip (Car Dispatcher booking, not cancelled or rejected), vehicle_inspection and
 --   vehicle_insurance (Car Dispatcher vehicles), meeting, tool_calibration, dlp_end.
--- NOT in step 1 (their stores are readable only through definer functions, so reading them here would be a rights decision for the owner): absences,
--- holidays and work calendars, the daily plan, preventive-maintenance schedules, capacity, SLA due dates. They join as further branches once decided.
+-- Step 3a (released by the owner, no widening): holiday (the holidays table, reference data) and absence (only through rsn_visible_absences(), the reader of
+-- the absences API: own, led people, all for a System Admin). Still to join, each through the reader that already holds its rule: daily plan, PM schedules,
+-- capacity, SLA due dates.
 -- Execute is granted to the definer role and the application role, as for the other read functions (alias_norm, entity_alias_resolve).
 
 CREATE OR REPLACE FUNCTION calendar_events(p_from date, p_to date, p_site uuid DEFAULT NULL)
 RETURNS TABLE (source text, kind text, ref_id text, who_user_id uuid, vehicle_entity_id uuid, site_id uuid, title text, from_date date, to_date date)
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
-  SELECT x.* FROM (
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+#variable_conflict use_column
+BEGIN
+  RETURN QUERY SELECT x.* FROM (
     -- the vehicle is held for these dates (derived from the booking, the no-overlap store)
     SELECT 'vehicle_reservations'::text AS source, 'vehicle_booking'::text AS kind, vr.id::text AS ref_id,
            CASE WHEN b.data->>'driver_user_id' ~ '^[0-9a-fA-F-]{36}$' THEN (b.data->>'driver_user_id')::uuid END AS who_user_id,
@@ -59,9 +62,19 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
     SELECT 'register_records', 'dlp_end', r.id::text, NULL::uuid, NULL::uuid, r.site_id, 'Warranty / DLP ends', (r.data->>'end_date')::date, (r.data->>'end_date')::date
     FROM public.register_records r
     WHERE r.register_key = 'warranty_dlp' AND r.is_current AND r.data->>'end_date' ~ '^\d{4}-\d{2}-\d{2}$'
+    UNION ALL
+    -- holidays: reference data of the work calendars, readable by the application role (read only there)
+    SELECT 'holidays', 'holiday', h.id::text, NULL::uuid, NULL::uuid, NULL::uuid, 'Holiday', h.date, h.date
+    FROM public.holidays h
   ) x
-  WHERE x.from_date <= p_to AND x.to_date >= p_from AND (p_site IS NULL OR x.site_id = p_site)
-$$;
+  WHERE x.from_date <= p_to AND x.to_date >= p_from AND (p_site IS NULL OR x.site_id = p_site);
+  -- absences: only through rsn_visible_absences() (0140), the reader of the absences API: the caller's own, those of the people they lead, all for a
+  -- System Admin. No new rule: this branch cannot show an absence that GET /absences would not. A call without a signed-in actor gets none.
+  IF public.app_actor() IS NOT NULL AND p_site IS NULL THEN
+    RETURN QUERY SELECT 'absences'::text, 'absence'::text, ab.id::text, ab.user_id, NULL::uuid, NULL::uuid, 'Absence'::text, ab.from_date, ab.to_date
+    FROM public.rsn_visible_absences() ab WHERE ab.from_date <= p_to AND ab.to_date >= p_from;
+  END IF;
+END $$;
 COMMENT ON FUNCTION calendar_events(date, date, uuid) IS 'U-25 (4031): one shape for the dated lines of vehicles and people over a period. SECURITY INVOKER: the caller sees only what their own row security shows. Step 1 reads register_records and vehicle_reservations only.';
 
 DO $$

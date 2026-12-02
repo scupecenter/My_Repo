@@ -20,11 +20,21 @@ describe('calendar_events', () => {
   it('returns the one shape, only the known kinds and sources, and an empty list for an empty period', async () => {
     const all = await q<{ source: string; kind: string; from_date: string | null; to_date: string | null }>(db, `SELECT source, kind, from_date::text, to_date::text FROM calendar_events('2000-01-01', '2100-01-01')`);
     for (const r of all) {
-      expect(['vehicle_reservations', 'register_records']).toContain(r.source);
-      expect(['vehicle_booking', 'field_trip', 'vehicle_inspection', 'vehicle_insurance', 'meeting', 'tool_calibration', 'dlp_end']).toContain(r.kind);
+      expect(['vehicle_reservations', 'register_records', 'holidays', 'absences']).toContain(r.source);
+      expect(['absence', 'holiday', 'vehicle_booking', 'field_trip', 'vehicle_inspection', 'vehicle_insurance', 'meeting', 'tool_calibration', 'dlp_end']).toContain(r.kind);
       expect(r.from_date! <= r.to_date!).toBe(true);
     }
     expect(await q(db, `SELECT 1 FROM calendar_events('1900-01-01', '1900-01-02')`)).toHaveLength(0);
+  });
+
+  it('reads absences only through the absences reader (none without a signed-in actor)', async () => {
+    const { plainAdmin } = await import('./wf-helpers');
+    const admin = await plainAdmin(app, db);
+    const uid = admin.user.id;
+    await db.query(`INSERT INTO absences (user_id, kind, from_date, to_date, recorded_by) VALUES ($1, 'annual', '2031-03-03', '2031-03-05', $1)`, [uid]);
+    // no signed-in actor (the plain database session): the absence branch gives nothing
+    expect(await q(db, `SELECT 1 FROM calendar_events('2031-03-01', '2031-03-31') WHERE kind = 'absence'`)).toHaveLength(0);
+    await db.query(`DELETE FROM absences WHERE user_id = $1 AND from_date = '2031-03-03'`, [uid]);
   });
 
   it('is a read function that runs as the caller (no definer), owned by the definer role, executable by the application role', async () => {
