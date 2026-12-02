@@ -321,6 +321,8 @@ describe('hybrid mode list', () => {
       'GET /warehouse/reorder-limits',
       'PUT /warehouse/reorder-limits/:id',
       'GET /warehouse/rma',
+      'GET /warehouse/rma/suppliers',
+      'GET /warehouse/rma/prefill',
       'POST /warehouse/rma',
       'POST /warehouse/rma/:id/status',
       'GET /warehouse/config-gaps',
