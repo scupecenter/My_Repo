@@ -352,7 +352,7 @@ export function RegisterCalendar({ def, records, field, onOpen, partial }: {
   });
   return (
     <section className="card p-3" data-testid="register-calendar-card" aria-label={t('calview.title')}>
-      <CalendarGrid testid="register-calendar" items={items} onOpen={onOpen} screen={`register:${def.key}`}
+      <CalendarGrid testid="register-calendar" items={items} onOpen={onOpen} screen={`register:${def.register_key}`}
         head={partial ? <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-calendar-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span> : undefined} />
     </section>
   );
