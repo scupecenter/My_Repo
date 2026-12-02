@@ -28,7 +28,6 @@ export function TemplateMappingPanel() {
     <div data-testid="page-template-mapping">
       <p className="mb-3 text-sm text-mute">{t('tmap.subtitle')}</p>
       <TabList className="mb-3 flex gap-1 border-b border-line">
-      <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
         {TABS.map((x) => (
           <button key={x} role="tab" aria-selected={tab === x} data-testid={`tmap-tab-${x}`} className={`px-3 py-2 text-sm font-semibold ${tab === x ? 'border-b-2 border-accent text-accent' : 'text-mute'}`}
             onClick={() => setSp((p) => { const n = new URLSearchParams(p); n.set('tab', x); return n; }, { replace: true })}>{t(`tmap.tab_${x}`)}</button>
