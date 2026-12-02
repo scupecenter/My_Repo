@@ -116,6 +116,7 @@ info:
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
     - 0.15.1172 (2026-11-30): FR-7 phase 1, one read model of the approval levels (migration 1167, mirror `db/sql/1166_level_engine_overview.sql`). Additive. `GET /matrix/levels` (`getLevelOverview`): the two fixed levels (Data Entry, Data Reviewer and Approver) and, for the workflow tasks and for each register, how many active Responsibility Matrix cells use the rule `any_one` or `all_members` at each level. Same gate as `GET /matrix/simulate` (System Admin or a delegate of the Responsibility Matrix, 403 otherwise). Reads only: no table, no function that decides who may act and no grant changes. Later phases (one engine behind the task, register and snag paths; editing the rule, claim, delegate and cover) change who may approve and wait for the owner's explicit go.
     - 0.15.585 (2026-11-28): per-user dashboard widgets (migration 0717, mirror `db/sql/716_dash_user_widgets.sql`). Additive. `GET /me/dashboard-layout` (`UserDashboardLayouts`) lists the tabs the caller customised; `PUT /me/dashboard-layout/{tab}` (`UserDashboardLayoutSave`, tab `pmo`, `cw` or `te`) stores the caller's own card order and hidden cards with the version read (0 for a tab not customised yet; a stale version answers 412 `precondition_failed`); `DELETE /me/dashboard-layout/{tab}` returns the tab to the global layout of Settings > Dashboard. `GET /me/dashboard-templates`, `POST /me/dashboard-templates` (a name the caller already uses is replaced; at most 20), `POST /me/dashboard-templates/{template_id}/apply` and `DELETE /me/dashboard-templates/{template_id}` keep named sets of the three tab layouts. Card codes come from the existing F20 catalogue (unknown code or a card listed twice answers 422 `validation_failed`). Personal display preference: needs dashboard.view only, touches the caller's own rows, no grant, role, permission, visibility or audit change; the data of every card is still filtered by the caller's own rights.
+    - 0.15.862 (2026-11-28): dashboard card widths (migration 0862, mirror `db/sql/862_dash_card_widths.sql`). Additive on 0717. The tab of `GET /me/dashboard-layout` and the saved tab carry `widths` (card code to 2, 3, 4 or 6 columns of a 6 column grid; a card without an entry is full width). `PUT /me/dashboard-layout/{tab}` takes an optional `widths` (absent keeps the stored widths; unknown card or a width outside 2, 3, 4, 6 answers 422 `validation_failed`). A template tab may carry `widths`; an older template applies with full width cards. Personal display preference like 0.15.585: the caller's own rows only, no grant or audit change.
     - 0.15.530 (2026-11-28): the More menu joins the appearance profile as one dimension, `more_menu` (`list` default, `grid` = icon tiles with a search box), in `UiPrefs` (migration 0581, mirror `db/sql/580_more_menu_mode.sql`). Additive: the same personal door, organization default, personal-choice lock and audit as every other dimension; no table, column or permission change.
     - 0.15.531 (2026-11-28): personal notification settings on top of the applied policy (migration 0583, mirror `db/sql/582`): `GET/PUT /me/notification-prefs` (per type bell and e-mail choices, scheduled do-not-disturb, ETag), `POST /me/notification-prefs/snooze`, `POST /me/notification-prefs/test`, `GET /me/notification-prefs/decisions`, and the org switches `GET/PUT /admin/notification-personal` (System Admin). Quiet time holds e-mail and push, never the bell; a mandatory type is never held. Additive.
     - 0.15.242 (2026-11-27): generic if/then alert rules, notifications only (migration 0342, mirror `db/sql/341_alert_rules.sql`; CHANGELOG AlertRules; item 13 of the 2026-11-27 PM-platforms research). Additive. A System Admin manages the rules in Settings: `GET /settings/alert-rules` (the rules plus the closed catalogues the form offers), `POST /settings/alert-rules`, `PUT /settings/alert-rules/{id}` (If-Match, a reason, audited `alert_rule_create`/`alert_rule_update`). A rule is a closed condition kind with closed params (`weekly_status_missing`: the regions without a Weekly status update of the current working week; `record_idle` `{register_key, state, days}`: the current records of the register in the state for at least days), a closed audience (`system_admin`, or `module` with a module key: the users whose assignment reaches the module) and a title/body template in English and Arabic with placeholders. The daily job fires the enabled rules: one in-app notification per recipient, deduped by (rule, period, target), in the recipient's language; a rule never changes a record, a state or a holder. `NotificationKind` gains `alert_rule` (in-app only).
@@ -37741,13 +37742,14 @@ components:
     UserDashboardTab:
       type: object
       description: '0.15.585: the caller''s own card order and hidden cards of one dashboard tab, with the version to send back on save.'
-      required: [order, hidden, version]
+      required: [order, hidden, widths, version]
       additionalProperties: false
       properties:
         order: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: "The shown cards, in display order."}
         hidden: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: The hidden cards.}
         half: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
         sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
+        widths: {type: object, additionalProperties: {type: integer, enum: [2, 3, 4, 6]}, description: "0.15.862: columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry is full."}
         version: {type: integer, minimum: 1}
     UserDashboardLayouts:
       type: object
@@ -37812,9 +37814,10 @@ components:
         half: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
         sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
         version: {type: integer, minimum: 0, description: The version read with the layout; 0 for a tab not customised yet.}
+        widths: {type: object, additionalProperties: {type: integer, enum: [2, 3, 4, 6]}, description: "0.15.862: optional, absent keeps the stored widths. Columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry is full."}
     UserDashboardLayoutSaved:
       type: object
-      required: [tab, order, hidden, version]
+      required: [tab, order, hidden, widths, version]
       additionalProperties: false
       properties:
         tab: {type: string, enum: [pmo, cw, te]}
@@ -37822,6 +37825,7 @@ components:
         hidden: {type: array, items: {type: string}}
         half: {type: array, items: {type: string}}
         sections: {type: object, additionalProperties: {type: string}}
+        widths: {type: object, additionalProperties: {type: integer, enum: [2, 3, 4, 6]}, description: "0.15.862: columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry is full."}
         version: {type: integer, minimum: 1}
     UserDashboardTemplateTab:
       type: object
@@ -37830,6 +37834,7 @@ components:
       properties:
         order: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
         hidden: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
+        widths: {type: object, additionalProperties: {type: integer, enum: [2, 3, 4, 6]}, description: '0.15.862: optional card widths (columns of the 6 column grid).'}
     UserDashboardTemplateLayouts:
       type: object
       description: '0.15.585: the tab layouts of a template; a tab it omits keeps the global layout when applied.'

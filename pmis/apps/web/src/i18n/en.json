@@ -3944,6 +3944,14 @@
     "missing_hint": "No update posted for this week yet."
   },
   "dashWidgets": {
+    "span_2": "Third",
+    "span_3": "Half",
+    "span_4": "Two thirds",
+    "span_6": "Full width",
+    "width": "Width of {{name}}",
+    "width_hint": "How wide this card is on a large screen. You can also drag the edge of the card while this panel is open.",
+    "resize": "Resize {{name}}",
+    "resize_hint": "Drag to resize: a third, half, two thirds or full width. Arrow keys also work; Home gives full width.",
     "open": "Customize my dashboard",
     "open_hint": "Arrange and hide the cards of this tab for yourself only; other users keep their own layout",
     "title": "My dashboard cards",
@@ -3959,7 +3967,6 @@
     "left_hint": "Move this half-width card to the left (earlier)",
     "right": "Move {{name}} right",
     "right_hint": "Move this half-width card to the right (later)",
-    "width": "Width of {{name}}",
     "width_half_hint": "Full width: click to make it half width",
     "width_full_hint": "Half width: click for full width",
     "up": "Move {{name}} up",

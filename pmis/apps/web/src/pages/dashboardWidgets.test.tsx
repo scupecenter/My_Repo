@@ -7,7 +7,7 @@ import ar from '@/i18n/ar.json';
 import en from '@/i18n/en.json';
 import { renderApp, signIn } from '@/test/utils';
 import { Dashboard } from './Dashboard';
-import { cellClass, effectiveLayout, setSection, tabRows, templateLayouts, toggleWidth, toLayout } from './dashboardLayout';
+import { cellClass, compactWidths, effectiveLayout, effectiveSpan, presetWidths, setSection, snapSpan, spanOf, stepSpan, tabRows, templateLayouts, toggleWidth, toLayout } from './dashboardLayout';
 
 // ECharts draws in the browser; here the chart is a placeholder with its text alternative.
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -52,6 +52,68 @@ describe('DB-R card width: layout rules', () => {
   });
 });
 
+describe('dashboard card widths (item 12): rules', () => {
+  it('one width model: a card own span wins, the half preset is a span of 3, and a saved half-only layout renders as before', () => {
+    expect(effectiveSpan(undefined, ['b'], 'b')).toBe(3);
+    expect(effectiveSpan(undefined, ['b'], 'a')).toBe(6);
+    expect(effectiveSpan({ b: 2 }, ['b'], 'b')).toBe(2);
+    expect(effectiveSpan({ b: 5 }, ['b'], 'b')).toBe(3);
+    expect(presetWidths({ a: 4, b: 2 }, 'b')).toEqual({ a: 4 });
+  });
+
+  it('a card is full width unless it has a valid span; a drag snaps to a third, half, two thirds or full', () => {
+    expect(spanOf(undefined, 'sla')).toBe(6);
+    expect(spanOf({ sla: 3 }, 'sla')).toBe(3);
+    expect(spanOf({ sla: 5 }, 'sla')).toBe(6);
+    expect(snapSpan(100, 600)).toBe(2);
+    expect(snapSpan(310, 600)).toBe(3);
+    expect(snapSpan(420, 600)).toBe(4);
+    expect(snapSpan(900, 600)).toBe(6);
+    expect(snapSpan(10, 0)).toBe(6);
+  });
+  it('keyboard steps stay inside the allowed spans and only narrower cards are stored', () => {
+    expect(stepSpan(6, 1)).toBe(6);
+    expect(stepSpan(6, -1)).toBe(4);
+    expect(stepSpan(2, -1)).toBe(2);
+    expect(stepSpan(3, 1)).toBe(4);
+    expect(compactWidths({ a: 6, b: 3, c: 9 })).toEqual({ b: 3 });
+  });
+  it('a template keeps the widths of the edited tab and of the layout in force', () => {
+    const rows = tabRows({ order: ['sla'], hidden: [] }, ['sla']);
+    const out = templateLayouts(['pmo', 'cw'], { cw: { order: ['sla'], hidden: [], widths: { sla: 2 } } }, undefined, { tab: 'pmo', rows, widths: { sla: 4 } });
+    expect(out.pmo.widths).toEqual({ sla: 4 });
+    expect(out.cw.widths).toEqual({ sla: 2 });
+  });
+});
+
+describe('dashboard card widths (item 12): the dashboard', () => {
+  it('sets a width in the panel, shows it live, saves it and the handle resizes by keyboard', async () => {
+    await signIn('pm');
+    renderDash();
+    await screen.findByTestId('dash-site-map');
+    expect(screen.getByTestId('dash-card-site_map')).toHaveAttribute('data-span', '6');
+    expect(screen.queryByTestId('dash-resize-site_map')).toBeNull();
+    await userEvent.click(await screen.findByTestId('dash-widgets-toggle'));
+    await userEvent.selectOptions(await screen.findByTestId('dw-span-site_map'), '3');
+    expect(screen.getByTestId('dash-card-site_map')).toHaveAttribute('data-span', '3');
+    const handle = screen.getByTestId('dash-resize-site_map');
+    handle.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByTestId('dash-card-site_map')).toHaveAttribute('data-span', '4');
+    await userEvent.click(screen.getByTestId('dw-save'));
+    await waitFor(async () => expect((await api.get<{ tabs: Record<string, { widths: Record<string, number> }> }>('/me/dashboard-layout')).tabs.pmo?.widths).toEqual({ site_map: 4 }));
+    await waitFor(() => expect(screen.getByTestId('dash-card-site_map')).toHaveAttribute('data-span', '4'));
+    await userEvent.click(screen.getByTestId('dw-reset'));
+    await waitFor(() => expect(screen.getByTestId('dash-card-site_map')).toHaveAttribute('data-span', '6'));
+  }, 30_000);
+  it('has English and Arabic text for every width label', () => {
+    for (const k of ['span_2', 'span_3', 'span_4', 'span_6', 'width', 'width_hint', 'resize', 'resize_hint']) {
+      expect((en as { dashWidgets: Record<string, string> }).dashWidgets[k]).toBeTruthy();
+      expect((ar as { dashWidgets: Record<string, string> }).dashWidgets[k]).toBeTruthy();
+    }
+  });
+});
+
 describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
   it('hides and moves cards for the caller only, and resets to the global layout', async () => {
     await signIn('pm');
@@ -85,6 +147,7 @@ describe('per-user dashboard widgets (0.15.585): the dashboard', () => {
     await waitFor(async () => expect((await api.get<Tabs>('/me/dashboard-layout')).tabs.pmo?.half).toEqual(['site_map']));
     expect(await screen.findByTestId('dash-half-grid')).toBeInTheDocument();
     expect(screen.getByTestId('dash-cell-site_map')).toHaveAttribute('data-width', 'half');
+    expect(screen.getByTestId('dash-card-site_map')).toHaveAttribute('data-span', '3');
     await userEvent.type(screen.getByTestId('dw-section-site_map'), 'Where we work');
     await userEvent.click(screen.getByTestId('dw-save'));
     await waitFor(async () => expect((await api.get<Tabs>('/me/dashboard-layout')).tabs.pmo?.sections).toEqual({ site_map: 'Where we work' }));
