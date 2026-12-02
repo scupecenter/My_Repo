@@ -314,3 +314,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Inbox triage (0945, UX-2).** No new table and no new link: the section `triage` {keys, later, group} of the setting `ui.features` sets the Inbox keys, the Later preset and the default grouping; Done calls `POST /notifications/{id}/read` and Later `POST /notifications/{id}/snooze`, both unchanged.
 
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
+
+**Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
