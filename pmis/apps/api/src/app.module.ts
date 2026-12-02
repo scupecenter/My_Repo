@@ -134,6 +134,8 @@ import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-acti
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { RagThresholdsController } from './settings/rag-thresholds.controller';
+import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
@@ -395,6 +397,7 @@ GuestAccessController,
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      RagThresholdsController, // 0.15.2860 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       InboundAdminController, // 0.15.4084 (own line)
@@ -471,6 +474,7 @@ GuestAccessService,
       StageTimesService, // 0.15.482 (own line)
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      RagThresholdsService, // 0.15.2860 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       InboundService, // 0.15.4084 (own line)
