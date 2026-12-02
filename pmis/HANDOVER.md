@@ -209,3 +209,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-02 table batch 41: Scorecard worst list, audit log difference view, job runs and deployments logs converted. on StandardTable. Spec: docs/plans/2026-12-02-table-batch-41.md
 - 2026-12-02 table batch 42: Export schedules list converted (edit/remove unchanged). on StandardTable. Spec: docs/plans/2026-12-02-table-batch-42.md
 - 2026-12-02 table batch 43: Register state and register links panels converted (switches and reason dialogs unchanged). on StandardTable. Spec: docs/plans/2026-12-02-table-batch-43.md
+- 2026-12-02 StandardTable groupBy: a screen can pin its grouping (chooser hidden, saved choice ignored); dynamic-column render test. Spec: docs/plans/2026-12-02-standard-table-groupby.md
