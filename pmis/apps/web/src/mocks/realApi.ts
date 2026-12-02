@@ -586,6 +586,9 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.2570: the photo stamp (apps/api: media; migration 2570).
   ['get', '/media/stamp/settings'],
   ['put', '/media/stamp/settings'],
+  // Contract 0.15.2950: the shared EXIF reader switch (apps/api: media; migration 2950).
+  ['get', '/media/exif/settings'],
+  ['put', '/media/exif/settings'],
   // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],

@@ -10969,6 +10969,14 @@
     "retake": "Retake",
     "use": "Use this photo"
   },
+  "exifReader": {
+    "title": "Photo capture date",
+    "note": "Every photo path reads the date and place of a photo with one shared reader. A photo from the in-app camera has no EXIF block.",
+    "device_fix": "Use the phone clock for a camera photo without EXIF",
+    "device_fix_note": "Off by default. On: the time the in-app camera sent stands in for the missing capture date, so the photo is not flagged as having an unknown date. A photo that has EXIF is never changed.",
+    "readonly": "Only a System Admin or a settings delegate can change this.",
+    "confirm": "The new value applies to photos uploaded from now on."
+  },
   "capture": {
     "dictate": "Dictate",
     "dictate_stop": "Stop dictation",

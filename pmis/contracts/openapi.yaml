@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2950 (2026-12-02): ENG-21, one shared EXIF reader (migration 2950, mirror `db/sql/2950_exif_reader.sql`). Additive. New setting `media.exif_reader` (`GET` and `PUT /media/exif/settings`: `use_device_fix`, OFF by default; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `media_exif_update`). When it is on, a photo from the in-app camera, which has no EXIF block, takes its device clock (`captured_at`) as its capture date instead of being flagged `unknown_capture_date`. A photo with EXIF is never changed. Every photo path reads EXIF through one reader; its answers are unchanged. No new table, column, policy, role or permission key.
     - 0.15.2570 (2026-12-02): N-132, the photo stamp and the in-app photo camera (migration 2570, mirror `db/sql/2570_photo_stamp.sql`). Additive. New setting `media.photo_stamp` (`GET` and `PUT /media/stamp/settings`: `enabled` OFF by default, `corner`, up to 4 `lines` of site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task, `radius_m`, `outside_radius` warn or block; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `media_stamp_update`). When it is on, a photo uploaded to a document slot or a QC snag gets the text burned into a COPY; the original is stored as uploaded and stays the evidence, and `GET /files/{file_id}/download?variant=stamped` returns the copy. The slot and snag photo uploads accept `in_app_camera`, `device_lat`, `device_lon`, `device_accuracy_m` and `captured_at`; `photo_rules.camera_only` is now enforced at slot upload (422 `file_rejected`, `reason` `camera_only`); the radius refuses in block mode (`outside_radius`, or `location_required` when the phone sent no point). Nine columns are added to `media_geo` (accuracy, in-app flag, distance, outside-radius flag, the stamped copy). No new table, policy, role or permission key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -13026,6 +13027,50 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/MediaStampSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /media/exif/settings:
+    get:
+      tags: [media]
+      operationId: getMediaExifSettings
+      summary: The shared EXIF reader switch (0.15.2950)
+      description: Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `use_device_fix` is off by default.
+      x-db-path: media_exif_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaExifSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [media]
+      operationId: setMediaExifSettings
+      summary: Set the shared EXIF reader switch (reason, step-up, If-Match, audited) (0.15.2950)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `media_exif_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_media_exif
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaExifSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaExifSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -34099,6 +34144,23 @@ components:
         lines: { type: array, items: { type: string, enum: [site_name, site_name_ar, site_code, coordinates, date_time, gps_accuracy, uploader, task] } }
         radius_m: { type: integer }
         outside_radius: { type: string, enum: [warn, block] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    MediaExifSettingsInput:
+      type: object
+      required: [use_device_fix, reason]
+      additionalProperties: false
+      properties:
+        use_device_fix: { type: boolean, description: 'A photo from the in-app camera has no EXIF: when true its device clock stands in for the missing capture date.' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    MediaExifSettings:
+      type: object
+      description: '0.15.2950. Setting `media.exif_reader` (migration 2950).'
+      required: [use_device_fix, version, can_edit]
+      properties:
+        use_device_fix: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { type: [object, 'null'] }
         version: { type: integer }

@@ -30,3 +30,7 @@ Convert `capture_wall` with `exifWallToInstant(wall)` (documents/exif.ts, Africa
 
 ## Preservation check
 The old and new readers were run side by side on 434 samples (JPEG with and without date, bad dates, PNG, HEIC, truncated and random bytes, GPS hemispheres, panorama, drone XMP, 400 fuzzed files). No difference in the date or the geotag answer.
+
+## The switch (migration 2950, contract 0.15.2950)
+Setting `media.exif_reader` (Settings > Documents > Media), `use_device_fix`, OFF by default. `GET` and `PUT /media/exif/settings` (System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `media_exif_update`). When ON, a photo from the in-app camera, which has no EXIF block, takes the device clock it sent (`captured_at`) as its capture date instead of being flagged `unknown_capture_date`; for a snag photo that date also goes through the "before the snag was raised" check. A photo that has EXIF is never changed. OFF: exactly the old behaviour. The device clock is what the phone says, not proof; the original file and its hash are still the evidence.
+Schema: one setting, four functions (`media_exif_normalize`, `media_exif_cfg`, `media_exif_state`, `admin_set_media_exif`), EXECUTE to pmis_definer and pmis_app (same as 2570). No table, column, policy, role or permission key.

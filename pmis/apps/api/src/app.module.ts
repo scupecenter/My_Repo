@@ -214,6 +214,8 @@ import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
 import { MediaGeoController } from './media/geo.controller';
 import { GeoService } from './media/geo.service';
+import { ExifReaderController } from './media/exif-reader.controller';
+import { ExifReaderService } from './media/exif-reader.service';
 import { PhotoStampController } from './media/photo-stamp.controller';
 import { PhotoStampService } from './media/photo-stamp.service';
 import { MediaExportService } from './media/media-export.service';
@@ -353,6 +355,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
       PhotoStampController, // 0.15.2570 (own line)
+      ExifReaderController, // 0.15.2950 (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
@@ -410,6 +413,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)
       PhotoStampService, // 0.15.2570 (own line)
+      ExifReaderService, // 0.15.2950 (own line)
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
