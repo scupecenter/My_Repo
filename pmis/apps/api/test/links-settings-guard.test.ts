@@ -23,7 +23,7 @@ const baseline = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'links-sett
 
 let db: PgClient;
 /** Other test files create registers (custom_*) and lists (F17..., P5Test..., Zl...) in the same database; they are not seed data, so they are not judged. */
-const TEST_ARTIFACT = /^(custom_|F17|P5Test|Zl[a-z]{2}[0-9a-f]{6})/;
+const TEST_ARTIFACT = /^(custom_|zz_|F17|P5Test|Zl[a-z]{2}[0-9a-f]{6})/;
 const found: Baseline = { no_links: [], inline_options: [], untyped_ref: [], orphan_list: [] };
 
 beforeAll(async () => {
