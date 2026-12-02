@@ -5,7 +5,7 @@ import { Bar, Card, pct } from "./dashboardBits";
 type Ops = DashboardOps | undefined;
 
 /**
- * Phase scope (contract 0.15.367; approved by Ahmed 2026-11-27): the registered, not cancelled sites per project phase, how many are on air, and the
+ * Phase scope (contract 0.15.367): the registered, not cancelled sites per project phase, how many are on air, and the
  * target derived from the scope (all its sites; the monthly On-Air target from the planned dates). Read only; nothing here is typed by anyone.
  */
 export function OpsPhaseCard({ ops }: { ops: Ops }) {
@@ -19,7 +19,7 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
   const p = ops.phase_scope;
   const label = (phase: string | null) => phase ?? t("dash.phase.none");
   return (
-    <Card title={t("dash.phase.title")} testid="dash-ops-phase" className="print:break-inside-avoid">
+    <Card stampQuery="dashboard-ops" title={t("dash.phase.title")} testid="dash-ops-phase" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute">{t("dash.phase.hint")}</p>
       {!p.available || !p.total || !p.phases ? (
         <p className="text-mute" data-testid="dash-phase-unavailable">{t("dash.phase.unavailable")}</p>

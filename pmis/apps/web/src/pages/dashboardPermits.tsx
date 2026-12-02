@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Bar, Card } from "./dashboardBits";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Permits = NonNullable<NonNullable<Ops>["permits_hse"]>;
@@ -23,14 +24,12 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
   const p: Permits = ops.permits_hse;
   if (!p.available) {
     return (
-      <Card
+      <Card stampQuery="dashboard-ops"
         title={t("dash.ops.permits_title")}
         testid="dash-ops-permits"
         className="print:break-inside-avoid"
       >
-        <p className="text-mute" data-testid="dash-permits-unavailable">
-          {t("dash.ops.unavailable_permits")}
-        </p>
+        <NoAccess testid="dash-permits-unavailable" reason={t("dash.ops.unavailable_permits")} />
       </Card>
     );
   }
@@ -40,7 +39,7 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
   const gaps = ptw?.gaps ?? [];
   const maxGap = Math.max(1, ...gaps.map((g) => g.count));
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.permits_title")}
       testid="dash-ops-permits"
       className="print:break-inside-avoid"

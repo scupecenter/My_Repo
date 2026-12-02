@@ -27,7 +27,7 @@ export function ActivityCalendarCard() {
       series: [{ type: "heatmap", coordinateSystem: "calendar", data: rows }],
   });
   return (
-    <Card title={t("dash.activity.title")} testid="dash-activity" aside={<span className="text-xs text-mute" title={t("dash.activity.hint")}>ⓘ</span>}>
+    <Card stampAt={q.dataUpdatedAt} title={t("dash.activity.title")} testid="dash-activity" aside={<span className="text-xs text-mute" title={t("dash.activity.hint")}>ⓘ</span>}>
       {!data || shown.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-activity-empty">{t("dash.activity.empty")}</p>
       ) : (
