@@ -12,8 +12,8 @@ export class PortfolioController {
 
   /** GET /portfolio/rollup: the figures of every project, region and standout site of the caller's dashboard regions. */
   @Get("portfolio/rollup")
-  async rollup(@Auth() auth: AuthContext) {
-    return this.svc.rollup(auth);
+  async rollup() {
+    return this.svc.rollup();
   }
 
   @Get("settings/dashboard/portfolio")
