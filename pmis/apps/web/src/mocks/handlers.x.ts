@@ -204,6 +204,12 @@ export const xHandlers = [
     planFreezes.splice(i, 1);
     return new HttpResponse(null, { status: 204 });
   }),
+  http.get(`${B}/plan-freezes/:id/sites/:siteId`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const f = planFreezes.find((x) => x.id === params.id);
+    if (!f) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({ freeze_id: f.id, label: f.label, frozen_at: f.frozen_at, dates: {} });
+  }),
   http.get(`${B}/plan-freezes/:id/report`, ({ params }) => {
     const g = guard(); if (g) return g;
     const f = planFreezes.find((x) => x.id === params.id);

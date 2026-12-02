@@ -2,7 +2,7 @@
 -- ui.features (the guarded setting) gains one section:
 --   gantt {deps, ghost, critical} - draw the dependency connectors, draw the ghost bar from the baseline date to the current date (both default on), mark the critical path of the stage dependency (UX-8, default on: the critical path summary of the timeline).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
--- so every section added by other migrations stays. No table, no permission change.
+-- so every section added by other migrations stays. Plus one read function, plan_freeze_site_dates (a saved plan as the baseline of the timeline). No table, no permission change.
 -- Mirror: apps/api/prisma/migrations/0942_gantt_view_options/migration.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
@@ -60,6 +60,25 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
 END $$;
+
+-- V-4 saved baseline: the site timeline can compare against a SAVED plan (a frozen plan of 0621, "plan freeze"), not only the official baseline.
+-- Read only: the baseline dates one frozen plan holds for one site. Same right as the frozen plans list (view on the dashboard module), limited to the caller's regions.
+-- No table, no permission key: the frozen plans, their naming, hiding and audit are those of 0621 (System Admin freezes).
+CREATE OR REPLACE FUNCTION public.plan_freeze_site_dates(p_freeze uuid, p_site uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE regs int[]; f record; d jsonb;
+BEGIN
+  regs := public.plan_freeze_scope(false);
+  SELECT id, label, frozen_at INTO f FROM public.plan_freezes WHERE id = p_freeze AND removed_at IS NULL;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT coalesce(jsonb_object_agg(r.milestone_code, r.baseline_date), '{}'::jsonb) INTO d
+    FROM public.plan_freeze_rows r
+   WHERE r.freeze_id = p_freeze AND r.site_id = p_site AND (regs IS NULL OR r.region_id = ANY (regs));
+  RETURN jsonb_build_object('freeze_id', f.id, 'label', f.label, 'frozen_at', f.frozen_at, 'dates', d);
+END $$;
+ALTER FUNCTION public.plan_freeze_site_dates(uuid, uuid) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.plan_freeze_site_dates(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.plan_freeze_site_dates(uuid, uuid) TO pmis_definer, pmis_app;
 
 -- audit line for the migration itself (the same table the audited writes use)
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)

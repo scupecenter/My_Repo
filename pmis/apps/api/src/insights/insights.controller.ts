@@ -65,4 +65,9 @@ export class InsightsController {
   planFreezeReport(@Param("id") id: string, @Query() q: Record<string, unknown>) {
     return this.svc.planFreezeReport(id, q);
   }
+
+  @Get("plan-freezes/:id/sites/:siteId")
+  planFreezeSite(@Param("id") id: string, @Param("siteId") siteId: string) {
+    return this.svc.planFreezeSite(id, siteId);
+  }
 }

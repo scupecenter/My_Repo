@@ -199,6 +199,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/plan-freezes'],
   ['delete', '/plan-freezes/:id'],
   ['get', '/plan-freezes/:id/report'],
+  ['get', '/plan-freezes/:id/sites/:siteId'],
   ['get', '/tasks/:id/time-in-state'],
   ['get', '/tasks/:id/blocked-by'],
   ['get', '/reports/time-in-state'],

@@ -72,3 +72,21 @@ describe('SiteGantt critical path switch (UX-8, the path itself is #588)', () =>
     expect(screen.getByTestId('gantt-row-B').getAttribute('data-critical')).toBe('false');
   });
 });
+
+describe('SiteGantt saved baseline (V-4)', () => {
+  const site = { pipeline: [{ ...node('A', undefined, '2026-02-10'), baseline_date: '2026-02-01' }, { ...node('B', '2026-03-20'), baseline_date: '2026-03-01' }] } as never;
+  it('lists the saved plans and draws the ghost bars against the picked one', async () => {
+    const picks: string[] = [];
+    const { rerender } = render(<SiteGantt site={site} today="2026-02-25" plans={[{ id: 'p1', label: 'Plan Q1' }]} onPlan={(id) => picks.push(id)} />);
+    expect(screen.getByTestId('gantt-ghost-B').getAttribute('title')).toBe('gantt.ghost_late');
+    await userEvent.selectOptions(screen.getByTestId('gantt-baseline-pick'), 'p1');
+    expect(picks).toEqual(['p1']);
+    rerender(<SiteGantt site={site} today="2026-02-25" plans={[{ id: 'p1', label: 'Plan Q1' }]} planId="p1" onPlan={() => undefined} saved={{ A: '2026-02-10', B: '2026-03-20' }} />);
+    expect(screen.queryByTestId('gantt-ghost-B')).toBeNull();
+    expect(screen.getByTestId('gantt-baseline-note')).toBeTruthy();
+  });
+  it('has no picker without saved plans', () => {
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    expect(screen.queryByTestId('gantt-baseline-pick')).toBeNull();
+  });
+});

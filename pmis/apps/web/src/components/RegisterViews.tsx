@@ -14,6 +14,7 @@ import { SiteMap } from '@/components/SiteMap';
 import { ChartView, type ChartKind } from '@/components/ChartView';
 import { useChartTones } from '@/lib/chartTones';
 import { FieldValue } from '@/components/FieldValue';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
 import { StateChip, StatusChip } from '@/components/TableKit';
@@ -441,6 +442,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
 }) {
   const { t, i18n } = useTranslation();
   const tones = useChartTones();
+  const showDeps = useUiFeatures().gantt?.deps !== false; // V-4 rollout: the same switch as the site timeline
   const [sp, setSp] = useSearchParams();
   const dates = dateFields(def);
   const chosen = useMemo(() => {
@@ -465,6 +467,7 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
         <span className="flex items-center gap-1 text-sm font-semibold"><CalendarRange size={16} aria-hidden />{t('timeline.title')}</span>
         <span className="text-xs text-mute">{t('timeline.hint_records', { max: TL_MAX })}</span>
         {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-timeline-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
+        {showDeps && model && model.rows.some((r) => r.conflicts > 0) && <span className="chip bg-late/10 text-late" data-testid="register-timeline-conflicts">{t('gantt.conflicts', { count: model.rows.reduce((n, r) => n + r.conflicts, 0) })}</span>}
       </div>
       <fieldset className="mb-3 flex max-h-28 flex-wrap gap-x-4 gap-y-1 overflow-auto border-0 p-0" data-testid="register-timeline-cols">
         <legend className="sr-only">{t('timeline.columns')}</legend>
@@ -496,6 +499,12 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
                   <button type="button" onClick={() => onOpen(r.id)} className="w-48 shrink-0 truncate pe-2 text-start text-sm text-ink hover:underline" data-testid={`register-timeline-open-${r.id}`}><b className="mono">{r.code}</b></button>
                   <div className="relative mx-2 h-5 flex-1">
                     <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded bg-line" style={{ left: `${posPct(model, r.from)}%`, width: `${Math.max(posPct(model, r.to) - posPct(model, r.from), 0.4)}%` }} />
+                    {showDeps && r.links.map((l) => (
+                      <span key={`${l.from}-${l.to}`} data-testid={`register-timeline-link-${r.id}-${l.to}`} data-conflict={l.conflict ? 'true' : 'false'} aria-hidden
+                        title={l.conflict ? t('gantt.dep_conflict') : t('gantt.dep_ok')}
+                        className={`absolute top-1/2 -translate-y-1/2 ${l.conflict ? 'h-0.5 bg-late' : 'h-0.5 bg-accent/40'}`}
+                        style={{ left: `${Math.min(posPct(model, l.fromDay), posPct(model, l.toDay))}%`, width: `${Math.abs(posPct(model, l.toDay) - posPct(model, l.fromDay))}%` }} />
+                    ))}
                     {r.points.map((p) => (
                       <span key={p.key} role="img" aria-label={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`} title={`${name(p.key)}: ${fmtDate(p.iso, i18n.language)}`}
                         className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: tones[chosen.indexOf(p.key) % tones.length] }} />

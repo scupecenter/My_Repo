@@ -9601,6 +9601,9 @@
     "network_legend": "Each box waits for the one before it. An arrow is red when the later stage is dated before the stage it waits for.",
     "ghost_late": "{{days}} day(s) after the baseline",
     "ghost_early": "{{days}} day(s) before the baseline",
+    "compare": "Compare against",
+    "compare_official": "Official baseline",
+    "compare_note": "A saved plan: the baseline markers and ghost bars use the dates frozen in it. Nothing is changed.",
     "dep_conflict": "Dated before the stage it waits for"
   },
   "siteActivity": {

@@ -7,10 +7,15 @@ import { SiteNetwork } from './SiteNetwork';
 type SiteDetail = components['schemas']['SiteDetail'];
 
 /** Read-only timeline of the stages: baseline (hollow), planned (outline) and actual (filled) dates, the dependency between each stage and the one it waits for, and a line for today. No editing: a date changes only through the existing change and approval flow. */
-export function SiteGantt({ site, today, showDeps = true, showGhost = true, showCritical = true }: { site: SiteDetail; today?: string; showDeps?: boolean; showGhost?: boolean; showCritical?: boolean }) {
+export function SiteGantt({ site, today, showDeps = true, showGhost = true, showCritical = true, plans, planId = '', onPlan, saved }: {
+  site: SiteDetail; today?: string; showDeps?: boolean; showGhost?: boolean; showCritical?: boolean;
+  /** V-4 saved baseline: the saved (frozen) plans to pick from, the picked one, and its baseline dates by stage code. Without a pick the official baseline is used. */
+  plans?: { id: string; label: string }[]; planId?: string; onPlan?: (id: string) => void; saved?: Record<string, string> | null;
+}) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<'timeline' | 'network'>('timeline'); // C-092: the layout choice of the card
-  const m = buildGantt(site.pipeline, today ?? new Date().toISOString().slice(0, 10));
+  const pipeline = planId && saved ? site.pipeline?.map((n) => ({ ...n, baseline_date: saved[n.code] ?? null })) : site.pipeline;
+  const m = buildGantt(pipeline, today ?? new Date().toISOString().slice(0, 10));
   if (!m) return null;
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;
   const dot = (d: number | null, cls: string, label: string) => d === null ? null : (
@@ -33,6 +38,16 @@ export function SiteGantt({ site, today, showDeps = true, showGhost = true, show
           <button key={v} type="button" className="btn" aria-pressed={view === v} data-testid={`gantt-view-${v}`} onClick={() => setView(v)}>{t(`gantt.view_${v}`)}</button>
         ))}
       </div>
+      {plans && plans.length > 0 && onPlan && (
+        <label className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-semibold">{t('gantt.compare')}</span>
+          <select className="input h-8 py-0 text-xs" value={planId} onChange={(e) => onPlan(e.target.value)} data-testid="gantt-baseline-pick">
+            <option value="">{t('gantt.compare_official')}</option>
+            {plans.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+          {planId && saved && <span className="text-mute" data-testid="gantt-baseline-note">{t('gantt.compare_note')}</span>}
+        </label>
+      )}
       {view === 'network' && <SiteNetwork model={m} />}
       <p className="mb-2 mt-1 text-xs text-mute">{view === 'network' ? t('gantt.network_legend') : t('gantt.legend')}</p>
       {view === 'timeline' && (<>

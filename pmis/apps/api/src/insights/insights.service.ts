@@ -519,6 +519,12 @@ export class InsightsService {
     return this.freezeCall(Prisma.sql`SELECT plan_freeze_report(${id}::uuid, ${region}::integer) AS j`);
   }
 
+  /** The baseline dates one frozen plan holds for one site (V-4: the site timeline compares against a saved plan). Read only. */
+  async planFreezeSite(id: string, siteId: string): Promise<unknown> {
+    if (!UUID.test(id) || !UUID.test(siteId)) throw problems.notFound();
+    return this.freezeCall(Prisma.sql`SELECT plan_freeze_site_dates(${id}::uuid, ${siteId}::uuid) AS j`);
+  }
+
   private async freezeCall(sql: Prisma.Sql): Promise<unknown> {
     try {
       const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
