@@ -320,3 +320,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 ## Contacts merge (FINAL-R4, migration 1095)
 One contacts register stays: `site_contacts` (0551). `stakeholder_directory` (1134) is hidden; the Stakeholder fields of Permits & HSE and Issue Log point at `site_contacts` (`register_links`, check off).
+R3-C (3720): the lease Stakeholder field points at `site_contacts`; `acquisition.lease_record_id` links to `site_leases` (dates read from the lease); `acquisition.owner_contact_record_id` and `rf_design.site_owner_contact_record_id` link to `site_contacts` (declared links, check off).
