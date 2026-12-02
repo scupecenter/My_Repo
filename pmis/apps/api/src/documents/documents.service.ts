@@ -789,7 +789,8 @@ export class DocumentsService {
       const msg = `A ${sn.ext} file is not allowed here: use ${slot.formats.join(', ')}.`;
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: slot.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
     }
-    if (slot.kind === 'photo' && slot.camera_only && !(sn.image && body?.capture_source === 'camera')) {
+    if (slot.kind === 'photo' && slot.camera_only && !(sn.image && (body?.capture_source === 'camera' || parseDevice(body).in_app))) {
+      // N-132: the in-app camera sends in_app_camera (and capture_source=camera); either one counts as taken with the camera
       // 2600 (camera_only): a camera-only placement takes an image taken with the camera of the device (form field capture_source=camera), not a picked file
       const msg = 'This photo placement takes a photo taken with the camera.';
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'camera_only' }, errors: [{ path: '/file', code: 'camera_only', message: msg }] });
@@ -804,15 +805,11 @@ export class DocumentsService {
         throw new ProblemException(413, 'file_too_large', { detail: `A photo may be ${pr.maxMb} MB at most.`, extra: { max_size_mb: pr.maxMb } });
       }
     }
-    // N-132: the in-app camera rule of the type (photo_rules.camera_only) and the photo stamp check (distance to the site), before any byte is stored
+    // N-132: the photo stamp check (distance to the site), before any byte is stored
     const device = parseDevice(body);
     let siteFacts: SiteFacts = { site_name: null, site_code: owner.site_code, site_lat: null, site_lon: null, task: owner.name_code };
     let stampChk: Awaited<ReturnType<PhotoStampService['check']>> | null = null;
     if (sn.image && slot.kind === 'photo') {
-      if (slot.camera_only && !device.in_app) {
-        const msg = 'This photo type is taken with the camera of the app: use the Camera button.';
-        throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'camera_only' }, errors: [{ path: '/in_app_camera', code: 'camera_only', message: msg }] });
-      }
       const sr = await this.db.tx.$queryRaw<{ n: string | null; c: string | null; la: number | null; lo: number | null }[]>(Prisma.sql`
         SELECT si.name AS n, si.site_code AS c, si.latitude::float8 AS la, si.longitude::float8 AS lo FROM document_slots s JOIN sites si ON si.id = s.site_id WHERE s.id = ${slotId}::uuid`);
       if (sr[0]) siteFacts = { site_name: sr[0].n, site_code: sr[0].c ?? owner.site_code, site_lat: sr[0].la, site_lon: sr[0].lo, task: owner.name_code };
