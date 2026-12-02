@@ -35357,8 +35357,8 @@ components:
       required: [item_code, ordered, received, pending, open]
       properties:
         item_code: { type: string }
-        name: { type: string, nullable: true }
-        unit: { type: string, nullable: true }
+        name: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
         ordered: { type: number }
         received: { type: number }
         pending: { type: number }
