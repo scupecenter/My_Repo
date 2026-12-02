@@ -113,3 +113,15 @@ BEGIN
   END IF;
 END $$;
 -- ===== END GRANTS =====
+
+-- The verify action of a stored file (WH-21 part 2) is written to the audit through doc_audit(), which only accepts allow-listed actions. Patch the
+-- stored text in place (idempotent, owner/grants/settings of the function stay) so document_file_verify joins the list.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.doc_audit(text, text, text, uuid, integer, jsonb)'::regprocedure);
+  IF position('document_file_verify' IN def) = 0 THEN
+    IF position('''document_zip_download'')' IN def) = 0 THEN RAISE EXCEPTION 'doc_audit: allow-list anchor not found'; END IF;
+    EXECUTE replace(def, '''document_zip_download'')', '''document_zip_download'', ''document_file_verify'')');
+  END IF;
+END $$;
