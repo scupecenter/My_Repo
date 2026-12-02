@@ -2,7 +2,7 @@
 
 Status: spec + plan in this draft PR; the build follows on the same branch. New branch from main (8afa0955); migrations 2830-2859 only (re-scanned against all remote tips before every push).
 
-## Approved requirements (owner via Main, 16:08)
+## Requirements (from the build assignment received from Main at 16:08)
 - Digital shift log linked to the site: end-of-shift notes that the next shift reads and confirms, with notifications.
 - Independent of attendance (no dependency on Connect M4; may complement it later).
 - Everything configurable in Settings with an on/off switch, default OFF.

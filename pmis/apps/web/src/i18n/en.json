@@ -5457,8 +5457,8 @@
     "slow_sites": "Slowest site stages",
     "tab": "Stage times"
   },
-  "tchk": {
   "sh": {"title": "Shift handover", "note": "End-of-shift notes the next shift reads and confirms.", "none": "No handover notes yet.", "add": "Add note", "save_draft": "Save draft", "submit": "Submit", "confirm": "Mark as read", "confirmed_by": "Read by {{names}}", "confirmed_none": "Not read yet", "void": "Void", "label": "Shift", "label_ph": "Morning / evening / night", "date": "Shift date", "notes_ph": "What the next shift needs to know...", "draft": "Draft", "submitted": "Submitted {{at}}", "by": "by {{name}}", "edit": "Edit", "set_title": "Shift handover log", "set_enabled": "Enable the shift handover log on sites", "set_notify": "Notify the next shift when a note is submitted", "set_require": "Readers confirm they read the note"},
+  "tchk": {
     "tab": "Checklist",
     "title": "Checklist",
     "count": "{{done}} of {{total}} done",
