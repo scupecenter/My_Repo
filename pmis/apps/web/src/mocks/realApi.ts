@@ -173,6 +173,9 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
+  ['get', '/import-intake'],
+  ['post', '/import-intake/stage'],
+  ['post', '/import-intake/decide'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
@@ -673,6 +676,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
+  ['get', '/registers/:key/link-suggest/:field'],
   ['get', '/registers/:key/link-options/:field'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
