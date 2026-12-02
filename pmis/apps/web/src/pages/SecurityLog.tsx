@@ -1,4 +1,4 @@
-import { Download, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -14,6 +14,8 @@ import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLar
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { DateInput } from '@/components/DateInput';
+
+import { ExportMenu } from '@/components/RecordTools';
 
 export const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
 /** The server may send a parsed `device`; otherwise the raw user agent is shown as the tooltip text. */
@@ -55,7 +57,7 @@ export function SecurityLog() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.admin.security_log')}</h1><p className="text-mute">{t('seclog.subtitle')}</p></div>
         {admin && (['audit', 'security'] as const).map((l) => <button key={l} className="btn" data-testid={`integrity-${l}`} disabled={verify.isPending} onClick={() => run(l)}><ShieldCheck size={14} />{t('seclog.verify', { log: t(`seclog.log_${l}`) })}</button>)}
-        {canExport && <button className="btn" data-testid="seclog-export" disabled={exporting} onClick={doExport}><Download size={14} />{t('seclog.export')}</button>}
+        {canExport && <ExportMenu testid="seclog-export-menu" extra={[{ testid: 'seclog-export', label: t('seclog.export'), onSelect: doExport, pending: exporting }]} />}
       </div>
       {big && <IntegrityTooLarge log={big} onClose={() => setBig(null)} />}
       {(res.audit || res.security) && <div className="grid gap-3 md:grid-cols-2" data-testid="integrity-results">{res.audit && <IntegrityCard r={res.audit} />}{res.security && <IntegrityCard r={res.security} />}</div>}
