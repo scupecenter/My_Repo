@@ -59,7 +59,7 @@ describe('personal labels', () => {
   });
 });
 
-describe('labels follow the catalogue of kinds (migration 1112)', () => {
+describe('labels follow the catalogue of kinds (migration 1682)', () => {
   it('a kind that gets a labels row in entity_features gets labels with no code change; hiding the row stops new labels but not reading', async () => {
     const kind = `lk${randomBytes(3).toString('hex')}`;
     const code = `${kind}_labels`;
