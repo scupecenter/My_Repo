@@ -19,13 +19,13 @@ Nothing paid, no key, no account.
 Both are fixed hosts. The URL is built in the server from the site's coordinates only; no text a person types reaches it, so there is no SSRF door. Redirects are not followed, there is a 10 second timeout, and a failed call leaves the old cache row in place.
 
 ## Data
-- New table `site_weather` (one row per site: provider, rounded coordinates, `forecast` days as jsonb, `fetched_at`). No foreign key, so a data reset of sites never blocks on it; the job drops rows of sites that no longer exist. `REVOKE ALL FROM PUBLIC`; only `pmis_definer` has rights; `pmis_app` has none on the table.
+- New table `site_weather` (one row per site: provider, rounded coordinates, `forecast` days as jsonb, `fetched_at`). No foreign key, so a data reset of sites never blocks on it; the job drops rows of sites that no longer exist. `REVOKE ALL FROM PUBLIC`; only `pmis_definer` has rights; `pmis_app` has none on the table. RLS is enabled with one policy for `pmis_definer` only, so every other role sees no row (deny by default; satisfies tools/check-rls.mjs without an allowlist entry).
 - Functions: `weather_config_json`, `admin_save_weather_config`, `weather_due_json` (worker door), `weather_store` (worker door), `weather_forecast_json`. All owner `pmis_definer`, EXECUTE to `pmis_app`.
 - The forecast of a site is public data keyed by coordinates. Visibility still follows the sites: `GET /weather/forecast` first reads the ids from `sites` under the caller's region rules and passes only those to the definer function.
 - Job: `WeatherService.refresh` every 10 minutes when `JOBS_ENABLED`; up to 50 sites a run (oldest first), 200 ms apart; one `job_runs` row `weather_refresh` per run that had work. Only active sites (not started, in progress, on hold) with valid coordinates are fetched.
 
 ## Not done on purpose
-- No permission key, role, RLS policy or grant on existing data. The forecast door needs a signed-in person only, like the site map.
+- No permission key, role or grant on existing data; the one RLS policy is on the new table. The forecast door needs a signed-in person only, like the site map.
 - No push notification or automatic plan change from the forecast. It informs the planner; the decision stays with them.
 - No browser call to a weather host, so the content-security policy of the pages is unchanged.
 

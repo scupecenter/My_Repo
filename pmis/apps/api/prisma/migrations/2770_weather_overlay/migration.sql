@@ -4,7 +4,7 @@
 -- Why: weather is a cause of tasks not finishing and of a plan being postponed. The forecast of a site sits beside the site, so the planner sees it where the decision is made.
 -- The setting weather.config = {enabled, provider, days, refresh_minutes, rain_mm, wind_kmh, heat_c}; enabled is false until an admin turns it on (Settings > Screens > Weather).
 -- The forecast of a site is public data keyed by its coordinates; it is cached in one new table (site_weather, one row per site) so the free sources are called rarely.
--- Adds one table (no direct grant to pmis_app, no RLS: only the definer functions below read and write it) and functions. No permission key, role or grant on existing data.
+-- Adds one table (RLS on with one policy for pmis_definer only, no direct grant to pmis_app: only the definer functions below read and write it) and functions. No permission key, role or grant on existing data.
 --   1. weather_config_json(): the setting, version (seconds of the last change, 0 when never changed), updated_at, updated_by.
 --   2. admin_save_weather_config(config, reason, version): admin.settings edit for all regions, a reason, If-Match; one audit row `weather_config_update`.
 --   3. weather_due_json(limit): worker door. Active sites with coordinates whose cache is missing or older than refresh_minutes (empty while off). Also drops cache rows of sites that no longer exist.
@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS site_weather (
   fetched_at timestamptz NOT NULL DEFAULT now()
 );
 REVOKE ALL ON site_weather FROM PUBLIC;
+-- Deny by default: RLS is on and the only policy is for pmis_definer (the owner of the functions below). Every other role, pmis_app included, sees no row.
+ALTER TABLE site_weather ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS site_weather_definer ON site_weather;
+CREATE POLICY site_weather_definer ON site_weather FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 
 CREATE OR REPLACE FUNCTION weather_config_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
