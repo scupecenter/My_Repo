@@ -1,4 +1,4 @@
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainFile, PlainInput } from '@/components/fieldTypeLibrary';
 import { useState } from 'react';
 import { Download, EyeOff, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -114,7 +114,7 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
           <label className="text-sm font-semibold">{t('companyDocs.issued')}<PlainInput type="date" code="issued_on" value={f.issued_on} onChange={(v) => setF({ ...f, issued_on: v })} extra={{ testid: 'cd-issued', className: 'input mt-1 font-normal' }} /></label>
           <label className="text-sm font-semibold">{t('companyDocs.expiry')}<PlainInput type="date" code="expires_on" value={f.expires_on} onChange={(v) => setF({ ...f, expires_on: v })} extra={{ testid: 'cd-expiry', className: 'input mt-1 font-normal' }} />
             {errs['/expires_on'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/expires_on']}`, { defaultValue: errs['/expires_on'] })}</span>}</label>
-          <label className="text-sm font-semibold">{t('companyDocs.file')}<input type="file" className="mt-1 block w-full text-sm font-normal" data-testid="cd-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          <label className="text-sm font-semibold">{t('companyDocs.file')}<PlainFile onFile={(f) => setFile(f)} extra={{ testid: 'cd-file', className: 'mt-1 block w-full text-sm font-normal' }} /></label>
           <div className="flex items-end"><button className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
         </form>
       )}
