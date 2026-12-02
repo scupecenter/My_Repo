@@ -50,7 +50,8 @@ import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
-import type { RegisterDefinition, RegisterRecord } from "@/api/types";
+import type { RegisterDefinition, RegisterField, RegisterRecord } from "@/api/types";
+import { showIfHolds, type ShowIfRule } from "@/lib/showIf";
 import { TemplateExportMenu } from "@/components/TemplateExportMenu";
 import { PmDuePanel } from "@/components/PmDuePanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
@@ -534,12 +535,19 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
   // bulk edit: one field, one value, each record through the normal edit path (If-Match, locks, field rules); the refused ones are listed
+  /** UX-4: a column whose show-if rule hides it on a record is not edited inline or in bulk on that record (display only: the server rules are unchanged). */
+  const viewerRoles = (me?.assignments ?? []).map((x) => x.role.code);
+  const shownOn = (fc: RegisterField, r: { data: Record<string, unknown>; state: string }) => showIfHolds(fc.show_if as ShowIfRule | null | undefined, { data: r.data, state: r.state, roles: viewerRoles }, fc.required);
+  const pickedRows = real.filter((r) => picked.has(r.id));
+  const bulkAll = fieldCols.filter((c) => INLINE_TYPES.includes(c.type) && !c.read_only);
+  const bulkFields = bulkAll.filter((c) => pickedRows.every((r) => shownOn(c, r)));
+  const bulkLeftOut = bulkAll.length - bulkFields.length;
   const runBulkSet = async (code: string, value: unknown) => {
     const fc = def.fields.find((x) => x.code === code);
     let done = 0;
     const notDone: string[] = [];
     for (const r of real.filter((x) => picked.has(x.id))) {
-      const ok = !!fc && !!r.allowed_actions?.includes("edit") && (admin || (!fc.locked && !r.locked));
+      const ok = !!fc && shownOn(fc, r) && !!r.allowed_actions?.includes("edit") && (admin || (!fc.locked && !r.locked));
       if (!ok) {
         notDone.push(r.site_code ?? r.id.slice(0, 8));
         continue;
@@ -1184,6 +1192,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               !!fc &&
               INLINE_TYPES.includes(fc.type) &&
               !fc.read_only &&
+              shownOn(fc, r) &&
               (admin || (!fc.locked && !r.locked)) &&
               !!r.allowed_actions?.includes("edit")
             );
@@ -1535,7 +1544,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             key={bulkSet ? "open" : "closed"}
             open={bulkSet}
             count={picked.size}
-            fields={fieldCols.filter((c) => INLINE_TYPES.includes(c.type) && !c.read_only)}
+            fields={bulkFields}
+            leftOut={bulkLeftOut}
             onClose={() => setBulkSet(false)}
             onApply={(c, v) => void runBulkSet(c, v)}
           />
