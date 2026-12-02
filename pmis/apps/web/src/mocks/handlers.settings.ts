@@ -574,6 +574,10 @@ let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | 
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
 const csView = () => ({ ...csState });
+/** N-140 Ask (migration 3210, contract 0.15.3210): off by default; the door needs If-Match and a reason, like the API. */
+let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, model_endpoint: null as string | null, updated_at: null as string | null };
+const askPublic = () => ({ enabled: askState.enabled, tier: askState.tier, confirm_query: askState.confirm_query });
+const askView = () => ({ ...askPublic(), audit_all: askState.audit_all, model_endpoint: askState.model_endpoint, updated_at: askState.updated_at, updated_by: null, version: askState.version, can_edit: isAdmin() });
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
@@ -2777,6 +2781,42 @@ export const settingsHandlers = [
     const r = reasonErr((await body<{ reason?: string }>(request)).reason); if (r) return r;
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
+  }),
+  // ------------------------------------------------------------------ N-140 Ask (migration 3210, contract 0.15.3210): the guarded ask.features, off by default
+  http.get(`${B}/ask/features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askPublic()); }),
+  http.post(`${B}/ask`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
+    const b = (await request.json()) as { question?: string };
+    const q = (b.question ?? '').trim();
+    if (q.length < 3) return fields({ path: '/question', code: 'too_short' });
+    return HttpResponse.json({
+      engine: 'search', resolved: { term: q }, confirm_query: askState.confirm_query,
+      groups: [{ type: 'site', total: 1, items: [{ title: 'GM117', subtitle: 'Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] }],
+      links: [{ key: 'dashboard', href: '/dashboard' }],
+    });
+  }),
+  http.get(`${B}/settings/ask-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(askView(), tag(askState.version)); }),
+  http.put(`${B}/settings/ask-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, askState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; model_endpoint?: string | null; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (b.tier !== undefined && b.tier !== 'deterministic' && b.tier !== 'local_model') errs.push({ path: '/tier', code: 'invalid' });
+    if (b.model_endpoint !== undefined && b.model_endpoint !== null && !b.model_endpoint.startsWith('https://')) errs.push({ path: '/model_endpoint', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    askState = {
+      version: askState.version + 1,
+      enabled: b.enabled ?? askState.enabled,
+      tier: (b.tier ?? askState.tier) as 'deterministic' | 'local_model',
+      audit_all: b.audit_all ?? askState.audit_all,
+      confirm_query: b.confirm_query ?? askState.confirm_query,
+      model_endpoint: b.model_endpoint === undefined ? askState.model_endpoint : b.model_endpoint,
+      updated_at: new Date().toISOString(),
+    };
+    return HttpResponse.json(askView(), tag(askState.version));
   }),
 ];
 

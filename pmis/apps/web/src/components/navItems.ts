@@ -9,6 +9,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'workload', to: '/workload', icon: 'workload', group: 'work' },
   { key: 'status_updates', to: '/status-updates', icon: 'weekly', group: 'work' },
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', group: 'home' },
+  // N-140 (migration 3210): the Ask page, drawn while ask.features is on (Shell filters it while off)
+  { key: 'ask', to: '/ask', icon: 'ask', group: 'work' },
   { key: 'messages', to: '/messages', icon: 'message', group: 'work' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
   { key: 'dismantle', to: '/registers/dismantle', icon: 'dismantle', group: 'registers' },

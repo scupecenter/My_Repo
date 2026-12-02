@@ -106,3 +106,8 @@ CREATE TRIGGER b_settings_ask_update BEFORE UPDATE ON settings FOR EACH ROW
   WHEN (OLD.key = 'ask.features' OR NEW.key = 'ask.features') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_ask_delete BEFORE DELETE ON settings FOR EACH ROW
   WHEN (OLD.key = 'ask.features') EXECUTE FUNCTION settings_guarded_keys();
+
+-- the Ask page in the menu catalogue (drawn while ask.features is on; the shell reads the public flags)
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
+  ('ask', 'work', 268, '3210')
+ON CONFLICT (key) DO NOTHING;

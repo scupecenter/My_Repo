@@ -1,0 +1,123 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useAsk, useAskFeatures, type AskAnswer } from '@/api/ask';
+import { errText } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
+
+/**
+ * N-140 "Ask" stage A (migration 3210, contract 0.15.3210): one question box over the workspace data, in English or Arabic.
+ * The deterministic engine resolves the phrasing onto the existing read paths (KPI catalogue, saved views, search, reports)
+ * and answers with links; every answer is computed as the asking user. Off by default: while `ask.features` is off the page
+ * says so and asks nothing. Read-only by construction.
+ */
+export function Ask() {
+  const { t } = useTranslation();
+  const feats = useAskFeatures();
+  const ask = useAsk();
+  const [q, setQ] = useState('');
+  const [answer, setAnswer] = useState<AskAnswer | null>(null);
+  if (!feats.data) return <QueryFallback queries={[feats]} testid="ask-loading" />;
+  if (!feats.data.enabled)
+    return (
+      <section className="card mx-auto mt-8 max-w-xl space-y-2 p-4" data-testid="page-ask-off">
+        <h1 className="text-lg font-bold">{t('ask.title')}</h1>
+        <p className="text-sm text-mute">{t('ask.subtitle')}</p>
+        <p className="text-sm">{t('ask.off')}</p>
+      </section>
+    );
+  const send = () => {
+    const question = q.trim();
+    if (question.length < 3) return;
+    ask.mutate({ question }, { onSuccess: (a) => setAnswer(a) });
+  };
+  return (
+    <section className="mx-auto mt-8 max-w-xl space-y-4" data-testid="page-ask">
+      <div>
+        <h1 className="text-lg font-bold">{t('ask.title')}</h1>
+        <p className="text-sm text-mute">{t('ask.subtitle')}</p>
+      </div>
+      <div className="card space-y-3 p-4">
+        <label className="block text-sm">
+          <span className="sr-only">{t('ask.placeholder')}</span>
+          <input
+            className="input w-full"
+            data-testid="ask-input"
+            value={q}
+            placeholder={t('ask.placeholder')}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
+          />
+        </label>
+        <button type="button" className="btn btn-accent" data-testid="ask-send" disabled={ask.isPending || q.trim().length < 3} onClick={send}>
+          {t('ask.send')}
+        </button>
+        {ask.isError && <p role="alert" className="text-sm text-lateInk" data-testid="ask-error">{errText(ask.error, t)}</p>}
+      </div>
+      {answer && (
+        <div className="card space-y-3 p-4" data-testid="ask-answer">
+          <p className="text-xs font-semibold uppercase text-mute" data-testid="ask-engine">{t(`ask.engine_${answer.engine}`)}</p>
+          {answer.confirm_query && <p className="text-xs text-mute" data-testid="ask-confirm">{t('ask.confirm_note')}</p>}
+          {answer.kpis && (
+            <ul className="space-y-1" data-testid="ask-kpis">
+              {answer.kpis.map((k) => (
+                <li key={k.code} className="flex items-center justify-between gap-2 text-sm">
+                  <span>{t(`kpi.${k.code}`, { defaultValue: k.code })}</span>
+                  <b className="mono">{k.value ?? '—'}{k.unit ? ` ${k.unit}` : ''}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+          {answer.views && (
+            <ul className="space-y-1" data-testid="ask-views">
+              {answer.views.map((v) => (
+                <li key={v.id} className="text-sm">{v.name}</li>
+              ))}
+            </ul>
+          )}
+          {answer.groups && (
+            <div className="space-y-2" data-testid="ask-groups">
+              {answer.groups.map((g) => (
+                <div key={g.type}>
+                  <p className="text-xs font-semibold uppercase text-mute">{t(`search.group_${g.type}`, { defaultValue: g.type })}</p>
+                  <ul className="space-y-1">
+                    {g.items.map((h, i) => (
+                      <li key={`${g.type}-${i}`} className="text-sm">
+                        <Link className="text-accent hover:underline" to={h.href}>{h.title}</Link>
+                        {h.subtitle && <span className="text-mute"> · {h.subtitle}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+          {answer.report && (
+            <p className="text-sm" data-testid="ask-report">
+              <Link className="text-accent hover:underline" to={answer.report.href}>
+                {answer.report.matched ? t('ask.report_matched', { name: answer.report.matched }) : t('ask.report_templates')}
+              </Link>
+            </p>
+          )}
+          {answer.hints && (
+            <div data-testid="ask-hints">
+              <p className="text-sm">{t('ask.hints_title')}</p>
+              <ul className="list-inside list-disc text-sm text-mute">
+                {answer.hints.map((h) => (
+                  <li key={h}>{t(`ask.hint_${h}`, { defaultValue: h })}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {answer.links && answer.links.length > 0 && (
+            <p className="flex flex-wrap gap-3 text-sm" data-testid="ask-links">
+              {answer.links.map((l) => (
+                <Link key={l.key} className="text-accent hover:underline" to={l.href}>{t(`ask.link_${l.key}`, { defaultValue: l.key })}</Link>
+              ))}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
