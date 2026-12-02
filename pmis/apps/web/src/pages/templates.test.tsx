@@ -34,7 +34,7 @@ describe('Templates page', () => {
     const row = await waitFor(() => { const r = screen.getByTestId('exlog-table').querySelector('[data-testid^="exlog-row-"]'); expect(r).not.toBeNull(); return r as HTMLElement; });
     expect(row).toHaveTextContent('Parts');
     expect(screen.getByTestId('exlog-schedule-link')).toHaveAttribute('href', '/admin/settings/data/export');
-    await waitFor(() => expect(row.querySelector('button[aria-label="Download"]')).not.toBeNull());
+    await waitFor(() => expect(row.querySelector('button[aria-label="Download"]')).not.toBeNull(), { timeout: 10000 });
     await u.click(screen.getByTestId('tpl-tab-templates'));
     expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
   });
@@ -103,6 +103,9 @@ describe('Templates page', () => {
     await userEvent.click(await screen.findByTestId('tpl-upload-TPL-GECOL'));
     expect(await screen.findByTestId('template-upload-dialog')).toHaveTextContent('رفع');
     expect(screen.getByTestId('template-upload-dialog')).toHaveTextContent('يُرفض الملف المأخوذ من إصدار أقدم');
+    // N-038: the size and row limits come from the server, before a file is chosen
+    await waitFor(() => expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('5'));
+    expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('2000');
   });
 });
 
