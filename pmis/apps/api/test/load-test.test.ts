@@ -76,7 +76,7 @@ describe.skipIf(!ON)('load test: 100 users, 1000 sites', () => {
     await db.query(readFileSync(join(__dirname, 'dash-seed.sql'), 'utf8'));
     await db.query(`SELECT dash_seed_sites(${SITES}, 'PF', ${LATE_PCT})`);
     await db.query('ANALYZE');
-    const grants: [string, string][] = [['dashboard', 'view'], ['issues', 'view'], ['sites', 'view'], ...(REPORTS ? [['sites', 'export'] as [string, string], ['gecol', 'view'] as [string, string]] : [])];
+    const grants: [string, string][] = [['dashboard', 'view'], ['issues', 'view'], ['sites', 'view'], ...(REPORTS ? [['sites', 'export'] as [string, string], ['dashboard', 'export'] as [string, string], ['gecol', 'view'] as [string, string]] : [])];
     for (let i = 0; i < USERS; i++) users.push(await actor(app, db, { regions: i % 5 === 0 ? null : [1 + (i % 7), 1 + ((i + 3) % 7)], grants }));
   }, 600_000);
   afterAll(async () => {
