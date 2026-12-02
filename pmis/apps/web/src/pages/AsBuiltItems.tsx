@@ -59,7 +59,7 @@ export function AsBuiltItems() {
   };
   const Fld = ({ k, label, dir, disabled, list: dl }: { k: Exclude<keyof Form, 'section'>; label: string; dir?: string; disabled?: boolean; list?: string }) => (
     <label className="block text-sm font-semibold">{label}
-      <input className="input mt-1 font-normal" dir={dir} list={dl} data-testid={`asb-f-${k}`} disabled={disabled} value={f[k]} onChange={(e) => set(k)(e.target.value)} />
+      <PlainInput type="text" code={k} disabled={disabled} value={f[k]} onChange={set(k)} extra={{ testid: `asb-f-${k}`, className: 'input mt-1 font-normal', dir, list: dl }} />
       {fe[k] && <span role="alert" data-testid={`asb-error-${k}`} className="mt-1 block font-normal text-lateInk">{fe[k]}</span>}
     </label>
   );
@@ -68,10 +68,8 @@ export function AsBuiltItems() {
     <div data-testid="page-asbuilt-items">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="me-3 text-2xl font-bold">{t('asb.title')}</h1>
-        <select className="input w-auto" aria-label={t('asb.section')} data-testid="asb-filter-section" value={section} onChange={(e) => setSection(e.target.value)}>
-          <option value="">{t('asb.all_sections')}</option><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option>
-        </select>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="asb-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} />{t('wh.show_inactive')}</label>
+        <PlainInput type="list" code="section" value={section} onChange={setSection} extra={{ testid: 'asb-filter-section', className: 'input w-auto', 'aria-label': t('asb.section') }} options={[{ value: '', label: t('asb.all_sections') }, { value: 'cw', label: t('asb.cw') }, { value: 'te', label: t('asb.te') }]} />
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="inactive" value={inactive ? 'true' : ''} onChange={(v) => setInactive(v === 'true')} extra={{ testid: 'asb-show-inactive' }} />{t('wh.show_inactive')}</label>
         <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
         {admin && <button className="btn btn-primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</button>}
       </div>

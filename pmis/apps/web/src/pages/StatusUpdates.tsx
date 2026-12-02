@@ -71,7 +71,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
         <>
           <fieldset><legend className="text-sm font-semibold">{t('weekly.scope')}</legend>
             <div className="mt-1 flex gap-4 text-sm">{(['region', 'team'] as const).map((s) => (
-              <label key={s} className="flex items-center gap-2"><input type="radio" name="status-scope" data-testid={`status-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`weekly.scope_${s}`)}</label>))}</div>
+              <label key={s} className="flex items-center gap-2"><PlainInput type="radio" code={`scope_${s}`} value={scope === s ? 'true' : ''} onChange={() => setScope(s)} extra={{ testid: `status-scope-${s}`, name: 'status-scope' }} />{t(`weekly.scope_${s}`)}</label>))}</div>
           </fieldset>
           <label className="block text-sm font-semibold">{t(scope === 'region' ? 'weekly.region' : 'weekly.region_optional')}
             <PlainInput type="list" code="region" value={region} onChange={setRegion} extra={{ testid: 'status-region', className: 'input mt-1 font-normal' }} options={[{ value: '', label: scope === 'region' ? t('weekly.choose') : t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ value: r.id, label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} />
@@ -85,7 +85,7 @@ function UpdateDialog({ edit, onClose }: { edit: StatusUpdate | null; onClose: (
       )}
       <fieldset><legend className="text-sm font-semibold">{t('weekly.health')}</legend>
         <div className="mt-1 flex flex-wrap gap-3 text-sm">{HEALTH.map((h) => (
-          <label key={h} className="flex items-center gap-2"><input type="radio" name="status-health" data-testid={`status-health-${h}`} checked={health === h} onChange={() => setHealth(h)} /><span className={`chip ${TONE[h]}`}>{t(`weekly.health_${h}`)}</span></label>))}</div>
+          <label key={h} className="flex items-center gap-2"><PlainInput type="radio" code={`health_${h}`} value={health === h ? 'true' : ''} onChange={() => setHealth(h)} extra={{ testid: `status-health-${h}`, name: 'status-health' }} /><span className={`chip ${TONE[h]}`}>{t(`weekly.health_${h}`)}</span></label>))}</div>
       </fieldset>
       <label className="block text-sm font-semibold">{t('weekly.summary')}
         <PlainInput type="longtext" code="summary" value={summary} onChange={setSummary} extra={{ testid: 'status-summary', className: 'input mt-1 min-h-28 font-normal', maxLength: 4000 }} />
@@ -113,12 +113,8 @@ export function StatusUpdates() {
       <RegionHealthBoard />
       <Toolbar
         filters={<>
-          <select className="input w-auto" aria-label={t('weekly.scope')} data-testid="status-filter-scope" value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value, team: e.target.value === 'region' ? '' : f.team })}>
-            <option value="">{t('weekly.all_scopes')}</option><option value="region">{t('weekly.scope_region')}</option><option value="team">{t('weekly.scope_team')}</option>
-          </select>
-          <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="status-filter-region" value={f.region_id} onChange={(e) => setF({ ...f, region_id: e.target.value })}>
-            <option value="">{t('sites.all_regions')}</option>{(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
-          </select>
+          <PlainInput type="list" code="scope" value={f.scope} onChange={(v) => setF({ ...f, scope: v, team: v === 'region' ? '' : f.team })} extra={{ testid: 'status-filter-scope', className: 'input w-auto', 'aria-label': t('weekly.scope') }} options={[{ value: '', label: t('weekly.all_scopes') }, { value: 'region', label: t('weekly.scope_region') }, { value: 'team', label: t('weekly.scope_team') }]} />
+          <PlainInput type="list" code="region_id" value={f.region_id} onChange={(v) => setF({ ...f, region_id: v })} extra={{ testid: 'status-filter-region', className: 'input w-auto', 'aria-label': t('sites.all_regions') }} options={[{ value: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ value: r.id, label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} />
         </>}
         primary={lead ? <button className="btn btn-primary" data-testid="status-new" onClick={() => setDialog({ edit: null })}><Plus size={16} aria-hidden />{t('weekly.new')}</button> : undefined}
       />
