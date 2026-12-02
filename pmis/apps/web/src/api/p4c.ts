@@ -162,3 +162,13 @@ export type SiteLinkedItem = { entity_id: string; record_id?: string; record_typ
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
+
+/** L7: GET /registers/{key}/save-warnings: the conflicts a draft would meet later (team and scope, contract, expired permit). A warning, never a block. */
+export type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired'; message: string };
+export const useRegisterSaveWarnings = (key: string, siteId: string | null | undefined, data: Record<string, unknown>, enabled: boolean) => {
+  const json = JSON.stringify(data);
+  return useQuery({
+    queryKey: ['register-save-warnings', key, siteId ?? null, json], enabled: enabled && json.length <= 4000, staleTime: 15_000,
+    queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
+  });
+};
