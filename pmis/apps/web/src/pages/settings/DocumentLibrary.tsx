@@ -14,7 +14,7 @@ import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
-import { Switch, Field } from '@/components/ui';
+import { Switch, Field, OptionRow} from '@/components/ui';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -119,7 +119,7 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
           <legend className="px-1 text-sm font-semibold">{t('docs.lib.photo_rules')}</legend>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <Field label={t('docs.lib.photo_min')}><input type="number" className="input ms-2 w-20" data-testid="doc-photo-min" value={d.photo_min} onChange={(e) => up('photo_min', e.target.value)} /></Field>
-            {PHOTO_FORMATS.map((f) => <label key={f} className="flex items-center gap-1"><input type="checkbox" data-testid={`doc-photo-fmt-${f}`} checked={d.photo_formats.includes(f)} onChange={(e) => up('photo_formats', e.target.checked ? [...d.photo_formats, f] : d.photo_formats.filter((x) => x !== f))} />{f}</label>)}
+            {PHOTO_FORMATS.map((f) => <OptionRow key={f} control={ <input type="checkbox" data-testid={`doc-photo-fmt-${f}`} checked={d.photo_formats.includes(f)} onChange={(e) => up('photo_formats', e.target.checked ? [...d.photo_formats, f] : d.photo_formats.filter((x) => x !== f))} /> } label={<> {f} </>} />)}
             <Switch label={t('docs.lib.camera_only')} data-testid="doc-camera-only" checked={d.camera_only} onChange={(e) => up('camera_only', e.target.checked)} />
             <Switch label={t('docs.lib.blocks_send')} data-testid="doc-blocks-send" checked={d.blocks_send} onChange={(e) => up('blocks_send', e.target.checked)} />
             <p className="basis-full text-xs text-mute">{t('docs.lib.blocks_send_note')}</p>
@@ -180,8 +180,8 @@ function Publish({ id, onClose }: { id: string; onClose: () => void }) {
       submitLabel={t('docs.lib.publish')} onSubmit={(reason) => pub.mutate({ id, version: item.data!.etag, reason, effective_from: from, apply_to: apply }, { onSuccess: (r) => { toast(t('docs.lib.published', { version: r.published_version, count: r.affected_open_tasks })); onClose(); } })}>
       <p className="text-sm text-mute">{t('docs.lib.publish_help')}</p>
       <fieldset className="space-y-1 text-sm">
-        <label className="flex items-start gap-2"><input type="radio" name="apply" data-testid="doc-apply-new" checked={apply === 'new_only'} onChange={() => setApply('new_only')} /><span><b>{t('docs.lib.apply_new')}</b><br /><span className="text-mute">{t('docs.lib.apply_new_help')}</span></span></label>
-        <label className="flex items-start gap-2"><input type="radio" name="apply" data-testid="doc-apply-open" checked={apply === 'open_too'} onChange={() => setApply('open_too')} /><span><b>{t('docs.lib.apply_open')}</b><br /><span className="text-mute" data-testid="doc-open-count">{t('docs.lib.apply_open_help', { count: d.open_task_count ?? 0 })}</span></span></label>
+        <OptionRow control={ <input type="radio" name="apply" data-testid="doc-apply-new" checked={apply === 'new_only'} onChange={() => setApply('new_only')} /> } label={<> <span><b>{t('docs.lib.apply_new')}</b><br /><span className="text-mute">{t('docs.lib.apply_new_help')}</span></span> </>} />
+        <OptionRow control={ <input type="radio" name="apply" data-testid="doc-apply-open" checked={apply === 'open_too'} onChange={() => setApply('open_too')} /> } label={<> <span><b>{t('docs.lib.apply_open')}</b><br /><span className="text-mute" data-testid="doc-open-count">{t('docs.lib.apply_open_help', { count: d.open_task_count ?? 0 })}</span></span> </>} />
       </fieldset>
       <Field label={t('docs.lib.effective')}><DateInput className="input mt-1 font-normal" data-testid="doc-effective" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
     </FormDialog>

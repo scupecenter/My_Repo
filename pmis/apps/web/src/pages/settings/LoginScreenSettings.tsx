@@ -8,7 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { LoginCfgOverride, LoginPreviewFlag, OVERLAY_COLORS } from '@/lib/loginCfg';
 import i18n from '@/i18n';
-import { Switch, Field } from '@/components/ui';
+import { Switch, Field, OptionChip} from '@/components/ui';
 
 /** The screen fields of the sign-in page (migration 0828): layout, info panel, background images, overlay and the system-frozen notice. Render only. */
 export type ScreenDraft = Pick<LoginPage, 'layout' | 'panel_side' | 'panel_title_en' | 'panel_title_ar' | 'panel_text_en' | 'panel_text_ar' | 'panel_bullets_en' | 'panel_bullets_ar' | 'bg_mode' | 'bg_transition' | 'bg_interval_s' | 'overlay_color' | 'overlay_opacity' | 'frozen' | 'frozen_until' | 'frozen_contact_url'>;
@@ -50,13 +50,9 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
         <p className="text-xs text-mute">{t('loginPage.layout_note')}</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('loginPage.layout')}>
           {(['split', 'single'] as const).map((l) => (
-            <label key={l} className={`chip cursor-pointer border ${v.layout === l ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-layout-${l}`}>
-              <input type="radio" name="lp-layout" className="sr-only" checked={v.layout === l} disabled={ro} onChange={() => patch({ layout: l })} />{t(`loginPage.layout_${l}`)}
-            </label>))}
+            <OptionChip key={l} testid={`lp-layout-${l}`} control={ <input type="radio" name="lp-layout" className="sr-only" checked={v.layout === l} disabled={ro} onChange={() => patch({ layout: l })} /> } label={<> {t(`loginPage.layout_${l}`)} </>} />))}
           {v.layout === 'split' && (['start', 'end'] as const).map((s) => (
-            <label key={s} className={`chip cursor-pointer border ${v.panel_side === s ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-side-${s}`}>
-              <input type="radio" name="lp-side" className="sr-only" checked={v.panel_side === s} disabled={ro} onChange={() => patch({ panel_side: s })} />{t(`loginPage.side_${s}`)}
-            </label>))}
+            <OptionChip key={s} testid={`lp-side-${s}`} control={ <input type="radio" name="lp-side" className="sr-only" checked={v.panel_side === s} disabled={ro} onChange={() => patch({ panel_side: s })} /> } label={<> {t(`loginPage.side_${s}`)} </>} />))}
         </div>
       </fieldset>
 
@@ -80,9 +76,7 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
         <p className="text-xs text-mute">{t('loginPage.bg_note')}</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('loginPage.bg')}>
           {(['graphic', 'images'] as const).map((m) => (
-            <label key={m} className={`chip cursor-pointer border ${v.bg_mode === m ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-bgmode-${m}`}>
-              <input type="radio" name="lp-bgmode" className="sr-only" checked={v.bg_mode === m} disabled={ro} onChange={() => patch({ bg_mode: m })} />{t(`loginPage.bgmode_${m}`)}
-            </label>))}
+            <OptionChip key={m} testid={`lp-bgmode-${m}`} control={ <input type="radio" name="lp-bgmode" className="sr-only" checked={v.bg_mode === m} disabled={ro} onChange={() => patch({ bg_mode: m })} /> } label={<> {t(`loginPage.bgmode_${m}`)} </>} />))}
         </div>
         {v.bg_mode === 'images' && (
           <>
@@ -97,10 +91,7 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
             <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('loginPage.overlay_color')}>
               <span className="text-sm font-semibold">{t('loginPage.overlay_color')}</span>
               {COLORS.map((c) => (
-                <label key={c} className={`chip cursor-pointer gap-1 border ${v.overlay_color === c ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-overlay-${c}`}>
-                  <input type="radio" name="lp-overlay" className="sr-only" checked={v.overlay_color === c} disabled={ro} onChange={() => patch({ overlay_color: c })} />
-                  <span className="inline-block h-3 w-3 rounded-full border border-line" style={{ background: OVERLAY_COLORS[c] }} aria-hidden />{t(`loginPage.color_${c}`)}
-                </label>))}
+                <OptionChip key={c} testid={`lp-overlay-${c}`} control={ <input type="radio" name="lp-overlay" className="sr-only" checked={v.overlay_color === c} disabled={ro} onChange={() => patch({ overlay_color: c })} /> } label={<> <span className="inline-block h-3 w-3 rounded-full border border-line" style={{ background: OVERLAY_COLORS[c] }} aria-hidden />{t(`loginPage.color_${c}`)} </>} />))}
             </div>
             <p className="text-xs text-mute">{t('loginPage.bg_motion')}</p>
           </>
@@ -176,9 +167,7 @@ export function LoginPreviewDialog({ draft, cur, onClose }: { draft: LoginPagePu
   const seg = <T extends string>(name: string, val: T, set: (x: T) => void, opts: readonly T[], label: (x: T) => string) => (
     <div className="flex gap-1" role="radiogroup" aria-label={name}>
       {opts.map((o) => (
-        <label key={o} className={`chip cursor-pointer border ${val === o ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-prev-${name}-${o}`}>
-          <input type="radio" name={`lp-prev-${name}`} className="sr-only" checked={val === o} onChange={() => set(o)} />{label(o)}
-        </label>))}
+        <OptionChip key={o} testid={`lp-prev-${name}-${o}`} control={ <input type="radio" name={`lp-prev-${name}`} className="sr-only" checked={val === o} onChange={() => set(o)} /> } label={<> {label(o)} </>} />))}
     </div>);
   return (
     <FormDialog open onClose={onClose} testid="lp-preview" title={t("loginPage.preview")} withReason={false} submitLabel={t("common.close")} onSubmit={onClose} wide>

@@ -8,7 +8,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { QueryFallback, EmptyState } from '@/components/States';
 import { DocumentMarksSettings } from './DocumentMarksSettings';
 import { useToast } from '@/components/Toast';
-import { Field } from '@/components/ui';
+import { Field, OptionRow} from '@/components/ui';
 
 type Col = (typeof ARCHIVE_COLUMNS)[number];
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
@@ -53,8 +53,8 @@ export function ArchiveSettings() {
       <fieldset className="card p-3"><legend className="px-1 font-semibold">{t('as.columns')}</legend>
         <div className="flex flex-wrap gap-3">
           {ARCHIVE_COLUMNS.map((c) => (
-            <label key={c} className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid={`as-col-${c}`} checked={d.cols.includes(c)}
-              onChange={(e) => setDraft({ ...d, cols: e.target.checked ? ARCHIVE_COLUMNS.filter((x) => x === c || d.cols.includes(x)) : d.cols.filter((x) => x !== c) })} />{t(`lib.col.${c}`)}</label>
+            <OptionRow key={c} control={ <input type="checkbox" data-testid={`as-col-${c}`} checked={d.cols.includes(c)}
+              onChange={(e) => setDraft({ ...d, cols: e.target.checked ? ARCHIVE_COLUMNS.filter((x) => x === c || d.cols.includes(x)) : d.cols.filter((x) => x !== c) })} /> } label={<> {t(`lib.col.${c}`)} </>} />
           ))}
         </div>
       </fieldset>

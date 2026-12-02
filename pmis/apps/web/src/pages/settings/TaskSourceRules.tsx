@@ -6,7 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch, Field } from '@/components/ui';
+import { Switch, Field, OptionRow} from '@/components/ui';
 
 /**
  * Settings > Registers > Task source rules (automation item 4, migration 0770). A rule says: a record of this register that matches the condition (for example Order Status
@@ -84,8 +84,8 @@ export function TaskSourceRules() {
           {n.cond_field && (condOpts ? (
             <fieldset className="flex flex-wrap gap-2 text-sm" data-testid="tsr-new-values">
               {condOpts.map((o) => (
-                <label key={o} className="flex items-center gap-1"><input type="checkbox" checked={vals.includes(o)}
-                  onChange={(e) => setN({ ...n, cond_values: (e.target.checked ? [...vals, o] : vals.filter((v) => v !== o)).join(',') })} />{o}</label>
+                <OptionRow key={o} control={ <input type="checkbox" checked={vals.includes(o)}
+                  onChange={(e) => setN({ ...n, cond_values: (e.target.checked ? [...vals, o] : vals.filter((v) => v !== o)).join(',') })} /> } label={<> {o} </>} />
               ))}
             </fieldset>
           ) : (

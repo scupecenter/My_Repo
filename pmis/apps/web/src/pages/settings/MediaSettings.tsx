@@ -6,7 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
-import { Field, Switch } from '@/components/ui';
+import { Field, Switch, OptionChip} from '@/components/ui';
 
 const KINDS = ['photo', 'scanned_document', 'email', 'report', 'excel_template'] as const;
 type Draft = Pick<MediaSettings, 'enabled' | 'snag_photos' | 'document_kinds' | 'register_keys' | 'include_site_documents' | 'exclude_doc_codes' | 'image_only' | 'show_withdrawn' | 'page_size' | 'export_max_mb' | 'notify_new_photo' | 'notify_min_photos' | 'notify_export_ready' | 'min_photos_after_hours' | 'min_photos_repeat_days' | 'thumbnails'>;
@@ -40,8 +40,8 @@ export function MediaSettingsScreen() {
       {bool('ms-snags', t('mediaSet.snags'), t('mediaSet.snags_note'), v.snag_photos, (b) => patch({ snag_photos: b }))}
       <fieldset><legend className="mb-1 text-sm font-semibold">{t('mediaSet.kinds')}</legend>
         <div className="flex flex-wrap gap-2">{KINDS.map((k) => (
-          <label key={k} className="chip cursor-pointer gap-1 border border-line bg-card"><input type="checkbox" data-testid={`ms-kind-${k}`} disabled={ro} checked={v.document_kinds.includes(k)}
-            onChange={(e) => patch({ document_kinds: e.target.checked ? [...v.document_kinds, k] : v.document_kinds.filter((x) => x !== k) })} />{t(`mediaSet.kind_${k}`)}</label>))}</div>
+          <OptionChip key={k} className="chip border border-line bg-card" control={ <input type="checkbox" data-testid={`ms-kind-${k}`} disabled={ro} checked={v.document_kinds.includes(k)}
+            onChange={(e) => patch({ document_kinds: e.target.checked ? [...v.document_kinds, k] : v.document_kinds.filter((x) => x !== k) })} /> } label={<> {t(`mediaSet.kind_${k}`)} </>} />))}</div>
         <p className="mt-1 text-xs text-mute">{t('mediaSet.kinds_note')}</p>
         <p className="mt-1 text-xs"><Link className="text-accentText underline" to="/admin/settings/documents/types" data-testid="ms-types-link">{t('mediaSet.types_link')}</Link></p>
       </fieldset>
@@ -73,8 +73,7 @@ export function MediaSettingsScreen() {
           {num('ms-th-max', t('mediaSet.th_max'), v.thumbnails.max_source_mb, (n) => th({ max_source_mb: n }), 1, 100)}
         </div>
         <div className="flex gap-2" role="radiogroup" aria-label={t('mediaSet.th_format')}>{(['webp', 'jpeg'] as const).map((f) => (
-          <label key={f} className={`chip cursor-pointer border ${v.thumbnails.format === f ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`}>
-            <input type="radio" name="ms-format" className="sr-only" data-testid={`ms-format-${f}`} checked={v.thumbnails.format === f} disabled={ro} onChange={() => th({ format: f })} />{f}</label>))}</div>
+          <OptionChip key={f} control={ <input type="radio" name="ms-format" className="sr-only" data-testid={`ms-format-${f}`} checked={v.thumbnails.format === f} disabled={ro} onChange={() => th({ format: f })} /> } label={<> {f} </>} />))}</div>
       </fieldset>
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); setRegs(null); setExcl(null); res(true); }, onError: () => res(false) }))} />}

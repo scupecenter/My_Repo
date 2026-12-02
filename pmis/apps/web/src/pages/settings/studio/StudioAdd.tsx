@@ -11,7 +11,7 @@ import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextMilestone } from './studioModel';
 import { AddColumn } from './StudioAddColumn';
-import { Field } from '@/components/ui';
+import { Field, OptionRow} from '@/components/ui';
 
 export type AddTab = 'task' | 'milestone' | 'gate' | 'column';
 const lbl = 'block text-sm font-semibold';
@@ -122,7 +122,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
           <Field label={t('studio.comes_after')}><select className={field} data-testid="studio-add-after" value={after} onChange={(e) => setAfter(e.target.value)}><option value="">{t('studio.at_start')}</option>{rows.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></Field>
           <Field label={t('studio.comes_before')}><select className={field} data-testid="studio-add-before" value={before} onChange={(e) => setBefore(e.target.value)}><option value="">{t('studio.at_end')}</option>{rows.filter((p) => p.task_code !== after).map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {c.nm(p)}</option>)}</select></Field>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} />{t('studio.rewire')}</label>
+        <OptionRow control={ <input type="checkbox" className="h-5 w-5" data-testid="studio-add-rewire" checked={rewire} onChange={(e) => setRewire(e.target.checked)} /> } label={<> {t('studio.rewire')} </>} />
         <section aria-live="polite" className="rounded-lg border border-line bg-hover p-3 text-sm" data-testid="studio-add-chain">
           <h4 className="font-semibold">{t('wfe.chain')}</h4>
           {!pv && <p className="text-mute">{t('wfe.chain_empty')}</p>}
@@ -136,12 +136,12 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
       </Step>
       <Step n={2} title={t('studio.step_what')} testid="studio-step-what">
         <NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add" />
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-counts" checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-closing" disabled={!c.can.struct} title={!c.can.struct ? c.can.why ?? undefined : undefined} checked={closes && c.can.struct} onChange={(e) => setCloses(e.target.checked)} />{t('studio.closes_milestone')}</label>
+        <OptionRow control={ <input type="checkbox" className="h-5 w-5" data-testid="studio-add-counts" checked={counts} onChange={(e) => setCounts(e.target.checked)} /> } label={<> {t('studio.counts_toward')} </>} />
+        <OptionRow control={ <input type="checkbox" className="h-5 w-5" data-testid="studio-add-closing" disabled={!c.can.struct} title={!c.can.struct ? c.can.why ?? undefined : undefined} checked={closes && c.can.struct} onChange={(e) => setCloses(e.target.checked)} /> } label={<> {t('studio.closes_milestone')} </>} />
         <fieldset className="space-y-2" data-testid="studio-add-sla-choice">
           <legend className="text-sm font-semibold">{t('studio.sla_choice')}</legend>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-set" checked={slaChoice === 'set'} onChange={() => setSlaChoice('set')} />{t('studio.sla_choice_set')}</label>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-none" checked={slaChoice === 'none'} onChange={() => setSlaChoice('none')} />{t('studio.sla_choice_none')}</label>
+          <OptionRow control={ <input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-set" checked={slaChoice === 'set'} onChange={() => setSlaChoice('set')} /> } label={<> {t('studio.sla_choice_set')} </>} />
+          <OptionRow control={ <input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-none" checked={slaChoice === 'none'} onChange={() => setSlaChoice('none')} /> } label={<> {t('studio.sla_choice_none')} </>} />
           {slaChoice === '' && <p className="text-xs text-mute" data-testid="studio-add-sla-required">{t('studio.sla_choice_required')}</p>}
         </fieldset>
         {slaChoice === 'set' && (
@@ -162,7 +162,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
       <Step n={4} title={t('studio.step_docs')} testid="studio-step-docs">
         <p className="text-sm text-mute">{t('studio.docs_approval_note')}</p>
         <Link className="inline-flex min-h-11 items-center text-sm text-link underline" to="/admin/matrix" data-testid="studio-add-matrix-link">{t('studio.open_matrix')}</Link>
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-add-weight-on" checked={wOn} onChange={(e) => setWOn(e.target.checked)} />{t('wfe.sla_section.counts')}</label>
+        <OptionRow control={ <input type="checkbox" className="h-5 w-5" data-testid="studio-add-weight-on" checked={wOn} onChange={(e) => setWOn(e.target.checked)} /> } label={<> {t('wfe.sla_section.counts')} </>} />
         {wOn && <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('wfe.sla_section.weight_value')}><input type="number" min={0} max={100} step={0.001} className={field} dir="ltr" data-testid="studio-add-weight" value={wVal} onChange={(e) => setWVal(e.target.value)} /></Field>
           <Field label={t('wfe.sla_section.weight_group')}><input className={field} dir="ltr" data-testid="studio-add-weight-group" value={wGroup} onChange={(e) => setWGroup(e.target.value.toUpperCase())} /></Field>

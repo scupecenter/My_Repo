@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
 import { StudioCard } from './StudioForms';
-import { Field } from '@/components/ui';
+import { Field, OptionRow} from '@/components/ui';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -180,9 +180,7 @@ export function MenuPicker({ value, onChange, prefix }: { value: MenuKey[]; onCh
     <fieldset className="grid gap-1 sm:grid-cols-2" data-testid={prefix}>
       <legend className="sr-only">{t('studio.columns.menus')}</legend>
       {SITE_MASTER_MOVABLE_MENUS.map((m) => (
-        <label key={m} className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="h-5 w-5" data-testid={`${prefix}-${m}`} checked={value.includes(m)} onChange={(e) => onChange(e.target.checked ? [...value, m] : value.filter((x) => x !== m))} />{t(`studio.columns.menu_${m}`)}
-        </label>
+        <OptionRow key={m} control={ <input type="checkbox" className="h-5 w-5" data-testid={`${prefix}-${m}`} checked={value.includes(m)} onChange={(e) => onChange(e.target.checked ? [...value, m] : value.filter((x) => x !== m))} /> } label={<> {t(`studio.columns.menu_${m}`)} </>} />
       ))}
     </fieldset>
   );
@@ -236,7 +234,7 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
           {bad > 0 && <>
             <p className="text-mute">{t('studio.columns.preview_note')}</p>
             <ul className="list-disc ps-5" data-testid="studio-col-preview-samples">{p.samples.slice(0, 5).map((s) => <li key={`${s.site_code}-${s.value}`} dir="ltr">{t('studio.columns.sample', { site: s.site_code, value: s.value })}</li>)}</ul>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="h-5 w-5" data-testid="studio-col-accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} />{t('studio.columns.accept')}</label>
+            <OptionRow control={ <input type="checkbox" className="h-5 w-5" data-testid="studio-col-accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} /> } label={<> {t('studio.columns.accept')} </>} />
           </>}
         </div>
       )}

@@ -5,7 +5,7 @@ import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSa
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { Field, Switch } from '@/components/ui';
+import { Field, Switch, OptionRow} from '@/components/ui';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
 
@@ -88,8 +88,8 @@ export function ExportSchedulesScreen() {
             <legend className="text-mute">{t('exportSchedules.content')} ({t('exportSchedules.parts_hint')})</legend>
             <div className="flex flex-wrap gap-3">
               {(parts.data ?? []).map((p) => (
-                <label key={p.key} className="flex items-center gap-1"><input type="checkbox" checked={chosen.has(p.key)} data-testid={`es-part-${p.key}`}
-                  onChange={(e) => { const next = new Set(chosen); if (e.target.checked) next.add(p.key); else next.delete(p.key); setF({ ...f, spec: { ...f.spec, parts: [...next] } }); }} />{ar && p.label_ar ? p.label_ar : p.label_en}</label>
+                <OptionRow key={p.key} control={ <input type="checkbox" checked={chosen.has(p.key)} data-testid={`es-part-${p.key}`}
+                  onChange={(e) => { const next = new Set(chosen); if (e.target.checked) next.add(p.key); else next.delete(p.key); setF({ ...f, spec: { ...f.spec, parts: [...next] } }); }} /> } label={<> {ar && p.label_ar ? p.label_ar : p.label_en} </>} />
               ))}
             </div>
           </fieldset>

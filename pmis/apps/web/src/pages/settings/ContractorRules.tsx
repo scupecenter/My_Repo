@@ -6,7 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
-import { Field } from '@/components/ui';
+import { Field, OptionRow} from '@/components/ui';
 
 type Form = { lead: string; roles: string; scopes: string[]; internal: string; closed: string };
 const list = (s: string) => s.split(/[,;،]/).map((x) => x.trim()).filter(Boolean);
@@ -42,10 +42,8 @@ export function ContractorRules() {
         <p className="text-xs text-mute">{t('contractorRules.cw_scopes_note')}</p>
         <div className="flex flex-wrap gap-3">
           {(m.data?.scopes ?? []).map((s) => (
-            <label key={s.scope} className="flex items-center gap-1 text-sm">
-              <input type="checkbox" data-testid={`cr-scope-${s.scope}`} checked={v.scopes.includes(s.scope)}
-                onChange={(e) => setF({ ...v, scopes: e.target.checked ? [...v.scopes, s.scope] : v.scopes.filter((x) => x !== s.scope) })} />{s.scope}
-            </label>
+            <OptionRow key={s.scope} control={ <input type="checkbox" data-testid={`cr-scope-${s.scope}`} checked={v.scopes.includes(s.scope)}
+                onChange={(e) => setF({ ...v, scopes: e.target.checked ? [...v.scopes, s.scope] : v.scopes.filter((x) => x !== s.scope) })} /> } label={<> {s.scope} </>} />
           ))}
         </div>
         {err('/cw_delivery_scopes')}
