@@ -3,7 +3,7 @@
 --   field_registers {keys} - the register keys (up to 20) shown in Field mode as "New entry"; default none (the feature is off until an admin picks registers).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change: a queued entry is sent through the normal register record endpoints, which check the rights again.
--- Mirror: db/sql/1501_field_registers.sql (kept byte-identical).
+-- Mirror: db/sql/1502_field_registers.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
