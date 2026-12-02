@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAbsences, useAlerts, useCreateAbsence, useDeleteAbsence, useReassign } from '@/api/admin';
 import { useMe } from '@/api/hooks';
+import { useFixedListCodes } from '@/api/lists';
 import { useActOnBehalf } from '@/api/settings';
 import type { Absence as AbsenceT, ReassignmentAlert, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -14,7 +15,8 @@ import { DateInput } from '@/components/DateInput';
 import { Stepper, useDraft } from '@/components/Stepper';
 import { useUiFeatures } from '@/api/uiFeatures';
 
-const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;
+// 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
+const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
 export type Decision = 'reassign' | 'act_on_behalf' | 'keep';
 type Scope = 'task' | 'site' | 'person';
 
@@ -95,14 +97,15 @@ export function Absence() {
   const me = useMe(true), list = useAbsences(), create = useCreateAbsence(), del = useDeleteAbsence();
   // the reassign right is stored as overrides.reassign + administer (the server checks it per region on every write)
   const lead = canReassign(me.data);
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('annual');
+  const KINDS = useFixedListCodes('AbsenceKind', KINDS_FALLBACK);
+  const [kind, setKind] = useState<string>('annual');
   const [who, setWho] = useState<UserPickerItem[]>([]);
   const [from, setFrom] = useState(''), [to, setTo] = useState(''), [note, setNote] = useState('');
   const bad = !from || !to || to < from;
   const { stepper } = useUiFeatures();
   const steps = stepper?.enabled === true;
   const draft = useDraft('absence', me.data?.user.id ?? '', { kind, from, to, note }, steps && stepper?.save_draft !== false && !!me.data?.user.id);
-  const submit = () => create.mutate({ kind, from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
+  const submit = () => create.mutate({ kind: kind as AbsenceT['kind'], from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
     onSuccess: () => { toast(t('absence.saved')); draft.clear(); setFrom(''); setTo(''); setNote(''); setWho([]); },
   });
   return (
