@@ -102,7 +102,7 @@ export function SharedDashboard() {
     }
   }, [q.data, setSp]);
 
-  if (q.isLoading || q.isError) return <QueryFallback queries={[q]} testid="shared-loading" />;
+  if (q.isLoading) return <QueryFallback queries={[q]} testid="shared-loading" />;
   if (q.isError) {
     const status = (q.error as { status?: number })?.status;
     return (

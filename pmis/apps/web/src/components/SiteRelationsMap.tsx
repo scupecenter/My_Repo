@@ -11,7 +11,7 @@ import { useSiteRelations } from '@/api/p4c';
 export function SiteRelationsMap({ siteId }: { siteId: string }) {
   const { t, i18n } = useTranslation();
   const q = useSiteRelations(siteId);
-  if (q.isLoading || q.isError) return <QueryFallback queries={[q]} testid="site-relations-loading" />;
+  if (q.isLoading) return <QueryFallback queries={[q]} testid="site-relations-loading" />;
   if (q.error instanceof ApiError && q.error.status === 403) return null;
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="site-relations-error">{t('site.relations_failed')}</p>;
   const { nodes, edges } = q.data ?? { nodes: [], edges: [] };
