@@ -1,5 +1,5 @@
 -- 0510_dash_view_defaults (contract 0.15.208): server-wide dashboard view defaults (the default export format of the Share / Export menu and
--- the default collapse state of the dashboard sections). Mirror: db/sql/509_dash_view_defaults.sql (kept identical).
+-- the default collapse state of the dashboard sections). Mirror: db/sql/510_dash_view_defaults.sql (kept identical).
 --
 -- WHAT THIS ADDS (additive; no table, no existing function or grant changes).
 --   1. The setting dashboard.view_defaults = {"export_format": "xlsx", "collapse": "open"}. Guarded by settings_guarded_keys like ui.identity (0130):
