@@ -57,7 +57,23 @@ export function Ask() {
       {answer && (
         <div className="card space-y-3 p-4" data-testid="ask-answer">
           <p className="text-xs font-semibold uppercase text-mute" data-testid="ask-engine">{t(`ask.engine_${answer.engine}`)}</p>
-          {answer.confirm_query && <p className="text-xs text-mute" data-testid="ask-confirm">{t('ask.confirm_note')}</p>}
+          {answer.confirm_query && !answer.pending && <p className="text-xs text-mute" data-testid="ask-confirm">{t('ask.confirm_note')}</p>}
+          {answer.pending && answer.generated && (
+            <div className="space-y-2 rounded border border-line p-3" data-testid="ask-pending">
+              <p className="text-sm">{t('ask.model_pending')}</p>
+              {answer.generated.note && <p className="text-sm text-mute" data-testid="ask-pending-note">{answer.generated.note}</p>}
+              <pre className="max-h-40 overflow-auto rounded bg-panel p-2 text-xs" data-testid="ask-pending-filter">{JSON.stringify(answer.generated.filter, null, 2)}</pre>
+              <button
+                type="button"
+                className="btn btn-accent"
+                data-testid="ask-confirm-run"
+                disabled={ask.isPending}
+                onClick={() => ask.mutate({ question: q.trim(), confirmed: answer.generated }, { onSuccess: (a) => setAnswer(a) })}
+              >
+                {t('ask.confirm_run')}
+              </button>
+            </div>
+          )}
           {answer.kpis && (
             <ul className="space-y-1" data-testid="ask-kpis">
               {answer.kpis.map((k) => (

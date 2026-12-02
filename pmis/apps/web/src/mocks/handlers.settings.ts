@@ -2787,9 +2787,22 @@ export const settingsHandlers = [
   http.post(`${B}/ask`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!askState.enabled) return problem(403, 'action_forbidden', 'Ask is off');
-    const b = (await request.json()) as { question?: string };
+    const b = (await request.json()) as { question?: string; confirmed?: { screen: string; filter: unknown; note?: string } };
     const q = (b.question ?? '').trim();
     if (q.length < 3) return fields({ path: '/question', code: 'too_short' });
+    // 3220: the local-model tier - a generated query waits for the caller to echo it back as `confirmed`
+    if (askState.tier === 'local_model') {
+      if (b.confirmed)
+        return HttpResponse.json({
+          engine: 'model', resolved: { engine: 'model', screen: b.confirmed.screen, note: b.confirmed.note ?? null }, confirm_query: askState.confirm_query,
+          count: { screen: 'sites', total: 3, truncated: false, sample: [{ site_code: 'GM117', name: 'GM117 Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] },
+          links: [{ key: 'sites', href: '/sites' }],
+        });
+      return HttpResponse.json({
+        engine: 'model', resolved: { engine: 'model', screen: 'sites', note: 'Sites in progress' }, confirm_query: true, pending: true,
+        generated: { screen: 'sites', filter: { op: 'and', items: [{ field: 'overall_status', operator: 'is', value: 'in_progress' }] }, note: 'Sites in progress' },
+      });
+    }
     return HttpResponse.json({
       engine: 'search', resolved: { term: q }, confirm_query: askState.confirm_query,
       groups: [{ type: 'site', total: 1, items: [{ title: 'GM117', subtitle: 'Tripoli', href: '/sites/00000000-0000-4000-8000-000000000117' }] }],
@@ -2805,6 +2818,9 @@ export const settingsHandlers = [
     const errs: { path: string; code: string }[] = [];
     if (b.tier !== undefined && b.tier !== 'deterministic' && b.tier !== 'local_model') errs.push({ path: '/tier', code: 'invalid' });
     if (b.model_endpoint !== undefined && b.model_endpoint !== null && !b.model_endpoint.startsWith('https://')) errs.push({ path: '/model_endpoint', code: 'invalid' });
+    // 3220: tier local_model needs an https endpoint in the merged state (the database door refuses otherwise)
+    const mergedTier = b.tier ?? askState.tier, mergedEndpoint = b.model_endpoint === undefined ? askState.model_endpoint : b.model_endpoint;
+    if (mergedTier === 'local_model' && !mergedEndpoint) errs.push({ path: '/model_endpoint', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     askState = {

@@ -30,3 +30,26 @@ describe('Ask page', () => {
     expect(screen.getByTestId('ask-links')).toHaveTextContent('Dashboard');
   }, 30_000);
 });
+
+describe('Ask page, local-model tier (stage B, migration 3220)', () => {
+  it('shows the generated query for confirmation and runs it only on confirm', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ version: number }>('/settings/ask-features');
+    await api.put('/settings/ask-features', {
+      version: cur.version,
+      body: { enabled: true, tier: 'local_model', model_endpoint: 'https://llm.internal/ask', reason: 'Stage B page test' },
+    });
+    const u = userEvent.setup();
+    open();
+    await u.type(await screen.findByTestId('ask-input'), 'sites in progress please');
+    await u.click(screen.getByTestId('ask-send'));
+    // pending: the generated filter is shown, nothing ran yet
+    expect(await screen.findByTestId('ask-pending')).toBeInTheDocument();
+    expect(screen.getByTestId('ask-pending-filter')).toHaveTextContent('overall_status');
+    await u.click(screen.getByTestId('ask-confirm-run'));
+    expect(await screen.findByTestId('ask-count-total')).toBeInTheDocument();
+    expect(screen.queryByTestId('ask-pending')).not.toBeInTheDocument();
+    const end = await api.get<{ version: number }>('/settings/ask-features');
+    await api.put('/settings/ask-features', { version: end.version, body: { enabled: false, tier: 'deterministic', model_endpoint: null, reason: 'Reset after the page test' } });
+  }, 30_000);
+});
