@@ -13298,6 +13298,27 @@ export interface paths {
         patch: operations["updateNumberSequence"];
         trace?: never;
     };
+    "/number-sequences/module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The unified numbering switch (ENG-20, off by default) */
+        get: operations["getNumberingModule"];
+        /**
+         * Turn the unified numbering on or off (System Admin only)
+         * @description Off by default; while off every numbering path behaves exactly as before. A reason, a step-up and If-Match; the database audits.
+         */
+        put: operations["setNumberingModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/as-built/items": {
         parameters: {
             query?: never;
@@ -27078,10 +27099,10 @@ export interface components {
             key: string;
             form_kind?: components["schemas"]["FormKind"] | null;
             /**
-             * @description The warehouse document type this sequence numbers (one active sequence per type and region). 0.13.1: sup_dn (seed DN-SUP-WH) numbers the DN to the vendor of a quarantine exit; it cannot be created, only its pattern edited.
+             * @description The document type or unified kind this sequence numbers (one active sequence per type and region). 0.13.1: sup_dn (seed DN-SUP-WH) numbers the DN to the vendor of a quarantine exit. 0.15.2920: the unified kinds site (Site IDs), record (register record codes) and transmittal (the coming transmittals), global or regional.
              * @enum {string|null}
              */
-            record_type?: "te_dn" | "cw_dn" | "te_rn" | "cw_rn" | "pl" | "open" | "adj" | "sup_dn" | null;
+            record_type?: "te_dn" | "cw_dn" | "te_rn" | "cw_rn" | "pl" | "open" | "adj" | "sup_dn" | "site" | "record" | "transmittal" | null;
             /** @description null for PL, OPEN and ADJ. */
             region_id?: number | null;
             /** @description The {REGION} token (Q32: only TR is known). */
@@ -27111,6 +27132,15 @@ export interface components {
             reset?: "never" | "yearly";
             next_value?: number;
             is_active?: boolean;
+        };
+        /** @description The unified numbering switch (ENG-20, 0.15.2920): off by default; while off nothing changes anywhere. */
+        NumberingModule: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
         };
         NeedRule: {
             /** Format: uuid */
@@ -54313,10 +54343,10 @@ export interface operations {
                     key: string;
                     form_kind?: components["schemas"]["FormKind"];
                     /**
-                     * @description With form_kind, only dn + cw_dn or rn + cw_rn. A DN or RN type needs region_id; PL, OPEN and ADJ have none.
+                     * @description With form_kind, only dn + cw_dn or rn + cw_rn. A DN or RN type needs region_id; PL, OPEN, ADJ and sup_dn have none. 0.15.2920: sup_dn (closes the 0.13.1 gap) and the unified kinds site, record and transmittal; a unified kind may be global (region_id null) or regional.
                      * @enum {string}
                      */
-                    record_type?: "te_dn" | "cw_dn" | "te_rn" | "cw_rn" | "pl" | "open" | "adj";
+                    record_type?: "te_dn" | "cw_dn" | "te_rn" | "cw_rn" | "pl" | "open" | "adj" | "sup_dn" | "site" | "record" | "transmittal";
                     region_id?: components["schemas"]["RegionId"];
                 };
             };
@@ -54372,6 +54402,64 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNumberingModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNumberingModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                } & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
+import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
 import { decodeCursor, encodeCursor, parseLimit } from "../common/cursor";
 import { mapDbError } from "../common/db-errors";
@@ -20,6 +21,10 @@ const RECORD_TYPES = [
   "pl",
   "open",
   "adj",
+  "sup_dn",
+  "site",
+  "record",
+  "transmittal",
 ] as const;
 const FORM_KINDS = ["dn", "rn", "pac", "fac", "snag_list"] as const;
 const seqFields = {
@@ -57,6 +62,7 @@ const seqPatch = z
     message: "Change at least one field.",
     path: [],
   });
+const seqModulePut = z.object({ enabled: z.boolean(), reason }).strict();
 const vendorPut = z
   .object({ wl_vendor: z.enum(["Cambium", "Intracom"]).nullable(), reason })
   .strict();
@@ -103,6 +109,7 @@ export class WarehouseConfigService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
+    private readonly stepUp: StepUpService,
   ) {}
 
   private async call<T>(sql: Prisma.Sql): Promise<T> {
@@ -163,6 +170,25 @@ export class WarehouseConfigService {
     const { reason: why, ...patch } = b;
     return this.call(
       Prisma.sql`SELECT admin_save_doc_sequence(${key}::text, false, ${JSON.stringify(patch)}::jsonb, ${why}::text, ${version}::int) AS r`,
+    );
+  }
+
+  // ------------------------------------------------- numbering module (ENG-20, 2920)
+  /** The unified numbering switch: off by default; while off nothing changes anywhere. */
+  async getNumberingModule(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.requireSettingsView(auth);
+    return this.call(Prisma.sql`SELECT numbering_module_json() AS r`);
+  }
+
+  /** System Admin only (the database door checks again), a reason, a step-up and If-Match; the database audits. */
+  async setNumberingModule(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(seqModulePut, raw);
+    const a = await this.db.tx.$queryRaw<{ ok: boolean }[]>`SELECT coalesce(app_actor_is_system_admin(), false) AS ok`;
+    if (!a[0]?.ok) throw new ProblemException(403, "action_forbidden", { detail: "Only a System Admin changes the numbering module." });
+    const version = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.call(
+      Prisma.sql`SELECT admin_set_numbering_module(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`,
     );
   }
 

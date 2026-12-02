@@ -9893,7 +9893,13 @@
     "edit_title": "Sequence {{key}}",
     "pattern_help": "Tokens {REGION}, {YYYY}, {YY} and {SEQ:n} (once). Characters A-Z 0-9 - / _ .",
     "next_help": "A whole number from 1. The database refuses a value that would repeat a number already issued.",
-    "region_code": "Region code"
+    "region_code": "Region code",
+    "module_title": "Unified numbering",
+    "module_note": "One numbering service for documents, Site IDs and record codes. Off by default; while off, every number is typed by hand exactly as before.",
+    "module_on": "On: a new site with an empty Site ID gets the next number of the active site sequence.",
+    "module_off": "Off: Site IDs and record codes are typed by hand, as before.",
+    "module_enabled": "Unified numbering on",
+    "module_help": "When on, a Site ID left empty is minted from the active global site sequence. Register record codes keep their auto-number, now over the same engine. Issued numbers never change."
   },
   "noGrants": {
     "title_one": "A module nobody can open yet:",

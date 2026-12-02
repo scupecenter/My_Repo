@@ -414,6 +414,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/job-registry'],
   ['put', '/settings/job-registry'],
   ['get', '/settings/registry'],
+  ['get', '/number-sequences/module'],
+  ['put', '/number-sequences/module'],
   ['get', '/number-sequences'],
   ['post', '/number-sequences'],
   ['patch', '/number-sequences/:id'],

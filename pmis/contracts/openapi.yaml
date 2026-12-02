@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2920 (2026-12-02): ENG-20, the unified numbering service (migration 2920, mirror `db/sql/2920_unified_numbering.sql`). Additive and off by default. `GET /number-sequences/module` and `PUT /number-sequences/module` read and change the `numbering.module` switch (System Admin only, a reason, a step-up and If-Match; audited). While OFF nothing changes anywhere: warehouse and form documents number over the existing sequences, a Site ID and a record code are typed by hand. While ON, a new site draft with an empty Site ID mints one from the active global `site` sequence. `NumberSequence.record_type` gains `site` (Site IDs), `record` (register record codes) and `transmittal` (the coming transmittals), and the create operation accepts them plus `sup_dn` (the 0.13.1 gap: the database check allowed it, the create operation did not). No endpoint is removed or narrowed.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -20395,7 +20396,7 @@ paths:
                 properties:
                   key: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
                   form_kind: {$ref: '#/components/schemas/FormKind'}
-                  record_type: {type: string, enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj], description: 'With form_kind, only dn + cw_dn or rn + cw_rn. A DN or RN type needs region_id; PL, OPEN and ADJ have none.'}
+                  record_type: {type: string, enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj, sup_dn, site, record, transmittal], description: 'With form_kind, only dn + cw_dn or rn + cw_rn. A DN or RN type needs region_id; PL, OPEN, ADJ and sup_dn have none. 0.15.2920: sup_dn (closes the 0.13.1 gap) and the unified kinds site, record and transmittal; a unified kind may be global (region_id null) or regional.'}
                   region_id: {$ref: '#/components/schemas/RegionId'}
       responses:
         '201':
@@ -20442,6 +20443,53 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /number-sequences/module:
+    get:
+      tags: [forms]
+      operationId: getNumberingModule
+      summary: The unified numbering switch (ENG-20, off by default)
+      responses:
+        '200':
+          description: The module state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NumberingModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [forms]
+      operationId: setNumberingModule
+      summary: Turn the unified numbering on or off (System Admin only)
+      description: 'Off by default; while off every numbering path behaves exactly as before. A reason, a step-up and If-Match; the database audits.'
+      x-db-path: admin_set_numbering_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - type: object
+                required: [enabled]
+                properties:
+                  enabled: {type: boolean}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Changed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NumberingModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -36097,7 +36145,7 @@ components:
       properties:
         key: { type: string, examples: [DN-CW-TR] }
         form_kind: { oneOf: [{ $ref: '#/components/schemas/FormKind' }, { type: 'null' }] }
-        record_type: { type: [string, 'null'], enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj, sup_dn, null], description: 'The warehouse document type this sequence numbers (one active sequence per type and region). 0.13.1: sup_dn (seed DN-SUP-WH) numbers the DN to the vendor of a quarantine exit; it cannot be created, only its pattern edited.' }
+        record_type: { type: [string, 'null'], enum: [te_dn, cw_dn, te_rn, cw_rn, pl, open, adj, sup_dn, site, record, transmittal, null], description: 'The document type or unified kind this sequence numbers (one active sequence per type and region). 0.13.1: sup_dn (seed DN-SUP-WH) numbers the DN to the vendor of a quarantine exit. 0.15.2920: the unified kinds site (Site IDs), record (register record codes) and transmittal (the coming transmittals), global or regional.' }
         region_id: { type: [integer, 'null'], description: 'null for PL, OPEN and ADJ.' }
         region_code: { type: [string, 'null'], pattern: '^[A-Z]{1,6}$', description: 'The {REGION} token (Q32: only TR is known).' }
         last_issued_at: { type: [string, 'null'], format: date-time }
@@ -36117,6 +36165,15 @@ components:
         reset: { type: string, enum: [never, yearly] }
         next_value: { type: integer, minimum: 1 }
         is_active: { type: boolean }
+    NumberingModule:
+      type: object
+      required: [enabled, version]
+      description: 'The unified numbering switch (ENG-20, 0.15.2920): off by default; while off nothing changes anywhere.'
+      properties:
+        enabled: { type: boolean }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'], format: uuid }
     # ---------------------------------------------------------- warehouse
     NeedRule:
       type: object

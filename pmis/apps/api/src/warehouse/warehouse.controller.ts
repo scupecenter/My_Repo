@@ -315,6 +315,24 @@ export class AsBuiltItemsController {
 export class NumberSequencesController {
   constructor(private readonly cfg: WarehouseConfigService) {}
 
+  /** ENG-20 (2920): the unified numbering switch, off by default; System Admin only, a reason, a step-up and If-Match. */
+  @Get("module")
+  getModule(@Auth() auth: AuthContext) {
+    return this.cfg.getNumberingModule(auth);
+  }
+
+  @Put("module")
+  async setModule(
+    @Auth() auth: AuthContext,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.cfg.setNumberingModule(auth, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version as number));
+    return r;
+  }
+
   @Get()
   list(@Auth() auth: AuthContext) {
     return this.cfg.listSequences(auth);

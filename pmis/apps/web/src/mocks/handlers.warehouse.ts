@@ -11,6 +11,8 @@ const B = API_BASE;
 const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
+// ENG-20 (0.15.2920): the unified numbering switch, off by default (in memory, reset with the module).
+let SEQ_MODULE = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as string | null };
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
@@ -249,6 +251,19 @@ export const warehouseHandlers = [
       ({ key, record_type, form_kind, region_id, region_code: region_id ? 'TR' : null, pattern, reset: 'yearly', next_value: 1, next_preview: pattern.replace('{REGION}', 'TR').replace('{YYYY}', '2026').replace('{SEQ:4}', '0001'), last_issued: null, last_issued_at: null, is_active: true, version: 1, updated_at: '2026-11-04T08:00:00Z' });
     const base = [seq('DN-CW-TR', 'cw_dn', 'dn', 1, 'DN-CW-{REGION}-{YYYY}-{SEQ:4}'), seq('RN-CW-TR', 'cw_rn', 'rn', 1, 'RN-CW-{REGION}-{YYYY}-{SEQ:4}'), seq('PL-WH', 'pl', null, null, 'PL-WH-{YYYY}-{SEQ:4}')];
     return HttpResponse.json({ items: base.map((s) => ({ ...s, ...(SEQ_EDITS.get(s.key) ?? {}) })) });
+  }),
+  http.get(`${B}/number-sequences/module`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(SEQ_MODULE);
+  }),
+  http.put(`${B}/number-sequences/module`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Record<string, unknown>;
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (typeof b.enabled !== 'boolean') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/enabled', code: 'invalid' }] });
+    SEQ_MODULE = { ...SEQ_MODULE, enabled: b.enabled, version: SEQ_MODULE.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(SEQ_MODULE);
   }),
   http.patch(`${B}/number-sequences/:key`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
