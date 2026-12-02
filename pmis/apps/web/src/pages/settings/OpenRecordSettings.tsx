@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { availabilityOn, setAvailability } from '@/lib/availability';
 import { roleMeaningOn, setRoleMeaning } from '@/lib/roleMeaning';
+import { profilePreviewOn, setProfilePreview } from '@/lib/profilePreview';
 import { useOpenRecordMode } from '@/lib/openRecordPref';
 
 /**
@@ -16,6 +17,7 @@ export function OpenRecordSettings() {
   const [mode, setMode] = useOpenRecordMode();
   const [avail, setAvail] = useState(availabilityOn);
   const [meaning, setMeaning] = useState(roleMeaningOn);
+  const [pprev, setPprev] = useState(profilePreviewOn);
   return (
     <section className="card space-y-4 p-4" data-testid="page-openrecord-settings">
       <div>
@@ -34,6 +36,10 @@ export function OpenRecordSettings() {
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={meaning} data-testid="role-meaning-switch" onChange={(e) => { setRoleMeaning(e.target.checked); setMeaning(e.target.checked); }} />
         <span><b>{t('roles.meaning_label')}</b><span className="block text-mute">{t('roles.meaning_note')}</span></span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={pprev} data-testid="profile-preview-switch" onChange={(e) => { setProfilePreview(e.target.checked); setPprev(e.target.checked); }} />
+        <span><b>{t('profiles.preview_label')}</b><span className="block text-mute">{t('profiles.preview_note')}</span></span>
       </label>
     </section>
   );
