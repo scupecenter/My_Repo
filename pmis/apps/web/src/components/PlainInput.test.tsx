@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { PlainInput } from './fieldTypeLibrary';
+import { PlainFile, PlainInput } from './fieldTypeLibrary';
 
 describe('PlainInput screen kinds (R3-1)', () => {
   it('long text keeps the limit and reports the text', () => {
@@ -46,5 +46,21 @@ describe('PlainInput screen kinds (R3-1)', () => {
   it('a list option keeps its own test id and title', () => {
     render(<PlainInput type="list" code="l" value="a" onChange={() => undefined} extra={{ testid: 'l' }} options={[{ value: 'a', label: 'A', testid: 'opt-a', title: 'tip' }]} />);
     expect(screen.getByTestId('opt-a')).toHaveAttribute('title', 'tip');
+  });
+  it('a list can group options under an optgroup', () => {
+    render(<PlainInput type="list" code="g" value="" onChange={() => undefined} extra={{ testid: 'g' }} options={[{ value: '', label: 'none' }, { value: 'a', label: 'A', group: 'Mine' }, { value: 'b', label: 'B', group: 'Shared' }]} />);
+    const el = screen.getByTestId('g') as HTMLSelectElement;
+    expect(el.querySelectorAll('optgroup').length).toBe(2);
+    expect(el.options.length).toBe(3);
+  });
+  it('a file control gives the file and a reset', () => {
+    const f = vi.fn();
+    render(<PlainFile onFile={f} extra={{ testid: 'fl', accept: '.xlsx' }} />);
+    const el = screen.getByTestId('fl') as HTMLInputElement;
+    expect(el.accept).toBe('.xlsx');
+    const file = new File(['x'], 'a.xlsx');
+    fireEvent.change(el, { target: { files: [file] } });
+    expect(f.mock.calls[0]![0]).toBe(file);
+    expect(typeof f.mock.calls[0]![1]).toBe('function');
   });
 });
