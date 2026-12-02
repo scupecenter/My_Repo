@@ -202,6 +202,7 @@ export const warehouseHandlers = [
   // item 10 (migration 1491): bins per store are off by default
   http.get(`${B}/warehouse/bins`, () => HttpResponse.json({ enabled: false, items: [] })),
   // migration 3490: locations below a store are off by default
+  http.get(`${B}/warehouse/counts`, () => HttpResponse.json({ settings: { enabled: false, freeze: false, require_reason: false, version: 0 }, items: [] })),
   http.get(`${B}/warehouse/locations`, () => HttpResponse.json({ enabled: false, items: [] })),
   http.get(`${B}/warehouse/reorder-limits`, ({ request }) => {
     const g = guard(); if (g) return g;

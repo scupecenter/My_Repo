@@ -468,6 +468,7 @@ info:
     - 0.15.1471 (2026-12-01): ENG-14, OCR for scanned documents (migration 1471). Additive, OFF by default. A background job reads clean-scan PDFs and images that the text indexer found empty or unsupported, with tesseract and pdftoppm as child processes (timeout, page and size caps, no shell), and writes the text into the search index (`document_texts.status` `ocr`; a file that reads nothing is `ocr_none` and is not tried again). Global search matches `ocr` text like indexed text. `GET /admin/document-search-index` gains `ocr`, `ocr_none`, `ocr_pending` and `ocr_settings`; `PUT /admin/document-search-index/ocr` saves the setting `documents.ocr` (`enabled`, `langs`, `max_pages`, `max_mb`, `batch`; System Admin, a reason, If-Match, audited). The host needs the tesseract and poppler programs and the Arabic language data (`ara`) for Arabic scans. No new table, grant or role change.
     - 0.15.1493 (2026-12-01): item 10, `GET /warehouse/reorder-limits` returns `max_level` (optional top level, null when not set). Additive; the web shows the suggested order quantity (max_level minus available) and takes it into the draft purchase request as a suggestion only.
     - 0.15.3490 (2026-12-02): aisle, rack and bin locations below a store (WH-LOC, migration 3490, mirror `db/sql/3490_warehouse_locations.sql`; spec `docs/spec/warehouse-locations.md`). Additive, off by default (setting `warehouse.locations.enabled`, System Admin). New table `warehouse_locations` (RLS by region), new column `warehouse_item_bins.location_id`, new routes under `/warehouse/locations`, `PUT /warehouse/bins/{item_id}/{site_id}/location`, `POST /warehouse/pick-order`, `/settings/warehouse-locations`. The bin list rows gain `location_id` and `location_path`. Same Warehouse items admin right as the bins; no permission key.
+    - 0.15.3520 (2026-12-02): cycle counting of the central stock (WH-CNT, migration 3520, mirror `db/sql/3520_warehouse_cycle_counts.sql`; spec `docs/spec/warehouse-cycle-counts.md`). Additive, off by default (setting `warehouse.counts.enabled` with `freeze` and `require_reason`, System Admin). New tables `warehouse_count_sheets` and `warehouse_count_lines` (RLS by region), new routes under `/warehouse/counts` and `/settings/warehouse-counts`. Closing a sheet creates one draft adjustment through the existing adjustment document and approval. The existing warehouse edit right; no permission key.
     - 0.15.1491 (2026-12-01): item 10, bin or shelf per item per store (migration 1491). New table `warehouse_item_bins` (RLS enabled and forced, region rules, writes only through `warehouse_item_bin_save`, definer), setting `warehouse.bins.enabled` (OFF by default). `GET /warehouse/bins`, `PUT /warehouse/bins/{item_id}/{site_id}`, `GET` and `PUT /settings/warehouse-bins`, `PUT /warehouse/reorder-max/{item_id}` (optional top level; new column `warehouse_reorder_limits.max_level`).
     - 0.15.1492 (2026-12-01): item 4, QR labels. `GET /warehouse/items/{item_id}/serials` lists the serial numbers of an item for per-serial labels (read only, Warehouse view right, region rules, at most 2000). No migration, table or grant. Web: one label sheet for company, register record (single and selected), warehouse item, serial and tool.
     - 0.15.1490 (2026-12-01): item 22, one list of all locks (migration 1490). `GET /entity-locks/overview` (System Admin) lists register, entity and site-workflow locks; list only, enforcement unchanged. The lock check of sites and documents answers only a caller who can see the target (otherwise the writer's own 404 stands). Web: Settings > Documents > Locks shows the list; the Archive list shows a lock icon on a locked document. No table, no right.
@@ -21192,7 +21193,7 @@ paths:
                 code: {type: string, minLength: 1, maxLength: 30}
                 label: {type: [string, 'null'], maxLength: 120}
       responses:
-        '200':
+        '201':
           description: The location.
           content:
             application/json:
@@ -21346,6 +21347,243 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/counts:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseCounts
+      summary: Cycle count sheets (0.15.3520)
+      description: 'Needs the Warehouse view right. `settings` carries the counting setting; `items` is empty while it is off.'
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [open, closed, cancelled]}}
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCountList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [warehouse]
+      operationId: openWarehouseCount
+      summary: Open a count sheet (0.15.3520)
+      description: 'The existing warehouse edit right, reason, audited. Scope: items placed in a store (or one of its locations), named items, or every item with stock. Takes a snapshot of the central stock; with the freeze option on, stock documents for the items wait.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                site_id: {type: [string, 'null'], format: uuid}
+                location_id: {type: [string, 'null'], format: uuid}
+                item_ids: {type: array, items: {type: string, format: uuid}, maxItems: 2000}
+                all_with_stock: {type: boolean}
+                note: {type: [string, 'null'], maxLength: 1000}
+      responses:
+        '201':
+          description: The count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/counts/{id}:
+    get:
+      tags: [warehouse]
+      operationId: getWarehouseCount
+      summary: One count sheet with its lines (0.15.3520)
+      description: 'Needs the Warehouse view right.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/counts/{id}/items:
+    post:
+      tags: [warehouse]
+      operationId: addWarehouseCountItem
+      summary: Add an item to an open sheet (0.15.3520)
+      description: 'The existing warehouse edit right, reason, audited. 409 when the item is already on the sheet.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, item_id]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                item_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/counts/{id}/lines:
+    put:
+      tags: [warehouse]
+      operationId: enterWarehouseCountLines
+      summary: Enter counted quantities (0.15.3520)
+      description: 'The existing warehouse edit right (never wider), reason, If-Match optional, audited. A null counted_qty clears the line.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, lines]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 2000
+                  items:
+                    type: object
+                    required: [item_id, counted_qty]
+                    properties:
+                      item_id: {type: string, format: uuid}
+                      counted_qty: {type: [number, string, 'null']}
+                      reason_code: {type: [string, 'null'], enum: [damaged, lost, found, miscount, other, null]}
+                      note: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/counts/{id}/close:
+    post:
+      tags: [warehouse]
+      operationId: closeWarehouseCount
+      summary: Close a count, the variance becomes a draft adjustment (0.15.3520)
+      description: 'The existing warehouse edit right, reason, If-Match optional, audited. Variance is the counted quantity minus the posted central quantity at close. One DRAFT adjustment is created through the existing adjustment document; its approval decides the stock change. `adjustment_record_id` links it.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/counts/{id}/cancel:
+    post:
+      tags: [warehouse]
+      operationId: cancelWarehouseCount
+      summary: Cancel an open count (0.15.3520)
+      description: 'The existing warehouse edit right, reason, If-Match optional, audited. Releases the freeze.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/warehouse-counts:
+    get:
+      tags: [settings]
+      operationId: getWarehouseCountsSetting
+      summary: Cycle counting setting (0.15.3520, System Admin)
+      responses:
+        '200':
+          description: The setting (off by default).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCountsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveWarehouseCountsSetting
+      summary: Change the cycle counting setting (0.15.3520, System Admin)
+      description: 'A reason and If-Match (the version) are required. Audited. Fields left out keep their value.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                enabled: {type: boolean}
+                freeze: {type: boolean}
+                require_reason: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseCountsSetting'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -25837,6 +26075,80 @@ components:
       properties:
         enabled: {type: boolean}
         items: {type: array, items: {$ref: '#/components/schemas/WarehouseLocation'}}
+    WarehouseCountsSetting:
+      type: object
+      description: '0.15.3520. Cycle counting setting (`warehouse.counts.enabled`).'
+      required: [enabled, freeze, require_reason, version]
+      properties:
+        enabled: {type: boolean}
+        freeze: {type: boolean}
+        require_reason: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null']}
+        updated_by: {type: [string, 'null']}
+    WarehouseCountLine:
+      type: object
+      required: [item_id, item_code, snapshot_qty]
+      properties:
+        item_id: {type: string, format: uuid}
+        item_code: {type: string}
+        item_name: {type: string}
+        unit: {type: [string, 'null']}
+        location_id: {type: [string, 'null'], format: uuid}
+        location_path: {type: [string, 'null']}
+        snapshot_qty: {type: number}
+        counted_qty: {type: [number, 'null']}
+        book_qty: {type: [number, 'null']}
+        variance: {type: [number, 'null']}
+        reason_code: {type: [string, 'null']}
+        note: {type: [string, 'null']}
+        counted_at: {type: [string, 'null']}
+    WarehouseCount:
+      type: object
+      description: '0.15.3520. One cycle count sheet.'
+      required: [id, doc_no, status, freeze, version, lines]
+      properties:
+        id: {type: string, format: uuid}
+        doc_no: {type: string}
+        site_id: {type: [string, 'null'], format: uuid}
+        site_code: {type: [string, 'null']}
+        location_id: {type: [string, 'null'], format: uuid}
+        location_path: {type: [string, 'null']}
+        status: {type: string, enum: [open, closed, cancelled]}
+        freeze: {type: boolean}
+        note: {type: [string, 'null']}
+        adjustment_movement_id: {type: [string, 'null'], format: uuid}
+        adjustment_record_id: {type: [string, 'null'], format: uuid}
+        close_reason: {type: [string, 'null']}
+        created_at: {type: string}
+        closed_at: {type: [string, 'null']}
+        version: {type: integer}
+        lines: {type: array, items: {$ref: '#/components/schemas/WarehouseCountLine'}}
+    WarehouseCountList:
+      type: object
+      required: [settings, items]
+      properties:
+        settings: {$ref: '#/components/schemas/WarehouseCountsSetting'}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, doc_no, status, lines, counted]
+            properties:
+              id: {type: string, format: uuid}
+              doc_no: {type: string}
+              site_id: {type: [string, 'null'], format: uuid}
+              site_code: {type: [string, 'null']}
+              location_path: {type: [string, 'null']}
+              status: {type: string}
+              freeze: {type: boolean}
+              note: {type: [string, 'null']}
+              lines: {type: integer}
+              counted: {type: integer}
+              adjustment_record_id: {type: [string, 'null'], format: uuid}
+              created_at: {type: string}
+              closed_at: {type: [string, 'null']}
+              version: {type: integer}
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'

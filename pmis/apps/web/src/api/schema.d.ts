@@ -13793,6 +13793,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cycle count sheets (0.15.3520)
+         * @description Needs the Warehouse view right. `settings` carries the counting setting; `items` is empty while it is off.
+         */
+        get: operations["listWarehouseCounts"];
+        put?: never;
+        /**
+         * Open a count sheet (0.15.3520)
+         * @description The existing warehouse edit right, reason, audited. Scope: items placed in a store (or one of its locations), named items, or every item with stock. Takes a snapshot of the central stock; with the freeze option on, stock documents for the items wait.
+         */
+        post: operations["openWarehouseCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/counts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One count sheet with its lines (0.15.3520)
+         * @description Needs the Warehouse view right.
+         */
+        get: operations["getWarehouseCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/counts/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an item to an open sheet (0.15.3520)
+         * @description The existing warehouse edit right, reason, audited. 409 when the item is already on the sheet.
+         */
+        post: operations["addWarehouseCountItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/counts/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enter counted quantities (0.15.3520)
+         * @description The existing warehouse edit right (never wider), reason, If-Match optional, audited. A null counted_qty clears the line.
+         */
+        put: operations["enterWarehouseCountLines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/counts/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a count, the variance becomes a draft adjustment (0.15.3520)
+         * @description The existing warehouse edit right, reason, If-Match optional, audited. Variance is the counted quantity minus the posted central quantity at close. One DRAFT adjustment is created through the existing adjustment document; its approval decides the stock change. `adjustment_record_id` links it.
+         */
+        post: operations["closeWarehouseCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/counts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an open count (0.15.3520)
+         * @description The existing warehouse edit right, reason, If-Match optional, audited. Releases the freeze.
+         */
+        post: operations["cancelWarehouseCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/warehouse-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cycle counting setting (0.15.3520, System Admin) */
+        get: operations["getWarehouseCountsSetting"];
+        /**
+         * Change the cycle counting setting (0.15.3520, System Admin)
+         * @description A reason and If-Match (the version) are required. Audited. Fields left out keep their value.
+         */
+        put: operations["saveWarehouseCountsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entity-locks/overview": {
         parameters: {
             query?: never;
@@ -16686,6 +16831,79 @@ export interface components {
         WarehouseLocationList: {
             enabled: boolean;
             items: components["schemas"]["WarehouseLocation"][];
+        };
+        /** @description 0.15.3520. Cycle counting setting (`warehouse.counts.enabled`). */
+        WarehouseCountsSetting: {
+            enabled: boolean;
+            freeze: boolean;
+            require_reason: boolean;
+            version: number;
+            updated_at?: string | null;
+            updated_by?: string | null;
+        };
+        WarehouseCountLine: {
+            /** Format: uuid */
+            item_id: string;
+            item_code: string;
+            item_name?: string;
+            unit?: string | null;
+            /** Format: uuid */
+            location_id?: string | null;
+            location_path?: string | null;
+            snapshot_qty: number;
+            counted_qty?: number | null;
+            book_qty?: number | null;
+            variance?: number | null;
+            reason_code?: string | null;
+            note?: string | null;
+            counted_at?: string | null;
+        };
+        /** @description 0.15.3520. One cycle count sheet. */
+        WarehouseCount: {
+            /** Format: uuid */
+            id: string;
+            doc_no: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            site_code?: string | null;
+            /** Format: uuid */
+            location_id?: string | null;
+            location_path?: string | null;
+            /** @enum {string} */
+            status: "open" | "closed" | "cancelled";
+            freeze: boolean;
+            note?: string | null;
+            /** Format: uuid */
+            adjustment_movement_id?: string | null;
+            /** Format: uuid */
+            adjustment_record_id?: string | null;
+            close_reason?: string | null;
+            created_at?: string;
+            closed_at?: string | null;
+            version: number;
+            lines: components["schemas"]["WarehouseCountLine"][];
+        };
+        WarehouseCountList: {
+            settings: components["schemas"]["WarehouseCountsSetting"];
+            items: {
+                /** Format: uuid */
+                id: string;
+                doc_no: string;
+                /** Format: uuid */
+                site_id?: string | null;
+                site_code?: string | null;
+                location_path?: string | null;
+                status: string;
+                freeze?: boolean;
+                note?: string | null;
+                lines: number;
+                counted: number;
+                /** Format: uuid */
+                adjustment_record_id?: string | null;
+                created_at?: string;
+                closed_at?: string | null;
+                version?: number;
+            }[];
         };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
@@ -55646,7 +55864,7 @@ export interface operations {
         };
         responses: {
             /** @description The location. */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55848,6 +56066,302 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarehouseBinsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listWarehouseCounts: {
+        parameters: {
+            query?: {
+                status?: "open" | "closed" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCountList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    openWarehouseCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    site_id?: string | null;
+                    /** Format: uuid */
+                    location_id?: string | null;
+                    item_ids?: string[];
+                    all_with_stock?: boolean;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The count. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehouseCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addWarehouseCountItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** Format: uuid */
+                    item_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    enterWarehouseCountLines: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    lines: {
+                        /** Format: uuid */
+                        item_id: string;
+                        counted_qty: number | string | null;
+                        /** @enum {string|null} */
+                        reason_code?: "damaged" | "lost" | "found" | "miscount" | "other" | null;
+                        note?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeWarehouseCount: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    cancelWarehouseCount: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWarehouseCountsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting (off by default). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCountsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveWarehouseCountsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    freeze?: boolean;
+                    require_reason?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseCountsSetting"];
                 };
             };
             401: components["responses"]["Unauthorized"];
