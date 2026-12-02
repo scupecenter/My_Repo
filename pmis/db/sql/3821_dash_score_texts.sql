@@ -1,8 +1,8 @@
--- 1310_dash_score_texts (R2-15): the wording of the 0-100 score labels (good, watch, poor) and their one-line explanations is editable in Settings > Dashboard,
+-- 3821_dash_score_texts (R2-15): the wording of the 0-100 score labels (good, watch, poor) and their one-line explanations is editable in Settings > Dashboard,
 -- in the same setting as the SPI and CPI wording (dashboard.index_texts, migration 1051). Only the list of allowed text keys grows:
 -- score.green.label, score.green.explain, score.amber.label, score.amber.explain, score.red.label, score.red.explain (up to 200 characters each).
 -- An empty text means the built-in wording. Same guard, reason, If-Match version and audit row as before. Must run after 1051.
--- Mirror: db/sql/1310_dash_score_texts.sql (kept byte-identical).
+-- Mirror: db/sql/3821_dash_score_texts.sql (kept byte-identical).
 
 CREATE OR REPLACE FUNCTION admin_save_dash_index_texts(p_lower numeric, p_upper numeric, p_texts_en jsonb, p_texts_ar jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
