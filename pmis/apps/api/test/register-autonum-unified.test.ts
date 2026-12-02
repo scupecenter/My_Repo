@@ -23,6 +23,8 @@ const both = async (code: string, o: Record<string, unknown>) => {
 describe('reg_autonum_next over numbering_core', () => {
   it('matches the 0955 body on an empty column, with gaps, truncation and non-numeric neighbours', async () => {
     await db.query('BEGIN');
+    // the helper rows only need data: skip the triggers of register_records for this transaction (rolled back below)
+    await db.query("SET LOCAL session_replication_role = 'replica'");
     try {
       for (const o of OPTS) { const [n, l] = await both('an_eq', o); expect(n).toBe(l); }
       const year = new Date().getFullYear();
