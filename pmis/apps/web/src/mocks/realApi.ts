@@ -315,6 +315,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/notification-prefs/decisions'],
   ['get', '/admin/notification-personal'],
   ['put', '/admin/notification-personal'],
+  ['get', '/admin/notification-escalation'],
+  ['put', '/admin/notification-escalation'],
   ['get', '/admin/web-push'],
   ['patch', '/me/preferences'],
   ['post', '/me/password'],
@@ -403,6 +405,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/reorder-limits'],
   ['put', '/warehouse/reorder-limits/:id'],
   ['get', '/warehouse/rma'],
+  ['get', '/warehouse/rma/suppliers'],
+  ['get', '/warehouse/rma/prefill'],
   ['post', '/warehouse/rma'],
   ['post', '/warehouse/rma/:id/status'],
   ['get', '/warehouse/config-gaps'],
@@ -556,6 +560,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
   ['patch', '/settings/login-page/background/:slot'],
+  // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
+  ['get', '/settings/capacity-plan'],
+  ['put', '/settings/capacity-plan'],
+  ['get', '/capacity/plan'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
   // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
   ['get', '/photo-slots/daily-plan'],

@@ -112,6 +112,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notification-escalation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notify-only escalation steps (System Admin)
+         * @description 0.15.1010. Unread notices of a kind are passed up the manager line (`to_manager`, one person per step up to `max_steps`) or to the holders of a role (`to_role`, one step), only to people whose role assignment covers the record. Empty by default (off). The ETag is the version.
+         */
+        get: operations["getNotificationEscalation"];
+        /**
+         * Replace the escalation steps (audited, reason required)
+         * @description 0.15.1010. Send `If-Match`. The whole list is replaced; an empty list turns escalation off.
+         */
+        put: operations["setNotificationEscalation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/push": {
         parameters: {
             query?: never;
@@ -8499,6 +8523,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/capacity/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weekly capacity against the planned tasks, per region and skill (0.15.595)
+         * @description Capacity = crew size x days per week x utilization, split evenly over the crew skills. Demand = open tasks (locked, open, entry, in review, in approval; not N/A) by planned date, else due date (late ones count in the first week), times the person-days entered for the task definition. Tasks without an effort entry are counted per week in `unestimated`. A cell is `ok` up to 85 %, `tight` up to 100 %, `over` above, `none` when empty. Region scoped like the reports.
+         */
+        get: operations["getCapacityPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/capacity-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The capacity planning settings (skills, crews, efforts) (0.15.595)
+         * @description Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getCapacityPlanSettings"];
+        /**
+         * Set the capacity planning settings (reason, step-up, If-Match, audited) (0.15.595)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (a crew skill or an effort skill must be in the skills list, crew ids and task codes are unique); saving the values in force is 409 `invalid_transition`. Audited `capacity_plan_update`.
+         */
+        put: operations["setCapacityPlanSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/login-page": {
         parameters: {
             query?: never;
@@ -13153,6 +13221,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/rma/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active supplier parties for the RMA picker (0.15.1517)
+         * @description 0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500).
+         */
+        get: operations["listWarehouseRmaSuppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/rma/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517)
+         * @description 0.15.1517 (WH-11). Needs the warehouse view right. `movement` is the latest quarantine exit "returned to supplier" of the item that has no RMA yet (movement id, the quantity of its line, time), or null. `supplier` and `supplier_party_id` come from the latest RMA of the item, or null. A suggestion only; nothing is written.
+         */
+        get: operations["getWarehouseRmaPrefill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/rma/{rma_id}/status": {
         parameters: {
             query?: never;
@@ -16597,6 +16705,19 @@ export interface components {
                 allow_dnd?: boolean;
                 dedupe_minutes?: number;
             };
+        };
+        NotificationEscalationStep: {
+            kind: string;
+            after_hours: number;
+            /** @description The default target: the manager line (users.manager_id). */
+            to_manager?: boolean;
+            /** @description A role code or English name; one step. */
+            to_role?: string;
+            max_steps?: number;
+        };
+        NotificationEscalation: {
+            version: number;
+            steps: components["schemas"]["NotificationEscalationStep"][];
         };
         NotificationPersonalSettings: {
             allow_personal: boolean;
@@ -25020,6 +25141,79 @@ export interface components {
                 next_cursor: string | null;
             };
         };
+        CapacitySkill: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+        };
+        CapacityCrew: {
+            id: string;
+            region_id: components["schemas"]["RegionId"];
+            name: string;
+            /** @description People in the crew. */
+            size: number;
+            /** @description Codes from the skills list. */
+            skills: string[];
+        };
+        CapacityEffort: {
+            /** @description The task definition code. */
+            task_code: string;
+            skill: string;
+            person_days: number;
+        };
+        /** @description 0.15.595. Setting `capacity.plan` (migration 0666). */
+        CapacityPlanSettings: {
+            skills: components["schemas"]["CapacitySkill"][];
+            crews: components["schemas"]["CapacityCrew"][];
+            efforts: components["schemas"]["CapacityEffort"][];
+            days_per_week: number;
+            utilization_pct: number;
+            horizon_weeks: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        CapacityPlanInput: components["schemas"]["WithReason"] & {
+            skills: components["schemas"]["CapacitySkill"][];
+            crews: components["schemas"]["CapacityCrew"][];
+            efforts: components["schemas"]["CapacityEffort"][];
+            days_per_week: number;
+            utilization_pct: number;
+            horizon_weeks: number;
+        };
+        CapacityCell: {
+            capacity_days: number;
+            demand_days: number;
+            /** @description Null when there is no capacity. */
+            load_pct: number | null;
+            /** @enum {string} */
+            status: "none" | "ok" | "tight" | "over";
+        };
+        CapacityPlan: {
+            horizon_weeks: number;
+            /** @description The Monday of each week. */
+            weeks: string[];
+            /** @description Open tasks with neither planned nor due date; not in any week. */
+            undated_tasks: number;
+            regions: {
+                region_id: components["schemas"]["RegionId"];
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                crews: number;
+                /** @description Per week: tasks with no effort entry. */
+                unestimated: number[];
+                skills: {
+                    skill: string;
+                    name_en: string;
+                    name_ar: string;
+                    cells: components["schemas"]["CapacityCell"][];
+                }[];
+            }[];
+        };
         /** @description 0.15.97. Settings, Screens, Login page (setting `ui.login_page`, migration 0197). */
         LoginPage: {
             /** @description Both texts empty: no banner. */
@@ -27182,6 +27376,11 @@ export interface components {
             item_name: string;
             qty: number;
             supplier: string;
+            /**
+             * Format: uuid
+             * @description 1517: the supplier party chosen for the return, when one was.
+             */
+            supplier_party_id?: string | null;
             /** @enum {string} */
             status: "sent" | "replaced" | "credited" | "rejected" | "closed";
             reason: string;
@@ -31052,6 +31251,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPersonalSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationEscalation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEscalation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationEscalation: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    steps: components["schemas"]["NotificationEscalationStep"][];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEscalation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -45756,6 +46012,87 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getCapacityPlan: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityPlan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCapacityPlanSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityPlanSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCapacityPlanSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapacityPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityPlanSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getLoginPage: {
         parameters: {
             query?: never;
@@ -53897,7 +54234,13 @@ export interface operations {
                     /** Format: uuid */
                     item_id: string;
                     qty: number;
-                    supplier: string;
+                    /** @description 1517: may be empty when `supplier_party_id` is given (then filled from the party name); one of the two is required (422 `supplier`). */
+                    supplier?: string;
+                    /**
+                     * Format: uuid
+                     * @description 1517 (WH-11): an active supplier party (422 `unknown_supplier` otherwise).
+                     */
+                    supplier_party_id?: string | null;
                     reason: string;
                     /** Format: uuid */
                     movement_id?: string | null;
@@ -53915,6 +54258,69 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWarehouseRmaSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suppliers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWarehouseRmaPrefill: {
+        parameters: {
+            query: {
+                item_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        movement: {
+                            /** Format: uuid */
+                            movement_id: string;
+                            qty: number;
+                            at: string;
+                        } | null;
+                        supplier: string | null;
+                        /** Format: uuid */
+                        supplier_party_id: string | null;
                     };
                 };
             };
