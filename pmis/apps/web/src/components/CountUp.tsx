@@ -15,6 +15,7 @@ export function useCountUp(value: number | null | undefined): number | null | un
   useEffect(() => {
     const from = last.current;
     last.current = value;
+    /* eslint-disable react-hooks/set-state-in-effect -- a refreshed or cleared figure swaps in quietly (stale-while-revalidate), never animating again; only the first-load count-up below animates, from a rAF callback */
     if (value === null || value === undefined || !Number.isFinite(value)) {
       setShown(value);
       return;
@@ -26,6 +27,7 @@ export function useCountUp(value: number | null | undefined): number | null | un
       setShown(value);
       return;
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
     const start = 0;
     let raf = 0;
     const t0 = performance.now();
