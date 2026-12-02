@@ -8,6 +8,12 @@ export interface MatchRow {
   order_id: string; po_wo_no: string | null; ordered_qty: number; received_qty: number | null; ordered_value: number; received_value: number | null; invoiced: number | null;
   flags: ('over_received' | 'invoiced_over_received' | 'invoiced_over_ordered')[];
 }
+export interface InvoiceMatch {
+  state: 'matched' | 'over_billed' | 'under_billed' | 'no_order' | 'no_baseline' | 'received_not_visible' | 'not_visible';
+  /** warn: the match only shows. block: finance_hub.block_payment is on (it refuses saving Paid, as before). */
+  mode: 'warn' | 'block'; tolerance_pct: number;
+  order_id: string | null; po_wo_no: string | null; ordered_value: number | null; received_value: number | null; invoiced_before: number | null; this_invoice: number | null; over_billed_by: number | null;
+}
 export interface DuplicateGroup { supplier: string; invoice_no: string; count: number; invoice_ids: string[] }
 export interface CustodyRow { custodian_user_id: string; name: string | null; open_advances: number; overdue_advances: number; oldest_days: number | null; open_balance: number | null }
 export interface FinanceControls {
@@ -60,7 +66,8 @@ export class FinanceControlsService {
     return regs === null ? Prisma.sql`true` : Prisma.sql`(${Prisma.raw(alias)}.is_global OR ${Prisma.raw(alias)}.region_id = ANY(${regs}::int[]))`;
   }
 
-  private async match(tol: number, only: string | null): Promise<FinanceControls['match']> {
+  /** Every order with its figures (flags empty when it is fine). `received_known` is false when the caller may not view the warehouse register. */
+  private async figures(tol: number, only: string | null): Promise<{ rows: MatchRow[]; received_known: boolean } | null> {
     const one = (col: string) => (only === null ? Prisma.sql`true` : Prisma.sql`${Prisma.raw(col)} = ${only}`);
     const bv = await this.vis('contract_boq', 'r');
     const iv = await this.vis('invoices', 'r');
@@ -113,11 +120,62 @@ export class FinanceControlsService {
       const invoiced = inv.has(po) ? inv.get(po)! : 0;
       if (wv !== null && invoiced > receivedValue * k && invoiced > 0) flags.push('invoiced_over_received');
       if (invoiced > o.value * k && invoiced > 0) flags.push('invoiced_over_ordered');
-      if (flags.length) rows.push({ order_id: po, po_wo_no: no.get(po) ?? null, ordered_qty: o.qty, received_qty: wv === null ? null : receivedQty, ordered_value: round(o.value),
+      rows.push({ order_id: po, po_wo_no: no.get(po) ?? null, ordered_qty: o.qty, received_qty: wv === null ? null : receivedQty, ordered_value: round(o.value),
         received_value: wv === null ? null : round(receivedValue), invoiced: round(invoiced), flags });
     }
+    return { rows, received_known: wv !== null };
+  }
+
+  private async match(tol: number, only: string | null): Promise<FinanceControls['match']> {
+    const f = await this.figures(tol, only);
+    if (f === null) return null;
+    const rows = f.rows.filter((r) => r.flags.length > 0);
     rows.sort((a, b) => b.flags.length - a.flags.length || a.order_id.localeCompare(b.order_id));
-    return { orders_checked: orders.size, flagged: rows.length, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
+    return { orders_checked: f.rows.length, flagged: rows.length, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
+  }
+
+  /**
+   * I1: the invoice-receipt (3-way) match of ONE invoice, derived on read and never stored. It reuses the order figures of the controls above (order from its
+   * Contract Quantities lines, received from posted warehouse receipts, invoiced from the invoices register), splits the invoiced amount into the other invoices of
+   * the order and this one, and says whether the total billed is more than was received beyond the tolerance. The approver reads it inside the invoice form.
+   * A part the caller may not view (contract_boq, warehouse, invoices) is null, never filled from another source. Nothing is refused here.
+   */
+  async invoiceMatch(entityId: string): Promise<InvoiceMatch> {
+    const s = (await this.db.tx.$queryRaw<{ s: { match_tolerance_pct?: number; block_payment?: boolean } | null }[]>(
+      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
+    const tol = typeof s?.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
+    const mode: InvoiceMatch['mode'] = s?.block_payment === true ? 'block' : 'warn';
+    const iv = await this.vis('invoices', 'r');
+    const none = (state: InvoiceMatch['state'], order: string | null, thisAmount: number | null): InvoiceMatch => ({
+      state, mode, tolerance_pct: tol, order_id: order, po_wo_no: null, ordered_value: null, received_value: null, invoiced_before: null, this_invoice: thisAmount, over_billed_by: null });
+    if (iv === null) return none('not_visible', null, null);
+    const cur = (await this.db.tx.$queryRaw<{ po: string | null; amount: string | null }[]>(Prisma.sql`
+      SELECT nullif(r.data ->> 'procurement_record_id', '') AS po, nullif(r.data ->> 'amount', '') AS amount
+      FROM public.register_records r
+      WHERE r.register_key = 'invoices' AND ${iv} AND r.entity_id = ${entityId}::uuid
+        AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`))[0];
+    if (!cur) return none('not_visible', null, null);
+    const thisAmount = cur.amount === null ? 0 : Number(cur.amount);
+    if (!cur.po) return none('no_order', null, thisAmount);
+    const before = (await this.db.tx.$queryRaw<{ amount: string }[]>(Prisma.sql`
+      SELECT sum(coalesce(nullif(r.data ->> 'amount', '')::numeric, 0)) AS amount
+      FROM public.register_records r
+      WHERE r.register_key = 'invoices' AND ${iv} AND r.data ->> 'procurement_record_id' = ${cur.po} AND r.entity_id <> ${entityId}::uuid
+        AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+        AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`))[0];
+    const invoicedBefore = Number(before?.amount ?? 0);
+    const f = await this.figures(tol, cur.po);
+    const row = f?.rows.find((x) => x.order_id === cur.po);
+    const base: InvoiceMatch = { ...none('no_baseline', cur.po, thisAmount), invoiced_before: round(invoicedBefore), po_wo_no: row?.po_wo_no ?? null };
+    if (!f || !row) return base;
+    const total = invoicedBefore + thisAmount;
+    const received = f.received_known ? row.received_value : null;
+    const out: InvoiceMatch = { ...base, ordered_value: row.ordered_value, received_value: received };
+    if (received === null) return { ...out, state: 'received_not_visible' };
+    const k = 1 + tol / 100;
+    if (total > received * k && total > 0) return { ...out, state: 'over_billed', over_billed_by: round(total - received) };
+    if (received > total * k) return { ...out, state: 'under_billed' };
+    return { ...out, state: 'matched' };
   }
 
   private async duplicates(): Promise<FinanceControls['duplicates']> {

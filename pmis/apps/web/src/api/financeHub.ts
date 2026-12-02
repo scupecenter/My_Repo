@@ -31,6 +31,11 @@ export function useFinanceHubSettings(): UiFinanceHub {
 export const useFinanceHubSummary = (enabled = true) =>
   useQuery({ queryKey: ['finance-hub', 'summary'], enabled, staleTime: 15_000, refetchInterval: 60_000, refetchIntervalInBackground: false, queryFn: () => api.get<FinanceHubSummary>('/finance-hub/summary') });
 
+export type InvoiceMatch = components['schemas']['InvoiceMatch'];
+/** GET /finance-hub/invoice-match/:entity_id (contract 0.15.3290, I1): the invoice-receipt match of one invoice, derived and read only. */
+export const useInvoiceMatch = (entityId: string | undefined) =>
+  useQuery({ queryKey: ['finance-hub', 'invoice-match', entityId], enabled: !!entityId, staleTime: 15_000, queryFn: () => api.get<InvoiceMatch>(`/finance-hub/invoice-match/${entityId}`) });
+
 /** GET /finance-hub/controls (contract 0.15.1065): 3-way match, duplicate invoices and custody per person, read only. */
 export const useFinanceControls = (enabled = true) =>
   useQuery({ queryKey: ['finance-hub', 'controls'], enabled, staleTime: 15_000, queryFn: () => api.get<FinanceControls>('/finance-hub/controls') });

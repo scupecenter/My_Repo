@@ -4887,6 +4887,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/invoice-match/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The invoice-receipt (3-way) match of one invoice (0.15.3290)
+         * @description Order value, received value, invoiced before and this invoice, and the verdict, derived on read. Each figure is null when the caller cannot view its register. Nothing is stored or refused here.
+         */
+        get: operations["getInvoiceMatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance-hub/controls": {
         parameters: {
             query?: never;
@@ -22474,6 +22494,24 @@ export interface components {
             block_payment?: boolean;
         };
         /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
+        /** @description 0.15.3290 (I1). The invoice-receipt match of one invoice; derived, read only. */
+        InvoiceMatch: {
+            /** @enum {string} */
+            state: "matched" | "over_billed" | "under_billed" | "no_order" | "no_baseline" | "received_not_visible" | "not_visible";
+            /**
+             * @description block when finance_hub.block_payment is on.
+             * @enum {string}
+             */
+            mode: "warn" | "block";
+            tolerance_pct: number;
+            order_id: string | null;
+            po_wo_no: string | null;
+            ordered_value: number | null;
+            received_value: number | null;
+            invoiced_before: number | null;
+            this_invoice: number | null;
+            over_billed_by: number | null;
+        };
         FinanceControls: {
             tolerance_pct: number;
             /** @description The settle_warn_days of the Finance hub setting. */
@@ -39323,6 +39361,30 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getInvoiceMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getFinanceControls: {

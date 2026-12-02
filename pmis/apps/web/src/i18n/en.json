@@ -10919,6 +10919,22 @@
     "editing_task_other": "{{names}} are editing this task",
     "editing_join": ", "
   },
+  "invoiceMatch": {
+    "title": "Invoice and receipt match",
+    "order": "Order {{no}}",
+    "ordered": "Ordered value",
+    "received": "Received value",
+    "before": "Invoiced before",
+    "this": "This invoice",
+    "over_by": "Billed {{n}} more than was received (tolerance {{pct}}%).",
+    "state_matched": "Matched",
+    "state_over_billed": "Over-billed",
+    "state_under_billed": "Received, not yet billed",
+    "state_no_order": "No order on this invoice",
+    "state_no_baseline": "The order has no contract quantity lines",
+    "state_received_not_visible": "Receipts are not visible to you",
+    "state_not_visible": "Not visible"
+  },
   "capture": {
     "dictate": "Dictate",
     "dictate_stop": "Stop dictation",
