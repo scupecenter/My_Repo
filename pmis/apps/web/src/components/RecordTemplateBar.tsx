@@ -31,7 +31,7 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
           onChange={(e) => {
             const v = e.target.value; if (!v) return;
             const tp = tpls.data?.find((x) => `t:${x.id}` === v);
-            if (tp) { onApply(tp.data, tp.record_type); return; }
+            if (tp) { onApply(tp.data, tp.record_type); if (tp.retired_keys?.length) toast(t('recTpl.retired', { fields: tp.retired_keys.join(', ') }), 'err'); return; }
             const r = recs.find((x) => `r:${x.id}` === v);
             if (r) onApply(copyableData(def, r.data), r.record_type ?? null);
           }}>
@@ -47,7 +47,7 @@ export function RecordTemplateBar({ def, record, onApply }: { def: RegisterDefin
     if (!n) return;
     ops.save.mutate({ register_key: key, name: n, record_type: record.record_type ?? null, data: copyableData(def, record.data) }, {
       onSuccess: () => { setName(''); setNaming(false); toast(t('recTpl.saved'), 'ok'); },
-      onError: (e) => toast(e.status === 409 ? t('recTpl.exists') : t('common.error'), 'err'),
+      onError: (e) => toast(e.status === 409 ? t('recTpl.exists') : e.status === 422 ? t('recTpl.no_register') : t('common.error'), 'err'),
     });
   };
   return (

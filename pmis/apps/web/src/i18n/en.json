@@ -8705,6 +8705,8 @@
     "note": "A small chip beside a person who has an absence today. It only shows absences you may already read on the Absence screen. Saved in this browser."
   },
   "recTpl": {
+    "retired": "These fields of the template are retired and fill nothing: {{fields}}",
+    "no_register": "This register no longer exists or is archived, so the template cannot be saved.",
     "start_from": "Start from",
     "mine": "My templates",
     "previous": "Previous records",
