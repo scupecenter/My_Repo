@@ -241,7 +241,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     }
   });
 
-  it("SPI and CPI wording (contract 0.15.1054): default edges, admin-only write, order and key rules, version, audit, empty text drops back to built-in", async () => {
+  it("SPI and CPI wording (contract 0.15.3818): default edges, admin-only write, order and key rules, version, audit, empty text drops back to built-in", async () => {
     const admin = await plainAdmin(app, db);
     const g: Team = await team(app, db, "gecol", "gecol", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/index-texts");
@@ -311,6 +311,40 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     } finally {
       const now = await admin.api.call("get", "/settings/dashboard/snapshot-schedule");
       await admin.api.call("put", "/settings/dashboard/snapshot-schedule", { weekday: 4, reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
+    }
+  });
+
+  it("tab activities (contract 0.15.1220): reads the defaults, admin-only write, code rules, audit, and the CW tab figure follows the list", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/tab-activities");
+    expect(cur.status).toBe(200);
+    expect(cur.body.cw).toEqual(["A2", "A4"]);
+    expect(cur.body.te).toEqual(["A5", "A6", "A7"]);
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) =>
+      admin.api.call("put", "/settings/dashboard/tab-activities", b, h);
+    const ok = { cw: ["A2"], te: ["A5", "A6"], reason: "Owner narrowed the tabs" };
+    expect((await g.entry.api.call("put", "/settings/dashboard/tab-activities", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/tab-activities", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    expect((await put({ ...ok, cw: [] })).status).toBe(422);
+    expect((await put({ ...ok, te: ["A5", "A5"] })).status).toBe(422);
+    expect((await put({ ...ok, cw: ["a2"] })).status).toBe(422);
+    expect((await put({ ...ok, extra: 1 })).status).toBe(422);
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(saved.body.cw).toEqual(["A2"]);
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'dash_tab_activities_update' AND entity_id = 'dashboard.tab_activities'`);
+      expect(au.length).toBeGreaterThan(0);
+      const cw = await admin.api.call("get", "/dashboard?view=CW");
+      expect(cw.status).toBe(200);
+      const acts = (cw.body.headline.project_status.activities ?? []) as { code: string }[];
+      expect(acts.every((a) => a.code === "A2")).toBe(true);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/tab-activities");
+      await admin.api.call("put", "/settings/dashboard/tab-activities", { cw: ["A2", "A4"], te: ["A5", "A6", "A7"], reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
     }
   });
 
@@ -527,6 +561,45 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
       for (const r of rows) expect(Object.keys(r.payload).sort()).toEqual(["at", "entity_id", "event", "link", "record_id", "register_key"]);
     } finally {
       await admin.api.call("post", `/settings/integrations/outbound/destinations/${dest.id}/archive`, { reason: "test cleanup", archived: true });
+    }
+  });
+
+  it("curve source (contract 0.15.1190): reads the default snapshots, admin-only write, value rule, audit, progress curve from task data", async () => {
+    const admin = await plainAdmin(app, db);
+    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const cur = await admin.api.call("get", "/settings/dashboard/curve-source");
+    expect(cur.status).toBe(200);
+    expect(cur.body.source).toBe("snapshots");
+    const etag = cur.headers.etag as string;
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) =>
+      admin.api.call("put", "/settings/dashboard/curve-source", b, h);
+    const ok = { source: "tasks", reason: "Curve reads task data" };
+
+    expect((await g.entry.api.call("put", "/settings/dashboard/curve-source", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await admin.api.call("put", "/settings/dashboard/curve-source", ok)).status).toBe(428);
+    expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
+    expect((await put({ source: "typed", reason: "Value test" })).status).toBe(422);
+    expect((await put({ source: "tasks", reason: "Extra key", other: 3 })).status).toBe(422);
+    expect((await put({ source: "tasks", reason: "" })).status).toBe(422);
+
+    const before = await admin.api.call("get", "/dashboard/progress-curve");
+    expect(before.status).toBe(200);
+    expect(before.body).toEqual({ source: "snapshots", reports_applied: false, points: [] });
+    try {
+      const saved = await put(ok);
+      expect(saved.status).toBe(200);
+      expect(saved.body.source).toBe("tasks");
+      const au = await q(db, `SELECT 1 FROM audit_log WHERE action = 'curve_source_update' AND entity_id = 'dashboard.curve_source'`);
+      expect(au.length).toBeGreaterThan(0);
+      const pc = await admin.api.call("get", "/dashboard/progress-curve?weeks=4");
+      expect(pc.status).toBe(200);
+      expect(pc.body.source).toBe("tasks");
+      expect(Array.isArray(pc.body.points)).toBe(true);
+      expect((await admin.api.call("get", "/dashboard/progress-curve?weeks=1")).status).toBe(422);
+      expect((await g.entry.api.call("get", "/dashboard/progress-curve")).status).toBeLessThan(500);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/curve-source");
+      await admin.api.call("put", "/settings/dashboard/curve-source", { source: "snapshots", reason: "test reset to the default" }, { "If-Match": now.headers.etag as string });
     }
   });
 });
