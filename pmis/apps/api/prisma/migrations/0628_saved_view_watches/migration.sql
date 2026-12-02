@@ -1,5 +1,5 @@
 -- 0628_saved_view_watches: "alert me when this view has at least N rows" (contract 0.15.487). Personal, additive; notifications only.
--- Mirror: db/sql/627_saved_view_watches.sql (kept identical to prisma/migrations/0628_saved_view_watches/migration.sql).
+-- Mirror: db/sql/628_saved_view_watches.sql (kept identical to prisma/migrations/0628_saved_view_watches/migration.sql).
 --
 -- Why not a server job: a saved view is a per-screen filter that only the screen's own list endpoint can evaluate, as the viewing user (row security and the
 -- caller's regions apply). The server cannot count a user's view on its own. So the web asks the same list endpoint the home pin card uses (limit 1, the counts) when
