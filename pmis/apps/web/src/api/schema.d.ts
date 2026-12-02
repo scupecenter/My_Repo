@@ -9214,6 +9214,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The currencies and the base currency (0.15.2775)
+         * @description 0.15.2775. The setting `org.currencies`: `base` (a code in the list) and `list` of `code` (three capital letters), `symbol` (up to 8 characters, empty = the mark the language gives), `decimals` (0 to 3),
+         *     `active` and `symbol_after`. Defaults: LYD (3 decimals, base), USD and EUR (2). Every signed-in user reads it. `version` is 0 until the first save and moves on every save (the ETag). Display only: nothing is converted.
+         */
+        get: operations["getCurrencies"];
+        /**
+         * Save the currencies (reason, If-Match, audited)
+         * @description 0.15.2775. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The whole list is sent. 422 `validation_failed` names the path (a bad or duplicate code, decimals outside 0 to 3,
+         *     a base that is not in the list or not active). One audit row `currencies_update` with the old and new setting and the reason.
+         */
+        put: operations["setCurrencies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -20656,6 +20682,22 @@ export interface components {
             } | null;
             claimed_at?: string | null;
             can_triage: boolean;
+        };
+        CurrencyItem: {
+            code: string;
+            symbol: string;
+            decimals: number;
+            active: boolean;
+            symbol_after: boolean;
+        };
+        CurrenciesInput: {
+            base: string;
+            list: components["schemas"]["CurrencyItem"][];
+        };
+        Currencies: components["schemas"]["CurrenciesInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
         };
         WithReason: {
             reason: components["schemas"]["Reason"];
@@ -47226,6 +47268,61 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCurrencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Currencies"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setCurrencies: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["CurrenciesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Currencies"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

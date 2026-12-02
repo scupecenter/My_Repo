@@ -1,4 +1,17 @@
 {
+  "currencies": {
+    "title": "Currencies",
+    "note": "The currencies the organisation uses and the base currency. Money on every screen is shown with them. Display only: amounts are stored as entered and nothing is converted.",
+    "base": "Base",
+    "code": "Code",
+    "symbol": "Symbol (empty = the usual mark)",
+    "decimals": "Decimals",
+    "after": "Symbol after",
+    "active": "Active",
+    "sample": "Sample",
+    "add": "Add a currency",
+    "updated": "Last saved {{at}}"
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
@@ -1695,6 +1708,7 @@
     "section_screens_interface": "Interface",
     "section_screens_field-mode": "Field mode",
     "section_screens_map": "Map",
+    "section_screens_currencies": "Currencies",
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
     "section_screens_goals": "Goals",

@@ -1,0 +1,7 @@
+# S19: currencies (stage 1 of 3)
+
+Migration 2775, contract 0.15.2775. Stacked on #1384 (the shared formatter `fmtMoney`).
+Setting `org.currencies`: a list of currencies (code, symbol, decimals 0 to 3, active, symbol after) and a base currency. Default: LYD (base, 3 decimals), USD and EUR (2). Edited in Settings > Screens > Currencies (System Admin), with a reason, If-Match and one audit row. Every signed-in user reads it.
+`fmtMoney(n, lang, currency?)` now defaults to the base currency and uses the listed decimals and symbol. Display only: nothing is converted. Before the list loads, and for a code that is not listed, the format is the one used before.
+No new table, no permission key, no role. Two functions: `currencies_json()` (any signed-in user) and `admin_save_currencies()` (admin.settings edit, all regions).
+Next stages (separate PRs): 2 per-amount currency on finance, warehouse and register money fields and budgets; 3 the `currency_rates` table (dated manual rates to the base currency, new table with RLS) and base totals.

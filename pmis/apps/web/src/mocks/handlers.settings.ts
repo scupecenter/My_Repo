@@ -653,7 +653,35 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+/** The currencies (contract 0.15.2775): the setting org.currencies; the default list is LYD (base), USD and EUR. */
+const CUR_DEFAULT = [{ code: 'LYD', symbol: '', decimals: 3, active: true, symbol_after: false }, { code: 'USD', symbol: '', decimals: 2, active: true, symbol_after: false }, { code: 'EUR', symbol: '', decimals: 2, active: true, symbol_after: false }];
+let curState = { base: 'LYD', list: CUR_DEFAULT, version: 0, updated_at: null as string | null };
+
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ currencies (contract 0.15.2775)
+  http.get(`${B}/settings/currencies`, () => { const g = guard(); if (g) return g; return HttpResponse.json(curState, tag(curState.version)); }),
+  http.put(`${B}/settings/currencies`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, curState.version); if (p) return p;
+    const b = (await request.json()) as { reason?: string; base?: string; list?: { code: string; symbol: string; decimals: number; active: boolean; symbol_after: boolean }[] };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const list = Array.isArray(b.list) ? b.list : [];
+    if (list.length < 1 || list.length > 30) errs.push({ path: '/list', code: 'invalid' });
+    const seen = new Set<string>();
+    list.forEach((r, i) => {
+      if (!/^[A-Z]{3}$/.test(r.code ?? '')) errs.push({ path: `/list/${i}/code`, code: 'invalid' });
+      else if (seen.has(r.code)) errs.push({ path: `/list/${i}/code`, code: 'duplicate' });
+      else seen.add(r.code);
+      if (!Number.isInteger(r.decimals) || r.decimals < 0 || r.decimals > 3) errs.push({ path: `/list/${i}/decimals`, code: 'invalid' });
+      if (typeof r.symbol !== 'string' || r.symbol.length > 8) errs.push({ path: `/list/${i}/symbol`, code: 'invalid' });
+    });
+    if (!list.some((r) => r.code === b.base && r.active)) errs.push({ path: '/base', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    curState = { base: b.base as string, list, version: curState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(curState, tag(curState.version));
+  }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

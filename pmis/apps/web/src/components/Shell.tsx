@@ -1,4 +1,5 @@
 import { useExtra } from '@/lib/uiExtras';
+import { useSyncCurrencies } from '@/api/currencies';
 import * as Popover from '@radix-ui/react-popover';
 import { AutoHints } from './AutoHints';
 import { useQueryClient } from '@tanstack/react-query';
@@ -66,6 +67,7 @@ function ShellFrame() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true);
+  useSyncCurrencies(!!me.data);
   const notes = useNotifications(true);
   const session = useSession();
   const nav = useNavigate();

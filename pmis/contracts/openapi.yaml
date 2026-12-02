@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2775 (2026-12-03): settings review item 19, stage 1, the currencies and the base currency (migration 2775, mirror `db/sql/2775_currencies.sql`). Additive. The setting `org.currencies` (list of code, symbol, decimals, active, symbol_after, and the base) with `GET` and `PUT /settings/currencies`. Functions `currencies_json` and `admin_save_currencies`. Display only, nothing is converted. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -14367,6 +14368,54 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/currencies:
+    get:
+      tags: [settings]
+      operationId: getCurrencies
+      summary: The currencies and the base currency (0.15.2775)
+      description: |
+        0.15.2775. The setting `org.currencies`: `base` (a code in the list) and `list` of `code` (three capital letters), `symbol` (up to 8 characters, empty = the mark the language gives), `decimals` (0 to 3),
+        `active` and `symbol_after`. Defaults: LYD (3 decimals, base), USD and EUR (2). Every signed-in user reads it. `version` is 0 until the first save and moves on every save (the ETag). Display only: nothing is converted.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Currencies'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setCurrencies
+      summary: Save the currencies (reason, If-Match, audited)
+      description: |
+        0.15.2775. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The whole list is sent. 422 `validation_failed` names the path (a bad or duplicate code, decimals outside 0 to 3,
+        a base that is not in the list or not active). One audit row `currencies_update` with the old and new setting and the reason.
+      x-db-path: admin_save_currencies
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/CurrenciesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Currencies'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -29622,6 +29671,35 @@ components:
         claimed_by: {type: [object, 'null'], additionalProperties: true}
         claimed_at: {type: [string, 'null']}
         can_triage: {type: boolean}
+    CurrencyItem:
+      type: object
+      required: [code, symbol, decimals, active, symbol_after]
+      additionalProperties: false
+      properties:
+        code: {type: string, pattern: '^[A-Z]{3}$'}
+        symbol: {type: string, maxLength: 8}
+        decimals: {type: integer, minimum: 0, maximum: 3}
+        active: {type: boolean}
+        symbol_after: {type: boolean}
+    CurrenciesInput:
+      type: object
+      required: [base, list]
+      additionalProperties: false
+      properties:
+        base: {type: string, pattern: '^[A-Z]{3}$'}
+        list:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: {$ref: '#/components/schemas/CurrencyItem'}
+    Currencies:
+      allOf:
+      - {$ref: '#/components/schemas/CurrenciesInput'}
+      - type: object
+        required: [version, updated_at]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: string, format: date-time, nullable: true}
     WithReason:
       type: object
       required: [reason]
