@@ -30,8 +30,8 @@ import type { Display, CardSize } from '@/lib/tablePrefs';
  * the board and the map are the same shared components as Site Master (WideTable, BoardGrid, SiteMap), fed by the register's own list
  * (GET /registers/{key}/records with the same filters, so every layout shows the same records, with the caller's rights and field rules).
  */
-export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot' | 'matrix';
-export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot', 'matrix'];
+export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot' | 'matrix' | 'list_detail';
+export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot', 'matrix', 'list_detail'];
 
 /** The board's grouping on the approval state of the records (entry, in review, in approval, approved, voided), which every register has. */
 export const BY_STATE = 'state';
@@ -63,10 +63,10 @@ export const numericFields = (def: RegisterDefinition): RegisterField[] => def.f
 /** The date fields a register has: a date-typed field of the definition. */
 export const dateFields = (def: RegisterDefinition): RegisterField[] => def.fields.filter((f) => f.type === 'date');
 
-/** The layouts a register offers: list, wide table, board, gallery (V9) and chart on every register; the map only where the records carry a site (and its coordinates);
+/** The layouts a register offers: list, list and detail (V-3), wide table, board, gallery (V9) and chart on every register; the map only where the records carry a site (and its coordinates);
     the calendar (decision V2) and the timeline (decision V3) where the definition has at least one date field. */
 export const layoutsOf = (def: RegisterDefinition): RegisterLayout[] => [
-  'list', 'wide', 'board', 'gallery', 'feed',
+  'list', 'list_detail', 'wide', 'board', 'gallery', 'feed',
   ...(def.site_scoped ? (['map'] as const) : []),
   ...(dateFields(def).length ? (['calendar', 'timeline'] as const) : []),
   'chart', 'pivot',

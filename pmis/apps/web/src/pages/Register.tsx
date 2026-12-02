@@ -6,6 +6,7 @@ import {
   CalendarRange,
   Columns3,
   Download,
+  PanelRight,
   Grid3x3,
   Images,
   Rss,
@@ -75,6 +76,7 @@ import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
+import { RegisterListDetail } from "@/components/RegisterListDetail";
 import {
   ALL_CAP,
   BY_STATE,
@@ -369,6 +371,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // user and register on the server (lib/viewPreference).
   const viewOptions: ViewOption[] = [
     { id: "list", label: t("view.list"), hint: t("view.list_hint"), icon: <Table2 size={14} />, testid: "register-layout-list" },
+    { id: "list_detail", label: t("view.list_detail"), hint: t("view.list_detail_hint"), icon: <PanelRight size={14} />, testid: "register-layout-list-detail" },
     { id: "wide", label: t("sites.wide"), hint: t("view.wide_hint"), icon: <TableProperties size={14} />, testid: "register-layout-wide" },
     { id: "grid", label: t("view.grid"), hint: t("view.grid_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-grid" },
     { id: "board", label: t("board.board"), hint: t("view.board_hint"), icon: <Columns3 size={14} />, testid: "register-layout-board" },
@@ -1322,6 +1325,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           )}
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
+          )}
+          {layout === "list_detail" && (
+            <RegisterListDetail def={def} rows={real} />
           )}
           {layout === "list" && (
           <div className="card gx overflow-hidden" {...displayAttrs(tbl.display)} data-testid="register-list-card">
