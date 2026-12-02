@@ -22125,7 +22125,7 @@ export interface components {
             ref: string;
             planned: number;
             note?: string;
-            /** @description 0.15.2778. The currency of this line; none = the currency of the budget. */
+            /** @description 0.15.2779. The currency of this line; none = the currency of the budget. */
             currency?: string;
         };
         FinanceBudgets: {
@@ -22147,9 +22147,9 @@ export interface components {
             ref: string;
             label: string;
             note?: string | null;
-            /** @description 0.15.2778. The currency of the line (its own, else the budget currency). Planned, actual, paid and open are in it. */
+            /** @description 0.15.2779. The currency of the line (its own, else the budget currency). Planned, actual, paid and open are in it. */
             currency?: string;
-            /** @description 0.15.2778. Invoices of the same site or contractor in other currencies: listed, never added to the line. */
+            /** @description 0.15.2779. Invoices of the same site or contractor in other currencies: listed, never added to the line. */
             other_currencies?: {
                 currency: string;
                 actual: number;
@@ -22177,7 +22177,7 @@ export interface components {
                 site: components["schemas"]["FinanceBudgetTotals"];
                 party: components["schemas"]["FinanceBudgetTotals"];
             } | null;
-            /** @description 0.15.2778. The totals of each currency of the lines. `totals` stays the lines in the budget currency. */
+            /** @description 0.15.2779. The totals of each currency of the lines. `totals` stays the lines in the budget currency. */
             by_currency?: {
                 currency: string;
                 site: components["schemas"]["FinanceBudgetTotals"];

@@ -1,5 +1,5 @@
--- 2778_budget_line_currency (contract 0.15.2778, settings review item 19, stage 2b): a currency per budget line, and a Currency column on Invoices and Financial Advances.
--- Mirror: db/sql/2778_budget_line_currency.sql (kept identical).
+-- 2779_budget_line_currency (contract 0.15.2779, settings review item 19, stage 2b): a currency per budget line, and a Currency column on Invoices and Financial Advances.
+-- Mirror: db/sql/2779_budget_line_currency.sql (kept identical).
 --
 -- 1. A budget line may carry its own `currency` (three capitals); no code = the currency of the budget (finance.budgets.currency, as before). admin_set_finance_budgets() is replaced
 --    whole with that one addition (its 0673 text otherwise unchanged); finance_budgets_json() is not touched.
