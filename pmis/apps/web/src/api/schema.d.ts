@@ -22800,6 +22800,12 @@ export interface components {
             composers: boolean;
             navigation: boolean;
         };
+        /** @description 0.15.2830 (N-138): the shift handover log switch and behaviour. `enabled` default false (the whole feature is off until switched on). */
+        UiShiftHandover: {
+            enabled: boolean;
+            notify_on_submit: boolean;
+            require_confirm: boolean;
+        };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */
         UiFeatures: {
             avatars: components["schemas"]["UiAvatars"];
@@ -22823,6 +22829,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            shift_handover?: components["schemas"]["UiShiftHandover"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -22846,6 +22853,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            shift_handover?: components["schemas"]["UiShiftHandover"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

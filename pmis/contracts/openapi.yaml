@@ -31752,6 +31752,14 @@ components:
         inline: { type: boolean }
         composers: { type: boolean }
         navigation: { type: boolean }
+    UiShiftHandover:
+      type: object
+      description: '0.15.2830 (N-138): the shift handover log switch and behaviour. `enabled` default false (the whole feature is off until switched on).'
+      required: [enabled, notify_on_submit, require_confirm]
+      properties:
+        enabled: { type: boolean }
+        notify_on_submit: { type: boolean }
+        require_confirm: { type: boolean }
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
@@ -31778,6 +31786,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        shift_handover: { $ref: '#/components/schemas/UiShiftHandover' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -31803,6 +31812,7 @@ components:
         records: { $ref: '#/components/schemas/UiRecords' }
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        shift_handover: { $ref: '#/components/schemas/UiShiftHandover' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]
