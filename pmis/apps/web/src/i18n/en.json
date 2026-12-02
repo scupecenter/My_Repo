@@ -10350,6 +10350,15 @@
     "denied": "The camera is not available or was not allowed. Type the code instead.",
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
+  "impact": {
+    "title": "What depends on this record",
+    "total": "{{count}} linked items you can see.",
+    "at_least": "at least",
+    "none": "Nothing you can see depends on this record.",
+    "error": "What depends on this record could not be loaded.",
+    "dir_to": "this record names them",
+    "dir_from": "they name this record"
+  },
   "related": {
     "new_linked": "New {{register}} linked to this record",
     "open": "Related",

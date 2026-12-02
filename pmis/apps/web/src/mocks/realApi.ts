@@ -701,6 +701,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
+  ['get', '/entities/:kind/:id/impact'],
+  ['get', '/registers/:key/records/:id/impact'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],

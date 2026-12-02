@@ -9855,6 +9855,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entities/{kind}/{id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What depends on a site, company, task, snag, document or warehouse item (0.15.1100)
+         * @description Read only. Same readers and the same visibility as the related records (0.15.904), summed. `truncated` is true when any group stopped at its row cap, so `total` is then a lower bound.
+         */
+        get: operations["getEntityImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/records/{entity_id}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What depends on a register record (0.15.1100)
+         * @description Read only. The records that name it or that it names (0324), its document slots and the task it points at. Needs the view right of the register; 404 when the caller cannot read the record.
+         */
+        get: operations["getRecordImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/car_dispatcher/records/{record_id}/extend": {
         parameters: {
             query?: never;
@@ -24444,6 +24484,27 @@ export interface components {
             movement_status?: "pending" | "posted" | "cancelled";
             lines: number;
             qty: number;
+        };
+        /** @description 0.15.1100. What depends on a record. */
+        Impact: {
+            total: number;
+            truncated: boolean;
+            has_dependents: boolean;
+            groups: {
+                /** @enum {string} */
+                group: "register" | "task" | "snag" | "document" | "warehouse_movement";
+                register_key: string | null;
+                /** @enum {string|null} */
+                direction: "to" | "from" | null;
+                count: number;
+                truncated: boolean;
+                items: {
+                    id: string;
+                    title: string;
+                    state: string | null;
+                    href: string | null;
+                }[];
+            }[];
         };
         /** @description 0.15.224. The records linked to a register record through one link field. */
         RelatedRecordGroup: {
@@ -48300,6 +48361,60 @@ export interface operations {
                             }[];
                         }[];
                     };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEntityImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Impact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                register_key: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Impact"];
                 };
             };
             401: components["responses"]["Unauthorized"];
