@@ -421,6 +421,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/warehouse/items/:id/variants'],
   ['put', '/warehouse/items/:id/variants'],
   ['get', '/warehouse/item-lookup'],
+  // Contract 0.15.3380: the bulk retro import of receipts.
+  ['post', '/warehouse/inbound/import'],
   // Contract 0.13.1 (follow-up B, Q270, migration 0067): the quarantine exit documents.
   ['post', '/warehouse/quarantine-exits'],
   // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.

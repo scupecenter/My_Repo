@@ -34,6 +34,7 @@ info:
 
     ## Versions
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
+    - 0.15.3380 (2026-12-02): warehouse inbound chain P4 (no migration; the 3380 range is unused). Additive. New `POST /warehouse/inbound/import` (`importWhReceipts`): the bulk retro import of receipts. One row is one line of a receipt of a shipment from before the system; rows are grouped by Doc No. (or Shipment No. plus Invoice No.), each receipt is created through the same call as `POST /warehouse/movements` (all its rules and grants apply) and marked `is_retro`. An item is written as its primary code or a variant code. Missing shipment, pack, pallet or serial data never blocks; wrong data stops that receipt only. `dry_run` checks without creating. No table, permission key or grant change.
     - 0.15.3250 (2026-12-02): warehouse inbound chain P2 + P3 (migration 3250, mirror `db/sql/3250_wh_inbound_packing.sql`). Additive. A receipt line takes optional `variant_code`, `packs` (or flat `pack_no`, `pallet_no`, `pallet_type`) in `POST /warehouse/movements`; the serial box number is written from the pack; a retro receipt may carry fewer serials than units while the setting allows. New `GET/PUT /warehouse/inbound/packing-settings`, `GET /warehouse/inbound/shipments` and `/{entity_id}` (parent receipt plus parts, totals rolled up), `GET /warehouse/inbound/packing-problems`, `GET/PUT /warehouse/items/{id}/variants` (aliases of one primary item code), `GET /warehouse/item-lookup`. New tables `warehouse_item_variants` and `wh_line_packs`; no new permission key.
     - 0.15.3240 (2026-12-02): warehouse inbound chain P1 (migration 3240, mirror `db/sql/3240_wh_inbound_shipment.sql`). Additive. A receipt (PL / OPEN) carries optional `shipment_no`, `invoice_no`, `bol_awb_no`, `ship_date` and `parent_receipt_id` (a part of a split shipment names its parent receipt; one level) and the derived `inbound_status` (`complete` / `incomplete`). New `GET/PUT /warehouse/inbound/settings` (`getWhInboundSettings`, `setWhInboundSettings`, setting `warehouse.inbound`, on by default) and `GET /warehouse/inbound/report` (`getWhInboundReport`, the receipts that miss a required field). No new table, permission key, role or wider grant.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
@@ -20408,6 +20409,27 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/inbound/import:
+    post:
+      tags: [warehouse]
+      operationId: importWhReceipts
+      summary: Bulk retro import of receipts (0.15.3380)
+      description: 'Needs the warehouse module view; every receipt is created through the same database call as `POST /warehouse/movements`, so its create right, region and rules apply. At most 5000 rows. `dry_run` creates nothing.'
+      x-db-path: wh_create_movement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WhImportInput'}
+      responses:
+        '200':
+          description: One result per receipt of the file.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WhImportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/inbound/packing-settings:
     get:
       tags: [warehouse]
@@ -25674,6 +25696,59 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/WhShipment' } }
+    WhImportRow:
+      type: object
+      required: [item_code, qty]
+      additionalProperties: false
+      properties:
+        doc_no: { type: string, maxLength: 80 }
+        doc_date: { type: string, format: date }
+        shipment_no: { type: string, maxLength: 60 }
+        invoice_no: { type: string, maxLength: 60 }
+        bol_awb_no: { type: string, maxLength: 60 }
+        ship_date: { type: string, format: date }
+        parent_shipment_no: { type: string, maxLength: 60, description: 'The Shipment No. of the parent receipt (a part of a split shipment): in the same file or an existing receipt.' }
+        item_code: { type: string, maxLength: 60, description: 'The primary item code or a variant code.' }
+        qty: { type: number, exclusiveMinimum: 0 }
+        serials: { type: array, items: { type: string } }
+        pack_no: { type: string, maxLength: 60 }
+        pallet_no: { type: string, maxLength: 60 }
+        pallet_type: { type: string, maxLength: 60 }
+    WhImportInput:
+      type: object
+      required: [rows]
+      additionalProperties: false
+      properties:
+        dry_run: { type: boolean }
+        rows: { type: array, minItems: 1, maxItems: 5000, items: { $ref: '#/components/schemas/WhImportRow' } }
+    WhImportResult:
+      type: object
+      required: [dry_run, groups, created, failed, ok]
+      properties:
+        dry_run: { type: boolean }
+        created: { type: integer }
+        failed: { type: integer }
+        ok: { type: integer, description: 'Receipts that passed a dry run.' }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, rows, status, errors]
+            properties:
+              key: { type: string }
+              doc_no: { type: [string, 'null'] }
+              rows: { type: integer }
+              status: { type: string, enum: [created, ok, error] }
+              movement_id: { type: string, format: uuid }
+              errors:
+                type: array
+                items:
+                  type: object
+                  required: [code, message]
+                  properties:
+                    row: { type: integer }
+                    code: { type: string }
+                    message: { type: string }
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
