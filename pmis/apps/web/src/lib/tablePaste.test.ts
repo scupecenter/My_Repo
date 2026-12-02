@@ -18,6 +18,17 @@ describe('table paste', () => {
     expect(checkCell({ input: 'boolean', initial: '' }, 'نعم')).toMatchObject({ ok: true, value: true });
     expect(checkCell(null, 'x')).toMatchObject({ ok: false, error: 'read_only' });
   });
+  it('E4 follow-up: uses the import wizard cleaning (one module): Arabic digits, month names, list variants, yes/no words and the closest list values', () => {
+    expect(checkCell({ input: 'number', initial: '' }, '١٢٣٤')).toMatchObject({ ok: true, value: 1234 });
+    expect(checkCell({ input: 'date', initial: '' }, '12 Mar 2026')).toMatchObject({ ok: true, value: '2026-03-12' });
+    expect(checkCell({ input: 'date', initial: '' }, '٢٠٢٦/٠٣/١٢')).toMatchObject({ ok: true, value: '2026-03-12' });
+    expect(checkCell({ input: 'date', initial: '' }, 'next week')).toMatchObject({ ok: false, error: 'bad_date' });
+    expect(checkCell({ input: 'list', initial: '', options: [{ value: 'in_progress', label: 'In progress' }] }, 'IN-PROGRESS')).toMatchObject({ ok: true, value: 'in_progress' });
+    expect(checkCell({ input: 'list', initial: '', options: [{ value: 'in_progress', label: 'In progress' }] }, 'in progres')).toMatchObject({ ok: false, error: 'bad_list', suggest: ['In progress'] });
+    expect(checkCell({ input: 'boolean', initial: '' }, 'Y')).toMatchObject({ ok: true, value: true });
+    expect(checkCell({ input: 'boolean', initial: '' }, 'maybe')).toMatchObject({ ok: false, error: 'bad_boolean' });
+  });
+
   it('plans a paste from a start cell, drops cells outside the table and skips unchanged ones', () => {
     const cellOf = (r: number, c: number) => ({ row: `R${r}`, col: `C${c}`, edit: c === 1 ? null : { input: 'text' as const, initial: r === 0 && c === 0 ? 'same' : '' } });
     const items = planPaste([['same', 'x'], ['y', 'z']], { r: 0, c: 0 }, 2, 2, cellOf);

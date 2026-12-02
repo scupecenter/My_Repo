@@ -1,4 +1,5 @@
 import type { WideInput } from '@/components/WideTable';
+import { cleanCell, closest, fold, parseDay } from './cellClean';
 
 /**
  * E4: paste a range from a spreadsheet into the wide table, fill down, copy a selection. Pure helpers: the table draws the selection and the preview and
@@ -34,33 +35,41 @@ export function toClipboard(grid: string[][]): string {
   return grid.map((r) => r.map((v) => (/[\t\n"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join('\t')).join('\n');
 }
 
-const YES = new Set(['true', 'yes', 'y', '1', 'نعم']);
-const NO = new Set(['false', 'no', 'n', '0', 'لا']);
+/** The wizard's cleaning (lib/cellClean, one source with the import wizard): whitespace, Arabic digits, thousands commas, many date writings, yes/no words, a list label written in another case or spacing. */
+const WHY = { whitespace: true, dates: true, lists: true } as const;
 
-/** Checks one pasted text against the editor of its cell; the value is what `onSave` receives. */
-export function checkCell(edit: PasteEdit | null | undefined, raw: string): Pick<PasteItem, 'value' | 'ok' | 'error'> {
+/** Checks one pasted text against the editor of its cell; the value is what `onSave` receives. A list text that matches nothing carries the nearest values (`suggest`). */
+export function checkCell(edit: PasteEdit | null | undefined, raw: string): Pick<PasteItem, 'value' | 'ok' | 'error' | 'suggest'> {
   if (!edit) return { value: null, ok: false, error: 'read_only' };
-  const v = raw.trim();
+  const v = cleanCell({ code: 'c', header: 'c', type: 'text', kind: 'text' }, raw, WHY).value as string | null ?? '';
   switch (edit.input) {
-    case 'number':
+    case 'number': {
       if (v === '') return { value: '', ok: true };
-      return Number.isFinite(Number(v.replace(/,/g, ''))) ? { value: Number(v.replace(/,/g, '')), ok: true } : { value: null, ok: false, error: 'bad_number' };
+      const c = cleanCell({ code: 'c', header: 'c', type: 'number', kind: 'number' }, raw, WHY);
+      return typeof c.value === 'number' && Number.isFinite(c.value) ? { value: c.value, ok: true } : { value: null, ok: false, error: 'bad_number' };
+    }
     case 'date': {
       if (v === '') return { value: '', ok: true };
-      const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) ?? (() => { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v); return m ? [m[0], m[3]!, m[2]!.padStart(2, '0'), m[1]!.padStart(2, '0')] : null; })();
-      if (!iso) return { value: null, ok: false, error: 'bad_date' };
-      const [, y, m, d] = iso; const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
-      return dt.getUTCFullYear() === Number(y) && dt.getUTCMonth() === Number(m) - 1 && dt.getUTCDate() === Number(d) ? { value: `${y}-${m}-${d}`, ok: true } : { value: null, ok: false, error: 'bad_date' };
+      const c = cleanCell({ code: 'c', header: 'c', type: 'date', kind: 'date' }, raw, WHY);
+      return typeof c.value === 'string' && parseDay(c.value) === c.value ? { value: c.value, ok: true } : { value: null, ok: false, error: 'bad_date' };
     }
     case 'boolean': {
-      const l = v.toLowerCase();
-      return YES.has(l) ? { value: true, ok: true } : NO.has(l) ? { value: false, ok: true } : { value: null, ok: false, error: 'bad_boolean' };
+      const c = cleanCell({ code: 'c', header: 'c', type: 'yes_no', kind: 'yes_no' }, raw, WHY);
+      return c.value === 'Yes' ? { value: true, ok: true } : c.value === 'No' ? { value: false, ok: true } : { value: null, ok: false, error: 'bad_boolean' };
     }
     case 'list': {
       if (v === '') return { value: '', ok: true };
+      const opts = edit.options ?? [];
       const l = v.toLowerCase();
-      const o = (edit.options ?? []).find((x) => x.value.toLowerCase() === l) ?? (edit.options ?? []).find((x) => x.label.trim().toLowerCase() === l);
-      return o ? { value: o.value, ok: true } : { value: null, ok: false, error: 'bad_list' };
+      const exact = opts.find((x) => x.value.toLowerCase() === l) ?? opts.find((x) => x.label.trim().toLowerCase() === l);
+      if (exact) return { value: exact.value, ok: true };
+      // a variant of a value or of a label (case, accents, punctuation, spacing): taken when it names exactly one value
+      const byValue = cleanCell({ code: 'c', header: 'c', type: 'list', kind: 'list', options: opts.map((x) => x.value) }, raw, WHY);
+      if (byValue.fixes.some((f) => f.kind === 'list') && !byValue.unmatched) return { value: byValue.value, ok: true };
+      const lab = opts.filter((x) => fold(x.label) === fold(v));
+      if (lab.length === 1) return { value: lab[0]!.value, ok: true };
+      const suggest = closest(v, opts.map((x) => x.label)).map((x) => x.option);
+      return { value: null, ok: false, error: 'bad_list', ...(suggest.length ? { suggest } : {}) };
     }
     default: return { value: raw, ok: true };
   }

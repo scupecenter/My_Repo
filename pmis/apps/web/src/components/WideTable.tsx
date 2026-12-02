@@ -270,7 +270,7 @@ export function WideTable<R extends WideTableRow>({
                 {preview.items.filter((x) => !x.same).slice(0, 200).map((x) => (
                   <tr key={`${x.r}:${x.c}`} data-testid={`wide-paste-item-${x.row}-${cols[x.c]?.key}`} data-ok={x.ok}>
                     <td className="pe-2 mono">{x.row}</td><td className="pe-2">{x.col}</td><td className="pe-2 text-mute">{x.before || '-'}</td><td className="pe-2">{x.raw}</td>
-                    <td className={x.ok ? 'text-green-700' : 'text-red-600'}>{x.ok ? t('tablePaste.ok') : x.error === 'rule' ? (x.reason ?? t('tablePaste.err_rule')) : t(`tablePaste.err_${x.error}`)}</td>
+                    <td className={x.ok ? 'text-green-700' : 'text-red-600'}>{x.ok ? t('tablePaste.ok') : x.error === 'rule' ? (x.reason ?? t('tablePaste.err_rule')) : `${t(`tablePaste.err_${x.error}`)}${x.suggest?.length ? ` (${t('tablePaste.closest')}: ${x.suggest.join(', ')})` : ''}`}</td>
                   </tr>
                 ))}
               </tbody></table>

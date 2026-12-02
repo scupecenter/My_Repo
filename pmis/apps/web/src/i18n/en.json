@@ -10205,7 +10205,8 @@
     "err_bad_date": "Not a date",
     "err_bad_list": "Not in the list",
     "err_bad_boolean": "Not yes or no",
-    "err_rule": "Does not meet the rules of the field"
+    "err_rule": "Does not meet the rules of the field",
+    "closest": "Closest"
   },
   "ui": {
     "behaviour_title": "Refresh and display",
