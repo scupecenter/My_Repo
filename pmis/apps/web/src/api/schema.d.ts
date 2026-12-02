@@ -9518,6 +9518,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{key}/link-suggest/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The closest records to propose for an empty link field (0.15.1625)
+         * @description 0.15.1625 (L2, migration 1625). Up to 3 records of the target register of a declared link, chosen among the records the picker offers (same register view, region rule, declared state, type and same-site rule), ranked: exact text of `hint`, contains `hint`, same site as `site_id`, then the most recent. Each item has `reason` (`exact`, `contains`, `same_site`, `recent`). Read only; needs the view of both registers.
+         */
+        get: operations["getRegisterLinkSuggest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{key}/link-options/{field}": {
         parameters: {
             query?: never;
@@ -12394,6 +12414,66 @@ export interface paths {
          *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column GSDN Workspace does not own), `unknown_task`.
          */
         post: operations["saveTemplateMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The review queue of the data intake (DI-3)
+         * @description 0.15.1629. `templates` edit for all regions (403 `action_forbidden` otherwise). Rows of one status (default pending), pre-selected first, then by score; `counts` is the number of rows per status.
+         */
+        get: operations["getImportIntake"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put written names in the review queue (links nothing)
+         * @description 0.15.1629. Up to 500 names of one kind. A name that already means a record (its code or an active alias) is not staged; a name already waiting is not staged twice.
+         */
+        post: operations["stageImportIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or reject staged names (a reason is required)
+         * @description 0.15.1629. `accept` writes an entity alias and the decision on the row, nothing else; `ids` left out means every pending pre-selected row (of `batch` when given). `target` (one row only) names another record: the Site ID, the contractor name, the email or employee id of the person. `reject` needs `ids`. Rows that could not be decided are in `failed` with a reason (`no_candidate`, `target_not_found`, `target_ambiguous`).
+         */
+        post: operations["decideImportIntake"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24312,6 +24392,85 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        IntakeRow: {
+            /** Format: uuid */
+            id: string;
+            batch: string;
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            /** @description The name as the file wrote it. */
+            value: string;
+            source?: string | null;
+            /** @enum {string} */
+            decision: "match" | "review" | "none";
+            top_score?: number | null;
+            candidates: {
+                /** Format: uuid */
+                target_id: string;
+                code: string;
+                label: string;
+                score: number;
+                /** @enum {string} */
+                reason: "code" | "alias" | "name" | "similar";
+            }[];
+            preselected: boolean;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "rejected" | "conflict";
+            /** Format: uuid */
+            target_id?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            decision_note?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        IntakeQueue: {
+            items: components["schemas"]["IntakeRow"][];
+            counts: {
+                [key: string]: number;
+            };
+            thresholds: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+        };
+        IntakeStageInput: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            values: (string | {
+                value: string;
+                source?: string;
+            })[];
+            batch?: string;
+        };
+        IntakeStageResult: {
+            batch: string;
+            staged: number;
+            already_known: number;
+            already_waiting: number;
+            skipped: number;
+        };
+        IntakeDecideInput: {
+            /** @enum {string} */
+            action: "accept" | "reject";
+            ids?: string[];
+            target?: string;
+            batch?: string;
+            reason: string;
+        };
+        IntakeDecideResult: {
+            accepted: number;
+            rejected: number;
+            conflicts: number;
+            failed: {
+                /** Format: uuid */
+                id: string;
+                value: string;
+                /** @enum {string} */
+                reason: "no_candidate" | "target_not_found" | "target_ambiguous";
+            }[];
+        };
         /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
         ImportsMatch: {
             auto: number;
@@ -25230,7 +25389,7 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
+            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
             /** @enum {string} */
             group: "sessions" | "rows" | "exports" | "media";
             /** @enum {string} */
@@ -35664,7 +35823,9 @@ export interface operations {
     addTaskComment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 task_id: components["parameters"]["TaskId"];
             };
@@ -47218,6 +47379,44 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRegisterLinkSuggest: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                hint?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            entity_id: string;
+                            label: string;
+                            site_id?: string;
+                            /** @enum {string} */
+                            reason: "exact" | "contains" | "same_site" | "recent";
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listRegisterLinkOptions: {
         parameters: {
             query?: {
@@ -52317,6 +52516,88 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getImportIntake: {
+        parameters: {
+            query?: {
+                status?: "pending" | "accepted" | "rejected" | "conflict";
+                kind?: "site" | "contractor" | "user";
+                batch?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    stageImportIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeStageInput"];
+            };
+        };
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeStageResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideImportIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeDecideInput"];
+            };
+        };
+        responses: {
+            /** @description What happened. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDecideResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listImportAliases: {
         parameters: {
             query?: {
@@ -54878,7 +55159,9 @@ export interface operations {
     createSnag: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 site_id: components["parameters"]["SiteId"];
             };
@@ -55836,7 +56119,9 @@ export interface operations {
     addRegisterRecordComment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description Register key. */
                 register_key: components["parameters"]["RegisterKeyPath"];
@@ -57202,7 +57487,9 @@ export interface operations {
     addTaskChecklistItem: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 task_id: string;
             };
