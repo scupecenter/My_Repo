@@ -7,3 +7,9 @@ Migration 0943 (db/sql/943_list_detail_options.sql), contract 0.15.943. Additive
 - **Settings**: `ui.features` section `list_detail` {width: narrow|medium|wide, open_first} in Settings > Screens > Interface. Migration 0943 patches `ui_features_seed()` and `ui_features_validate()` in place, as 0850 did.
 - **Tests**: web `ListDetail.test.tsx`, Playwright `e2e/list-detail.spec.ts` (EN/AR), API `ui-features.test.ts` (seed).
 - **Not built**: the layout on Companies, Assignments, Users and Messages (V-5); the tree grid (V-2).
+
+## Follow-up: tasks (My Work), 2026-12-02
+
+- My Work gains the List and detail layout (`?layout=split`): the three buckets as one list (bucket named in the row's second line), the chosen task read-only beside it with the same fields as the cards, the SLA pick of the toolbar narrows the rows, and Open raises the existing task drawer.
+- ListDetail gains optional list and pane names so each screen labels its own sides; the Sites names stay the default.
+- Remaining screens: documents, people, registers (one PR each).

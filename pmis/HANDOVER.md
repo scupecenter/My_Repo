@@ -70,6 +70,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (reading to confirm with Ahmed); no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 | List and detail view | `docs/plans/2026-11-29-list-detail.md` | Reusable ListDetail component, Sites list and detail layout; ui.features section list_detail (migration 0943, contract 0.15.943) |
+| List and detail split view on My Work (V-3 follow-up, tasks) | `apps/web/src/components/MyWorkListDetail.tsx`, `apps/web/src/pages/MyWork.tsx` | My Work gains the List and detail layout (the reusable ListDetail of #907, now with screen-set list and pane names): the three buckets as one list, the chosen task read-only beside it (same fields as the cards), the SLA pick narrows the rows, and the Open button raises the existing task drawer. Width and open-first come from the same Settings > Screens > Interface options. No migration, no contract change. |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 
