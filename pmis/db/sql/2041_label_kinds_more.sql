@@ -1,6 +1,6 @@
--- 1462_label_kinds_more (contract 0.15.1462): item 26, personal labels on three more kinds of record: `snag` (a snag id), `company` (a contractor company id) and
+-- 2041_label_kinds_more (contract 0.15.2041): item 26, personal labels on three more kinds of record: `snag` (a snag id), `company` (a contractor company id) and
 -- `warehouse_item` (a warehouse item id).
--- Mirror: db/sql/1462_label_kinds_more.sql (kept byte-identical).
+-- Mirror: db/sql/2041_label_kinds_more.sql (kept byte-identical).
 --
 -- Same rules as 0740 and 1446: a label and its links belong to the person who made them, nobody else sees them, no access is widened, and a link carries only a kind and an id.
 -- No new table, no new routine, no new grant: only the CHECK on user_label_links.kind and the kind lists inside label_assign and label_links change (the 1446 pattern, idempotent).
@@ -34,4 +34,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('label_kinds_more_applied', 'workflow', NULL,
         jsonb_build_object('kinds', jsonb_build_array('site','register_record','task','document','snag','company','warehouse_item')),
-        'Item 26 (migration 1462): personal labels on snags, companies and warehouse items, personal data only. (migration 1462, contract 0.15.1462).');
+        'Item 26 (migration 2041): personal labels on snags, companies and warehouse items, personal data only. (migration 2041, contract 0.15.2041).');
