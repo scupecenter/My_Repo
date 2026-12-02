@@ -18512,6 +18512,8 @@ export interface components {
             active_assignment_count?: number;
             /** @description 0.15.4280. Announcements aimed at this role. A role used by one is a protected reference (role_in_use). */
             announcement_count?: number;
+            /** @description 0.15.4281. Tasks that wait on this role (ball in court). A role used by a task is a protected reference (role_in_use). */
+            task_count?: number;
             version?: number;
         };
         RoleInput: {
@@ -18665,6 +18667,8 @@ export interface components {
             matrix_cell_count?: number;
             /** @description 0.15.4280. Announcements aimed at this group. */
             announcement_count?: number;
+            /** @description 0.15.4281. Tasks that wait on this group (ball in court). */
+            task_count?: number;
             version?: number;
         };
         GroupDetail: components["schemas"]["Group"] & {

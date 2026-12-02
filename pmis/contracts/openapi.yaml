@@ -474,6 +474,7 @@ info:
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.4280 (2026-12-03): announcement targets are checked and counted (links and relations gap 23; migration 4280, mirror `db/sql/4280_announcement_target_refs.sql`; spec `docs/plans/specs/announcement-target-refs.md`). Additive. `Role`, `Group` and `Department` carry `announcement_count` (announcements aimed at them). `role_in_use()` counts a role aimed at by an announcement. `POST /announcements` answers 422 `validation_failed` with `errors[].code` `unknown_target` (path `/audience`) when a user, group, role or department id does not exist. No table, no column, no new right.
+    - 0.15.4281 (2026-12-03): the role and the group a task or a workflow step waits on are real references (links and relations gap 24; migration 4281, mirror `db/sql/4281_task_holder_refs.sql`; spec `docs/plans/specs/task-holder-refs.md`). Additive. Foreign keys on `task_instances.ball_in_court_role_id`, `task_instances.ball_in_court_group_id` and `workflow_steps.holder_group_id`, added NOT VALID and validated when no orphan exists (same method as 0182; `fk_orphan_report()` lists what is left). `role_in_use()` counts tasks that wait on the role. `Role` and `Group` carry `task_count`. No table, no new right.
 
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -27582,6 +27583,7 @@ components:
             is_active: { type: boolean }
             active_assignment_count: { type: integer }
             announcement_count: { type: integer, minimum: 0, description: '0.15.4280. Announcements aimed at this role. A role used by one is a protected reference (role_in_use).' }
+            task_count: { type: integer, minimum: 0, description: '0.15.4281. Tasks that wait on this role (ball in court). A role used by a task is a protected reference (role_in_use).' }
             version: { type: integer }
     RoleInput:
       type: object
@@ -27790,6 +27792,7 @@ components:
             member_count: { type: integer }
             matrix_cell_count: { type: integer }
             announcement_count: { type: integer, minimum: 0, description: '0.15.4280. Announcements aimed at this group.' }
+            task_count: { type: integer, minimum: 0, description: '0.15.4281. Tasks that wait on this group (ball in court).' }
             version: { type: integer }
     GroupDetail:
       allOf:
