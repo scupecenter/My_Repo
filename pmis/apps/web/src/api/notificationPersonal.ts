@@ -51,3 +51,15 @@ export const useSetNotificationPersonalSettings = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationPersonalSettings'] }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 };
+
+/** Contract 0.15.1010: notify-only escalation steps (System Admin, audited). */
+export interface EscalationStep { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }
+export interface NotificationEscalation { version: number; steps: EscalationStep[] }
+export const useNotificationEscalation = () => useQuery({ queryKey: ['notificationEscalation'], queryFn: () => api.get<NotificationEscalation>('/admin/notification-escalation') });
+export const useSetNotificationEscalation = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationEscalation, ApiError, { version: number; body: { steps: EscalationStep[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/admin/notification-escalation', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationEscalation'] }); },
+  });
+};
