@@ -26591,7 +26591,7 @@ components:
       description: '0.15.1041 (SL-12): descriptions and where-used links on the Settings pages (Settings > Screens > Interface).'
       properties:
         descriptions: { type: boolean, description: A one-line description under the section buttons. }
-        where_used: { type: boolean, description: The screens that use the section, as links. }
+        where_used: { type: boolean, description: 'The screens that use the section, as links.' }
     ListCounts:
       type: object
       additionalProperties: false
