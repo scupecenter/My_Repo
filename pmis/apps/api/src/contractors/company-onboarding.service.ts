@@ -13,6 +13,7 @@ import { DbService } from '../db/db.service';
 import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
 import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx } from '../templates/xlsx-guard';
+import { changedColumnsDetail } from '../templates/header-diff';
 
 type Json = Record<string, unknown>;
 const text = (n: number) => z.string().trim().max(n);
@@ -167,7 +168,7 @@ export class CompanyOnboardingService {
     const cols = cur[0].columns;
     const head = data.getRow(1);
     if (cols.some((c, i) => cellText(head.getCell(i + 1)) !== c.header)) {
-      return reject('checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.');
+      return reject('checksum_mismatch', `The header row of the file was changed.${changedColumnsDetail(cols.map((c) => c.header), (cols.map((c) => c.header)).map((_, i) => cellText(head.getCell(i + 1))))} Use the template as it was issued, without adding, moving or renaming columns; download it again with the button below.`);
     }
     const rows: Json[] = [];
     for (let r = 2; r <= data.rowCount; r++) {

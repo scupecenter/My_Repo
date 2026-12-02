@@ -14,6 +14,7 @@ import { DbService } from '../db/db.service';
 import { DATA_SHEET, TPL_SHEET } from '../templates/templates.service';
 import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
 import { guardXlsx } from '../templates/xlsx-guard';
+import { changedColumnsDetail } from '../templates/header-diff';
 
 /** 0145: the columns of TPL-HOLIDAYS, in order (tpl_holidays_columns). */
 const HOLIDAY_KEYS = ['date', 'name_en', 'name_ar', 'kind', 'tentative', 'note'] as const;
@@ -376,7 +377,7 @@ export class CalendarService {
     const headers = cur[0].columns.map((c) => c.header);
     const head = data.getRow(1);
     if (headers.some((h, i) => text(head.getCell(i + 1)) !== h)) {
-      return reject('checksum_mismatch', 'The header row of the file was changed. Use the template as it was issued, without adding, moving or renaming columns.');
+      return reject('checksum_mismatch', `The header row of the file was changed.${changedColumnsDetail(headers, headers.map((_, i) => text(head.getCell(i + 1))))} Use the template as it was issued, without adding, moving or renaming columns; download it again with the button below.`);
     }
     const rows: Record<string, unknown>[] = [];
     for (let r = 2; r <= data.rowCount; r++) {
