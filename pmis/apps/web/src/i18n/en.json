@@ -1055,6 +1055,8 @@
   },
   "comment": {
     "reply": "Reply",
+    "reply_cancel": "Cancel reply",
+    "reply": "Reply",
     "reply_tip": "Answer this comment (one level of replies)",
     "reply_label": "Your reply",
     "about": "About: {{field}}",
@@ -3684,6 +3686,15 @@
     "started": "You follow this now. Changes reach your inbox.",
     "stopped": "You no longer follow this.",
     "hint": "Get a notification when it changes, without holding the task. Following gives no access."
+  },
+  "slash": {
+    "title": "Quick text",
+    "date": "Today's date",
+    "ack": "Acknowledged",
+    "done": "Done",
+    "blocked": "Blocked",
+    "review": "Ask for a review",
+    "followup": "Follow up on today's date"
   },
   "mention": {
     "placeholder": "Write a comment. Type @ and a name to mention someone",
