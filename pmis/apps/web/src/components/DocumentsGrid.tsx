@@ -110,9 +110,6 @@ export function DocumentsGrid() {
               {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={visible.length + 1} className="p-0" /></tr>}
               {rows.slice(vr.start, vr.end).map((r) => (
                 <tr key={r.site_id} data-ctx style={vr.on ? { height: vr.rowH } : undefined} className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
-                  <th scope="row" className="sticky start-0 bg-card p-2 text-start font-mono">{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
-              {rows.map((r) => (
-                <tr key={r.site_id} data-ctx className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
                   <th scope="row" className={`sticky start-0 bg-card px-2 ${pad} text-start font-mono`} style={frozen.style}>{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
                   {visible.map((c) => {
                     const cell = r.cells[c.doc_code];
