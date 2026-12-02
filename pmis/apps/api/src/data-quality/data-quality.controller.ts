@@ -24,6 +24,11 @@ export class DataQualityController {
     return r;
   }
 
+  @Get('reports/settings-health')
+  settingsHealth() {
+    return this.svc.settingsHealth();
+  }
+
   @Get('reports/data-quality')
   report(@Query() q: Record<string, unknown>) {
     return this.svc.report(q);

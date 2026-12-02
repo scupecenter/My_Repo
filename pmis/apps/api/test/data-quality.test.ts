@@ -44,3 +44,16 @@ describe('data quality settings (0476)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('settings reference health (4080)', () => {
+  it('returns a list of area, ref and problem only, and writes nothing', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const before = (await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n;
+    const rows = (await db.query('SELECT settings_reference_health() AS j')).rows[0].j as { area: string; ref: string; problem: string }[];
+    expect(Array.isArray(rows)).toBe(true);
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['area', 'problem', 'ref']);
+    expect((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n).toBe(before);
+    await db.query('ROLLBACK');
+  });
+});
