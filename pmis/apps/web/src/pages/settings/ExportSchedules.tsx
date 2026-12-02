@@ -64,7 +64,7 @@ export function ExportSchedulesScreen() {
               <tr key={s.id} data-testid={`es-row-${s.id}`}>
                 <td>{s.name}{!s.enabled && <span className="ms-1 text-mute">({t('exportSchedules.paused')})</span>}</td>
                 <td>{when(s)}</td>
-                <td>{s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
+                <td>{s.spec.pack === 'weekly' ? t(s.spec.format === 'pdf' ? 'exportSchedules.pack_pdf' : 'exportSchedules.pack_xlsx') : s.spec.view ? t('exportSchedules.one_view') : s.spec.parts?.length ? s.spec.parts.map(partName).join(', ') : t('exportSchedules.whole')}{s.unattended && <span className="ms-1 text-mute" data-testid={`es-unattended-${s.id}`}>({t('exportSchedules.unattended_tag')})</span>}{s.mail && <span className="ms-1 text-mute">({t('exportSchedules.mail_tag')})</span>}</td>
                 <td>{s.due ? <span className="text-warn" data-testid={`es-due-${s.id}`}>{t('exportSchedules.due')}</span> : new Date(s.next_due_at).toLocaleDateString()}</td>
                 <td>{s.last_error ? <span className="text-bad" data-testid={`es-error-${s.id}`}>{s.last_error}</span> : s.last_started_at ? new Date(s.last_started_at).toLocaleDateString() : '-'}</td>
                 <td className="text-end">
@@ -84,7 +84,18 @@ export function ExportSchedulesScreen() {
               <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
             </select></Field>{f.cadence === 'weekly' && <select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</select>}
             {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
-          <fieldset>
+          <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
+            <input type="checkbox" checked={f.spec?.pack === 'weekly'} data-testid="es-pack"
+              onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} />{t('exportSchedules.pack')}
+          </label>
+          {f.spec?.pack === 'weekly' && (
+            <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
+              <select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
+                <option value="xlsx">Excel (xlsx)</option><option value="pdf">PDF</option>
+              </select>
+            </label>
+          )}
+          {f.spec?.pack !== 'weekly' && <fieldset>
             <legend className="text-mute">{t('exportSchedules.content')} ({t('exportSchedules.parts_hint')})</legend>
             <div className="flex flex-wrap gap-3">
               {(parts.data ?? []).map((p) => (
@@ -92,7 +103,7 @@ export function ExportSchedulesScreen() {
                   onChange={(e) => { const next = new Set(chosen); if (e.target.checked) next.add(p.key); else next.delete(p.key); setF({ ...f, spec: { ...f.spec, parts: [...next] } }); }} /> } label={<> {ar && p.label_ar ? p.label_ar : p.label_en} </>} />
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           <Switch label={t('exportSchedules.enabled')} checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />
           <Switch label={t('exportSchedules.mail')} checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />
           <Switch label={t('exportSchedules.unattended')} checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />

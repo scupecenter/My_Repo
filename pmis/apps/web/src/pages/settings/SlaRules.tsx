@@ -313,7 +313,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
           {t("slaSet.save_first")}
         </p>
       )}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0}>
         <table className="w-full text-sm">
           <thead className="text-mute">
             <tr>
@@ -444,7 +444,7 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     </select>
                   </td>
                   <td className="p-2">
-                    <Switch label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
+                    <Switch aria-label={`${r.task_code} ${t("sla.pending_confirmation")}`} label={<>{r.pending_confirmation && <span className="chip bg-waitBg text-waitInk" data-testid={`sla-pending-badge-${r.task_code}`}>{t("sla.pending_confirmation")}</span>}</>} data-testid={`sla-pending-${r.task_code}`} disabled={!draft} checked={!!r.pending_confirmation} onChange={(e) => upd(r, { pending_confirmation: e.target.checked })} />
                   </td>
                 </tr>,
                 (draft || (r.overrides ?? []).length > 0) && (
@@ -693,7 +693,7 @@ export function SlaRules() {
         <p className="text-sm text-mute">{t("slaSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
         <table className="w-full text-sm">
           <thead className="text-mute">
