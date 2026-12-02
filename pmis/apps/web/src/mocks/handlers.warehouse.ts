@@ -12,6 +12,8 @@ const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
+// 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
+const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; status: string; reason: string; movement_id: null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
@@ -28,7 +30,50 @@ const bad = (b: Body) => String(b.reason ?? '').trim().length < 3 ? problem(422,
 type MockCol = { code: string; label_en: string; label_ar: string | null; data_type: string; required: boolean; section: string | null; sort_order: number; in_templates: boolean; in_exports: boolean; in_list_filters: boolean; is_active: boolean; version: number; has_values: boolean };
 const itemCols: MockCol[] = [];
 
+/** 0565: the entity locks of the Warehouse and the Daily Plan (in memory, reset with the module). */
+const ENT_LOCKS: { id: string; kind: string; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null }[] = [];
+const ENT_COLS: { id: string; kind: string; field: string; reason: string; locked_at: string; locked_by: string | null }[] = [];
+
 export const warehouseHandlers = [
+  http.get(`${B}/entity-locks`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const kind = new URL(request.url).searchParams.get('kind');
+    return HttpResponse.json({ records: ENT_LOCKS.filter((l) => !kind || l.kind === kind), columns: ENT_COLS.filter((c) => !kind || c.kind === kind) });
+  }),
+  http.post(`${B}/entity-locks/columns/:kind/:field`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
+    if (ENT_COLS.some((c) => c.kind === params.kind && c.field === params.field)) return problem(409, 'invalid_transition', 'This column is already locked.');
+    ENT_COLS.push({ id: crypto.randomUUID(), kind: String(params.kind), field: String(params.field), reason: String(b.reason), locked_at: new Date().toISOString(), locked_by: null });
+    return HttpResponse.json({ kind: params.kind, field: params.field, locked: true });
+  }),
+  http.delete(`${B}/entity-locks/columns/:kind/:field`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
+    const i = ENT_COLS.findIndex((c) => c.kind === params.kind && c.field === params.field);
+    if (i < 0) return problem(409, 'invalid_transition', 'This column is not locked.');
+    ENT_COLS.splice(i, 1);
+    return HttpResponse.json({ kind: params.kind, field: params.field, locked: false });
+  }),
+  http.post(`${B}/entity-locks/:kind/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
+    if (ENT_LOCKS.some((l) => l.kind === params.kind && l.target_id === params.id)) return problem(409, 'invalid_transition', 'This record is already locked.');
+    ENT_LOCKS.push({ id: crypto.randomUUID(), kind: String(params.kind), target_id: String(params.id), reason: String(b.reason), locked_at: new Date().toISOString(), locked_by: null, label: null });
+    return HttpResponse.json({ kind: params.kind, id: params.id, locked: true });
+  }),
+  http.delete(`${B}/entity-locks/:kind/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const b = (await request.json()) as Body; const e = bad(b); if (e) return e;
+    const i = ENT_LOCKS.findIndex((l) => l.kind === params.kind && l.target_id === params.id);
+    if (i < 0) return problem(409, 'invalid_transition', 'This record is not locked.');
+    ENT_LOCKS.splice(i, 1);
+    return HttpResponse.json({ kind: params.kind, id: params.id, locked: false });
+  }),
   http.get(`${B}/warehouse/item-columns`, ({ request }) => {
     const g = guard(); if (g) return g;
     const all = new URL(request.url).searchParams.get('include_inactive') === 'true';
@@ -74,6 +119,14 @@ export const warehouseHandlers = [
     W().items.push(row);
     return HttpResponse.json(row, { status: 201, ...tag(1) });
   }),
+  // 0567: the audit trail of one item (mock: one earlier edit of the name)
+  http.get(`${B}/warehouse/items/:id/history`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+    const it = W().items.find((x) => x.id === params.id);
+    if (!it) return problem(404, 'not_found', 'Item not found');
+    return HttpResponse.json([{ id: `h-${it.id}`, at: '2026-11-01T08:00:00Z', action: 'warehouse_item_save', actor: { display_name: 'Mock admin' }, reason: 'Earlier edit', changes: [{ field: 'name_en', from: `${it.name_en ?? ''} (old)`, to: it.name_en ?? '' }] }]);
+  }),
   http.patch(`${B}/warehouse/items/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
@@ -101,9 +154,10 @@ export const warehouseHandlers = [
     if (!it) return problem(404, 'not_found', 'Item not found');
     const s = stale(request, it.version); if (s) return s;
     if ((new URL(request.url).searchParams.get('reason') ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Reason is required');
-    if (W().inUse.includes(it.code) || W().stock.some((x) => x.item_code === it.code) || it.as_built_item_code) return problem(409, 'item_in_use', 'Item has data: deactivate it instead');
-    W().items.splice(W().items.indexOf(it), 1);
-    return HttpResponse.json({ id: it.id, deleted: true });
+    // 0565: hide, never delete (is_active false, the version moves)
+    if (ENT_LOCKS.some((l) => l.kind === 'wh_item' && l.target_id === it.id)) return problem(403, 'register_locked', 'This record is locked');
+    it.is_active = false; it.version += 1;
+    return HttpResponse.json({ id: it.id, deleted: true, hidden: true });
   }),
   http.get(`${B}/warehouse/stock`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -235,6 +289,29 @@ export const warehouseHandlers = [
     } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
     W().movements.push(mvt);
     return HttpResponse.json(mvt, { status: 201, ...tag(1) });
+  }),
+  http.get(`${B}/warehouse/gate-log`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url).searchParams, site = u.get('site_id'), dir = u.get('direction');
+    const items = GATE_LOG.filter((x) => (!site || x.site_id === site) && (!dir || x.direction === dir));
+    return HttpResponse.json({ items, page: { limit: items.length, next_cursor: null } });
+  }),
+  http.post(`${B}/warehouse/gate-log`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = await request.json() as { movement_id?: string; direction?: string; vehicle?: string; driver?: string; note?: string };
+    const mv = W().movements.find((m) => m.id === b.movement_id);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['movement_id', 'direction', 'vehicle', 'driver', 'note', 'passed_at'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_field' });
+    if (!mv || mv.status !== 'posted') errs.push({ path: '/movement_id', code: 'not_found' });
+    if (b.direction !== 'in' && b.direction !== 'out') errs.push({ path: '/direction', code: 'not_in_list' });
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    const row = { id: uid('gate'), movement_id: mv!.id, direction: b.direction as 'in' | 'out', site_id: mv!.site_id ?? siteMeta(1).id, region_id: 1, vehicle: b.vehicle ?? null, driver: b.driver ?? null, note: b.note ?? null, passed_at: new Date().toISOString(), record_type: mv!.record_type!, doc_no: mv!.doc_no ?? null, site_code: mv!.site_code ?? null };
+    GATE_LOG.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.get(`${B}/warehouse/demand`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
   }),
   http.get(`${B}/warehouse/movements`, ({ request }) => {
     const g = guard(); if (g) return g;

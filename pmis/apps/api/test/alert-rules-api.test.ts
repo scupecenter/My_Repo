@@ -52,7 +52,12 @@ describe('alert-rules routes (0342)', () => {
     const res = await admin.api.call('get', PATH);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.rules)).toBe(true);
-    expect(res.body.catalogue.kinds.map((k: { kind: string }) => k.kind)).toEqual(['weekly_status_missing', 'record_idle', 'kpi_threshold']);
+    expect(res.body.catalogue.kinds.map((k: { kind: string }) => k.kind)).toEqual(['weekly_status_missing', 'record_idle', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike', 'link_conflict']);
+    const dfs = res.body.catalogue.date_fields as { register_key: string; code: string }[];
+    expect(dfs.some((d) => d.register_key === 'permits_hse' && d.code === 'valid_to')).toBe(true);
+    expect(dfs.some((d) => d.register_key === 'contractors' && d.code === 'contract_end')).toBe(true);
+    expect(dfs.some((d) => d.register_key === 'contractors' && d.code === 'safety_cert_expiry')).toBe(true);
+    expect(dfs.some((d) => d.register_key === 'invoices' && d.code === 'due_date')).toBe(true);
     expect(res.body.catalogue.kpis.some((k: { code: string }) => k.code === 'sla_breach')).toBe(true);
     expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === 'issues')).toBe(true);
 
@@ -95,5 +100,14 @@ describe('alert-rules routes (0342)', () => {
     expect(badAudience.status).toBe(422);
     const noReason = await admin.api.call('post', PATH, RULE);
     expect(noReason.status).toBe(422);
+  });
+
+  it('validates link_conflict params like link_orphans and counts conflicts per declared link', async () => {
+    const ok = (await db.query(`SELECT alert_rule_params_errs('link_conflict', '{"min_rows": 2}'::jsonb) AS e`)).rows[0].e as unknown[];
+    expect(ok).toHaveLength(0);
+    const bad = (await db.query(`SELECT alert_rule_params_errs('link_conflict', '{"min_rows": 0}'::jsonb) AS e`)).rows[0].e as unknown[];
+    expect(bad.length).toBeGreaterThan(0);
+    const rows = (await db.query(`SELECT conflict_rows, rows_with_value FROM register_link_conflicts()`)).rows as { conflict_rows: string; rows_with_value: string }[];
+    for (const r of rows) expect(Number(r.conflict_rows)).toBeLessThanOrEqual(Number(r.rows_with_value));
   });
 });

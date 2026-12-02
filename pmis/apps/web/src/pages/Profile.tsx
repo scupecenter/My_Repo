@@ -1,16 +1,20 @@
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { DefaultViewsSection } from '@/components/DefaultViewsSection';
 import { useTranslation } from 'react-i18next';
 import { fieldErrors } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
+import { useRegions } from '@/api/sites';
 import type { TwoFactorEnrolment } from '@/api/types';
 import {
   type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
   useResendEmailCode, useSelfDisableTwoFactor, useSelfEnrolConfirm, useSelfEnrolStart, useUpdateMyProfile, useVerifyEmailChange,
 } from '@/api/profile';
 import { errText } from '@/components/FormDialog';
+import { NotificationPrefsSection } from '@/components/NotificationPrefsSection';
+import { CalendarFeedSection } from '@/components/CalendarFeedSection';
 import { PushSection } from '@/components/PushSection';
 import { PageHeader } from '@/components/PageHeader';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
@@ -21,16 +25,15 @@ import { ruleKey } from '@/lib/passwordRules';
 import { fmtDateTime } from '@/lib/time';
 import { BRANDS, type Brand } from '@/lib/brands';
 import { APPEARANCE_DEFAULTS, APPEARANCE_OPTIONS, APPEARANCE_PRESETS, sanitizeAppearance, type Appearance, type AppearanceKey, paint } from '@/lib/appearance';
-import { applySidebarOverlay, BADGE_STYLES, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
+import { applySidebarOverlay, BADGE_STYLES, isHideable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
 import { resolveLayout, type Layout } from '@/lib/navLayout';
 import { visibleNavItems } from '@/lib/visibleNav';
 import { useNavLayout } from '@/api/settings';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@/api/types';
-import { applyTheme, currentTheme } from '@/i18n';
-import { savePref as storePref } from '@/lib/localPref';
+import { applyTheme, currentTheme, setThemeFollowsDevice, themeFollowsDevice } from '@/i18n';
+import { loadPref, savePref as storePref } from '@/lib/localPref';
 
-const REGION_NAMES: Record<number, string> = { 1: 'Tripoli', 2: 'Middle', 3: 'WM', 4: 'Zawia', 5: 'Benghazi', 6: 'GM', 7: 'Sebha' };
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -59,7 +62,7 @@ export function Profile() {
   const p = q.data;
   return (
     <div className="space-y-4" data-testid="page-profile">
-      <PageHeader title={t('profile.title')} subtitle={t('profile.subtitle')} />
+      <PageHeader title={t('profile.title')} subtitle={t('profile.subtitle')} settings="profile" />
       <div className="grid gap-4 lg:grid-cols-2">
         <Details key={p.version} p={p} />
         <AppearanceSection key={`ap-${p.version}`} p={p} />
@@ -69,7 +72,10 @@ export function Profile() {
         <PasswordSection p={p} />
         <TwoFactorSection p={p} />
         <MySessionsSection />
+        <NotificationPrefsSection />
         <PushSection />
+        <CalendarFeedSection />
+        <DefaultViewsSection />
       </div>
     </div>
   );
@@ -120,6 +126,7 @@ function Details({ p }: { p: MyProfile }) {
   const [f, setF] = useState<{ name: string; locale: 'en' | 'ar'; theme: 'light' | 'dark'; brand: Brand | '' }>({ name: p.display_name, locale: p.locale, theme: p.theme, brand: p.ui_brand ?? '' });
   // 0130: the personal design; '' = follow the organization default. Locked when the admin set one design for everyone.
   const choice = p.identity.allow_user_choice;
+  const [follow, setFollow] = useState(themeFollowsDevice());
   const bad = { name: !f.name.trim() || f.name.trim().length > 200 };
   const patch = {
     ...(f.name.trim() !== p.display_name ? { display_name: f.name.trim() } : {}),
@@ -135,7 +142,9 @@ function Details({ p }: { p: MyProfile }) {
   };
   const ar = i18n.language === 'ar';
   const ro = p.admin_owned;
-  const regions = ro.region_ids === 'all' ? t('profile.all_regions') : ro.region_ids.length ? ro.region_ids.map((r) => REGION_NAMES[r] ?? String(r)).join(', ') : t('profile.none');
+  const regionList = useRegions().data;
+  const regionName = (r: number) => { const x = regionList?.find((q) => q.id === r); return (x && ((ar && x.name_ar) || x.name_en)) || String(r); };
+  const regions = ro.region_ids === 'all' ? t('profile.all_regions') : ro.region_ids.length ? ro.region_ids.map(regionName).join(', ') : t('profile.none');
   return (
     <Section id="details" icon={<UserRound size={18} aria-hidden />} title={t('profile.details')}>
       <UnsavedGuard scope="inline" dirty={dirty && !bad.name} label={t('profile.details')} onSave={() => new Promise<boolean>((res) => { if (!dirty || bad.name) { res(false); return; } save.mutate({ version: p.version, patch }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
@@ -151,8 +160,9 @@ function Details({ p }: { p: MyProfile }) {
               <option value="en">English</option><option value="ar">العربية</option>
             </select></label>
           <label className="block text-sm font-semibold">{t('profile.theme')}
-            <select className="input mt-1 font-normal" data-testid="pf-theme" value={f.theme} onChange={(e) => setF({ ...f, theme: e.target.value as 'light' | 'dark' })}>
-              <option value="light">{t('profile.theme_light')}</option><option value="dark">{t('profile.theme_dark')}</option>
+            <select className="input mt-1 font-normal" data-testid="pf-theme" value={follow ? 'system' : f.theme}
+              onChange={(e) => { if (e.target.value === 'system') { setThemeFollowsDevice(true); setFollow(true); } else { setThemeFollowsDevice(false); setFollow(false); setF({ ...f, theme: e.target.value as 'light' | 'dark' }); } }}>
+              <option value="light">{t('profile.theme_light')}</option><option value="dark">{t('profile.theme_dark')}</option><option value="system">{t('profile.theme_system')}</option>
             </select></label>
         </div>
         <div>
@@ -228,7 +238,7 @@ function AppearanceSection({ p }: { p: MyProfile }) {
   const preset = (name: keyof typeof APPEARANCE_PRESETS) => {
     const pr = APPEARANCE_PRESETS[name];
     // a look does not move the notification panel: the personal inbox_* choices stay
-    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}) });
+    setDraft({ ...pr.prefs, ...(draft.inbox_panel ? { inbox_panel: draft.inbox_panel } : {}), ...(draft.inbox_anchor ? { inbox_anchor: draft.inbox_anchor } : {}), ...(draft.more_menu ? { more_menu: draft.more_menu } : {}), ...(draft.settings_mode ? { settings_mode: draft.settings_mode } : {}) });
     setTheme(pr.theme);
   };
   const dimLabel = (k: AppearanceKey) => t(`appearance.dim.${k}`);
@@ -286,6 +296,7 @@ function SidebarSection({ p }: { p: MyProfile }) {
   const tidy = (n: UiNav): UiNav => {
     const o: UiNav = {};
     if (n.badge_style) o.badge_style = n.badge_style;
+    if (n.mode === 'autohide') o.mode = 'autohide'; // pinned is the default: not stored
     if (n.hidden?.length) o.hidden = n.hidden;
     if (n.order?.length) o.order = n.order;
     if (n.pins?.length) o.pins = n.pins;
@@ -314,6 +325,7 @@ function SidebarSection({ p }: { p: MyProfile }) {
   const flatKeys = (l: Layout): string[] => l.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
   const visibleOrder = useMemo(() => flatKeys(grouped).filter((k) => byKey.has(k)), [grouped, byKey]);
   const hiddenSet = new Set(draft.hidden ?? []);
+  const [palAll, setPalAll] = useState<boolean>(() => loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true);
 
   const move = (groupKeys: string[], k: string, d: -1 | 1) => {
     const i = groupKeys.indexOf(k);
@@ -343,6 +355,13 @@ function SidebarSection({ p }: { p: MyProfile }) {
       <p className="text-sm text-mute">{t('nav_side.subtitle')}</p>
       <UnsavedGuard scope="inline" dirty={dirty} label={t('nav_side.title')} onSave={() => new Promise<boolean>((res) => { if (!dirty) { res(false); return; } save.mutate({ version: p.version, patch: { ui_prefs: { sidebar: tidy(draft) } } }, { onSuccess: () => { toast(t('profile.saved')); res(true); }, onError: () => res(false) }); })} />
       <form onSubmit={submit} className="space-y-3" noValidate data-testid="profile-sidebar-form">
+        <label className="block text-sm font-semibold">{t('nav_side.mode')}
+          <select className="input mt-1 font-normal" data-testid="pf-sb-mode" value={draft.mode ?? 'pinned'} onChange={(e) => setDraft({ ...draft, mode: e.target.value === 'autohide' ? 'autohide' : undefined })} aria-describedby="pf-sb-mode-hint">
+            <option value="pinned">{t('nav_side.mode_pinned')}</option>
+            <option value="autohide">{t('nav_side.mode_autohide')}</option>
+          </select>
+          <span id="pf-sb-mode-hint" className="mt-1 block text-xs font-normal text-mute">{t('nav_side.mode_hint')}</span>
+        </label>
         <label className="block text-sm font-semibold">{t('nav_side.badges')}
           <select className="input mt-1 font-normal" data-testid="pf-sb-badge" value={draft.badge_style ?? 'full'} onChange={(e) => setDraft({ ...draft, badge_style: e.target.value === 'full' ? undefined : (e.target.value as UiNav['badge_style']) })}>
             {BADGE_STYLES.map((b) => <option key={b} value={b}>{t(`nav_side.badge_${b}`)}</option>)}
@@ -363,7 +382,7 @@ function SidebarSection({ p }: { p: MyProfile }) {
                         <span className={`flex-1 truncate ${off ? 'line-through' : ''}`}>{label(k)}</span>
                         <button type="button" data-testid={`pf-sb-up-${k}`} disabled={i === 0} aria-label={`${t('nav.move_up')}: ${label(k)}`} onClick={() => move(keys, k, -1)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink disabled:opacity-30"><ChevronUp size={14} aria-hidden /></button>
                         <button type="button" data-testid={`pf-sb-down-${k}`} disabled={i === keys.length - 1} aria-label={`${t('nav.move_down')}: ${label(k)}`} onClick={() => move(keys, k, 1)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink disabled:opacity-30"><ChevronDown size={14} aria-hidden /></button>
-                        <button type="button" data-testid={`pf-sb-hide-${k}`} aria-pressed={off} aria-label={`${t(off ? 'nav_side.show' : 'nav_side.hide')}: ${label(k)}`} title={t(off ? 'nav_side.show' : 'nav_side.hide')} onClick={() => toggleHide(k)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink">
+                        <button type="button" data-testid={`pf-sb-hide-${k}`} aria-pressed={off} aria-label={`${t(off ? 'nav_side.show' : 'nav_side.hide')}: ${label(k)}`} title={t(off ? 'nav_side.show' : 'nav_side.hide')} disabled={!isHideable(k)} onClick={() => toggleHide(k)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink">
                           {off ? <EyeOff size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
                         </button>
                       </li>
@@ -374,6 +393,11 @@ function SidebarSection({ p }: { p: MyProfile }) {
             );
           })}
         </div>
+        <label className="flex items-center gap-2 text-sm" data-testid="pf-sb-palette-row">
+          <input type="checkbox" data-testid="pf-sb-palette-hidden" checked={palAll} onChange={(e) => { setPalAll(e.target.checked); storePref(PALETTE_HIDDEN_KEY, e.target.checked); }} />
+          {t('nav_side.palette_hidden')}
+        </label>
+        <p className="text-xs text-mute">{t('nav_side.fixed_first')}</p>
         <p className="text-xs text-mute" data-testid="pf-sb-preview-note">{t('nav_side.note')}</p>
         <Err id="pf-sb-error" msg={save.isError ? (save.error.status === 412 ? t('profile.err_stale') : errText(save.error, t)) : null} />
         <div className="flex justify-end gap-2">
