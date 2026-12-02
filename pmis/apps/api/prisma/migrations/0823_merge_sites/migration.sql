@@ -1,4 +1,4 @@
--- 0823_merge_sites (contract 0.15.823): merge a duplicate site into the site that stays (extra item 6). Mirror: db/sql/823_merge_sites.sql (kept byte-identical).
+-- 0823_merge_sites (contract 0.15.823): merge a duplicate site into the site that stays (extra item 6). Mirror: db/sql/822_merge_sites.sql (kept byte-identical).
 --
 -- A duplicate site (for example created twice by an import) is merged into the site that stays. Nothing is deleted and nothing is widened:
 --   * sites.merged_into_site_id / merged_at / merged_by: the duplicate is hidden (is_active = false) and points at the site that stays; the row, its tasks, gates,

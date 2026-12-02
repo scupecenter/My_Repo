@@ -3,7 +3,7 @@
 --   the largest photo the device queues and the retry interval. A stored value without the section takes the seed.
 --   No table, no permission change, nothing public. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently
 --   (never rebuilt from an old base), so every section added by other migrations (data_hub, panel, ...) stays.
--- Mirror: db/sql/411_field_pwa.sql (kept byte-identical).
+-- Mirror: db/sql/410_field_pwa.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 

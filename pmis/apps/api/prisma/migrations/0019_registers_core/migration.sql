@@ -1,5 +1,5 @@
 -- 0019_registers_core: the register framework and the first four registers (Procurement, GECOL, HLC, Permits & HSE).
--- Mirror: db/sql/19_registers_core.sql (kept identical).
+-- Mirror: db/sql/018_registers_core.sql (kept identical).
 --
 -- Design (owner decisions Q43, Q45, Q55, Q56, Q57, Q63c, Q69; spec docs/spec/registers-and-streams.md section 1 and 3):
 --   * A register record is a VERSION of a logical record (entity_id). It lives in register_records with a state

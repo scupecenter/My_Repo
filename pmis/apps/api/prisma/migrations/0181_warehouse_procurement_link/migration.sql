@@ -1,5 +1,5 @@
 -- 0181_warehouse_procurement_link: a warehouse receipt (PL / OPEN) can name the Procurement order it belongs to, and the order shows its receipts.
--- Mirror: db/sql/181_warehouse_procurement_link.sql (kept identical to prisma/migrations/0181_warehouse_procurement_link/migration.sql).
+-- Mirror: db/sql/180_warehouse_procurement_link.sql (kept identical to prisma/migrations/0181_warehouse_procurement_link/migration.sql).
 --
 --   Owner principle (2026-11-26): registers feed each other, a value is typed once. The receipt names the order (optional, picked from a list); PR No., PO / WO No.
 --   and the contractor are then READ from the order by the database and cannot be typed. A receipt without an order stays valid (stock that arrives with no order).

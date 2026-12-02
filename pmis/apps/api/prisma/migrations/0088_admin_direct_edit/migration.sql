@@ -1,5 +1,5 @@
 -- 0088_admin_direct_edit: owner decision 2026-11-12 (2): direct admin edit of site data and of task dates. Contract 0.15.6, CHANGELOG 130.
--- Mirror: db/sql/88_admin_direct_edit.sql (kept byte-identical).
+-- Mirror: db/sql/087_admin_direct_edit.sql (kept byte-identical).
 --
 -- WHY. Until now a site's identity changed only through a Change Control proposal (0071, Q473) and PATCH /sites/{id} wrote custom values only; the contract defined
 -- POST /tasks/{task_id}/overrides and POST /overrides/{id}/revert but nothing implemented them. The owner: a System Admin edits any site field and any task date

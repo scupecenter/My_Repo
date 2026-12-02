@@ -1,5 +1,5 @@
 -- 0612_forecast_method (contract 0.15.474): the method of the dashboard forecast is editable in Settings > Dashboard.
--- Mirror: db/sql/612_forecast_method.sql (kept byte-identical).
+-- Mirror: db/sql/611_forecast_method.sql (kept byte-identical).
 --
 -- The forecast of the progress curve (the date the actual curve reaches 100 %) takes a weekly pace from the saved snapshots. Until now that was the mean weekly
 -- gain over the last weeks. The setting dashboard.forecast_method chooses the method: 'mean' (the mean weekly gain, the value that was fixed in the web code,

@@ -1,6 +1,6 @@
 -- 0123_historical_register_tasks: the tasks fed by a register, closed by the register records of the historical Master load approved directly (owner report
 -- 2026-11-18; owner decisions 2026-11-12 "Direct approval" and "Everything from the one file"; CHANGELOG 162).
--- Mirror: db/sql/123_historical_register_tasks.sql (kept byte-identical).
+-- Mirror: db/sql/122_historical_register_tasks.sql (kept byte-identical).
 --
 -- WHY. After 0122 the historical Master file was applied again with direct approval and its register sheets (0093). The register rows were approved directly,
 -- but 0093 never links a record of the historical load to the task it is the source of (reg_link_task returns NULL for such a row; 0122 finding 1). The

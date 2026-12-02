@@ -1,5 +1,5 @@
 -- 0059_p2_dashboard: work package P2 of the owner answers of 2026-11-04 (Dashboard, Project Status and delay attribution).
--- Mirror: db/sql/59_p2_dashboard.sql (kept identical to prisma/migrations/0059_p2_dashboard/migration.sql).
+-- Mirror: db/sql/058_p2_dashboard.sql (kept identical to prisma/migrations/0059_p2_dashboard/migration.sql).
 -- Plan: docs/plans/2026-11-04-owner-answers-gap.md section P2 and "Owner decisions on the D list"; answers: docs/spec/owner-answers-2026-11-04.md.
 --
 -- What this changes

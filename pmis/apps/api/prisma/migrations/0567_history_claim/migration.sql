@@ -1,5 +1,5 @@
 -- Migration 0567 (hardening layer 1c, choices relayed by the parent 2026-11-27 22:04): History and Restore for the Warehouse item master and the Daily
--- Plan, and Claim / Triage of a Daily Plan day. Additive. Mirror: db/sql/567_history_claim.sql (kept identical).
+-- Plan, and Claim / Triage of a Daily Plan day. Additive. Mirror: db/sql/566_history_claim.sql (kept identical).
 --   1. hist_changes(before, after): the field diff of two audit snapshots.
 --   2. wh_item_history(item): the audit trail of one item, newest first, with the field changes (System Admin or a warehouse_items delegate).
 --      Restore is not a new write path: the web sends the old values through the normal item writer (rights, locks of 0565, reason, audit).

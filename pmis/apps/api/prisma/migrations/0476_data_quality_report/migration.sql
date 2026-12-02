@@ -1,5 +1,5 @@
 -- 0476_data_quality_report: the settings of the read-only Data quality report (Settings > Data > Quality; D3, contract 0.15.538).
--- Mirror: db/sql/476_data_quality_report.sql (kept identical to prisma/migrations/0476_data_quality_report/migration.sql).
+-- Mirror: db/sql/475_data_quality_report.sql (kept identical to prisma/migrations/0476_data_quality_report/migration.sql).
 --
 -- The report has no table and writes nothing: GET /reports/data-quality reads sites, tasks and document slots with the regions of the caller.
 -- What an admin may configure is one setting, data_quality.report, changed only through admin_set_data_quality:

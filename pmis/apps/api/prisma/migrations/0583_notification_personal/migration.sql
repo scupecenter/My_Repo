@@ -1,5 +1,5 @@
 -- 0583_notification_personal (contract 0.15.531): the personal layer on top of the applied policy (B1, 0530). Item 4 and item 7 of the 2026-11-27 batch
--- (event x channel notification matrix, scheduled do-not-disturb). Mirror: db/sql/583_notification_personal.sql (kept identical).
+-- (event x channel notification matrix, scheduled do-not-disturb). Mirror: db/sql/582_notification_personal.sql (kept identical).
 --
 -- B1 already applies the org policy (switch, matrix by channel, rate cap, role/group columns, reminders, retention) in the trigger z_notifications_policy_gate.
 -- This migration adds ONLY what B1 does not have, and reuses its catalogue (notif_catalogue()), its time zone (notif_policy_view) and its trigger chain:

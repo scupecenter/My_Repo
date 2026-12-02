@@ -1,5 +1,5 @@
 -- 0396_media_gallery: the settings of the central Media gallery (Library > Media, owner decision GAL-1, 2026-11-27).
--- Mirror: db/sql/396_media_gallery.sql (kept identical to prisma/migrations/0396_media_gallery/migration.sql).
+-- Mirror: db/sql/395_media_gallery.sql (kept identical to prisma/migrations/0396_media_gallery/migration.sql).
 --
 -- The gallery has no storage and no table of its own: it reads document_files and snag_photos through the API with the rights of the owning slot.
 -- What an admin may configure is one setting, media.gallery, changed only through admin_set_media_gallery:

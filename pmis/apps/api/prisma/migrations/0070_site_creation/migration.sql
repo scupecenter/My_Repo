@@ -1,6 +1,6 @@
 -- 0070_site_creation: bulk and manual site creation (gap G1 of docs/plans/2026-11-04-master-template-data-load.md, owner question Q460 answered by the
 -- technical decisions) and the three small load fixes G2, G8 and G9. Contract 0.14.0, CHANGELOG 98.
--- Mirror: db/sql/70_site_creation.sql (kept byte-identical).
+-- Mirror: db/sql/069_site_creation.sql (kept byte-identical).
 --
 --   1. G1 / Q460  GSDN Workspace creates sites. The identity of a site comes from the Master sheet (Site ID, region, cluster, delivery scenario, scope flags AA:AF,
 --                 names, coordinates); RF & Design enriches the site later through its feed (P4a, 0062). There are two entry ways, both ending at L2:

@@ -1,5 +1,5 @@
 -- 0027_as_built: the As-Built register with an editable item list (owner decisions 2026-10-29 and 2026-11-01; CLAUDE.md "Items and work fields are data").
--- Mirror: db/sql/27_as_built.sql (kept identical).
+-- Mirror: db/sql/026_as_built.sql (kept identical).
 --
 --   * Register 'as_built': one record per site (Q55 pattern). Its fixed fields are the TE configuration columns AI:BO of the spec (3.14) that are text or lists
 --     (vendors, types, heights, power data); its QUANTITIES are items.

@@ -1,5 +1,5 @@
 -- 0029_write_through_fields: write-through editing from the work views (owner decision 2026-10-31, spec registers-and-streams.md 2.7; Q73, Q99).
--- Mirror: db/sql/29_write_through_fields.sql (kept identical).
+-- Mirror: db/sql/028_write_through_fields.sql (kept identical).
 --
 --   * task_field_sources: which register field a task row of the work views shows and edits. The view keeps no copy: the task grid reads the value
 --     from the current record of the source register and an edit goes to that record through the register's own functions, permissions and approval.

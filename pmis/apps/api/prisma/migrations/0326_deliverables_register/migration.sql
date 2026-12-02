@@ -1,6 +1,6 @@
 -- 0326_deliverables_register: the Deliverables register is switched on (item F4 of the approved relations review; the register row, its Matrix row
 -- and its data reset part exist since 0020 / 0035 / 0183, with the register disabled).
--- Mirror: db/sql/326_deliverables_register.sql (kept identical to prisma/migrations/0326_deliverables_register/migration.sql).
+-- Mirror: db/sql/325_deliverables_register.sql (kept identical to prisma/migrations/0326_deliverables_register/migration.sql).
 --
 --   Q71: the manual log behind the eight Project Status items (HLD, DOC, NMS-S, BILL, PILOT, NMS-I, NMS-A, TRN). Each unit has an acceptance reference
 --   and a document. Entry by Project Support, approval by the Project Manager: the Matrix cells of 0035 stay as they are (no holder change).

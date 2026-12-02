@@ -1,5 +1,5 @@
 -- 0068_followup_qc_registers: follow-up group C of the technical decisions of 2026-11-04 (docs/spec/technical-decisions-2026-11-04.md; contract 0.13.2;
--- CHANGELOG 96). Mirrored byte-identically as db/sql/68_followup_qc_registers.sql.
+-- CHANGELOG 96). Mirrored byte-identically as db/sql/067_followup_qc_registers.sql.
 --
 --   1. Q260  The Quality register's Severity field reads the snag severity codes CRITICAL, MAJOR and MINOR. The catalogue `Severity` (0057) now mirrors
 --            snag_severities (0056): its values are those codes (EN and AR names, order and active flag from the snag list), written only by the mirror

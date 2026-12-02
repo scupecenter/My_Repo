@@ -1,5 +1,5 @@
 -- 0182_fk_id_columns: foreign keys for id columns that had none (relations map PR 254, section 4 item 5).
--- Mirror: db/sql/182_fk_id_columns.sql (kept identical to prisma/migrations/0182_fk_id_columns/migration.sql).
+-- Mirror: db/sql/181_fk_id_columns.sql (kept identical to prisma/migrations/0182_fk_id_columns/migration.sql).
 --
 --   Six id columns hold the id of a company, a team or a snag but had no REFERENCES constraint, so the database could not refuse a dangling id. Each constraint is
 --   added only after an orphan check: when the column holds no orphan the constraint is added NOT VALID and then VALIDATEd; when it does hold orphans the constraint

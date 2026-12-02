@@ -1,5 +1,5 @@
 -- 0039_dashboard: the main dashboard, Project Status with editable weights, weekly snapshots (owner request 2026-11-02, Q34 to Q36).
--- Mirror: db/sql/39_dashboard.sql (kept identical to prisma/migrations/0039_dashboard/migration.sql).
+-- Mirror: db/sql/038_dashboard.sql (kept identical to prisma/migrations/0039_dashboard/migration.sql).
 --
 -- What this adds
 --   * Seeds: the weight set `project_status` v1 (8 activities 12/8/5/25/20/12/13/5 and the 45 items of rules.md section 6, each item with a

@@ -1,5 +1,5 @@
 -- 0700_alert_date_approaching: third generic alert kind date_approaching for the alert rules (0342, 0408), notifications only (L5; contract 0.15.560).
--- Mirror: db/sql/700_alert_date_approaching.sql (kept identical to prisma/migrations/0700_alert_date_approaching/migration.sql).
+-- Mirror: db/sql/699_alert_date_approaching.sql (kept identical to prisma/migrations/0700_alert_date_approaching/migration.sql).
 --
 --   date_approaching   {register_key, date_field, days_before 0..365}  fires for every current approved record of the register whose date field
 --                      `date_field` falls from today up to `days_before` days ahead. register_key must be an active register and date_field a field of

@@ -1,5 +1,5 @@
 -- 0956_register_currency_code: a currency code per currency column (decision 5 item 2), set in Settings > Register columns.
--- Mirror: db/sql/956_register_currency_code.sql (kept identical to prisma/migrations/0956_register_currency_code/migration.sql).
+-- Mirror: db/sql/955_register_currency_code.sql (kept identical to prisma/migrations/0956_register_currency_code/migration.sql).
 --
 --   A currency column (a number with the format `currency`) can name its currency as a three-letter ISO code (USD, LYD, EUR), kept in its options as `currency`.
 --   The code is a label the API returns for screens and exports: values stay plain numbers, nothing is converted. No code = as before. Settable on create and on edit; null clears it.

@@ -3,7 +3,7 @@
 -- edited in Settings > Documents > Media through admin_set_media_gallery (same door, reason, step-up and audit as the other keys).
 -- A write that leaves the key out (an older client) keeps the default, so nothing that saves these settings breaks.
 -- Additive: no table, no column. A stored value without the key reads as the default (the lenient reader), so no data change is needed.
--- Mirror: db/sql/471_media_export_cap.sql (kept identical to prisma/migrations/0471_media_export_cap/migration.sql).
+-- Mirror: db/sql/470_media_export_cap.sql (kept identical to prisma/migrations/0471_media_export_cap/migration.sql).
 
 CREATE OR REPLACE FUNCTION media_gallery_normalize(p jsonb, p_strict boolean) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

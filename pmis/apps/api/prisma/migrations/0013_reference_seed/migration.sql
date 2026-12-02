@@ -1,4 +1,4 @@
--- 0013_reference_seed: reference data the rest of P1 needs (P1-DB-01, P1-DB-07). Mirror: db/sql/13_reference_seed.sql (kept identical).
+-- 0013_reference_seed: reference data the rest of P1 needs (P1-DB-01, P1-DB-07). Mirror: db/sql/012_reference_seed.sql (kept identical).
 --
 -- Runs as the migration role (pmis_migrator or a superuser): app_is_seeding() is true, so the guards that demand a reason,
 -- changed_by or draft-first publishing step aside. It is IDEMPOTENT and NON-DESTRUCTIVE: every row is inserted by its natural key

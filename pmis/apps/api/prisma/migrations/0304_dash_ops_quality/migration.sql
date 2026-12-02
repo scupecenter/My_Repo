@@ -1,5 +1,5 @@
 -- 0304_dash_ops_quality (contract 0.15.203): the dashboard follow-up card "Quality: snags and NCR" (owner approval
--- 2026-11-26, dashboard proposals item 6). Mirror: db/sql/304_dash_ops_quality.sql (kept identical).
+-- 2026-11-26, dashboard proposals item 6). Mirror: db/sql/303_dash_ops_quality.sql (kept identical).
 --
 -- Additive: one card code, ops_quality, is added to the dashboard settings catalogue (migration 0108), so the card can be shown,
 -- hidden and ordered per tab in Settings > Dashboard like every other card; the stored function text is patched, so every other card stays as it is.

@@ -1,6 +1,6 @@
 -- Migration 0566 (hardening layer 1b, owner choices relayed 2026-11-27): locks for the Daily Plan on the model of 0565 (entity_locks,
 -- entity_column_locks; kinds daily_plan and daily_plan_row; the same administer right (dp_right), reason, audit and step-up).
--- Additive. Mirror: db/sql/566_daily_plan_locks.sql (kept identical). No new table: 0565 holds the lock tables and the check functions.
+-- Additive. Mirror: db/sql/565_daily_plan_locks.sql (kept identical). No new table: 0565 holds the lock tables and the check functions.
 --   1. dp_for_change (the door of every plan write, also of the template import 0564): a locked plan refuses the write, except from a System Admin.
 --   2. dp_save_row / dp_remove_site / dp_add_site: a locked row (kind daily_plan_row) refuses the write; dp_save_row also refuses a locked column
 --      (an override key, or reason / remark) named in the body.

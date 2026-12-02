@@ -1,5 +1,5 @@
 -- 0869_issues_trend (contract 0.15.869): the weekly trend of issues opened against issues closed, for the Issues card of the dashboard.
--- Mirror: db/sql/869_issues_trend.sql (kept byte-identical).
+-- Mirror: db/sql/868_issues_trend.sql (kept byte-identical).
 --
 -- Read only and additive: one function, no table, no setting, no grant or permission change. The Pareto view (cumulative share line with the 80 % marker on the
 -- category and reason bars) needs no database change: it is computed in the web app from the by_category and by_reason lists that /dashboard already returns.

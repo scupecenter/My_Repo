@@ -1,5 +1,5 @@
 -- 0629_link_triggers: cross-module triggers on the register links (L5, contract 0.15.488). Additive.
--- Mirror: db/sql/629_link_triggers.sql (kept identical to prisma/migrations/0629_link_triggers/migration.sql).
+-- Mirror: db/sql/628_link_triggers.sql (kept identical to prisma/migrations/0629_link_triggers/migration.sql).
 --
 -- Choice: a trigger never writes a record. It PROPOSES: when a record of a register is approved and the record it links to (register_links, 0409) carries another
 -- value in a date or list field, the daily job writes one proposal (before and after value) and tells the entry holders of the target row of the Matrix. A
