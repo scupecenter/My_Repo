@@ -1,5 +1,5 @@
 -- 2001_training_assignment_settings: Settings screen for the G-8 training check (setting training.assignment, seeded by 1147).
--- Mirror: db/sql/2000_training_assignment_settings.sql (kept identical to prisma/migrations/2001_training_assignment_settings/migration.sql).
+-- Mirror: db/sql/2001_training_assignment_settings.sql (kept identical to prisma/migrations/2001_training_assignment_settings/migration.sql).
 --
 -- Adds only a guarded reader and a guarded writer, in the pattern of 0572 (forecast window):
 --   1. training_assignment_json(): warn, block, required_types, the TrainingType values the form offers, version (seconds of the last change, 0 when never changed),
