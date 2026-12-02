@@ -23,7 +23,7 @@ export function PageHelp({ title, hasSettings, lines }: { title: string; hasSett
         <button type="button" className="rounded-md p-1 text-faint hover:bg-hover" data-testid="page-help" aria-label={t('pagehelp.label')}><CircleHelp size={16} aria-hidden /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} className="card z-50 w-72 space-y-1 p-3 text-sm shadow-lg" data-testid="page-help-panel">
+        <Popover.Content align="start" sideOffset={6} className="card z-overlay w-72 space-y-1 p-3 text-sm shadow-lg" data-testid="page-help-panel">
           <p className="font-semibold">{t('pagehelp.title', { title })}</p>
           {shown.map((l, i) => <p key={i} className="text-mute" data-testid={`page-help-line-${i + 1}`}>{l}</p>)}
         </Popover.Content>

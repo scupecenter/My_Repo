@@ -60,7 +60,7 @@ export function SettingsSearch() {
         }}
       />
       {q.trim() !== "" && (
-        <ul className="card absolute z-20 mt-1 max-h-80 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="settings-search-results">
+        <ul className="card absolute z-sticky-hi mt-1 max-h-80 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="settings-search-results">
           {hits.length === 0 && <li className="p-2 text-mute" data-testid="settings-search-none">{t("settingsSearch.none")}</li>}
           {hits.map((h, i) => (
             <li key={h.to} role="option" aria-selected={i === active}>
