@@ -367,6 +367,7 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
         </label>
         <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
           <div className="mt-1 font-normal"><PeoplePicker id="daily-plan-assignee" single value={assignee} onChange={setAssignee} /></div>
+          {row.assignee_absent && <p role="status" className="mt-1 text-xs font-normal text-waitInk" data-testid="daily-plan-assignee-absent">{t('dailyPlan.assignee_absent')}</p>}
         </div>
         <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.remark')}
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-remark" value={remark} onChange={(e) => setRemark(e.target.value)} />

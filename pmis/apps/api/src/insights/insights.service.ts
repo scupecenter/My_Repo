@@ -422,6 +422,8 @@ export class InsightsService {
         open: number;
         late: number;
         by_level: Record<Kind, number>;
+        absent_today?: boolean;
+        absent_until?: string | null;
       }
     >();
     const none = { open: 0, late: 0 };
@@ -453,6 +455,18 @@ export class InsightsService {
         b.open - a.open ||
         a.holder.display_name.localeCompare(b.holder.display_name),
     );
+    // links and relations gap 15 (migration 4131, switch absence_warnings.capacity, off by default): who holds work and is absent today. Only the absences the caller may see.
+    const on = await this.db.tx.$queryRaw<{ on: boolean }[]>`SELECT absence_warn_on('capacity') AS on`;
+    if (on[0]?.on && items.length > 0) {
+      const ids = items.map((i) => i.holder.id);
+      const cover = await this.db.tx.$queryRaw<{ j: { user_id: string; from_date: string; to_date: string }[] }[]>(Prisma.sql`
+        SELECT absence_cover(${ids}::uuid[], cal_today(), cal_today()) AS j`);
+      const byUser = new Map((cover[0]?.j ?? []).map((a) => [a.user_id, a.to_date]));
+      for (const i of items) {
+        i.absent_today = byUser.has(i.holder.id);
+        i.absent_until = byUser.get(i.holder.id) ?? null;
+      }
+    }
     return { items, no_holder: none };
   }
 

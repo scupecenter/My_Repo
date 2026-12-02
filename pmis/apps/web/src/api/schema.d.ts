@@ -22724,6 +22724,12 @@ export interface components {
             card_keys?: boolean;
             still?: boolean;
         };
+        /** @description 0.15.4131: links and relations gap 15: where absences are read as a warning (Settings > Interface). All off by default. Warning only, nothing is blocked or moved. A person sees only the absences they may already see. */
+        UiAbsenceWarnings: {
+            assignments?: boolean;
+            daily_plan?: boolean;
+            capacity?: boolean;
+        };
         /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
         UiCalendarFeed: {
             dlp_end?: boolean;
@@ -22788,6 +22794,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            absence_warnings?: components["schemas"]["UiAbsenceWarnings"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
@@ -22811,6 +22818,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            absence_warnings?: components["schemas"]["UiAbsenceWarnings"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
@@ -23079,6 +23087,8 @@ export interface components {
             actual_count: number;
             /** @description On a day up to today, fewer actual items than planned items. */
             below_target: boolean;
+            /** @description 0.15.4131. True when the switch absence_warnings.daily_plan is on, the assignee has an absence on the plan date and the caller may see it. Warning only. */
+            assignee_absent?: boolean;
             reason_missing: boolean;
             /** @description The copy taken when the day was locked. */
             frozen: boolean;
@@ -29434,6 +29444,13 @@ export interface components {
                     review?: number;
                     approve?: number;
                 };
+                /** @description 0.15.4131. Present only when the switch absence_warnings.capacity is on: the person has an absence today that the caller may see. */
+                absent_today?: boolean;
+                /**
+                 * Format: date
+                 * @description 0.15.4131. The last day of that absence.
+                 */
+                absent_until?: string | null;
             }[];
             no_holder: {
                 open: number;

@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4131 (2026-12-03): links and relations gap 15, absence read as a warning (migration 4131, mirror `db/sql/4131_absence_warnings.sql`). Additive, off by default. The interface features setting gains the section `absence_warnings` (assignments, daily_plan, capacity). `GET /registers/procurement/save-warnings` can return the kind `member_absent`; a Daily Plan row gains `assignee_absent`; `GET /reports/workload` items gain `absent_today` and `absent_until`. Only absences the caller may already see are used. No table, no endpoint, no block.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -31643,6 +31644,14 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiAbsenceWarnings:
+      type: object
+      description: '0.15.4131: links and relations gap 15: where absences are read as a warning (Settings > Interface). All off by default. Warning only, nothing is blocked or moved. A person sees only the absences they may already see.'
+      additionalProperties: false
+      properties:
+        assignments: { type: boolean }
+        daily_plan: { type: boolean }
+        capacity: { type: boolean }
     UiCalendarFeed:
       type: object
       description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
@@ -31717,6 +31726,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        absence_warnings: { $ref: '#/components/schemas/UiAbsenceWarnings' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -31742,6 +31752,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        absence_warnings: { $ref: '#/components/schemas/UiAbsenceWarnings' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -32018,6 +32029,7 @@ components:
         planned_count: {type: integer}
         actual_count: {type: integer}
         below_target: {type: boolean, description: 'On a day up to today, fewer actual items than planned items.'}
+        assignee_absent: {type: boolean, description: '0.15.4131. True when the switch absence_warnings.daily_plan is on, the assignee has an absence on the plan date and the caller may see it. Warning only.'}
         reason_missing: {type: boolean}
         frozen: {type: boolean, description: 'The copy taken when the day was locked.'}
     DailyPlanRegion:
@@ -38233,6 +38245,8 @@ components:
                   entry: {type: integer}
                   review: {type: integer}
                   approve: {type: integer}
+              absent_today: {type: boolean, description: '0.15.4131. Present only when the switch absence_warnings.capacity is on: the person has an absence today that the caller may see.'}
+              absent_until: {type: [string, 'null'], format: date, description: '0.15.4131. The last day of that absence.'}
         no_holder:
           type: object
           required: [open, late]

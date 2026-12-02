@@ -3937,6 +3937,8 @@
     "kind_other": "Other"
   },
   "workload": {
+    "absent": "Absent today",
+    "absent_until": "Absent until {{date}}",
     "title": "Workload",
     "subtitle": "Open and late tasks per person, in the regions you can see.",
     "person": "Person",
@@ -9088,6 +9090,7 @@
     "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back."
   },
   "dailyPlan": {
+    "assignee_absent": "The assignee has an absence on this date.",
     "template": "Download template (this day)",
     "import": "Import from template",
     "import_apply": "Apply file",
@@ -10308,6 +10311,14 @@
     "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
     "cf_pm_due": "Preventive maintenance due",
     "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
+    "aw_title": "Absence warnings",
+    "aw_note": "Where a recorded absence is shown as a warning. A warning never blocks a save and never moves work: reassignment stays the lead's decision. Every switch is off by default. A person sees only the absences they may already see. Saved with a reason and recorded in the settings history.",
+    "aw_assignments": "Order form: team member absent",
+    "aw_assignments_hint": "While a Procurement order is typed, warn when a team member has an absence inside the field-work dates.",
+    "aw_daily_plan": "Daily plan: assignee absent",
+    "aw_daily_plan_hint": "Mark a Daily Plan row whose assignee has an absence on the plan date.",
+    "aw_capacity": "Workload: person absent today",
+    "aw_capacity_hint": "Mark the people on the workload view who have an absence today, with the last day of it.",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",

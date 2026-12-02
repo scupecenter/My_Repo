@@ -177,6 +177,19 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-absence-warnings">
+        <div>
+          <h2 className="font-bold">{t('ui.aw_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.aw_note')}</p>
+        </div>
+        {(['assignments', 'daily_plan', 'capacity'] as const).map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.aw_${k}_hint`)}>
+            <input type="checkbox" disabled={!can} data-testid={`ui-aw-${k}`} checked={v.absence_warnings?.[k] === true} onChange={(e) => set('absence_warnings', { [k]: e.target.checked })} />
+            <span>{t(`ui.aw_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.aw_${k}_hint`)}</span></span>
+          </label>
+        ))}
+        <FieldErr errs={errs} path="/sections/absence_warnings" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
         <div>
           <h2 className="font-bold">{t('ui.cf_title')}</h2>
