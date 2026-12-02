@@ -9,7 +9,7 @@
 --      like a register list field (0056); the column CHECK is dropped (the table is written only by x_status_post /
 --      x_status_edit, SECURITY DEFINER; RLS refuses every direct write). Existing rows keep their codes and stay
 --      valid; a deactivated team keeps its updates, readable and filterable.
--- Mirror: db/sql/1500_status_update_teams_list.sql (kept byte-identical).
+-- Mirror: db/sql/1501_status_update_teams_list.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
