@@ -11,5 +11,10 @@
 ## Tests
 `apps/api/test/level-resolve.test.ts`: the gate, the 422 cases, and a parity walk that compares the cell and rule with each path's own function for existing tasks, register records and snags. Nothing was run locally; CI is the gate.
 
-## Next phases (same item)
-Phase 4 setting `levels.use_resolver`, phases 5 and 6: see docs/plans/u01-level-resolver-plan.md.
+## Phase 4: the switch (migration 3914)
+Setting `levels.use_resolver` (default off). When on, `wf_is_eligible`, `reg_is_eligible` and `qc_snag_is_eligible` read the people through `level_engine_people`, which calls the same `wf_eligible`, `reg_eligible` and `qc_snag_actors`, so the answers are identical on and off. Off restores the direct calls at once. Set with `PUT /matrix/levels/resolver` (System Admin, reason, If-Match, audited as `level_resolver_switch`); read with `GET /matrix/levels/resolver`.
+
+## Phases 5 and 6 (web)
+Settings > Workflow > Approval levels gains the switch, a rule editor for the approve level of a row default (calls `PATCH /matrix`, so the Matrix checks, reason, step-up and audit apply, and the assignees are sent back unchanged) and a "who can act" panel with links to the record page (claim) and the Delegation screen (cover). No new right.
+
+See docs/plans/u01-level-resolver-plan.md.

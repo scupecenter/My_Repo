@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -27,6 +27,21 @@ export class MatrixController {
   @Get('levels')
   levels() {
     return this.matrix.levelOverview();
+  }
+
+  /** GET and PUT /matrix/levels/resolver (migration 3914, FR-7 phase 4): the setting levels.use_resolver. System Admin, reason, If-Match, audited. */
+  @Get('levels/resolver')
+  async resolverSetting(@Res({ passthrough: true }) res: Response) {
+    const r = await this.matrix.resolverSetting();
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
+  @Put('levels/resolver')
+  async setResolverSetting(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.matrix.setResolverSetting(ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
   }
 
   /** GET /matrix/levels/resolve (FR-7 phases 2 and 3, migration 3913): the cell, rule and people of one level of a task, a register record or a snag. Read only, admin only. */

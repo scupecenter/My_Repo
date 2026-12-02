@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useLevelOverview, type LevelOverviewRow } from '@/api/levels';
 import { QueryFallback } from '@/components/States';
+import { LevelsTools } from './LevelsTools';
 
 /**
- * Settings > Workflow > Approval levels (FR-7 phase 1, contract 0.15.1172). Read only: the two fixed levels and, for the workflow tasks and each register, how many
- * Responsibility Matrix cells use each rule. It changes nothing and does not decide who may approve; the rules are edited in the Responsibility Matrix.
+ * Settings > Workflow > Approval levels (FR-7 phase 1, contract 0.15.1172). The table is read only: the two fixed levels and, for the workflow tasks and each register, how many
+ * Responsibility Matrix cells use each rule. The table changes nothing; the tools under it (switch, rule edit, who can act) are in LevelsTools.tsx and call the existing doors.
  */
 function Counts({ c, testid }: { c: { any_one: number; all_members: number }; testid: string }) {
   const { t } = useTranslation();
@@ -53,6 +54,7 @@ export function ApprovalLevelsScreen() {
         </table>
       </div>
       <p className="text-sm"><Link className="underline" to="/admin/matrix" data-testid="levels-matrix-link">{t('levelsOv.edit_in_matrix')}</Link></p>
+      <LevelsTools />
     </section>
   );
 }

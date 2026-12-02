@@ -381,6 +381,33 @@ export class MatrixService {
     }
   }
 
+  private async levelCall(sp: string, q: Prisma.Sql): Promise<Record<string, unknown>> {
+    await this.db.tx.$executeRawUnsafe(`SAVEPOINT ${sp}`);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(q);
+      await this.db.tx.$executeRawUnsafe(`RELEASE SAVEPOINT ${sp}`);
+      return (rows[0] as { r: Record<string, unknown> }).r;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${sp}`);
+      throw p;
+    }
+  }
+
+  /** GET /matrix/levels/resolver (migration 3914): the setting levels.use_resolver. */
+  resolverSetting(): Promise<Record<string, unknown>> {
+    return this.levelCall('matrix_resolver_get', Prisma.sql`SELECT level_resolver_setting_json() AS r`);
+  }
+
+  /** PUT /matrix/levels/resolver (migration 3914): turn the resolver on or off. Needs If-Match and a reason; audited as level_resolver_switch. */
+  async setResolverSetting(ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    const body = parse(z.object({ enabled: z.boolean(), reason }).strict(), rawBody);
+    return this.levelCall('matrix_resolver_set', Prisma.sql`SELECT admin_set_level_resolver(${body.enabled}::boolean, ${body.reason}::text, ${version}::int) AS r`);
+  }
+
   /** GET /matrix/levels/resolve (FR-7 phases 2 and 3, migration 3913): one level of one record, answered by the functions that already decide. */
   async resolveLevel(q: Record<string, unknown>): Promise<Record<string, unknown>> {
     const kind = String(q.kind ?? '');

@@ -3677,6 +3677,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/matrix/levels/resolver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The setting that routes the is-eligible checks through the level resolver (admin)
+         * @description 0.15.3914 (FR-7 phase 4, migration 3914). The setting `levels.use_resolver`, off by default. Same answers on and off.
+         */
+        get: operations["getLevelResolverSetting"];
+        /**
+         * Turn the level resolver on or off (System Admin)
+         * @description 0.15.3914. Needs If-Match and a reason; audited as `level_resolver_switch`. Behaviour of who may act is identical on and off.
+         */
+        put: operations["setLevelResolverSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/matrix/levels/resolve": {
         parameters: {
             query?: never;
@@ -29166,6 +29190,10 @@ export interface components {
             entry: components["schemas"]["LevelRuleCounts"];
             approve: components["schemas"]["LevelRuleCounts"];
         };
+        LevelResolverSetting: {
+            enabled: boolean;
+            version: number;
+        };
         LevelOverview: {
             fixed_levels: number;
             levels: {
@@ -37281,6 +37309,64 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getLevelResolverSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelResolverSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setLevelResolverSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelResolverSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     resolveLevel: {

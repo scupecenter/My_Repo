@@ -5956,6 +5956,52 @@ paths:
               schema: {$ref: '#/components/schemas/LevelOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /matrix/levels/resolver:
+    get:
+      tags: [matrix]
+      operationId: getLevelResolverSetting
+      summary: The setting that routes the is-eligible checks through the level resolver (admin)
+      description: 0.15.3914 (FR-7 phase 4, migration 3914). The setting `levels.use_resolver`, off by default. Same answers on and off.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LevelResolverSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [matrix]
+      operationId: setLevelResolverSetting
+      summary: Turn the level resolver on or off (System Admin)
+      description: 0.15.3914. Needs If-Match and a reason; audited as `level_resolver_switch`. Behaviour of who may act is identical on and off.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new setting.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LevelResolverSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /matrix/levels/resolve:
     get:
       tags: [matrix]
@@ -37964,6 +38010,12 @@ components:
         enabled: {type: boolean}
         entry: {$ref: '#/components/schemas/LevelRuleCounts'}
         approve: {$ref: '#/components/schemas/LevelRuleCounts'}
+    LevelResolverSetting:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: { type: boolean }
+        version: { type: integer }
     LevelOverview:
       type: object
       required: [fixed_levels, levels, tasks, registers]
