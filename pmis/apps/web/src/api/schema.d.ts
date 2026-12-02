@@ -926,6 +926,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/{message_id}/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * React to a message (0.15.3995, U-16)
+         * @description Adds the caller's reaction to a message of a thread they are in. The emoji travels in the body (the same list as comment reactions, thumbs-up only). 404 for a message of a thread the caller is not in. Idempotent. Not audited.
+         */
+        put: operations["reactToMessage"];
+        post?: never;
+        /**
+         * Remove the caller's reaction from a message (0.15.3995)
+         * @description Removes the caller's own reaction, named in the body like the PUT. 404 for a message of a thread the caller is not in. Idempotent.
+         */
+        delete: operations["unreactToMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/announcements": {
         parameters: {
             query?: never;
@@ -20794,6 +20820,8 @@ export interface components {
             body: string;
             /** Format: date-time */
             created_at: string;
+            /** @description 0.15.3995. One entry per emoji used on the message (count, and whether the caller reacted). Empty when nobody reacted. */
+            reactions: components["schemas"]["CommentReaction"][];
         };
         MessageThread: {
             /** Format: uuid */
@@ -32847,6 +32875,59 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reactToMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentReactionInput"];
+            };
+        };
+        responses: {
+            /** @description Reaction recorded (also when it was already there). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unreactToMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentReactionInput"];
+            };
+        };
+        responses: {
+            /** @description Reaction removed (also when it was not there). */
             204: {
                 headers: {
                     [name: string]: unknown;

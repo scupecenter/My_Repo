@@ -52,6 +52,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/messages/threads/:id'],
   ['post', '/messages/threads/:id/replies'],
   ['post', '/messages/threads/:id/read'],
+  ['put', '/messages/:id/reactions'],
+  ['delete', '/messages/:id/reactions'],
   ['get', '/announcements'],
   ['post', '/announcements'],
   ['get', '/announcements/:id'],
