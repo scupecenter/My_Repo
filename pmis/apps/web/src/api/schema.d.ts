@@ -17797,6 +17797,8 @@ export interface components {
             same_site?: boolean;
             /** @description Check the id in entry (D60). */
             enforce?: boolean;
+            /** @description 0.15.2090 (R-b). When true, a record of the register cannot be submitted (leave Entry) while this link field is empty; an empty link stays fine in Entry. Default false for every link; omitted on PUT keeps the stored value. */
+            required_before_submit?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
         };
