@@ -149,6 +149,11 @@ export default async function setup(): Promise<() => Promise<void>> {
   const p1Db = await buildDatabase(adminUrl, p1, appPassword);
   process.env.TEST_DATABASE_URL_P1 = p1Db.appUrl;
   process.env.TEST_SUPER_URL_P1 = p1Db.superUrl;
+  // The plan-markup database (migration 2400, PM-1): the suite switches the ui.features plan_markup section on and off, which the ui.features suites read.
+  const plm = `${dbName}_plm`;
+  const plmDb = await buildDatabase(adminUrl, plm, appPassword);
+  process.env.TEST_DATABASE_URL_PLM = plmDb.appUrl;
+  process.env.TEST_SUPER_URL_PLM = plmDb.superUrl;
   // dashp2: the P2 suite of the owner answers of 2026-11-04 (migration 0059): delay proposals, plans, back-dating, the pipeline setting.
   const dashP2 = `${dbName}_dashp2`;
   const dashP2Db = await buildDatabase(adminUrl, dashP2, appPassword);
@@ -356,6 +361,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${docs} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${logs} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${p1} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${plm} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${fb} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ss} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${p9} WITH (FORCE)`);
