@@ -84,7 +84,11 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/data-hub': { en: 'The Data hub landing page: which widgets it shows and the view people see first.', ar: 'صفحة مركز البيانات: الأدوات التي تعرضها والعرض الذي يراه الناس أولًا.' },
   'screens/finance-hub': { en: 'The Finance hub: which cards it shows and the advance and invoice-aging warning limits.', ar: 'مركز المالية: البطاقات التي يعرضها وحدود تحذير السلف وتقادم الفواتير.' },
   'screens/field-mode': { en: 'The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default; the distance unit to sites is set here. Nothing is approved offline.', ar: 'الشاشة الضيقة دون اتصال لفرق المواقع: قراءة المهام وإضافة صور الملاحظات وإرسال الإصلاح. متوقفة افتراضيًا، وتُضبط هنا وحدة المسافة إلى المواقع. لا يُعتمد أي شيء دون اتصال.' },
+
+  'screens/capacity': { en: 'The crews, their skills and the person-days each task needs, used by the capacity planning screen to compare planned work with what the crews can give. Tasks without an effort entry add no load.', ar: 'الفرق ومهاراتها وأيام العمل التي تحتاجها كل مهمة، وتستخدمها شاشة تخطيط القدرة للمقارنة بين العمل المخطط وما تستطيع الفرق تقديمه. المهام دون تقدير جهد لا تضيف أي حمل.' },
+
   'screens/time-tracking': { en: 'The weekly timesheet in My Work: hours per task and day, an optional timer, submit for the week. Off by default; the daily maximum, week start and note rule are set here. Nothing changes for anyone while it is off.', ar: 'سجل الساعات الأسبوعي في عملي: ساعات لكل مهمة ولكل يوم، ومؤقت اختياري، وإرسال الأسبوع. متوقف افتراضيًا؛ يُضبط هنا الحد الأقصى اليومي وبداية الأسبوع وشرط الملاحظة. لا يتغير شيء لأي شخص ما دام متوقفًا.' },
+
   'screens/map': { en: 'The site map: base layer, colours and pins, on the dashboard and the sites screen.', ar: 'خريطة المواقع: الطبقة الأساسية والألوان والدبابيس في لوحة المعلومات وشاشة المواقع.', to: '/dashboard' },
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
