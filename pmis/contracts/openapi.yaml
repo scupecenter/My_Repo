@@ -10,6 +10,7 @@ info:
 
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
+    - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -16729,6 +16730,169 @@ paths:
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound:
+    get:
+      tags: [settings]
+      operationId: getInbound
+      summary: Inbound sources, keys and today counts (0.15.4084)
+      description: 0.15.4084. `admin.settings` view. A secret is never returned.
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources:
+    post:
+      tags: [settings]
+      operationId: createInboundSource
+      summary: Add an inbound source (off and in dry run)
+      description: 0.15.4084. `admin.settings` edit. Audited `inbound_source_save`. Body: code, label, register_key, record_type, site_id, field_map [{from,to}], enabled, dry_run, daily_cap, rate_per_min, ip_allowlist, reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}:
+    put:
+      tags: [settings]
+      operationId: updateInboundSource
+      summary: Change an inbound source (If-Match is the rev)
+      description: 0.15.4084. `admin.settings` edit. Switching on needs a key and a field map. Audited `inbound_source_save`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/archive:
+    post:
+      tags: [settings]
+      operationId: archiveInboundSource
+      summary: Archive a source (hidden, never deleted, switched off)
+      description: 0.15.4084. `admin.settings` edit.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/keys:
+    post:
+      tags: [settings]
+      operationId: addInboundKey
+      summary: Create a signing key (the secret is shown once)
+      description: 0.15.4084. `admin.settings` edit. Returns key_id and secret ONCE (never again). At most 3 active keys per source: add the new key, switch the sender, revoke the old one.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/keys/{keyId}/revoke:
+    post:
+      tags: [settings]
+      operationId: revokeInboundKey
+      summary: Revoke a signing key (a source left without a key is switched off)
+      description: 0.15.4084. `admin.settings` edit. Audited `inbound_key_revoke`.
+      parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/requests:
+    get:
+      tags: [settings]
+      operationId: listInboundRequests
+      summary: The request log of a source (accepted and rejected, latest 100)
+      description: 0.15.4084. `admin.settings` view. Never the secret or the signature.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/requests/{id}/retry:
+    post:
+      tags: [settings]
+      operationId: retryInboundRequest
+      summary: Retry a failed request by hand
+      description: 0.15.4084. `admin.settings` edit. Only retry or dead requests that still hold their body.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/preview:
+    post:
+      tags: [settings]
+      operationId: previewInboundSource
+      summary: Test button: map a sample body, write nothing
+      description: 0.15.4084. `admin.settings` view. Body `{body: {...}}`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /inbound/{code}:
+    post:
+      tags: [settings]
+      operationId: receiveInbound
+      summary: Signed inbound push that opens one entry draft (public, signed)
+      description: |
+        0.15.4084. No session: the caller signs the exact body. Headers `X-GSDN-Key` (key id), `X-GSDN-Timestamp` (unix seconds, within 5 minutes), `X-GSDN-Nonce` (8 to 64 URL-safe characters, once per source),
+        `X-GSDN-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<raw body>` with the key secret. 401 for any failed check (the reason is logged, not told),
+        409 replay, 422 nothing or a bad value mapped, 429 rate or daily cap. A source in dry run answers 202 `dry_run` and makes no draft.
+      security: []
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '202': {description: Accepted (a draft was opened, or the dry run was logged).}
+        '401': {description: Not accepted.}
+        '409': {description: Replay.}
+        '422': {description: Not mappable.}
+        '429': {description: Rate limited.}
   /settings/dashboard/progress-rag:
     get:
       tags: [settings]
