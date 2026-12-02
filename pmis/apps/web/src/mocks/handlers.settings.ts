@@ -986,6 +986,19 @@ export const settingsHandlers = [
     const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
   }),
+  // ------------------------------------------------------------------ feature flags (settings review item 25, read only): the switches the settings table holds, at their seed value
+  http.get(`${B}/settings/feature-flags`, () => {
+    const g = needAdmin(); if (g) return g;
+    const sw: [string, 'setting' | 'ui_feature', boolean][] = [
+      ['calendar.official_confirmed', 'setting', false], ['comments.threads', 'setting', true], ['dashboard.finance_readers', 'setting', false], ['expiry.radar', 'setting', true],
+      ['export.unattended', 'setting', false], ['gecol.order_warnings', 'setting', false], ['security.api_tokens', 'setting', false], ['security.guest_access', 'setting', false],
+      ['security.new_device_code', 'setting', false], ['security.passkeys', 'setting', false], ['security.support_access', 'setting', false], ['tasks.idle_alert', 'setting', true],
+      ['templates.change_notice', 'setting', true], ['ui.features.map', 'ui_feature', true], ['ui.features.new_badge', 'ui_feature', true], ['ui.features.unsaved_guard', 'ui_feature', true],
+    ];
+    const items = sw.map(([key, source, enabled]) => ({ key, source, area: source === 'ui_feature' ? 'ui' : key.split('.')[0]!, enabled, updated_at: null as string | null }));
+    const on = items.filter((i) => i.enabled).length;
+    return HttpResponse.json({ items, total: items.length, on, off: items.length - on });
+  }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
   http.put(`${B}/settings/dashboard/health-bands`, async ({ request }) => {

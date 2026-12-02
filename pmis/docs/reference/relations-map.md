@@ -334,3 +334,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Feature flags list (Settings > Data > Feature flags, review item 25).** No table, column or migration. `GET /settings/feature-flags` reads `settings` rows whose value is a boolean or has a boolean `enabled`, and the sections of `ui_features_json()` with `enabled`; it returns key, state and last save only. Read only; `admin.settings` view.

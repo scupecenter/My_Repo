@@ -16279,6 +16279,23 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/feature-flags:
+    get:
+      tags: [settings]
+      operationId: getFeatureFlags
+      summary: The list of feature flags and their state (read only)
+      description: |
+        Settings review item 25. Every switch the settings table holds: a row of `settings` whose value is a boolean or an object with a boolean `enabled` (`source` setting), and every section of `ui.features`
+        with a boolean `enabled`, the seed merged in so a switch that was never saved still shows (`source` ui_feature, key `ui.features.<section>`). Only the key and the state are returned, never the rest of the value.
+        Sorted by key. System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise). Nothing is written. Editing a flag stays on the screen that owns it.
+      responses:
+        '200':
+          description: The flags.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FeatureFlags'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/warranty-default-months:
     get:
       tags: [settings]
@@ -35716,6 +35733,24 @@ components:
       properties:
         months: { type: [integer, 'null'] }
         source: { type: [string, 'null'], enum: [contractor_scope, scope, contractor, null] }
+    FeatureFlags:
+      type: object
+      required: [items, total, on, off]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, source, area, enabled, updated_at]
+            properties:
+              key: {type: string}
+              source: {type: string, enum: [setting, ui_feature]}
+              area: {type: string}
+              enabled: {type: boolean}
+              updated_at: {type: [string, 'null'], format: date-time}
+        total: {type: integer, minimum: 0}
+        on: {type: integer, minimum: 0}
+        off: {type: integer, minimum: 0}
     ForecastWindow:
       description: '0.15.431. The setting dashboard.forecast_window_weeks (default 4).'
       allOf:

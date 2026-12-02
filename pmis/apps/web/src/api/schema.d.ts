@@ -10536,6 +10536,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/feature-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The list of feature flags and their state (read only)
+         * @description Settings review item 25. Every switch the settings table holds: a row of `settings` whose value is a boolean or an object with a boolean `enabled` (`source` setting), and every section of `ui.features`
+         *     with a boolean `enabled`, the seed merged in so a switch that was never saved still shows (`source` ui_feature, key `ui.features.<section>`). Only the key and the state are returned, never the rest of the value.
+         *     Sorted by key. System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise). Nothing is written. Editing a flag stays on the screen that owns it.
+         */
+        get: operations["getFeatureFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/warranty-default-months": {
         parameters: {
             query?: never;
@@ -26719,6 +26741,20 @@ export interface components {
             months: number | null;
             /** @enum {string|null} */
             source: "contractor_scope" | "scope" | "contractor" | null;
+        };
+        FeatureFlags: {
+            items: {
+                key: string;
+                /** @enum {string} */
+                source: "setting" | "ui_feature";
+                area: string;
+                enabled: boolean;
+                /** Format: date-time */
+                updated_at: string | null;
+            }[];
+            total: number;
+            on: number;
+            off: number;
         };
         /** @description 0.15.431. The setting dashboard.forecast_window_weeks (default 4). */
         ForecastWindow: components["schemas"]["ForecastWindowInput"] & {
@@ -49511,6 +49547,28 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getFeatureFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlags"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getWarrantyDefaultMonths: {
