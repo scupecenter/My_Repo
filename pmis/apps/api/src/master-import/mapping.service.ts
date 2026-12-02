@@ -33,10 +33,30 @@ const change = z
   .strict();
 const mappingBody = z.object({ changes: z.array(change).min(1).max(200), reason: z.string().max(500), dry_run: z.boolean().default(false) }).strict();
 
+const stageBody = z
+  .object({
+    kind: z.enum(['site', 'contractor', 'user']),
+    values: z.array(z.union([z.string().max(200), z.object({ value: z.string().max(200), source: z.string().max(200).optional() }).strict()])).min(1).max(500),
+    batch: z.string().trim().max(80).optional(),
+  })
+  .strict();
+
+const decideBody = z
+  .object({
+    action: z.enum(['accept', 'reject']),
+    ids: z.array(z.string().uuid()).min(1).max(500).optional(),
+    target: z.string().trim().max(120).optional(),
+    batch: z.string().trim().max(80).optional(),
+    reason: z.string().max(500),
+  })
+  .strict();
+
+const ALIAS_KINDS = ['region', 'role', 'site', 'contractor', 'user'] as const;
+
 const aliasBody = z
   .object({
-    kind: z.enum(['region', 'role']),
-    alias: z.string().trim().min(1).max(80),
+    kind: z.enum(['region', 'role', 'site', 'contractor', 'user']),
+    alias: z.string().trim().min(1).max(120),
     label: z.string().trim().min(1).max(80).optional(),
     target: z.string().max(60).nullable().optional(),
     status: z.enum(['ambiguous', 'unmapped']).optional(),
@@ -98,18 +118,26 @@ export class MappingService {
     return r;
   }
 
-  /** GET /import-aliases?kind=region|role */
+  /** GET /import-aliases?kind=region|role|site|contractor|user */
   async aliases(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: unknown[]; can_edit: boolean }> {
     await this.access.requireModuleView(auth, 'templates');
     const kind = oneParam(q, 'kind') ?? 'region';
-    if (kind !== 'region' && kind !== 'role') throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is region or role.' }]);
+    if (!ALIAS_KINDS.includes(kind as (typeof ALIAS_KINDS)[number])) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is region, role, site, contractor or user.' }]);
     const items = kind === 'region'
       ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
           SELECT 'region' AS kind, a.alias, a.label, a.region_id::text AS target, r.name_en AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
           FROM region_aliases a JOIN regions r ON r.id = a.region_id ORDER BY r.id, a.alias`)
-      : await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      : kind === 'role'
+        ? await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
           SELECT 'role' AS kind, a.alias, a.label, ro.code AS target, ro.name_en AS target_name, a.status, a.is_active, a.note, a.updated_at
-          FROM role_aliases a LEFT JOIN roles ro ON ro.id = a.role_id ORDER BY a.label`);
+          FROM role_aliases a LEFT JOIN roles ro ON ro.id = a.role_id ORDER BY a.label`)
+        : await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+          SELECT a.kind, a.alias, a.label, t.code AS target, t.name AS target_name, 'mapped' AS status, a.is_active, a.note, a.updated_at
+          FROM entity_aliases a CROSS JOIN LATERAL (
+            SELECT s.site_code::text AS code, s.name::text AS name FROM sites s WHERE a.kind = 'site' AND s.id = a.target_id
+            UNION ALL SELECT e.name::text, e.name::text FROM external_parties e WHERE a.kind = 'contractor' AND e.id = a.target_id
+            UNION ALL SELECT u.email::text, u.display_name::text FROM users u WHERE a.kind = 'user' AND u.id = a.target_id) t
+          WHERE a.kind = ${kind}::text ORDER BY a.label, a.alias`);
     return { items, can_edit: await this.canEdit() };
   }
 
@@ -117,12 +145,45 @@ export class MappingService {
   async saveAlias(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     await this.access.requireModuleView(auth, 'templates');
     const b = parse(aliasBody, raw);
-    await this.call<Record<string, unknown>>(Prisma.sql`
-      SELECT imp_alias_save(${b.kind}::text, ${b.alias}::text, ${b.label ?? b.alias}::text, ${b.target ?? null}::text, ${b.status ?? null}::text, ${b.is_active}::boolean,
-        ${b.note ?? null}::text, ${b.reason}::text) AS r`);
+    if (b.kind === 'site' || b.kind === 'contractor' || b.kind === 'user') {
+      await this.call<Record<string, unknown>>(Prisma.sql`
+        SELECT imp_entity_alias_save(${b.kind}::text, ${b.alias}::text, ${b.label ?? b.alias}::text, ${b.target ?? null}::text, ${b.is_active}::boolean,
+          ${b.note ?? null}::text, ${b.reason}::text) AS r`);
+    } else {
+      await this.call<Record<string, unknown>>(Prisma.sql`
+        SELECT imp_alias_save(${b.kind}::text, ${b.alias}::text, ${b.label ?? b.alias}::text, ${b.target ?? null}::text, ${b.status ?? null}::text, ${b.is_active}::boolean,
+          ${b.note ?? null}::text, ${b.reason}::text) AS r`);
+    }
+    const entityKind = b.kind === 'site' || b.kind === 'contractor' || b.kind === 'user';
+    const key = entityKind ? (await this.db.tx.$queryRaw<{ k: string }[]>(Prisma.sql`SELECT alias_norm(${b.alias}::text) AS k`))[0]?.k : b.alias.trim().toLowerCase();
     const list = await this.aliases(auth, { kind: b.kind });
-    const item = list.items.find((x) => (x as { alias: string }).alias === b.alias.trim().toLowerCase());
+    const item = list.items.find((x) => (x as { alias: string }).alias === key);
     if (!item) throw problems.notFound();
     return item as Record<string, unknown>;
+  }
+
+  /** GET /import-intake?status=&kind=&batch=&limit= : the review queue of the data intake (DI-3). */
+  async intakeQueue(auth: AuthContext, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const limit = Number(oneParam(q, 'limit') ?? 100);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT intake_queue(${oneParam(q, 'status') ?? 'pending'}::text, ${oneParam(q, 'kind') ?? null}::text, ${oneParam(q, 'batch') ?? null}::text,
+        ${Number.isFinite(limit) ? Math.trunc(limit) : 100}::int) AS r`);
+  }
+
+  /** POST /import-intake/stage : names from a file, scored by the match engine and put in the queue. Links nothing. */
+  async intakeStage(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const b = parse(stageBody, raw);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT intake_stage(${b.kind}::text, ${JSON.stringify(b.values)}::jsonb, ${b.batch ?? null}::text) AS r`);
+  }
+
+  /** POST /import-intake/decide : accept (an entity alias and the decision, nothing else) or reject rows; no ids means every pre-selected row. */
+  async intakeDecide(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, 'templates');
+    const b = parse(decideBody, raw);
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT intake_decide(${b.action}::text, ${b.ids ?? null}::uuid[], ${b.reason}::text, ${b.target ?? null}::text, ${b.batch ?? null}::text) AS r`);
   }
 }
