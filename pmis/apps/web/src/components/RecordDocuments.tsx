@@ -1,4 +1,5 @@
 import { FileWarning, Link2 } from 'lucide-react';
+import { QueryFallback } from './States';
 import { useTranslation } from 'react-i18next';
 import { recordTarget, taskTarget, useRecordSlots, useTaskSlots } from '@/api/documents';
 import type { RegisterRecord } from '@/api/types';
@@ -17,7 +18,7 @@ export function RecordDocuments({ record }: { record: RegisterRecord }) {
   const taskId = q.data?.task_id ?? null;
   const taskSlots = useTaskSlots(taskId);
   if (!record.site_id) return <p className="text-mute" data-testid="rec-docs-global">{t('recDocs.global')}</p>;
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <QueryFallback queries={[q]} />;
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="rec-docs-error">{t('recDocs.error')}</p>;
   const missing = q.data?.missing_for_submit ?? [];
   const items = q.data?.items ?? [];
