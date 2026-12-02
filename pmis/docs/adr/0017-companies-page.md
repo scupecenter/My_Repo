@@ -1,6 +1,6 @@
 # ADR 0017: Companies page
 
-- Status: Accepted, 2026-11-28 (owner decision). The build is in progress.
+- Status: Accepted, 2026-11-28 (recorded decision). The build is in progress.
 - Related: the contractors register, ADR 0016 (Report Center), `docs/reference/relations-map.md`.
 
 ## Context

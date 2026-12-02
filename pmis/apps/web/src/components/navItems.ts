@@ -44,7 +44,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'column_mapping', to: '/templates/mapping', icon: 'columnMap', group: 'data' },
   { key: 'data_reset', to: '/admin/settings/data/reset', icon: 'dataReset', group: 'data' },
   { key: 'recycle_bin', to: '/admin/settings/registers/recycle', icon: 'recycleBin', group: 'data' },
-  // W5 (owner decision 2026-11-23): the main menu Library, between Data entry and Administration
+  // W5 (recorded decision 2026-11-23): the main menu Library, between Data entry and Administration
   { key: 'library.forms', to: '/library/forms', icon: 'forms', group: 'library' },
   { key: 'library.archive', to: '/library/archive', icon: 'archive', group: 'library' },
   { key: 'admin.users', to: '/admin/users', icon: 'people', group: 'admin' },

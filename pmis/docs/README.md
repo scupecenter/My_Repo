@@ -7,7 +7,7 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`../../README.md`](../../README.md) | What the product is, features, how to run it. |
 | [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model, diagrams, counts. |
 | [`../HANDOVER.md`](../HANDOVER.md) | Current state and the reading order for implementers. |
-| [`../CLAUDE.md`](../CLAUDE.md) | The binding project rules and owner decisions. |
+| [`../CLAUDE.md`](../CLAUDE.md) | The binding project rules and recorded decisions. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first (Arabic). The record of what exists. |
 
 ## Folders
@@ -17,7 +17,7 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`adr/`](adr/) | Architecture decision records, 0001 to 0018. A rule in `CLAUDE.md` changes only through an ADR. | Developers, owner |
 | [`spec/`](spec/) | Business rules, task catalogue, user stories, owner answers, technical decisions. | Developers, analysts |
 | [`specs/`](specs/) and [`plans/specs/`](plans/specs/) | Focused specs of single features. | Developers |
-| [`plans/`](plans/) | Plans and designs by date, with the owner decisions behind each. | Developers, owner |
+| [`plans/`](plans/) | Plans and designs by date, with the recorded decisions behind each. | Developers, owner |
 | [`reference/`](reference/) | The relations map between registers and tables, the rebuild decisions, the blueprint and the user manual (HTML). | Developers, analysts |
 | [`ops/`](ops/README.md) | Operations notes: deploy, update, migration recovery, backups, settings per feature. | Operators |
 | [`customer/`](customer/README.md) | Guides for the customer (Arabic and English): overview, architecture, admin guide, training. | Customer staff, IT |

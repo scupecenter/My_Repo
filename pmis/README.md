@@ -19,7 +19,7 @@ This folder holds the whole application. The product overview is in the root [`R
 ## Read first
 
 1. [`HANDOVER.md`](HANDOVER.md): current state and reading order.
-2. [`CLAUDE.md`](CLAUDE.md): binding rules and owner decisions.
+2. [`CLAUDE.md`](CLAUDE.md): binding rules and recorded decisions.
 3. [`docs/adr`](docs/adr): decisions behind the architecture.
 4. [`CHANGELOG.md`](CHANGELOG.md): what was built, newest first.
 

@@ -1,4 +1,4 @@
--- The HLC fiber purchasing redesign (migration 0042, owner decision 2026-11-02) and Q91. The HLC purchase request is a Procurement record of scope HLC,
+-- The HLC fiber purchasing redesign (migration 0042, recorded decision 2026-11-02) and Q91. The HLC purchase request is a Procurement record of scope HLC,
 -- entered only by the L1 holders of the Matrix row `procurement_hlc` (the HLC Fiber Team); every other scope stays with the Procurement row. The database
 -- enforces it (trigger b_reg_scope_entry) whatever the API does. The task sources (C1, C3, C4), the scope rows, the HLC link and the typed approved
 -- tables are closed to the application role; the closing helpers are not callable by it.

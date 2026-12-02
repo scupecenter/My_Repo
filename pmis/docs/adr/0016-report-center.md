@@ -1,6 +1,6 @@
 # ADR 0016: Report Center
 
-- Status: Accepted, 2026-11-28 (owner decision). The build is in progress; the pull requests are named in the plan `docs/plans/2026-11-28-companies-report-center-automation.md` once it is on `main`.
+- Status: Accepted, 2026-11-28 (recorded decision). The build is in progress; the pull requests are named in the plan `docs/plans/2026-11-28-companies-report-center-automation.md` once it is on `main`.
 - Related: ADR 0008 (file storage), ADR 0017 (Companies page), the `disable_export` lock, `docs/ops/licenses.md`.
 
 ## Context

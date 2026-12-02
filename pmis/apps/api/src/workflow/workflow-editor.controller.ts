@@ -7,7 +7,7 @@ import { WorkflowEditorService } from './workflow-editor.service';
 
 type Json = Record<string, unknown>;
 
-/** Migration 0090 (owner decision 4 of 2026-11-12): the workflow editor. The database decides who may write; the API adds the ETag, the step-up and the typed confirmation. */
+/** Migration 0090 (recorded decision 4 of 2026-11-12): the workflow editor. The database decides who may write; the API adds the ETag, the step-up and the typed confirmation. */
 @Controller('workflow')
 export class WorkflowEditorController {
   constructor(private readonly editor: WorkflowEditorService) {}
