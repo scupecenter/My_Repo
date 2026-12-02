@@ -26466,6 +26466,28 @@ export interface components {
             on_hand: number;
             reserved: number;
             available: number;
+            /** @description 0.15.2860. Posted receipt movements of the period (totals only). */
+            receipts?: number;
+            /** @description 0.15.2860. Of them the ones whose document names a Procurement order (totals only). */
+            ordered_receipts?: number;
+            /** @description 0.15.2860. 100 x ordered_receipts / receipts (totals only; null when the period has no receipt). */
+            receive_rate?: number | null;
+            /**
+             * @description 0.15.2860. The colour of the warehouse_receive_rate context (totals only; null while off).
+             * @enum {string|null}
+             */
+            receive_rate_rag?: "green" | "amber" | "red" | "null" | null;
+            /** @description 0.15.2860. Items with a reorder limit. */
+            monitored?: number;
+            /** @description 0.15.2860. Of them the ones at or under their limit. */
+            under_reorder?: number;
+            /** @description 0.15.2860. 100 x under_reorder / monitored (null when no item has a limit). */
+            shortage_pct?: number | null;
+            /**
+             * @description 0.15.2860. The colour of the warehouse_stock_shortage_pct context (totals only; null while off).
+             * @enum {string|null}
+             */
+            shortage_pct_rag?: "green" | "amber" | "red" | "null" | null;
         };
         DashboardWarehouseStock: {
             /** Format: date */

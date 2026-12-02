@@ -35440,6 +35440,14 @@ components:
         on_hand: { type: number }
         reserved: { type: number }
         available: { type: number }
+        receipts: { type: integer, description: '0.15.2860. Posted receipt movements of the period (totals only).' }
+        ordered_receipts: { type: integer, description: '0.15.2860. Of them the ones whose document names a Procurement order (totals only).' }
+        receive_rate: { type: [number, 'null'], description: '0.15.2860. 100 x ordered_receipts / receipts (totals only; null when the period has no receipt).' }
+        receive_rate_rag: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.2860. The colour of the warehouse_receive_rate context (totals only; null while off).' }
+        monitored: { type: integer, description: '0.15.2860. Items with a reorder limit.' }
+        under_reorder: { type: integer, description: '0.15.2860. Of them the ones at or under their limit.' }
+        shortage_pct: { type: [number, 'null'], description: '0.15.2860. 100 x under_reorder / monitored (null when no item has a limit).' }
+        shortage_pct_rag: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.2860. The colour of the warehouse_stock_shortage_pct context (totals only; null while off).' }
     DashboardWarehouseStock:
       type: object
       required: [from, to, totals, groups]
