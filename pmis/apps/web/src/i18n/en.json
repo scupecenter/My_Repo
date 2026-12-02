@@ -8837,6 +8837,7 @@
     "drag_no_edit": "You cannot edit this record now.",
     "drag_required": "This status cannot be empty.",
     "moved": "Status changed.",
+    "rescheduled": "Date changed to {{date}}.",
     "preview_hint": "Space or Escape closes the preview.",
     "preview_open": "Open the record",
     "group_record": "Record",
@@ -10189,6 +10190,20 @@
     "prev_card": "Sign in",
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
+  },
+  "tablePaste": {
+    "title": "Paste into the table",
+    "title_fill": "Fill down",
+    "summary": "{{ok}} cells will change, {{bad}} cannot be written, {{same}} are already the same.",
+    "too_many": "More than {{max}} cells. Select a smaller range.",
+    "ok": "OK",
+    "apply": "Apply {{n}} cells",
+    "saving": "Saving {{done}} of {{total}}",
+    "err_read_only": "Cannot be edited",
+    "err_bad_number": "Not a number",
+    "err_bad_date": "Not a date",
+    "err_bad_list": "Not in the list",
+    "err_bad_boolean": "Not yes or no"
   },
   "ui": {
     "behaviour_title": "Refresh and display",
