@@ -28,11 +28,11 @@ export function relDay(v: string, now: Date): number | null {
   return Math.round((d.getTime() - today.getTime()) / DAY);
 }
 
-export function FieldValue({ f, v, testid }: { f: RegisterField; v: unknown; testid?: string }) {
+export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; v: unknown; testid?: string; /** Decision V8 (0.15.573): Display > Value colours off draws the plain text (the stored colour is untouched) */ colors?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   if (v === undefined || v === null || v === '') return <>{showValue(f, v, lang, t)}</>;
-  if (f.type === 'list' && typeof v === 'string') {
+  if (colors && f.type === 'list' && typeof v === 'string') {
     const o = f.options?.find((x) => x.value === v);
     if (o?.colour) return (
       <span className="chip text-xs" style={{ background: o.colour, color: inkOn(o.colour) }} data-testid={testid} data-colour={o.colour}>
@@ -40,7 +40,7 @@ export function FieldValue({ f, v, testid }: { f: RegisterField; v: unknown; tes
       </span>
     );
   }
-  if (f.type === 'multi_list' && Array.isArray(v)) {
+  if (colors && f.type === 'multi_list' && Array.isArray(v)) {
     const opts = v.map((x) => f.options?.find((y) => y.value === x));
     if (opts.some((o) => o?.colour)) return (
       <span className="inline-flex flex-wrap items-center gap-1" data-testid={testid}>
@@ -70,7 +70,9 @@ export function FieldValue({ f, v, testid }: { f: RegisterField; v: unknown; tes
     if (d !== null && Math.abs(d) <= 60) {
       const rel = d === 0 ? t('rel.today') : d === 1 ? t('rel.tomorrow') : d === -1 ? t('rel.yesterday') : d > 0 ? t('rel.in_days', { count: d }) : t('rel.days_ago', { count: -d });
       const tone = d < 0 ? 'text-lateInk' : d === 0 ? 'text-waitInk' : 'text-mute';
-      return <span className={`whitespace-nowrap ${tone}`} title={v} data-testid={testid} data-rel-days={d}>{rel}<span className="text-mute"> · {v}</span></span>;
+      // block truncate: the relative word plus the absolute date is wider than a narrow column; without it the nowrap text overflows its
+      // cell, and in the RTL UI it spills left over the neighbouring cell's content (the full date stays in the tooltip).
+      return <span className={`block truncate ${tone}`} title={v} data-testid={testid} data-rel-days={d}>{rel}<span className="text-mute"> · {v}</span></span>;
     }
   }
   return <span data-testid={testid}>{showValue(f, v, lang, t)}</span>;

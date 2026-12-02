@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 /**
- * The quarantine move of the project data reset in Settings (migration 0146), with the rules of infra/scripts/reset-project-data-quarantine.sh:
+ * The quarantine move of the project data reset in Settings (migration 0146), with the rules of tools/data-reset/reset-project-data-quarantine.sh:
  * a stored file of a deleted row is moved (a rename on the same filesystem), never deleted. A key is refused when it is empty, absolute, has an empty, "." or
  * ".." component or does not match the storage key format; when any path component under the store is a symbolic link; when the target is not a regular
  * file; or when its resolved path is not inside the resolved store. A refused or missing key is left where it is and reported, never deleted.
@@ -147,5 +147,29 @@ export async function quarantineFiles(store: string, qdir: string, keys: string[
     }
   }
   if (lines.length > 0) await fs.appendFile(`${q}.manifest`, `${lines.join('\n')}\n`, { mode: 0o600 });
+  return out;
+}
+
+/**
+ * The generated thumbnails of the given source keys: `thumbs/<same middle path>/<last part>-s<px>-<format>` (and -m). Found by reading the directory, so a
+ * thumbnail made under an older size setting is found too. Derived data: the reset moves them to the quarantine with the originals.
+ */
+export async function thumbKeysFor(store: string, keys: string[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const key of keys) {
+    const parts = key.split('/');
+    if (parts.length < 2 || !STORAGE_KEY_RE.test(key) || parts[0] === 'thumbs') continue;
+    const last = parts[parts.length - 1]!;
+    const dir = join(store, 'thumbs', ...parts.slice(1, -1));
+    let names: string[] = [];
+    try {
+      names = await fs.readdir(dir);
+    } catch {
+      continue;
+    }
+    for (const n of names) {
+      if (n.startsWith(`${last}-s`) || n.startsWith(`${last}-m`)) out.push(['thumbs', ...parts.slice(1, -1), n].join('/'));
+    }
+  }
   return out;
 }

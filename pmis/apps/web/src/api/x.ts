@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { BlockedBy, Comment, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
+import type { BlockedBy, Comment, CommentThreadSettings, Follow, Notification, Page, RegionHealthBoard, StateDurationsReport, StatusHealth, StatusUpdate, StatusUpdateInput, TaskTimeInState, TimeInStateReport, Workload } from './types';
 
 /** Hooks of the phase 4b features X1 to X7 (contract 0.4.10 and 0.7.1). The server decides what a caller may see; nothing here widens it. */
 
@@ -43,9 +43,37 @@ export const useRegisterComments = (key: string, id: string, enabled = true) =>
   useQuery({ queryKey: ['register-comments', key, id], enabled, queryFn: () => api.get<Page<Comment>>(`/registers/${key}/records/${id}/comments`) });
 export function useAddRegisterComment(key: string, id: string) {
   const qc = useQueryClient();
-  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[] }>({
+  return useMutation<Comment, ApiError, { body: string; mention_user_ids?: string[]; parent_id?: string; cell_key?: string }>({
     mutationFn: (b) => api.post<Comment>(`/registers/${key}/records/${id}/comments`, { body: b }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['register-comments', key, id] }),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------- PM item 18 (0.15.247): reactions and resolved flag on any comment
+export function useCommentReaction(queryKey: unknown[]) {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { commentId: string; emoji: string; on: boolean }>({
+    mutationFn: ({ commentId, emoji, on }) => {
+      const url = `/comments/${commentId}/reactions`;
+      return on ? api.put<void>(url, { body: { emoji } }) : api.del<void>(url, { body: { emoji } });
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey }),
+  });
+}
+/** 0.15.833 (migration 0833, N-062): the switch of replies and field comments (Settings > Notifications > Comment threads). On by default. */
+export const useCommentThreadSettings = () => useQuery({ queryKey: ['comment-thread-settings'], queryFn: () => api.get<CommentThreadSettings>('/settings/comment-threads'), staleTime: 60_000 });
+export function useSetCommentThreadSettings() {
+  const qc = useQueryClient();
+  return useMutation<CommentThreadSettings, ApiError, { version: number; enabled: boolean; notify_parent_author: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/comment-threads', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['comment-thread-settings'] }),
+  });
+}
+export function useCommentResolved(queryKey: unknown[]) {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, { commentId: string; resolved: boolean }>({
+    mutationFn: ({ commentId, resolved }) => (resolved ? api.put<void>(`/comments/${commentId}/resolved`) : api.del<void>(`/comments/${commentId}/resolved`)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey }),
   });
 }
 
@@ -79,3 +107,27 @@ export function useStatusOps() {
       mutationFn: ({ u, health, summary }) => api.patch<StatusUpdate>(`/status-updates/${u.id}`, { version: u.version, body: { ...(health ? { health } : {}), ...(summary !== undefined ? { summary } : {}) } }), onSuccess: settle }),
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------- frozen plans (0.15.480)
+export type PlanFreezeList = import('./schema').components['schemas']['PlanFreezeList'];
+export type PlanFreezeReport = import('./schema').components['schemas']['PlanFreezeReport'];
+export const usePlanFreezes = () => useQuery({ queryKey: ['plan-freezes'], queryFn: () => api.get<PlanFreezeList>('/plan-freezes') });
+export const usePlanFreezeReport = (id: string, region: string) =>
+  useQuery({ queryKey: ['plan-freeze-report', id, region], enabled: !!id, queryFn: () => api.get<PlanFreezeReport>(`/plan-freezes/${id}/report`, { query: { region_id: region || undefined } }) });
+export function useCreatePlanFreeze() {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; sites: number; rows: number }, ApiError, { label: string; note?: string | null }>({
+    mutationFn: (body) => api.post('/plan-freezes', { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['plan-freezes'] }),
+  });
+}
+export function useHidePlanFreeze() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/plan-freezes/${id}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['plan-freezes'] }),
+  });
+}
+// ---------------------------------------------------------------------------------------------------------------- time in stage (0.15.482)
+export const useSiteStageTimes = (siteId: string) => useQuery({ queryKey: ['stage-times', 'site', siteId], queryFn: () => api.get<import('./types').SiteStageTimes>(`/sites/${siteId}/stage-times`) });
+export const useStageTimesReport = (region: string) => useQuery({ queryKey: ['stage-times', 'report', region], queryFn: () => api.get<import('./types').StageTimesReport>('/reports/stage-times', { query: { region_id: region || undefined } }) });

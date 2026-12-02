@@ -113,6 +113,26 @@ describe('GET /search tasks and warehouse_items', () => {
     expect(hit?.href).toBe(`/sites/${mine.id}?task=${taskId}`);
   });
 
+  it('finds a QC snag by its description and a warehouse item by its type (group), and leaves snags out without the rights', async () => {
+    const site = await makeSite(db, R, { prefix: 'SNG' });
+    const word = `crackprobe${Date.now()}`;
+    const type = (await db.query('SELECT id FROM snag_types WHERE is_active ORDER BY code LIMIT 1')).rows[0].id as string;
+    const sg = await db.query(`INSERT INTO snags (site_id, region_id, snag_type_id, scope, description, raised_by) VALUES ($1, $2, $3, 'TE', $4, $5) RETURNING id`, [site.id, R, type, `A ${word} on the mast`, admin.user.id]);
+    const res = await admin.api.call('get', `/search?q=${word}&types=snags`);
+    expect(res.status).toBe(200);
+    const g = res.body.groups[0];
+    expect(g.type).toBe('snags');
+    const hit = (g.items as { id: string; href: string; subtitle: string }[]).find((i) => i.id === sg.rows[0].id);
+    expect(hit?.href).toBe(`/sites/${site.id}?tab=snags`);
+    expect(hit?.subtitle.startsWith(site.code)).toBe(true);
+    const group = `TYPEGRP${Date.now()}`;
+    const code = `GRP-${Date.now()}`;
+    await db.query("INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, $2, 'Group probe')", [code, group]);
+    const byType = await admin.api.call('get', `/search?q=${group}&types=warehouse_items`);
+    expect((byType.body.groups[0].items as { title: string }[]).some((i) => i.title.startsWith(code))).toBe(true);
+    expect((await nothing.api.call('get', `/search?q=${word}&types=snags`)).body.groups).toEqual([]);
+  });
+
   it('leaves the tasks group out for a caller who may read no site, and warehouse_items without the warehouse right', async () => {
     const res = await nothing.api.call('get', '/search?q=item&types=tasks,warehouse_items');
     expect(res.status).toBe(200);
@@ -157,5 +177,34 @@ describe('GET /sites?site_codes=', () => {
     expect(res.status).toBe(200);
     const ids = res.body.items.map((i: { id: string }) => i.id).sort();
     expect(ids).toEqual([a.id, b.id].sort());
+  });
+});
+
+describe('GET /search: risks, issues, invoices and linked records', () => {
+  const word = `zqrisk${Date.now().toString(36)}`;
+  it('gives risks, issues and invoices their own group, opens the record, and finds a record through its link', async () => {
+    const site = await makeSite(db, R, { prefix: 'SRL' });
+    const adminId = (await db.query('SELECT id FROM users ORDER BY id LIMIT 1')).rows[0].id as string;
+    const ins = (key: string, data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), $1, $2, $3, false, true, 'approved', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+      [key, site.id, R, adminId, JSON.stringify(data)]);
+    const risk = (await ins('risks', { title: `${word} flooding` })).rows[0];
+    const issue = (await ins('issues', { title: 'plain issue', risk_entity_id: risk.entity_id })).rows[0];
+    const inv = (await ins('invoices', { invoice_no: `${word}-INV` })).rows[0];
+    try {
+      const res = await admin.api.call('get', `/search?q=${word}&types=risks,issues,invoices,linked,registers&limit=10`);
+      expect(res.status).toBe(200);
+      const g = (t: string) => res.body.groups.find((x: { type: string }) => x.type === t);
+      const ids = (t: string) => ((g(t)?.items ?? []) as { id: string }[]).map((i) => i.id);
+      expect(ids('risks')).toContain(String(risk.id));
+      expect(ids('invoices')).toContain(String(inv.id));
+      expect(ids('issues')).not.toContain(String(issue.id));
+      expect(ids('linked')).toContain(String(issue.id));
+      expect(ids('registers')).not.toContain(String(risk.id));
+      expect((g('risks').items as { id: string; href: string }[]).find((i) => i.id === String(risk.id))?.href).toBe(`/registers/risks?record=${risk.id}`);
+    } finally {
+      await db.query('DELETE FROM register_records WHERE id = ANY($1::uuid[])', [[risk.id, issue.id, inv.id]]);
+    }
   });
 });
