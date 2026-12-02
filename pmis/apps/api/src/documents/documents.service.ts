@@ -21,6 +21,25 @@ import { thumbKeysOf } from '../media/thumbs';
 import { suggestSlots } from './suggest';
 import { photoMinCount, photosMissing } from './photo-missing.rules';
 
+/** 2600: the review state of a slot, derived from its current photos: any rejected one makes it rejected, all accepted makes it accepted, else pending. */
+export function photoReviewState(files: { is_current: boolean; withdrawn_at?: Date | null; qc_status?: string }[]): 'none' | 'pending' | 'accepted' | 'rejected' {
+  const cur = files.filter((f) => f.is_current && !f.withdrawn_at);
+  if (cur.length === 0) return 'none';
+  if (cur.some((f) => f.qc_status === 'rejected')) return 'rejected';
+  return cur.every((f) => f.qc_status === 'accepted') ? 'accepted' : 'pending';
+}
+
+const photoDecisionSchema = z.object({
+  version: z.number().int().min(1).optional(),
+  decisions: z.array(z.object({ file_id: z.string().uuid(), decision: z.enum(['accept', 'reject']), reason: z.string().trim().max(2000).optional() })
+    .refine((d) => d.decision === 'accept' || (d.reason ?? '') !== '', { message: 'A rejection needs a reason.', path: ['reason'] })).min(1).max(200),
+}).strict();
+
+export interface PhotoQueueItem {
+  slot_id: string; task_id: string; task_code: string; site_code: string; name_en: string; name_ar: string | null; candidate_label: string | null; version: number;
+  files: { id: string; original_name: string; mime_type: string; qc_status: string; uploaded_at: string; uploaded_by: string }[];
+}
+
 export const SITE_DOCS = 'sites.documents';
 /** The largest file any document may allow (the library caps max_size_mb at 200); the multipart parser stops there. */
 export const HARD_MAX_BYTES = 200 * 1024 * 1024 + 1024;
@@ -44,6 +63,11 @@ export interface DocumentFileDto {
   /** 0555: this version is the signed and the stamped copy (markers set by the person who uploaded it); absent when never marked. */
   signed?: boolean;
   stamped?: boolean;
+  /** 2600: per-photo QC of a review-required photo slot. */
+  qc_status: 'pending' | 'accepted' | 'rejected';
+  qc_reason: string | null;
+  qc_by?: UserRefDto;
+  qc_at: Date | null;
 }
 
 export interface DocumentSlotDto {
@@ -64,6 +88,9 @@ export interface DocumentSlotDto {
   min_files: number;
   max_files: number | null;
   camera_only: boolean;
+  /** 2600: photo review switch of the placement (photo_rules.review_required) and the state derived from the current photos. */
+  review_required: boolean;
+  photo_review: 'none' | 'pending' | 'accepted' | 'rejected';
   expiry_tracked: boolean;
   can_upload: boolean;
   blank_form_file_id: string | null;
@@ -144,6 +171,10 @@ interface FileRow {
   unknown_capture_date: boolean;
   superseded_by: string | null;
   withdrawn_at: Date | null;
+  qc_status?: string;
+  qc_reason?: string | null;
+  qc_by?: string | null;
+  qc_at?: Date | null;
   ord?: number;
 }
 
@@ -346,13 +377,14 @@ export class DocumentsService {
       WHERE ${where} ORDER BY dt.code, ds.candidate_label NULLS FIRST, ds.id`);
     if (slots.length === 0) return [];
     const files = await this.fileRows(slots.map((s) => s.id));
-    const refs = await this.view.userRefs([...new Set(files.map((f) => f.uploaded_by))]);
+    const refs = await this.view.userRefs([...new Set(files.flatMap((f) => [f.uploaded_by, f.qc_by].filter((x): x is string => !!x)))]);
     const can = owner.can_upload;
     const twins = new Map((await this.db.tx.$queryRaw<{ slot_id: string; twin: Record<string, unknown> | null }[]>(Prisma.sql`
       SELECT slot_id::text AS slot_id, twin FROM doc_slot_twins(${slots.map((x) => x.id)}::uuid[])`)).map((t) => [t.slot_id, t.twin]));
     return slots.map((s) => {
       const spec = s.spec ?? {};
-      const photo = (spec.photo_rules ?? s.dt_photo_rules) as { camera_only?: unknown } | null;
+      const photo = (spec.photo_rules ?? s.dt_photo_rules) as { camera_only?: unknown; review_required?: unknown } | null;
+      const reviewRequired = s.kind === 'photo' && typeof photo === 'object' && photo !== null && photo.review_required === true;
       const slotFiles = files.filter((f) => f.slot_id === s.id);
       return {
         id: s.id,
@@ -372,10 +404,13 @@ export class DocumentsService {
         min_files: num(spec.min_files) ?? s.dt_min_files,
         max_files: spec.max_files === undefined ? s.dt_max_files : (spec.max_files as number | null),
         camera_only: typeof photo === 'object' && photo !== null && photo.camera_only === true,
+        review_required: reviewRequired,
+        photo_review: reviewRequired ? photoReviewState(slotFiles) : 'none',
         photo_min_count: photoMinCount(photo),
         photos_missing: photosMissing(photo, slotFiles),
         expiry_tracked: typeof spec.expiry_tracked === 'boolean' ? spec.expiry_tracked : s.dt_has_expiry,
-        can_upload: can && (['missing', 'uploaded', 'rejected'].includes(s.status) || (s.status === 'approved' && s.inherited)),
+        // 2600: a review-required photo slot reopens for upload only when it is missing or rejected (a rejected photo is replaced inside the same slot)
+        can_upload: can && ((reviewRequired ? ['missing', 'rejected'] : ['missing', 'uploaded', 'rejected']).includes(s.status) || (s.status === 'approved' && s.inherited)),
         blank_form_file_id: s.blank_form_file_id,
         valid_to: s.valid_to,
         determination_pending: s.determination_pending,
@@ -391,7 +426,7 @@ export class DocumentsService {
       SELECT * FROM (
         SELECT f.id::text AS id, f.slot_id::text AS slot_id, f.file_group_id::text AS file_group_id, f.version, f.is_current, f.original_name, f.stored_name, f.ext, f.mime_type,
           f.size_bytes, f.sha256, f.uploaded_by::text AS uploaded_by, f.uploaded_at, f.approved_date::text AS approved_date, f.capture_date, f.unknown_capture_date,
-          f.superseded_by::text AS superseded_by, f.withdrawn_at,
+          f.superseded_by::text AS superseded_by, f.withdrawn_at, f.qc_status, f.qc_reason, f.qc_by::text AS qc_by, f.qc_at,
           ${ORD} AS ord
         FROM document_files f WHERE f.slot_id = ANY(${slotIds}::uuid[])) x ORDER BY x.uploaded_at, x.id`);
   }
@@ -413,7 +448,12 @@ export class DocumentsService {
       capture_date: f.capture_date,
       unknown_capture_date: f.unknown_capture_date,
       superseded_by: f.superseded_by,
+      qc_status: (f.qc_status ?? 'pending') as DocumentFileDto['qc_status'],
+      qc_reason: f.qc_reason ?? null,
+      qc_at: f.qc_at ?? null,
     };
+    const qr = f.qc_by ? refs.get(f.qc_by) : undefined;
+    if (qr) dto.qc_by = qr;
     if (u) dto.uploaded_by = u;
     return dto;
   }
@@ -696,6 +736,33 @@ export class DocumentsService {
   }
 
   /** The upload checks and the store, for a slot of a task or of a register record (same rules, ADR 0008). */
+  /** 2600: the reviewer accepts or rejects the photos of one slot (a rejection needs a reason; the database returns the task and notifies the uploaders). */
+  async decidePhotos(auth: AuthContext, taskId: string, slotId: string, rawBody: unknown): Promise<{ accepted: number; rejected: number; returned: boolean }> {
+    const body = parse(photoDecisionSchema, rawBody);
+    await this.taskCtx(taskId);
+    if (!uuidSchema.safeParse(slotId).success) throw problems.notFound();
+    const r = await this.call(async () => {
+      const x = await this.db.tx.$queryRaw<{ r: { accepted: number; rejected: number; returned: boolean } }[]>(
+        Prisma.sql`SELECT doc_photo_decide(${slotId}::uuid, ${body.version ?? null}::int, ${JSON.stringify(body.decisions)}::jsonb) AS r`);
+      return (x[0] as { r: { accepted: number; rejected: number; returned: boolean } }).r;
+    });
+    void auth;
+    return r;
+  }
+
+  /** 2600: the QC queue, photo slots in review of review-required placements the caller can see (task visibility is the database's own region filter). */
+  async photoQueue(): Promise<{ items: PhotoQueueItem[] }> {
+    const rows = await this.db.tx.$queryRaw<{ slot_id: string; task_id: string; task_code: string; site_code: string; name_en: string; name_ar: string | null; candidate_label: string | null; version: number; files: PhotoQueueItem['files'] }[]>(Prisma.sql`
+      SELECT ds.id::text AS slot_id, t.id::text AS task_id, t.task_code, s.site_code, dt.name_en, dt.name_ar, ds.candidate_label, t.version,
+        (SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'original_name', f.original_name, 'mime_type', f.mime_type, 'qc_status', f.qc_status, 'uploaded_at', f.uploaded_at, 'uploaded_by', f.uploaded_by) ORDER BY f.uploaded_at), '[]'::jsonb)
+           FROM document_files f WHERE f.slot_id = ds.id AND f.is_current AND f.withdrawn_at IS NULL) AS files
+      FROM document_slots ds JOIN task_instances t ON t.id = ds.task_id JOIN sites s ON s.id = t.site_id
+      JOIN document_types dt ON dt.id = ds.doc_type_id
+      WHERE ds.status::text = 'in_review' AND t.state::text IN ('in_review', 'in_approval') AND doc_photo_review_required(ds.id)
+      ORDER BY t.updated_at, ds.id LIMIT 200`);
+    return { items: rows };
+  }
+
   async uploadInto(
     owner: SlotOwner, slot: DocumentSlotDto, file: { buffer: Buffer; originalname: string } | undefined, body: Record<string, unknown> | undefined,
     reload: () => Promise<DocumentSlotDto[]>,
@@ -719,6 +786,11 @@ export class DocumentsService {
     if (!formatAllowed(sn, slot.formats)) {
       const msg = `A ${sn.ext} file is not allowed here: use ${slot.formats.join(', ')}.`;
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'format_not_allowed', allowed: slot.formats }, errors: [{ path: '/file', code: 'format_not_allowed', message: msg }] });
+    }
+    if (slot.kind === 'photo' && slot.camera_only && !(sn.image && body?.capture_source === 'camera')) {
+      // 2600 (camera_only): a camera-only placement takes an image taken with the camera of the device (form field capture_source=camera), not a picked file
+      const msg = 'This photo placement takes a photo taken with the camera.';
+      throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'camera_only' }, errors: [{ path: '/file', code: 'camera_only', message: msg }] });
     }
     if (slot.kind === 'photo') {
       const pr = await this.photoRules(slotId);
