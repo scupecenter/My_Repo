@@ -19414,6 +19414,8 @@ export interface components {
             body: string;
             is_rejection_note?: boolean;
             mentions?: components["schemas"]["UserRef"][];
+            /** @description 0.15.3954. Records named in the comment that the caller can read; absent when none. */
+            refs?: components["schemas"]["CommentRecordRef"][];
             /** @description 0.15.247. One entry per emoji used on the comment, with the count and whether the caller reacted. */
             reactions?: components["schemas"]["CommentReaction"][];
             resolved?: components["schemas"]["CommentResolved"];
@@ -22738,6 +22740,26 @@ export interface components {
             filter_header?: boolean;
             card_csv?: boolean;
         };
+        /** @description 0.15.3954: name a record (site, task, site document, snag, issue, risk) in a comment, off by default (Settings > Notifications). */
+        UiCommentRefs: {
+            enabled?: boolean;
+        };
+        /** @description 0.15.3954 (LNK-2). Records the comment names. 422 `validation_failed` while the setting `comment_refs` is off. `#site:CODE` tokens in the body are resolved like `@1234`, and are plain text while the setting is off. A target the author cannot read is dropped silently. Only the author names records. */
+        CommentRefsInput: {
+            /** @enum {string} */
+            kind: "site" | "task" | "document" | "snag" | "issue" | "risk";
+            /** Format: uuid */
+            id: string;
+        }[];
+        CommentRecordRef: {
+            /** @enum {string} */
+            kind: "site" | "task" | "document" | "snag" | "issue" | "risk";
+            /** Format: uuid */
+            id: string;
+            label: string;
+            /** Format: uuid */
+            site_id?: string | null;
+        };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
         UiFieldPwa: {
             enabled: boolean;
@@ -22791,6 +22813,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            comment_refs?: components["schemas"]["UiCommentRefs"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -22814,6 +22837,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            comment_refs?: components["schemas"]["UiCommentRefs"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
@@ -28784,7 +28808,7 @@ export interface components {
             revoked_count: number;
         };
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule";
+        NotificationKind: "record_referenced" | "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -36283,6 +36307,7 @@ export interface operations {
                 "application/json": {
                     body: string;
                     mention_user_ids?: string[];
+                    mention_refs?: components["schemas"]["CommentRefsInput"];
                     /**
                      * Format: uuid
                      * @description 0.15.833. The first comment of the thread this one answers (a reply cannot be answered).
@@ -56865,6 +56890,7 @@ export interface operations {
                 "application/json": {
                     body: string;
                     mention_user_ids?: string[];
+                    mention_refs?: components["schemas"]["CommentRefsInput"];
                     /**
                      * Format: uuid
                      * @description 0.15.833. The first comment of the thread this one answers (a reply cannot be answered).

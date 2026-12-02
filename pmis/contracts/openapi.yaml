@@ -147,6 +147,7 @@ info:
     - 0.15.260 (2026-11-27): cross-register derive (migration 0363, mirror `db/sql/362_derive_rules.sql`). Additive. New `GET/PUT /settings/derive-rules` (the setting `derive.rules`: which value a register shows from another register; If-Match, reason, audited; field errors `unknown_key`, `unknown_register`, `same_register`, `unknown_field`, `duplicate`, `invalid`, `too_many`). `RegisterRecord.derived` carries the derived values of the record by output name; `procurement_contractor` of GECOL and HLC is now the seeded rule and keeps its shape. A derived value is computed on read from the configured source field of the matching source record only (never the record), needs no permission on the source register, is shown only for target records the caller may read, and each person's first read of a rule in 10 minutes is audited (`derive_disclosed`). No grant, role or permission change.
     - 0.15.225 (2026-11-27): Change Control names the order and the task it affects (migration 0325; CHANGELOG ChangeControlAffected). Additive. New optional fields `procurement_order_id` (an approved, active Procurement order of the same site that the caller may see; 422 `order_not_active`, `order_other_site`, `invalid`) and `affected_task_code` (a task code of the workflow; 422 `unknown_task`), checked on a version in entry only. New `GET /registers/change_control/order-options` (the order picker; Change Control view plus Procurement view). `GET /registers/{register_key}/{entity_id}/related` also lists the change requests that name an order, so the order shows a change-pending mark. No permission change.
     - 0.15.342 (2026-11-27): logistics depth, phase 3 (migration 0413, mirror `db/sql/412_logistics_rma.sql`). Additive. Reorder limits: `GET /warehouse/reorder-limits` (optional `below=true`) and `PUT /warehouse/reorder-limits/{item_id}` (System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; null level clears). Supplier returns (RMA): `GET /warehouse/rma`, `POST /warehouse/rma` (needs the warehouse create right) and `POST /warehouse/rma/{rma_id}/status`; tracking only, the stock still leaves quarantine through the existing returned-to-supplier exit. New schemas `ReorderLimit` and `WarehouseRma`. No permission change.
+    - 0.15.3954 (2026-12-03): LNK-2 Comment mentions beyond users (migration 3954, mirror `db/sql/3954_comment_record_refs.sql`). Additive, off by default. Comment bodies gain `mention_refs` (records: site, task, document, snag, issue, risk) and `#site:CODE` tokens; `Comment.refs` lists the named records the caller can read; `UiFeatures.comment_refs` {enabled}; the in-app notice `record_referenced` goes to followers of a named item. New table `comment_record_refs`. No new permission key or role.
     - 0.15.340 (2026-11-27): field mode, phase 1 (migration 0411, mirror `db/sql/410_field_pwa.sql`). Additive: `UiFeatures` and `UiFeaturesPatch` gain `field_pwa` (`UiFieldPwa`: the switch, off by default, the read-cache hours, the queue size, the largest photo, the retry interval); `POST /snags/{snag_id}/photos` and `POST /snags/{snag_id}/submit` accept `Idempotency-Key` (a replay of a queued action returns the first answer; kept in the API process for 24 h). No permission change; the server checks the rights again when a queued action is sent.
     - 0.15.341 (2026-11-27): the site map on real tiles, field mode phase 2 (migration 0412, mirror `db/sql/411_map_tiles.sql`; design note approved, option C). Additive: `UiFeatures` and `UiFeaturesPatch` gain `map` (`UiMap`: the switch, off by default; a same-origin tile URL template, empty by default; zoom range, attribution, start view). Only a path on this server is accepted, never another host, so the Content-Security-Policy is unchanged; tiles are served by the customer server. No endpoint, no permission change.
     - 0.15.244 (2026-11-27): list-value colours reach the register fields (item 15 of the improvement research, owner request 2026-11-27; no migration; CHANGELOG ListCellDisplay). Additive. `RegisterField.options[]` (and the child-list column options) gain the optional `colour` of the list value as set in Settings, Lists (#RRGGBB; absent when none). Display only: no permission, visibility, validation or stored-data change; a value keeps storing its code.
@@ -5104,6 +5105,7 @@ paths:
               properties:
                 body: { type: string, minLength: 1, maxLength: 4000 }
                 mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                mention_refs: { $ref: '#/components/schemas/CommentRefsInput' }
                 parent_id: { type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).' }
                 cell_key: { type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the task this comment is about.' }
       responses:
@@ -22344,6 +22346,7 @@ paths:
               properties:
                 body: {type: string, minLength: 1, maxLength: 4000}
                 mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                mention_refs: {$ref: '#/components/schemas/CommentRefsInput'}
                 parent_id: {type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).'}
                 cell_key: {type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the record this comment is about.'}
       responses:
@@ -28413,6 +28416,7 @@ components:
         body: { type: string }
         is_rejection_note: { type: boolean }
         mentions: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
+        refs: { type: array, items: { $ref: '#/components/schemas/CommentRecordRef' }, description: '0.15.3954. Records named in the comment that the caller can read; absent when none.' }
         reactions: { type: array, items: { $ref: '#/components/schemas/CommentReaction' }, description: '0.15.247. One entry per emoji used on the comment, with the count and whether the caller reacted.' }
         resolved: { $ref: '#/components/schemas/CommentResolved' }
         parent_id: { type: [string, 'null'], format: uuid, description: '0.15.833 (0833). The first comment of the thread this one answers; null for a first comment. One level only.' }
@@ -31661,6 +31665,31 @@ components:
       properties:
         filter_header: { type: boolean }
         card_csv: { type: boolean }
+    UiCommentRefs:
+      type: object
+      description: '0.15.3954: name a record (site, task, site document, snag, issue, risk) in a comment, off by default (Settings > Notifications).'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+    CommentRefsInput:
+      type: array
+      maxItems: 20
+      description: '0.15.3954 (LNK-2). Records the comment names. 422 `validation_failed` while the setting `comment_refs` is off. `#site:CODE` tokens in the body are resolved like `@1234`, and are plain text while the setting is off. A target the author cannot read is dropped silently. Only the author names records.'
+      items:
+        type: object
+        required: [kind, id]
+        additionalProperties: false
+        properties:
+          kind: { type: string, enum: [site, task, document, snag, issue, risk] }
+          id: { type: string, format: uuid }
+    CommentRecordRef:
+      type: object
+      required: [kind, id, label]
+      properties:
+        kind: { type: string, enum: [site, task, document, snag, issue, risk] }
+        id: { type: string, format: uuid }
+        label: { type: string }
+        site_id: { type: [string, 'null'], format: uuid }
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -31720,6 +31749,7 @@ components:
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        comment_refs: { $ref: '#/components/schemas/UiCommentRefs' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -31745,6 +31775,7 @@ components:
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        comment_refs: { $ref: '#/components/schemas/UiCommentRefs' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
         panel: { $ref: '#/components/schemas/UiPanel' }
@@ -37545,7 +37576,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule]
+      enum: [record_referenced, task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]

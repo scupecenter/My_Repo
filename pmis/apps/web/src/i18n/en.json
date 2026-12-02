@@ -3733,7 +3733,13 @@
     "placeholder": "Write a comment. Type @ and a name to mention someone",
     "hint": "A mention reaches only people who can see this item.",
     "people": "People",
-    "reached": "Reached"
+    "reached": "Reached",
+    "ref_site": "Site",
+    "ref_task": "Task",
+    "ref_document": "Document",
+    "ref_snag": "Snag",
+    "ref_issue": "Issue",
+    "ref_risk": "Risk"
   },
   "inbox": {
     "title": "Inbox",
@@ -10278,6 +10284,9 @@
     "records_recent_max": "Recent records remembered per screen",
     "charts_tones": "Chart and timeline colours",
     "charts_tone_n": "Colour {{n}}",
+    "comment_refs_title": "Records in comments",
+    "comment_refs_note": "Let people name a site, task, document, snag, issue or risk in a comment (type #site:CODE for a site). Off until you turn it on. Followers of the named item get one notice, only if they can read both. The name is shown only to people who can read the item.",
+    "comment_refs_enabled": "Allow naming records in comments",
     "my_day_title": "\"My day\" strip",
     "dd_title": "Derived dates",
     "dd_note": "Dates a form can work out from other dates. Everything is off until you switch it on. A date you type yourself is never replaced.",

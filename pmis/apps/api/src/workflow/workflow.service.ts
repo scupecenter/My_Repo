@@ -12,7 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { TS_TEXT, oneParam } from '../common/query';
 import { DbService } from '../db/db.service';
 import { setVia, viaSchema } from '../common/via';
-import { resolveMentions } from '../common/mentions';
+import { readRecordRefs, RECORD_REF_KINDS, resolveMentions, saveRecordRefs, type RecordRefDto } from '../common/mentions';
 import { DocumentsService } from '../documents/documents.service';
 import { assertListParents } from './list-parent';
 import { TaskDetailDto, TaskDetailService } from './task-detail.service';
@@ -68,6 +68,8 @@ const commentSchema = z
   .object({
     body: z.string().trim().min(1).max(4000),
     mention_user_ids: z.array(z.guid()).max(20).optional(),
+    /** LNK-2 (3954): records named in the comment */
+    mention_refs: z.array(z.object({ kind: z.enum(RECORD_REF_KINDS as [string, ...string[]]), id: z.guid() }).strict()).max(20).optional(),
     /** N-062 (0833): the top level comment this one answers, and the field it is about */
     parent_id: z.guid().optional(),
     cell_key: z.string().trim().min(1).max(80).optional(),
@@ -96,6 +98,8 @@ export interface CommentDto {
   body: string;
   is_rejection_note: boolean;
   mentions: UserRefDto[];
+  /** LNK-2 (3954): records named in the comment that the caller can read; absent when none */
+  refs?: RecordRefDto[];
   reactions: CommentReactionDto[];
   resolved: { at: Date; by: UserRefDto } | null;
   /** N-062 (0833): the first comment of the thread this one answers, or null; and the field it is about, or null */
@@ -290,6 +294,7 @@ export class WorkflowService {
                 AND w.level >= 2 AND w.created_at <= c.converted_at) AS previous_path
       FROM workflow_steps w WHERE w.task_id = ${taskId}::uuid ${after} ORDER BY w.created_at, w.id LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
+    const recordRefs = await readRecordRefs(this.db.tx, ids);
     const refs = await this.view.userRefs([...new Set(page.flatMap((r) => [r.acted_by, r.on_behalf_of]).filter((x): x is string => !!x))]);
     const last = page[page.length - 1];
     return {
@@ -351,6 +356,7 @@ export class WorkflowService {
         body: r.body,
         is_rejection_note: r.is_rejection_note,
         mentions: mentions.filter((m) => m.comment_id === r.id).map((m) => refs.get(m.user_id)).filter((x): x is UserRefDto => !!x),
+        ...(recordRefs.has(r.id) ? { refs: recordRefs.get(r.id) } : {}),
         reactions: [...byEmoji.entries()].map(([emoji, v]) => ({ emoji, count: v.count, mine: v.mine })),
         resolved: r.resolved_at ? { at: r.resolved_at, by: (r.resolved_by && refs.get(r.resolved_by)) || unknown } : null,
         parent_id: r.parent_id ?? null,
@@ -407,6 +413,7 @@ export class WorkflowService {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT wf_add_comment(${taskId}::uuid, ${body.body}::text, ${mentions}::uuid[])::text AS id`);
       id = rows[0]?.id ?? '';
+      await saveRecordRefs(this.db.tx, id, body.body, body.mention_refs as never);
       // N-062: a reply and/or a field; the same transaction, so a refused reply writes no comment
       if (body.parent_id || body.cell_key) {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT comment_thread_attach(${id}::uuid, ${body.parent_id ?? null}::uuid, ${body.cell_key ?? null}::text)`);

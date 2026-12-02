@@ -102,6 +102,13 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
     return (
       <div className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`} data-testid={`comment-${x.id}`}>
         <b>{x.author.display_name}</b>{x.cell_key && top ? <> <span className="chip bg-openBg text-openInk" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</span></> : null} · <CommentBody text={x.body} />
+        {!!x.refs?.length && (
+          <p className="mt-1 flex flex-wrap gap-1 text-xs" data-testid="comment-refs">
+            {x.refs.map((rf) => (rf.site_id
+              ? <a key={`${rf.kind}-${rf.id}`} className="rounded bg-slate-100 px-1.5 py-0.5 text-ink hover:underline" href={`/sites/${rf.site_id}`}>{t(`mention.ref_${rf.kind}`)}: {rf.label}</a>
+              : <span key={`${rf.kind}-${rf.id}`} className="rounded bg-slate-100 px-1.5 py-0.5 text-ink">{t(`mention.ref_${rf.kind}`)}: {rf.label}</span>))}
+          </p>
+        )}
         {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
         {(onReact || onToggleResolved || (threads && top)) && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>

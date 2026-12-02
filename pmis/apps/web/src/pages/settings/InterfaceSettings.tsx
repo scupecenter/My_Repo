@@ -177,6 +177,14 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-comment-refs">
+        <div>
+          <h2 className="font-bold">{t('ui.comment_refs_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.comment_refs_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-comment-refs-enabled" checked={v.comment_refs?.enabled === true} onChange={(e) => set('comment_refs', { enabled: e.target.checked })} />{t('ui.comment_refs_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/comment_refs/enabled" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
         <div>
           <h2 className="font-bold">{t('ui.cf_title')}</h2>
