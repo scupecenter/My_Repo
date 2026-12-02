@@ -34,10 +34,10 @@ CREATE TABLE public.what_if_scenarios (
 );
 CREATE TABLE public.what_if_adjustments (
   scenario_id uuid NOT NULL REFERENCES public.what_if_scenarios(id),
-  position integer NOT NULL CHECK (position BETWEEN 1 AND 20),
+  pos integer NOT NULL CHECK (pos BETWEEN 1 AND 20),
   kind text NOT NULL CHECK (kind IN ('supply_delay', 'shift', 'extra_crew')),
   params jsonb NOT NULL,
-  PRIMARY KEY (scenario_id, position)
+  PRIMARY KEY (scenario_id, pos)
 );
 
 ALTER TABLE public.what_if_scenarios ENABLE ROW LEVEL SECURITY;
@@ -228,7 +228,7 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object('id', s.id, 'name', s.name, 'note', s.note, 'freeze_id', s.freeze_id, 'region_id', s.region_id, 'version', s.version, 'summary', s.last_summary,
     'created_at', s.created_at, 'updated_at', s.updated_at,
-    'adjustment_list', coalesce((SELECT jsonb_agg(x.params ORDER BY x.position) FROM public.what_if_adjustments x WHERE x.scenario_id = s.id), '[]'::jsonb));
+    'adjustment_list', coalesce((SELECT jsonb_agg(x.params ORDER BY x.pos) FROM public.what_if_adjustments x WHERE x.scenario_id = s.id), '[]'::jsonb));
 END $$;
 
 -- Create (p_id NULL) or update a scenario. p_version is the version the caller read (required on update; a mismatch is precondition_failed). The adjustments are replaced as a list.
@@ -266,7 +266,7 @@ BEGIN
   END IF;
   FOR a IN SELECT value FROM jsonb_array_elements(adj) LOOP
     i := i + 1;
-    INSERT INTO public.what_if_adjustments (scenario_id, position, kind, params) VALUES (sid, i, a ->> 'kind', a);
+    INSERT INTO public.what_if_adjustments (scenario_id, pos, kind, params) VALUES (sid, i, a ->> 'kind', a);
   END LOOP;
   PERFORM public.log_audit_write(CASE WHEN p_id IS NULL THEN 'what_if_scenario_create' ELSE 'what_if_scenario_update' END, 'what_if_scenario', sid::text, NULL,
             jsonb_build_object('name', nm, 'adjustments', i, 'freeze_id', p_freeze, 'region_id', p_region), NULL, NULL, NULL);
