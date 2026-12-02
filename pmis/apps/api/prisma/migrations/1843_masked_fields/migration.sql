@@ -88,6 +88,9 @@ BEGIN
     IF char_length(coalesce(e ->> 'note_en', '')) > 200 OR char_length(coalesce(e ->> 'note_ar', '')) > 200 THEN
       PERFORM public.wfe_err1(('/fields/' || i || '/note'), 'invalid', 'A note is at most 200 characters.');
     END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(clean) c WHERE c ->> 'field' = e ->> 'field' AND c ->> 'scope' = e ->> 'scope') THEN
+      PERFORM public.wfe_err1(('/fields/' || i || '/field'), 'duplicate', 'Each field and scope pair is listed once.');
+    END IF;
     clean := clean || jsonb_build_object('field', e ->> 'field', 'scope', e ->> 'scope',
       'note_en', coalesce(e ->> 'note_en', ''), 'note_ar', coalesce(e ->> 'note_ar', ''));
     i := i + 1;
