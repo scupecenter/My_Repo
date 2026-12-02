@@ -152,6 +152,7 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/derived_dates/equipment_interval_months" />
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-gantt">
         <div>
           <h2 className="font-bold">{t('ui.gantt_title')}</h2>
