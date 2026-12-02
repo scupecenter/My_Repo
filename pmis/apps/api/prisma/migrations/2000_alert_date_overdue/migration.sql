@@ -1,5 +1,5 @@
 -- 2000_alert_date_overdue: the date_approaching alert (L5, 0700) can also fire for dates that are already past (m048, F4 follow-up 2: overdue notifications).
--- Mirror: db/sql/1999_alert_date_overdue.sql (kept identical to prisma/migrations/2000_alert_date_overdue/migration.sql).
+-- Mirror: db/sql/2000_alert_date_overdue.sql (kept identical to prisma/migrations/2000_alert_date_overdue/migration.sql).
 --
 --   date_approaching gains one optional param overdue_days 0..365 (default 0 = today's behaviour, nothing changes for saved rules). With it the rule fires
 --   for every current approved record of the register whose date field falls from overdue_days days ago up to days_before days ahead. The journal is the one
