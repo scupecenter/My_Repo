@@ -1,5 +1,5 @@
 -- 1162 (R2-11): emoji acknowledgements chosen in Settings, and a "needs your reply" state for @mentions on comments.
--- Mirror: db/sql/1161_comment_needs_reply.sql (kept byte-identical to apps/api/prisma/migrations/1162_comment_needs_reply/migration.sql).
+-- Mirror: db/sql/1162_comment_needs_reply.sql (kept byte-identical to apps/api/prisma/migrations/1162_comment_needs_reply/migration.sql).
 --   Additive: no table, no grant, role or permission change, nothing deleted, no comment is rewritten. Mentions (comment_mentions) and reactions
 --   (comment_reactions) already exist; this adds:
 --   1. The setting comments.settings = { emojis: [1 to 8 emoji], needs_reply_days: 1 to 365 }, default 👍 ✅ 👀 and 30 days. comment_settings_json() reads it
