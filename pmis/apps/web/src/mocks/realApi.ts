@@ -620,8 +620,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
-  ['get', '/entity-kinds'],
-  ['patch', '/settings/entity-kinds/:kind'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],
@@ -717,6 +715,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/workflow/versions/:version/migration-preview'],
   ['get', '/workflow/site-migrations'],
   ['get', '/settings/task-definitions'],
+  ['get', '/entity-kinds'],
+  ['patch', '/settings/entity-kinds/:kind'],
   // Contract 0.15.32 (F5, migration 0118; apps/api: kanban): the sites board, the tasks board (read only) and the WIP limits of the sites board.
   ['get', '/boards/sites'],
   ['get', '/boards/tasks'],
