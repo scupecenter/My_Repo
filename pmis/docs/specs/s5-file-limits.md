@@ -19,3 +19,7 @@ Setting `files.limits` in the existing `settings` table. Functions `file_limits_
 
 ## Not done on purpose
 Security limits (sessions, login, rates, import rows) stay in Settings > Security > Limits (`ops.limits`). Hard ceilings stay in code (200 MB, 5000 items).
+
+## Addendum (migration 2776): export link life
+
+`export_link_days` (1 to 90, default 7) is the fifth number in `files.limits`. A finished zip export stays available that many days. `doc_job_update` reads it instead of the fixed 7 days, so the default changes nothing. Register import rows and media export size already have settings (`register_import.max_rows`, `media_export_max_items`) and are not repeated. No table, key or permission.

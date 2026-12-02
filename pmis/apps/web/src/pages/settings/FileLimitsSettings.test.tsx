@@ -40,7 +40,7 @@ describe('Files and exports limits (Settings > Data)', () => {
   it('the server refuses a value outside its range, a missing reason and a stale version', async () => {
     await signIn('pm');
     const cur = await api.get<{ version: number }>('/settings/file-limits');
-    const ok = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200 };
+    const ok = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, export_link_days: 7 };
     const put = (b: Record<string, unknown>, version = cur.version) => api.put('/settings/file-limits', { version, body: { reason: 'Rules test', ...ok, ...b } });
     expect(await errCode(put({ company_file_max_mb: 201 }))).toBe('422:validation_failed');
     expect(await errCode(put({ media_export_max_items: 5 }))).toBe('422:validation_failed');
