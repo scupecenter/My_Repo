@@ -54,6 +54,7 @@ import { Absence } from '@/pages/Absence';
 import { AnnouncementResults } from '@/pages/AnnouncementResults';
 import { Announcements } from '@/pages/Announcements';
 import { Messages } from '@/pages/Messages';
+import { Support } from '@/pages/Support';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
 import { MyLabels } from '@/pages/MyLabels';
@@ -186,6 +187,7 @@ function staffRoutes() {
         <Route path="templates/master-import" element={<ReconciliationPage />} />
         <Route path="templates/mapping" element={<MappingRedirect />} />
         <Route path="absence" element={<Absence />} />
+        <Route path="support" element={<Support />} />
         <Route path="messages" element={<Messages />} />
         <Route path="messages/:threadId" element={<Messages />} />
         <Route path="admin/announcements" element={<Announcements />} />

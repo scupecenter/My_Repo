@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3400 (2026-12-02): Support tickets (migration 3400, mirror `db/sql/3400_support_tickets.sql`). Additive; the module switch `support_tickets.module` is OFF by default. New `GET/PUT /settings/support-tickets-module` (switch and receiving group) and `POST/GET /support-tickets`, `GET/PUT /support-tickets/{id}`. Every signed-in user submits and reads only their own tickets; the inbox (`scope=inbox`), the status and the reply are for System Admins and all-regions `settings` delegates. All 404 `not_found` on submit while the module is OFF. No table, grant, role or permission key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -572,6 +573,8 @@ tags:
     description: "Library menu (W5): Forms (generate, preview, print) and Archive (every site document by type, lifecycle, zip)."
   - name: forms
     description: "Generated forms DN, RN, PAC, FAC and snag list: template versions, numbering, PDFs."
+  - name: support
+    description: "Support tickets: in-system problem reports with an admin inbox (module switch, default OFF)."
   - name: warehouse
     description: "Item master, stock levels and movements (DN, RN, PL, OPEN, ADJ documents with lines and serials; reserved while pending, posted on approval)."
   - name: lists
@@ -12418,6 +12421,168 @@ paths:
               schema: {$ref: '#/components/schemas/DuplicateRowsSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/support-tickets-module:
+    get:
+      tags: [support]
+      operationId: getSupportTicketsModule
+      summary: The support tickets module switch (support_tickets.module)
+      description: |
+        0.15.3400. Every signed-in user may read it. `enabled` (default false); `group_id` is the existing group that receives new tickets (null = the System Admins). `can_edit` and `is_admin` are true for a System Admin or a delegate of `settings` for all regions.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicketsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [support]
+      operationId: setSupportTicketsModule
+      summary: Switch support tickets and choose the receiving group (reason, If-Match, audited)
+      description: |
+        0.15.3400. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. `group_id` must be an active group or null. Saving the values in force is 409 `invalid_transition`. Audited as `support_tickets_module_update`.
+      x-db-path: admin_set_support_tickets_module
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTicketsModuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicketsModule'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /support-tickets:
+    get:
+      tags: [support]
+      operationId: listSupportTickets
+      summary: The caller's own tickets, or the inbox of all tickets (administrators)
+      description: |
+        0.15.3400. `scope=mine` (default) lists the caller's own tickets; `scope=inbox` lists every ticket and is for System Admins and all-regions `settings` delegates (403 `action_forbidden`). The list never carries the screenshot. Newest first, at most 200.
+      x-db-path: support_tickets_list
+      parameters:
+      - name: scope
+        in: query
+        schema: {type: string, enum: [mine, inbox], default: mine}
+      - name: status
+        in: query
+        schema: {$ref: '#/components/schemas/SupportTicketStatus'}
+      responses:
+        '200':
+          description: The tickets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/SupportTicketRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [support]
+      operationId: createSupportTicket
+      summary: Report a problem
+      description: |
+        0.15.3400. Any signed-in user, while the module is ON (404 `not_found` while OFF). Multipart: `category`, `text` (3 to 5000), `context` (JSON text with page_url, register_key, record_id, role, browser, client_error_id) and an optional `file`, the screenshot (JPEG or PNG by its bytes, at most 600 KB; the browser downsizes it). The user, the time and the thread are set by the server. A Messages thread is opened between the person and the receiving group, and each receiver gets a `support_ticket_new` notification.
+      x-db-path: support_ticket_submit
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [category, text]
+              properties:
+                category: {$ref: '#/components/schemas/SupportTicketCategory'}
+                text: {type: string, minLength: 3, maxLength: 5000}
+                context: {type: string, maxLength: 4000}
+                file: {type: string, format: binary}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, thread_id]
+                properties:
+                  id: {type: string, format: uuid}
+                  thread_id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-tickets/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [support]
+      operationId: getSupportTicket
+      summary: One ticket, with its screenshot
+      description: |
+        0.15.3400. The person who reported it, or an administrator; anyone else gets 404.
+      x-db-path: support_ticket_get
+      responses:
+        '200':
+          description: The ticket.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [support]
+      operationId: setSupportTicket
+      summary: Set the status and write the reply (administrators)
+      description: |
+        0.15.3400. System Admins and all-regions `settings` delegates (403 `action_forbidden`). Status Open, In progress, Done or Rejected; a rejection needs a reply. A reply is also posted in the discussion thread and the person gets a `support_ticket_update` notification. Nothing to change is 409 `invalid_transition`. Audited as `support_ticket_set`.
+      x-db-path: support_ticket_set
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                status: {$ref: '#/components/schemas/SupportTicketStatus'}
+                reply: {type: string, maxLength: 5000}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -33530,6 +33695,66 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    SupportTicketCategory: {type: string, enum: [bug, data_error, access, slow, suggestion], description: '0.15.3400.'}
+    SupportTicketStatus: {type: string, enum: [open, in_progress, done, rejected], description: '0.15.3400.'}
+    SupportTicketsModule:
+      type: object
+      description: '0.15.3400. The setting `support_tickets.module`.'
+      required: [enabled, version, can_edit, is_admin]
+      properties:
+        enabled: { type: boolean, description: 'Default false.' }
+        group_id: { type: [string, 'null'], format: uuid, description: 'The group that receives new tickets; null = the System Admins.' }
+        group_name: { type: [string, 'null'] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+        is_admin: { type: boolean, description: 'May open the inbox.' }
+    SupportTicketsModuleInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        group_id: { type: [string, 'null'], format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    SupportTicketRow:
+      type: object
+      required: [id, category, status, text, created_at, has_screenshot, has_reply, version]
+      properties:
+        id: { type: string, format: uuid }
+        category: { $ref: '#/components/schemas/SupportTicketCategory' }
+        status: { $ref: '#/components/schemas/SupportTicketStatus' }
+        text: { type: string }
+        user_name: { type: [string, 'null'] }
+        page_url: { type: [string, 'null'] }
+        thread_id: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+        has_screenshot: { type: boolean }
+        has_reply: { type: boolean }
+        version: { type: integer }
+    SupportTicket:
+      type: object
+      required: [id, category, status, text, created_at, version]
+      properties:
+        id: { type: string, format: uuid }
+        category: { $ref: '#/components/schemas/SupportTicketCategory' }
+        status: { $ref: '#/components/schemas/SupportTicketStatus' }
+        text: { type: string }
+        admin_reply: { type: [string, 'null'] }
+        replied_at: { type: [string, 'null'] }
+        user_name: { type: [string, 'null'] }
+        role_label: { type: [string, 'null'] }
+        page_url: { type: [string, 'null'] }
+        register_key: { type: [string, 'null'] }
+        record_id: { type: [string, 'null'] }
+        browser: { type: [string, 'null'] }
+        captured_at: { type: [string, 'null'] }
+        client_error_id: { type: [string, 'null'] }
+        thread_id: { type: [string, 'null'], format: uuid }
+        screenshot: { type: [string, 'null'], description: 'A data URL (JPEG or PNG).' }
+        created_at: { type: string, format: date-time }
+        version: { type: integer }
     ImportsUploadPolicyInput:
       type: object
       additionalProperties: false
