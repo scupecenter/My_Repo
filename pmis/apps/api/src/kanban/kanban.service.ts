@@ -1,10 +1,10 @@
+import { fetchSiteHealthInputs, siteHealthOf } from '../common/site-health';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { likePattern } from '../common/cursor';
-import { ragColour } from '../common/rag';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { boolParam, oneParam } from '../common/query';
@@ -282,78 +282,12 @@ export class KanbanService {
       SELECT x.d::text AS d, cal_workdays_between(x.d, cal_today()) AS n FROM unnest(${days}::date[]) AS x(d)`);
     const ageOf = new Map(age.map((a) => [a.d, Math.max(0, Number(a.n ?? 0))]));
     const open = rows.filter((r) => !r.closed);
-    const timing = open.length ? await this.db.tx.$queryRaw<{ id: string; worst: number | null; at_l1: bigint; at_l2: bigint; late: bigint; open_total: bigint; due_late: bigint; slots_required: bigint; slots_filled: bigint }[]>(Prisma.sql`
-      WITH cur AS (SELECT * FROM unnest(${open.map((r) => r.id)}::uuid[], ${open.map((r) => r.col)}::text[]) AS c(site_id, col)),
-      ot AS (
-        SELECT c.site_id, ot.id AS task_id, ot.state::text AS state, ot.due_date, ot.sla_start_date, r.calendar_id, r.min_working_days, r.max_working_days, (r.id IS NOT NULL) AS has_rule
-        FROM cur c
-        JOIN task_instances ot ON ot.site_id = c.site_id AND ot.state IN ('open', 'entry', 'in_review', 'in_approval')
-        JOIN task_definitions otd ON otd.id = ot.task_def_id JOIN stage_definitions ost ON ost.id = otd.stage_id AND ost.code = c.col
-        LEFT JOIN sla_rules r ON r.id = ot.sla_rule_id
-      ), el AS (
-        -- the elapsed working days once per (start day, calendar)
-        SELECT k.sla_start_date, k.calendar_id, cal_workdays_between(k.sla_start_date, cal_today(), k.calendar_id) AS n
-        FROM (SELECT DISTINCT sla_start_date, calendar_id FROM ot WHERE has_rule AND sla_start_date IS NOT NULL) k
-      ), x AS (
-        SELECT ot.site_id, ot.task_id, ot.state, ot.due_date,
-          CASE WHEN el.n IS NULL THEN NULL ELSE sla_colour(el.n, ot.min_working_days, ot.max_working_days) END AS colour
-        FROM ot LEFT JOIN el ON ot.has_rule AND el.sla_start_date = ot.sla_start_date AND el.calendar_id IS NOT DISTINCT FROM ot.calendar_id
-      ), docs AS (
-        -- the mandatory document slots of the same tasks (the task-view rule: required = not not_required, filled = uploaded or beyond)
-        SELECT x.site_id, count(ds.id) FILTER (WHERE ds.status::text <> 'not_required') AS required,
-          count(ds.id) FILTER (WHERE ds.status::text IN ('uploaded', 'in_review', 'approved')) AS filled
-        FROM x JOIN document_slots ds ON ds.task_id = x.task_id JOIN document_types dt ON dt.id = ds.doc_type_id AND dt.is_mandatory
-        GROUP BY x.site_id
-      )
-      SELECT x.site_id::text AS id, max(CASE colour WHEN 'red' THEN 3 WHEN 'amber' THEN 2 WHEN 'green' THEN 1 END) AS worst,
-        count(*) FILTER (WHERE state IN ('open', 'entry')) AS at_l1, count(*) FILTER (WHERE state IN ('in_review', 'in_approval')) AS at_l2,
-        count(*) FILTER (WHERE colour = 'red') AS late,
-        count(*) AS open_total,
-        count(*) FILTER (WHERE x.due_date IS NOT NULL AND x.due_date < cal_today()) AS due_late,
-        coalesce(max(d.required), 0) AS slots_required, coalesce(max(d.filled), 0) AS slots_filled
-      FROM x LEFT JOIN docs d ON d.site_id = x.site_id GROUP BY x.site_id`) : [];
-    // ENG-19 (0.15.2860): the open snags of the shown sites (the dashboard quality rule: open, fix_uploaded, in_review), for the site health.
-    const snagRows = open.length ? await this.db.tx.$queryRaw<{ id: string; open: bigint }[]>(Prisma.sql`
-      SELECT sn.site_id::text AS id, count(*) AS open FROM snags sn
-      WHERE sn.site_id = ANY(${open.map((r) => r.id)}::uuid[]) AND sn.status::text IN ('open', 'fix_uploaded', 'in_review')
-      GROUP BY 1`) : [];
-    const snagsOf = new Map(snagRows.map((x) => [x.id, Number(x.open)]));
-    // ENG-19 (0.15.2860): the resolved site-health contexts of the shared thresholds store (each colours only while enabled).
-    const ragRows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
-    const siteCtx = (Array.isArray(ragRows[0]?.j) ? ragRows[0].j : []) as { code?: unknown; enabled?: unknown; green?: unknown; amber?: unknown; direction?: unknown }[];
-    const ctxOf = (code: string): { green: number; amber: number; direction: 'higher' | 'lower' } | null => {
-      const c = siteCtx.find((x) => x.code === code);
-      return c && c.enabled === true && typeof c.green === 'number' && typeof c.amber === 'number' && (c.direction === 'higher' || c.direction === 'lower')
-        ? { green: c.green, amber: c.amber, direction: c.direction }
-        : null;
-    };
-    const ctxTasks = ctxOf('site_tasks_late_pct');
-    const ctxSnags = ctxOf('site_open_snags');
-    const ctxDocs = ctxOf('site_docs_missing_pct');
-    const ctxSla = ctxOf('site_sla_breach_pct');
-    const healthOn = !!(ctxTasks || ctxSnags || ctxDocs || ctxSla);
-    const tm = new Map(timing.map((x) => [x.id, x]));
-    const pct = (part: number, total: number): number | null => (total > 0 ? Math.round((part * 1000) / total) / 10 : null);
-    const tone = (ctx: { green: number; amber: number; direction: 'higher' | 'lower' } | null, value: number | null): 'green' | 'amber' | 'red' | 'none' =>
-      ctx === null || value === null ? 'none' : ragColour(value, ctx.green, ctx.amber, ctx.direction);
-    const RANK: Record<'green' | 'amber' | 'red' | 'none', number> = { none: 0, green: 1, amber: 2, red: 3 };
+    // ENG-19 (0.15.2860): the site-health inputs come from the one shared file; the dashboard region rollup measures the same way.
+    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((r) => ({ id: r.id, col: r.col })));
+    const tm = sh.tm;
     return rows.map((r) => {
       const x = tm.get(r.id);
-      let health: 'green' | 'amber' | 'red' | null = null;
-      if (healthOn) {
-        // a site with no open task in its column still has a health when its snags colour it
-        const openTotal = Number(x?.open_total ?? 0);
-        const required = Number(x?.slots_required ?? 0);
-        const tones = [
-          tone(ctxTasks, x ? pct(Number(x.due_late), openTotal) : null),
-          tone(ctxSnags, snagsOf.get(r.id) ?? 0),
-          tone(ctxDocs, required > 0 ? pct(required - Number(x!.slots_filled), required) : null),
-          tone(ctxSla, x ? pct(Number(x.late), openTotal) : null),
-        ];
-        let worst: 'green' | 'amber' | 'red' | 'none' = 'none';
-        for (const t of tones) if (RANK[t] > RANK[worst]) worst = t;
-        health = worst === 'none' ? null : worst;
-      }
+      const health = siteHealthOf(sh, r.id);
       return {
         id: r.id,
         site_code: r.site_code,

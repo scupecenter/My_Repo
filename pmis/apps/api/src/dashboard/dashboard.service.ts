@@ -6,6 +6,8 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { ragColour, type RagDirection } from '../common/rag';
+import { fetchSiteHealthInputs, siteHealthOf } from '../common/site-health';
+import { siteStageCtes } from '../sites/sites.service';
 import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { applyContext } from '../logs/context';
@@ -264,8 +266,39 @@ export class DashboardService {
         items: ((delay.items ?? []) as Json[]).map((i) => ({ ...i, kind: i.kind ?? (i.external_party_id ? 'external' : i.party === 'unassigned' ? 'unassigned' : 'default_type') })),
         draft: true,
       },
-      regions: { items: r.regions ?? [] },
+      regions: { items: await this.withRegionSiteHealth(regions, (r.regions ?? []) as Json[]) },
     };
+  }
+
+  /**
+   * ENG-19 (0.15.2860): every region row of the regions card carries `site_health`, the worst site health of its sites
+   * (the same health the sites board shows, measured by the one shared file; the current stage comes from the shared
+   * siteStageCtes of GET /sites). null while every site-health context is off.
+   */
+  private async withRegionSiteHealth(regions: number[] | null, items: Json[]): Promise<Json[]> {
+    if (!items.length) return items;
+    const placed = await this.db.tx.$queryRaw<{ site_id: string; region_id: number; col: string | null; closed: boolean }[]>(Prisma.sql`
+      WITH vis AS (
+        SELECT s.id, s.region_id, s.workflow_version_id, s.overall_status::text AS overall_status
+        FROM sites s
+        WHERE s.is_active AND s.overall_status <> 'cancelled' ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`}
+      ), ${siteStageCtes()}
+      SELECT vis.id::text AS site_id, vis.region_id,
+        -- the column of the sites board: the current stage, else the first (a site whose stages are all na still shows its snags there)
+        CASE WHEN vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false)) THEN NULL
+          ELSE coalesce(ss.cur_stage, (SELECT st.code FROM stage_definitions st WHERE st.workflow_id = vis.workflow_version_id AND st.is_active ORDER BY st.seq LIMIT 1)) END AS col,
+        (vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false))) AS closed
+      FROM vis LEFT JOIN ss ON ss.site_id = vis.id`);
+    const open = placed.filter((x) => !x.closed && x.col !== null);
+    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })));
+    if (!sh.healthOn) return items.map((x) => ({ ...x, site_health: null }));
+    const RANK = { green: 1, amber: 2, red: 3 } as const;
+    const worst = new Map<number, 'green' | 'amber' | 'red'>();
+    for (const x of open) {
+      const tone = siteHealthOf(sh, x.site_id);
+      if (tone && (RANK[tone] > (worst.get(x.region_id) ? RANK[worst.get(x.region_id)!] : 0))) worst.set(x.region_id, tone);
+    }
+    return items.map((x) => ({ ...x, site_health: worst.get(Number(x.region_id)) ?? null }));
   }
 
   /** PUT /dashboard/pipeline-variant (Q116): the database checks the right (System Admin or dashboard administer), the value, and audits it. */

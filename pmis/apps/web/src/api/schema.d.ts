@@ -29647,6 +29647,11 @@ export interface components {
             no_holder?: number;
             progress_pct: number;
             health_score?: number | null;
+            /**
+             * @description 0.15.2860. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).
+             * @enum {string|null}
+             */
+            site_health?: "green" | "amber" | "red" | "null" | null;
             /** @description Sites that reached each milestone, by code. */
             by_milestone?: {
                 [key: string]: number;
@@ -30530,6 +30535,11 @@ export interface components {
              * @description 0.15.269 (migration 0545): the forecast completion date of the region from its remaining work and recent rate; null when it cannot be forecast.
              */
             forecast_date?: string | null;
+            /**
+             * @description 0.15.2860. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).
+             * @enum {string|null}
+             */
+            site_health?: "green" | "amber" | "red" | "null" | null;
             health_score?: number | null;
             /** @description Sites that reached each milestone, by code. */
             by_milestone?: {

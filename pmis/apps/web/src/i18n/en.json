@@ -4695,6 +4695,8 @@
       "velocity": "Velocity",
       "per_week": "%/week",
       "forecast": "100% forecast",
+      "site_health": "Sites",
+      "site_health_hint": "The worst site health of the region (Settings > RAG thresholds)",
       "empty": "No saved snapshots yet: the curve appears after the first weekly snapshot.",
       "chart_label": "Progress curve: {{list}}",
       "basis": "{{n}} saved weekly snapshots, values frozen at their dates."

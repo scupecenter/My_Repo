@@ -38425,6 +38425,7 @@ components:
         no_holder: { type: integer, description: 'Tasks with no eligible holder.' }
         progress_pct: { type: number }
         health_score: { type: [number, 'null'] }
+        site_health: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.2860. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).' }
         by_milestone: { type: object, additionalProperties: { type: integer }, description: 'Sites that reached each milestone, by code.' }
     KpiByRegion:
       type: object
@@ -39311,6 +39312,7 @@ components:
             cancelled: {type: integer}
         progress_pct: {type: number}
         forecast_date: {type: [string, 'null'], format: date, description: '0.15.269 (migration 0545): the forecast completion date of the region from its remaining work and recent rate; null when it cannot be forecast.'}
+        site_health: {type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.2860. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).'}
         health_score: {type: [number, 'null']}
         by_milestone: {type: object, additionalProperties: {type: integer}, description: 'Sites that reached each milestone, by code.'}
     DashboardExtras:
