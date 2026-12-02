@@ -508,6 +508,10 @@ export const registerHandlers = [
     invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 1 },
     cost: { currency: 'LYD', packages: [{ package: 'Civil', budget: 120000, baseline: 100000, committed: 60000, invoiced: 20000, forecast: 100000 }], unassigned_invoiced: 0, invoiced_by_region: [{ region_id: 1, name_en: 'Tripoli', name_ar: null, invoiced: 20000 }], lines_without_price: 0 },
   })),
+  http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
+    tolerance_pct: 5, grace_days: 30, currency: 'LYD',
+    match: { orders_checked: 0, flagged: 0, rows: [], truncated: false }, duplicates: { groups: 0, rows: [], truncated: false }, custody: { people: 0, rows: [] },
+  })),
   http.get(`${B}/finance-hub/budget`, () => HttpResponse.json({
     available: true, currency: 'LYD',
     lines: [
