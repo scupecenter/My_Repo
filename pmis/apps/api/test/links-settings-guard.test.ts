@@ -20,6 +20,13 @@ import { superDb } from './helpers';
  */
 type Baseline = Record<'no_links' | 'inline_options' | 'untyped_ref' | 'orphan_list', string[]>;
 const baseline = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'links-settings-baseline.json'), 'utf8')) as Baseline;
+/**
+ * Offenders that are accepted on purpose, each with a written reason (a boq line number is the register's own key, a serial number is a value,
+ * a system list types a column of a screen table). Unlike the baseline this is not debt: an entry needs a reason of at least 40 characters, and an entry
+ * that no longer offends also fails (remove it). Only untyped_ref and orphan_list can be accepted this way.
+ */
+type Reasons = { untyped_ref: Record<string, string>; orphan_list: Record<string, string> };
+const reasons = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'links-settings-reasons.json'), 'utf8')) as Reasons;
 
 let db: PgClient;
 /** Other test files create registers (custom_*) and lists (F17..., P5Test..., Zl...) in the same database; they are not seed data, so they are not judged. */
@@ -41,7 +48,8 @@ beforeAll(async () => {
     SELECT f.register_key || '.' || f.code AS k FROM register_fields f
     JOIN register_definitions d ON d.register_key = f.register_key AND d.enabled AND d.is_active
     WHERE f.is_active AND NOT f.derived AND f.field_type = 'text' AND f.code ~ '(_id|_no)$'
-      AND NOT EXISTS (SELECT 1 FROM register_links l WHERE l.register_key = f.register_key AND l.field_code = f.code)`);
+      AND NOT EXISTS (SELECT 1 FROM register_links l WHERE l.register_key = f.register_key AND l.field_code = f.code)
+      AND NOT EXISTS (SELECT 1 FROM register_table_links t WHERE t.is_active AND t.register_key = f.register_key AND t.field_code = f.code)`);
   found.orphan_list = await q(`
     SELECT c.code AS k FROM list_catalogues c
     WHERE c.is_active AND NOT EXISTS (SELECT 1 FROM register_fields f WHERE f.list_catalogue = c.code)`);
@@ -51,18 +59,28 @@ afterAll(async () => { await db.end(); });
 const FIX: Record<keyof Baseline, string> = {
   no_links: 'declare at least one register_links row (Settings > Registers > Links) for the register, in the same PR',
   inline_options: 'move the options into a list catalogue (Settings > Registers > Lists) and set register_fields.list_catalogue',
-  untyped_ref: 'make the field a declared link (register_links), a picker type (user, site, ...) or mark it derived',
+  untyped_ref: 'make the field a declared link (register_links or register_table_links), a picker type (user, site, ...), mark it derived, or give a written reason in fixtures/links-settings-reasons.json',
   orphan_list: 'use the list in a register field, or remove it from the seed',
 };
 
 describe('links and Settings guard', () => {
   for (const cat of Object.keys(FIX) as (keyof Baseline)[]) {
     it(`${cat}: no new offender and no stale baseline entry`, () => {
-      const fresh = found[cat].filter((k) => !baseline[cat].includes(k));
+      const accepted = cat === 'untyped_ref' || cat === 'orphan_list' ? Object.keys(reasons[cat]) : [];
+      const fresh = found[cat].filter((k) => !baseline[cat].includes(k) && !accepted.includes(k));
       const stale = baseline[cat].filter((k) => !found[cat].includes(k));
       if (fresh.length || stale.length) console.log(`links-settings-guard ${cat} offenders now: ${JSON.stringify(found[cat])}`);
       expect(fresh, `new ${cat} (${FIX[cat]})`).toEqual([]);
       expect(stale, `baseline entries of ${cat} that no longer offend: remove them from fixtures/links-settings-baseline.json`).toEqual([]);
+    });
+  }
+
+  for (const cat of ['untyped_ref', 'orphan_list'] as const) {
+    it(`${cat}: every accepted entry has a reason and still offends`, () => {
+      const entries = Object.entries(reasons[cat]);
+      expect(entries.filter(([, why]) => why.trim().length < 40).map(([k]) => k), 'accepted entries need a written reason of 40+ characters').toEqual([]);
+      expect(entries.map(([k]) => k).filter((k) => !found[cat].includes(k)), 'reasons that no longer offend: remove them from fixtures/links-settings-reasons.json').toEqual([]);
+      expect(entries.map(([k]) => k).filter((k) => baseline[cat].includes(k)), 'an entry is either baseline debt or a reasoned acceptance, not both').toEqual([]);
     });
   }
 });
