@@ -27209,6 +27209,10 @@ export interface components {
              * @description Optional expiry date of the item (1367). The expiry radar notices the Warehouse Matrix holders 30, 14 and 7 days before it.
              */
             expiry_date?: string | null;
+            /** @description 0.15.2782. Optional cost of one unit, in `cost_currency`. Nothing is converted. */
+            unit_cost?: number | null;
+            /** @description 0.15.2782. An active currency of Settings > Currencies; null = the base currency. */
+            cost_currency?: string | null;
             /** @description The Project Status item code the received quantity feeds (D65). */
             progress_item_code?: string | null;
             need_rules?: components["schemas"]["NeedRule"][];

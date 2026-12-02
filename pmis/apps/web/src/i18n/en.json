@@ -3221,6 +3221,9 @@
     "none": "No column is locked."
   },
   "wh": {
+    "unit_cost": "Unit cost",
+    "cost_currency": "Cost currency",
+    "cost_hint": "Optional. Empty cost means none; the currency defaults to the base currency. Nothing is converted.",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
     "gate_note": "Every time a posted delivery or return note passes the gate of its site, it is logged here.",
