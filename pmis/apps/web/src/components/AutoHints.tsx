@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import i18n from 'i18next';
 
 /**
  * Hover hints everywhere (owner request 2026-11-26; DAY1-2: every button, not only icon-only ones). Native `title` is the system default for a hover hint.
@@ -10,11 +11,18 @@ import { useEffect } from 'react';
 const MAX = 120;
 const SELECTOR = 'button, a[href], [role="button"], [role="tab"]';
 
+/** The name of the control, then what it does now: switched on or off, open or closed, or not available at the moment. */
 export function hintFor(el: Element): string {
   const name = el.getAttribute('aria-label')?.trim();
-  if (name) return name;
-  const txt = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-  return txt.length > MAX ? `${txt.slice(0, MAX - 1)}…` : txt;
+  const raw = name || (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const base = raw.length > MAX ? `${raw.slice(0, MAX - 1)}…` : raw;
+  if (!base) return '';
+  const state = (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true' ? i18n.t('hints.unavailable')
+    : el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-checked') === 'true' ? i18n.t('hints.on')
+    : el.getAttribute('aria-pressed') === 'false' || el.getAttribute('aria-checked') === 'false' ? i18n.t('hints.off')
+    : el.getAttribute('aria-expanded') === 'true' ? i18n.t('hints.open')
+    : el.getAttribute('aria-expanded') === 'false' ? i18n.t('hints.closed') : '';
+  return state ? `${base} (${state})` : base;
 }
 
 function give(el: Element | null) {

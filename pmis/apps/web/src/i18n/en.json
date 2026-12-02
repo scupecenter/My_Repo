@@ -9564,6 +9564,7 @@
     "saved_n": "{{count}} records saved",
     "pending_chip": "Pending"
   },
+  "hints": {"unavailable": "not available now", "on": "on", "off": "off", "open": "open", "closed": "closed"},
   "pendingChanges": {
     "title": "Changes waiting for approval",
     "draft": "Draft",

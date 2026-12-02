@@ -9652,6 +9652,7 @@
     "saved_n": "تم حفظ {{count}} سجل",
     "pending_chip": "معلّق"
   },
+  "hints": {"unavailable": "غير متاح حالياً", "on": "مفعّل", "off": "متوقف", "open": "مفتوح", "closed": "مغلق"},
   "pendingChanges": {
     "title": "تغييرات بانتظار الاعتماد",
     "draft": "مسودة",
