@@ -1,5 +1,5 @@
 -- 1161 (FR-15): cycle time of the stages, median and 90th percentile, by region, contractor and site type, across all sites the caller may view.
--- Mirror: db/sql/1160_stage_times_breakdown.sql (kept byte-identical to apps/api/prisma/migrations/1161_stage_times_breakdown/migration.sql).
+-- Mirror: db/sql/1161_stage_times_breakdown.sql (kept byte-identical to apps/api/prisma/migrations/1161_stage_times_breakdown/migration.sql).
 --   Additive and read only: one function, no table, no setting, no grant or permission change. It reads the same stage rows as stage_times_report (0623):
 --   a stage is finished when every counted task that applies is approved; its days run from the first start to the last approval.
 --   The group is the region of the site, the contractor (the external party of the stage's latest dated task that has one, else "unassigned") or the
