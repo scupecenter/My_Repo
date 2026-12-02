@@ -1,6 +1,6 @@
 # FINAL-S5 part 3: approval limits per role and amount (draft spec, nothing built)
 
-Status: draft for the owner's review. This PR changes only this doc. The decision to spec it (D1) was relayed from the owner on 2026-12-01 13:22. The spec shows exactly what it would change in the approval path, for his review before any code.
+Status: draft for the owner's review. This PR changes only this doc. The spec shows exactly what it would change in the approval path, for his review before any code.
 
 ## What exists today
 - Approval is by levels: a register has `approval_levels` (1..3, from its Matrix row), a record has `current_level` and `state` (`entry`, `in_review`, `in_approval`, `approved`, `voided`); transitions `submit`, `review`, `approve`, `reject` (`registers.service.ts`, `POST /registers/:key/records/:id/approve`). Who may act at a level comes from the Matrix (L1/L2/L3 per row) and delegations. There is no amount in that decision today.
