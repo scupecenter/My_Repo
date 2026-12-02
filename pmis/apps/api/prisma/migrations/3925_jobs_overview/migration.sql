@@ -67,3 +67,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION jobs_overview(text[], integer, boolean) TO pmis_app;
   END IF;
 END $$;
+
+-- U-06: the menu entry of the Jobs screen (/my-jobs), work heading. A catalogue row only: no permission key, every signed-in user sees it.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
+  ('my_jobs', 'work', 268, '3925')
+ON CONFLICT (key) DO NOTHING;

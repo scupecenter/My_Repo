@@ -17,3 +17,6 @@ The Jobs screen at `/my-jobs` (`pages/MyJobs.tsx`, `api/jobs.ts`, mock `handlers
 
 ## Rollout
 Additive function. No table, RLS or new permission key (admin.system_log exists). EXECUTE: `jobs_overview(text[], integer, boolean)` to pmis_definer and pmis_app, revoked from PUBLIC.
+
+## Menu entry (added with the follow-up)
+`my_jobs` is a new row of `nav_item_catalogue` (heading `work`, ord 268, added in 3925; same migration, no permission key). `GET /me` adds it to `effective.nav` for every active user. The web NAV lists it after Capacity planning. Role menu hiding and the shared layout work as for any other entry.

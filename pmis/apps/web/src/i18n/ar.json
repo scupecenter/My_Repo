@@ -457,6 +457,7 @@
     "inbox": "صندوق الوارد",
     "workload": "حمل العمل",
     "capacity": "تخطيط القدرات",
+    "my_jobs": "مهامي الخلفية",
     "status_updates": "تحديثات الحالة",
     "group_logs": "السجلات والمراقبة",
     "logs.field_changes": "تغييرات الحقول",

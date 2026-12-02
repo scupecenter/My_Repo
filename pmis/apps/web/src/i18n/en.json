@@ -457,6 +457,7 @@
     "inbox": "Inbox",
     "workload": "Workload",
     "capacity": "Capacity planning",
+    "my_jobs": "My jobs",
     "status_updates": "Status updates",
     "group_logs": "Logs & monitoring",
     "logs.field_changes": "Field changes",
