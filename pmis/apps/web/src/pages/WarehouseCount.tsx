@@ -41,7 +41,7 @@ export function WarehouseCount() {
     const serialItems = new Set((serials.data?.items ?? []).map((s) => s.item_id));
     return (stock.data?.items ?? []).filter((s) => s.site_id === null).map((s) => ({ ...s, serial: serialItems.has(s.item_id) }));
   }, [stock.data, serials.data]);
-  const byCode = useMemo(() => new Map(rows.map((r) => [r.item_code.toUpperCase(), r])), [rows]);
+  const byCode = useMemo(() => new Map(rows.map((r) => [(r.item_code ?? '').toUpperCase(), r])), [rows]);
   const expectedSerials = useMemo(() => (serials.data?.items ?? []).filter((s) => s.status === 'In Stock'), [serials.data]);
   const serialByNo = useMemo(() => new Map((serials.data?.items ?? []).map((s) => [s.serial_no, s])), [serials.data]);
 
@@ -121,7 +121,7 @@ export function WarehouseCount() {
       </div>
       <QueryFallback queries={[stock, serials]} testid="whc-loading" />
       {stock.data && serials.data && (
-        <StandardTable<CountRow> screen="warehouse-count" testid="whc-table" cols={stdCols} rows={rows} rowId={(r) => r.item_id} rowTestId={(r) => `whc-row-${r.item_code}`}
+        <StandardTable<CountRow> screen="warehouse-count" exportName="warehouse-count" testid="whc-table" cols={stdCols} rows={rows} rowId={(r) => r.item_id} rowTestId={(r) => `whc-row-${r.item_code}`}
           empty={t('wh.empty')} noun="items" />
       )}
       {(unexpected.length > 0 || unknown.length > 0) && (

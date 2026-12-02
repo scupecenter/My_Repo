@@ -12,11 +12,12 @@ const ctor = (): DetectorCtor | null => (typeof window !== 'undefined' ? ((windo
  * Scan a barcode, QR code or serial label with the phone or laptop camera and hand the text to the field next to it (`onScan`).
  * A hardware scanner needs nothing: it types into the field like a keyboard. Where the browser has no reader the button says so and the person types.
  */
-export function ScanButton({ onScan, testId = 'scan', label }: { onScan: (value: string) => void; testId?: string; label?: string }) {
+export function ScanButton({ onScan, testId = 'scan', label, stayOpen = false }: { onScan: (value: string) => void; testId?: string; label?: string; stayOpen?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const last = useRef<{ v: string; at: number }>({ v: '', at: 0 });
   useEffect(() => {
     if (!open) return;
     const C = ctor();
@@ -47,7 +48,7 @@ export function ScanButton({ onScan, testId = 'scan', label }: { onScan: (value:
       } catch { setMsg(t('scan.denied')); }
     })();
     return () => { stop = true; window.clearTimeout(timer); stream?.getTracks().forEach((x) => x.stop()); };
-  }, [open, onScan, t]);
+  }, [open, onScan, stayOpen, t]);
   const name = label ?? t('scan.button');
   return (
     <>
