@@ -522,6 +522,8 @@ const DASH_CATALOGUE = {
     { code: 'activity_calendar', label_en: 'Activity heat calendar: deliveries, approvals and issues per day', label_ar: 'تقويم النشاط الحراري: التسليمات والموافقات والقضايا يوميًا' },
     { code: 'hub_cards', label_en: 'Hub tiles: open work, stock, quality, safety, test pass rate, contractors, finance', label_ar: 'بطاقات المراكز: العمل المفتوح والمخزون والجودة والسلامة ونسبة نجاح الاختبار والمقاولون والمالية' },
     { code: 'kpi_disciplines', label_en: 'KPI tiles per discipline: design, procurement, civil, TE, handover, power and fiber', label_ar: 'مؤشرات لكل تخصص: التصميم والمشتريات والمدني والتركيبات والتسليم والكهرباء والألياف' },
+    { code: 'sites_treemap', label_en: 'Treemap: sites by region and status', label_ar: 'خريطة شجرية: المواقع حسب المنطقة والحالة' },
+    { code: 'pipeline_funnel', label_en: 'Pipeline funnel', label_ar: 'قمع المسار' },
     { code: 'ops_phase', label_en: 'Phase scope: sites per project phase, progress and derived targets', label_ar: 'نطاق المراحل: المواقع لكل مرحلة والتقدم والمستهدفات المشتقة' },
     { code: 'ops_invoices', label_en: 'Invoices: ages, due dates and overdue', label_ar: 'الفواتير: الأعمار وتواريخ الاستحقاق والمتأخر' },
     { code: 'ops_warehouse', label_en: 'Warehouse: movements waiting for entry, review or approval', label_ar: 'المخازن: الحركات بانتظار الإدخال أو المراجعة أو الاعتماد' },
@@ -586,7 +588,7 @@ const obView = () => ({ enabled: obState.enabled, locked: false, version: obStat
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
 const GOALS_CATALOGUE = {
   metrics: [{ code: 'MS1', label_en: 'Site acceptance', label_ar: 'قبول الموقع' }, { code: 'MS6', label_en: 'On-Air', label_ar: 'الربط On-Air' }],
-  regions: [{ id: 1, code: 'Tripoli', name_en: 'Tripoli', name_ar: 'طرابلس' }, { id: 5, code: 'Benghazi', name_en: 'Benghazi', name_ar: 'بنغازي' }],
+  regions: [{ id: 1, code: 'R1', name_en: 'Region 1', name_ar: 'منطقة 1' }, { id: 5, code: 'R5', name_en: 'Region 5', name_ar: 'منطقة 5' }],
   periods: ['month', 'quarter', 'year'],
 };
 type MockGoal = { id: string; name_en: string; name_ar?: string | null; metric: string; region_id?: number | null; period: 'month' | 'quarter' | 'year'; target: number; active?: boolean };
@@ -620,7 +622,7 @@ const BIN = {
 const MATRIX_COVERAGE = {
   workflow_version: 1,
   as_of: '2026-11-27T12:00:00.000Z',
-  regions: [{ id: 1, code: 'Tripoli', name_en: 'Tripoli', name_ar: null }, { id: 2, code: 'Middle', name_en: 'Middle', name_ar: null }],
+  regions: [{ id: 1, code: 'R1', name_en: 'Region 1', name_ar: null }, { id: 2, code: 'R2', name_en: 'Region 2', name_ar: null }],
   summary: { cells: 8, ok: 5, empty: 2, no_active_holder: 1 },
   modules_without_grants: [{ module_key: 'invoices', name_en: 'Invoices', registers: [{ register_key: 'invoices', name_en: 'Invoices', name_ar: 'الفواتير' }] }],
   rows: [
@@ -1299,6 +1301,7 @@ export const settingsHandlers = [
     const j = { ...cur, can_edit: isAdmin() };
     return HttpResponse.json(j, tag(j.version));
   }),
+
   http.get(`${B}/capacity/levelling`, () => {
     const g = guard(); if (g) return g;
     const c = capacityPlan();
@@ -1319,7 +1322,8 @@ export const settingsHandlers = [
       if (cap === 0) return { capacity_days: 0, demand_days: dem, load_pct: null, status: 'over' as const };
       const l = Math.round((dem / cap) * 100); return { capacity_days: cap, demand_days: dem, load_pct: l, status: l > 100 ? 'over' as const : l > 85 ? 'tight' as const : 'ok' as const };
     };
-    const regionNames = ['', 'Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha'];
+
+    const regionNames = ['', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'];
     const ids = [...new Set(c.crews.map((x) => x.region_id))].filter((id) => !only || String(id) === only).sort();
     const regions = ids.map((id) => {
       const crews = c.crews.filter((x) => x.region_id === id);

@@ -315,6 +315,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/notification-prefs/decisions'],
   ['get', '/admin/notification-personal'],
   ['put', '/admin/notification-personal'],
+  ['get', '/admin/notification-escalation'],
+  ['put', '/admin/notification-escalation'],
   ['get', '/admin/web-push'],
   ['patch', '/me/preferences'],
   ['post', '/me/password'],
@@ -560,6 +562,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
   ['get', '/capacity/plan'],
+
   ['get', '/capacity/levelling'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
   // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
@@ -679,6 +682,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/links'],
   ['get', '/registers/:key/link-suggest/:field'],
   ['get', '/registers/:key/link-options/:field'],
+  ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
   ['get', '/settings/register-rules'],

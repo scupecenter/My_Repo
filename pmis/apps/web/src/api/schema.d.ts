@@ -112,6 +112,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notification-escalation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notify-only escalation steps (System Admin)
+         * @description 0.15.1010. Unread notices of a kind are passed up the manager line (`to_manager`, one person per step up to `max_steps`) or to the holders of a role (`to_role`, one step), only to people whose role assignment covers the record. Empty by default (off). The ETag is the version.
+         */
+        get: operations["getNotificationEscalation"];
+        /**
+         * Replace the escalation steps (audited, reason required)
+         * @description 0.15.1010. Send `If-Match`. The whole list is replaced; an empty list turns escalation off.
+         */
+        put: operations["setNotificationEscalation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/push": {
         parameters: {
             query?: never;
@@ -9626,6 +9650,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{key}/save-warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The conflicts a draft record would meet later (0.15.1626)
+         * @description 0.15.1626 (L7, migration 1626). Read only warnings for a draft of Procurement or Dismantle: `team_scope`, `no_contract`, `permit_expired`. Other registers return an empty list. A warning never blocks a save. Needs the view of the register.
+         */
+        get: operations["getRegisterSaveWarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{key}/link-options/{field}": {
         parameters: {
             query?: never;
@@ -16641,6 +16685,19 @@ export interface components {
                 allow_dnd?: boolean;
                 dedupe_minutes?: number;
             };
+        };
+        NotificationEscalationStep: {
+            kind: string;
+            after_hours: number;
+            /** @description The default target: the manager line (users.manager_id). */
+            to_manager?: boolean;
+            /** @description A role code or English name; one step. */
+            to_role?: string;
+            max_steps?: number;
+        };
+        NotificationEscalation: {
+            version: number;
+            steps: components["schemas"]["NotificationEscalationStep"][];
         };
         NotificationPersonalSettings: {
             allow_personal: boolean;
@@ -31204,6 +31261,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPersonalSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationEscalation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEscalation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationEscalation: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    steps: components["schemas"]["NotificationEscalationStep"][];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationEscalation"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -47847,6 +47961,41 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterSaveWarnings: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                /** @description The draft data as a JSON object, up to 4000 characters. */
+                data?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warnings: {
+                            /** @enum {string} */
+                            kind: "team_scope" | "no_contract" | "permit_expired";
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

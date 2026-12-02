@@ -134,6 +134,7 @@ export type DashboardFinanceReaders = S['DashboardFinanceReaders'];
 export type UiBrand = S['UiBrand'];
 export type CapacityPlanSettings = S['CapacityPlanSettings'];
 export type CapacityPlan = S['CapacityPlan'];
+
 export type CapacityLevelling = S['CapacityLevelling'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
