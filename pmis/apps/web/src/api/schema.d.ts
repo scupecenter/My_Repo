@@ -18514,6 +18514,8 @@ export interface components {
             announcement_count?: number;
             /** @description 0.15.4281. Tasks that wait on this role (ball in court). A role used by a task is a protected reference (role_in_use). */
             task_count?: number;
+            /** @description 0.15.4282. Staff registry visibility entries (allow or deny) that name this role. A role used by one is a protected reference (role_in_use). */
+            staff_visibility_count?: number;
             version?: number;
         };
         RoleInput: {
@@ -18669,6 +18671,8 @@ export interface components {
             announcement_count?: number;
             /** @description 0.15.4281. Tasks that wait on this group (ball in court). */
             task_count?: number;
+            /** @description 0.15.4282. Staff registry visibility entries (allow or deny) that name this group. */
+            staff_visibility_count?: number;
             version?: number;
         };
         GroupDetail: components["schemas"]["Group"] & {

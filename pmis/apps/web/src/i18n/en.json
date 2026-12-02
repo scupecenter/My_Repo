@@ -1382,6 +1382,8 @@
     "saved": "Template saved"
   },
   "roles": {
+    "staff_visibility": "Registry visibility: {{count}}",
+    "staff_visibility_tip": "Staff registry email and phone visibility entries that name this role. A role used by one is a protected reference.",
     "tasks": "Tasks waiting: {{count}}",
     "tasks_tip": "Tasks that wait on this role. A role used by a task is a protected reference.",
     "announcements": "Announcements: {{count}}",
@@ -1436,6 +1438,8 @@
     "dash_hint": "Default: all tabs, nothing hidden. A user with several roles gets the tabs of all of them. This does not change any permission."
   },
   "groups": {
+    "staff_visibility": "Registry visibility: {{count}}",
+    "staff_visibility_tip": "Staff registry email and phone visibility entries that name this group.",
     "tasks": "Tasks waiting: {{count}}",
     "tasks_tip": "Tasks that wait on this group.",
     "announcements": "Announcements: {{count}}",
