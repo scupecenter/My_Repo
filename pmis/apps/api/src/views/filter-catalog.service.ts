@@ -1,3 +1,4 @@
+import { linkFilterKey } from './link-filter-key';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AccessService } from '../access/access.service';
@@ -700,8 +701,8 @@ export class FilterCatalogService {
       const grp: FilterGroupInfo = { key: `g:link_${l.field_code}`.slice(0, 60), label_en: `Through ${l.flabel_en ?? l.field_code}: ${l.tname_en}`, label_ar: `عبر ${l.flabel_ar ?? l.flabel_en ?? l.field_code}: ${l.tname_ar ?? l.tname_en}` };
       for (const f of tf) {
         const t = typeOf(f.field_type);
-        const k = `lk_${l.field_code}__${f.code}`;
-        if (!t || !CODE.test(f.code) || !CODE.test(l.field_code) || !CODE.test(k)) continue;
+        const k = linkFilterKey(l.field_code, f.code);
+        if (!t || !k) continue;
         const expr = Prisma.sql`(SELECT reg_data_for(lt.id, lt.register_key, lt.record_type, lt.entity_id, lt.data) ->> ${f.code} FROM register_records lt
           WHERE lt.register_key = ${l.target_register} AND lt.is_current AND lt.entity_id::text = (${data} ->> ${l.field_code}) LIMIT 1)`;
         out.push(field(k, f.label_en, f.label_ar ?? f.label_en, t, typed(expr, t), undefined, grp));
