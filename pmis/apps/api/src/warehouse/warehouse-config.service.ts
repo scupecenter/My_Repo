@@ -271,7 +271,7 @@ export class WarehouseConfigService {
   }
 
   /** 1517 (WH-11): the active supplier parties for the picker of the RMA form. */
-  async rmaSuppliers(auth: AuthContext): Promise<{ items: { id: string; name: string }[] }> {
+  async rmaSuppliers(_auth: AuthContext): Promise<{ items: { id: string; name: string }[] }> {
     await this.access.requireRegions("warehouse", "view");
     const rows = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(
       Prisma.sql`SELECT id::text AS id, name FROM external_parties WHERE type = 'supplier' AND is_active ORDER BY name LIMIT 500`,
