@@ -101,3 +101,4 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 7. Next
 
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+- 2026-11-29 (test only): `apps/api/test/site-batch-async.test.ts` watches the large New sites batch sent in the background (202 processing, no second send, progress chunk by chunk, resume after an interruption, a failed row marked while the others go on, L1 send and L2 approve in the background). No migration, no runtime change. API tests need PostgreSQL.
