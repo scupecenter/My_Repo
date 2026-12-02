@@ -61,6 +61,12 @@ export function mapWfError(message: string): ProblemException | null {
       });
     case 'precondition_failed':
       return new ProblemException(412, 'precondition_failed', { detail: detail ?? 'The task changed since you read it. Reload and try again.' });
+    case 'voip_off':
+      // 2210 (M6): the VoIP section switch is off
+      return new ProblemException(409, 'voip_off', { detail: detail ?? 'The VoIP section is off for this company. A System Admin turns it on in Settings > Calls.' });
+    case 'cdr_off':
+      // 2210 (M6): the CDR webhook is off (the default); a PBX post is refused while it stays off
+      return new ProblemException(409, 'cdr_off', { detail: detail ?? 'The CDR import is off. A System Admin enables it in Settings > Calls.' });
     case 'action_forbidden':
       return new ProblemException(403, 'action_forbidden', { detail: detail ?? 'You are not allowed to do this.' });
     case 'not_eligible_holder':

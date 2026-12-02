@@ -16365,10 +16365,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voip/module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Calls section switch of the company
+         * @description 0.15.2210 (migration 2210). The `voip.module` setting: whether click-to-call and the call log are on, with `version` (the If-Match of changes), `updated_at` and `updated_by`. System Admin only (`admin.settings`); others get 403.
+         */
+        get: operations["getVoipModule"];
+        /**
+         * Switch the Calls section on or off (System Admin)
+         * @description 0.15.2210 (migration 2210). Flips the `voip.module` setting; a reason of at least 3 characters is required and the change is audited. Needs `If-Match` with the current version and a step-up. Off by default.
+         */
+        put: operations["setVoipModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voip/cdr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The CDR webhook state (never the token itself)
+         * @description 0.15.2210 (migration 2210). The `voip.cdr` setting: whether the PBX import is on and whether a token is set (`token_set`; the token itself is never returned), with `version` (the If-Match of changes). System Admin only.
+         */
+        get: operations["getCdrSettings"];
+        /**
+         * Switch the CDR webhook on or off (System Admin)
+         * @description 0.15.2210 (migration 2210). Flips the `voip.cdr` setting; turning it on needs a token first (422 otherwise). A reason of at least 3 characters is required, the change is audited, and the call needs `If-Match` and a step-up. Off by default.
+         */
+        put: operations["setCdrSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voip/cdr/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate the CDR webhook token (shown once)
+         * @description 0.15.2210 (migration 2210). Generates a new bearer token for the PBX webhook. The answer carries the plaintext `token` once; the database keeps only its SHA-256 hex. A reason of at least 3 characters and a step-up are required; the change is audited.
+         */
+        post: operations["regenCdrToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voip/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The call log (own rows; a System Admin sees all)
+         * @description 0.15.2210 (migration 2210). The stored call rows, newest first; `site_id`, `register_key` and `record_id` narrow the list, `limit` caps it (1-500, default 100). Answers 409 `voip_off` while the section is off; the caller needs the `calls.log` key.
+         */
+        get: operations["getCallLogs"];
+        put?: never;
+        /**
+         * Log a call by hand
+         * @description 0.15.2210 (migration 2210). Adds one manual row to the caller's call log (source `manual`), optionally linked to a site or a register record (both `register_key` and `record_id` together). Audited as `call_log_add`.
+         */
+        post: operations["addCallLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/cdr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PBX CDR import (public, bearer token)
+         * @description 0.15.2210 (migration 2210). The one public door: the PBX posts its bearer token and up to 1000 rows. Inert while the webhook is off (409 `cdr_off`, the default); a wrong token is 401. Each row is `direction` (in/out), `number`, `at`, `duration_sec`, `outcome` and an optional `external_id`, `user_id`, `site_id`, `register_key`/`record_id` and `note`; a row with an `(source, external_id)` pair already stored is counted as a duplicate, not written. Any invalid row refuses the whole post (422 with `errors[]` per row). Every import is audited as `cdr_import`.
+         */
+        post: operations["importCdr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        VoipModule: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
+        VoipModuleInput: {
+            enabled: boolean;
+            reason: string;
+        };
+        CdrSettings: {
+            enabled: boolean;
+            token_set: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            /** Format: uuid */
+            updated_by: string | null;
+        };
+        CdrSettingsInput: {
+            enabled: boolean;
+            reason: string;
+        };
+        CallLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string | null;
+            /** @enum {string} */
+            direction: "in" | "out";
+            number: string;
+            /** Format: date-time */
+            at: string;
+            duration_sec: number;
+            /** @enum {string} */
+            outcome: "answered" | "missed" | "voicemail" | "busy" | "failed";
+            site_id: number | null;
+            register_key: string | null;
+            record_id: string | null;
+            note: string;
+            /** @enum {string} */
+            source: "manual" | "pbx";
+            /** Format: date-time */
+            created_at: string;
+        };
+        CallLogInput: {
+            /** @enum {string} */
+            direction: "in" | "out";
+            number: string;
+            /** Format: date-time */
+            at?: string;
+            duration_sec?: number;
+            /** @enum {string} */
+            outcome?: "answered" | "missed" | "voicemail" | "busy" | "failed";
+            site_id?: number;
+            register_key?: string;
+            record_id?: string;
+            note?: string;
+        };
+        CdrImportInput: {
+            /** @description The bearer token of the webhook (stored as a SHA-256 hex). */
+            token: string;
+            rows: {
+                /** @enum {string} */
+                direction: "in" | "out";
+                number: string;
+                /** Format: date-time */
+                at?: string;
+                duration_sec?: number;
+                /** @enum {string} */
+                outcome?: "answered" | "missed" | "voicemail" | "busy" | "failed";
+                external_id?: string;
+                /** Format: uuid */
+                user_id?: string;
+                site_id?: number;
+                register_key?: string;
+                record_id?: string;
+                note?: string;
+            }[];
+        };
+        CdrImportResult: {
+            imported: number;
+            duplicates: number;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -17651,7 +17849,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable";
+        ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "voip_off" | "cdr_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -59988,6 +60186,228 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getVoipModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoipModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setVoipModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoipModuleInput"];
+            };
+        };
+        responses: {
+            /** @description The new switch state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoipModule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCdrSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The webhook state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdrSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCdrSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdrSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The new webhook state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdrSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    regenCdrToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The webhook state plus the one-time plaintext token. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdrSettings"] & {
+                        token: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCallLogs: {
+        parameters: {
+            query?: {
+                site_id?: number;
+                register_key?: string;
+                record_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallLog"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    addCallLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallLogInput"];
+            };
+        };
+        responses: {
+            /** @description The new row. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    importCdr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdrImportInput"];
+            };
+        };
+        responses: {
+            /** @description The import outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CdrImportResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };

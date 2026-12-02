@@ -24,6 +24,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'library', name_en: 'Library', screens: [{ key: 'library.forms', name_en: 'Forms (Documents: generate)' }, { key: 'library.archive', name_en: 'Archive' }], actions: ['view', 'create'] },
   { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
   { key: 'my_work', name_en: 'My Work', actions: ['view'] },
+  // 2210 (M6): the call log of the VoIP section; the doors of 2210 check app_can('calls.log', 'view'). No grant is seeded; a System Admin grants it per role.
+  { key: 'calls.log', name_en: 'Call log', actions: ['view'] },
   // 0149 (W7): My Work > Daily Plan; who edits and who locks is the Matrix row daily_plan (L1, L2), the unlock is the override overrides.unlock
   { key: 'daily_plan', name_en: 'Daily Plan', actions: ['view', 'export'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
