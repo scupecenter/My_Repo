@@ -36,6 +36,33 @@ export function rowText(row: HTMLElement): string {
   return src.map((c) => (c.textContent ?? '').trim()).filter(Boolean).join('\t');
 }
 
+/** The row keys beyond J and K (N-071): what each key drives on the row that has the focus. Only controls the row already carries are used. */
+export type RowKey = 'enter' | 'x' | 'e' | 'n' | 'space';
+export function rowKeyOf(e: { key: string }): RowKey | null {
+  if (e.key === 'Enter') return 'enter';
+  if (e.key === ' ') return 'space';
+  const k = e.key.toLowerCase();
+  return k === 'x' || k === 'e' || k === 'n' ? k : null;
+}
+
+/** The control of a row for an action key, or null when the row does not offer it (so nothing new becomes possible). */
+export function rowControl(row: HTMLElement, key: 'x' | 'e'): HTMLElement | null {
+  if (key === 'x') return row.querySelector<HTMLElement>('input[type="checkbox"]:not(:disabled)');
+  return row.querySelector<HTMLElement>('[data-row-edit],button[data-testid$="-edit"]:not(:disabled),a[data-testid$="-edit"]');
+}
+
+/** The "new" control of the grid that holds the row (a button whose test id ends with -new or -add, or marked data-row-new). */
+export function newControl(root: ParentNode = document): HTMLElement | null {
+  return root.querySelector<HTMLElement>('[data-row-new],button[data-testid$="-new"]:not(:disabled),button[data-testid$="-add"]:not(:disabled)');
+}
+
+/** Peek summary of a row: label and value pairs from its cells, empty cells dropped, at most 8. */
+export function rowPeek(row: HTMLElement): { label: string; value: string }[] {
+  const cells = Array.from(row.querySelectorAll<HTMLElement>('[data-col]'));
+  return cells.map((c) => ({ label: c.getAttribute('data-col-label') ?? c.getAttribute('data-col') ?? '', value: (c.textContent ?? '').trim() }))
+    .filter((c) => c.value && c.label !== 'rowno').slice(0, 8);
+}
+
 /** The actions a menu may offer, in menu order. An item exists only when the row, card or bar already holds an enabled control marked `data-ctx-action="<name>"`, so rights and locks stay where they are. */
 export const CTX_ACTIONS = ['edit', 'assign', 'status', 'duplicate', 'delete'] as const;
 export type CtxAction = (typeof CTX_ACTIONS)[number];

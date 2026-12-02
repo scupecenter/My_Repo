@@ -1,9 +1,10 @@
-import { Check, MessageSquare, ThumbsUp } from 'lucide-react';
+import { Check, CornerDownRight, MessageSquare, ThumbsUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
 import { useMyMentionGroups } from '@/api/notificationPersonal';
+import { useCommentThreadSettings } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
@@ -28,7 +29,7 @@ export function CommentBody({ text }: { text: string }) {
  * resolves like `mention_user_ids`. The server notifies and names only the people who can read the item, and says nothing about anyone else, so the list of names
  * under a saved comment is the truth about who was reached.
  */
-export function MentionBox({ onSend, pending, label }: { onSend: (body: string, mentionIds: string[]) => void; pending: boolean; label: string }) {
+export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (body: string, mentionIds: string[]) => void; pending: boolean; label: string; /** N-062: a second box on the page (a reply) gets its own test ids */ suffix?: string }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
@@ -51,11 +52,11 @@ export function MentionBox({ onSend, pending, label }: { onSend: (body: string, 
     <div className="relative mt-2">
       <UnsavedGuard scope="composers" dirty={!!text.trim()} label={t('ui.guard_comment')} onSave={() => { send(); return true; }} />
       <div className="flex gap-2">
-        <input className="input" data-testid="comment-input" aria-label={label} aria-autocomplete="list" aria-expanded={options.length + groupOptions.length > 0} placeholder={t('mention.placeholder')} value={text}
+        <input className="input" data-testid={`comment-input${suffix}`} aria-label={label} aria-autocomplete="list" aria-expanded={options.length + groupOptions.length > 0} placeholder={t('mention.placeholder')} value={text}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && options.length) { e.stopPropagation(); setText((x) => x.replace(/@[^\s@()]*$/, '')); } }} />
         {/* Item 14 widened: voice capture on the comment box of every record screen (tasks and register records share this box). Renders nothing without speech recognition. */}
         <DictateButton testid="comment-dictate" onText={(said) => setText((cur) => (cur.trim() ? `${cur.trim()} ${said}` : said))} />
-        <button className="btn" data-testid="comment-send" disabled={!text.trim() || pending} onClick={send}>{t('drawer.send')}</button>
+        <button className="btn" data-testid={`comment-send${suffix}`} disabled={!text.trim() || pending} onClick={send}>{t('drawer.send')}</button>
       </div>
       {slash.length > 0 && (
         <ul role="listbox" aria-label={t('slash.title')} data-testid="slash-list" className="card absolute inset-x-0 z-10 mt-1 p-1">
@@ -87,41 +88,76 @@ export function MentionBox({ onSend, pending, label }: { onSend: (body: string, 
  * A comment thread (task or register record): the list, the people each comment reached, and the box. The parent invalidates its own query after a send.
  * PM item 18 (0.15.247): each comment carries a 👍 "acknowledged" toggle and can be marked resolved; the parent passes the two handlers and
  * invalidates its own query after each toggle.
+ * N-062 (0.15.833): a comment can be answered (one level of replies, shown under it), and a comment can be about one field of the record (`cells` lists the
+ * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
-export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading }: {
-  items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[]) => void;
+export type CommentSendOpts = { parent_id?: string; cell_key?: string };
+export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells }: {
+  items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;
-  error?: ReactNode; heading?: string;
+  error?: ReactNode; heading?: string; cells?: { key: string; label: string }[];
 }) {
   const { t } = useTranslation();
+  const threads = useCommentThreadSettings().data?.enabled !== false;
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [cell, setCell] = useState('');
+  const known = new Set((items ?? []).map((x) => x.id));
+  // a reply sits under its first comment; a reply whose first comment is not in the list is shown as a comment of its own
+  const tops = (items ?? []).filter((x) => !x.parent_id || !known.has(x.parent_id));
+  const repliesOf = (id: string) => (items ?? []).filter((x) => x.parent_id === id);
+  const cellLabel = (k: string) => cells?.find((c) => c.key === k)?.label ?? k;
+  const row = (x: Comment, top: boolean) => {
+    const ack = x.reactions?.find((r) => r.emoji === '👍');
+    return (
+      <div className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`} data-testid={`comment-${x.id}`}>
+        <b>{x.author.display_name}</b>{x.cell_key && top ? <> <span className="chip bg-openBg text-openInk" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</span></> : null} · <CommentBody text={x.body} />
+        {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
+        {(onReact || onToggleResolved || (threads && top)) && (
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
+            {onReact && (
+              <button type="button" aria-pressed={!!ack?.mine} title={ack?.mine ? t('comment.react_ack') : t('comment.react')} data-testid={`comment-react-${x.id}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${ack?.mine ? 'border-openInk bg-openBg text-openInk' : 'border-line text-mute hover:bg-hover'}`}
+                onClick={() => onReact(x.id, '👍', !ack?.mine)}>
+                <ThumbsUp size={12} aria-hidden />{t('comment.react_ack')}{ack?.count ? <span className="font-semibold" data-testid={`comment-react-count-${x.id}`}>{ack.count}</span> : null}
+              </button>
+            )}
+            {threads && top && (
+              <button type="button" className="inline-flex items-center gap-1 text-mute underline hover:bg-hover" data-testid={`comment-reply-${x.id}`} title={t('comment.reply_tip')} aria-label={t('comment.reply_tip')}
+                aria-expanded={replyTo === x.id} onClick={() => setReplyTo(replyTo === x.id ? null : x.id)}>
+                <CornerDownRight size={12} aria-hidden />{t('comment.reply')}
+              </button>
+            )}
+            {onToggleResolved && top && (x.resolved ? (
+              <>
+                <span className="chip inline-flex items-center gap-1 bg-doneBg text-doneInk" data-testid={`comment-resolved-${x.id}`}><Check size={12} aria-hidden />{t('comment.resolved')} · {x.resolved.by.display_name}</span>
+                <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-reopen-${x.id}`} onClick={() => onToggleResolved(x.id, false)}>{t('comment.reopen')}</button>
+              </>
+            ) : (
+              <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-resolve-${x.id}`} onClick={() => onToggleResolved(x.id, true)}>{t('comment.resolve')}</button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
   return (
     <section aria-labelledby="dr-comments">
       <h3 id="dr-comments" className="mb-1 flex items-center gap-1 font-semibold"><MessageSquare size={14} />{heading ?? t('drawer.comments')}</h3>
       <ul data-testid="comment-list" className="space-y-1 text-sm">
-        {items?.map((x) => {
-          const ack = x.reactions?.find((r) => r.emoji === '👍');
+        {tops.map((x) => {
+          const replies = repliesOf(x.id);
           return (
-            <li key={x.id} className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`}>
-              <b>{x.author.display_name}</b> · <CommentBody text={x.body} />
-              {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
-              {(onReact || onToggleResolved) && (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
-                  {onReact && (
-                    <button type="button" aria-pressed={!!ack?.mine} title={ack?.mine ? t('comment.react_ack') : t('comment.react')} data-testid={`comment-react-${x.id}`}
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${ack?.mine ? 'border-openInk bg-openBg text-openInk' : 'border-line text-mute hover:bg-hover'}`}
-                      onClick={() => onReact(x.id, '👍', !ack?.mine)}>
-                      <ThumbsUp size={12} aria-hidden />{t('comment.react_ack')}{ack?.count ? <span className="font-semibold" data-testid={`comment-react-count-${x.id}`}>{ack.count}</span> : null}
-                    </button>
+            <li key={x.id}>
+              {row(x, true)}
+              {(replies.length > 0 || replyTo === x.id) && (
+                <ul className="ms-4 mt-1 space-y-1 border-s border-line ps-2" data-testid={`comment-replies-${x.id}`}>
+                  {replies.map((r) => <li key={r.id}>{row(r, false)}</li>)}
+                  {replyTo === x.id && (
+                    <li>
+                      <MentionBox suffix={`-reply-${x.id}`} label={t('comment.reply_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, { parent_id: x.id }); setReplyTo(null); }} />
+                    </li>
                   )}
-                  {onToggleResolved && (x.resolved ? (
-                    <>
-                      <span className="chip inline-flex items-center gap-1 bg-doneBg text-doneInk" data-testid={`comment-resolved-${x.id}`}><Check size={12} aria-hidden />{t('comment.resolved')} · {x.resolved.by.display_name}</span>
-                      <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-reopen-${x.id}`} onClick={() => onToggleResolved(x.id, false)}>{t('comment.reopen')}</button>
-                    </>
-                  ) : (
-                    <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-resolve-${x.id}`} onClick={() => onToggleResolved(x.id, true)}>{t('comment.resolve')}</button>
-                  ))}
-                </div>
+                </ul>
               )}
             </li>
           );
@@ -129,7 +165,15 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
         {loaded && !items?.length && <li className="text-mute">{t('drawer.no_comments')}</li>}
       </ul>
       {error && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="comment-error">{error}</p>}
-      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={onSend} />
+      {threads && !!cells?.length && (
+        <label className="mt-2 flex items-center gap-2 text-xs text-mute">{t('comment.about_field')}
+          <select className="input w-auto py-1 text-xs" data-testid="comment-cell" value={cell} onChange={(e) => setCell(e.target.value)}>
+            <option value="">{t('comment.about_none')}</option>
+            {cells.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+          </select>
+        </label>
+      )}
+      <MentionBox label={t('drawer.comment_label')} pending={pending} onSend={(body, ids) => { onSend(body, ids, threads && cell ? { cell_key: cell } : undefined); setCell(''); }} />
     </section>
   );
 }

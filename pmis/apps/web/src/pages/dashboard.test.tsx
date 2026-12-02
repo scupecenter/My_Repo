@@ -11,7 +11,8 @@ import { tripoliToday } from '@/lib/today';
 import { Dashboard } from './Dashboard';
 
 // ECharts draws in the browser (the Playwright case checks it); here the chart is a placeholder with its text alternative.
-vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
+const chartClicks: Array<(p: { data?: unknown }) => void> = [];
+vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid, onClick }: { label: string; testid?: string; onClick?: (p: { data?: unknown }) => void }) => { if (onClick && testid === 'dash-status-chart') chartClicks.push(onClick); return <div role="img" aria-label={label} data-testid={testid} />; } }));
 
 const Where = () => { const l = useLocation(); return <output data-testid="where">{l.pathname}{l.search}</output>; };
 const page = (route = '/dashboard', locale: 'en' | 'ar' = 'en') =>
@@ -203,10 +204,44 @@ describe('Dashboard', () => {
     expect(within(screen.getByTestId('dash-filter-view')).getByRole('option', { name: 'التشغيل والصيانة' })).toBeInTheDocument();
     expect(screen.getByTestId('dash-snapshot-kind-2026-10-31')).toHaveTextContent('نهاية الشهر');
     expect(screen.getByTestId('dash-kpi-rfi')).toHaveTextContent('جاهزية الموقع للتركيب');
-    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('طرابلس');
+    expect(screen.getByTestId('dash-region-1')).toHaveTextContent('منطقة 1');
     expect(screen.getByTestId('dash-stream-DISMANTLE')).toHaveTextContent('الفك');
     expect(screen.getByTestId('dash-basis')).toHaveTextContent('مباشر');
   });
+  it('opens the matching sites when a part of the status chart is clicked (N-088)', async () => {
+    await signIn('pm');
+    const calls: Array<(p: { data?: unknown }) => void> = [];
+    chartClicks.length = 0;
+    page();
+    await screen.findByTestId('dash-status-chart');
+    expect(chartClicks.length).toBeGreaterThan(0);
+    chartClicks[0]({ data: { status: 'in_progress' } });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('dashboard_status=in_progress'));
+    void calls;
+  });
+
+  it('compares with last week: reads the same view for the earlier date and shows the change (N-066)', async () => {
+    await signIn('pm');
+    const base = buildDashboard(new URLSearchParams());
+    const seen: string[] = [];
+    server.use(http.get(`${API_BASE}/dashboard`, ({ request }) => {
+      const ref = new URL(request.url).searchParams.get('ref_date');
+      if (ref) seen.push(ref);
+      const earlier = !!ref;
+      return HttpResponse.json({ ...base, headline: { ...base.headline, by_overall_status: { ...base.headline.by_overall_status, completed: base.headline.by_overall_status.completed + (earlier ? -2 : 0) } } });
+    }));
+    page();
+    await screen.findByTestId('dash-kpi-progress');
+    expect(screen.queryByTestId('dash-status-change-completed')).toBeNull();
+    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    expect(await screen.findByTestId('dash-status-change-completed')).toHaveTextContent('+2 vs last week');
+    expect(seen.length).toBeGreaterThan(0);
+    await userEvent.selectOptions(screen.getByTestId('dash-compare'), '');
+    await waitFor(() => expect(screen.queryByTestId('dash-status-change-completed')).toBeNull());
+    await userEvent.click(screen.getByTestId('dash-bar-sticky'));
+    expect(screen.getByTestId('dash-filters')).toHaveAttribute('data-sticky', 'true');
+  }, 30_000);
+
   it('shows "vs plan" only where a plan exists (N-004) and "No sites yet" when there are no sites (N-034)', async () => {
     await signIn('pm');
     const base = buildDashboard(new URLSearchParams());

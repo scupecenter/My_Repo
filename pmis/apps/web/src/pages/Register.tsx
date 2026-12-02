@@ -7,6 +7,7 @@ import {
   Columns3,
   Download,
   Grid3x3,
+  Images,
   Rss,
   Lock,
   Map as MapIcon,
@@ -19,7 +20,8 @@ import {
   Ruler,
   FileSpreadsheet,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -45,6 +47,7 @@ import {
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
@@ -66,6 +69,7 @@ import {
   useGridColumnMenu,
 } from "@/components/GridColumnAdmin";
 import { HlcLegacyDialog } from "@/components/P4cPanels";
+import { setDuplicateSource, DUPLICATE_EVENT } from "@/lib/registerDuplicate";
 import { fieldLabel, showValue } from "@/components/RegisterFields";
 import { BulkSetFieldDialog } from "@/components/BulkSetFieldDialog";
 import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
@@ -88,6 +92,7 @@ import {
   RegisterBoard,
   RegisterFeed,
   RegisterCalendar,
+  RegisterGallery,
   RegisterMap,
   RegisterTimeline,
   RegisterWide,
@@ -96,6 +101,7 @@ import {
   type RegisterLayout,
 } from "@/components/RegisterViews";
 import { useToast } from "@/components/Toast";
+import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
@@ -182,6 +188,11 @@ export function RegisterSoon({ name }: { name: string }) {
     </div>
   );
 }
+
+/** The time (ms) the undo of an edit ends: now plus the toast's 8 seconds (0 = now). */
+const undoDeadline = (ms = 8000) => Date.now() + ms;
+/** N-080: one row of the change-history panel (the last 10 saved edits of this screen, each with its revert). */
+type UndoEntry = { id: number; text: string; at: number; until: number; used: boolean; run: () => void };
 
 function RegisterList({ def }: { def: RegisterDefinition }) {
   const { t, i18n } = useTranslation();
@@ -302,7 +313,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   ];
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
-  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "timeline" || layout === "feed");
+  const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed" || layout === "matrix");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
   useEffect(() => {
     if (needAll && hasNextPage && !isFetchingNextPage && items.length < ALL_CAP)
@@ -362,10 +373,12 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "wide", label: t("sites.wide"), hint: t("view.wide_hint"), icon: <TableProperties size={14} />, testid: "register-layout-wide" },
     { id: "grid", label: t("view.grid"), hint: t("view.grid_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-grid" },
     { id: "board", label: t("board.board"), hint: t("view.board_hint"), icon: <Columns3 size={14} />, testid: "register-layout-board" },
+    { id: "gallery", label: t("view.gallery"), hint: t("view.gallery_hint"), icon: <Images size={14} />, testid: "register-layout-gallery" },
     { id: "feed", label: t("view.feed"), hint: t("view.feed_hint"), icon: <Rss size={14} />, testid: "register-layout-feed" },
     ...(layouts.includes("map") ? [{ id: "map", label: t("sites.map"), hint: t("view.map_hint"), icon: <MapIcon size={14} />, testid: "register-layout-map" }] : []),
     { id: "chart", label: t("chartv.title"), hint: t("view.chart_hint"), icon: <BarChart3 size={14} />, testid: "register-layout-chart" },
     { id: "pivot", label: t("regviews.pivot_title"), hint: t("view.pivot_hint"), icon: <Sigma size={14} />, testid: "register-layout-pivot" },
+    ...(layouts.includes("matrix") ? [{ id: "matrix", label: t("riskmx.title"), hint: t("view.matrix_hint"), icon: <Grid3x3 size={14} />, testid: "register-layout-matrix" }] : []),
     ...(layouts.includes("calendar") ? [{ id: "calendar", label: t("calview.title"), hint: t("view.calendar_hint"), icon: <CalendarDays size={14} />, testid: "register-layout-calendar" }] : []),
     ...(layouts.includes("timeline") ? [{ id: "timeline", label: t("timeline.title"), hint: t("view.timeline_hint"), icon: <CalendarRange size={14} />, testid: "register-layout-timeline" }] : []),
   ];
@@ -429,6 +442,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const [bulk, setBulk] = useState<null | "lock" | "unlock" | "void">(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [bulkSet, setBulkSet] = useState(false);
+  const [frOpen, setFrOpen] = useState(false); // N-058
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [colDlg, setColDlg] = useState<null | {
     code: string;
@@ -471,6 +485,55 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
     setBulk(null);
   };
+  const startCopy = (id: string) => {
+    const src = real.find((x) => x.id === id);
+    if (!src) return;
+    setDuplicateSource(key, src);
+    setRecord("new");
+  };
+  useEffect(() => {
+    const on = (e: Event) => startCopy(String((e as CustomEvent<{ id: string }>).detail?.id ?? ""));
+    window.addEventListener(DUPLICATE_EVENT, on);
+    return () => window.removeEventListener(DUPLICATE_EVENT, on);
+  });
+  // The 8-second undo of the last saved edit (inline, bulk-free cell edit or board drag): the toast button and Ctrl+Z (outside text fields) run the same function once.
+  const lastUndo = useRef<UndoEntry | null>(null);
+  // N-080: the last 10 saved edits with their revert (the history panel below the toolbar); the 8-second limit is only for the toast and Ctrl+Z
+  const [history, setHistory] = useState<UndoEntry[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const savedToast = (text: string, saved: RegisterRecord, code: string, before: unknown) => {
+    const now = undoDeadline(0); // same clock as the undo deadline (module helper)
+    const entry: UndoEntry = { id: now, text, at: now, used: false, until: undoDeadline(), run: () => undefined };
+    entry.run = () => {
+      if (entry.used) return;
+      entry.used = true;
+      setHistory((h) => h.map((x) => (x.id === entry.id ? { ...x, used: true } : x)));
+      save.mutate(
+        { record: saved, patch: { data: { [code]: before ?? null } } },
+        {
+          onSuccess: () => toast(t("registers.inline_undone")),
+          onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        },
+      );
+    };
+    lastUndo.current = entry;
+    setHistory((h) => [entry, ...h].slice(0, 10));
+    toast(text, "ok", { ms: 8000, action: { label: t("common.undo"), onClick: entry.run } });
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      // a text field keeps its own Ctrl+Z
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      const u = lastUndo.current;
+      if (!u || u.used || undoDeadline(0) > u.until) return;
+      e.preventDefault();
+      u.run();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   // bulk edit: one field, one value, each record through the normal edit path (If-Match, locks, field rules); the refused ones are listed
   const runBulkSet = async (code: string, value: unknown) => {
     const fc = def.fields.find((x) => x.code === code);
@@ -515,14 +578,25 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       { record: r, patch: { data: { [code]: value } } },
       {
         onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        onSuccess: (saved) => savedToast(t("regviews.moved"), saved, code, before),
+      },
+    );
+  };
+  // a risk dragged to another cell of the matrix (N-077): probability and impact are saved together through the normal edit path; undo for 8 seconds
+  const rateRisk = (r: RegisterRecord, probability: number, impact: number) => {
+    const before = { probability: r.data.probability ?? null, impact: r.data.impact ?? null };
+    save.mutate(
+      { record: r, patch: { data: { probability, impact } } },
+      {
+        onError: (e) => toast(registerErrorMessage(t, e), "err"),
         onSuccess: (saved) =>
-          toast(t("regviews.moved"), "ok", {
+          toast(t("riskmx.moved", { probability, impact }), "ok", {
             ms: 8000,
             action: {
               label: t("common.undo"),
               onClick: () =>
                 save.mutate(
-                  { record: saved, patch: { data: { [code]: before ?? null } } },
+                  { record: saved, patch: { data: before } },
                   {
                     onSuccess: () => toast(t("registers.inline_undone")),
                     onError: (e) => toast(registerErrorMessage(t, e), "err"),
@@ -697,44 +771,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </p>
       )}
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
-      <Dialog.Root open={pickOpen} onOpenChange={setPickOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-          <Dialog.Content data-testid="register-column-locks" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
-            <Dialog.Title className="font-bold">{t("registers.column_lock")}</Dialog.Title>
-            <Dialog.Description className="sr-only">{t("registers.column_lock_select")}</Dialog.Description>
-            <select
-              className="input w-full"
-              aria-label={t("registers.column_lock_select")}
-              data-testid="register-column-lock-select"
-              value={colPick}
-              onChange={(e) => setColPick(e.target.value)}
-            >
-              <option value="">{t("registers.column_lock_select")}</option>
-              {def.fields
-                .filter((x) => !x.read_only && !x.locked)
-                .map((x) => (
-                  <option key={x.code} value={x.code}>
-                    {fieldLabel(x, i18n.language)}
-                  </option>
-                ))}
-            </select>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn" onClick={() => setPickOpen(false)}>{t("common.cancel")}</button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={!colPick}
-                data-testid="register-column-lock-continue"
-                onClick={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}
-              >
-                <Lock size={16} aria-hidden />
-                {t("registers.column_lock")}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
+        submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
+        <select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onChange={(e) => setColPick(e.target.value)}>
+          <option value="">{t("registers.column_lock_select")}</option>
+          {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
+        </select>
+      </FormDialog>
       <RejectDialog
         open={colDlg !== null}
         title={
@@ -831,6 +874,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           <span className="flex items-center gap-2">
             {activeFilters > 0 && <span className="chip bg-accentSoft text-accentText" data-testid="toolbar-active-filters">{t("states.filters")} {activeFilters}</span>}
             <TableCount testid="register-count" noun={noun} total={screenTotal} filtered={total} active={activeFilters > 0} selected={picked.size} onClear={clearAll} />
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-history-toggle" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+              <RotateCcw size={14} />{t("registers.history_title")}{history.length > 0 && <span className="chip bg-card text-ink">{history.length}</span>}
+            </button>
           </span>
         }
         layout={
@@ -901,6 +947,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 </label>
               </>
             ) : undefined}
+            cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
             table={view === "vertical" && (layout === "list" || layout === "wide") ? tbl : undefined}
             formatCols={layout === "list" ? formatCols : undefined}
           />
@@ -1043,6 +1090,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
         }
       />
+      {showHistory && (
+        <section className="card space-y-2 p-3" data-testid="register-history" aria-label={t("registers.history_title")}>
+          <h2 className="text-sm font-bold">{t("registers.history_title")}</h2>
+          {history.length === 0 ? (
+            <p className="text-sm text-mute" data-testid="register-history-empty">{t("registers.history_empty")}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {history.map((h) => (
+                <li key={h.id} className="flex items-center gap-2 py-1.5 text-sm" data-testid={`register-history-${h.id}`}>
+                  <span className="min-w-0 flex-1 truncate">{h.text}</span>
+                  <span className="shrink-0 text-xs text-mute">{new Date(h.at).toLocaleTimeString(i18n.language === "ar" ? "ar" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                  {h.used ? (
+                    <span className="chip bg-doneBg text-doneInk" data-testid={`register-history-used-${h.id}`}>{t("registers.history_undone")}</span>
+                  ) : (
+                    <button type="button" className="btn px-2 py-1 text-xs" data-testid={`register-history-revert-${h.id}`} onClick={h.run}>{t("common.undo")}</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {tpl && (
         <TemplateUploadDialog
           open={uploading}
@@ -1106,22 +1175,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                     { record: r, patch: { data: { [fc.code]: v } } },
                     {
                       onError: (e) => toast(registerErrorMessage(t, e), "err"),
-                      // undo for 8 seconds: the same edit path puts the old value back (same permissions and rules; the server may refuse it)
-                      onSuccess: (saved) =>
-                        toast(t("registers.inline_saved"), "ok", {
-                          ms: 8000,
-                          action: {
-                            label: t("common.undo"),
-                            onClick: () =>
-                              save.mutate(
-                                { record: saved, patch: { data: { [fc.code]: before ?? null } } },
-                                {
-                                  onSuccess: () => toast(t("registers.inline_undone")),
-                                  onError: (e) => toast(registerErrorMessage(t, e), "err"),
-                                },
-                              ),
-                          },
-                        }),
+                      onSuccess: (saved) => savedToast(t("registers.inline_saved"), saved, fc.code, before),
                     },
                   );
                 }}
@@ -1166,21 +1220,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   return null;
                 }
                 const saved = await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
-                // undo for 8 seconds: the same edit path puts the old value back (the server may refuse it)
-                toast(t("registers.inline_saved"), "ok", {
-                  ms: 8000,
-                  action: {
-                    label: t("common.undo"),
-                    onClick: () =>
-                      save.mutate(
-                        { record: saved, patch: { data: { [code]: before ?? null } } },
-                        {
-                          onSuccess: () => toast(t("registers.inline_undone")),
-                          onError: (e) => toast(registerErrorMessage(t, e), "err"),
-                        },
-                      ),
-                  },
-                });
+                savedToast(t("registers.inline_saved"), saved, code, before);
                 return saved;
               }}
               errorText={(e) => registerErrorMessage(t, e)}
@@ -1213,7 +1253,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onMove={moveCard}
               onRefused={(why) => toast(why, "err")}
               onPreview={setPreviewId}
+              size={tbl.display.card}
             />
+          )}
+          {layout === "gallery" && (
+            <RegisterGallery
+              def={def}
+              records={real}
+              regionName={(id) => rname(id as number | null)}
+              onOpen={setRecord}
+              partial={partial}
+            />
+          )}
+          {layout === "matrix" && (
+            <RegisterRiskMatrix def={def} records={real} onOpen={setRecord} partial={partial} admin={admin} onMove={rateRisk} onRefused={(why) => toast(why, "err")} />
           )}
           {layout === "feed" && (
             <RegisterFeed
@@ -1290,6 +1343,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                           }
                         }
                       }}
+                      data-row-duplicate={tmp ? undefined : r.id}
                       data-testid={`reg-row-${r.id}`}
                       data-state={r.state}
                       data-locked={r.locked || undefined}
@@ -1402,6 +1456,24 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             >
               {t("registers.bulk_export")}
             </button>
+            <button
+              type="button"
+              className="btn"
+              data-testid="register-bulk-find-replace"
+              onClick={() => setFrOpen(true)}
+            >
+              {t("findReplace.button")}
+            </button>
+            {picked.size === 1 && (
+              <button
+                type="button"
+                className="btn"
+                data-testid="register-bulk-duplicate"
+                onClick={() => startCopy([...picked][0])}
+              >
+                {t("registers.duplicate")}
+              </button>
+            )}
             {picked.size === 1 && (
               <button
                 type="button"
@@ -1436,6 +1508,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             fields={fieldCols.filter((c) => INLINE_TYPES.includes(c.type) && !c.read_only)}
             onClose={() => setBulkSet(false)}
             onApply={(c, v) => void runBulkSet(c, v)}
+          />
+          <FindReplaceDialog
+            open={frOpen}
+            onClose={() => setFrOpen(false)}
+            registerKey={key}
+            def={def}
+            rows={real.filter((r) => picked.has(r.id))}
+            admin={admin}
           />
           <RegisterQuickPreview
             def={def}
