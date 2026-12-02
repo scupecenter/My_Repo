@@ -36,6 +36,7 @@
 | [site-address-change.md](site-address-change.md) | Propose a change of the site address through Change Control |
 | [assignment-rules.md](assignment-rules.md) | Assignment rules: auto-assign by region, task or register on top of the Responsibility Matrix |
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
+| [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
