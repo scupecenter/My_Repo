@@ -60,7 +60,9 @@ describe('Knowledge Base (N-135)', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body).toMatchObject({ slug, status: 'draft', version: 1, can_edit: true });
     id = res.body.id; version = res.body.version;
-    expect((await admin.api.call('post', '/knowledge-base/articles', { ...body, reason: 'same slug' })).status).toBe(409);
+    const dup = await admin.api.call('post', '/knowledge-base/articles', { ...body, reason: 'same slug' });
+    expect(dup.status).toBe(422); // kb_save raises validation_failed on /slug (duplicate), not a 409
+    expect(dup.body.errors[0]).toMatchObject({ path: '/slug', code: 'duplicate' });
   });
 
   it('a draft is hidden from readers; a published page is hidden while the module is off', async () => {
