@@ -22,4 +22,10 @@ describe('Field', () => {
     expect(screen.getByLabelText('Code')).toHaveAttribute('id', 'mine');
     expect(screen.getByLabelText('Code')).not.toHaveAttribute('aria-describedby');
   });
+  it('renders the suffix beside the control and still wires the label', () => {
+    render(<Field label="Rows" suffix={<span data-testid="unit">rows</span>}><input data-testid="n" /></Field>);
+    expect(screen.getByLabelText('Rows')).toBe(screen.getByTestId('n'));
+    expect(screen.getByTestId('unit')).toBeInTheDocument();
+    expect(screen.getByTestId('n').parentElement).toContainElement(screen.getByTestId('unit'));
+  });
 });

@@ -18,6 +18,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 ## 2. What exists
 
 | Area | Path | State |
+| Settings field wrappers (DS-12, slice 2) | pmis/apps/web/src/pages/settings (24 htmlFor labels in 10 files), pmis/apps/web/src/components/ui/Field.tsx (suffix prop) | Built on this branch 2026-12-02: labels divorced from their control restructured into Field (unit spans/reset buttons/Tips via the new suffix slot; hint/error paragraphs with test ids via after). KanbanWip table became a Field grid. Option rows (checkbox/radio/Switch) still raw, slice 3 decision pending; security screens untouched. |
 | Settings field wrappers (DS-12, slice 1) | pmis/apps/web/src/pages/settings (158 label→Field in 49 files), pmis/apps/web/src/components/ui/Field.tsx (after prop, aria preservation) | Built on this branch 2026-12-02: raw <label>+control blocks converted to Field; option rows and htmlFor-without-control labels left by design; security screens untouched. Slice 2 (no-control labels) open. |
 |---|---|---|
 | Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |

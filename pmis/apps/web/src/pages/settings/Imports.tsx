@@ -6,7 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
-import { Switch } from '@/components/ui';
+import { Switch, Field } from '@/components/ui';
 
 const MIN = 10;
 const MAX = 500;
@@ -83,17 +83,14 @@ function ImportsThreshold() {
     <section className="card space-y-3 p-4" data-testid="page-imports-settings">
       <h2 className="font-bold">{t('importsSettings.title')}</h2>
       <p className="text-sm text-mute">{t('importsSettings.note')}</p>
-      <div>
-        <label htmlFor="imports-async-rows" className="text-sm font-semibold">{t('importsSettings.field')}</label>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <input id="imports-async-rows" className="input w-28" type="number" inputMode="numeric" min={MIN} max={MAX} step={1} dir="ltr" data-testid="imports-async-rows"
-            value={text} disabled={!cur.can_edit} aria-invalid={invalid} aria-describedby="imports-async-rows-hint" onChange={(e) => setDraft(e.target.value)} />
-          <span className="text-sm text-mute">{t('importsSettings.rows')}</span>
-        </div>
+      <Field label={t('importsSettings.field')} className="w-auto" suffix={<span className="text-sm text-mute">{t('importsSettings.rows')}</span>} after={<>
         <p id="imports-async-rows-hint" className="mt-1 text-xs text-mute" data-testid="imports-async-rows-hint">{t('importsSettings.hint', { min: MIN, max: MAX, def: cur.default_async_rows })}</p>
         {invalid && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="imports-async-rows-error">{t('importsSettings.range', { min: MIN, max: MAX })}</p>}
         {server && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="err-async_rows">{t(`fieldError.${server}`, { defaultValue: t('importsSettings.range', { min: MIN, max: MAX }) })}</p>}
-      </div>
+      </>}>
+        <input id="imports-async-rows" className="input w-28" type="number" inputMode="numeric" min={MIN} max={MAX} step={1} dir="ltr" data-testid="imports-async-rows"
+          value={text} disabled={!cur.can_edit} aria-invalid={invalid} aria-describedby="imports-async-rows-hint" onChange={(e) => setDraft(e.target.value)} />
+      </Field>
       <p className="text-sm" data-testid="imports-current">{t('importsSettings.current', { n: cur.async_rows, def: cur.default_async_rows })}</p>
       <p className="text-xs text-mute" data-testid="imports-updated">
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
@@ -132,16 +129,13 @@ export function TemplateNoticeCard() {
       <h2 className="font-bold">{t('tplNoticeSettings.title')}</h2>
       <p className="text-sm text-mute">{t('tplNoticeSettings.note')}</p>
       <Switch label={t('tplNoticeSettings.enabled')} data-testid="tplnotice-enabled" checked={enabled} disabled={!cur.can_edit} onChange={(e) => setOn(e.target.checked)} />
-      <div>
-        <label htmlFor="tplnotice-days" className="text-sm font-semibold">{t('tplNoticeSettings.days')}</label>
-        <div className="mt-1 flex items-center gap-2">
-          <input id="tplnotice-days" className="input w-24" type="number" min={cur.min} max={cur.max} step={1} dir="ltr" data-testid="tplnotice-days" value={text} disabled={!cur.can_edit || !enabled}
-            aria-invalid={invalid} onChange={(e) => setDays(e.target.value)} />
-          <span className="text-sm text-mute">{t('tplNoticeSettings.unit')}</span>
-        </div>
+      <Field label={t('tplNoticeSettings.days')} className="w-auto" suffix={<span className="text-sm text-mute">{t('tplNoticeSettings.unit')}</span>} after={<>
         <p className="mt-1 text-xs text-mute">{t('tplNoticeSettings.hint', { min: cur.min, max: cur.max, def: cur.default_days })}</p>
         {invalid && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid="tplnotice-error">{t('importsSettings.range', { min: cur.min, max: cur.max })}</p>}
-      </div>
+      </>}>
+        <input id="tplnotice-days" className="input w-24" type="number" min={cur.min} max={cur.max} step={1} dir="ltr" data-testid="tplnotice-days" value={text} disabled={!cur.can_edit || !enabled}
+          aria-invalid={invalid} onChange={(e) => setDays(e.target.value)} />
+      </Field>
       {cur.can_edit
         ? <button className="btn btn-accent" data-testid="tplnotice-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="tplnotice-readonly">{t('importsSettings.readonly')}</p>}

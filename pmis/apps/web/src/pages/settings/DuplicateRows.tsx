@@ -5,6 +5,7 @@ import { useRegisterDefs } from '@/api/registers';
 import { useDuplicateRowsSettings, useSetDuplicateRowsSettings } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { Field } from '@/components/ui';
 import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
 
@@ -37,25 +38,24 @@ export function DuplicateRowsCard() {
     <section className="card mt-4 space-y-3 p-4" data-testid="page-duprows-settings">
       <h2 className="font-bold">{t('dupRows.title')}</h2>
       <p className="text-sm text-mute">{t('dupRows.note')}</p>
-      <div>
-        <label htmlFor="duprows-default" className="text-sm font-semibold">{t('dupRows.default')}</label>
-        <select id="duprows-default" className="input ms-2 w-auto" data-testid="duprows-default" value={mode} disabled={!cur.can_edit} onChange={(e) => setDef(e.target.value as Mode)}>
+      <Field label={t('dupRows.default')} className="w-auto" suffix={<Tip text={t('dupRows.hint')}><span className="inline-flex align-middle text-mute" tabIndex={0} role="img" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></span></Tip>}>
+        <select id="duprows-default" className="input w-auto" data-testid="duprows-default" value={mode} disabled={!cur.can_edit} onChange={(e) => setDef(e.target.value as Mode)}>
           <option value="first">{t('dupRows.first')}</option>
           <option value="last">{t('dupRows.last')}</option>
         </select>
-        <Tip text={t('dupRows.hint')}><span className="ms-2 inline-flex align-middle text-mute" tabIndex={0} role="img" aria-label={t('dupRows.hint')}><Info size={14} aria-hidden /></span></Tip>
-      </div>
+      </Field>
       <details data-testid="duprows-registers">
         <summary className="cursor-pointer text-sm font-semibold">{t('dupRows.per_register', { count: Object.keys(over).length })}</summary>
         <ul className="mt-2 grid gap-1 sm:grid-cols-2">
           {(defs.data ?? []).map((d) => (
-            <li key={d.register_key} className="flex items-center justify-between gap-2 text-sm">
-              <label htmlFor={`duprows-${d.register_key}`}>{ar ? (d.name_ar || d.name_en) : d.name_en}</label>
-              <select id={`duprows-${d.register_key}`} className="input py-1" data-testid={`duprows-reg-${d.register_key}`} value={over[d.register_key] ?? 'default'} disabled={!cur.can_edit} onChange={(e) => setReg(d.register_key, e.target.value)}>
-                <option value="default">{t('dupRows.use_default')}</option>
-                <option value="first">{t('dupRows.first')}</option>
-                <option value="last">{t('dupRows.last')}</option>
-              </select>
+            <li key={d.register_key}>
+              <Field label={ar ? (d.name_ar || d.name_en) : d.name_en}>
+                <select id={`duprows-${d.register_key}`} className="input py-1" data-testid={`duprows-reg-${d.register_key}`} value={over[d.register_key] ?? 'default'} disabled={!cur.can_edit} onChange={(e) => setReg(d.register_key, e.target.value)}>
+                  <option value="default">{t('dupRows.use_default')}</option>
+                  <option value="first">{t('dupRows.first')}</option>
+                  <option value="last">{t('dupRows.last')}</option>
+                </select>
+              </Field>
             </li>
           ))}
         </ul>
