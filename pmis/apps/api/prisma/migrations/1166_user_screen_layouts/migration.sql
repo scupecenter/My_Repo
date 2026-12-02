@@ -1,5 +1,5 @@
 -- 1166_user_screen_layouts (FR-12 slice 3): one server-side store for a person's table layout per screen (column order, hidden columns, widths,
--- density, display options), next to the saved views (0065) and the drafts. Mirror: db/sql/1165_user_screen_layouts.sql (kept identical).
+-- density, display options), next to the saved views (0065) and the drafts. Mirror: db/sql/1166_user_screen_layouts.sql (kept identical).
 --
 -- Until now the layout lived only in the browser (localStorage), so it did not follow the person to another device. Personal display preference, like
 -- the pinned views (0344) and the dashboard layouts (0717): no grant, role, permission, visibility or audit change. A column the person may not see is
