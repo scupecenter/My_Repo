@@ -30,5 +30,6 @@ export function applyMotion(p: MotionPref, save = false) {
 /** True when animation should be avoided now (the user's choice or the system setting). Charts and maps ask this. */
 export function motionReduced(): boolean {
   if (currentMotion() === 'reduced') return true;
+  if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-motion') === 'reduced') return true;
   return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
