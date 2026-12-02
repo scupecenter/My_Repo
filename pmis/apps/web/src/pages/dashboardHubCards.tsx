@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
+import { useHseConfig, useHseRates } from "@/api/hseIncidents";
 import { Card } from "./dashboardBits";
 
 type Ops = DashboardOps | undefined;
@@ -13,6 +14,11 @@ type Tile = { key: string; label: string; value: string; sub?: string; to: strin
  */
 export function HubCardsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
+  // N-125: the HSE tile exists only when the module is on in Settings and the caller may read the incidents (the config answers 403 otherwise)
+  const hse = useHseConfig();
+  const year = new Date().getFullYear();
+  const hseOn = hse.data?.enabled === true;
+  const hseRates = useHseRates(`${year}-01-01`, `${year}-12-31`, "month", hseOn);
   if (!ops) return null;
   const tiles: Tile[] = [];
   const n = (v: number | null | undefined) => (v == null ? "–" : String(v));
@@ -26,6 +32,14 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
   }
   if (ops.permits_hse.available)
     tiles.push({ key: "safety", label: t("dash.hub.safety"), value: n(ops.permits_hse.stop_work_active), sub: t("dash.hub.safety_sub", { n: n(ops.permits_hse.expired) }), to: "/registers/permits_hse", hint: t("dash.hub.safety_hint") });
+  if (hseOn && hseRates.data) {
+    const all = hseRates.data.items;
+    const inc = all.reduce((a, r) => a + r.incidents, 0);
+    const rec = all.reduce((a, r) => a + r.recordable, 0);
+    const hrs = all.reduce((a, r) => a + r.hours, 0);
+    const rate = hrs > 0 ? String(Math.round((rec * hseRates.data.rate_base_hours / hrs) * 100) / 100) : "–";
+    tiles.push({ key: "hse", label: t("dash.hub.hse"), value: String(inc), sub: t("dash.hub.hse_sub", { n: rec, r: rate }), to: "/hse/incidents", hint: t("dash.hub.hse_hint") });
+  }
   if (ops.compare.available && ops.compare.contractors) {
     const c = ops.compare.contractors;
     tiles.push({ key: "contractors", label: t("dash.hub.contractors"), value: String(c.filter((x) => x.snags_overdue > 0).length), sub: t("dash.hub.contractors_sub", { n: c.length }), to: "/companies?tab=ranking", hint: t("dash.hub.contractors_hint") });

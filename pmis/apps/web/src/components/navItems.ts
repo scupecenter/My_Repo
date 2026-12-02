@@ -17,6 +17,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'hlc', to: '/registers/hlc', icon: 'fiber', group: 'registers' },
   { key: 'permits_hse', to: '/registers/permits_hse', icon: 'permit', group: 'registers' },
   { key: 'incidents', to: '/registers/incidents', icon: 'issue', group: 'registers' },
+  { key: 'hse_incidents', to: '/hse/incidents', icon: 'issue', group: 'registers' },
   { key: 'lessons_learned', to: '/registers/lessons_learned', icon: 'handover', group: 'registers' },
   { key: 'invoices', to: '/registers/invoices', icon: 'handover', group: 'registers' },
   { key: 'deliverables', to: '/registers/deliverables', icon: 'handover', group: 'registers' },

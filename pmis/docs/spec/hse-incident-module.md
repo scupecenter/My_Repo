@@ -14,6 +14,8 @@ Register `incidents` (site-scoped, two approval levels, template TPL-INCIDENTS, 
 - Rates: `hse_incident_rates(from, to, group_by)` read only, security invoker, so the caller's row level security applies. Only approved, current records count. rate = recordable x rate_base_hours / hours.
 - Notices: `hse_overdue_tick()` in the hourly notification step. Entry holders of the region get `hse_action_due` (due within warn_days) and `hse_action_overdue`, one per record and day. No-op while off.
 - Screens: Settings, Registers, HSE incidents (switch and rules, audited, reason, If-Match). Page `/hse/incidents` (rates by month, site, region, severity or type; hours; a large Report an incident button that opens a new Incidents record; usable on a phone, 44 px targets, EN and AR).
+- Dashboard: a tile on the Hub tiles card (incident count this year, recordable count and rate), shown only while the module is on and only to people who may read the incidents.
+- Side menu: the entry HSE incidents (registers group, nav key `hse_incidents`, migration 2300 catalogue row). `me.nav` lists it only while the switch is on and the person holds the incidents view right; a System Admin sees it while on.
 - Routes: GET /hse/incidents/config, /rates, /exposure, /settings; PUT /exposure, /settings; DELETE /exposure/{id}.
 
 ## Permissions and security

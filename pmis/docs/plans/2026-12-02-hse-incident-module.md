@@ -6,4 +6,4 @@
 4. Web: settings screen, `/hse/incidents` page, api hooks, mock handlers, real-API route list, EN and AR keys.
 5. Tests: web (switch, off by default, rates follow hours, server refusals); API test `apps/api/test/hse-incidents.test.ts` (runs in CI with the database).
 6. Docs: spec, this plan, customer note, HANDOVER row, Arabic changelog fragment.
-Open for later runs: a dashboard widget fed by the rates (custom widgets exist) once the owner picks the figures; a side-menu entry once the owner picks its group.
+Added in the same PR after review: the dashboard hub tile and the side-menu entry (both follow the switch).

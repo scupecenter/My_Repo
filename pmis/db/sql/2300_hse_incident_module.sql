@@ -17,6 +17,7 @@
 --   6. hse_overdue_tick(): notifies the entry holders of the region about corrective actions due soon or overdue (kind hse_action_due,
 --      hse_action_overdue); no-op while the switch is off; one notice per record per day.
 --   7. The Settings data reset: hse_exposure_hours rows go with their sites (cascade), covered by the sites part.
+--   8. The side-menu key hse_incidents (registers group); it shows only while the switch is on.
 -- Additive. SAFE TO REPEAT. No grant is seeded and no permission key is added: the existing module incidents decides who reads and enters.
 SELECT set_config('app.region_ids', '*', true);
 
@@ -240,5 +241,10 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.hse_enabled(), public.hse_can_enter(integer), public.hse_exposure_set(uuid, date, numeric, text), public.hse_exposure_remove(uuid), public.hse_incident_rates(date, date, text), public.hse_settings_get(), public.hse_settings_set(jsonb, integer, text) TO pmis_app;
   END IF;
 END $$;
+
+-- 7b. The side-menu catalogue key (labels, icon, route stay in the web code). The entry shows only while the switch is on (me.nav).
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('hse_incidents', 'registers', 29, '2300')
+ON CONFLICT (key) DO NOTHING;
 
 -- 7. The Settings data reset: hse_exposure_hours rows go with their sites (ON DELETE CASCADE on the site key), so the sites part covers them; no part row is added.
