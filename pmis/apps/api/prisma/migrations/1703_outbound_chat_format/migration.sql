@@ -26,8 +26,9 @@ BEGIN
     'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
     'updated_at', CASE WHEN s.updated_by IS NULL THEN NULL ELSE s.updated_at END,
     'event_kinds', to_jsonb(public.outbound_event_kinds()),
+    'register_keys', coalesce((SELECT jsonb_agg(r.register_key ORDER BY r.sort_order, r.register_key) FROM public.register_definitions r WHERE r.is_active), '[]'::jsonb),
     'destinations', coalesce((SELECT jsonb_agg(jsonb_build_object('id', d.id, 'kind', d.kind, 'format', d.format, 'label', d.label, 'target', d.target,
-        'has_secret', d.secret_enc IS NOT NULL, 'events', d.events, 'active', d.active, 'archived_at', d.archived_at,
+        'has_secret', d.secret_enc IS NOT NULL, 'events', d.events, 'registers', d.registers, 'active', d.active, 'archived_at', d.archived_at,
         'updated_at', d.updated_at,
         'queued', (SELECT count(*) FROM public.outbound_deliveries q WHERE q.destination_id = d.id AND q.status = 'queued'),
         'dead', (SELECT count(*) FROM public.outbound_deliveries q WHERE q.destination_id = d.id AND q.status = 'dead'))
@@ -37,10 +38,11 @@ $$;
 
 -- p_target for a chat format is the display host the API derived from the URL; the URL itself arrives only as p_secret_enc.
 DROP FUNCTION IF EXISTS admin_save_outbound_destination(uuid, text, text, text, text, text[], boolean, text);
+DROP FUNCTION IF EXISTS admin_save_outbound_destination(uuid, text, text, text, text, text[], boolean, text, text[]);
 CREATE OR REPLACE FUNCTION admin_save_outbound_destination(p_id uuid, p_kind text, p_label text, p_target text, p_secret_enc text, p_events text[],
-  p_active boolean, p_reason text, p_format text DEFAULT 'signed') RETURNS jsonb
+  p_active boolean, p_reason text, p_registers text[] DEFAULT '{}', p_format text DEFAULT 'signed') RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE errs jsonb := '[]'::jsonb; cur public.outbound_destinations; before jsonb; after jsonb; ev text[]; tgt text := btrim(coalesce(p_target, '')); fmt text := coalesce(p_format, 'signed');
+DECLARE errs jsonb := '[]'::jsonb; cur public.outbound_destinations; before jsonb; after jsonb; ev text[]; rg text[]; tgt text := btrim(coalesce(p_target, '')); fmt text := coalesce(p_format, 'signed');
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -62,19 +64,23 @@ BEGIN
   IF cardinality(ev) = 0 OR EXISTS (SELECT 1 FROM unnest(ev) e WHERE e <> ALL (public.outbound_event_kinds())) THEN
     errs := errs || public.reg_err_item('/events', 'invalid', 'One or more of the listed notification kinds.');
   END IF;
+  SELECT coalesce(array_agg(DISTINCT e ORDER BY e), '{}') INTO rg FROM unnest(coalesce(p_registers, '{}')) e;
+  IF EXISTS (SELECT 1 FROM unnest(rg) e WHERE NOT EXISTS (SELECT 1 FROM public.register_definitions r WHERE r.register_key = e)) THEN
+    errs := errs || public.reg_err_item('/registers', 'invalid', 'Only existing register keys. Leave empty for every register.');
+  END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
   IF cur.id IS NULL THEN
-    INSERT INTO public.outbound_destinations (id, kind, format, label, target, secret_enc, events, active, created_by)
-    VALUES (p_id, p_kind, fmt, btrim(p_label), CASE WHEN p_kind = 'email' THEN lower(tgt) ELSE tgt END, p_secret_enc, ev, coalesce(p_active, true), public.app_actor());
+    INSERT INTO public.outbound_destinations (id, kind, format, label, target, secret_enc, events, registers, active, created_by)
+    VALUES (p_id, p_kind, fmt, btrim(p_label), CASE WHEN p_kind = 'email' THEN lower(tgt) ELSE tgt END, p_secret_enc, ev, rg, coalesce(p_active, true), public.app_actor());
     before := NULL;
   ELSE
     IF cur.archived_at IS NOT NULL THEN PERFORM public.wf_err('conflict'); END IF;
-    before := jsonb_build_object('label', cur.label, 'target', cur.target, 'events', cur.events, 'active', cur.active, 'secret_changed', false);
+    before := jsonb_build_object('label', cur.label, 'target', cur.target, 'events', cur.events, 'registers', cur.registers, 'active', cur.active, 'secret_changed', false);
     UPDATE public.outbound_destinations SET label = btrim(p_label), target = CASE WHEN p_kind = 'email' THEN lower(tgt) ELSE tgt END,
-      secret_enc = coalesce(p_secret_enc, secret_enc), events = ev, active = coalesce(p_active, active), updated_at = clock_timestamp() WHERE id = p_id;
+      secret_enc = coalesce(p_secret_enc, secret_enc), events = ev, registers = rg, active = coalesce(p_active, active), updated_at = clock_timestamp() WHERE id = p_id;
   END IF;
   SELECT * INTO cur FROM public.outbound_destinations WHERE id = p_id;
-  after := jsonb_build_object('kind', cur.kind, 'format', cur.format, 'label', cur.label, 'target', cur.target, 'events', cur.events, 'active', cur.active, 'secret_changed', p_secret_enc IS NOT NULL);
+  after := jsonb_build_object('kind', cur.kind, 'format', cur.format, 'label', cur.label, 'target', cur.target, 'events', cur.events, 'registers', cur.registers, 'active', cur.active, 'secret_changed', p_secret_enc IS NOT NULL);
   PERFORM public.log_audit_write('outbound_destination_save', 'outbound_destination', p_id::text, before, after, btrim(p_reason));
   RETURN public.outbound_overview_json();
 END
@@ -100,13 +106,13 @@ $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text)', 'outbound_claim(integer)', 'outbound_overview_json()'] LOOP
+  FOREACH f IN ARRAY ARRAY['admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[],text)', 'outbound_claim(integer)', 'outbound_overview_json()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[],text) TO pmis_app;
     GRANT EXECUTE ON FUNCTION outbound_claim(integer) TO pmis_app;
   END IF;
 END $$;

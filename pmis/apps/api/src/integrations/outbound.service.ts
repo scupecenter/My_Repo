@@ -150,7 +150,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     }
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
-        ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.format}::text) AS j`);
+        ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[], ${b.format}::text) AS j`);
     return r[0]!.j;
   }
 

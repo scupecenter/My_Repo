@@ -12,6 +12,10 @@ export const OUTBOUND_EVENT_KINDS = [
   "site_draft_returned",
   "absence_alert",
   "import_batch",
+  "record_created",
+  "record_status_changed",
+  "record_approved",
+  "record_deleted",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);
@@ -30,6 +34,8 @@ export const outboundDestinationSchema = z
     target: z.string().trim().min(5).max(500),
     secret: z.string().min(16).max(200).optional(),
     events: z.array(z.enum(OUTBOUND_EVENT_KINDS)).min(1).max(OUTBOUND_EVENT_KINDS.length),
+    /** Registers a record event applies to; empty means every register. The database checks the keys exist. */
+    registers: z.array(z.string().trim().min(1).max(80)).max(100).default([]),
     active: z.boolean().default(true),
   })
   .strict();

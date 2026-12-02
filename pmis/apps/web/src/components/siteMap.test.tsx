@@ -93,6 +93,15 @@ describe('site map rules (lib/siteMap)', () => {
 });
 
 describe('SiteMap', () => {
+  it('an empty map says why instead of showing a blank panel (SUP-15)', async () => {
+    await signIn('pm');
+    const noXY = ROWS.filter((r) => !r.has_coordinates);
+    server.use(http.get(`${API_BASE}/dashboard/site-map`, () => HttpResponse.json({
+      as_of: new Date().toISOString(), scope_regions: null, counts: { total: 1, cancelled: 0, with_coordinates: 0, without_coordinates: 1 }, streams: STREAMS, milestones: MAP_MILESTONES, items: noXY,
+    })));
+    page();
+    expect(await screen.findByTestId('map-empty', {}, { timeout: T })).toBeInTheDocument();
+  }, T);
   it('shows the legend with counts per colour, the drawn count and the link to the sites without coordinates', async () => {
     await signIn('pm');
     useRows();
@@ -168,6 +177,31 @@ describe('SiteMap', () => {
     fireEvent.click(await screen.findByTestId('map-layout'));
     expect(await screen.findByTestId('map-row-MAP-P2')).toHaveAttribute('data-pulse', 'false');
     expect(screen.getByTestId('map-legend-stream:CW')).toHaveAttribute('data-pulse', 'false');
+  }, T);
+
+  it('route planner (N-081): picks sites from the list, orders them, builds the map link, leaves out a site without coordinates', async () => {
+    await signIn('pm');
+    useRows();
+    page();
+    expect(await screen.findByTestId('route-hint')).toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId('map-layout'));
+    expect(await screen.findByTestId('map-route-add-MAP-NOXY')).toBeDisabled();
+    fireEvent.click(await screen.findByTestId('map-route-add-MAP-P1'));
+    fireEvent.click(screen.getByTestId('map-route-add-MAP-P2'));
+    fireEvent.click(screen.getByTestId('map-route-add-MAP-AIR'));
+    expect(screen.getByTestId('map-route-add-MAP-P1')).toBeDisabled();
+    expect(await screen.findByTestId('route-summary')).toHaveTextContent('3 stops');
+    fireEvent.click(screen.getByTestId('route-down-MAP-P1'));
+    const order = within(screen.getByTestId('route-stops')).getAllByRole('listitem').map((li) => li.getAttribute('data-testid'));
+    expect(order).toEqual(['route-stop-MAP-P2', 'route-stop-MAP-P1', 'route-stop-MAP-AIR']);
+    const href = screen.getByTestId('route-open').getAttribute('href') ?? '';
+    expect(href).toBe('https://www.google.com/maps/dir/32.800000,13.200000/32.800000,13.200000/32.800000,13.200000');
+    expect(screen.getByTestId('route-open')).toHaveAttribute('rel', 'noopener noreferrer');
+    fireEvent.click(screen.getByTestId('route-remove-MAP-AIR'));
+    fireEvent.click(screen.getByTestId('route-remove-MAP-P2'));
+    expect(screen.getByTestId('route-open')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('route-clear'));
+    expect(await screen.findByTestId('route-hint')).toBeInTheDocument();
   }, T);
 
   it('the site card shows the site information, the current task with its holder and a link to the site page; no personal data', async () => {
