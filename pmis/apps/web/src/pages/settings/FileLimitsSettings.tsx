@@ -7,7 +7,7 @@ import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
 
-const KEYS = ["company_file_max_mb", "media_export_max_items", "presence_minutes", "finance_scan_max_rows"] as const;
+const KEYS = ["company_file_max_mb", "media_export_max_items", "presence_minutes", "finance_scan_max_rows", "export_link_days"] as const;
 const ENV_LABEL: Record<string, string> = {
   PMIS_IMPORT_MAX_BYTES: "env_import_bytes",
   PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES: "env_import_unzipped",
@@ -30,7 +30,7 @@ export function FileLimitsSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="file-limits-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="file-limits-loading" />;
   const s = q.data;
-  const v: FileLimitsInput = draft ?? { company_file_max_mb: s.company_file_max_mb, media_export_max_items: s.media_export_max_items, presence_minutes: s.presence_minutes, finance_scan_max_rows: s.finance_scan_max_rows };
+  const v: FileLimitsInput = draft ?? { company_file_max_mb: s.company_file_max_mb, media_export_max_items: s.media_export_max_items, presence_minutes: s.presence_minutes, finance_scan_max_rows: s.finance_scan_max_rows, export_link_days: s.export_link_days };
   const bad = KEYS.some((k) => !Number.isInteger(v[k]) || v[k] < s.ranges[k].min || v[k] > s.ranges[k].max);
   return (
     <div className="space-y-4" data-testid="page-file-limits">

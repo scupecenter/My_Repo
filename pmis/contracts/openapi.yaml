@@ -11,6 +11,7 @@ info:
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.2773 (2026-12-02): settings review item 1, the organisation time zone (migration 2773, mirror `db/sql/2773_org_timezone.sql`). Additive. No new key: the existing setting `calc.timezone` gets an editor. Paths `GET` and `PUT /settings/org-timezone`. Functions `org_timezone_json` and `admin_save_org_timezone`. No table, permission key or role.
+    - 0.15.2776 (2026-12-03): settings review item 6, `export_link_days` joins `files.limits` (migration 2776, mirror `db/sql/2776_export_link_days.sql`). Additive: 1 to 90, default 7 (the number that sat in doc_job_update). `FileLimits` and its input gain the field. No table, key, permission or role.
     - 0.15.2774 (2026-12-02): settings review item 2, date style, digits and first day of the week (migration 2774, mirror `db/sql/2774_format_prefs.sql`). Additive. `UiPrefs` gains three dimensions: `date_style` (`medium` default), `digits` (`auto` default) and `week_start` (`default` default). Each default keeps the screen as it was. The organization default (Settings > Identity) and the personal choice (My profile > Appearance) use the existing doors. No table, endpoint, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -34885,9 +34886,10 @@ components:
           enabled: {type: boolean}
     FileLimitsInput:
       type: object
-      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, export_link_days]
       additionalProperties: false
       properties:
+        export_link_days: {type: integer, minimum: 1, maximum: 90, description: '0.15.2776: days a finished zip export stays available (default 7).'}
         company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
         media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
         presence_minutes: {type: integer, minimum: 1, maximum: 60}
@@ -34917,8 +34919,9 @@ components:
           updated_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
-            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows, export_link_days]
             properties:
+              export_link_days: {$ref: '#/components/schemas/FileLimitRange'}
               company_file_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
               media_export_max_items: {$ref: '#/components/schemas/FileLimitRange'}
               presence_minutes: {$ref: '#/components/schemas/FileLimitRange'}

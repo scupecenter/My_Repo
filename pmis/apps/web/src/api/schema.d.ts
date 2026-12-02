@@ -25937,6 +25937,8 @@ export interface components {
             enabled: boolean;
         };
         FileLimitsInput: {
+            /** @description 0.15.2776: days a finished zip export stays available (default 7). */
+            export_link_days: number;
             company_file_max_mb: number;
             media_export_max_items: number;
             presence_minutes: number;
@@ -25959,6 +25961,7 @@ export interface components {
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
             ranges: {
+                export_link_days: components["schemas"]["FileLimitRange"];
                 company_file_max_mb: components["schemas"]["FileLimitRange"];
                 media_export_max_items: components["schemas"]["FileLimitRange"];
                 presence_minutes: components["schemas"]["FileLimitRange"];
