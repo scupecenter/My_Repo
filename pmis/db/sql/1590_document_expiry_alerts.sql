@@ -119,17 +119,17 @@ BEGIN
       IF k NOT IN ('enabled', 'lead_days', 'repeat_days', 'types') THEN errs := errs || public.reg_err_item('/' || k, 'unknown_key', 'Unknown key.'); END IF;
     END LOOP;
     IF jsonb_typeof(p -> 'enabled') IS DISTINCT FROM 'boolean' THEN errs := errs || public.reg_err_item('/enabled', 'invalid', 'true or false.'); END IF;
-    IF CASE WHEN jsonb_typeof(p -> 'lead_days') = 'array' THEN jsonb_array_length(p -> 'lead_days') NOT BETWEEN 1 AND 6 ELSE true END THEN
+    IF (CASE WHEN jsonb_typeof(p -> 'lead_days') = 'array' THEN jsonb_array_length(p -> 'lead_days') NOT BETWEEN 1 AND 6 ELSE true END) THEN
       errs := errs || public.reg_err_item('/lead_days', 'invalid', 'One to six whole numbers of days.');
     ELSE
       FOR x IN SELECT jsonb_array_elements_text(p -> 'lead_days') LOOP
-        IF CASE WHEN x ~ '^[0-9]{1,3}$' THEN x::int > 365 ELSE true END THEN errs := errs || public.reg_err_item('/lead_days/' || i, 'invalid', 'A whole number from 0 to 365.');
+        IF (CASE WHEN x ~ '^[0-9]{1,3}$' THEN x::int > 365 ELSE true END) THEN errs := errs || public.reg_err_item('/lead_days/' || i, 'invalid', 'A whole number from 0 to 365.');
         ELSIF x::int = ANY (seen) THEN errs := errs || public.reg_err_item('/lead_days/' || i, 'duplicate', 'Each lead time once.');
         ELSE seen := seen || x::int; END IF;
         i := i + 1;
       END LOOP;
     END IF;
-    IF CASE WHEN jsonb_typeof(p -> 'repeat_days') = 'number' AND (p ->> 'repeat_days') ~ '^[0-9]{1,2}$' THEN (p ->> 'repeat_days')::int > 90 ELSE true END THEN
+    IF (CASE WHEN jsonb_typeof(p -> 'repeat_days') = 'number' AND (p ->> 'repeat_days') ~ '^[0-9]{1,2}$' THEN (p ->> 'repeat_days')::int > 90 ELSE true END) THEN
       errs := errs || public.reg_err_item('/repeat_days', 'invalid', 'A whole number from 0 to 90 (0 = no repeat).');
     END IF;
     IF jsonb_typeof(p -> 'types') IS DISTINCT FROM 'array' THEN errs := errs || public.reg_err_item('/types', 'invalid', 'A list of document type codes (empty = every type that tracks expiry).');
