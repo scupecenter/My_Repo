@@ -8,6 +8,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
+import { jobEnabled } from '../jobs/job-gate';
 import { applyContext, jobContext } from '../logs/context';
 import { MasterExportService } from './master-export.service';
 
@@ -53,7 +54,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.runUnattended(), UNATTENDED_EVERY_MS);
+    this.timer = setInterval(() => void (async () => { if (await jobEnabled(this.db, 'export_schedules')) await this.runUnattended(); })(), UNATTENDED_EVERY_MS);
     this.timer.unref();
   }
 

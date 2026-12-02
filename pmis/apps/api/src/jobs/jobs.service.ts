@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { jobEnabled as jobEnabledFor } from './job-gate';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 
@@ -189,13 +190,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** FR-8 (migration 1097): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
-  private async jobEnabled(code: string): Promise<boolean> {
-    try {
-      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT job_enabled(${code}) AS "on"`;
-      return r[0]?.on !== false;
-    } catch {
-      return true;
-    }
+  private jobEnabled(code: string): Promise<boolean> {
+    return jobEnabledFor(this.db, code);
   }
 
   private async policyStep(): Promise<PolicyTickResult | null> {

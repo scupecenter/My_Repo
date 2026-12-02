@@ -7,6 +7,7 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { jobEnabled } from '../jobs/job-gate';
 import { JobRunsService } from '../logs/job-runs.service';
 import { RegistersService } from '../registers/registers.service';
 
@@ -52,7 +53,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled || !this.enabled) return;
-    this.timer = setInterval(() => { void this.sendDue().catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
+    this.timer = setInterval(() => { void (async () => { if (await jobEnabled(this.db, 'web_push')) await this.sendDue(); })().catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
 

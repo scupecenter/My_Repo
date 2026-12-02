@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from '@prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { jobEnabled } from '../jobs/job-gate';
 import { DocumentsService } from '../documents/documents.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
@@ -82,7 +83,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const t = setInterval(() => void this.resumeAll(IMPORT_RESUME_IDLE_S), IMPORT_RESUME_EVERY_MS);
+    const t = setInterval(() => void (async () => { if (await jobEnabled(this.db, 'import_resume')) await this.resumeAll(IMPORT_RESUME_IDLE_S); })(), IMPORT_RESUME_EVERY_MS);
     t.unref();
     this.timers.push(t);
     // after a restart: the runs this process was doing are idle now

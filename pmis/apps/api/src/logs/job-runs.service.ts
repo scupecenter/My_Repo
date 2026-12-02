@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
+import { jobEnabled } from '../jobs/job-gate';
 import { applyContext, jobContext } from './context';
 
 export const ALERT_EVERY_MS = 5 * 60_000;
@@ -24,10 +25,10 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
     const a = setInterval(() => void this.evaluateAlerts(), ALERT_EVERY_MS);
-    const p = setInterval(() => void this.purge(), PURGE_EVERY_MS);
-    const w = setInterval(() => void this.expireHistoricalWaiver(), ALERT_EVERY_MS);
+    const p = setInterval(() => void (async () => { if (await jobEnabled(this.db, 'job_purge')) await this.purge(); })(), PURGE_EVERY_MS);
+    const w = setInterval(() => void (async () => { if (await jobEnabled(this.db, 'historical_waiver')) await this.expireHistoricalWaiver(); })(), ALERT_EVERY_MS);
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
-    const dp = setInterval(() => void this.dailyPlanTick(), ALERT_EVERY_MS);
+    const dp = setInterval(() => void (async () => { if (await jobEnabled(this.db, 'daily_plan')) await this.dailyPlanTick(); })(), ALERT_EVERY_MS);
     // 0240: the backup check (alert `backup_missing`, one alert a day; the dedup key makes every run after the first of the day a no-op)
     const bk = setInterval(() => void this.backupMissingCheck(), BACKUP_CHECK_EVERY_MS);
     bk.unref();
