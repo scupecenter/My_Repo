@@ -230,9 +230,11 @@ export class WarehouseController {
   async createQuarantineExit(
     @Auth() auth: AuthContext,
     @Body() body: unknown,
+    @Headers("idempotency-key") key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const r = await this.wh.createQuarantineExit(auth, body);
+    // 1406 (idempotency audit): a replay after a lost answer returns the first answer and does not take the stock out twice.
+    const r = await this.idem.run(auth.user.id, "createQuarantineExit", key, body ?? null, () => this.wh.createQuarantineExit(auth, body));
     res.setHeader("ETag", etagHeader(r.version as number));
     return r;
   }

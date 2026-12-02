@@ -142,3 +142,27 @@ describe('field outbox, other kinds (WH-5)', () => {
     clearFieldSenders();
   });
 });
+
+describe('field outbox, other kinds (WH-5)', () => {
+  const other = (groupId: string, kind = 'wh_note'): Omit<FieldAction, 'id' | 'createdAt' | 'state' | 'tries'> => ({ kind, groupId, label: groupId, payload: { n: 1 } });
+  it('orders and blocks by group, not by snag', async () => {
+    const s = memoryStore();
+    await enqueue(s, other('item-1'), LIM, tick); await enqueue(s, other('item-1'), LIM, tick); await enqueue(s, other('item-2'), LIM, tick);
+    let i = 0;
+    const r = await syncOutbox(s, async () => (i++ === 0 ? { kind: 'refused', reason: 'conflict', message: 'no' } : { kind: 'ok' }));
+    expect(r).toEqual({ sent: 1, attention: 2, stopped: null });
+    const st = (await s.list()).map((a) => `${a.groupId}:${a.state}:${a.reason ?? ''}`);
+    expect(st).toEqual(['item-1:attention:conflict', 'item-1:attention:earlier_failed', 'item-2:done:']);
+  });
+  it('sends a registered kind through its sender and refuses an unknown one for the person to decide', async () => {
+    clearFieldSenders();
+    const s = memoryStore();
+    const a = (await enqueue(s, other('g'), LIM, tick)) as { ok: true; action: FieldAction };
+    expect(await apiSender(a.action)).toEqual({ kind: 'refused', reason: 'unknown_kind', message: 'wh_note' });
+    registerFieldSender('wh_note', async () => ({ kind: 'ok' }));
+    expect(await apiSender(a.action)).toEqual({ kind: 'ok' });
+    registerFieldSender('wh_note', async () => { throw new Error('offline'); });
+    expect(await apiSender(a.action)).toEqual({ kind: 'retry' });
+    clearFieldSenders();
+  });
+});

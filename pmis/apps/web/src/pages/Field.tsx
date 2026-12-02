@@ -11,7 +11,9 @@ import type { TaskSummary } from '@/api/types';
 import { FieldStock, type StockItem } from '@/components/FieldStock';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
+
 import { enqueue, indexedDbStore, labelOf, memoryStore, newActionId, snapshotFresh, type FieldAction, type FieldMovementDraft, type FieldStore } from '@/lib/fieldOutbox';
+
 import { apiSender, requeue, syncOutbox } from '@/lib/fieldSync';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
 
@@ -187,7 +189,9 @@ export function Field() {
         {queue.filter((a) => a.state !== 'done').length === 0 && <p className="text-sm text-mute">{t('field.queue_empty')}</p>}
         {queue.filter((a) => a.state !== 'done').map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-sm" data-testid={`field-action-${a.state}`}>
+
             <span>{t(a.kind === 'snag_photo' ? 'field.k_photo' : a.kind === 'snag_submit' ? 'field.k_submit' : a.kind === 'wh_movement' ? 'fieldStock.k_note' : `field.k_${a.kind}`, { defaultValue: a.kind })}</span>
+
             <span className="text-mute">{labelOf(a)}</span>
             <span className={`chip ${a.state === 'attention' ? 'bg-lateBg text-lateInk' : 'bg-waitBg text-waitInk'}`}>{t(`field.s_${a.state}`)}</span>
             {a.state === 'attention' && <span className="text-lateInk" data-testid="field-reason">{t(`field.r_${a.reason}`, { defaultValue: a.message || a.reason || '' })}{a.message && a.reason && !['earlier_failed', 'retries_exhausted'].includes(a.reason) ? `: ${a.message}` : ''}</span>}

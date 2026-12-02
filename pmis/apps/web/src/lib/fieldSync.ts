@@ -85,6 +85,7 @@ export function outcomeOfError(e: unknown): SendOutcome {
   return { kind: 'retry' };
 }
 
+
 /** ENG-6 (contract 0.15.1448): a warehouse delivery or return note, sent once with its action id as Idempotency-Key. */
 registerFieldSender('wh_movement', async (a) => {
   if (!a.movement) return { kind: 'skip', note: 'no note' };
@@ -92,6 +93,7 @@ registerFieldSender('wh_movement', async (a) => {
   await api.post('/warehouse/movements', { body: { record_type, site_id, ...(reason ? { reason } : {}), ...(remark ? { remark } : {}), lines: lines.map((l) => ({ item_id: l.item_id, qty: l.qty })) }, idempotencyKey: a.id });
   return { kind: 'ok' };
 });
+
 
 export const apiSender: Sender = async (a) => {
   if (!SNAG_KINDS.includes(a.kind)) {
