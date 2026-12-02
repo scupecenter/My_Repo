@@ -51,7 +51,7 @@ END $$;
 CREATE OR REPLACE FUNCTION alerts_digest_notify(p_now timestamptz DEFAULT now()) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  cfg jsonb := coalesce(public.ui_features_json() #> '{sections,alerts_digest}', '{}'::jsonb);
+  cfg jsonb := '{"enabled": false, "expiry": true, "sla": true, "due": true, "manager": false}'::jsonb || coalesce((SELECT value #> '{sections,alerts_digest}' FROM public.settings WHERE key = 'ui.features'), '{}'::jsonb);
   on_exp boolean := coalesce((cfg ->> 'expiry')::boolean, true);
   on_sla boolean := coalesce((cfg ->> 'sla')::boolean, true);
   on_due boolean := coalesce((cfg ->> 'due')::boolean, true);
