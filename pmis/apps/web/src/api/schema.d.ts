@@ -6473,6 +6473,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bi/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The datasets of the BI feed (0.15.1702)
+         * @description 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+         */
+        get: operations["getBiDatasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/datasets/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One page of a BI dataset (0.15.1702)
+         * @description 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+         */
+        get: operations["getBiDatasetRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData v4 service document of the BI feed (0.15.1703)
+         * @description 0.15.1703. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+         */
+        get: operations["getBiODataServiceDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/$metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData v4 CSDL metadata of the BI feed (0.15.1703)
+         * @description 0.15.1703. One entity type per dataset (namespace Gsdn.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+         */
+        get: operations["getBiODataMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/{set}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One page of a BI OData entity set (0.15.1703)
+         * @description 0.15.1703. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+         */
+        get: operations["getBiODataEntitySet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/{set}/$count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The count of a BI OData entity set after $filter (0.15.1703)
+         * @description 0.15.1703. Plain text. Only $filter and the feed's own parameters (region_id, from, to) apply; any other query option is refused 400. One audit row per call.
+         */
+        get: operations["getBiODataCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/bi-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The BI feed setting (0.15.1702)
+         * @description 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+         */
+        get: operations["getBiFeedSetting"];
+        /**
+         * Change the BI feed setting (0.15.1702)
+         * @description 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+         */
+        put: operations["putBiFeedSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/contractor-performance": {
         parameters: {
             query?: never;
@@ -21879,6 +22023,20 @@ export interface components {
         };
         /** @enum {string} */
         PerfLevel: "ok" | "amber" | "red" | "insufficient";
+        BiFeedSetting: {
+            enabled: boolean;
+            row_cap: number;
+            owner_ids: string[];
+            owners: {
+                [key: string]: unknown;
+            }[];
+            updated_at: string | null;
+            updated_by: {
+                [key: string]: unknown;
+            } | null;
+            version: number;
+            can_edit: boolean;
+        };
         ContractorPerformanceRow: {
             /** Format: uuid */
             party_id: string;
@@ -23158,7 +23316,6 @@ export interface components {
         };
         /** @enum {string} */
         RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "auto_number" | "scan" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
         /** @description Settings of an `auto_number` column: a new record without a value gets prefix, the year when `yearly`, and the next number padded to `pad` digits (the highest used with the same head plus one, at least `start`). */
         RegisterColumnAutoNumber: {
             /** @default  */
@@ -41782,6 +41939,270 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getBiDatasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The datasets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        row_cap: number;
+                        datasets: {
+                            key: string;
+                            group: string;
+                            title_en: string;
+                            title_ar: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiDatasetRows: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                region_id?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dataset: string;
+                        as_of: string;
+                        page: number;
+                        page_size: number;
+                        row_cap: number;
+                        total_rows: number;
+                        truncated: boolean;
+                        has_more: boolean;
+                        columns: {
+                            code: string;
+                            label_en: string;
+                        }[];
+                        rows: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBiODataServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The service document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json;odata.metadata=minimal": {
+                        "@odata.context": string;
+                        value: {
+                            name: string;
+                            /** @enum {string} */
+                            kind: "EntitySet";
+                            url: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSDL document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataEntitySet: {
+        parameters: {
+            query?: {
+                $top?: number;
+                $skip?: number;
+                $filter?: string;
+                $select?: string;
+                $orderby?: string;
+                $count?: "true" | "false";
+                $format?: "json";
+                region_id?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                set: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json;odata.metadata=minimal": {
+                        "@odata.context": string;
+                        "@odata.count"?: number;
+                        "@odata.nextLink"?: string;
+                        value: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getBiODataCount: {
+        parameters: {
+            query?: {
+                $filter?: string;
+                region_id?: number;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                set: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": number;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getBiFeedSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiFeedSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putBiFeedSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    row_cap: number;
+                    owner_ids: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The setting now in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BiFeedSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getContractorPerformance: {

@@ -34,14 +34,15 @@ export class BiFeedService {
     return Number(rows[0]?.cap ?? 0);
   }
 
-  private async audit(dataset: string, rows: number, page: number): Promise<void> {
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT bi_feed_audit_read(${dataset}::text, ${rows}::integer, ${page}::integer)`);
+  /** The token id (null for a call that has none) goes into the audit row so a read can be traced to the token, and so to the report, that made it. */
+  private async audit(auth: AuthContext, dataset: string, rows: number, page: number): Promise<void> {
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT bi_feed_audit_read(${dataset}::text, ${rows}::integer, ${page}::integer, ${auth.apiToken?.id ?? null}::uuid)`);
   }
 
   async datasets(auth: AuthContext): Promise<{ datasets: BiDatasetInfo[]; row_cap: number }> {
     const cap = await this.gate();
     const datasets = await this.source.list(auth);
-    await this.audit('datasets', datasets.length, 1);
+    await this.audit(auth, 'datasets', datasets.length, 1);
     return { datasets, row_cap: cap };
   }
 
@@ -53,7 +54,7 @@ export class BiFeedService {
     if (!run) throw problems.notFound('Dataset');
     const start = (q.page - 1) * size;
     const slice = run.rows.slice(start, start + size);
-    await this.audit(key, slice.length, q.page);
+    await this.audit(auth, key, slice.length, q.page);
     return {
       dataset: key, as_of: run.as_of, page: q.page, page_size: size, row_cap: cap, total_rows: run.rows.length, truncated: run.truncated, has_more: start + size < run.rows.length,
       columns: run.columns, rows: slice,
