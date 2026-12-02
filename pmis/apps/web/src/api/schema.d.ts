@@ -10752,6 +10752,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portfolio/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress of every project, region and standout site (N-133, 0.15.2003)
+         * @description 0.15.2003. The portfolio rollup: one entry per project (sites grouped by `sites.project_id`; `project` is null for sites not yet assigned),
+         *     each with its site count, weighted `progress_pct`, `planned_pct`, `spi` and the same per region, plus the `best_site` and `worst_site` by progress.
+         *     The figures are the weighted math of the dashboard's region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view
+         *     regions (403 `module_forbidden` without it). `rag` (`green`, `amber`, `red`) comes from the saved `dashboard.progress_rag` SPI thresholds and is
+         *     null until an admin saves them there; it moves to the unified RAG engine ENG-19 once that exists. 404 `not_found` while the setting
+         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["getPortfolioRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The on/off switch of the portfolio rollup (N-133, 0.15.2003)
+         * @description 0.15.2003. The setting `dashboard.portfolio`: `enabled` (default false). The portfolio rollup screen and its dashboard hub tile show only while
+         *     enabled. `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getPortfolio"];
+        /**
+         * Turn the portfolio rollup on or off (reason, If-Match, audited)
+         * @description 0.15.2003. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+         *     `validation_failed`): `required` (`enabled` boolean). One audit row `portfolio_update` with before and after values and the reason.
+         */
+        put: operations["setPortfolio"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/progress-rag": {
         parameters: {
             query?: never;
@@ -26638,6 +26689,58 @@ export interface components {
              * @enum {string}
              */
             method: "mean" | "linear";
+        };
+        /** @description 0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller's dashboard regions. */
+        PortfolioRollup: {
+            /** Format: date */
+            ref_date: string;
+            /** Format: uuid */
+            weight_set_id?: string | null;
+            projects: components["schemas"]["PortfolioProject"][];
+        };
+        PortfolioProject: {
+            /** @description Null for sites not yet assigned to a project. */
+            project: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+            } | null;
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            /** @enum {string|null} */
+            rag: "green" | "amber" | "red" | null;
+            regions: components["schemas"]["PortfolioRegion"][];
+            best_site: components["schemas"]["PortfolioSiteRef"] | null;
+            worst_site: components["schemas"]["PortfolioSiteRef"] | null;
+        };
+        PortfolioRegion: {
+            region_id: number;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+        };
+        PortfolioSiteRef: {
+            site_code: string;
+            progress_pct: number | null;
+        };
+        /** @description 0.15.2003 (N-133). The setting dashboard.portfolio: the on/off switch of the portfolio rollup. */
+        PortfolioSettings: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        PortfolioSettingsInput: {
+            enabled: boolean;
         };
         /** @description 0.15.432. The setting dashboard.progress_rag: one entry per figure, in the order spi, progress_gap, velocity. */
         ProgressRag: {
@@ -49741,6 +49844,85 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getPortfolioRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPortfolio: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["PortfolioSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getProgressRag: {

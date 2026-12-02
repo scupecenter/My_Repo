@@ -811,6 +811,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  // N-133 (0.15.2003): the portfolio rollup and its on/off switch.
+  ['get', '/portfolio/rollup'],
+  ['get', '/settings/dashboard/portfolio'],
+  ['put', '/settings/dashboard/portfolio'],
   ['get', '/settings/integrations/outbound'],
   ['put', '/settings/integrations/outbound/enabled'],
   ['post', '/settings/integrations/outbound/destinations'],

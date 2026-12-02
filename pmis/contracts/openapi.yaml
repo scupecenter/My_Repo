@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2003 (2026-12-02): N-133, the portfolio rollup foundation (migration 2640, mirror `db/sql/2640_portfolio_rollup.sql`; spec `docs/plans/specs/portfolio-rollup.md`). Additive and read only. New reference table `projects` (same kind as `regions`: no row-level security, read by the application role, rows managed by migration), a nullable `sites.project_id` (ON DELETE RESTRICT), one seeded project `program` that takes every existing site, and the setting `dashboard.portfolio` (on/off, default off). New `GET /portfolio/rollup` (`getPortfolioRollup`, `dashboard.view`): per project and per project x region the same weighted figures as the dashboard (progress, planned, SPI, plan coverage), site counts, and the best and worst site of each project, for the caller's dashboard regions; `rag` is coloured from the saved `dashboard.progress_rag` SPI thresholds and is null until an admin saves them (to be read from the unified RAG engine ENG-19 once it exists). New `GET`/`PUT /settings/dashboard/portfolio` (`getPortfolio`, `setPortfolio`; read `dashboard.view`, write `admin.settings` edit for all regions, reason, If-Match, audited `portfolio_update`). The screen and the dashboard hub tile stay hidden until the setting is on; nothing changes on deploy. No permission, role or grant change; the new table, column, grants and functions are listed in the pull request for the owner.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -16575,6 +16576,76 @@ paths:
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /portfolio/rollup:
+    get:
+      tags: [dashboard]
+      operationId: getPortfolioRollup
+      summary: Progress of every project, region and standout site (N-133, 0.15.2003)
+      description: |
+        0.15.2003. The portfolio rollup: one entry per project (sites grouped by `sites.project_id`; `project` is null for sites not yet assigned),
+        each with its site count, weighted `progress_pct`, `planned_pct`, `spi` and the same per region, plus the `best_site` and `worst_site` by progress.
+        The figures are the weighted math of the dashboard's region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view
+        regions (403 `module_forbidden` without it). `rag` (`green`, `amber`, `red`) comes from the saved `dashboard.progress_rag` SPI thresholds and is
+        null until an admin saves them there; it moves to the unified RAG engine ENG-19 once that exists. 404 `not_found` while the setting
+        `dashboard.portfolio` is off (default). Read only; nothing is stored.
+      responses:
+        '200':
+          description: The rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/dashboard/portfolio:
+    get:
+      tags: [settings]
+      operationId: getPortfolio
+      summary: The on/off switch of the portfolio rollup (N-133, 0.15.2003)
+      description: |
+        0.15.2003. The setting `dashboard.portfolio`: `enabled` (default false). The portfolio rollup screen and its dashboard hub tile show only while
+        enabled. `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+      responses:
+        '200':
+          description: The switch.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPortfolio
+      summary: Turn the portfolio rollup on or off (reason, If-Match, audited)
+      description: |
+        0.15.2003. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+        `validation_failed`): `required` (`enabled` boolean). One audit row `portfolio_update` with before and after values and the reason.
+      x-db-path: admin_save_portfolio
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/PortfolioSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/dashboard/progress-rag:
     get:
       tags: [settings]
@@ -35637,6 +35708,73 @@ components:
       additionalProperties: false
       properties:
         method: { type: string, enum: [mean, linear], description: 'How the forecast takes the weekly pace: the mean weekly gain or a fitted straight line.' }
+    PortfolioRollup:
+      description: '0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller''s dashboard regions.'
+      type: object
+      required: [ref_date, projects]
+      properties:
+        ref_date: { type: string, format: date }
+        weight_set_id: { type: [string, 'null'], format: uuid }
+        projects:
+          type: array
+          items: { $ref: '#/components/schemas/PortfolioProject' }
+    PortfolioProject:
+      type: object
+      required: [project, sites, progress_pct, planned_pct, spi, regions, best_site, worst_site, rag]
+      properties:
+        project:
+          description: Null for sites not yet assigned to a project.
+          anyOf:
+          - type: object
+            required: [id, code, name_en, name_ar]
+            properties:
+              id: { type: string, format: uuid }
+              code: { type: string }
+              name_en: { type: string }
+              name_ar: { type: [string, 'null'] }
+          - type: 'null'
+        sites: { type: integer, minimum: 0 }
+        progress_pct: { type: [number, 'null'] }
+        planned_pct: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+        rag: { type: [string, 'null'], enum: [green, amber, red, null] }
+        regions:
+          type: array
+          items: { $ref: '#/components/schemas/PortfolioRegion' }
+        best_site: { anyOf: [{ $ref: '#/components/schemas/PortfolioSiteRef' }, { type: 'null' }] }
+        worst_site: { anyOf: [{ $ref: '#/components/schemas/PortfolioSiteRef' }, { type: 'null' }] }
+    PortfolioRegion:
+      type: object
+      required: [region_id, code, name_en, name_ar, sites, progress_pct, planned_pct, spi]
+      properties:
+        region_id: { type: integer }
+        code: { type: string }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        sites: { type: integer, minimum: 0 }
+        progress_pct: { type: [number, 'null'] }
+        planned_pct: { type: [number, 'null'] }
+        spi: { type: [number, 'null'] }
+    PortfolioSiteRef:
+      type: object
+      required: [site_code, progress_pct]
+      properties:
+        site_code: { type: string }
+        progress_pct: { type: [number, 'null'] }
+    PortfolioSettings:
+      description: '0.15.2003 (N-133). The setting dashboard.portfolio: the on/off switch of the portfolio rollup.'
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: { type: boolean }
+        version: { type: integer, minimum: 0 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    PortfolioSettingsInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
     ProgressRag:
       description: '0.15.432. The setting dashboard.progress_rag: one entry per figure, in the order spi, progress_gap, velocity.'
       type: object
