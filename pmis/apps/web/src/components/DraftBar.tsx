@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { discardDraft, getDraft, saveDraft, type Draft } from '@/api/views';
+import { numLocale } from '@/lib/format';
 
 export const AUTOSAVE_MS = 1500;
 
@@ -57,7 +58,7 @@ export function useDraft<T extends Record<string, unknown>>(key: string | null, 
   return { offer: offer ? (offer.payload as T | undefined) ?? null : null, offerAt: offer?.saved_at ?? null, savedAt, error, clear, dismiss: () => setOfferOf(null) };
 }
 
-const time = (iso: string, lang: string) => new Date(iso).toLocaleString(lang === 'ar' ? 'ar-LY' : 'en-GB', { timeZone: getOrgZone(), hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
+const time = (iso: string, lang: string) => new Date(iso).toLocaleString(numLocale(lang === 'ar' ? 'ar-LY' : 'en-GB'), { timeZone: getOrgZone(), hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' });
 
 /** "Last saved" indicator and the optional restore of a draft. */
 export function DraftBar<T extends Record<string, unknown>>({ draft, onRestore }: { draft: ReturnType<typeof useDraft<T>>; onRestore: (v: T) => void }) {

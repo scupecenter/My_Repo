@@ -10,10 +10,11 @@ import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { numLocale } from '@/lib/format';
 
 const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const minutes = (v: string): number => { const [h, m] = v.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
-const dayName = (d: number, lang: string): string => new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + d)));
+const dayName = (d: number, lang: string): string => new Intl.DateTimeFormat(numLocale(lang), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + d)));
 
 type Draft = { types: Record<string, { in_app: boolean; email: boolean }>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
 const fromPrefs = (p: NotificationPrefs): Draft => ({

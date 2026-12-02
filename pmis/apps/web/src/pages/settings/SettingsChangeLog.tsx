@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { useSettingsChangeLog } from "@/api/dashboardSettings";
 import { QueryFallback } from "@/components/States";
+import { fmtDateTime } from '@/lib/time';
+import i18n from 'i18next';
 
 const show = (v: unknown) =>
   v === undefined || v === null ? "-" : typeof v === "object" ? JSON.stringify(v) : String(v);
@@ -35,7 +37,7 @@ export function SettingsChangeLog({ scope }: { scope: "dashboard" | "goals" }) {
           {items.map((it) => (
             <li key={it.id} className="rounded border border-line p-2 text-sm" data-testid="change-log-row">
               <div className="flex flex-wrap gap-x-3 text-xs text-mute">
-                <span className="mono">{new Date(it.at).toLocaleString()}</span>
+                <span className="mono">{fmtDateTime(it.at, i18n.language)}</span>
                 <span>{it.actor ? `${it.actor.display_name}${it.actor.employee_id ? ` (${it.actor.employee_id})` : ""}` : "-"}</span>
                 <span className="mono">{it.setting}</span>
               </div>

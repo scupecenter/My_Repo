@@ -18,6 +18,8 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { fmtDate } from '@/lib/time';
+import i18n from 'i18next';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
 const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored'];
@@ -237,7 +239,7 @@ function RunDetail({ id }: { id: string }) {
         <p className="text-mute">{t('mi.staff', { mapped: num(r.summary, 'staff_mapped'), rows: num(r.summary, 'staff_rows') })}</p>
         {r.status === 'previewed' && r.applied_before && (
           <p data-testid="mi-applied-before" className="text-waitInk sm:col-span-2">
-            {t('mi.applied_before', { run: r.applied_before.run_id.slice(0, 8), date: r.applied_before.applied_at ? new Date(r.applied_before.applied_at).toLocaleDateString() : '' })}
+            {t('mi.applied_before', { run: r.applied_before.run_id.slice(0, 8), date: r.applied_before.applied_at ? fmtDate(r.applied_before.applied_at, i18n.language) : '' })}
           </p>
         )}
         {r.status === 'applied' && <p data-testid="mi-applied" className="font-semibold">{t('mi.applied', { mode: t(`mi.mode_${r.apply_mode}`), reason: r.apply_reason ?? '' })}</p>}
