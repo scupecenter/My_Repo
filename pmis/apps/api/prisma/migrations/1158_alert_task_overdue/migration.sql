@@ -1,5 +1,5 @@
 -- 1158_alert_task_overdue: one more alert kind for the generic alert rules (FR-10 Automation rules, in-scope part). Notifications only, additive.
--- Mirror: db/sql/1157_alert_task_overdue.sql (kept identical to prisma/migrations/1158_alert_task_overdue/migration.sql).
+-- Mirror: db/sql/1158_alert_task_overdue.sql (kept identical to prisma/migrations/1158_alert_task_overdue/migration.sql).
 --
 --   task_overdue  {days_late 1..365, task_code?}  fires for every active site task that is still open and whose due date passed at least `days_late` days ago
 --                 (optionally only the tasks of one task code). period: the due date, target: the task id (a moved due date fires again). Placeholders: {{site}},
