@@ -21531,6 +21531,308 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /sites/{id}/plans:
+    parameters:
+    - {$ref: '#/components/parameters/SiteId'}
+    get:
+      tags: [plans]
+      operationId: listPlanSheets
+      summary: Plan sheets of the site (0.15.2400)
+      description: 'Newest first, each with its live pin and markup counts. Needs the site view right; 422 `feature_disabled` while the ui.features section `plan_markup` is off (seeded off).'
+      responses:
+        '200':
+          description: The sheets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/PlanSheetListItem'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [plans]
+      operationId: createPlanSheet
+      summary: Upload a plan sheet (PDF or image)
+      x-db-path: pm_plan_create
+      description: 'Needs the site edit right and the plan_markup switch. The bytes are sniffed: PDF, PNG, JPEG or WebP up to 50 MB, 413 above that. `page_count` comes from the viewer (pdfjs); the database checks 1 to 200.'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, title]
+              properties:
+                file: {type: string, format: binary}
+                title: {type: string, maxLength: 200}
+                page_count: {type: integer, minimum: 1, maximum: 200, default: 1}
+      responses:
+        '200':
+          description: Registered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /plans/{sheet_id}:
+    parameters:
+    - name: sheet_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [plans]
+      operationId: getPlanSheet
+      summary: One sheet with its pins and markups
+      x-db-path: pm_plan_get
+      description: 'Everything the viewer draws in one read: the sheet, the pins (each with the title, status and severity of its snag) and the markups.'
+      responses:
+        '200':
+          description: The sheet, pins and markups.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanSheetDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [plans]
+      operationId: archivePlanSheet
+      summary: Archive a plan sheet (it stays on record)
+      x-db-path: pm_plan_archive
+      description: 'Hide, never delete. Needs the site edit right and a reason of 3+ characters.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string}
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  archived: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /plans/{sheet_id}/file:
+    parameters:
+    - name: sheet_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [plans]
+      operationId: getPlanSheetFile
+      summary: The plan bytes (inline, region-checked)
+      description: 'The stored PDF or image for the viewer. 404 while the switch is off or the caller lacks the region.'
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/pdf: {}
+            image/png: {}
+            image/jpeg: {}
+            image/webp: {}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /plans/{sheet_id}/pins:
+    parameters:
+    - name: sheet_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [plans]
+      operationId: setPlanPin
+      summary: Pin an existing snag to a spot on the sheet
+      x-db-path: pm_pin_set
+      description: 'The snag must belong to the same site as the sheet. x and y are 0-1 relative coordinates of the page.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [snag_id, x, y]
+              properties:
+                snag_id: {type: string, format: uuid}
+                x: {type: number, minimum: 0, maximum: 1}
+                y: {type: number, minimum: 0, maximum: 1}
+                page_no: {type: integer, minimum: 1, default: 1}
+                note: {type: string, maxLength: 500}
+                reason: {type: string}
+      responses:
+        '200':
+          description: Placed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /plans/{sheet_id}/markups:
+    parameters:
+    - name: sheet_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    post:
+      tags: [plans]
+      operationId: addPlanMarkup
+      summary: Add a drawing to the sheet
+      x-db-path: pm_markup_add
+      description: 'A freehand takes 2 to 500 spots; an arrow, rectangle or ellipse takes exactly 2. Every spot is {x, y} in 0-1 coordinates.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, points]
+              properties:
+                kind: {type: string, enum: [freehand, arrow, rect, ellipse]}
+                points: {type: array, items: {$ref: '#/components/schemas/PlanPoint'}}
+                color: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
+                page_no: {type: integer, minimum: 1, default: 1}
+                reason: {type: string}
+      responses:
+        '200':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pins/{pin_id}:
+    parameters:
+    - name: pin_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    patch:
+      tags: [plans]
+      operationId: movePlanPin
+      summary: Move a pin
+      x-db-path: pm_pin_move
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [x, y]
+              properties:
+                x: {type: number, minimum: 0, maximum: 1}
+                y: {type: number, minimum: 0, maximum: 1}
+                page_no: {type: integer, minimum: 1, default: 1}
+                reason: {type: string}
+      responses:
+        '200':
+          description: Moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [plans]
+      operationId: removePlanPin
+      summary: Remove a pin (it stays on record)
+      x-db-path: pm_pin_remove
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  archived: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /markups/{markup_id}:
+    parameters:
+    - name: markup_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    delete:
+      tags: [plans]
+      operationId: removePlanMarkup
+      summary: Remove a markup (it stays on record)
+      x-db-path: pm_markup_remove
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  archived: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /snags/{snag_id}:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -39616,3 +39918,69 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    PlanPoint:
+      type: object
+      required: [x, y]
+      additionalProperties: false
+      properties:
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+    PlanSheetListItem:
+      type: object
+      required: [id, title, page_count, mime_type, pin_count, markup_count]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        page_count: {type: integer}
+        mime_type: {type: string}
+        ext: {type: string}
+        size_bytes: {type: integer}
+        uploaded_by: {type: object, additionalProperties: true}
+        created_at: {type: string, format: date-time}
+        pin_count: {type: integer}
+        markup_count: {type: integer}
+    PlanPin:
+      type: object
+      required: [id, snag_id, page_no, x, y]
+      properties:
+        id: {type: string, format: uuid}
+        snag_id: {type: string, format: uuid}
+        snag_title: {type: string}
+        snag_status: {type: string}
+        snag_severity: {type: string}
+        page_no: {type: integer}
+        x: {type: number}
+        y: {type: number}
+        note: {type: string, nullable: true}
+        created_by: {type: object, additionalProperties: true}
+        created_at: {type: string, format: date-time}
+    PlanMarkup:
+      type: object
+      required: [id, page_no, kind, points, color]
+      properties:
+        id: {type: string, format: uuid}
+        page_no: {type: integer}
+        kind: {type: string, enum: [freehand, arrow, rect, ellipse]}
+        points: {type: array, items: {$ref: '#/components/schemas/PlanPoint'}}
+        color: {type: string}
+        created_by: {type: object, additionalProperties: true}
+        created_at: {type: string, format: date-time}
+    PlanSheetDetail:
+      type: object
+      required: [sheet, pins, markups]
+      properties:
+        sheet:
+          type: object
+          required: [id, site_id, title, page_count, mime_type]
+          properties:
+            id: {type: string, format: uuid}
+            site_id: {type: string, format: uuid}
+            title: {type: string}
+            page_count: {type: integer}
+            mime_type: {type: string}
+            ext: {type: string}
+            size_bytes: {type: integer}
+            uploaded_by: {type: object, additionalProperties: true}
+            created_at: {type: string, format: date-time}
+        pins: {type: array, items: {$ref: '#/components/schemas/PlanPin'}}
+        markups: {type: array, items: {$ref: '#/components/schemas/PlanMarkup'}}

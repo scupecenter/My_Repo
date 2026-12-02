@@ -11302,5 +11302,7 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "plans": {"tab": "Plans", "title": "Site plans", "back": "All plans", "back_site": "Site", "upload": "Add a plan", "upload_note": "A PDF or a PNG, JPEG or WebP image, up to 50 MB.", "title_ph": "Plan title", "upload_btn": "Upload", "empty": "No plans yet.", "meta": "{{pages}} pages · {{pins}} pins · {{markups}} markups", "off": "Plan markup is off. A System Admin turns it on in Settings > Screens > Interface.", "load_failed": "The plan could not be loaded.", "tools": "Drawing tools", "tool_pan": "Move", "tool_pin": "Pin a snag", "tool_rect": "Rectangle", "tool_ellipse": "Ellipse", "tool_arrow": "Arrow", "tool_freehand": "Draw", "color": "Color", "pick_snag": "Pin a snag here", "pick_snag_ph": "Choose the snag", "reason_title": "Reason", "moved_reason": "Pin moved on the plan"},
+  "pmk": {"title": "Plan markup", "note": "Pins and simple drawing on site plans (PDF or image), each pin linked to a snag. Off by default.", "enabled": "Plan markup on plans"}
 }

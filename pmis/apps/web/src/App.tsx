@@ -47,7 +47,9 @@ import { ReconciliationPage } from '@/pages/Reconciliation';
 import { AsBuiltItems } from '@/pages/AsBuiltItems';
 import { MenuGroup } from './pages/MenuGroup';
 import { Warehouse } from '@/pages/Warehouse';
-import { Site } from '@/pages/Site';
+import { Site } from '@/pages/Site'
+import { SitePlans } from './pages/plans/SitePlans';
+import { PlanViewer } from './pages/plans/PlanViewer';;
 import { Sites } from '@/pages/Sites';
 import { NewSite } from '@/pages/NewSite';
 import { Absence } from '@/pages/Absence';
@@ -164,6 +166,8 @@ function staffRoutes() {
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
+        <Route path="sites/:siteId/plans" element={<SitePlans />} />
+        <Route path="plans/:sheetId" element={<PlanViewer />} />
         <Route path="menu/:id" element={<MenuGroup />} />
         <Route path="registers/:key" element={<RegisterPage />} />
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
