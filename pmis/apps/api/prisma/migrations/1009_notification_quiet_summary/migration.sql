@@ -120,3 +120,18 @@ BEGIN
     GRANT EXECUTE ON FUNCTION notif_quiet_summary_get(), notif_quiet_summary_set(jsonb, integer, text) TO pmis_app;
   END IF;
 END $$;
+
+
+-- The in-app quiet summary also reaches the mail path, so 'quiet_summary' joins mail_kind_catalogue() (the settings screen test
+-- requires every kind a migration writes to be in the catalogue). Patched in place like 1070 (idempotent, anchor checked:
+-- raises when the end of the kind list is not found). Additive; SAFE TO REPEAT.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''quiet_summary''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''quiet_summary''\\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;

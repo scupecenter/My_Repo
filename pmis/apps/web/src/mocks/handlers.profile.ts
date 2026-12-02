@@ -127,10 +127,10 @@ const NP_TYPES = [
   { code: 'approval_due', label_en: 'Approval waiting', label_ar: 'اعتماد بانتظار الإجراء', kind: 'approval_due', category: 'approvals', mandatory: false },
   { code: 'security_alert', label_en: 'Security alert', label_ar: 'تنبيه أمني', kind: 'security_alert', category: 'security', mandatory: true },
 ];
-const npState = { version: 0, channel_optout: [] as string[], types: {} as Record<string, { in_app: boolean; email: boolean }>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
+const npState = { version: 0, channel_optout: [] as string[], digest_frequency: 'default' as string, types: {} as Record<string, { in_app: boolean; email: boolean }>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
   org: { allow_personal: true, allow_dnd: true, dedupe_minutes: 10, decision_retention_days: 30, version: 0 }, decisions: [] as { id: number; kind: string; channel: string; reason: string; title: string | null; link: string | null; created_at: string }[] };
 const npBody = () => ({
-  version: npState.version,
+  version: npState.version, digest_frequency: npState.digest_frequency,
   types: NP_TYPES.map((x) => ({ ...x, in_app: x.mandatory ? true : (npState.types[x.code]?.in_app ?? true), email: x.mandatory ? true : (npState.types[x.code]?.email ?? true) })),
   dnd: { ...npState.dnd, effective_timezone: 'Africa/Tripoli' },
   channel_optout: npState.channel_optout, recipient_channels: recipientChannelsMock(),
@@ -145,7 +145,7 @@ const npHandlers = [
     const g = guard(); if (g) return g;
     if (!npState.org.allow_personal) return problem(403, 'field_read_only', 'Switched off');
     if (request.headers.get('if-match') !== `"${npState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
-    const b = (await request.json()) as { types?: Record<string, { in_app?: boolean; email?: boolean }>; dnd?: Partial<typeof npState.dnd>; channel_optout?: string[] };
+    const b = (await request.json()) as { types?: Record<string, { in_app?: boolean; email?: boolean }>; dnd?: Partial<typeof npState.dnd>; digest_frequency?: string; channel_optout?: string[] };
     if (b.channel_optout) {
       if (!b.channel_optout.every((c) => c === 'whatsapp' || c === 'sms')) return problem(422, 'validation_failed', 'Unknown channel');
       npState.channel_optout = [...new Set(b.channel_optout)].sort();
@@ -158,6 +158,7 @@ const npHandlers = [
         if (!t.mandatory && (v.in_app === false || v.email === false)) npState.types[k] = { in_app: v.in_app ?? true, email: v.email ?? true };
       }
     }
+    if (b.digest_frequency) npState.digest_frequency = b.digest_frequency;
     if (b.dnd) npState.dnd = { ...npState.dnd, ...b.dnd } as typeof npState.dnd;
     npState.version += 1;
     return HttpResponse.json(npBody());
