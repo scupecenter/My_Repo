@@ -1017,6 +1017,8 @@ export class ImportService {
     const body = parse(fixRowBody, rawBody);
     return this.call<Record<string, unknown>>(auth, Prisma.sql`
       SELECT imp_fix_batch_row(${id}::uuid, ${rowId}::uuid, ${JSON.stringify(body.patch)}::jsonb, ${body.reason}::text) AS r`);
+  }
+
   /** FR-9 (migration 1098): revert an applied register batch. The holder rule (uploader or System Admin) and every per-row right are checked by the database. */
   async revert(auth: AuthContext, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
