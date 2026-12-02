@@ -3758,6 +3758,7 @@
     "reached": "Reached"
   },
   "inbox": {
+    "context_hint": "The record this notification is about.",
     "title": "Inbox",
     "subtitle": "Everything addressed to you, in one place.",
     "unread_n": "{{count}} unread",
@@ -10398,6 +10399,10 @@
     "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
     "cf_pm_due": "Preventive maintenance due",
     "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
+    "nc_title": "Notification context line",
+    "nc_note": "Optionally shows, under a notification, the record it is about (site and task, or register and record). Display only, off by default. Saved with a reason and audited.",
+    "nc_line": "Related record on notifications",
+    "nc_line_hint": "Under each notification that points at a task or a register record, show the site and task or the register and record name.",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
