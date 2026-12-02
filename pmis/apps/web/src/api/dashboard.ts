@@ -119,6 +119,11 @@ export type Sparklines = S['Sparklines'];
 export const useSparklines = (enabled = true) =>
   useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
 
+// ---------------------------------------------------------------- 0.15.1070: the alerts strip (FINAL-D3)
+export type AlertsStrip = S['AlertsStrip'];
+export const useAlertsStrip = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-alerts-strip'], staleTime: 60_000, enabled, queryFn: () => api.get<AlertsStrip>('/dashboard/alerts-strip') });
+
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
 export const useManualItems = (filter?: string) =>
   useQuery({ queryKey: ['manual-items', filter ?? ''], queryFn: () => api.get<ManualItemList>('/project-status/manual-items', { query: { filter: filter || undefined } }) });
