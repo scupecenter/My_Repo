@@ -11,7 +11,7 @@ A telecom delivery project sends and receives documents formally (contractor, op
 - Statuses (list `TransmittalStatus`): Sent, Received, Approved, Rejected. Approval of the transmittal record itself uses the register's levels (FR-7 phases extend those levels for every register, so this register follows them).
 - Number: field `transmittal_no`, filled by GR-15 per-register auto-numbering when it lands (generated once, immutable, default off).
 - Links to sites: the register is site-scoped. Links to records: declared `register_links` (enforce off). Files: via `file_sources` (FR-4) when it lands; not built here.
-- Reply tracking: dates and reference on the record, and an expiry-radar entry for `reply_due_date`, off by default.
+- Reply tracking: dates and reference on the record, and `reply_due_date` as a date field the admin can add to the expiry radar (Settings > Alerts > Expiry radar) once the register is enabled. No radar entry is seeded: the radar accepts only enabled registers.
 
 ## Switch
 Settings > Registers > "Document Transmittals" enable switch. Off = hidden, nothing deleted.

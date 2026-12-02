@@ -36,7 +36,7 @@ describe('transmittals register', () => {
     expect(def?.fields.map((f) => f.code)).toEqual(expect.arrayContaining(['transmittal_no', 'subject', 'direction', 'status', 'reply_due_date', 'reply_date']));
   });
 
-  it('has its template, lists, declared links, a switched-off reply radar entry, no matrix holder and a data-reset part', async () => {
+  it('has its template, lists, declared links, no seeded radar entry (the radar accepts only enabled registers), no matrix holder and a data-reset part', async () => {
     expect((await db.query(`SELECT 1 FROM template_definitions WHERE template_id = 'TPL-TRANSMITTALS' AND register_key = 'transmittals'`)).rowCount).toBe(1);
     const codes = await db.query(`SELECT code FROM list_values WHERE catalogue_code = 'TransmittalStatus' ORDER BY sort_order`);
     expect(codes.rows.map((r) => r.code)).toEqual(['Sent', 'Received', 'Approved', 'Rejected']);
@@ -44,7 +44,7 @@ describe('transmittals register', () => {
     expect(links.rows.map((r) => r.field_code)).toEqual(expect.arrayContaining(['issue_record_id', 'deliverable_record_id', 'as_built_record_id']));
     expect(links.rows.every((r) => r.enforce === false)).toBe(true);
     const radar = await db.query(`SELECT value #> '{registers,transmittals}' AS e FROM settings WHERE key = 'expiry.radar'`);
-    if (radar.rowCount) expect(radar.rows[0].e).toMatchObject({ field: 'reply_due_date', enabled: false });
+    expect(radar.rows[0].e).toBeNull();
     expect((await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'transmittals' AND region_id IS NULL`)).rows[0].n).toBe(0);
     expect((await db.query(`SELECT 1 FROM data_reset_parts() p WHERE p.code = 'transmittals'`)).rowCount).toBe(1);
   });

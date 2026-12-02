@@ -2,7 +2,7 @@
 -- (Sent / Received / Approved / Rejected), a tracked reply (due date, date, reference, summary), and links to the records the documents belong to. Mirror: db/sql/2350_transmittals_register.sql (kept identical).
 -- Additive only: no new table, no new function, no grant, no existing object changed. The register framework of 0019 runs the records, the two approval levels, the audit and the views.
 -- Rollout (decRC-1): Applies to: a new register (OFF: enabled = false, switched on in Settings > Registers), its template, Settings lists, Matrix row (empty, the admin names the holders),
--- nav entry, data-reset part and declared register links (switched on in Settings > Register links). The reply-due radar entry is added OFF. Does not apply to: any existing register or record.
+-- nav entry, data-reset part and declared register links (switched on in Settings > Register links). No expiry-radar entry is seeded (the radar accepts only enabled registers; once an admin enables the register, `reply_due_date` can be added in Settings > Alerts > Expiry radar). Does not apply to: any existing register or record.
 -- transmittal_no is a plain text field: the per-register auto-numbering (GR-15) fills it when that lands and the admin turns it on for this register; until then it is typed.
 SELECT set_config('app.region_ids', '*', true);
 
@@ -104,7 +104,4 @@ BEGIN
 END $$;
 
 
--- The reply-due radar entry, added OFF (a new source is off by default; an admin turns it on in Settings > Alerts > Expiry radar). It warns on the due date whether or not a reply was entered.
-UPDATE settings
-   SET value = jsonb_set(value, '{registers,transmittals}', '{"field": "reply_due_date", "lead_days": [3, 1], "enabled": false}'::jsonb, true)
- WHERE key = 'expiry.radar' AND jsonb_typeof(value -> 'registers') = 'object' AND NOT (value -> 'registers' ? 'transmittals');
+-- No expiry-radar entry is seeded: admin_set_expiry_radar accepts only enabled registers, so an entry for a register that starts OFF would make every save of the radar list fail (422). The date field reply_due_date is a candidate once the register is enabled.
