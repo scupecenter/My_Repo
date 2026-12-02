@@ -31,6 +31,7 @@ info:
     - **Maintenance (0.15.62)**: while a project data reset started in Settings runs its database transaction, every route except `GET /settings/data-reset`, `GET /settings/data-reset/requests/{request_id}`, `GET /auth/session` and `GET /health` answers 503 `maintenance` (`Retry-After`).
     - **Database paths**: `x-db-path` names the SECURITY DEFINER function that performs the write (ADR 0003 §7). The API never writes
       identity or permission tables directly.
+    - 0.15.2001 (2026-12-02): Settings screen for the G-8 training check (migration 2001, mirror `db/sql/2000_training_assignment_settings.sql`). Additive: `GET`/`PUT /settings/training-assignment` (`getTrainingAssignment`, `setTrainingAssignment`) read and save the setting `training.assignment` (`warn`, `block`, `required_types`; defaults of 1147: warn on, block OFF, Induction). The write is a System Admin or a delegate of `admin.settings` edit for all regions, with a reason, If-Match and one audit row `training_assignment_update`. No new table, permission key or policy.
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
@@ -16394,6 +16395,52 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CurveSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/training-assignment:
+    get:
+      tags: [settings]
+      operationId: getTrainingAssignment
+      summary: The training check before a task is handed to a person (0.15.2001)
+      description: |
+        0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingAssignment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setTrainingAssignment
+      summary: Save the training check (reason, If-Match, audited)
+      description: |
+        0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
+      x-db-path: admin_save_training_assignment
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/TrainingAssignmentInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingAssignment'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -33309,6 +33356,30 @@ components:
       description: '0.12.11 (Q114). An approved, active Procurement order of a Dismantle part.'
       required: [entity_id, record_id, scope]
       properties:
+    TrainingAssignment:
+      description: '0.15.2001. The setting training.assignment (G-8).'
+      allOf:
+      - $ref: '#/components/schemas/TrainingAssignmentInput'
+      - type: object
+        required: [version, available_types]
+        properties:
+          version: { type: integer, minimum: 0 }
+          available_types:
+            type: array
+            items:
+              type: object
+              required: [code, label_en, label_ar]
+              properties: { code: { type: string }, label_en: { type: string }, label_ar: { type: string } }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    TrainingAssignmentInput:
+      type: object
+      required: [warn, block, required_types]
+      additionalProperties: false
+      properties:
+        warn: { type: boolean, description: 'Show a warning first when the person has no valid training for a required type.' }
+        block: { type: boolean, description: 'Refuse the hand-over instead. OFF by default.' }
+        required_types: { type: array, maxItems: 20, items: { type: string }, description: 'TrainingType list codes (default Induction).' }
         entity_id: { type: string, format: uuid, description: 'The value of the Dismantle field `procurement_order_id`.' }
         record_id: { type: string, format: uuid }
         scope: { type: string, enum: [CW Dismantle, TE Dismantle] }

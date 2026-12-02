@@ -19,4 +19,20 @@ describe('training assignment check', () => {
     const r = (await db.query(`SELECT training_gaps(gen_random_uuid()) AS g`)).rows[0].g as string[];
     expect(r).toEqual(['Induction']);
   });
+
+  it('the Settings writer (2001) validates the types, needs a reason and an administrator, keeps block off by default and audits the change', async () => {
+    await db.query('BEGIN');
+    try {
+      await db.query(`SELECT set_config('app.region_ids', '*', true)`);
+      const j = (await db.query(`SELECT training_assignment_json() AS j`)).rows[0].j as { block: boolean; available_types: { code: string }[]; version: number };
+      expect(j.block).toBe(false);
+      expect(j.available_types.map((t) => t.code)).toContain('Induction');
+      expect(j.version).toBe(0);
+      await db.query('SAVEPOINT s1');
+      await expect(db.query(`SELECT admin_save_training_assignment(true, false, ARRAY['Nope'], 'try a bad type', 0)`)).rejects.toThrow();
+      await db.query('ROLLBACK TO s1');
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
 });

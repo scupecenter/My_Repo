@@ -10607,6 +10607,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/training-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The training check before a task is handed to a person (0.15.2001)
+         * @description 0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getTrainingAssignment"];
+        /**
+         * Save the training check (reason, If-Match, audited)
+         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
+         */
+        put: operations["setTrainingAssignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/forecast-method": {
         parameters: {
             query?: never;
@@ -24471,16 +24495,35 @@ export interface components {
             txn_status?: string;
         };
         /** @description 0.12.11 (Q114). An approved, active Procurement order of a Dismantle part. */
-        DismantleOrderOption: {
+        DismantleOrderOption: Record<string, never>;
+        /** @description 0.15.2001. The setting training.assignment (G-8). */
+        TrainingAssignment: components["schemas"]["TrainingAssignmentInput"] & {
+            version: number;
+            available_types: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        TrainingAssignmentInput: {
+            /** @description Show a warning first when the person has no valid training for a required type. */
+            warn: boolean;
+            /** @description Refuse the hand-over instead. OFF by default. */
+            block: boolean;
+            /** @description TrainingType list codes (default Induction). */
+            required_types: string[];
             /**
              * Format: uuid
              * @description The value of the Dismantle field `procurement_order_id`.
              */
-            entity_id: string;
+            entity_id?: string;
             /** Format: uuid */
-            record_id: string;
+            record_id?: string;
             /** @enum {string} */
-            scope: "CW Dismantle" | "TE Dismantle";
+            scope?: "CW Dismantle" | "TE Dismantle";
             delivery?: string;
             pr_no?: string;
             po_wo_no?: string;
@@ -49737,6 +49780,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurveSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TrainingAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
                 };
             };
             401: components["responses"]["Unauthorized"];
