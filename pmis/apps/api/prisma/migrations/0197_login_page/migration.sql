@@ -1,5 +1,5 @@
 -- 0197_login_page: the login page settings (Settings > Screens > Login page) and the public sign-in page config
--- (owner request 2026-11-26, contract 0.15.97). Mirror: db/sql/197_login_page.sql (kept identical).
+-- (owner request 2026-11-26, contract 0.15.97). Mirror: db/sql/196_login_page.sql (kept identical).
 --
 -- WHY. The owner approved a polish of the sign-in pages (2026-11-26): a calm telecom-themed animated background, a short
 -- admin-controlled announcement (for example scheduled maintenance), a default language for the signed-out pages and

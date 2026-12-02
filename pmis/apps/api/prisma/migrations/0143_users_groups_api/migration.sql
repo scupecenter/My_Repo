@@ -1,5 +1,5 @@
 -- 0143_users_groups_api: the last users, groups and sign-in routes of the web on the real API (CHANGELOG 193; contract 0.15.60).
--- Mirror: db/sql/143_users_groups_api.sql (kept byte-identical).
+-- Mirror: db/sql/142_users_groups_api.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS.
 --   1. Per-user MFA exemption (CLAUDE.md "Per-user MFA exemption (owner request 2026-10-25)", ADR 0002 item 3). A System Admin, or a delegate holding

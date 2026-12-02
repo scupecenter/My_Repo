@@ -1,5 +1,5 @@
 -- 0058_p8_identity: identity and profile follow-up of the owner answers of 2026-11-04 (work package P8: Q156 / D156, Q158, Q161).
--- Mirror: db/sql/58_p8_identity.sql (kept identical to prisma/migrations/0058_p8_identity/migration.sql).
+-- Mirror: db/sql/057_p8_identity.sql (kept identical to prisma/migrations/0058_p8_identity/migration.sql).
 --
 -- 1. Phone change is a request an admin approves (D156: the phone is a sign-in identifier). idm_update_own_profile no longer takes the
 --    phone (403 field_read_only through the API). The user asks with the password re-entered (idm_request_phone_change): one pending

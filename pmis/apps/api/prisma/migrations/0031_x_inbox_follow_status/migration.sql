@@ -1,5 +1,5 @@
 -- 0031_x_inbox_follow_status: additive tables and functions for the UI plan features X1, X2, X3, X7 and the `via` of DD6 (UI/UX plan 2026-11-01, sections 2.5 and 2.15).
--- Mirror: db/sql/31_x_inbox_follow_status.sql (kept identical to prisma/migrations/0031_x_inbox_follow_status/migration.sql).
+-- Mirror: db/sql/030_x_inbox_follow_status.sql (kept identical to prisma/migrations/0031_x_inbox_follow_status/migration.sql).
 --
 --   X1  notifications.snoozed_until; the table becomes row-level protected: a user reads and updates only their own rows (read_at, snoozed_until);
 --       rows are created only by the definer functions (wf_notify, reg_notify, calc_alert, x_notify_watchers).

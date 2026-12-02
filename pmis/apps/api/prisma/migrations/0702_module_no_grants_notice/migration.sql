@@ -1,5 +1,5 @@
 -- 0702_module_no_grants_notice: a module with registers and no permission grants is told to the System Admins once, and listed on the Matrix coverage screen (L8; contract 0.15.562).
--- Mirror: db/sql/702_module_no_grants_notice.sql (kept identical to prisma/migrations/0702_module_no_grants_notice/migration.sql).
+-- Mirror: db/sql/701_module_no_grants_notice.sql (kept identical to prisma/migrations/0702_module_no_grants_notice/migration.sql).
 --
 --   WHY. A module added by a migration (for example invoices, 0185) has no permission grant seeded (no permission widening), so nobody can open it until a System Admin
 --   grants it in the permission profiles. Nothing told the admin. This only tells; it grants nothing and changes no profile, role or Matrix cell. Seeds stay empty.

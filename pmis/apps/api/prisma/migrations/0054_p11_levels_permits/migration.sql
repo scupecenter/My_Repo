@@ -1,6 +1,6 @@
 -- 0054_p11_levels_permits: work package P11 of the owner answers of 2026-11-04 (docs/spec/owner-answers-2026-11-04.md Q215, Q216, Q217, Q220, Q221, Q222, and
 -- the owner decision D220b of docs/plans/2026-11-04-owner-answers-gap.md). Follows 0050_levels_convert_permits.
--- Mirror: db/sql/54_p11_levels_permits.sql (kept identical to prisma/migrations/0054_p11_levels_permits/migration.sql).
+-- Mirror: db/sql/053_p11_levels_permits.sql (kept identical to prisma/migrations/0054_p11_levels_permits/migration.sql).
 --
 --   1. The conversion record (Q215, Q216). New table levels_conversions: one row per item that left an old path (3 levels in 0050, 1 level here), with the
 --      time, the migration, the reason, the snapshot of the old path (the audit "before", including the dropped level actors and votes), the people told and

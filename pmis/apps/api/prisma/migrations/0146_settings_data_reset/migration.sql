@@ -1,5 +1,5 @@
 -- 0146_settings_data_reset: the project data reset as a function in Settings, with two System Admins (owner decisions 2026-11-24; contract 0.15.62, CHANGELOG 198).
--- Mirror: db/sql/146_settings_data_reset.sql (kept byte-identical). The contract of the reset (every table, KEEP / DELETE / MIXED) is docs/ops/data-reset.md.
+-- Mirror: db/sql/145_settings_data_reset.sql (kept byte-identical). The contract of the reset (every table, KEEP / DELETE / MIXED) is docs/ops/data-reset.md.
 --
 --   1. One plan, one delete: the plan of infra/scripts/reset-project-data.sql (every base table of the public schema with its decision) moves into
 --      data_reset_plan(), and the counts, the deletes, the checks, the end of the sessions and the audit row into data_reset_core(). The operator script and

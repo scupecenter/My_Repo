@@ -1,5 +1,5 @@
 -- 0173_proc_scope_flat_16: the Procurement Delivery Scope list, final owner design (2026-11-26): one flat list of 16
--- values. No sub-lists, no Trade field, no value hidden or merged, every code untouched. Mirror: db/sql/173_proc_scope_flat_16.sql (kept identical).
+-- values. No sub-lists, no Trade field, no value hidden or merged, every code untouched. Mirror: db/sql/172_proc_scope_flat_16.sql (kept identical).
 --
 --   1. New values (additive only): Grounding, and GECOL shown as "Power (GECOL)". The `wrong_register` refusal of a
 --      GECOL scope in the Procurement rules is NOT touched: entering a Procurement record with scope GECOL stays

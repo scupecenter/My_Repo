@@ -1,4 +1,4 @@
--- 0026_warehouse: the Warehouse register in full (owner update 2026-11-01). Mirror: db/sql/26_warehouse.sql (kept identical).
+-- 0026_warehouse: the Warehouse register in full (owner update 2026-11-01). Mirror: db/sql/025_warehouse.sql (kept identical).
 --
 -- What it builds (spec docs/spec/registers-and-streams.md 3.8, CLAUDE.md "Warehouse link" and "Items and work fields are data"):
 --   * The register 'warehouse' on the generic framework: one record per document (Doc No.), record types pl, open, adj (no site) and te_dn, cw_dn, te_rn, cw_rn

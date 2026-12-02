@@ -1,5 +1,5 @@
 -- 0081_nav_layout: the editable side menu (owner request of 2026-11-09; docs/spec/technical-decisions-2026-11-04.md, "Decided 2026-11-09: editable side menu").
--- Contract 0.15.1, CHANGELOG 119. Mirror: db/sql/81_nav_layout.sql (kept byte-identical).
+-- Contract 0.15.1, CHANGELOG 119. Mirror: db/sql/080_nav_layout.sql (kept byte-identical).
 --
 -- WHAT. One shared order of the side menu for everyone: main headings, sub-headings (one level under a main heading) and the existing screens in them. It is kept in
 -- the setting nav.layout (jsonb) and edited on the main screen by a System Admin or a delegate of `settings` edit for all regions (the rule of the calendar

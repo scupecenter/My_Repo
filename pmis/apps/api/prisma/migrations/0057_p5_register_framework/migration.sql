@@ -1,5 +1,5 @@
 -- 0057_p5_register_framework: lists, field types and Meetings (work package P5 of the owner answers of 2026-11-04: Q12, Q104, Q111, D108b; contract 0.12.5;
--- CHANGELOG 85). Mirrored byte-identically as db/sql/57_p5_register_framework.sql.
+-- CHANGELOG 85). Mirrored byte-identically as db/sql/056_p5_register_framework.sql.
 --
 -- What this adds.
 --   1. Q104, the list catalogue. Every list of a register is data: list_catalogues (code, EN/AR names, `critical`, `status` pending or confirmed,

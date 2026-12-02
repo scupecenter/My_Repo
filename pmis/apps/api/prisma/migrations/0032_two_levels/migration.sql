@@ -1,6 +1,6 @@
 -- 0032_two_levels: the owner decision of 2026-11-01 (CLAUDE.md "Two approval levels"): every task, register record and Dismantle part has exactly two levels,
 -- L1 = Data Entry and L2 = Data Reviewer & Approver. The number of levels is no longer configurable.
--- Mirror: db/sql/32_two_levels.sql (kept identical to prisma/migrations/0032_two_levels/migration.sql).
+-- Mirror: db/sql/031_two_levels.sql (kept identical to prisma/migrations/0032_two_levels/migration.sql).
 --
 -- How the engine carries it (no rewrite of the wf_* / reg_* functions): a row with 2 levels runs level 1 = kind 'entry' (L1) and level 2 = kind 'approve' (L2);
 -- the middle kind 'review' simply never occurs for it. The L2 holders are therefore the cells stored at matrix level 3 (the final approver's cells, as wf_cell and

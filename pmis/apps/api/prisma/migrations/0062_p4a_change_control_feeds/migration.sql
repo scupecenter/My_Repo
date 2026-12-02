@@ -1,5 +1,5 @@
 -- 0062_p4a_change_control_feeds: work package P4a of the owner answers of 2026-11-04 (Q103 except Quality, Q108, Q113, Q225; CHANGELOG 89; contract 0.12.10).
--- Mirrored byte-identically as db/sql/62_p4a_change_control_feeds.sql.
+-- Mirrored byte-identically as db/sql/061_p4a_change_control_feeds.sql.
 --
 -- An approved register record now reaches the calculation layer. Nothing reads a draft, a record in review, a rejected or a voided version: every feed
 -- runs on the final approval only (trigger zz_p4a_feed, after z_catalog_on_approved), is keyed on the logical record (entity_id), so a re-approval or a

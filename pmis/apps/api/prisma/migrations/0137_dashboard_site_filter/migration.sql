@@ -1,4 +1,4 @@
--- 0137_dashboard_site_filter: the unified filter on the dashboard (owner request 2026-11-22, CHANGELOG 183; contract 0.15.45). Mirror: db/sql/137_dashboard_site_filter.sql
+-- 0137_dashboard_site_filter: the unified filter on the dashboard (owner request 2026-11-22, CHANGELOG 183; contract 0.15.45). Mirror: db/sql/136_dashboard_site_filter.sql
 -- (kept byte-identical).
 --
 -- WHAT THIS CHANGES. The dashboard engine (dash_core, used by dash_overview and dash_project_status) learns one more way to narrow the sites: the API compiles the

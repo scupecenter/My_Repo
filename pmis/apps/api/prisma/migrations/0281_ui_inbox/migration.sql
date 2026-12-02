@@ -1,5 +1,5 @@
 -- 0281_ui_inbox: item 6 of the 2026-11-27 PM-platforms research (the notification inbox with tabs and priority) joins the guarded ui.features setting as the
--- section "inbox". Mirror: db/sql/281_ui_inbox.sql (kept byte-identical). Additive: only ui_features_seed() and ui_features_validate() are replaced; no table,
+-- section "inbox". Mirror: db/sql/280_ui_inbox.sql (kept byte-identical). Additive: only ui_features_seed() and ui_features_validate() are replaced; no table,
 -- no new function, no permission change, nothing public. A stored value without the section takes the seed, so nothing has to be backfilled.
 --
 --   inbox  {tabs_enabled: boolean, default_tab: all | priority | mentions | tasks | approvals | system, priority_kinds: [notification kind, ...]}

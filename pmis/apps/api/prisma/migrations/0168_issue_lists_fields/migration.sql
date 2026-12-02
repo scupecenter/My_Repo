@@ -1,5 +1,5 @@
 -- 0168_issue_lists_fields: package 1 of the issue work. Two editable lists (IssueCategory, BlockerReason), three new optional fields on the Issues register
--- (issue_category, blocker_reason, issue_no) and an automatic issue number for new issues. Mirror: db/sql/168_issue_lists_fields.sql (kept identical).
+-- (issue_category, blocker_reason, issue_no) and an automatic issue number for new issues. Mirror: db/sql/167_issue_lists_fields.sql (kept identical).
 --
 -- Direction from the owner (relayed 2026-11-26): the issue register is organised, with a description, a type and a reason, shows on the dashboard and tells PMO who
 -- holds the solution; the category and reason lists are editable in Settings > Registers > Lists (add, edit, merge, hide); "Uplink Site Not Ready" is the first reason.

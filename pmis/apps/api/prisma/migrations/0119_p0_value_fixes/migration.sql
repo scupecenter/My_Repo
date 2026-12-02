@@ -1,5 +1,5 @@
 -- 0119_p0_value_fixes: the P0 "wrong values" fixes of the read-only audit of 2026-11-17 (audit reports A, B, C and E; CHANGELOG 158).
--- Mirror: db/sql/119_p0_value_fixes.sql (kept byte-identical).
+-- Mirror: db/sql/118_p0_value_fixes.sql (kept byte-identical).
 --
 -- 1. SITE 360 view site360_master_values (latest definition 0112, redefined in full; changes marked 0119):
 --    a. BW GECOL Status (ord 75) read gecol_records.status, which nothing writes (no register field, reg_apply of 0042 never sets it), so it was

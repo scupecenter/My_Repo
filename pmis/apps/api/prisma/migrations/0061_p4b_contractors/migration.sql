@@ -1,5 +1,5 @@
 -- 0061_p4b_contractors: work package P4b of the owner answers of 2026-11-04 (Q110, Q142 to Q147) and the owner decision D145b.
--- Mirror: db/sql/61_p4b_contractors.sql (kept byte-identical).
+-- Mirror: db/sql/060_p4b_contractors.sql (kept byte-identical).
 --
 -- Nothing of an earlier migration is edited. The functions of 0043 that P4b owns (team_scope_match_json, admin_save_team_scope_match,
 -- team_scope_problem, reg_team_scope_check) are replaced with the same signatures. reg_validate_catalog (0025) is renamed reg_validate_catalog_base

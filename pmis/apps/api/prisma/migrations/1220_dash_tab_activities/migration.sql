@@ -1,5 +1,5 @@
 -- 1220_dash_tab_activities (contract 0.15.1220): which Project Status activities each dashboard tab counts, editable in Settings > Dashboard.
--- Mirror: db/sql/1220_dash_tab_activities.sql (kept byte-identical).
+-- Mirror: db/sql/1219_dash_tab_activities.sql (kept byte-identical).
 --
 -- The tab is the dashboard view filter. PMO counts every activity. The CW tab counts the activities listed in the setting key `cw` and the TE tab those in `te`
 -- (default CW = A2, A4 and TE = A5, A6, A7). The tab figure is the weighted mean of the listed activities that could be measured, with their own weights.

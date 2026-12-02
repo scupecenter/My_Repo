@@ -1,5 +1,5 @@
 -- 0613_outbound_integrations (contract 0.15.475): outbound notifications to a webhook or an email address, off by default (spec D8).
--- Mirror: db/sql/613_outbound_integrations.sql (kept byte-identical).
+-- Mirror: db/sql/612_outbound_integrations.sql (kept byte-identical).
 --
 -- Nothing leaves the system unless an admin turns the switch on in Settings > Integrations. Then, for each new in-app notification whose kind an
 -- active destination listens to, one delivery row is queued. A destination is an https webhook (HMAC-signed, secret encrypted by the API with the existing

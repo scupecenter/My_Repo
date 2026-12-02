@@ -1,5 +1,5 @@
 -- 0212_party_contract_dates_derived: the contract dates of an external party have ONE source, its contracts (external_party_contracts).
--- Mirror: db/sql/212_party_contract_dates_derived.sql (kept identical to prisma/migrations/0212_party_contract_dates_derived/migration.sql).
+-- Mirror: db/sql/211_party_contract_dates_derived.sql (kept identical to prisma/migrations/0212_party_contract_dates_derived/migration.sql).
 --
 --   Before: external_parties.contract_start / contract_end were written from the company record, and external_party_contracts.start_date / end_date from the same record and
 --   from the Contractors "contract" records, so a company with a later contract showed two different end dates (the performance view used the contract first and the company

@@ -1,5 +1,5 @@
 -- 0301_dash_ops_permits_hse (contract 0.15.200): the dashboard follow-up card "Permits and HSE" (owner approval 2026-11-26,
--- dashboard proposals item 3). Mirror: db/sql/301_dash_ops_permits_hse.sql (kept identical).
+-- dashboard proposals item 3). Mirror: db/sql/300_dash_ops_permits_hse.sql (kept identical).
 --
 -- Additive: one card code, ops_permits_hse, is added to the dashboard settings catalogue (migration 0108), so the card can be shown,
 -- hidden and ordered per tab in Settings > Dashboard like every other card; the stored function text is patched, so

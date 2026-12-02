@@ -1,5 +1,5 @@
 -- 0407_links_fixes: three gaps of the links and relations review (D58), all additive.
--- Mirror: db/sql/407_links_fixes.sql (kept identical to prisma/migrations/0407_links_fixes/migration.sql).
+-- Mirror: db/sql/406_links_fixes.sql (kept identical to prisma/migrations/0407_links_fixes/migration.sql).
 --
 --   1. Expense and settlement rows of Financial Advances name their advance in `advance_id`. Until now it was checked only when the row was submitted
 --      (fa_rules, "Choose a disbursed advance"); in entry any text was accepted. A row trigger now checks it while the row is in entry: it must be an approved

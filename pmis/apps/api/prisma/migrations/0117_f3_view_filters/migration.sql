@@ -1,6 +1,6 @@
 -- 0117_f3_view_filters: AND/OR filter builder inside saved views, and views shared with a region (F3 of the features build plan of 2026-11-14,
 -- owner-approved; contract 0.15.31, CHANGELOG 154).
--- Mirror: db/sql/117_f3_view_filters.sql (kept byte-identical).
+-- Mirror: db/sql/116_f3_view_filters.sql (kept byte-identical).
 --
 -- WHAT.
 --   1. The filter tree. A saved view may hold, beside the screen's simple filters, the key `filters.advanced`: a group

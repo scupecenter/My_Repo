@@ -1,5 +1,5 @@
 -- 0623_stage_times: time in each stage of a site, and the slowest stages ranked (contract 0.15.482). Additive, read only: two functions, no table, no setting.
--- Mirror: db/sql/623_stage_times.sql (kept identical to prisma/migrations/0623_stage_times/migration.sql).
+-- Mirror: db/sql/622_stage_times.sql (kept identical to prisma/migrations/0623_stage_times/migration.sql).
 --
 -- WHAT. A stage is the work between its first start and the approval of its last counted task. Per site: for each stage the first start (the earliest actual
 -- start, else the earliest submission or actual date of its tasks that apply), the finish (the latest approval date, only when every counted task that

@@ -2,7 +2,7 @@
 -- historical load approved directly), and MW alignment (D8) is N/A on a site without microwave (the approved TE installation D6 has no MW antenna), also an
 -- admin override; both revertible through the existing door, both applied once to the existing sites and from now on in the calculation path (owner
 -- decisions 2026-11-22; CHANGELOG 176; contract 0.15.43).
--- Mirror: db/sql/134_gate_moved_past_no_microwave.sql (kept byte-identical).
+-- Mirror: db/sql/133_gate_moved_past_no_microwave.sql (kept byte-identical).
 --
 -- WHY (production, read-only diagnosis 2026-11-22): the Master counts 282 sites On-Air (task D10 approved with the On-Air date), GSDN Workspace 273 (milestone
 -- MS6 approved); 51 sites have D10 approved but MS6 locked. MS6 waits for D7, D8, D9 and D10. On 58 sites the TE installation D6 is approved with an actual date

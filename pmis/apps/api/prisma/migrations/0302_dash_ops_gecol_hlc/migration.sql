@@ -1,5 +1,5 @@
 -- 0302_dash_ops_gecol_hlc (contract 0.15.201): the dashboard follow-up card "Power and fiber readiness" (owner approval
--- 2026-11-26, dashboard proposals item 4). Mirror: db/sql/302_dash_ops_gecol_hlc.sql (kept identical).
+-- 2026-11-26, dashboard proposals item 4). Mirror: db/sql/301_dash_ops_gecol_hlc.sql (kept identical).
 --
 -- Additive: one card code, ops_gecol_hlc, is added to the dashboard settings catalogue (migration 0108), so the card can be shown,
 -- hidden and ordered per tab in Settings > Dashboard like every other card; the cards of 0189, 0190 and 0191 are restated unchanged.

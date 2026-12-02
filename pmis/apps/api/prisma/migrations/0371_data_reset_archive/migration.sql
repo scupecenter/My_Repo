@@ -1,5 +1,5 @@
 -- 0371_data_reset_archive: an archive of the rows a project data reset deletes, made before the delete (Data entry proposal P2, contract 0.15.266).
--- Mirror: db/sql/371_data_reset_archive.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
+-- Mirror: db/sql/370_data_reset_archive.sql (kept byte-identical). The contract of the reset is docs/ops/data-reset.md.
 --
 -- The request chooses an archive mode: none (as today), download (the archive is kept until it was downloaded once, 7 days at most) or keep_90 (kept 90 days, any
 -- number of downloads). The mode is immutable with the request. When it is not none, the run is refused until an archive of the request is ready (download: and

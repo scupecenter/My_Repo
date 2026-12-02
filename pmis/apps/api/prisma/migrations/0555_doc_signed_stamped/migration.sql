@@ -7,7 +7,7 @@
 --      and the data reset plan is unchanged); doc_file_marks reads the latest marker of a list of files. A version without a marker is simply unmarked.
 --   3. Nothing blocks: no gate, approval or slot status depends on the markers. A slot of a type that needs them shows "awaiting signed copy" until a current version
 --      carries them.
--- Additive and idempotent. Mirror: db/sql/555_doc_signed_stamped.sql (kept identical to prisma/migrations/0555_doc_signed_stamped/migration.sql).
+-- Additive and idempotent. Mirror: db/sql/554_doc_signed_stamped.sql (kept identical to prisma/migrations/0555_doc_signed_stamped/migration.sql).
 
 SELECT set_config('app.region_ids', '*', true);
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
