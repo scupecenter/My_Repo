@@ -1774,6 +1774,7 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_file-limits": "Files and exports limits"
+    "section_data_locks": "Lock kinds"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -11579,5 +11580,25 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
-}
+},
+  "lockKinds": {
+    "title": "Lock kinds",
+    "note": "What can be locked, the right needed to lock it and how many locks are open now. This list is read only: lock or unlock on the record itself. A locked record or column refuses changes except from a System Admin. System administrators only.",
+    "col_kind": "Kind",
+    "col_right": "Right needed",
+    "col_record": "Record lock",
+    "col_column": "Column lock",
+    "col_open_records": "Open record locks",
+    "col_open_columns": "Open column locks",
+    "yes": "Yes",
+    "no": "No",
+    "k": {
+      "wh_item": "Warehouse item",
+      "wh_movement": "Warehouse movement",
+      "daily_plan": "Daily plan",
+      "daily_plan_row": "Daily plan row",
+      "register_record": "Register record",
+      "site": "Site"
+    }
+  }
 }

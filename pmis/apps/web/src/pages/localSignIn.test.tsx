@@ -408,7 +408,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.803 (0824): the field trip request
 
       'POST /field-trips', 'GET /field-trips/open', 'GET /field-trips/status', 'POST /field-trips/escalate',
-      'GET /registers/procurement/records/:id/readiness', 'POST /list-catalogues/:code/values/import', 'GET /entity-locks',
+      'GET /registers/procurement/records/:id/readiness', 'POST /list-catalogues/:code/values/import', 'GET /entity-locks', 'GET /entity-locks/kinds',
       'POST /entity-locks/columns/:x/:x', 'DELETE /entity-locks/columns/:x/:x', 'POST /entity-locks/:x/:x', 'DELETE /entity-locks/:x/:x',
       'GET /warehouse/item-columns', 'POST /warehouse/item-columns', 'PATCH /warehouse/item-columns/:code', 'GET /warehouse/items',
       'POST /warehouse/items', 'GET /warehouse/items/:id', 'PATCH /warehouse/items/:id', 'DELETE /warehouse/items/:id', 'GET /warehouse/stock',

@@ -883,6 +883,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/procurement/records/:id/readiness'],
   ['post', '/list-catalogues/:code/values/import'],
   ['get', '/entity-locks'],
+  ['get', '/entity-locks/kinds'],
   ['post', '/entity-locks/columns/:x/:x'],
   ['delete', '/entity-locks/columns/:x/:x'],
   ['post', '/entity-locks/:x/:x'],
