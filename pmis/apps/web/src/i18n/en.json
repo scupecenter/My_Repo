@@ -8808,6 +8808,7 @@
     "drag_no_edit": "You cannot edit this record now.",
     "drag_required": "This status cannot be empty.",
     "moved": "Status changed.",
+    "rescheduled": "Date changed to {{date}}.",
     "preview_hint": "Space or Escape closes the preview.",
     "preview_open": "Open the record",
     "group_record": "Record",

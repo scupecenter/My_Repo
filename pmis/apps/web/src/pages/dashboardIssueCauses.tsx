@@ -8,9 +8,9 @@ import { Card } from "./dashboardBits";
  * (the stopped task when something is late or blocked, else its current task) under the SAME category list as the manual Issues register, with the open manual
  * issues of each category beside it. Click a category to open those sites. Read only; shown, hidden and ordered in Settings > Dashboard.
  */
-export function OpsIssueCausesCard() {
+export function OpsIssueCausesCard({ regionId = "" }: { regionId?: string }) {
   const { t, i18n } = useTranslation();
-  const q = useIssueStageCauses();
+  const q = useIssueStageCauses(true, regionId);
   const ar = i18n.language === "ar";
   const title = t("dash.causes.title");
   if (q.isLoading) return <Card title={title} testid="dash-causes"><p className="text-mute">{t("common.loading")}</p></Card>;

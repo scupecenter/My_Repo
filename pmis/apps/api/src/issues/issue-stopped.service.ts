@@ -62,16 +62,18 @@ export class IssueStoppedService {
   }
 
   /**
-   * GET /issues/stage-causes (read only, the caller's Issues regions). Dashboard card "Issues by cause" (owner approval 2026-11-29, dashboard decision 6, item 2).
+   * GET /issues/stage-causes (read only, the caller's Issues regions). Dashboard card "Issues by cause" (dashboard decision 6, item 2).
    * EVERY in-delivery site (not completed or cancelled, On-Air milestone MS6 not approved) that has an open task gets ONE row: its cause is the stopped task
    * (latest late or blocked task, exactly the rule of `rows`) or, when nothing is late or blocked, its current task (the first open task in workflow order,
    * state `on_track`). Category and reason come from the same editable map and the same Settings lists (IssueCategory, BlockerReason) the manual Issues register uses,
    * and the manual open issues are counted per category beside them, so the card has one set of categories. Counts, never a stored row.
    */
-  async stageCauses(auth: AuthContext): Promise<unknown> {
+  async stageCauses(auth: AuthContext, regionId?: string): Promise<unknown> {
     void auth;
     const regions = await this.access.requireRegions('issues', 'view');
     const scope = regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`;
+    // The dashboard region filter only narrows (an id the caller may not see gives an empty answer, never more rows).
+    const only = /^[1-9][0-9]{0,8}$/.test(regionId ?? '') ? Prisma.sql`AND s.region_id = ${Number(regionId)}` : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<Array<Record<string, unknown>>>(Prisma.sql`
       WITH open_all AS (
         SELECT t.site_id, td.code AS task_code, td.name_en, td.name_ar, st.code AS stage_code, st.name_en AS stage_name, st.seq, td.sort_order, t.state::text AS state,
@@ -91,7 +93,7 @@ export class IssueStoppedService {
           AND s.overall_status NOT IN ('completed', 'cancelled')
           AND NOT EXISTS (SELECT 1 FROM task_instances m JOIN task_definitions md ON md.id = m.task_def_id
                           WHERE m.site_id = t.site_id AND md.code = 'MS6' AND m.state = 'approved')
-          ${scope}
+          ${scope} ${only}
       ), stopped_pick AS (
         SELECT DISTINCT ON (site_id) *, CASE WHEN state IN ('rejected', 'suspended') THEN 'blocked' ELSE 'late' END AS cause_state
         FROM open_all WHERE stopped ORDER BY site_id, seq DESC, sort_order DESC, task_code DESC
@@ -111,7 +113,7 @@ export class IssueStoppedService {
       WHERE r.register_key = 'issues' AND r.is_current AND s.overall_status NOT IN ('cancelled')
         AND lower(coalesce(r.data ->> 'issue_status', '')) !~ '^(closed|resolved|done|cancel)'
         AND nullif(r.data ->> 'resolution_date', '') IS NULL
-        ${scope}
+        ${scope} ${only}
       GROUP BY 1`);
     const labels = await this.db.tx.$queryRaw<Array<{ catalogue_code: string; code: string; label_en: string | null; label_ar: string | null }>>(Prisma.sql`
       SELECT catalogue_code, code, label_en, label_ar FROM list_values WHERE catalogue_code IN ('IssueCategory', 'BlockerReason')`);

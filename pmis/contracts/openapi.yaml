@@ -8362,6 +8362,8 @@ paths:
         the current task (first open task in workflow order) with `cause_state` on_track. `category` and `blocker_reason` come from `/settings/issue-task-map`, whose values are
         the Settings lists IssueCategory and BlockerReason that the manual Issues register uses too. `by_category` counts the computed rows and, beside them, the open manual
         Issues register records of the same category (`manual`), with the site codes of the computed rows for click-through. Read only; the caller's regions of `issues` apply.
+      parameters:
+      - {name: region_id, in: query, required: false, description: 'The dashboard region filter. It can only narrow the caller''s Issues regions, never widen them.', schema: {type: integer, minimum: 1}}
       responses:
         '200':
           description: The rows and the counts.

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { IssueStoppedService } from './issue-stopped.service';
@@ -14,8 +14,8 @@ export class IssueStoppedController {
   }
 
   @Get('issues/stage-causes')
-  causes(@Auth() auth: AuthContext) {
-    return this.svc.stageCauses(auth);
+  causes(@Auth() auth: AuthContext, @Query('region_id') regionId?: string) {
+    return this.svc.stageCauses(auth, regionId);
   }
 
   @Get('settings/issue-task-map')

@@ -699,7 +699,7 @@ export const useSaveIssueTaskMap = () => {
   });
 };
 /** Dashboard card "Issues by cause": every in-delivery site with its current stage cause, counted by the manual Issues register's own category list. */
-export const useIssueStageCauses = (enabled = true) => useQuery({ queryKey: ['issueStageCauses'], enabled, queryFn: () => api.get<IssueStageCauses>('/issues/stage-causes') });
+export const useIssueStageCauses = (enabled = true, regionId = '') => useQuery({ queryKey: ['issueStageCauses', regionId], enabled, queryFn: () => api.get<IssueStageCauses>(`/issues/stage-causes${regionId ? `?region_id=${encodeURIComponent(regionId)}` : ''}`) });
 export const useIssueStoppedRows = () => useQuery({ queryKey: ['issueStoppedRows'], queryFn: () => api.get<IssueStoppedRowList>('/issues/stopped-rows') });
 export const useAlertRules = () => useQuery({ queryKey: ['alertRules'], queryFn: () => api.get<AlertRulesResponse>('/settings/alert-rules') });
 export const useAlertRuleRuns = () => useQuery({ queryKey: ['alertRuleRuns'], queryFn: () => api.get<{ runs: AlertRuleRun[] }>('/settings/alert-rules/runs') });

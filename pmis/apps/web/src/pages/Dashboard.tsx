@@ -1603,7 +1603,7 @@ export function Dashboard() {
               ops_issue_causes: (
                 <>
                   {/* decision 6 item 2: every site in delivery by the cause of its current stage, with the manual issues beside it */}
-                  <OpsIssueCausesCard />
+                  <OpsIssueCausesCard regionId={q.region_id} />
                 </>
               ),
 

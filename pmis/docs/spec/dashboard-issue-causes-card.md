@@ -7,4 +7,4 @@ Dashboard card `ops_issue_causes` (dashboard decision 6, item 2).
 - Card shows: sites counted, blocked, late, on track; one row per category with the computed count, blocked, late and the manual open issues; reasons as chips. A category links to `/sites?site_codes=...` (the sites of that category); the manual count links to the Issues register.
 - Region scope: the caller's `issues` regions, as the stopped rows. Read only. No permission or scope logic changed.
 - Settings: the card joins the card catalogue by migration 0980 (additive, patches `dashboard_settings_catalogue()` like 1050), so it is shown, hidden and ordered per tab in Settings > Dashboard. A tab layout that does not list it shows it at the end. The task to category map stays editable in Settings.
-- Not in this change: the dashboard region filter does not narrow the card yet (it follows the caller's regions only).
+- Region filter: the dashboard region filter narrows the card through the optional `region_id` of `GET /issues/stage-causes` (it intersects the caller's `issues` regions, so it can only narrow). Sites with no open task are not counted.
