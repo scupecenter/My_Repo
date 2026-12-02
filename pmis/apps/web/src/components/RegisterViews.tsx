@@ -357,8 +357,10 @@ export function RegisterChart({ def, records, axis, measure, kind, partial }: {
 }
 
 /** Decision V2: the register's records on a month calendar, read only, on the date field chosen in the Layout panel. */
-export function RegisterCalendar({ def, records, field, onOpen, partial }: {
+export function RegisterCalendar({ def, records, field, onOpen, partial, onMove, admin }: {
   def: RegisterDefinition; records: RegisterRecord[]; field: RegisterField | undefined; onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
+  /** drag a record to another day: the page saves the date field through the normal edit path */
+  onMove?: (r: RegisterRecord, date: string) => void; admin?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -366,11 +368,13 @@ export function RegisterCalendar({ def, records, field, onOpen, partial }: {
   const items = records.map((r) => {
     const titleField = def.fields.find((y) => y.in_list && y.code !== field.code && r.data[y.code] !== undefined && r.data[y.code] !== null && r.data[y.code] !== '');
     const label = [r.site_code, titleField ? valueText(titleField, r.data[titleField.code], lang, t) : ''].filter(Boolean).join(' ') || r.id;
-    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false };
+    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false,
+      movable: !!r.allowed_actions?.includes('edit') && !field.read_only && (!!admin || (!field.locked && !r.locked)) };
   });
   return (
     <section className="card p-3" data-testid="register-calendar-card" aria-label={t('calview.title')}>
       <CalendarGrid testid="register-calendar" items={items} onOpen={onOpen}
+        onMove={onMove ? (id, date) => { const r = records.find((x) => x.id === id); if (r) onMove(r, date); } : undefined}
         head={partial ? <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-calendar-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span> : undefined} />
     </section>
   );
