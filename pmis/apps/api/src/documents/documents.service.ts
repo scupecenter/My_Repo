@@ -405,7 +405,7 @@ export class DocumentsService {
         max_files: spec.max_files === undefined ? s.dt_max_files : (spec.max_files as number | null),
         camera_only: typeof photo === 'object' && photo !== null && photo.camera_only === true,
         review_required: reviewRequired,
-        photo_review: reviewRequired ? photoReviewState(slotFiles) : 'none',
+        photo_review: reviewRequired ? (s.status === 'rejected' ? 'rejected' : photoReviewState(slotFiles)) : 'none',
         photo_min_count: photoMinCount(photo),
         photos_missing: photosMissing(photo, slotFiles),
         expiry_tracked: typeof spec.expiry_tracked === 'boolean' ? spec.expiry_tracked : s.dt_has_expiry,
@@ -750,17 +750,10 @@ export class DocumentsService {
     return r;
   }
 
-  /** 2600: the QC queue, photo slots in review of review-required placements the caller can see (task visibility is the database's own region filter). */
+  /** 2600: the QC queue: photo slots in review of review-required placements, only those inside the caller's regions at a level the caller holds (decided in the database). */
   async photoQueue(): Promise<{ items: PhotoQueueItem[] }> {
-    const rows = await this.db.tx.$queryRaw<{ slot_id: string; task_id: string; task_code: string; site_code: string; name_en: string; name_ar: string | null; candidate_label: string | null; version: number; files: PhotoQueueItem['files'] }[]>(Prisma.sql`
-      SELECT ds.id::text AS slot_id, t.id::text AS task_id, t.task_code, s.site_code, dt.name_en, dt.name_ar, ds.candidate_label, t.version,
-        (SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'original_name', f.original_name, 'mime_type', f.mime_type, 'qc_status', f.qc_status, 'uploaded_at', f.uploaded_at, 'uploaded_by', f.uploaded_by) ORDER BY f.uploaded_at), '[]'::jsonb)
-           FROM document_files f WHERE f.slot_id = ds.id AND f.is_current AND f.withdrawn_at IS NULL) AS files
-      FROM document_slots ds JOIN task_instances t ON t.id = ds.task_id JOIN sites s ON s.id = t.site_id
-      JOIN document_types dt ON dt.id = ds.doc_type_id
-      WHERE ds.status::text = 'in_review' AND t.state::text IN ('in_review', 'in_approval') AND doc_photo_review_required(ds.id)
-      ORDER BY t.updated_at, ds.id LIMIT 200`);
-    return { items: rows };
+    const r = await this.db.tx.$queryRaw<{ q: PhotoQueueItem[] }[]>(Prisma.sql`SELECT doc_photo_queue() AS q`);
+    return { items: r[0]?.q ?? [] };
   }
 
   async uploadInto(

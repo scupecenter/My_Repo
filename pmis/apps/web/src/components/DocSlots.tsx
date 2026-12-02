@@ -160,12 +160,22 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
       )}
       {slot.status === 'rejected' && slot.reject_reason && <p className="mt-1 text-sm text-lateInk" data-testid={`slot-reject-${slot.id}`}>{slot.reject_reason}</p>}
       {slot.blank_form_file_id && <button type="button" className="mt-1 text-xs text-link hover:underline" data-testid={`slot-blank-${slot.id}`} onClick={() => void downloadDocument(slot.blank_form_file_id as string)}>{t('docs.blank_form')}</button>}
-      {slot.review_required && review && current.length > 0 && ['in_review', 'rejected'].includes(slot.status) ? (
-        <PhotoReview taskId={review.taskId} siteId={review.siteId} slotId={slot.id} version={review.version} canDecide={review.canDecide && slot.status === 'in_review'}
-          files={current.map((f) => ({ id: f.id, original_name: f.original_name, mime_type: f.mime_type, qc_status: f.qc_status ?? 'pending', qc_reason: f.qc_reason }))} />
-      ) : (
-        <ul className="mt-1 space-y-1 text-sm text-mute">{current.map((f) => fileLine(f, false))}</ul>
-      )}
+      {(() => {
+        // Q-02: in review the photos are decided one by one; a rejected photo leaves the current set and stays here with its reason
+        const toReview = (list: typeof slot.files) => list.map((f) => ({ id: f.id, original_name: f.original_name, mime_type: f.mime_type, qc_status: f.qc_status ?? 'pending', qc_reason: f.qc_reason }));
+        const rejected = slot.review_required ? slot.files.filter((f) => !f.is_current && f.qc_status === 'rejected') : [];
+        const reviewing = slot.review_required && !!review && ['in_review', 'approved'].includes(slot.status) && current.length + rejected.length > 0;
+        return (
+          <>
+            {reviewing && review ? (
+              <PhotoReview taskId={review.taskId} siteId={review.siteId} slotId={slot.id} version={review.version} canDecide={review.canDecide && slot.status === 'in_review'} files={toReview([...current, ...rejected])} />
+            ) : (
+              <ul className="mt-1 space-y-1 text-sm text-mute">{current.map((f) => fileLine(f, false))}</ul>
+            )}
+            {!reviewing && rejected.length > 0 && <PhotoReview taskId={review?.taskId ?? ''} slotId={slot.id} files={toReview(rejected)} canDecide={false} />}
+          </>
+        );
+      })()}
       {slot.review_required && slot.photo_review && slot.photo_review !== 'none' && (
         <p className="mt-1 text-xs text-mute" data-testid={`slot-photo-review-${slot.id}`}>{t(`photoqc.slot.${slot.photo_review}`)}</p>
       )}
