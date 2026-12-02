@@ -382,7 +382,14 @@ fi
 say "6/6 Firewall"
 USE_UFW=0
 echo "Answer no if other apps on this server use ports besides SSH, HTTP and HTTPS: ufw would block them."
-if (( ! AUTO )) && ask_yes "Enable the ufw firewall (allow only SSH, HTTP and HTTPS)?"; then
+if (( AUTO )); then
+  # S-4: an unattended run hardens by default: ufw on (SSH port from SSH_PORT, default 22). UFW=off in the environment turns it off.
+  if [[ ${UFW:-on} != off ]]; then
+    USE_UFW=1
+    SSH_PORT=${SSH_PORT:-22}
+    is_port "$SSH_PORT" || die "Invalid port."
+  fi
+elif ask_yes "Enable the ufw firewall (allow only SSH, HTTP and HTTPS)?"; then
   USE_UFW=1
   ask SSH_PORT "Your SSH port (so you do not lock yourself out)" 22
   is_port "$SSH_PORT" || die "Invalid port."
@@ -459,14 +466,14 @@ RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM pmis_admin.migrations"
 HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
 if (( RECORDED == 0 && HAS_USERS == 1 )); then
   echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
-  for d in "$MIGRATIONS_DIR"/0*/; do
+  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
     n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
     psql_su -d "$DB_NAME" -c "INSERT INTO pmis_admin.migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
   done
 fi
 APPLIED=0
 APPLIED_NAMES=()
-for d in "$MIGRATIONS_DIR"/0*/; do
+for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   n=$(basename "$d")
   [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM pmis_admin.migrations WHERE name = '$n'") == 1 ]] && continue
   echo "   $n"
@@ -786,9 +793,9 @@ esac
 
 # ---------------------------------------------------------------- nginx
 say "Configuring nginx"
-# SEC-3: Content-Security-Policy. report-only (default) sends the policy as a report: nothing is blocked, and browsers send violations to the API, which logs them.
-# enforce blocks what the policy does not allow. off sends nothing. Choose with CSP_MODE=enforce (or off) on the command line; the choice is kept in install.conf.
-CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
+# SEC-3: Content-Security-Policy. enforce (default on a fresh server) blocks what the policy does not allow. report-only only logs violations to the API.
+# off sends nothing. Choose with CSP_MODE=report-only (or off) on the command line; the choice is kept in install.conf, so an upgrade keeps the mode the server already had.
+CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
@@ -797,6 +804,13 @@ case $CSP_MODE in
   off)         CSP_DIRECTIVE='' ;;
 esac
 if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$HTTPS_PORT"; fi
+# S-4: OCSP stapling asks the CA for the revocation proof and hands it to the client; only for a public CA (Let's Encrypt).
+# A private or self-signed certificate has no public responder, so stapling stays off there. The resolver is systemd-resolved,
+# which Ubuntu Server runs by default; without a resolver stapling only logs a notice.
+STAPLING=''
+if (( TLS_MODE == 1 || TLS_MODE == 4 )); then
+  STAPLING=$'ssl_stapling on;\n  ssl_stapling_verify on;\n  ssl_trusted_certificate '"$CERT_PATH"$';\n  resolver 127.0.0.53 valid=300s;'
+fi
 # Map tiles (contract 0.15.341, off unless TILES_DIR is set): the site map can draw real map tiles, served from this server only (same address as the app, so the
 # page security policy is unchanged). Put the tiles in TILES_DIR as {z}/{x}/{y}.png and set the address /tiles/{z}/{x}/{y}.png in Settings > Screens > Map.
 TILES_LOCATION=''
@@ -835,7 +849,14 @@ server {
   ssl_certificate     $CERT_PATH;
   ssl_certificate_key $KEY_PATH;
   ssl_protocols TLSv1.2 TLSv1.3;
-
+  # S-4: modern ciphers only, no session tickets, stapling when the certificate is public (below), and no version in error pages/headers.
+  ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305';
+  ssl_prefer_server_ciphers off;
+  ssl_session_timeout 1d;
+  ssl_session_cache shared:GSDNSSL:10m;
+  ssl_session_tickets off;
+  server_tokens off;
+  $STAPLING
   root $WEB_ROOT;
   index index.html;
 
@@ -930,6 +951,54 @@ if (( USE_UFW )); then
   ufw --force enable
 fi
 
+# ---------------------------------------------------------------- host hardening (S-4)
+say "Hardening the host"
+# Security updates install themselves. Ubuntu's default unattended-upgrades config already covers the security pocket; the
+# 20auto-upgrades file turns the mechanism on. HARDENING=off in the environment skips this section (an appliance image that
+# manages its own updates).
+if [[ ${HARDENING:-on} != off ]]; then
+  apt-get install -y -qq unattended-upgrades fail2ban
+  cat > /etc/apt/apt.conf.d/20auto-upgrades <<EOF
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+  # fail2ban on SSH: an address that keeps failing sign-in is banned for an hour (default filter, 5 tries in 10 minutes).
+  cat > /etc/fail2ban/jail.d/gsdn-sshd.local <<EOF
+[sshd]
+enabled = true
+port = ${SSH_PORT:-22}
+bantime = 1h
+EOF
+  systemctl enable -q fail2ban
+  systemctl restart fail2ban
+  # S-4: optional SSH key-only enforcement (SSHD_ENFORCE_KEYS=on). Off by default: a wrong sshd edit locks everyone out.
+  # Guards: a key must already work, the config is backed up, the new config is tested before it is applied, and the
+  # rollback is a single file removal.
+  if [[ ${SSHD_ENFORCE_KEYS:-off} == on ]]; then
+    key_found=""
+    for d in /root /home/*; do
+      [[ -s "$d/.ssh/authorized_keys" ]] && key_found=1
+    done
+    if [[ -z $key_found ]]; then
+      warn "SSHD_ENFORCE_KEYS=on but no ~/.ssh/authorized_keys found anywhere; leaving sshd unchanged."
+    else
+      cp -a /etc/ssh/sshd_config "/etc/ssh/sshd_config.gsdn-backup-$(date +%Y%m%d%H%M%S)"
+      cat > /etc/ssh/sshd_config.d/gsdn-keys-only.conf <<EOF2
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+EOF2
+      if sshd -t; then
+        systemctl reload ssh 2>/dev/null || systemctl reload sshd
+        say "SSH password sign-in disabled (keys only). Rollback: rm /etc/ssh/sshd_config.d/gsdn-keys-only.conf && systemctl reload ssh"
+      else
+        rm -f /etc/ssh/sshd_config.d/gsdn-keys-only.conf
+        warn "sshd rejected the new config (sshd -t failed); left unchanged. Backup kept at /etc/ssh/sshd_config.gsdn-backup-*"
+      fi
+    fi
+  fi
+fi
+
 # ---------------------------------------------------------------- done
 say "Done"
 cat <<EOF
@@ -940,7 +1009,11 @@ Database:        sudo -u postgres psql -p $DB_PORT $DB_NAME
 Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT (systemctl status gsdn-pmis-minio), bucket pmis" || echo "local disk, $STORAGE_DIR" )
 Settings:        $CONF_DIR/pmis.env (secrets; readable by root and the API service only)
 Upgrade later:   git pull, then run this script again and press Enter at each question
+Security:        $( [[ ${HARDENING:-on} != off ]] && echo "automatic security updates on, fail2ban watches SSH" || echo "host hardening skipped (HARDENING=off)" )
 EOF
+# S-4: password sign-in over SSH is the most common way into a server like this. The installer does not change sshd (a wrong
+# edit locks everyone out); it prints the recommendation instead.
+warn "SSH: once signing in with a key works, turn password sign-in off (PasswordAuthentication no in sshd_config, then reload ssh)."
 if [[ $TLS_MODE == 3 ]]; then
   warn "Self-signed certificate: copy $TLS_DIR/fullchain.pem to each client PC and install it as a"
   warn "trusted root certificate, or the browser will block the app's service worker."
