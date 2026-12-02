@@ -16,7 +16,7 @@ export const UI_PREF_OPTIONS = {
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a floating window or docked
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings shows every tab (advanced, today) or hides the rarely used ones (basic)
-  language: ['default', 'ar', 'en'], // 3913: the interface language (default = as before: the person's own saved language, else the code language)
+  language: ['default', 'ar', 'en'], // 4581: the interface language (default = as before: the person's own saved language, else the code language)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
 } as const;
 

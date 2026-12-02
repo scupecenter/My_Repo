@@ -1,5 +1,5 @@
--- 3913_language_default (contract 0.15.3913, settings deep review item 23): the appearance dimensions gain `language`.
--- Mirror of this file: db/sql/3913_language_default.sql (kept byte-identical).
+-- 4581_language_default (contract 0.15.4581, settings deep review item 23): the appearance dimensions gain `language`.
+-- Mirror of this file: db/sql/4581_language_default.sql (kept byte-identical).
 --
 -- WHY. The language (and with it the direction, right-to-left for Arabic) had no organization default: a screen started in the code
 -- language until the person picked one. The personal appearance framework (users.ui_prefs, the organization defaults in Settings >

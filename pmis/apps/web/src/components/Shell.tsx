@@ -150,7 +150,7 @@ function ShellFrame() {
   const userLocale = me.data?.user.locale;
   // a choice already made in this browser stays; a browser with none (a new device) takes the saved one
   const theme: 'light' | 'dark' = localStorage.getItem('pmis.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
-  // 3913: the language dimension (the personal choice, else the organization default of Settings > Identity). A language chosen in
+  // 4581: the language dimension (the personal choice, else the organization default of Settings > Identity). A language chosen in
   // this browser stays first; then a personal Arabic saved before the dimension existed (the column default is English, so an `ar`
   // there is always a real choice); then the dimension; then the saved column, else the code language.
   const dimLang = userAppearance?.language;
@@ -244,7 +244,7 @@ function ShellFrame() {
   const switchLang = () => {
     const l = lang === 'en' ? 'ar' : 'en';
     applyLocale(l); savePref({ locale: l });
-    // 3913: the same choice as the appearance dimension, so it wins over the organization default on every device; while the
+    // 4581: the same choice as the appearance dimension, so it wins over the organization default on every device; while the
     // admin locked the personal appearance the column alone carries it (the write is refused and ignored).
     const v = me.data?.user.version;
     if (v !== undefined) updateProfile.mutate({ version: Number(v), patch: { ui_prefs: { language: l } } }, { onError: () => undefined });

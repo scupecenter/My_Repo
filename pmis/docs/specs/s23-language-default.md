@@ -1,6 +1,6 @@
 # S23: the organization default language (settings deep review item 23)
 
-Status: built. Migration `3913_language_default` (mirror `db/sql/3913_language_default.sql`), contract 0.15.3913.
+Status: built. Migration `4581_language_default` (mirror `db/sql/4581_language_default.sql`), contract 0.15.4581.
 
 ## Why
 The interface language (and with it the direction, right-to-left for Arabic) had no organization default: every screen started in the

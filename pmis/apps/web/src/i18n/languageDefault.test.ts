@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-/** 3913 (settings deep review item 23): the first paint of a browser without a language choice follows the cached appearance language. */
-describe('language default (3913)', () => {
+/** 4581 (settings deep review item 23): the first paint of a browser without a language choice follows the cached appearance language. */
+describe('language default (4581)', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.resetModules();

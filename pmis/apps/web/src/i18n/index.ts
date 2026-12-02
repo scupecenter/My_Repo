@@ -5,7 +5,7 @@ import ar from './ar.json';
 import { withArabicPlurals } from './arPlurals';
 
 export type Locale = 'en' | 'ar';
-/** 3913: the appearance cache (pmis.appearance) may carry the language dimension (the organization default or the personal one) before /me answers. */
+/** 4581: the appearance cache (pmis.appearance) may carry the language dimension (the organization default or the personal one) before /me answers. */
 const savedAppearanceLang = (): Locale | null => {
   try {
     const raw = JSON.parse(localStorage.getItem('pmis.appearance') ?? 'null') as { language?: unknown } | null;
@@ -19,7 +19,7 @@ void i18n.use(initReactI18next).init({
   lng: saved(), fallbackLng: 'en', interpolation: { escapeValue: false },
 });
 
-/** 3913: paints lang + dir without remembering the choice (the appearance preview and the organization default use this; an explicit choice uses applyLocale). */
+/** 4581: paints lang + dir without remembering the choice (the appearance preview and the organization default use this; an explicit choice uses applyLocale). */
 export function paintLocale(l: Locale) {
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
