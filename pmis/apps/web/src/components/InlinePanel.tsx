@@ -20,13 +20,14 @@ export function InlinePanel({ onClose, title, testid, children, onSubmit, submit
   const short = withReason && reason.trim().length < 3;
   // Decision 11: typed input is guarded for Cancel, Esc and for leaving the page
   const [typed, setTyped] = useState(false);
+  const sentRef = useRef(false); const errRef = useRef<string | null | undefined>(error);
+  useEffect(() => { errRef.current = error; }, [error]);
   const src: GuardSource = { scope: 'inline', dirty: typed, label: title, onSave: () => { if (short || disabled || busy) { setTouched(true); return false; } sentRef.current = true; onSubmit(reason.trim()); return 'stay'; } };
   useUnsavedGuard(src);
   const ask = useAskLeave(src);
   // E6: same local draft as FormDialog, offered back when this panel is opened again
   const drafts = useGuardApi().enabledFor('inline');
   const [draft, setDraft] = useState<Record<string, string> | null>(() => (drafts ? loadDraft(testid) : null));
-  const sentRef = useRef(false); const errRef = useRef<string | null | undefined>(error); errRef.current = error;
   useEffect(() => () => { if (sentRef.current && !errRef.current) clearDraft(testid); }, [testid]); // saved and closed by its parent: the draft is done
   const close = () => ask(() => { clearDraft(testid); onClose(); });
   return (

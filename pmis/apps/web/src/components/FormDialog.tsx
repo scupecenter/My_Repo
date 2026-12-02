@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { clearDraft, loadDraft, restoreDraft, saveDraft } from '@/lib/formDraft';
@@ -38,7 +38,9 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
   const reset = () => { setReason(''); setTouched(false); setTyped(false); sent.current = false; clearDraft(testid); setDraft(null); };
   // the dialog is closed by its parent after a save: the typed state of this session must not carry into the next one (adjusted while rendering, not in an effect)
   const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) { setWasOpen(open); if (open) setDraft(drafts ? loadDraft(testid) : null); if (!open) { if (sent.current && !error) clearDraft(testid); setReason(''); setTouched(false); setTyped(false); } }
+  if (wasOpen !== open) { setWasOpen(open); if (open) setDraft(drafts ? loadDraft(testid) : null); if (!open) { setReason(''); setTouched(false); setTyped(false); } }
+  // saved and closed by its parent: the draft is done
+  useEffect(() => { if (!open && sent.current && !error) clearDraft(testid); }, [open, error, testid]);
   const close = () => ask(() => { reset(); onClose(); });
   if (inline) return open ? <InlinePanel onClose={onClose} title={title} testid={testid} onSubmit={onSubmit} submitLabel={submitLabel} busy={busy} error={error} disabled={disabled} withReason={withReason}>{children}</InlinePanel> : null;
   return (
