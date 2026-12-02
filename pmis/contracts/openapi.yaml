@@ -20651,6 +20651,8 @@ paths:
                         serial_no: {type: string}
                         status: {type: [string, 'null']}
                         site_code: {type: [string, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/bins:
     get:
       tags: [warehouse]
@@ -20682,6 +20684,8 @@ paths:
                         bin_location: {type: string}
                         version: {type: integer}
                         updated_at: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /warehouse/bins/{item_id}/{site_id}:
     put:
       tags: [warehouse]
@@ -20713,6 +20717,10 @@ paths:
                   site_id: {type: string, format: uuid}
                   bin_location: {type: [string, 'null']}
                   version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/reorder-max/{item_id}:
     put:
       tags: [warehouse]
@@ -20742,6 +20750,12 @@ paths:
                   item_id: {type: string, format: uuid}
                   max_level: {type: [number, 'null']}
                   version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/warehouse-bins:
     get:
       tags: [settings]
@@ -20753,6 +20767,8 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [settings]
       operationId: saveWarehouseBinsSetting
@@ -20774,6 +20790,11 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/WarehouseBinsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /entity-locks/overview:
     get:
       tags: [warehouse]
