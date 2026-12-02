@@ -1,4 +1,4 @@
--- 1169_automation_adapters: the three actions of the automation rule builder that sit on mechanisms of other changes. Mirror: db/sql/1168_automation_adapters.sql
+-- 1169_automation_adapters: the three actions of the automation rule builder that sit on mechanisms of other changes. Mirror: db/sql/1169_automation_adapters.sql
 -- (kept identical to prisma/migrations/1169_automation_adapters/migration.sql).
 --
 -- Each function is the one-record form of what an existing mechanism already does, so the builder adds no new way to write:
