@@ -1615,6 +1615,7 @@
     "section_alerts_overview": "Overview",
     "section_alerts_policy": "Notification policy",
     "section_connect_messaging": "Messaging",
+    "section_connect_channels": "Channels",
     "section_alerts_threads": "Comment threads",
     "section_alerts_push": "Web push",
     "section_alerts_mail": "Mail kinds",
@@ -2343,6 +2344,26 @@
     "calls": "Calls",
     "attendance": "Attendance"
   },
+  "channels": {
+    "new": "New channel",
+    "create": "Create channel",
+    "new_hint": "Pick at least two people; you join automatically.",
+    "members": "Members",
+    "members_count": "{{count}} member",
+    "members_count_other": "{{count}} members",
+    "badge": "Channel",
+    "archived": "Archived",
+    "archived_note": "This channel is archived and read only.",
+    "creator": "Creator",
+    "add": "Add member",
+    "remove": "Remove",
+    "rename": "Rename",
+    "archive": "Archive",
+    "unarchive": "Restore",
+    "leave": "Leave",
+    "mute": "Mute",
+    "unmute": "Muted"
+  },
   "mset": {
     "title": "Messaging",
     "note": "Open 1:1 messaging (M1). OFF until a System Admin turns it on; while off, messaging follows the direct-manager rule. Every change asks a reason and a step-up and is audited.",
@@ -2372,6 +2393,23 @@
     "rd_emp": "Company ID (employee number)",
     "rd_email": "Email address",
     "confirm": "Save the messaging settings? The change applies at once and is audited with your reason."
+  },
+  "cset": {
+    "title": "Channels",
+    "note": "Group channels in Connect. Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. Changes are audited with your reason.",
+    "enabled": "Channels on",
+    "enabled_note": "People can start channels and manage them from the Chat tab.",
+    "membership": "Membership",
+    "max_members": "Most members per channel (including the creator)",
+    "member_add": "Who may add members",
+    "member_add_creator": "The creator and channels administrators",
+    "member_add_any": "Every member",
+    "lifecycle": "Rename and archive",
+    "rename": "Allow renaming",
+    "rename_note": "The creator and channels administrators rename a channel.",
+    "archive": "Allow archiving",
+    "archive_note": "An archived channel is read only and can be brought back.",
+    "confirm": "Save the channel settings? The change applies at once and is audited with your reason."
   },
   "messages": {
     "new": "New message",

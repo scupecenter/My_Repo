@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
@@ -94,6 +94,55 @@ export class MessagesController {
   @HttpCode(204)
   async readMessage(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
     await this.messages.markMessageRead(auth, id);
+  }
+
+  // ---------------------------------------------------------------- M2 (2110): channels
+
+  @Get('channels/features')
+  channelFeatures(): Promise<Record<string, unknown>> {
+    return this.messages.channelFeatures();
+  }
+
+  @Post('channels')
+  @HttpCode(201)
+  startChannel(@Auth() auth: AuthContext, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.startChannel(auth, body);
+  }
+
+  @Post('threads/:id/members')
+  @HttpCode(201)
+  channelAdd(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.channelAdd(auth, id, body);
+  }
+
+  @Delete('threads/:id/members/:userId')
+  @HttpCode(200)
+  channelRemove(@Auth() auth: AuthContext, @Param('id') id: string, @Param('userId') userId: string): Promise<MessageThreadDto> {
+    return this.messages.channelRemove(auth, id, userId);
+  }
+
+  @Post('threads/:id/leave')
+  @HttpCode(204)
+  async leave(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
+    await this.messages.leave(auth, id);
+  }
+
+  @Patch('threads/:id')
+  @HttpCode(200)
+  rename(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.rename(auth, id, body);
+  }
+
+  @Post('threads/:id/archive')
+  @HttpCode(200)
+  archive(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.archive(auth, id, body);
+  }
+
+  @Put('threads/:id/prefs')
+  @HttpCode(200)
+  setPrefs(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<MessageThreadDto> {
+    return this.messages.setPrefs(auth, id, body);
   }
 
 }
