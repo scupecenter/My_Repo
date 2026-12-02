@@ -1,4 +1,8 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDocuments } from '@/api/documents';
+import { useSiteSnags } from '@/api/qc';
+import { buildTimeline, type TimelineKind } from '@/lib/siteTimeline';
 import { ApiError } from '@/api/client';
 import { EMPTY_FILTER, useAuditLog } from '@/api/logs';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
@@ -8,7 +12,58 @@ import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/compone
  * Site Master activity stream: the Audit Log rows of this one site, newest first. It reads the existing Audit Log endpoint, so the server's own
  * scope rules decide what the person sees (a person without Audit Log rights gets the no-permission notice). Nothing new is read or stored.
  */
+const KINDS: TimelineKind[] = ['audit', 'snag_raised', 'snag_closed', 'document'];
+
+/** LNK-S1: the merged timeline (audit rows plus snags and documents of the site), with a switch back to the audit table. */
 export function SiteActivity({ siteId, siteCode }: { siteId: string; siteCode: string }) {
+  const { t } = useTranslation();
+  const [view, setView] = useState<'merged' | 'audit'>('merged');
+  return (
+    <div className="space-y-2">
+      <div role="group" aria-label={t('siteActivity.view')} className="flex gap-2 text-sm" data-testid="site-activity-views">
+        {(['merged', 'audit'] as const).map((v) => (
+          <button key={v} type="button" className={`btn min-h-8 text-xs ${view === v ? 'font-semibold' : ''}`} aria-pressed={view === v} data-testid={`site-activity-view-${v}`} onClick={() => setView(v)}>{t(`siteActivity.view_${v}`)}</button>
+        ))}
+      </div>
+      {view === 'merged' ? <SiteTimeline siteId={siteId} siteCode={siteCode} /> : <SiteAuditActivity siteId={siteId} siteCode={siteCode} />}
+    </div>
+  );
+}
+
+function SiteTimeline({ siteId, siteCode }: { siteId: string; siteCode: string }) {
+  const { t } = useTranslation();
+  const audit = useAuditLog({ ...EMPTY_FILTER, site: { id: siteId, code: siteCode } });
+  const snags = useSiteSnags(siteId);
+  const docs = useDocuments({ site_id: siteId });
+  const [kind, setKind] = useState<TimelineKind | 'all'>('all');
+  if (audit.isLoading || snags.isLoading || docs.isLoading) return <LoadingSkeleton testid="site-activity-loading" />;
+  const events = buildTimeline({ audit: audit.isError ? [] : audit.items, snags: snags.data?.items ?? [], documents: docs.data ?? [] });
+  const missing = [audit.isError && t('siteActivity.src_audit'), snags.isError && t('siteActivity.src_snags'), docs.isError && t('siteActivity.src_documents')].filter(Boolean);
+  const shown = kind === 'all' ? events : events.filter((e) => e.kind === kind);
+  return (
+    <section data-testid="site-activity" className="space-y-2">
+      <div className="flex flex-wrap gap-1 text-xs" data-testid="site-timeline-kinds">
+        {(['all', ...KINDS] as const).map((k) => <button key={k} type="button" className={`chip border border-line ${kind === k ? 'font-semibold' : ''}`} aria-pressed={kind === k} data-testid={`site-timeline-kind-${k}`} onClick={() => setKind(k)}>{t(`siteActivity.kind_${k}`)}</button>)}
+      </div>
+      {missing.length > 0 && <p className="text-xs text-mute" data-testid="site-timeline-missing">{t('siteActivity.missing', { sources: missing.join(', ') })}</p>}
+      {shown.length === 0 ? <EmptyState testid="site-activity-empty" title={t('siteActivity.empty')} /> : (
+        <ul className="divide-y divide-line text-sm" data-testid="site-timeline">
+          {shown.map((e) => (
+            <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 py-1" data-testid="site-timeline-item" data-kind={e.kind}>
+              <span className="tnum text-mute" dir="ltr">{new Date(e.at).toLocaleString()}</span>
+              <span className="chip border border-line">{t(`siteActivity.kind_${e.kind}`)}</span>
+              <span>{e.label}</span>
+              {e.who && <b>{e.who}</b>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {audit.hasNextPage && <button type="button" className="btn min-h-8 text-xs" data-testid="site-timeline-more" onClick={() => void audit.fetchNextPage()}>{t('siteActivity.more')}</button>}
+    </section>
+  );
+}
+
+function SiteAuditActivity({ siteId, siteCode }: { siteId: string; siteCode: string }) {
   const { t } = useTranslation();
   const q = useAuditLog({ ...EMPTY_FILTER, site: { id: siteId, code: siteCode } });
   if (q.isLoading) return <LoadingSkeleton testid="site-activity-loading" />;
