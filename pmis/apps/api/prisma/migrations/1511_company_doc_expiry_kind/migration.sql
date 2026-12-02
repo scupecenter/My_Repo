@@ -49,12 +49,12 @@ BEGIN
   def := pg_get_functiondef('public.alert_rules_run(date)'::regprocedure);
   IF position('company_doc_expiry' IN def) = 0 THEN
     ins := $ins$ELSIF r.kind = 'company_doc_expiry' THEN
-      FOR c IN SELECT d.id, p.name AS company, ty.label_en AS dtype, d.expires_on AS exp, p.id AS pid, (d.expires_on - public.cal_today()) AS left_days
-               FROM public.company_documents d
-                 JOIN public.company_document_types ty ON ty.code = d.type_code AND ty.is_active
-                 JOIN public.external_parties p ON p.id = d.party_id AND p.is_active
-               WHERE d.is_active AND d.expires_on IS NOT NULL AND d.expires_on <= public.cal_today() + ty.lead_days
-               ORDER BY d.expires_on, d.id LOOP
+      FOR c IN SELECT cd.id, p.name AS company, ty.label_en AS dtype, cd.expires_on AS exp, p.id AS pid, (cd.expires_on - d) AS left_days
+               FROM public.company_documents cd
+                 JOIN public.company_document_types ty ON ty.code = cd.type_code AND ty.is_active
+                 JOIN public.external_parties p ON p.id = cd.party_id AND p.is_active
+               WHERE cd.is_active AND cd.expires_on IS NOT NULL AND cd.expires_on <= d + ty.lead_days
+               ORDER BY cd.expires_on, cd.id LOOP
         t_en := replace(replace(replace(replace(r.title_en, '{{company}}', c.company), '{{type}}', c.dtype), '{{date}}', c.exp::text), '{{days}}', c.left_days::text);
         t_ar := replace(replace(replace(replace(r.title_ar, '{{company}}', c.company), '{{type}}', c.dtype), '{{date}}', c.exp::text), '{{days}}', c.left_days::text);
         b_en := replace(replace(replace(replace(r.body_en, '{{company}}', c.company), '{{type}}', c.dtype), '{{date}}', c.exp::text), '{{days}}', c.left_days::text);
