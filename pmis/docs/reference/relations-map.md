@@ -334,3 +334,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Scope parity (gap 40).** `scope-parity.test.ts` ties `api_token_scopes()` (890) to `TOKEN_SCOPE_PREFIXES` and `guest_access_modules()` (872) to `READ_PREFIXES`.

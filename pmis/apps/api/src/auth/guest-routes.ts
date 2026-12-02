@@ -7,7 +7,7 @@
  * shell lookups those screens need (regions, UI settings). Writes: only sign-out and the password change of the guest's own account.
  * Everything else is refused with 403 guest_read_only: people, messages, announcements, exports and downloads, imports, settings, logs, admin.
  */
-const READ_PREFIXES = [
+export const READ_PREFIXES = [
   '/auth/session', '/me', '/regions', '/ui', '/health',
   '/sites', '/site-master', '/site360', '/registers', '/dashboard', '/reports', '/project-status', '/warehouse', '/as-built',
   '/notifications/unread-count', '/nav-layout', '/settings/nav-layout', '/settings/ui-features', '/settings/identity',
