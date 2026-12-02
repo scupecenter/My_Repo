@@ -1,5 +1,5 @@
 -- 0770_task_source_rules (contract 0.15.646): the "order status to task" rules, edited in Settings (automation item 4).
--- Mirror: db/sql/770_task_source_rules.sql (kept byte-identical).
+-- Mirror: db/sql/769_task_source_rules.sql (kept byte-identical).
 --
 -- What already exists (0019, Q43): register_task_sources says which register record is the source of which task. At the submission of a record the first matching
 -- source row whose task is still open links the record to the task (reg_link_task), and the final approval of the record gives the task its date and approves it

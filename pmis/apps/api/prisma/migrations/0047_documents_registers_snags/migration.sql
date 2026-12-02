@@ -1,5 +1,5 @@
 -- 0047_documents_registers_snags: the documents follow-up of the owner answers of 2026-11-02 (Q130, Q131, Q132; contract 0.11.1; CHANGELOG 76).
--- Mirrored byte-identically as db/sql/47_documents_registers_snags.sql.
+-- Mirrored byte-identically as db/sql/046_documents_registers_snags.sql.
 --
 -- What this adds.
 --   1. Q130, conditional documents that judge themselves.

@@ -1,6 +1,6 @@
 -- 0348_kpi_threshold_alerts: the kpi_threshold alert-rule kind with editable thresholds, plus enable and lock on every rule
 -- (owner approval 2026-11-27 relayed by Main; follows 0342 alert_rules; contract 0.15.249; CHANGELOG KpiThresholdAlerts).
--- Mirror: db/sql/348_kpi_threshold_alerts.sql (kept identical to prisma/migrations/0348_kpi_threshold_alerts/migration.sql).
+-- Mirror: db/sql/347_kpi_threshold_alerts.sql (kept identical to prisma/migrations/0348_kpi_threshold_alerts/migration.sql).
 --
 -- WHAT. The third closed kind of the generic alert rules (0342): kpi_threshold {kpi, op, value}. The KPI is one of the dashboard
 -- settings catalogue (dashboard_settings_catalogue), op is above or below, and value is the rule's OWN editable threshold

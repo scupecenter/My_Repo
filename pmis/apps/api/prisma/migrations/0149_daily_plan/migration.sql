@@ -1,5 +1,5 @@
 -- 0149_daily_plan: My Work > Daily Plan, the daily progress and the plan of the next working day (plan W7, owner decisions 2026-11-23; contract 0.15.67; CHANGELOG 203).
--- Mirror: db/sql/149_daily_plan.sql (kept byte-identical).
+-- Mirror: db/sql/148_daily_plan.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS. The two tables of the owner's daily Excel sheet (Daily Progress of a day, Tomorrow Plan of the next working day) as one plan per region per day:
 --   1. daily_plans: the header of the plan of one region on one day (version = the ETag of every change, the lock, the reminder marker). A header exists only

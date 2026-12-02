@@ -1,5 +1,5 @@
 -- 0169_issue_owner_role: package 2 of the issue work. An issue can be owned by a ROLE (who holds the solution), not only by a person or an external party.
--- Mirror: db/sql/169_issue_owner_role.sql (kept identical).
+-- Mirror: db/sql/168_issue_owner_role.sql (kept identical).
 --
 --   1. List IssueOwnerRole: one value per ACTIVE role at the time of this migration (code = the role code, labels = the role names). Status pending, not critical.
 --      It is a normal list: add, rename, reorder, merge or hide values in Settings > Registers > Lists. A role created or renamed later is added there by hand;

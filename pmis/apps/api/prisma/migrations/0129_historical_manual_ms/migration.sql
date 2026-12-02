@@ -1,7 +1,7 @@
 -- 0129_historical_manual_ms: in the historical Master load approved directly, a manual milestone (Site RFI, MS4, and any milestone of calc.milestone_manual)
 -- that the site has moved past is approved directly with its pre-filled date, as an admin override that the existing revert door takes back; and the
 -- historical direct-approval path and its catch-ups no longer send a notice per task (owner decision "Option 2", 2026-11-19; CHANGELOG 168; contract 0.15.40).
--- Mirror: db/sql/129_historical_manual_ms.sql (kept byte-identical).
+-- Mirror: db/sql/128_historical_manual_ms.sql (kept byte-identical).
 --
 -- WHY (production after 0127): the catch-up opened 317 gates (G3) and inferred 123 dates (MS1); the milestones approved went from 399 to 957. The current
 -- stage of the 345 sites of the historical load is now MS1 21, MS2 7, MS3 1 and MS4 316, and on those 316 Site RFI "waits for its L2 approval": the date is

@@ -8,7 +8,7 @@
 --     dp_require_entry, the same as editing a row). Status update: its author, inside its week (the same rule as editing it). doc_slot_audit writes the audit row.
 --   * Doors: doc_dp_photo_slot(region, date, site) and doc_su_photo_slot(update, site) make the stored row and the slot on first use and return the slot.
 -- Data reset: no new table. The two columns are SET NULL on delete of the owner row; slots of project data are removed by the existing document_slots step.
--- Additive and safe to repeat. Mirror: db/sql/473_photo_daily_status.sql (kept identical to prisma/migrations/0473_photo_daily_status/migration.sql).
+-- Additive and safe to repeat. Mirror: db/sql/472_photo_daily_status.sql (kept identical to prisma/migrations/0473_photo_daily_status/migration.sql).
 
 ALTER TABLE document_slots ADD COLUMN IF NOT EXISTS daily_plan_row_id uuid REFERENCES daily_plan_rows (id) ON DELETE SET NULL;
 ALTER TABLE document_slots ADD COLUMN IF NOT EXISTS status_update_id uuid REFERENCES status_updates (id) ON DELETE SET NULL;

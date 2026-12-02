@@ -1,5 +1,5 @@
 -- 0307_dash_ops_finance (contract 0.15.206): the dashboard follow-up card "Restricted financial summary" (owner approval 2026-11-26,
--- dashboard proposals item 9). Mirror: db/sql/307_dash_ops_finance.sql (kept identical).
+-- dashboard proposals item 9). Mirror: db/sql/306_dash_ops_finance.sql (kept identical).
 --
 -- WHAT THIS ADDS (additive; no table, no existing function or grant changes).
 --   1. The card code ops_finance in the dashboard settings catalogue (migration 0108); the earlier cards are restated unchanged.

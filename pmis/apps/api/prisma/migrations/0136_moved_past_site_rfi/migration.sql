@@ -2,7 +2,7 @@
 -- pre-filled date (the rule of 0129, which held only at the end of a completed historical load approved directly), as an admin override made by a rule of
 -- GSDN Workspace; it runs from now on in the calculation path before the gate and D8 rules of 0134, and once on the existing sites. The ongoing hook of 0134
 -- now stands aside only while a Master import apply is actually running (owner decision 2026-11-22; CHANGELOG 179; contract 0.15.52).
--- Mirror: db/sql/136_moved_past_site_rfi.sql (kept byte-identical).
+-- Mirror: db/sql/135_moved_past_site_rfi.sql (kept byte-identical).
 --
 -- WHY (production, read-only diagnosis 2026-11-22, counts only): the backfill of 0134 opened 0 gates. On the 58 sites whose TE Completion (MS5) is locked
 -- gate_closed:G5, gate_eval(site, 'G5') answers pending with the reason predecessor_not_approved: Site RFI (MS4, a manual milestone) is not approved,

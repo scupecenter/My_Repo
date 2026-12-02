@@ -1,6 +1,6 @@
 -- 0551_site_contacts: the Site Contacts book (item C6, agreed 2026-11-26): the people a site depends on (landlord, municipality, security, GECOL, HLC,
 -- contractor contacts) in one place, linked to the registers that need them (a site access request goes to several parties).
--- Mirror: db/sql/551_site_contacts.sql (kept identical to prisma/migrations/0551_site_contacts/migration.sql).
+-- Mirror: db/sql/550_site_contacts.sql (kept identical to prisma/migrations/0551_site_contacts/migration.sql).
 --
 -- What exists already and is reused (checked before building): external_parties (companies of the Contractors list: the contact points to one, no second company
 -- list), sites and regions (row scope), the register framework (records, two approval levels, Matrix row, field settings, import template, audit), the list

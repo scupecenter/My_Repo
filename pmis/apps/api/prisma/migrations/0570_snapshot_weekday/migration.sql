@@ -1,5 +1,5 @@
 -- 0570_snapshot_weekday (contract 0.15.430): the weekday of the weekly dashboard snapshot is editable in Settings > Dashboard.
--- Mirror: db/sql/570_snapshot_weekday.sql (kept byte-identical).
+-- Mirror: db/sql/569_snapshot_weekday.sql (kept byte-identical).
 --
 -- The weekday is the existing setting dashboard.snapshot_weekday (0 = Sunday ... 6 = Saturday, Africa/Tripoli dates; 4 = Thursday since 0059, D186).
 -- The nightly job and the weekly-snapshot rule keep reading it exactly as before. dashboard.snapshot_every_days is documented as unused since 0046

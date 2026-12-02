@@ -1,5 +1,5 @@
 -- 0410_register_links_filters: the link declaration (0409) learns the filters and labels of the hand-coded pickers (D60, phase 2). Additive.
--- Mirror: db/sql/410_register_links_filters.sql (kept identical to prisma/migrations/0410_register_links_filters/migration.sql).
+-- Mirror: db/sql/409_register_links_filters.sql (kept identical to prisma/migrations/0410_register_links_filters/migration.sql).
 --
 --   * register_links.data_in {key: [values]} (the target's data key must be one of these) and data_not_like {key: [patterns]} (must match none, ILIKE): the
 --     "disbursed or in settlement" rule of the advance picker and the "not cancelled" rule of the order pickers become data, not code.

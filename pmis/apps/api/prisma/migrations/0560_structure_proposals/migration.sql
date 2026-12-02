@@ -1,5 +1,5 @@
 -- 0560_structure_proposals: change the structure of a register by uploading a modified template (Data entry proposals S1 to S9, approved by the owner 2026-11-27 09:50 and 09:54; contract 0.15.401).
--- Mirror: db/sql/560_structure_proposals.sql (kept byte-identical).
+-- Mirror: db/sql/559_structure_proposals.sql (kept byte-identical).
 --
 -- Nothing changes from Excel directly. The "Structure" sheet of a downloaded register template (or the system's own column screen) becomes a STRUCTURE PROPOSAL: the rows are
 -- read, compared with register_fields (the live definition), every item gets its effect on the data (admin_reg_field_impact / rcol_conversion) and the forbidden items (S8) are

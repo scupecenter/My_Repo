@@ -1,5 +1,5 @@
 -- 0158_site_master_db_names: the database names "site360..." become "site_master..." (owner approval 2026-11-25 16:52, PR #214; contract 0.15.75).
--- Mirror: db/sql/158_site_master_db_names.sql (kept byte-identical).
+-- Mirror: db/sql/157_site_master_db_names.sql (kept byte-identical).
 --
 --   1. master_columns.site360_sections becomes site_master_sections, with its CHECK constraint.
 --   2. The views site360_master_values and site360_task_cells become site_master_values and site_master_task_cells (ALTER ... RENAME:

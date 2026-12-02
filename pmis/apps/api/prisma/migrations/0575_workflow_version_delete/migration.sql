@@ -1,5 +1,5 @@
 -- 0575_workflow_version_delete (contract 0.15.436): an old published workflow version can be deleted, after a full snapshot is archived.
--- Mirror: db/sql/575_workflow_version_delete.sql (kept byte-identical).
+-- Mirror: db/sql/574_workflow_version_delete.sql (kept byte-identical).
 --
 -- Owner request (relayed 2026-11-27 20:35). A published version may be deleted only when (a) it is not the version in force and has already started, (b) no site is on
 -- it and no site task or site migration uses it (otherwise a clear reason), (c) the caller holds workflow_versions administer (the publish right) for all regions, a

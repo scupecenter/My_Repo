@@ -1,5 +1,5 @@
 -- 0033_totp_two_factor: two-factor authentication (TOTP) for local accounts (owner decision 2026-11-02, ADR 0014).
--- Mirror: db/sql/33_totp_two_factor.sql (kept identical to prisma/migrations/0033_totp_two_factor/migration.sql).
+-- Mirror: db/sql/032_totp_two_factor.sql (kept identical to prisma/migrations/0033_totp_two_factor/migration.sql).
 --
 -- A code from an authenticator app (RFC 6238, 6 digits, 30 s, SHA-1, one step either side) is asked after the password, and again at step-up.
 -- Only a System Admin, or a delegate holding the right `users.two_factor` (delegation grant users.administer), turns it on or off for a

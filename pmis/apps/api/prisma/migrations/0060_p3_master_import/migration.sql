@@ -1,5 +1,5 @@
 -- 0060_p3_master_import: work package P3 of the owner answers of 2026-11-04 (plan docs/plans/2026-11-04-owner-answers-gap.md, section P3; owner decision D112).
--- Mirror: db/sql/60_p3_master_import.sql (kept byte-identical).
+-- Mirror: db/sql/059_p3_master_import.sql (kept byte-identical).
 --
 -- What it builds
 --   1. Q205: the Master column a task field fills is scenario- and scope-aware. template_task_fields gains `scenarios` (the delivery scenarios the row is for;

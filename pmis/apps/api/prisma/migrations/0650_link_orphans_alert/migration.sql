@@ -1,5 +1,5 @@
 -- 0650_link_orphans_alert: the orphans alert of the register links catalogue (D60 follow-up, contract 0.15.510). Notifications only, additive.
--- Mirror: db/sql/650_link_orphans_alert.sql (kept identical to prisma/migrations/0650_link_orphans_alert/migration.sql).
+-- Mirror: db/sql/649_link_orphans_alert.sql (kept identical to prisma/migrations/0650_link_orphans_alert/migration.sql).
 --
 --   link_orphans  {register_key?, field_code?, min_rows 1..100000, optional default 1}  fires once per declared link (register_links, 0409) that has at
 --                 least `min_rows` current rows holding an id which is no current record of the target (register_link_orphans()). Without register_key

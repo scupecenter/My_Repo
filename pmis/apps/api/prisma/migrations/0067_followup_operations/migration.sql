@@ -1,5 +1,5 @@
 -- 0067_followup_operations: follow-up group B of the technical decisions of 2026-11-04 (docs/spec/technical-decisions-2026-11-04.md), Q245, Q253, Q257, Q270,
--- Q281 (Q250 is documentation only: tools/install/README.md). Mirror: db/sql/67_followup_operations.sql (kept identical). CHANGELOG 95.
+-- Q281 (Q250 is documentation only: tools/install/README.md). Mirror: db/sql/066_followup_operations.sql (kept identical). CHANGELOG 95.
 --
 -- What it builds
 --   1. Q245. The setting calendar.official_confirmed resets to false when the year changes (1 January, Africa/Tripoli): cal_official_confirmed_reset() is

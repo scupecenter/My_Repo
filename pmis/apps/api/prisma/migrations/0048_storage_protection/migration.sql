@@ -1,5 +1,5 @@
 -- 0048_storage_protection: encryption at rest, virus scan, expired zip cleanup and the backup of stored files (ADR 0008 amendment 2026-11-02,
--- owner answer Q134). Mirror: db/sql/48_storage_protection.sql (kept byte-identical to this file).
+-- owner answer Q134). Mirror: db/sql/047_storage_protection.sql (kept byte-identical to this file).
 --
 -- What this migration adds, and only through the functions below (SECURITY DEFINER, owner pmis_definer):
 --   1. stored_object_meta: one row per encrypted object. It holds the envelope (the data key wrapped with the master key FILE_ENC_KEY, its id,

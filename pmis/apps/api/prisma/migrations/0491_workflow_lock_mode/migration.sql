@@ -1,5 +1,5 @@
 -- 0491_workflow_lock_mode: the sequence lock mode of a workflow version, Strict or Open (D49 part 1, owner approval relayed 2026-11-27). Additive.
--- Mirror: db/sql/491_workflow_lock_mode.sql (kept identical to prisma/migrations/0491_workflow_lock_mode/migration.sql).
+-- Mirror: db/sql/490_workflow_lock_mode.sql (kept identical to prisma/migrations/0491_workflow_lock_mode/migration.sql).
 --
 -- WHY. The sequencing locks (a task waits for its predecessors and for the gate in front of its stage) are switched per site (0085, sites.workflow_locks).
 -- The owner wants the default to be chosen once per workflow version, Strict (as today) or Open, and the site switch to stay as the override.

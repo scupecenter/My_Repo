@@ -1,5 +1,5 @@
 -- 0072_settings_screens: the settings screens of Q440 and Q441, and the decisions Q476 and Q477 (docs/spec/technical-decisions-2026-11-04.md, "Decided 2026-11-05 (2)").
--- Contract 0.14.2, CHANGELOG 101. Mirror: db/sql/72_settings_screens.sql (kept byte-identical).
+-- Contract 0.14.2, CHANGELOG 101. Mirror: db/sql/071_settings_screens.sql (kept byte-identical).
 --
 --   1. Q440. The official calendar is confirmed (and unconfirmed) in Settings, Work calendar. admin_set_calendar_confirmation(confirmed, reason, version) sets the setting
 --      calendar.official_confirmed (built in 0052, reset every 1 January by 0067). Who: a System Admin, or a delegate of `settings` edit (module `calendars`) for all

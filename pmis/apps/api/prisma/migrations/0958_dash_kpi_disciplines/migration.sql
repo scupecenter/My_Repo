@@ -1,4 +1,4 @@
--- 0958_dash_kpi_disciplines (contract 0.15.958): the dashboard card "KPI per discipline" (DB-K, DB-X). Mirror: db/sql/958_dash_kpi_disciplines.sql (kept identical).
+-- 0958_dash_kpi_disciplines (contract 0.15.958): the dashboard card "KPI per discipline" (DB-K, DB-X). Mirror: db/sql/957_dash_kpi_disciplines.sql (kept identical).
 --
 -- Additive: one card code, kpi_disciplines, is added to the dashboard settings catalogue, so the card can be shown, hidden and ordered per tab in
 -- Settings > Dashboard like every other card. A card in the catalogue that no saved list names is shown at the end, so the card appears by default.
