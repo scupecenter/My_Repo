@@ -13,7 +13,14 @@ server {
   ssl_certificate     @@CERT_PATH@@;
   ssl_certificate_key @@KEY_PATH@@;
   ssl_protocols TLSv1.2 TLSv1.3;
-
+  # S-4: modern ciphers only, no session tickets, stapling when the certificate is public (below), and no version in error pages/headers.
+  ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305';
+  ssl_prefer_server_ciphers off;
+  ssl_session_timeout 1d;
+  ssl_session_cache shared:GSDNSSL:10m;
+  ssl_session_tickets off;
+  server_tokens off;
+  @@STAPLING@@
   root @@WEB_ROOT@@;
   index index.html;
 
