@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: GSDN Workspace API
+  title: Telecom Site Delivery Workspace API
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
@@ -25045,7 +25045,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Reserved for the future mobile app (Entra access token for GSDN Workspace API scope). Not enabled in v0.1.
+      description: Reserved for the future mobile app (Entra access token for Telecom Site Delivery Workspace API scope). Not enabled in v0.1.
 
   headers:
     ETag:
