@@ -136,7 +136,7 @@ export class ContractorPerformanceService {
             FROM procurement_records pr WHERE pr.party_id IS NOT NULL ${inPhase('pr.site_id')} GROUP BY pr.party_id),
       bp AS (SELECT c2.party_id, sum(coalesce(nullif(b.data ->> 'contract_qty', '')::numeric, 0) * coalesce(nullif(b.data ->> 'unit_price', '')::numeric, 0)) AS price
              FROM public.register_records b JOIN external_party_contracts c2 ON b.data ->> 'contractor_record_id' IN (c2.id::text, c2.source_record_id::text)
-             WHERE b.register_key = 'contract_boq' AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = b.entity_id AND n.version_no > b.version_no)
+             WHERE b.register_key = 'contract_boq' AND app_region_read(b.is_global, b.region_id) AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = b.entity_id AND n.version_no > b.version_no)
              GROUP BY c2.party_id),
       c AS (SELECT party_id, (count(*))::int AS active, min(end_date) FILTER (WHERE end_date IS NOT NULL) AS end_date
             FROM external_party_contracts WHERE status = 'active' GROUP BY party_id)
