@@ -10,7 +10,7 @@ describe('hub definition (LH-8)', () => {
     { id: 'c', enabled: true, render: () => <HubWidget ids={FINANCE_HUB_IDS} id="c" icon="link" title="C" badge={2}>z</HubWidget> },
   ];
   it('draws only enabled widgets, each hub with its own test ids', () => {
-    render(<MemoryRouter><HubGrid defs={defs} /></MemoryRouter>);
+    render(<MemoryRouter><HubGrid defs={defs} surface="data_hub" /></MemoryRouter>);
     expect(screen.getByTestId('hub-widget-a')).toBeTruthy();
     expect(screen.getByTestId('hub-badge-a').textContent).toBe('3');
     expect(screen.getByTestId('hub-more-a')).toBeTruthy();
