@@ -17722,7 +17722,7 @@ export interface components {
              * @description The level the caller may sign next (null: none).
              * @enum {integer|null}
              */
-            next_level?: 1 | 2 | "null" | null;
+            next_level?: 1 | 2 | null;
             signoffs?: components["schemas"]["SignoffListItem"][];
         };
         SignoffSignInput: {
