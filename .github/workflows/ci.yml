@@ -22,7 +22,7 @@ env:
   # CI-only test values for the postgres:16 service container. Never reused outside CI.
   CI_PG_SUPERUSER_PASSWORD: ci-only-postgres-test-value
   CI_PMIS_APP_PASSWORD: ci-only-pmis-app-test-value
-  NODE_VERSION: '22'
+  NODE_VERSION: '24'
 
 jobs:
   api:
@@ -44,9 +44,9 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -100,9 +100,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -162,7 +162,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, pinned by commit (S-5)
         with:
           name: playwright-report
           path: |
@@ -176,9 +176,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -202,14 +202,14 @@ jobs:
         working-directory: pmis
         run: node tools/check-rls.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
-        run: bash pmis/tools/check-mirrors.sh
+        run: bash pmis/tools/checks/check-mirrors.sh
 
   installer:
     name: Installer scripts (syntax and shellcheck)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
 
       - name: Ensure shellcheck is installed
         run: command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
@@ -228,7 +228,11 @@ jobs:
 
       - name: Neutral names in live docs
         working-directory: pmis
-        run: bash tools/check-neutral-docs.sh
+        run: bash tools/checks/check-neutral-docs.sh
+
+      - name: Register read-visibility report (report only)
+        working-directory: pmis
+        run: node tools/check-register-visibility.mjs
 
       - name: No new state-tone maps (FR-4)
         working-directory: pmis
