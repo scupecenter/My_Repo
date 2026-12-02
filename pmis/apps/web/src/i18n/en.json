@@ -11403,7 +11403,7 @@
   },
   "whInspection": {
     "title": "Quality inspection on receipt",
-    "note": "Off by default. When on, the lines of posted receipts are listed as pending until they are inspected. A rejected quantity makes a draft negative adjustment that goes through submit and approval. The stock rules do not change.",
+    "note": "Off by default. When on, the lines of posted receipts are listed as pending until they are inspected. A rejected quantity goes to the quarantine with its serials, and a line not yet inspected is held out of the available stock while this is on.",
     "enabled": "Inspect received lines",
     "retro": "Also inspect retro receipts",
     "retro_note": "Receipts from before the system are left out of the queue unless this is on.",
@@ -11427,6 +11427,7 @@
     "rejected": "Rejected",
     "reason": "Reject reason",
     "note_l": "Note",
+    "serials": "Rejected serials (one per line)",
     "save": "Save inspection"
   }
 }
