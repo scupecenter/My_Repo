@@ -14700,7 +14700,7 @@ paths:
       parameters:
       - {name: key, in: path, required: true, schema: {type: string}}
       - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
-      - {name: data, in: query, required: false, description: The draft data as a JSON object, up to 4000 characters., schema: {type: string, maxLength: 4000}}
+      - {name: data, in: query, required: false, description: "The draft data as a JSON object, up to 4000 characters.", schema: {type: string, maxLength: 4000}}
       responses:
         '200':
           description: The warnings.
