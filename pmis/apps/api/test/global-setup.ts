@@ -65,6 +65,18 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
     // Migration 0013 seeds one placeholder region; the suites use regions 1 to 7, so this insert sets all seven (it renames region 1).
     await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
       (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en`);
+    // Migration 0060 derives the region aliases from the regions it finds (neutral seed: only the placeholder), so the suites seed the
+    // aliases of the seven test regions the same way (name, code and the Master "Area" names), idempotently.
+    await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
+      SELECT lower(x.alias), x.alias, r.id, x.note
+      FROM regions r CROSS JOIN LATERAL (VALUES (r.code, 'region code'), (r.name_en, 'English name'), (r.name_ar, 'Arabic name')) AS x(alias, note)
+      WHERE x.alias IS NOT NULL
+      ON CONFLICT (alias) DO NOTHING`);
+    await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
+      SELECT lower(v.alias), v.alias, r.id, 'Master Setting list Region'
+      FROM (VALUES ('Tripoli Area', 'TRIPOLI'), ('Middle Area', 'MIDDLE'), ('WM Area', 'WM'), ('Zawia Area', 'ZAWIA'), ('Benghazi Area', 'BENGHAZI'), ('GM Area', 'GM'), ('Sebha Area', 'SEBHA')) AS v(alias, code)
+      JOIN regions r ON upper(r.code) = v.code
+      ON CONFLICT (alias) DO NOTHING`);
 
     // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
     const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });
