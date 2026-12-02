@@ -210,6 +210,8 @@ import { LoginPageController } from './settings/login-page.controller';
 import { LoginPageService } from './settings/login-page.service';
 import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
+import { HolderEngineController } from './workflow/holder-engine.controller';
+import { HolderEngineService } from './workflow/holder-engine.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
 import { MediaGeoController } from './media/geo.controller';
@@ -348,6 +350,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       IssuesTrendController, // 0.15.869 (own line)
       TaskChecklistController, // 0.15.887 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
+      HolderEngineController, // 0.15.2970 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
@@ -404,6 +407,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       TaskChecklistService, // 0.15.887 (own line)
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
+      HolderEngineService, // 0.15.2970 (own line)
       MediaService, // 0.15.292
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538

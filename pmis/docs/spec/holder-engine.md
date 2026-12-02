@@ -28,4 +28,8 @@ SQL: `calc_require_admin` (016), `si_require_admin` (070), `hw_require_admin_ste
 5. The admin gates are listed, not changed.
 
 ## Status of the build
-Audit done. The migration, the switch, the comparison function, the wrappers and the web card are the remaining work on this branch; none of it is started in this commit.
+Built in this PR (migration 2970, setting `workflow.holder_engine`, key `shared`, OFF by default):
+- `wf_eligible_legacy` is the 014 body unchanged; `wf_eligible_shared` reads `reg_eligible_cell(cell, region, 'sites', need)`; `wf_eligible` picks one by the setting. A task with no region always takes the legacy body (never widens).
+- `holder_engine_diff()` lists open task and kind pairs where the two differ; `admin_set_holder_engine` refuses ON while it lists any.
+- API `GET/PUT /workflow/holder-engine/settings`, web card in Settings > Workflow > Approval levels (EN and AR), contract 0.15.2970, tests.
+Not done yet (follow-up on this PR): collapsing the `*_has_holder` / `*_is_eligible` wrappers over one pair, moving the three TS display copies to one read endpoint, and equivalence tests against a database (the API has no installed dependencies in the builder environment, so the SQL has not been run).
