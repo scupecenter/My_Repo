@@ -10391,6 +10391,7 @@
     "empty": "Nothing is linked to this record.",
     "error": "Related records could not be loaded.",
     "group": {
+      "site": "Sites",
       "task": "Tasks",
       "snag": "Snags",
       "document": "Documents",

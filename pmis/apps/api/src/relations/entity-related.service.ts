@@ -3,9 +3,8 @@ import { Prisma } from '@prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
-import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { buildGroups, ENTITY_KINDS, regionAllows, unionRegions, type EntityKind, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
+import { buildGroups, ENTITY_KINDS, regionAllows, unionRegions, validEntityId, type EntityKind, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
 
 const ROW_CAP = 200;
 type Row = { grp: string; register_key: string | null; region_id: number | null; is_global: boolean | null; id: string; title: string | null; state: string | null; href: string | null };
@@ -22,8 +21,8 @@ export class EntityRelatedService {
 
   async related(_auth: AuthContext, kind: string, id: string): Promise<{ kind: EntityKind; groups: RelatedGroup[] }> {
     if (!(ENTITY_KINDS as readonly string[]).includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
-    if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
     const k = kind as EntityKind;
+    if (!validEntityId(k, id)) throw problems.validation([{ path: '/id', code: 'invalid', message: k === 'region' ? 'id is a region number.' : 'id is a uuid.' }]);
     const anchor = await this.anchor(k, id);
     const mods = new Map<string, Regions>();
     const regs = async (m: string): Promise<Regions> => {
@@ -52,6 +51,7 @@ export class EntityRelatedService {
     if (group === 'snag') return 'quality';
     if (group === 'warehouse_movement') return 'warehouse';
     if (group === 'company') return 'contractors';
+    if (group === 'site') return 'sites';
     return 'sites';
   }
 
@@ -73,6 +73,20 @@ export class EntityRelatedService {
         const u = unionRegions(a, b);
         if (u !== null && u.length === 0) throw problems.forbidden('module_forbidden', 'You cannot use Contractors or Procurement.');
         const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM external_parties WHERE id = ${id}::uuid`;
+        if (!rows[0]) throw problems.notFound();
+        return {};
+      }
+      case 'user': {
+        await this.access.requireRegions('users', 'view');
+        const rows = await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM users WHERE id = ${id}::uuid`;
+        if (!rows[0]) throw problems.notFound();
+        return {};
+      }
+      case 'cluster': return q('sites', await this.db.tx.$queryRaw`SELECT region_id FROM clusters WHERE id = ${id}::uuid`);
+      case 'region': {
+        const r = await this.access.requireRegions('sites', 'view');
+        if (!regionAllows(r, Number(id), false)) throw problems.notFound();
+        const rows = await this.db.tx.$queryRaw<{ id: number }[]>`SELECT id FROM regions WHERE id = ${Number(id)}::int`;
         if (!rows[0]) throw problems.notFound();
         return {};
       }
@@ -117,6 +131,20 @@ export class EntityRelatedService {
       case 'company':
         parts.push(tasks(Prisma.sql`t.external_party_id = ${id}::uuid`), snags(Prisma.sql`s.responsible_party_id = ${id}::uuid`),
           reg(Prisma.sql`EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (f.field_type = 'external_team' OR f.code = 'supplier_party_id') AND r.data ->> f.code = ${id})`));
+        break;
+      case 'user':
+        // the person named on a record (a user or multi-user field), holding its ball, or holding a task or snag
+        parts.push(reg(Prisma.sql`(r.ball_in_court_user_id = ${id}::uuid OR EXISTS (SELECT 1 FROM register_fields f WHERE f.register_key = r.register_key AND (
+            (f.field_type = 'user' AND r.data ->> f.code = ${id}) OR (f.field_type = 'multi_user' AND jsonb_typeof(r.data -> f.code) = 'array' AND (r.data -> f.code) ? ${id}))))`),
+          tasks(Prisma.sql`t.ball_in_court_user_id = ${id}::uuid`), snags(Prisma.sql`s.ball_in_court_user_id = ${id}::uuid`));
+        break;
+      case 'cluster':
+        parts.push(Prisma.sql`SELECT 'site' AS grp, NULL::text AS register_key, x.region_id, false AS is_global, x.id::text AS id, x.site_code || ' ' || x.name AS title, NULL::text AS state,
+          '/sites/' || x.id::text AS href FROM sites x WHERE x.cluster_id = ${id}::uuid`);
+        break;
+      case 'region':
+        parts.push(Prisma.sql`SELECT 'site' AS grp, NULL::text AS register_key, x.region_id, false AS is_global, x.id::text AS id, x.site_code || ' ' || x.name AS title, NULL::text AS state,
+          '/sites/' || x.id::text AS href FROM sites x WHERE x.region_id = ${Number(id)}::int`);
         break;
       default:
         parts.push(Prisma.sql`SELECT 'warehouse_movement' AS grp, NULL::text AS register_key, m.region_id, m.is_global, m.id::text AS id, m.record_type || ' ' || m.id::text AS title, m.status AS state,
