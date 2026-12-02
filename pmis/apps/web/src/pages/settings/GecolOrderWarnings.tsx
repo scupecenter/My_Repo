@@ -4,6 +4,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGecolOrderWarnings, useSetGecolOrderWarnings, type GecolOrderWarningsInput } from '@/api/p4c';
+import { fieldDefault, useSettingDefaults } from '@/api/settingsDefaults';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -17,6 +18,7 @@ export function GecolOrderWarnings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useGecolOrderWarnings(), set = useSetGecolOrderWarnings();
+  const defs = useSettingDefaults();
   const [draft, setDraft] = useState<GecolOrderWarningsInput | null>(null);
   const [open, setOpen] = useState(false);
   const cur: GecolOrderWarningsInput | null = draft ?? (q.data ? { enabled: q.data.enabled, chains: q.data.chains, billing_after: q.data.billing_after ?? null } : null);
@@ -31,7 +33,7 @@ export function GecolOrderWarnings() {
       <h2 className="font-bold">{t('gecolOrder.title')}</h2>
       <p className="text-sm text-mute">{t('gecolOrder.note')}</p>
       <p className="mono text-xs text-mute" data-testid="gow-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
-      <SwitchRow label={t('gecolOrder.enabled')} checked={cur.enabled} testid="gow-enabled" onChange={(on) => setDraft({ ...cur, enabled: on })} />
+      <SwitchRow label={t('gecolOrder.enabled')} checked={cur.enabled} def={fieldDefault<boolean>(defs.data, 'gecol.order_warnings', 'enabled')} testid="gow-enabled" onChange={(on) => setDraft({ ...cur, enabled: on })} />
       {cur.chains.map((chain, i) => (
         <fieldset key={i} className="rounded-md border border-line p-2" data-testid={`gow-chain-${i}`}>
           <legend className="px-1 text-sm font-semibold">{t('gecolOrder.chain', { n: i + 1 })}</legend>

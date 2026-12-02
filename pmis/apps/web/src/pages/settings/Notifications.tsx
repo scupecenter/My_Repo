@@ -3,6 +3,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, usePolicy, useSetPolicy } from '@/api/settings';
+import { fieldDefault, useSettingDefaults } from '@/api/settingsDefaults';
 import type { NotificationPolicy, NotificationPolicyRow, NotificationThresholds } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { SwitchRow } from '@/components/SwitchRow';
@@ -20,6 +21,7 @@ export function Notifications() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const pol = usePolicy(), cat = useCatalogue(), save = useSetPolicy();
+  const defs = useSettingDefaults();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   if (!pol.data || !cat.data) return <QueryFallback queries={[pol, cat]} testid="np-loading" />;
@@ -44,14 +46,14 @@ export function Notifications() {
   return (
     <div className="space-y-4" data-testid="page-notifications">
       <section className="card space-y-3 p-4">
-        <SwitchRow label={t('np.enabled')} checked={d.enabled} testid="np-enabled" onChange={(on) => set({ enabled: on })} />
+        <SwitchRow label={t('np.enabled')} checked={d.enabled} def={fieldDefault<boolean>(defs.data, 'notifications.policy', 'enabled')} testid="np-enabled" onChange={(on) => set({ enabled: on })} />
         <p className="text-xs text-mute">{t('np.enabled_note')}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm font-semibold">{t('np.timezone')}<input className="input mt-1 font-normal" dir="ltr" data-testid="np-timezone" value={d.timezone} onChange={(e) => set({ timezone: e.target.value })} /><FieldErr errs={errs} path="/timezone" /></label>
           <label className="text-sm font-semibold">{t('np.digest_hour')}<input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })} /><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
         </div>
         <fieldset><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
-          <SwitchRow label={t('np.follow_calendar')} checked={d.follow} testid="np-follow" onChange={(on) => set({ follow: on })} />
+          <SwitchRow label={t('np.follow_calendar')} checked={d.follow} def={fieldDefault<boolean>(defs.data, 'notifications.policy', 'work_days_follow_calendar')} testid="np-follow" onChange={(on) => set({ follow: on })} />
           <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <label key={x} className="flex items-center gap-1"><input type="checkbox" data-testid={`np-day-${x}`} disabled={d.follow} checked={(d.follow ? p.work_days : d.work_days).includes(x)} onChange={(e) => set({ work_days: e.target.checked ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} />{t(`weekday.${x}`)}</label>)}</div>
           <FieldErr errs={errs} path="/work_days" />
         </fieldset>
