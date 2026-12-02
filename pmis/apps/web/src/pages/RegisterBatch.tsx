@@ -3,7 +3,8 @@ import { ArrowRight, Check, Send, ShieldCheck, Trash2, Undo2 } from 'lucide-reac
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useParseJob, useRegisterDefs, useSubmitBatch } from '@/api/registers';
+import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useImportUndoPlan, useParseJob, useRegisterDefs, useSubmitBatch, useUndoImportBatch, type ImportUndoResult } from '@/api/registers';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { batchPath, type ImportBatch, type ImportBatchOutcome, type ImportRow, type RegisterDefinition } from '@/api/types';
 import { batchTotals, BatchProgress } from '@/components/BatchProgress';
 import { BatchEmpty, BatchKpiCards, BatchSkeleton, BatchStepper, BatchToolbar, filterRows, searchRows, SelectionBar, sortRows, type BatchShow, type BatchSort } from '@/components/BatchReview';
@@ -110,6 +111,8 @@ export function RegisterBatch() {
   const [reportBusy, setReportBusy] = useState(false);
   const [returning, setReturning] = useState<'all' | 'selected' | string | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [undoOpen, setUndoOpen] = useState(false);
+  const ui = useUiFeatures();
   const admin = isAdmin(useMe(true).data);
   const [outcome, setOutcome] = useState<(ImportBatchOutcome & { held: NonNullable<ImportBatchOutcome['held']>; failed: NonNullable<ImportBatchOutcome['failed']> }) | null>(null);
   const def = useRegisterDefs().data?.find((d) => d.register_key === key);
@@ -226,6 +229,13 @@ export function RegisterBatch() {
           {b.status === 'approved' && <p className="mb-3 rounded-md bg-doneBg p-3 text-doneInk" data-testid="batch-done">{t('batch.done')}</p>}
           {b.status === 'rejected' && <p className="mb-3 rounded-md bg-lateBg p-3 text-lateInk" data-testid="batch-rejected">{t('batch.rejected')}{b.note ? ` ${b.note}` : ''}</p>}
           {b.status === 'discarded' && <p className="mb-3 rounded-md bg-card2 p-3 text-mute" data-testid="batch-discarded">{t('batch.discarded')}</p>}
+          {sent && ['in_approval', 'partially_approved', 'approved'].includes(b.status) && ui.import_undo?.enabled !== false && !undoOpen && (
+            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md bg-card2 p-3 text-sm" data-testid="batch-undo-bar">
+              <span className="flex-1">{t('batch.undo_title')}</span>
+              <button className="btn btn-danger" data-testid="batch-undo" onClick={() => setUndoOpen(true)}><Undo2 size={16} />{t('batch.undo')}</button>
+            </div>
+          )}
+          {undoOpen && <UndoBatchPanel batchId={b.id} onClose={() => setUndoOpen(false)} />}
           <BatchToolbar show={show} onShow={setShow} counts={tabCounts} query={query} onQuery={setQuery} sort={sort} onSort={setSort} onReport={report} reportBusy={reportBusy} reportable={invalidN > 0} />
           <SelectionBar count={picks.length} busy={decide.isPending}
             onClear={() => setPicked(new Set())}
@@ -285,6 +295,67 @@ export function RegisterBatch() {
               if (target === 'selected') { const ids = picks; setPicked(new Set()); act(b, { action: 'reject', scope: 'rows', rows: ids.map((row_id) => ({ row_id, decision: 'rejected' as const, note })), note }); return; }
               act(b, target === 'all' ? { action: 'reject', scope: 'all', note } : { action: 'reject', scope: 'rows', rows: [{ row_id: target, decision: 'rejected', note }], note });
             }} />
+        </>
+      )}
+    </div>
+  );
+}
+
+const UNDO_STEPS = ['discard_staged', 'withdraw', 'restore', 'retire', 'skip_changed', 'none'] as const;
+
+/** DI-14 step 2: undo the whole batch through the existing flows. The plan first (per row), then a reason, then what ran and the rows that were left. Task rows and site drafts stay out, as the door says. */
+function UndoBatchPanel({ batchId, onClose }: { batchId: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const plan = useImportUndoPlan(batchId);
+  const undo = useUndoImportBatch(batchId);
+  const [reason, setReason] = useState('');
+  const [result, setResult] = useState<ImportUndoResult | null>(null);
+  const p = plan.data;
+  const ok = reason.trim().length >= 3;
+  return (
+    <div className="mb-3 space-y-3 rounded-md bg-card2 p-3 text-sm" data-testid="batch-undo-panel">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-bold">{t('batch.undo_title')}</h2>
+        <button className="btn px-2 py-0.5 text-xs" data-testid="batch-undo-close" onClick={onClose}>{t('batch.undo_close')}</button>
+      </div>
+      {result ? (
+        <>
+          <p role="status" data-testid="batch-undo-result">{t('batch.undo_result', { voided: result.voided, restored: result.restore_submitted, discarded: result.discarded ? t('batch.undo_result_discarded') : '' })}</p>
+          {!!result.left.length && (
+            <div>
+              <p className="font-semibold" data-testid="batch-undo-left-title">{t('batch.undo_left_title', { count: result.left.length })}</p>
+              <ul className="mt-1 list-disc ps-5">
+                {result.left.map((l) => <li key={`${l.sheet}-${l.row_no}`} data-testid={`batch-undo-left-${l.sheet}-${l.row_no}`}><span className="mono">{l.sheet}</span> {t('batch.row_no', { n: l.row_no })} · {l.reason}</li>)}
+              </ul>
+            </div>
+          )}
+        </>
+      ) : !p ? (
+        <p className="text-mute" data-testid="batch-undo-loading">{t('common.loading')}</p>
+      ) : (
+        <>
+          <p className="text-mute">{t('batch.undo_note')}</p>
+          <div className="flex flex-wrap gap-2" data-testid="batch-undo-counts">
+            {UNDO_STEPS.map((k) => <span key={k} className="chip bg-card" data-testid={`batch-undo-count-${k}`}>{t(`batch.undo_plan_${k}`)}: {p.counts[k]}</span>)}
+          </div>
+          {!!p.items.length && (
+            <ul className="max-h-48 space-y-0.5 overflow-y-auto" data-testid="batch-undo-items">
+              {p.items.map((it) => (
+                <li key={`${it.sheet}-${it.row_no}`} data-testid={`batch-undo-item-${it.sheet}-${it.row_no}`}>
+                  <span className="mono">{it.sheet}</span> {t('batch.row_no', { n: it.row_no })}{it.row_key ? <> · <span className="mono">{it.row_key}</span></> : null} · {t(`batch.undo_plan_${it.plan}`)}{it.reason ? ` · ${it.reason}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className="block font-semibold">{t('batch.undo_reason')}
+            <input className="input mt-1 w-full font-normal" data-testid="batch-undo-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('batch.undo_reason_hint')} />
+          </label>
+          {!p.can_undo && <p className="text-mute" data-testid="batch-undo-cannot">{t('batch.undo_plan_none')}</p>}
+          <button className="btn btn-danger" data-testid="batch-undo-run" disabled={!ok || !p.can_undo || undo.isPending}
+            onClick={() => undo.mutate(reason.trim(), { onSuccess: (r) => setResult(r), onError: (e) => { const m = registerErrorMessage(t, e); if (m) toast(m, 'err'); } })}>
+            <Undo2 size={16} />{undo.isPending ? t('batch.undo_running') : t('batch.undo_run')}
+          </button>
         </>
       )}
     </div>

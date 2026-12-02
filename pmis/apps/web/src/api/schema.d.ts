@@ -15673,6 +15673,10 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description DI-14 (migration 2002): the batch undo switch (Settings > Screens > Interface). Off hides the Undo action on the import batch screen; the door itself is unchanged. */
+        UiImportUndo: {
+            enabled?: boolean;
+        };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */
         ListCounts: {
             total: number;
@@ -20253,6 +20257,7 @@ export interface components {
             panel: components["schemas"]["UiPanel"];
             unsaved_guard: components["schemas"]["UiUnsavedGuard"];
             my_day: components["schemas"]["UiMyDay"];
+            import_undo: components["schemas"]["UiImportUndo"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -20265,6 +20270,7 @@ export interface components {
             panel?: components["schemas"]["UiPanel"];
             unsaved_guard?: components["schemas"]["UiUnsavedGuard"];
             my_day?: components["schemas"]["UiMyDay"];
+            import_undo?: components["schemas"]["UiImportUndo"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

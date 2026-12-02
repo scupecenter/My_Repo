@@ -348,6 +348,7 @@ info:
     - 0.15.206 (2026-11-27): the dashboard follow-up sections, restricted financial summary (owner approval 2026-11-26, dashboard proposals item 9; migration 0307). Additive. `GET /dashboard/ops` gains the section `finance` (`DashboardOpsFinance`): the advances (counts, amounts of the records whose amounts are not hidden, age of the open ones since disbursement) and the disbursed amount against the completion of the assignments the advances belong to. It is OFF by default and only a holder of a role listed by the new setting `dashboard.finance_readers` (default Project Manager and Finance Officer) who also has the financial advances view receives figures; everyone else gets `available: false` with null figures, and the card stays hidden. It is never part of a share link or an export. New `GET/PUT /settings/dashboard-finance-readers` (`getDashboardFinanceReaders`, `setDashboardFinanceReaders`) to switch it on and choose the roles (System Admin or an all-regions delegate of settings edit, reason, step-up, If-Match, audited). Invoice ages are not part of the summary: the system holds no invoice data yet.
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (owner approval 2026-11-26, dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
     - 0.15.926 (DI-14 undo plan, no migration): `GET /import-batches/{batch_id}/undo-plan` says row by row what undoing a batch would do (nothing, discard staged, withdraw, reviewed restore, reviewed retire, skip changed) without changing anything. Same right and visibility as reading the batch. The undo itself follows through the existing flows.
+    - 0.15.2002 (DI-14 undo screen, migration 2002, mirror `db/sql/2002_import_undo_switch.sql`): the import batch screen gains the Undo action (the plan row by row with the counts, a reason, then what ran and the rows that were left). Additive: `UiFeatures` and `UiFeaturesPatch` gain `import_undo` (`UiImportUndo`: `enabled`, default on; off hides the action, the door is unchanged). A stored value without the section takes the seed. No new path, no permission change.
     - 0.15.928 (DI-14 undo action, no migration): `POST /import-batches/{batch_id}/undo` (was documented as not built) runs the undo plan through the existing flows with the caller's own rights and the step-up, in one transaction: discard for a batch never sent, void for records in review or created by the import, a submitted new version with the values from before for updated records. Other row kinds and changed rows come back in `left`.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (approved by Ahmed 2026-11-27 20:28, relayed by the main agent; migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
@@ -23807,6 +23808,11 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiImportUndo:
+      type: object
+      description: 'DI-14 (migration 2002): the batch undo switch (Settings > Screens > Interface). Off hides the Undo action on the import batch screen; the door itself is unchanged.'
+      properties:
+        enabled: { type: boolean }
     ListCounts:
       type: object
       additionalProperties: false
@@ -28115,7 +28121,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day, import_undo]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -28127,6 +28133,7 @@ components:
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        import_undo: { $ref: '#/components/schemas/UiImportUndo' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -28141,6 +28148,7 @@ components:
         panel: { $ref: '#/components/schemas/UiPanel' }
         unsaved_guard: { $ref: '#/components/schemas/UiUnsavedGuard' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
+        import_undo: { $ref: '#/components/schemas/UiImportUndo' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

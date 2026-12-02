@@ -144,6 +144,14 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-import-undo">
+        <div>
+          <h2 className="font-bold">{t('ui.import_undo_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.import_undo_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-import-undo-enabled" checked={v.import_undo?.enabled !== false} onChange={(e) => set('import_undo', { ...v.import_undo, enabled: e.target.checked })} />{t('ui.import_undo_enabled')}</label>
+        <FieldErr errs={errs} path="/sections/import_undo" />
+      </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
