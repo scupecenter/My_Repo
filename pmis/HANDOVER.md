@@ -16,6 +16,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 7. `docs/archive/db-gaps.md` (archived, historical): schema and SQL work that contract 0.2.5 and 0.2.6 need and the database does not have yet, as a checklist for database-engineer.
 
 ## 2. What exists
+- **Connect > Chat (M1 open messaging)** (migration 2100, contract 0.15.2100, off by default): open 1:1 messaging - any user writes to any user; attachments on the 0048 store with the scan quarantine, record links as snapshot chips, edit/delete windows with `message_versions` history and tombstones, forwarding, per-message read state, comms search, `message_received` notifications. Top-bar Connect icon with unread badge; `/messages*` redirects to `/connect/chat`. Settings > Connect > Messaging. Plan: `docs/plans/2026-12-02-m1-connect-chat.md`.
 - **Guest access** (migration 0872, contract 0.15.730, off by default): a System Admin makes a view-only account with an end date for a person outside the staff (Settings > Security > Guest access). Spec and limits: `docs/spec/guest-access.md`. A guest signs in to the calm read-only portal (`/portal`) instead of the staff shell: `docs/spec/client-readonly-portal.md`.
 
 | Area | Path | State |

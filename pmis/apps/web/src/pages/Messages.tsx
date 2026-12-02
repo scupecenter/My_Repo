@@ -1,16 +1,22 @@
-import { ArrowLeft, Send, SquarePen } from 'lucide-react';
+import { ArrowLeft, Forward, Link2, Paperclip, Pencil, Send, SquarePen, Trash2, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
-import { useMarkRead, useMessageContacts, useMessageThreads, useReply, useStartThread, useThread } from '@/api/msg';
-import type { MessageItem, MessageThread, MessageThreadSummary, UserPickerItem } from '@/api/types';
+import { downloadFile } from '@/api/client';
+import {
+  useDeleteMessage, useEditMessage, useForwardMessage, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useMessageThreads, useReply, useStartThread, useThread, useUploadAttachment,
+  type MessageExtras,
+} from '@/api/msg';
+import { useSites } from '@/api/sites';
+import { useRegisterDefs } from '@/api/registers';
+import type { MessageItem, MessageLink, MessageLinkInput, MessageThread, MessageThreadSummary, MessagingFeaturesState, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
-import { fmtDateTime } from '@/lib/time';
+import { fmtDateTime, fmtTime } from '@/lib/time';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -18,11 +24,152 @@ function IdChip({ id }: { id?: string | null }) {
   return id ? <span className="mono rounded bg-card2 px-1 text-xs text-mute">{id}</span> : null;
 }
 
+/** M1: the attachments of a message; downloads pass the audited door and the scan quarantine. */
+function AttachmentChips({ atts, testid }: { atts: NonNullable<MessageItem['attachments']>; testid: string }) {
+  const { t } = useTranslation();
+  if (!atts?.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-1" data-testid={`${testid}-attachments`}>
+      {atts.map((a) => (
+        <button key={a.id} type="button" className="chip gap-1 bg-card2 text-ink hover:bg-hover" data-testid={`${testid}-att-${a.id}`}
+          title={`${a.original_name} (${Math.ceil(a.size_bytes / 1024)} KB)`}
+          onClick={() => void downloadFile(`/messages/attachments/${a.id}/download`)}>
+          <Paperclip size={12} /><span className="max-w-40 truncate">{a.original_name}</span>
+        </button>
+      ))}
+      <span className="sr-only">{t('messages.attachments')}</span>
+    </div>
+  );
+}
+
+/** M1: record chips of a message - they open the record itself; the reader's own rights decide what opens. */
+function LinkChips({ links, testid }: { links: NonNullable<MessageItem['links']>; testid: string }) {
+  if (!links?.length) return null;
+  const to = (l: MessageLink) => (l.kind === 'site' ? `/sites/${l.site_id}` : l.kind === 'register' ? `/registers/${l.register_key}` : `/registers/${l.register_key}/records/${l.entity_id}`);
+  return (
+    <div className="mt-2 flex flex-wrap gap-1" data-testid={`${testid}-links`}>
+      {links.map((l, i) => (
+        <Link key={i} to={to(l)} className="chip gap-1 bg-openBg text-openInk hover:underline" data-testid={`${testid}-link-${i}`}>
+          <Link2 size={12} /><span className="mono text-xs">{l.label}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** M1: add a record link to the message being written. */
+function RecordLinkDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (l: MessageLinkInput) => void }) {
+  const { t } = useTranslation();
+  const [kind, setKind] = useState<'site' | 'register' | 'record'>('site');
+  const [q, setQ] = useState('');
+  const [reg, setReg] = useState('');
+  const [entity, setEntity] = useState('');
+  const sites = useSites({ q, region_id: '', scenario: '', overall_status: '', stage_code: '' }, kind === 'site' && q.trim().length >= 1);
+  const defs = useRegisterDefs();
+  const siteItems = sites.data?.pages[0]?.items ?? [];
+  const ready = kind === 'site' ? false : kind === 'register' ? !!reg : !!reg && !!entity.trim();
+  return (
+    <FormDialog open onClose={onClose} testid="link-dialog" withReason={false} title={t('messages.link_add')} submitLabel={t('common.add')} disabled={!ready}
+      onSubmit={() => {
+        if (kind === 'register') onAdd({ kind: 'register', register_key: reg });
+        else if (kind === 'record') onAdd({ kind: 'record', register_key: reg, entity_id: entity.trim() });
+      }}>
+      <div className="flex flex-wrap gap-2 text-sm" role="radiogroup" aria-label={t('messages.link_kind')}>
+        {(['site', 'register', 'record'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-1"><input type="radio" name="link-kind" checked={kind === k} onChange={() => setKind(k)} data-testid={`link-kind-${k}`} />{t(`messages.link_${k}`)}</label>
+        ))}
+      </div>
+      {kind === 'site' && (
+        <div>
+          <input className="input mt-1" data-testid="link-site-search" placeholder={t('messages.link_site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          {q.trim().length >= 1 && (
+            <ul className="card mt-1 max-h-40 overflow-y-auto">
+              {siteItems.length === 0 && <li className="p-2 text-sm text-mute">{t('picker.none')}</li>}
+              {siteItems.slice(0, 20).map((s) => (
+                <li key={s.id}>
+                  <button type="button" className="flex w-full justify-between px-2 py-1.5 text-start text-sm hover:bg-hover" data-testid={`link-site-${s.id}`}
+                    onClick={() => { onAdd({ kind: 'site', site_id: s.id }); onClose(); }}>
+                    <span className="mono">{s.site_code}</span><span className="truncate">{s.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {kind !== 'site' && (
+        <label className="block text-sm font-semibold">{t('messages.link_register')}
+          <select className="input mt-1 font-normal" data-testid="link-register" value={reg} onChange={(e) => setReg(e.target.value)}>
+            <option value="">{t('messages.choose_register')}</option>
+            {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key} data-testid={`link-reg-${d.register_key}`}>{d.name_en} ({d.register_key})</option>)}
+          </select>
+        </label>
+      )}
+      {kind === 'record' && (
+        <label className="block text-sm font-semibold">{t('messages.link_record')}
+          <input className="input mt-1 font-normal" data-testid="link-entity" value={entity} onChange={(e) => setEntity(e.target.value)} placeholder={t('messages.link_record_hint')} />
+        </label>
+      )}
+    </FormDialog>
+  );
+}
+
+/** M1: attachments and record links of the message being written. */
+function ComposerExtras({ extras, setExtras, testid, features }: {
+  extras: { files: { id: string; name: string }[]; links: MessageLinkInput[] };
+  setExtras: (e: { files: { id: string; name: string }[]; links: MessageLinkInput[] }) => void;
+  testid: string;
+  features?: MessagingFeaturesState;
+}) {
+  const { t } = useTranslation();
+  const upload = useUploadAttachment();
+  const [linking, setLinking] = useState(false);
+  const maxAtt = features?.max_attachments_per_message ?? 5;
+  const maxLinks = features?.max_record_links ?? 5;
+  return (
+    <div className="mt-2 space-y-1" data-testid={`${testid}-extras`}>
+      <div className="flex flex-wrap items-center gap-1">
+        {extras.files.map((f) => (
+          <span key={f.id} className="chip gap-1 bg-card2" data-testid={`${testid}-file-${f.id}`}>
+            <Paperclip size={12} /><span className="max-w-32 truncate">{f.name}</span>
+            <button type="button" aria-label={t('common.remove')} onClick={() => setExtras({ ...extras, files: extras.files.filter((x) => x.id !== f.id) })}><X size={12} /></button>
+          </span>
+        ))}
+        {extras.links.map((l, i) => (
+          <span key={i} className="chip gap-1 bg-openBg text-openInk" data-testid={`${testid}-pending-link-${i}`}>
+            <Link2 size={12} /><span className="mono text-xs">{l.kind === 'site' ? t('messages.link_site') : l.entity_id ?? l.register_key}</span>
+            <button type="button" aria-label={t('common.remove')} onClick={() => setExtras({ ...extras, links: extras.links.filter((_, j) => j !== i) })}><X size={12} /></button>
+          </span>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <label className={`btn gap-1 ${extras.files.length >= maxAtt || upload.isPending ? 'pointer-events-none opacity-50' : ''}`} data-testid={`${testid}-attach`}>
+          <Paperclip size={14} />{upload.isPending ? t('common.loading') : t('messages.attach')}
+          <input type="file" className="hidden" data-testid={`${testid}-attach-input`} disabled={extras.files.length >= maxAtt || upload.isPending}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              upload.mutate(f, { onSuccess: (a) => setExtras({ ...extras, files: [...extras.files, { id: a.id, name: a.original_name }] }) });
+            }} />
+        </label>
+        {(features?.allow_record_links ?? true) && (
+          <button type="button" className="btn gap-1" data-testid={`${testid}-add-link`} disabled={extras.links.length >= maxLinks} onClick={() => setLinking(true)}>
+            <Link2 size={14} />{t('messages.link_add')}
+          </button>
+        )}
+      </div>
+      {upload.isError && <p role="alert" className="text-sm text-lateInk" data-testid={`${testid}-attach-error`}>{errText(upload.error, t)}</p>}
+      {linking && <RecordLinkDialog onClose={() => setLinking(false)} onAdd={(l) => { setExtras({ ...extras, links: [...extras.links, l] }); setLinking(false); }} />}
+    </div>
+  );
+}
+
 function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }) {
   const { t, i18n } = useTranslation();
   return (
     <li>
-      <Link to={`/messages/${th.id}`} data-testid={`thread-${th.id}`} aria-current={active ? 'true' : undefined} data-unread={th.unread ? 'true' : 'false'}
+      <Link to={`/connect/chat/${th.id}`} data-testid={`thread-${th.id}`} aria-current={active ? 'true' : undefined} data-unread={th.unread ? 'true' : 'false'}
         className={`block border-b border-line p-3 hover:bg-hover ${active ? 'border-s-2 border-s-accent bg-sideOn' : ''}`}>
         <div className="flex items-center gap-2">
           {th.unread && <span data-testid={`thread-unread-${th.id}`} className="h-2 w-2 shrink-0 rounded-full bg-accent"><span className="sr-only">{t('messages.unread')}</span></span>}
@@ -30,34 +177,101 @@ function ThreadRow({ th, active }: { th: MessageThreadSummary; active: boolean }
           <span className="shrink-0 text-xs text-mute">{fmtDateTime(th.last_message_at, i18n.language)}</span>
         </div>
         <div className="mt-0.5 flex items-center gap-1 text-sm text-mute"><span className="truncate">{th.other.display_name}</span><IdChip id={th.other.employee_id} /></div>
-        {th.last_message_preview && <p className="mt-0.5 truncate text-sm text-mute" dir="auto" data-testid={`thread-preview-${th.id}`}>{th.last_message_preview}</p>}
+        {th.last_deleted
+          ? <p className="mt-0.5 truncate text-sm italic text-mute" data-testid={`thread-deleted-${th.id}`}>{t('messages.deleted')}</p>
+          : th.last_message_preview && <p className="mt-0.5 truncate text-sm text-mute" dir="auto" data-testid={`thread-preview-${th.id}`}>{th.last_message_preview}</p>}
       </Link>
     </li>
   );
 }
 
-function Bubble({ m, testid, label }: { m: MessageItem; testid: string; label?: string }) {
-  const { i18n } = useTranslation();
+/** M1: forward a message to another person (the direct thread is found or started by the server). */
+function ForwardDialog({ messageId, onClose, onDone }: { messageId: string; onClose: () => void; onDone: (id: string) => void }) {
+  const { t } = useTranslation();
+  const fwd = useForwardMessage();
+  const [picked, setPicked] = useState<UserPickerItem[]>([]);
+  return (
+    <FormDialog open onClose={onClose} testid="forward-dialog" withReason={false} title={t('messages.forward')} submitLabel={t('messages.forward_send')}
+      busy={fwd.isPending} disabled={!picked[0]} error={fwd.isError ? errText(fwd.error, t) : null}
+      onSubmit={() => fwd.mutate({ id: messageId, to_user_id: picked[0]!.id }, { onSuccess: (th) => { onClose(); onDone(th.id); } })}>
+      <span className="text-sm font-semibold">{t('messages.to')}</span>
+      <PeoplePicker id="forward-picker" single value={picked} onChange={setPicked} />
+    </FormDialog>
+  );
+}
+
+function Bubble({ m, testid, label, meId, threadId, features, onForwarded, seenAt }: {
+  m: MessageItem; testid: string; label?: string; meId: string; threadId: string; features?: MessagingFeaturesState; onForwarded: (id: string) => void; seenAt?: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const edit = useEditMessage(threadId);
+  const del = useDeleteMessage(threadId);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(m.body);
+  const [forwarding, setForwarding] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const own = m.author.id === meId;
+  const [openedAt] = useState(() => Date.now()); // when the bubble was drawn: a window that ends meanwhile closes on the next load
+  const ageMin = (openedAt - new Date(m.created_at).getTime()) / 60000;
+  const canEdit = own && !m.deleted && features?.enabled === true && features.allow_edit !== false && ageMin <= (features.edit_window_minutes ?? 15);
+  const canDelete = own && !m.deleted && features?.enabled === true && features.allow_delete !== false && ageMin <= (features.delete_window_minutes ?? 60);
+  const canForward = !m.deleted && features?.enabled === true && features.allow_forward !== false;
+  const err = edit.isError ? edit.error : del.isError ? del.error : null;
   return (
     <article data-testid={testid} className="card p-3">
       <header className="mb-1 flex flex-wrap items-center gap-2 text-sm">
         <PersonTag name={m.author.display_name} employeeId={m.author.employee_id} />
         <span className="text-xs text-mute">{fmtDateTime(m.created_at, i18n.language)}</span>
+        {m.edited_at && !m.deleted && <span className="text-xs italic text-mute" data-testid={`${testid}-edited`}>{t('messages.edited')}</span>}
+        {m.forwarded_from && <span className="chip bg-card2 text-mute" data-testid={`${testid}-forwarded`}><Forward size={10} />{t('messages.forwarded')}</span>}
         {label && <span className="chip bg-openBg text-openInk">{label}</span>}
+        <span className="ms-auto flex gap-1">
+          {canEdit && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-edit`} aria-label={t('messages.edit')} onClick={() => { setEditing(true); setText(m.body); }}><Pencil size={12} /></button>}
+          {canDelete && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-delete`} aria-label={t('messages.delete')} onClick={() => setConfirming(true)}><Trash2 size={12} /></button>}
+          {canForward && <button type="button" className="btn px-1.5 py-0.5" data-testid={`${testid}-forward`} aria-label={t('messages.forward')} onClick={() => setForwarding(true)}><Forward size={12} /></button>}
+        </span>
       </header>
-      {/* Plain text only: line breaks kept, nothing is rendered as HTML. */}
-      <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={`${testid}-body`}>{m.body}</div>
+      {m.deleted ? (
+        <p className="text-sm italic text-mute" data-testid={`${testid}-tombstone`}>{t('messages.deleted')}</p>
+      ) : editing ? (
+        <div>
+          <textarea className="input min-h-20" data-testid={`${testid}-edit-body`} maxLength={BODY_MAX} value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="mt-1 flex justify-end gap-2">
+            <button type="button" className="btn" data-testid={`${testid}-edit-cancel`} onClick={() => setEditing(false)}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-accent" data-testid={`${testid}-edit-save`} disabled={!text.trim() || edit.isPending}
+              onClick={() => edit.mutate({ id: m.id, body: text.trim() }, { onSuccess: () => setEditing(false) })}>{t('common.save')}</button>
+          </div>
+        </div>
+      ) : (
+        /* Plain text only: line breaks kept, nothing is rendered as HTML. */
+        <div className="whitespace-pre-wrap break-words" dir="auto" data-testid={`${testid}-body`}>{m.body}</div>
+      )}
+      {err && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText(err, t)}</p>}
+      {!m.deleted && <AttachmentChips atts={m.attachments ?? []} testid={testid} />}
+      <LinkChips links={m.links ?? []} testid={testid} />
+      {confirming && (
+        <div className="mt-2 flex items-center gap-2 rounded-md bg-lateBg p-2 text-sm" data-testid={`${testid}-confirm`}>
+          <span>{t('messages.delete_confirm')}</span>
+          <button type="button" className="btn" onClick={() => setConfirming(false)} data-testid={`${testid}-confirm-no`}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-accent" data-testid={`${testid}-confirm-yes`} disabled={del.isPending}
+            onClick={() => del.mutate({ id: m.id }, { onSettled: () => setConfirming(false) })}>{t('messages.delete')}</button>
+        </div>
+      )}
+      {seenAt && <p className="mt-1 text-end text-xs text-mute" data-testid="thread-seen">{t('messages.seen', { when: fmtTime(seenAt, i18n.language) })}</p>}
+      {forwarding && <ForwardDialog messageId={m.id} onClose={() => setForwarding(false)} onDone={onForwarded} />}
     </article>
   );
 }
 
-function ThreadView({ id }: { id: string }) {
+function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
   const me = useMe(true);
+  const nav = useNavigate();
   const q = useThread(id);
   const read = useMarkRead();
   const reply = useReply(id);
   const [body, setBody] = useState('');
+  const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
   // Opening a thread marks it read, once per thread.
   const { mutate: markRead } = read;
   const loaded = q.data?.id;
@@ -67,32 +281,39 @@ function ThreadView({ id }: { id: string }) {
   if (!th) return <p className="p-6 text-mute">{t('common.loading')}</p>;
   const replies = [...th.replies].sort((a, b) => b.created_at.localeCompare(a.created_at)); // newest first, whatever the order of arrival
   const author = { id: me.data?.user.id ?? '', display_name: me.data?.user.display_name ?? '', employee_id: me.data?.user.employee_id ?? null };
+  const open = features?.enabled === true;
   const send = () => {
     const text = body.trim();
     if (!text) return;
+    const ex: MessageExtras = open ? { attachment_ids: extras.files.map((f) => f.id), links: extras.links } : {};
     setBody('');
-    reply.mutate({ body: text, author }, { onError: () => setBody(text) }); // the text comes back with the error
+    setExtras({ files: [], links: [] });
+    reply.mutate({ body: text, author, ...ex }, { onError: () => setBody(text) }); // the text comes back with the error
   };
+  // M1: the read state of a 1:1 thread - "seen" under my newest message.
+  const myLast = [th.original, ...th.replies].filter((m) => m.author.id === author.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const seenAt = myLast && features?.show_read_state !== false ? myLast.read_by?.find((r) => r.user.id !== author.id)?.read_at : undefined;
   return (
     <div className="space-y-3 p-4" data-testid="thread-detail">
       <UnsavedGuard scope="composers" dirty={!!body.trim()} label={t('ui.guard_message')} onSave={() => { send(); return true; }} />
-      <Link to="/messages" className="btn md:hidden" data-testid="thread-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('messages.back')}</Link>
+      <Link to="/connect/chat" className="btn md:hidden" data-testid="thread-back"><ArrowLeft size={14} className="rtl:rotate-180" />{t('messages.back')}</Link>
       <div>
         <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
         <p className="flex flex-wrap items-center gap-1 text-sm text-mute">{t('messages.between')} {th.participants.map((p, i) => <span key={p.id}>{i > 0 && <span className="me-1">·</span>}<PersonTag name={p.display_name} employeeId={p.employee_id} /></span>)}</p>
       </div>
-      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} />
+      <Bubble m={th.original} testid="msg-original" label={t('messages.original')} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)}  seenAt={myLast?.id === th.original.id ? seenAt : undefined} />
       <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
         <textarea id="reply-body" data-testid="reply-body" className="input mt-1 min-h-20" maxLength={BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } }} />
+        {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="reply" features={features} />}
         {reply.isError && <p role="alert" data-testid="reply-error" className="mt-1 text-lateInk">{errText(reply.error, t)}</p>}
         <div className="mt-2 flex justify-end"><button className="btn btn-accent" data-testid="reply-send" disabled={!body.trim() || reply.isPending} onClick={send}><Send size={14} className="rtl:-scale-x-100" />{t('messages.send')}</button></div>
       </div>
       <section aria-label={t('messages.replies')} data-testid="reply-list" className="space-y-2">
         <h3 className="text-sm font-semibold text-mute">{t('messages.replies_newest', { count: replies.length })}</h3>
         {replies.length === 0 && <p className="text-sm text-mute" data-testid="replies-empty">{t('messages.no_replies')}</p>}
-        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} />)}
+        {replies.map((r) => <Bubble key={r.id} m={r} testid={`reply-${r.id}`} meId={author.id} threadId={id} features={features} onForwarded={(tid) => nav(`/connect/chat/${tid}`)} seenAt={myLast?.id === r.id ? seenAt : undefined} />)}
       </section>
     </div>
   );
@@ -102,13 +323,17 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const contacts = useMessageContacts();
+  const features = useMessageFeatures();
   const start = useStartThread();
   const [to, setTo] = useState('');
   const [picked, setPicked] = useState<UserPickerItem[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [extras, setExtras] = useState<{ files: { id: string; name: string }[]; links: MessageLinkInput[] }>({ files: [], links: [] });
   const c = contacts.data;
-  const anyone = !!c?.can_message_anyone;
+  const fx = features.data;
+  const open = fx?.enabled === true || c?.open === true;
+  const anyone = !!c?.can_message_anyone || open;
   const options = c ? [...(c.manager ? [{ ...c.manager, rel: 'manager' as const }] : []), ...c.reports.map((r) => ({ ...r, rel: 'report' as const }))] : [];
   // With a single contact (usually the direct manager) it is chosen already.
   const target = anyone ? picked[0]?.id : to || (options.length === 1 ? options[0]!.id : '');
@@ -116,7 +341,10 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
   return (
     <FormDialog open onClose={onClose} testid="new-message" withReason={false} title={t('messages.new')} submitLabel={t('messages.send')} busy={start.isPending} disabled={!target || !subject.trim() || !body.trim()}
       error={start.isError ? errText(start.error, t) : null}
-      onSubmit={() => start.mutate({ to_user_id: target!, subject: subject.trim(), body }, { onSuccess: (th) => { onClose(); nav(`/messages/${th.id}`); } })}>
+      onSubmit={() => {
+        const ex: MessageExtras = open ? { attachment_ids: extras.files.map((f) => f.id), links: extras.links } : {};
+        start.mutate({ to_user_id: target!, subject: subject.trim(), body, ...ex }, { onSuccess: (th) => { onClose(); nav(`/connect/chat/${th.id}`); } });
+      }}>
       {anyone ? (
         <div><span className="text-sm font-semibold">{t('messages.to')}</span><PeoplePicker id="new-message-picker" single value={picked} onChange={setPicked} /></div>
       ) : (
@@ -130,14 +358,45 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
       <label className="block text-sm font-semibold">{t('messages.subject')}<input className="input mt-1 font-normal" data-testid="new-message-subject" maxLength={SUBJECT_MAX} value={subject} onChange={(e) => setSubject(e.target.value)} /></label>
       <label className="block text-sm font-semibold">{t('messages.body')}<textarea className="input mt-1 min-h-28 font-normal" data-testid="new-message-body" maxLength={BODY_MAX} value={body} onChange={(e) => setBody(e.target.value)} /></label>
+      {open && <ComposerExtras extras={extras} setExtras={setExtras} testid="new-message" features={fx} />}
     </FormDialog>
   );
 }
 
-/** Messages: my threads on one side, the open thread on the other (`/messages` and `/messages/:threadId`). */
+/** M1: comms search over my threads. */
+function SearchBox() {
+  const { t, i18n } = useTranslation();
+  const nav = useNavigate();
+  const [q, setQ] = useState('');
+  const hits = useMessageSearch(q);
+  const items = hits.data?.items ?? [];
+  return (
+    <div className="relative" data-testid="msg-search">
+      <input className="input" data-testid="msg-search-input" placeholder={t('messages.search_placeholder')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('messages.search_placeholder')} />
+      {q.trim().length >= 2 && (
+        <ul className="card absolute z-10 mt-1 max-h-72 w-full overflow-y-auto" data-testid="msg-search-results">
+          {hits.isSuccess && items.length === 0 && <li className="p-3 text-sm text-mute" data-testid="msg-search-empty">{t('messages.search_empty')}</li>}
+          {items.map((h) => (
+            <li key={h.message_id}>
+              <button type="button" className="block w-full border-b border-line p-2 text-start hover:bg-hover" data-testid={`msg-hit-${h.message_id}`}
+                onClick={() => { setQ(''); nav(`/connect/chat/${h.thread_id}`); }}>
+                <span className="block truncate text-sm font-semibold" dir="auto">{h.subject}</span>
+                <span className="block truncate text-xs text-mute" dir="auto">{h.snippet}</span>
+                <span className="text-xs text-mute">{h.author.display_name} · {fmtDateTime(h.created_at, i18n.language)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Messages: my threads on one side, the open thread on the other (`/connect/chat` and `/connect/chat/:threadId`). */
 export function Messages() {
   const { t } = useTranslation();
   const { threadId } = useParams();
+  const features = useMessageFeatures();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [composing, setComposing] = useState(false);
   const list = useMessageThreads(unreadOnly);
@@ -145,7 +404,7 @@ export function Messages() {
   return (
     <div data-testid="page-messages">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="me-auto text-2xl font-bold">{t('nav.messages')}</h1>
+        <h1 className="me-auto text-2xl font-bold">{t('connect.chat')}</h1>
         <button className="btn btn-accent" data-testid="messages-new" onClick={() => setComposing(true)}><SquarePen size={16} />{t('messages.new')}</button>
       </div>
       <div className="card grid min-h-[calc(100dvh-9rem)] overflow-hidden md:grid-cols-[22rem_1fr]">
@@ -155,13 +414,16 @@ export function Messages() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="messages-unread-only" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />{t('messages.unread_only')}</label>
             <span className="ms-auto text-xs text-mute" data-testid="messages-unread-total">{t('messages.unread_count', { count: list.data?.unread_total ?? 0 })}</span>
           </div>
-          <ul data-testid="thread-list" aria-label={t('nav.messages')}>
+          <div className="border-b border-line p-3">
+            <SearchBox />
+          </div>
+          <ul data-testid="thread-list" aria-label={t('connect.chat')}>
             {items.map((th) => <ThreadRow key={th.id} th={th} active={th.id === threadId} />)}
           </ul>
           {list.isSuccess && !items.length && <p className="p-6 text-center text-mute" data-testid="threads-empty">{t(unreadOnly ? 'messages.empty_unread' : 'messages.empty')}</p>}
         </div>
         <div className={threadId ? '' : 'hidden md:block'}>
-          {threadId ? <ThreadView key={threadId} id={threadId} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
+          {threadId ? <ThreadView key={threadId} id={threadId} features={features.data} /> : <p className="p-10 text-center text-mute" data-testid="thread-none">{t('messages.pick')}</p>}
         </div>
       </div>
       {composing && <NewMessageDialog onClose={() => setComposing(false)} />}
