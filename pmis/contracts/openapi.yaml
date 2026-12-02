@@ -37681,8 +37681,9 @@ components:
             properties:
               id: { type: string, minLength: 1, maxLength: 40 }
               col: { type: string, minLength: 1, maxLength: 100, description: 'A column id of the screen (`f:<code>` for a register field).' }
-              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead] }
+              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead, rag] }
               value: { oneOf: [{ type: string, maxLength: 120 }, { type: number }], description: 'Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`.' }
+              ctx: { type: string, minLength: 1, maxLength: 60, description: '0.15.2860. For `rag` only: the RAG threshold context whose green/amber edges colour the cell (the engine decides the tone while the context is on).' }
               tone: { type: string, enum: [red, amber, green, blue, grey] }
               scope: { type: string, enum: [cell, row] }
     SavedViewSort:

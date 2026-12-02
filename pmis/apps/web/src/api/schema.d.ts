@@ -28896,9 +28896,11 @@ export interface components {
                 /** @description A column id of the screen (`f:<code>` for a register field). */
                 col: string;
                 /** @enum {string} */
-                op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead";
+                op: "gt" | "gte" | "lt" | "lte" | "eq" | "ne" | "contains" | "empty" | "notempty" | "days_past" | "days_ahead" | "rag";
                 /** @description Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`. */
                 value?: string | number;
+                /** @description 0.15.2860. For `rag` only: the RAG threshold context whose green/amber edges colour the cell (the engine decides the tone while the context is on). */
+                ctx?: string;
                 /** @enum {string} */
                 tone: "red" | "amber" | "green" | "blue" | "grey";
                 /** @enum {string} */

@@ -8701,6 +8701,11 @@
     "op_notempty": "غير فارغة",
     "op_days_past": "تجاوزت {{value}} يوماً",
     "op_days_ahead": "تستحق خلال {{value}} يوماً",
+    "op_rag": "ملوّن حسب {{value}}",
+    "context": "سياق العتبة",
+    "context_pick": "اختر سياقاً",
+    "context_off": "متوقف",
+    "tone_rag": "تلقائي",
     "rule_hint": "القاعدة: {{rule}}"
   },
   "chartv": {

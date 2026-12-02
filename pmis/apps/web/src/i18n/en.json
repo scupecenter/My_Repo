@@ -8613,6 +8613,11 @@
     "op_notempty": "is not empty",
     "op_days_past": "is more than {{value}} days past",
     "op_days_ahead": "is due within {{value}} days",
+    "op_rag": "coloured by {{value}}",
+    "context": "Threshold context",
+    "context_pick": "Pick a context",
+    "context_off": "off",
+    "tone_rag": "Automatic",
     "rule_hint": "Rule: {{rule}}"
   },
   "chartv": {
