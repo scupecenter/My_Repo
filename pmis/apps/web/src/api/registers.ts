@@ -293,6 +293,16 @@ export function useDecideBatch() {
   });
 }
 
+/** FR-9 (migration 1098): undo an applied register batch (uploader or System Admin, a reason, a step-up, If-Match; the database undoes row by row through the existing record doors). */
+export function useUndoBatch() {
+  const qc = useQueryClient();
+  return useMutation<ImportBatchResult, ApiError, { batch: ImportBatch; reason: string }>({
+    mutationFn: ({ batch, reason }) => api.post(`/import-batches/${batch.id}/undo`, { version: batch.version, idempotencyKey: crypto.randomUUID(), body: { reason } }),
+    onSuccess: (b) => qc.setQueryData(['import-batch', b.id], b),
+    onSettled: (_d, _e, v) => settleBatch(qc, v.batch.id),
+  });
+}
+
 /** 0103 (contract 0.15.22): lock (true) or unlock (false) one record. Read-only for everyone but a System Admin while locked; a reason and step-up. */
 export function useRecordLock(key: string) {
   const qc = useQueryClient();
