@@ -26,7 +26,7 @@ beforeAll(async () => {
   plain = await actor(app, db, { level: 'entry' });
 });
 afterAll(async () => {
-  // Migration 2003 (SUP-64): remove the registers this file made through the delete door, so the shared test database keeps no
+  // Migration 2030 (SUP-64): remove the registers this file made through the delete door, so the shared test database keeps no
   // leftover template (its enable bumps TPL-MASTER and races the upload tests). Grants are never touched by the door.
   if (key) {
     await q(db, `SELECT set_config('app.region_ids', '*', false), set_config('app.user_id', $1, false), set_config('app.stepup', 'true', false)`, [admin.user.id]);

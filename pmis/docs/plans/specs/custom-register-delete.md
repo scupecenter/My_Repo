@@ -1,6 +1,6 @@
 # Delete door for custom registers (SUP-64)
 
-Status: built (draft PR). Contract: no change (no endpoint, no screen). Migration: 2003.
+Status: built (draft PR). Contract: no change (no endpoint, no screen). Migration: 2030.
 
 A custom register could be hidden but never deleted (migration 0592: hide, never delete). Whatever creates one leaves the definition, its columns, its template and its records behind. In the shared test database the leftover register of custom-registers.test bumps TPL-MASTER on every enable and races the upload tests; their guard is one retry on outdated_version (PR #1526, unchanged by this change).
 

@@ -1,5 +1,5 @@
--- 2003_custom_register_delete: a delete door for custom registers (SUP-64).
--- Mirror: db/sql/2003_custom_register_delete.sql (kept byte-identical).
+-- 2030_custom_register_delete: a delete door for custom registers (SUP-64).
+-- Mirror: db/sql/2030_custom_register_delete.sql (kept byte-identical).
 --
 -- A custom register could be hidden but never deleted (0592: hide, never delete), so whatever creates one leaves the definition, its
 -- columns, its template and its records behind. In the shared test database the leftover register of custom-registers.test bumps
