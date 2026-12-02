@@ -145,7 +145,7 @@ BEGIN
     FROM public.hse_exposure_hours e WHERE e.month BETWEEN date_trunc('month', p_from)::date AND p_to GROUP BY 1
   )
   SELECT a.gk,
-         CASE p_group WHEN 'site' THEN coalesce((SELECT s.code FROM public.sites s WHERE s.id::text = a.gk), a.gk)
+         CASE p_group WHEN 'site' THEN coalesce((SELECT s.site_code FROM public.sites s WHERE s.id::text = a.gk), a.gk)
                       WHEN 'region' THEN coalesce((SELECT g.name_en FROM public.regions g WHERE g.id::text = a.gk), a.gk) ELSE a.gk END,
          a.n, a.rc, a.inj, a.ld, coalesce(h.hrs, 0),
          CASE WHEN coalesce(h.hrs, 0) > 0 THEN round(a.rc * base / h.hrs, 2) ELSE NULL END
@@ -247,4 +247,29 @@ INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
 VALUES ('hse_incidents', 'registers', 29, '2300')
 ON CONFLICT (key) DO NOTHING;
 
--- 7. The Settings data reset: hse_exposure_hours rows go with their sites (ON DELETE CASCADE on the site key), so the sites part covers them; no part row is added.
+-- 7. The Settings data reset (0152): hse_exposure_hours rows go with their sites (ON DELETE CASCADE on the site key), so they belong to the sites part.
+-- data_reset_plan() and data_reset_core() stop on a table without a decision or a place: patch the stored text idempotently (0887 pattern).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''hse_exposure_hours''' IN def) = 0 THEN
+    IF position('(''task_checklist_items'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the task_checklist_items row was not found'; END IF;
+    def := replace(def, '(''task_checklist_items'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),',
+      '(''task_checklist_items'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''hse_exposure_hours'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+  EXECUTE def;
+END $$;
+
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''hse_exposure_hours''' IN def) = 0 THEN
+    IF position('''task_checklist_items'', ' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    def := replace(def, '''task_checklist_items'', ', '''task_checklist_items'', ''hse_exposure_hours'', ');
+  END IF;
+  EXECUTE def;
+END $$;
+
+GRANT SELECT, DELETE ON public.hse_exposure_hours TO pmis_reset_owner;

@@ -91,9 +91,9 @@ export class HseIncidentsService {
     await this.requireOn();
     const q = parse(exposureQuery, raw);
     const rows = await this.db.tx.$queryRaw<ExposureRow[]>`
-      SELECT e.id::text AS id, e.site_id::text AS site_id, s.code AS site_code, to_char(e.month, 'YYYY-MM-DD') AS month, e.hours::text AS hours, e.note
+      SELECT e.id::text AS id, e.site_id::text AS site_id, s.site_code AS site_code, to_char(e.month, 'YYYY-MM-DD') AS month, e.hours::text AS hours, e.note
       FROM hse_exposure_hours e JOIN sites s ON s.id = e.site_id
-      WHERE e.month BETWEEN date_trunc('month', ${q.from}::date)::date AND ${q.to}::date ORDER BY e.month, s.code`;
+      WHERE e.month BETWEEN date_trunc('month', ${q.from}::date)::date AND ${q.to}::date ORDER BY e.month, s.site_code`;
     return { items: rows.map((r) => ({ id: r.id, site_id: r.site_id, site_code: r.site_code, month: r.month, hours: Number(r.hours), note: r.note })) };
   }
 

@@ -67,7 +67,7 @@ describe('Q104: the list catalogue', () => {
     expect(by('Severity')).toMatchObject({ status: 'pending', critical: true });
     expect(by('RiskStatus')).toMatchObject({ status: 'pending', allow_other: true });
     expect(by('ProcScope').used_by).toEqual([{ register_key: 'procurement', field_code: 'scope' }]);
-    expect(by('ActionStatus').used_by).toEqual([{ register_key: 'meetings', field_code: 'action_items_list', column: 'status' }]);
+    expect(by('ActionStatus').used_by).toEqual([{ register_key: 'incidents', field_code: 'corrective_actions', column: 'status' }, { register_key: 'meetings', field_code: 'action_items_list', column: 'status' }]);
     // every list field of a register reads a catalogue
     const free = await q(db, `SELECT register_key, code FROM register_fields WHERE field_type = 'list' AND list_catalogue IS NULL AND NOT derived AND (options IS NULL OR jsonb_typeof(options) = 'array')`);
     expect(free).toEqual([]);

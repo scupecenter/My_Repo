@@ -988,7 +988,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ ...wdmState }, tag(wdmState.version));
   }),
   // ------------------------------------------------------------------ HSE incidents (contract 0.15.2300, N-125)
-  http.get(`${B}/hse/incidents/config`, () => { const g = guard(); if (g) return g; const { version: _v, ...c } = hseState; return HttpResponse.json(c); }),
+  http.get(`${B}/hse/incidents/config`, () => { const g = guard(); if (g) return g; const c: Record<string, unknown> = { ...hseState }; delete c.version; return HttpResponse.json(c); }),
   http.get(`${B}/hse/incidents/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...hseState }, tag(hseState.version)); }),
   http.put(`${B}/hse/incidents/settings`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
