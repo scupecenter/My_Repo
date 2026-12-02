@@ -1,6 +1,6 @@
 # AI write through the link (spec-first; nothing built, no activation)
 
-Status: **built in migration 2002** (draft; new tables and the `ai.write` key are open owner questions below) (the section "As built" at the end lists what was built and where it differs from the rules). Asked 2026-12-02. The AI link may include WRITE as well as read, with settings sufficient to guarantee protection and lock; switching anything on is admin-only. **The default is off: no read and no write.** Stacked on the AI foundation (migration 1661, `docs/spec/ai-foundation.md`): it reuses `ai.config` and its access mode, the Settings > AI page, the kill switch, the daily caps and the `ai_calls` audit.
+Status: **built in migration 2020** (draft; new tables and the `ai.write` key are open owner questions below) (the section "As built" at the end lists what was built and where it differs from the rules). Asked 2026-12-02. The AI link may include WRITE as well as read, with settings sufficient to guarantee protection and lock; switching anything on is admin-only. **The default is off: no read and no write.** Stacked on the AI foundation (migration 1661, `docs/spec/ai-foundation.md`): it reuses `ai.config` and its access mode, the Settings > AI page, the kill switch, the daily caps and the `ai_calls` audit.
 
 ## What "write" means here
 The model never writes. As with the read side, the model only *proposes*: a write is a structured request (action kind + payload) that the API validates and executes through the **existing audited doors** of the module it touches (the same functions a person clicking the button would call), as the calling user, with that user's own rights. Row security, workflow rules and validations apply exactly as if the person had done it by hand. If the user's right or a rule refuses, the write is refused.
@@ -29,7 +29,7 @@ This file records the design and states no answer on the owner's behalf. Until e
 4. Which scopes exist: draft_records, comments, status_moves, documents, each switched off individually by default. Recommended: all four.
 5. Approval always required by default for every scope; an admin may relax a scope later. Recommended: yes.
 
-## As built (migration 2002)
+## As built (migration 2020)
 - Right: `ai.write` is the grant (module `ai`, action `create`) in the permission catalogue, held by no role by default; the settings stay `ai.edit`.
 - `ai.config.write` is changed only by `admin_set_ai_write_config`; `admin_set_ai_config` keeps the stored block. Write needs mode `read_write`, the write switch, the scope switch and a token for the scope. A status move always needs the approval, whatever the scope flag says.
 - The token of a scope is the key used for the model call that drafts a proposal of that scope (local or external provider through the same abstraction, locks and endpoint rules). The read key is not used for writes.

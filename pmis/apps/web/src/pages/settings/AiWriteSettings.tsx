@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
 /**
- * Settings > AI > Write (migration 2002). Everything is off by default and approval is required for every scope. Admin only
+ * Settings > AI > Write (migration 2020). Everything is off by default and approval is required for every scope. Admin only
  * (the AI settings right, with a reason and a step-up). A scope writes only while the mode above is read and write, the write
  * switch is on, the scope is on and it holds its own write token. A status move always needs the person's approval.
  * Who may ask the AI to write is the right ai.write in the permission grants (no role holds it by default).

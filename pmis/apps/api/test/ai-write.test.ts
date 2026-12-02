@@ -8,7 +8,7 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
-/** AI write side (migration 2002): off by default; admin-only switches and tokens; the right ai.write; a proposal waits for the asker's approval; a refused execution is recorded as failed; every step is audited. */
+/** AI write side (migration 2020): off by default; admin-only switches and tokens; the right ai.write; a proposal waits for the asker's approval; a refused execution is recorded as failed; every step is audited. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;

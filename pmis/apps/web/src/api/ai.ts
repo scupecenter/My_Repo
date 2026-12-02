@@ -51,7 +51,7 @@ export const useAiDocReading = () => useMutation<AiAnswer, ApiError, { filename:
   mutationFn: (body) => api.post('/ai/doc-reading', { body }),
 });
 
-/** 0.15.2002 (migration 2002): the AI write side. Off by default; the model only proposes, the asker approves, the existing services run it as that person. */
+/** 0.15.2020 (migration 2020): the AI write side. Off by default; the model only proposes, the asker approves, the existing services run it as that person. */
 export const WRITE_SCOPES = ['draft_records', 'comments', 'status_moves', 'documents'] as const;
 export type AiWriteScope = (typeof WRITE_SCOPES)[number];
 export interface AiWriteConfig { enabled: boolean; scopes: Record<AiWriteScope, { enabled: boolean; approval_required: boolean }>; per_user_daily_writes: number; global_daily_writes: number; second_approver?: boolean }

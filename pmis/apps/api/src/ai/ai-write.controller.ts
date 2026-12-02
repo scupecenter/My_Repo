@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { AiWriteService } from "./ai-write.service";
 
-/** Contract 0.15.2002 (migration 2002): the AI write side. Off by default; the model only proposes, a person approves, the existing doors execute as that person. */
+/** Contract 0.15.2020 (migration 2020): the AI write side. Off by default; the model only proposes, a person approves, the existing doors execute as that person. */
 @Controller()
 export class AiWriteController {
   constructor(private readonly svc: AiWriteService) {}

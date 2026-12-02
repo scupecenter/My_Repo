@@ -67,7 +67,7 @@ const SHAPES: Record<WriteScope, string> = {
 };
 
 /**
- * AI write side (migration 2002). The model only proposes: it turns the person's instruction into one structured request of a
+ * AI write side (migration 2020). The model only proposes: it turns the person's instruction into one structured request of a
  * closed kind. The API validates it, shows a dry-run (what would change, nothing changed), and stores it as a proposal. An
  * approved proposal runs through the existing services of the module (the same calls a person's click makes), as the calling
  * user, so the person's own rights, row security, locks and workflow rules apply unchanged and a refusal is recorded. Nothing

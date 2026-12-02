@@ -1392,7 +1392,7 @@ export const settingsHandlers = [
     return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });
   }),
 
-  // ------------------------------------------------------------------ 0.15.2002: the AI write side (off by default; the model proposes, the asker approves, the existing doors run it as that person).
+  // ------------------------------------------------------------------ 0.15.2020: the AI write side (off by default; the model proposes, the asker approves, the existing doors run it as that person).
   ...(() => {
     const SC = ['draft_records', 'comments', 'status_moves', 'documents'];
     type WReq = { id: string; scope: string; kind: string; status: string; approval_required: boolean; target: Record<string, unknown>; payload: Record<string, unknown>; dry_run: Record<string, unknown>; client_id: string; created_at: string; error_code: string | null; second_approved?: boolean; owner?: string };

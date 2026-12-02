@@ -115,7 +115,7 @@ export class AiService {
   }
 
   /**
-   * The write side's model call (migration 2002): the model only drafts a proposal. Uses the scope's own write token for the
+   * The write side's model call (migration 2020): the model only drafts a proposal. Uses the scope's own write token for the
    * active provider (and the fallback provider while fallback is on and external is allowed), under the same endpoint locks as
    * a read call. No ai_calls row: the proposal itself is the audit row (ai_write_requests). Throws when no model answers.
    */

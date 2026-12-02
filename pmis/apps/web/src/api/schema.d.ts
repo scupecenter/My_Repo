@@ -8554,7 +8554,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What AI writing allows this user right now (0.15.2002)
+         * What AI writing allows this user right now (0.15.2020)
          * @description can_write is true only while the mode is read_write, the write switch is on and the user holds the ai.write right; scopes says which scopes are usable (switched on and holding a token). An admin of ai also gets the write block, the token presence, the version and today's usage.
          */
         get: {
@@ -8596,7 +8596,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Save the AI write block (admin) (0.15.2002)
+         * Save the AI write block (admin) (0.15.2020)
          * @description Switches, per-scope approval and the daily write limits. Admin of ai, all regions, reason, step-up, If-Match; audited. Everything is off and approval is required by default.
          */
         put: {
@@ -8643,7 +8643,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2002)
+         * Set or replace the write token of one scope (write-only, encrypted at rest) (0.15.2020)
          * @description A scope without its own token cannot write. Never returned. Reason and step-up, audited without the value.
          */
         put: {
@@ -8692,7 +8692,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2002) */
+        /** The caller's AI write requests, newest first (all of them for an admin with all=1) (0.15.2020) */
         get: {
             parameters: {
                 query?: {
@@ -8739,7 +8739,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask the model for one write proposal (0.15.2002)
+         * Ask the model for one write proposal (0.15.2020)
          * @description The model turns the instruction into one request of a closed kind (record_create, comment_record, comment_task, record_transition submit/review, task_transition start/submit, task_document). The API validates it against the record the request was made on and stores it with a dry-run (what would change; nothing changes). It runs only after the person approves, except a scope an admin relaxed (a status move always needs the approval). Never touches permissions, roles, settings, security or locks. Idempotent by client_id.
          */
         post: {
@@ -8800,7 +8800,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve a proposal; it runs once as the person who asked (0.15.2002)
+         * Approve a proposal; it runs once as the person who asked (0.15.2020)
          * @description Only the person who asked can settle it. The existing service runs with that person's own rights; a refusal is recorded as failed with its reason. A proposal older than a day is refused.
          */
         post: {
@@ -8851,7 +8851,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Second approval of a proposal by another holder of ai.write (0.15.2002)
+         * Second approval of a proposal by another holder of ai.write (0.15.2020)
          * @description Only while write.second_approver is on, never by the asker. Nothing runs: the asker then approves and it runs as the asker.
          */
         post: {
@@ -8901,7 +8901,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject a proposal (0.15.2002) */
+        /** Reject a proposal (0.15.2020) */
         post: {
             parameters: {
                 query?: never;
