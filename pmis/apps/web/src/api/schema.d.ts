@@ -26883,6 +26883,8 @@ export interface components {
             camera_only?: boolean;
             /** @description 0.15.875: with min_count, a task cannot be sent (submit) while a photo slot of the type has fewer current photos than the minimum (422 `mandatory_slots_missing`). Absent or false = off (default). Slots built before it was turned on and historical-load tasks are exempt. */
             blocks_send?: boolean;
+            /** @description Q-02 (migration 2600): every photo of a slot of this type is accepted or rejected by the reviewer (default off). A rejected photo reopens only its slot. */
+            review_required?: boolean;
         };
         DocumentPlacement: {
             /** @enum {string} */
