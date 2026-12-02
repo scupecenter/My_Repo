@@ -385,10 +385,11 @@ export class RegistersService {
     }
     const entity = FIELD_ENTITY[key];
     if (entity) {
-      const custom = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; data_type: string; required: boolean; in_list_filters: boolean }[]>(Prisma.sql`
-        SELECT code, label_en, label_ar, data_type::text AS data_type, required, in_list_filters FROM field_definitions
+      const custom = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; data_type: string; required: boolean; in_list_filters: boolean; link_target: string | null; link_register: string | null; link_number_field: string | null }[]>(Prisma.sql`
+        SELECT code, label_en, label_ar, data_type::text AS data_type, required, in_list_filters, validation ->> 'link_target' AS link_target, validation ->> 'register_key' AS link_register, validation ->> 'number_field' AS link_number_field FROM field_definitions
         WHERE entity_type = ${entity}::"FieldEntityType" AND is_active AND task_code IS NULL ORDER BY sort_order, code`);
-      for (const c of custom) out.push({ code: c.code, label_en: c.label_en, label_ar: c.label_ar, type: c.data_type, required: c.required, in_list: c.in_list_filters, is_custom: true });
+      for (const c of custom) out.push({ code: c.code, label_en: c.label_en, label_ar: c.label_ar, type: c.data_type, required: c.required, in_list: c.in_list_filters, is_custom: true,
+        ...(c.data_type === 'link' ? { link: { target: c.link_target, register_key: c.link_register, number_field: c.link_number_field } } : {}) });
     }
     return out;
   }

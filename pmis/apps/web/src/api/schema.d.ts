@@ -264,6 +264,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/custom-links/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The label and page of a link custom field value
+         * @description 0.15.4580. `link` is null when the target is gone or the caller may not read it.
+         */
+        get: operations["getCustomLinkLabel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/custom-links/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a link target by Site ID, SITE:TASK or record number
+         * @description 0.15.4580. An id is accepted as it is. `link` is null when nothing, or more than one item, matches, or the caller may not read it.
+         */
+        get: operations["findCustomLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/document-search-index": {
         parameters: {
             query?: never;
@@ -16773,6 +16813,20 @@ export interface components {
             count: number;
             this_browser: boolean;
         };
+        CustomLinkLabel: {
+            link: {
+                label: string;
+                href: string;
+            } | null;
+        };
+        CustomLinkFound: {
+            link: {
+                /** Format: uuid */
+                id: string;
+                label: string;
+                href: string;
+            } | null;
+        };
         AdminWebPush: {
             enabled: boolean;
             subscriptions: number;
@@ -23809,7 +23863,14 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item";
+            type: "text" | "number" | "date" | "list" | "multi_list" | "yes_no" | "user" | "external_party" | "file" | "multi_user" | "multi_site" | "child_list" | "warehouse_item" | "link";
+            /** @description 0.15.4580. Only for a custom `link` field: what it points at. */
+            link?: {
+                /** @enum {string|null} */
+                target?: "site" | "task" | "record" | null;
+                register_key?: string | null;
+                number_field?: string | null;
+            };
             /** @description A `scan` column (0.15.957): the form shows the scan button next to the text input. */
             scan?: boolean;
             /** @description Locked for every record of the register (0.15.22): read-only except for a System Admin. Set by the column lock routes. */
@@ -28110,6 +28171,8 @@ export interface components {
                 link_target?: "site" | "task" | "record";
                 /** @description 0.15.4580: the register of a `record` link. */
                 register_key?: string;
+                /** @description 0.15.4580: optional, record link: the code of the register field that holds the record number. An import file and the form may then name the record by number. */
+                number_field?: string;
                 /** @description Validated as a safe regular expression and matched with a linear-time engine (RE2) with a time limit, in the API and in the import parser (no ReDoS). */
                 pattern?: string;
             };
@@ -31639,6 +31702,59 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getCustomLinkLabel: {
+        parameters: {
+            query: {
+                target: "site" | "task" | "record";
+                register_key?: string;
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The label. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomLinkLabel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    findCustomLink: {
+        parameters: {
+            query: {
+                target: "site" | "task" | "record";
+                register_key?: string;
+                number_field?: string;
+                text: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomLinkFound"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDocumentSearchIndex: {

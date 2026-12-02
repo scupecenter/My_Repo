@@ -30,3 +30,18 @@ describe('migration 4580 custom field link type', () => {
     expect(readFileSync(join(__dirname, '..', 'prisma', 'schema.prisma'), 'utf8')).toMatch(/enum FieldDataType \{[^}]*\blink\b/);
   });
 });
+
+describe('LNK-20 lookup by number and import', () => {
+  const imp = readFileSync(join(__dirname, '..', 'src', 'templates', 'import.service.ts'), 'utf8');
+  it('the migration resolves site, SITE:TASK and record number, never guesses', () => {
+    expect(mig).toContain('CREATE OR REPLACE FUNCTION custom_link_resolve');
+    expect(mig).toContain('CASE WHEN n = 1 THEN r END');
+    expect(mig).toContain("'number_field'");
+  });
+  it('the import resolves link cells with the same function and reports link_not_found', () => {
+    expect(imp).toContain('private async resolveLinks');
+    expect(imp).toContain('custom_link_resolve(');
+    expect(imp).toContain("code: 'link_not_found'");
+    expect(imp).toContain("await this.resolveLinks(rows as ParsedRow[], cols)");
+  });
+});

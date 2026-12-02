@@ -295,6 +295,7 @@ export class ImportService {
     // a column removed since the file was made is ignored (the summary of the batch says so); a new column stays empty
     for (const r of older?.removed_columns ?? []) for (const x of rows) { delete (x as ParsedRow).data?.[r.key]; delete (x as ParsedRow).custom?.[r.key]; }
     if (current.kind !== 'stream') await this.resolveMembers(rows as ParsedRow[], cols);
+    if (current.kind !== 'stream') await this.resolveLinks(rows as ParsedRow[], cols);
 
     // 0083: a file with more data rows than imports.async_rows is staged in the background (the checks above and those of the staging before its rows run now)
     if (rows.length > (await this.asyncRows())) {
@@ -639,6 +640,36 @@ export class ImportService {
       target[c.code] = this.typed(c, val);
     });
     return any ? out : null;
+  }
+
+  /**
+   * LNK-20 (migration 4580): a link custom field is written by what people know: a Site ID, "SITE-ID:TASK-CODE", or the record number of the field's register
+   * (`validation.number_field`); an id is accepted as it is. Resolved with the uploader's row security, so a person cannot link what they cannot see.
+   * An unknown or ambiguous value is a row error ("link_not_found"); nothing is guessed.
+   */
+  private async resolveLinks(rows: ParsedRow[], cols: TplColumn[]): Promise<void> {
+    const codes = cols.filter((c) => c.kind === 'custom').map((c) => c.code);
+    if (codes.length === 0) return;
+    const defs = await this.db.tx.$queryRaw<{ code: string; target: string | null; register_key: string | null; number_field: string | null }[]>(Prisma.sql`
+      SELECT code, validation ->> 'link_target' AS target, validation ->> 'register_key' AS register_key, validation ->> 'number_field' AS number_field
+        FROM field_definitions WHERE data_type::text = 'link' AND is_active AND code = ANY(${codes}::text[]) ORDER BY entity_type::text`);
+    if (defs.length === 0) return;
+    const byCode = new Map(defs.map((d) => [d.code, d] as const));
+    const cache = new Map<string, string | null>();
+    for (const r of rows) {
+      for (const [code, d] of byCode) {
+        const v = r.custom[code];
+        if (typeof v !== 'string' || !d.target) continue;
+        const key = `${code}\u0000${v}`;
+        if (!cache.has(key)) {
+          const found = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`SELECT custom_link_resolve(${d.target}::text, ${d.register_key}::text, ${d.number_field}::text, ${v}::text) AS id`);
+          cache.set(key, found[0]?.id ?? null);
+        }
+        const id = cache.get(key);
+        if (id) r.custom[code] = id;
+        else r.pre_errors.push({ column: cols.find((c) => c.code === code)?.header ?? code, field: code, code: 'link_not_found', message: `No single ${d.target} matches "${v}".` });
+      }
+    }
   }
 
   /**
