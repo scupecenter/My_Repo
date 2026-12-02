@@ -48,7 +48,7 @@ Source of the scope: the MSG-1 and M1 to M11 rows of the master list, as relayed
 | Announcement read analytics | none | GAP-5 |
 | Outbound webhooks for messages, meetings and calls (all OFF by default, admin enables) | only `attendance_punched` exists (M4); M6 has an inbound CDR endpoint, a different thing | GAP-6 |
 | Chat attachments follow message retention, period set in Settings | M1 plan does not state it | GAP-7 (confirm, small) |
-| Benchmark against WeLink and similar platforms | no written benchmark in the repo | GAP-8 (a document, no code) |
+| Benchmark against WeLink and similar platforms | no written benchmark in the repo | GAP-8 (done: `2026-12-02-msg1-welink-benchmark.md`) |
 
 The coverage rows were checked against the module plan files on each PR branch, not against running code; CI and the owners confirm behaviour.
 
@@ -63,7 +63,7 @@ The coverage rows were checked against the module plan files on each PR branch, 
 | GAP-5 announcement analytics | M2 or announcements | read and answer rates per announcement from existing results data, a card in Settings | none expected (read only) |
 | GAP-6 webhooks | M1, M3, M6 | add event kinds to the existing outbound engine: message sent, meeting created or updated, call logged; ids only, no body or number; OFF unless the switch and a destination list them | none (same engine) |
 | GAP-7 attachment retention | M1 | state and expose the Settings period in the plan; no auto-delete | none |
-| GAP-8 benchmark | umbrella | add a short WeLink and standard-features comparison to this file | none |
+| GAP-8 benchmark | umbrella | written: `2026-12-02-msg1-welink-benchmark.md` (public sources only) | none |
 
 Merge order: M1, then M2, M3, then the attendance chain (M4, M8, M9, M10), M5, M6. This PR (the umbrella) merges any time; it changes docs only.
 
