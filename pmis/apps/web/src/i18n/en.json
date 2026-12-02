@@ -11323,5 +11323,31 @@
     "missing": "Missing",
     "incomplete": "incomplete",
     "complete": "complete"
+  },
+  "whPacking": {
+    "title": "Packs, pallets and shipments",
+    "note": "A receipt line can list its packs and pallets (pack no., pallet no. or SSCC, pallet type). All optional: a line with no packing still enters stock and counts as incomplete. A shipment is a parent receipt with its parts; the totals roll up to the parent.",
+    "enabled": "Record packs and pallets on receipt lines",
+    "enabled_note": "On by default. Nothing is refused for missing packing data.",
+    "retro": "Allow retro serials",
+    "retro_note": "On by default. A receipt marked as retro (shipment from before the system) may carry fewer serials than units; the rest are added later.",
+    "types": "Suggested pallet types",
+    "type_ph": "Pallet type",
+    "add_type": "Add a type",
+    "remove": "Remove",
+    "readonly": "Only a System Admin can change these settings.",
+    "confirm": "Save the packs and pallets settings. The change is recorded with the reason.",
+    "shipments": "Shipments",
+    "none": "No shipments yet.",
+    "doc": "Doc No.",
+    "shipment_no": "Shipment No.",
+    "invoice_no": "Invoice No.",
+    "lines": "Lines",
+    "qty": "Quantity",
+    "pallets": "Pallets",
+    "packs": "Packs",
+    "no_packing": "Lines without packing",
+    "parts": "Parts",
+    "retro_mark": "retro"
   }
 }
