@@ -24,7 +24,7 @@ export function OpsFinanceCard({ ops }: { ops: Ops }) {
     </span>
   );
   return (
-    <Card title={t("dash.ops.finance_title")} testid="dash-ops-finance" className="print:break-inside-avoid">
+    <Card stampQuery="dashboard-ops" title={t("dash.ops.finance_title")} testid="dash-ops-finance" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute">{t("dash.ops.finance_hint")}</p>
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-label={t("dash.ops.finance_advances")}>

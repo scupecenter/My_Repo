@@ -82,7 +82,7 @@ export function OpsReadinessCard({ ops }: { ops: Ops }) {
     );
   const g = ops.gecol_hlc;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.readiness_title")}
       testid="dash-ops-readiness"
       className="xl:col-span-2 print:break-inside-avoid"

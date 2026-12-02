@@ -23,7 +23,7 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
   const p: Permits = ops.permits_hse;
   if (!p.available) {
     return (
-      <Card
+      <Card stampQuery="dashboard-ops"
         title={t("dash.ops.permits_title")}
         testid="dash-ops-permits"
         className="print:break-inside-avoid"
@@ -40,7 +40,7 @@ export function OpsPermitsCard({ ops }: { ops: Ops }) {
   const gaps = ptw?.gaps ?? [];
   const maxGap = Math.max(1, ...gaps.map((g) => g.count));
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.permits_title")}
       testid="dash-ops-permits"
       className="print:break-inside-avoid"

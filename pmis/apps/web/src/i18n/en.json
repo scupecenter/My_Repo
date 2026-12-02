@@ -9119,6 +9119,8 @@
     "my_day_change_days": "Followed sites changed within (days)",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
+    "extra_dash_card_stamps": "Per-card last-updated stamps",
+    "extra_dash_card_stamps_hint": "Shows under each dashboard card when its figures were last updated.",
     "extra_copy_link": "Copy-link button in drawers",
     "extra_copy_link_hint": "Shows a button in a task or record drawer that copies the address of that record.",
     "extra_skip_link": "Skip link and page announcement",

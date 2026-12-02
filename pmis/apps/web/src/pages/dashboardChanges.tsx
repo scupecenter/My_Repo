@@ -21,7 +21,7 @@ export function OpsChangesCard({ ops }: { ops: Ops }) {
     );
   const c: Changes = ops.changes_meetings;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.changes_title")}
       testid="dash-ops-changes"
       className="print:break-inside-avoid"

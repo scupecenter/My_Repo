@@ -28,7 +28,7 @@ export function OpsCompareCard({ ops, regions }: { ops: Ops; regions: Region[] }
   const best = ranked[0]?.region_id;
   const worst = ranked.length > 1 ? ranked[ranked.length - 1].region_id : undefined;
   return (
-    <Card title={t("dash.ops.compare_title")} testid="dash-ops-compare" className="print:break-inside-avoid">
+    <Card stampQuery="dashboard-ops" title={t("dash.ops.compare_title")} testid="dash-ops-compare" className="print:break-inside-avoid">
       <p className="mb-3 text-sm text-mute">{t("dash.ops.compare_hint")}</p>
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-label={t("dash.ops.compare_regions")}>

@@ -37,7 +37,7 @@ export function SitesTreemapCard({ d }: { d: Dash }) {
     [regions, ar, t, total],
   );
   return (
-    <Card title={t("dash.charts.treemap_title")} testid="dash-treemap" aside={<span className="text-xs text-mute" title={t("dash.charts.treemap_hint")}>ⓘ</span>}>
+    <Card stampQuery="dashboard" title={t("dash.charts.treemap_title")} testid="dash-treemap" aside={<span className="text-xs text-mute" title={t("dash.charts.treemap_hint")}>ⓘ</span>}>
       {regions.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-treemap-empty">{t("dash.charts.empty")}</p>
       ) : (
@@ -73,7 +73,7 @@ export function PipelineFunnelCard({ d }: { d: Dash }) {
     [ms, ar, t],
   );
   return (
-    <Card title={t("dash.charts.funnel_title")} testid="dash-funnel" aside={<span className="text-xs text-mute" title={t("dash.charts.funnel_hint")}>ⓘ</span>}>
+    <Card stampQuery="dashboard" title={t("dash.charts.funnel_title")} testid="dash-funnel" aside={<span className="text-xs text-mute" title={t("dash.charts.funnel_hint")}>ⓘ</span>}>
       {ms.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-funnel-empty">{t("dash.charts.empty")}</p>
       ) : (

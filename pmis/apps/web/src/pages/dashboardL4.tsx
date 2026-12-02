@@ -21,7 +21,7 @@ export function OpsInvoicesCard({ ops }: { ops: Ops }) {
   if (!ops) return <Loading id="dash-invoices-loading" />;
   const c = ops.invoices_due;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.inv_title")}
       testid="dash-ops-invoices"
       className="print:break-inside-avoid"
@@ -74,7 +74,7 @@ export function OpsWarehouseCard({ ops }: { ops: Ops }) {
   if (!ops) return <Loading id="dash-warehouse-loading" />;
   const c = ops.warehouse_pending;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.wh_title")}
       testid="dash-ops-warehouse"
       className="print:break-inside-avoid"
@@ -116,7 +116,7 @@ export function OpsStaleCard({ ops }: { ops: Ops }) {
   if (!ops) return <Loading id="dash-stale-loading" />;
   const c = ops.stale_open;
   return (
-    <Card
+    <Card stampQuery="dashboard-ops"
       title={t("dash.ops.stale_title")}
       testid="dash-ops-stale"
       className="print:break-inside-avoid"
