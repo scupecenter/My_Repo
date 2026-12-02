@@ -1,5 +1,5 @@
 -- 1417_money_columns_currency: the money columns of Financial Advances, Invoices and Procurement name their currency (SUP-54, decision 5 item 2 of 0956).
--- Mirror: db/sql/1416_money_columns_currency.sql (kept identical to prisma/migrations/1417_money_columns_currency/migration.sql).
+-- Mirror: db/sql/1417_money_columns_currency.sql (kept identical to prisma/migrations/1417_money_columns_currency/migration.sql).
 --
 --   Each stays a number; only its options gain the format `currency` and the code LYD, so screens and exports show the
 --   shared currency mark (0956) and nothing is converted. Labels, values and validation are unchanged.
