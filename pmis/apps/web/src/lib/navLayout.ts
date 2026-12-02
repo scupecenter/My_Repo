@@ -24,7 +24,7 @@ const LEGACY_NAMES: Record<string, { en: RegExp; ar: RegExp }> = {
   admin: { en: /^\s*administration\s*$/i, ar: /^\s*الإدارة\s*$/ },
 };
 export const DEFAULT_GROUPS = ['home', 'work', 'site_register', 'registers', 'data', 'library', 'logs', 'admin'] as const;
-/** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring (Ahmed's decision 2026-11-27). */
+/** Groups that are only a label over their screens (no /menu/:id page of their own): Site Master, Registers & Logs, Logs & monitoring. */
 export const NO_PAGE_GROUPS: readonly string[] = ['site_register', 'registers', 'logs'];
 export const OTHER_ID = 'other';
 export const NAME_MAX = 60;
@@ -38,11 +38,11 @@ const groupName = (g: string, dict: { nav: Record<string, string> }) => dict.nav
 
 /**
  * Admin is the last heading and holds every admin-only screen: the admin and system screens, the three data screens (Master import, Data reset, Recycle bin)
- * and the admin-only monitoring screens (Online sessions, Security alerts, Job runs, Deployments, Integrity checks, Mail delivery) the System Log, the Security log and Column mapping (any doubt that a screen is an admin permission puts it here) (Ahmed, 2026-11-29). Visibility is unchanged: the permission filter applies after the layout.
+ * and the admin-only monitoring screens (Online sessions, Security alerts, Job runs, Deployments, Integrity checks, Mail delivery) the System Log, the Security log and Column mapping (any doubt that a screen is an admin permission puts it here). Visibility is unchanged: the permission filter applies after the layout.
  */
 
 /**
- * Default sub-headings (Ahmed, 2026-11-29): Register (Delivery, QC & HSE, Governance, Resource, Custom), Monitoring (Activity, Security, System), My Work (Team).
+ * Default sub-headings: Register (Delivery, QC & HSE, Governance, Resource, Custom), Monitoring (Activity, Security, System), My Work (Team).
  * Only display grouping: keys, routes and rights are those of NAV. A screen not listed stays directly under its heading, after the sub-headings.
  */
 const SUBS: Record<string, [string, string[]][]> = {
@@ -56,7 +56,7 @@ const SUBS: Record<string, [string, string[]][]> = {
   work: [['team', ['workload', 'status_updates', 'absence']]],
 };
 /**
- * Parent and child screens (Ahmed, 2026-11-29): the parent page is listed first and its children right below it, indented. Display only: the layout stays two
+ * Parent and child screens: the parent page is listed first and its children right below it, indented. Display only: the layout stays two
  * levels (heading, sub-heading), so a saved layout needs no change and the person can still reorder everything.
  */
 export const CHILD_OF: Readonly<Record<string, string>> = { gecol: 'procurement', hlc: 'procurement', financial_advances: 'finance_hub', invoices: 'finance_hub' };

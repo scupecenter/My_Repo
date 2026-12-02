@@ -15,7 +15,7 @@ export const ICONS = {
   viewCompact: List, tune: SlidersHorizontal,
   // the Finance hub (owner decision D57, 2026-11-27)
   financeHub: Wallet, link: Link2,
-  // the sidebar rename (Ahmed, 2026-11-29): one distinct icon per entry
+  // the sidebar rename: one distinct icon per entry
   vehicle: Truck, customRegister: Puzzle, advance: Banknote, invoice: Receipt, incident: Siren, lessons: Lightbulb, deliverable: PackageOpen, tools: Hammer, systemLog: Terminal, sessions: MonitorCheck,
 } satisfies Record<string, LucideIcon>;
 export type Concept = keyof typeof ICONS;
