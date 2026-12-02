@@ -8,7 +8,7 @@ export type MockDept = { id: string; code: string; name_en: string; name_ar: str
 export type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
 export type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
 export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[] };
-export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; members?: string[]; archived?: boolean; mutedBy?: string[] };
+export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; members?: string[]; archived?: boolean; mutedBy?: string[]; notifyBy?: Record<string, 'all' | 'first_unread'> };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
   answers: Record<string, { decision: 'agree' | 'disagree'; note: string | null; at: string }>;

@@ -2366,7 +2366,10 @@
     "unarchive": "إرجاع",
     "leave": "مغادرة",
     "mute": "كتم",
-    "unmute": "مكتومة"
+    "unmute": "مكتومة",
+    "notify_level": "التنبيه",
+    "notify_all": "كل رد",
+    "notify_first_unread": "حتى القراءة"
   },
   "mset": {
     "title": "المراسلة",
