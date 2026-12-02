@@ -1,5 +1,5 @@
 /**
- * Job lateness limits (migration 2777, setting jobs.late_after): hours without a good run after which Settings > Data > Schedules shows a job as late.
+ * Job lateness limits (migration 2778, setting jobs.late_after): hours without a good run after which Settings > Data > Schedules shows a job as late.
  * The same defaults are in job_late_after_json() in SQL; a test compares them. The check only reports; it sends nothing and stops nothing.
  */
 export const JOB_LATE_DEFAULTS = {
