@@ -17,6 +17,14 @@ describe('MatReconPanel', () => {
     renderApp(<MatReconPanel siteId="s1" />);
     expect(await screen.findByTestId('mat-recon-remaining-CBL')).toHaveTextContent('30');
   });
+  it('shows the typed count and the computed variance when the record names an item of the table', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/warehouse/reconciliation/sites/s1`, () => HttpResponse.json(site())));
+    const record = { data: { item_desc: 'CBL', installed_qty: 280, variance_computed: -250 } } as never;
+    renderApp(<MatReconPanel siteId="s1" record={record} />);
+    const v = await screen.findByTestId('mat-recon-variance-value');
+    expect(v).toHaveTextContent('-250');
+  });
   it('shows nothing when the computation is off', async () => {
     await signIn('pm');
     server.use(http.get(`${API_BASE}/warehouse/reconciliation/sites/s2`, () => HttpResponse.json(site({ computed: false, items: [] }))));

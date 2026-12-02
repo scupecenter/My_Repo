@@ -381,7 +381,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
             <Link className="font-semibold underline" data-testid="reg-source-link" to={`/sites/${record.site_id}?task=${src.id}`}>{src.task_code}</Link>
           </p>
         )}
-        {record && key === 'material_reconciliation' && <MatReconPanel siteId={site?.id} />}
+        {record && key === 'material_reconciliation' && <MatReconPanel siteId={site?.id} record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequest record={record} />}
         {record && key === 'hlc' && <HlcPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}

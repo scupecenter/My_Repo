@@ -17,7 +17,10 @@
     "per_site_boq": "Per-site Contract Quantities breakdown",
     "per_site_boq_note": "Off by default. The Contract Quantities stay at package, site type and contractor. On adds the site's own lines beside them when the site has any.",
     "readonly": "Only a System Admin or a settings delegate can change this.",
-    "confirm": "The new values apply from now on."
+    "confirm": "The new values apply from now on.",
+    "typed_count": "Typed count",
+    "variance": "Computed variance",
+    "variance_reason_hint": "a variance needs its reason on the record"
   },
   "a11y": {
     "skip_to_content": "Skip to main content",
