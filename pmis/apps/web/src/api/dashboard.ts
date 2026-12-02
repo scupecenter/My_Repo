@@ -26,6 +26,8 @@ export interface DashboardQuery {
   scenario?: string;
   stream?: string;
   view?: string;
+  /** 0.15.368: the phase quick filter (comma-separated values of filters.phases); only narrows, like the filter tree */
+  project_phase?: string;
   /** 0.15.45: the unified filter tree (JSON of the sites tree, screen `dashboard`), applied by every dashboard endpoint beside the other filters */
   filter?: string;
 }
@@ -34,9 +36,10 @@ export type ExportFormat = 'xlsx' | 'csv';
 
 const clean = (q: DashboardQuery): Record<string, string> => Object.fromEntries(Object.entries(q).filter(([, v]) => !!v)) as Record<string, string>;
 
-export const useDashboard = (q: DashboardQuery) =>
+export const useDashboard = (q: DashboardQuery, enabled = true) =>
   useQuery({
     queryKey: ['dashboard', clean(q)],
+    enabled,
     staleTime: 30_000,
     placeholderData: keepPreviousData,
     queryFn: () => api.get<Dashboard>('/dashboard', { query: clean(q) }),
@@ -50,7 +53,7 @@ export type DashboardExtras = S['DashboardExtras'];
 export type DashboardRiskItem = S['DashboardRiskItem'];
 /** Read only. The same region, cluster and scenario filters as the dashboard; the sections are not dated. */
 export const useDashboardExtras = (q: DashboardQuery, enabled = true) => {
-  const query = clean({ region_id: q.region_id, cluster_code: q.cluster_code, scenario: q.scenario, filter: q.filter });
+  const query = clean({ region_id: q.region_id, cluster_code: q.cluster_code, scenario: q.scenario, project_phase: q.project_phase, filter: q.filter });
   return useQuery({
     queryKey: ['dashboard-extras', query],
     staleTime: 30_000,
@@ -64,7 +67,7 @@ export const useDashboardExtras = (q: DashboardQuery, enabled = true) => {
 export type DashboardOps = S['DashboardOps'];
 /** Read only. The same region filter and unified filter tree as the dashboard extras. */
 export const useDashboardOps = (q: DashboardQuery, enabled = true) => {
-  const query = clean({ region_id: q.region_id, filter: q.filter });
+  const query = clean({ region_id: q.region_id, project_phase: q.project_phase, filter: q.filter });
   return useQuery({
     queryKey: ['dashboard-ops', query],
     staleTime: 30_000,
@@ -86,6 +89,18 @@ export const useProjectStatusSnapshots = (enabled = true) =>
     queryFn: () => api.get<PageEnvelope & { items?: ProjectStatusSnapshot[] }>('/project-status/snapshots'),
   });
 
+// ---------------------------------------------------------------- 0.15.368: Project Status grouped by phase (the phase quick filter and tree still apply)
+export type ProjectStatus = S['ProjectStatus'];
+export const useProjectStatusByPhase = (q: DashboardQuery, enabled = true) => {
+  const query = clean({ group_by: 'phase', region_id: q.region_id, project_phase: q.project_phase, filter: q.filter } as Record<string, string>);
+  return useQuery({
+    queryKey: ['project-status-by-phase', query],
+    staleTime: 30_000,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: () => api.get<ProjectStatus>('/project-status', { query }),
+  });
+};
 /** The counts behind the agile indicators per saved weekly snapshot (read only, frozen values; needs `dashboard.view`). Fetched when an agile view is open. */
 export type AgileTrendRow = { taken_on: string; sites: number; by_status: Record<string, number>; items_done: number; items_applicable: number; items_planned: number };
 export const useAgileTrend = (enabled = true) =>
@@ -102,6 +117,21 @@ export type SiteMapItem = S['SiteMapItem'];
 /** The sites of the map: the caller's dashboard.view regions that are also sites.view regions. Filters are applied in the browser (lib/siteMap). */
 export const useSiteMap = (enabled = true, filter = '') =>
   useQuery({ queryKey: ['dashboard-site-map', filter], staleTime: 60_000, enabled, queryFn: () => api.get<SiteMap>('/dashboard/site-map', { query: filter ? { filter } : {} }) });
+
+// ---------------------------------------------------------------- 0.15.803: the activity heat calendar (item 9)
+export type ActivityCalendar = S['ActivityCalendar'];
+export const useActivityCalendar = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-activity-calendar'], staleTime: 60_000, enabled, queryFn: () => api.get<ActivityCalendar>('/dashboard/activity-calendar') });
+
+// ---------------------------------------------------------------- 0.15.804: the sparklines (item 10)
+export type Sparklines = S['Sparklines'];
+export const useSparklines = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-sparklines'], staleTime: 60_000, enabled, queryFn: () => api.get<Sparklines>('/dashboard/sparklines') });
+
+// ---------------------------------------------------------------- 0.15.1070: the alerts strip (FINAL-D3)
+export type AlertsStrip = S['AlertsStrip'];
+export const useAlertsStrip = (enabled = true) =>
+  useQuery({ queryKey: ['dashboard-alerts-strip'], staleTime: 60_000, enabled, queryFn: () => api.get<AlertsStrip>('/dashboard/alerts-strip') });
 
 // ---------------------------------------------------------------- Q118: manual percentage of the central Project Status items
 export const useManualItems = () =>
@@ -169,6 +199,18 @@ export function useVoidDelayPeriod(taskId: string) {
 }
 
 /** Q182, Q184: approve or reject a proposed period (never one's own; a rejection needs a note; a contractor or external one needs its party). */
+
+// ---------------------------------------------------------------- 0.15.593: warehouse stock card
+export type DashboardWarehouseStock = S['DashboardWarehouseStock'];
+/** Read only. Flows (received, issued, returned) are for the period; on hand and available are today's figures. */
+export const useDashboardWarehouseStock = (from: string, to: string, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-warehouse-stock', from, to],
+    staleTime: 60_000,
+    enabled,
+    retry: false,
+    queryFn: () => api.get<DashboardWarehouseStock>('/dashboard/warehouse-stock', { query: { from, to } }),
+  });
 export function useDecideDelayPeriod(taskId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -180,3 +222,14 @@ export function useDecideDelayPeriod(taskId: string) {
     },
   });
 }
+
+// ---------------------------------------------------------------- 0.15.869: weekly trend of issues opened against closed
+export type IssuesTrend = S['IssuesTrend'];
+/** Read only; the caller's issues regions apply on the server. */
+export const useIssuesTrend = (weeks = 12, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-issues-trend', weeks],
+    staleTime: 60_000,
+    enabled,
+    queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: { weeks } }),
+  });
