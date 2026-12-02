@@ -117,12 +117,12 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  * W4 of the 2026-11-23 plan: what a screen shows while one of its reads has no data yet. A failed read shows QueryError (403, 501, other); otherwise "Loading...".
  * Before, screens returned "Loading..." whenever data was missing, so a 403 or a 501 left them on "Loading..." for ever.
  */
-export function QueryFallback({ queries, testid = 'state-loading' }: { queries: QueryLike[]; testid?: string }) {
+export function QueryFallback({ queries, testid = 'state-loading', variant = 'list', rows = 3 }: { queries: QueryLike[]; testid?: string; variant?: SkeletonVariant; rows?: number }) {
   const { t } = useTranslation();
   const { enabled } = useLoadingPolish();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
-  // 0.15.1940 (LP): with the loading polish on, a short list skeleton stands in for the plain "Loading..." line.
-  if (enabled) return <LoadingSkeleton rows={3} testid={testid} />;
+  // 0.15.1940 (LP): with the loading polish on, a short skeleton in the shape of the content (list, table, text) stands in for the plain "Loading..." line.
+  if (enabled) return <LoadingSkeleton rows={rows} variant={variant} testid={testid} />;
   return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
 }
