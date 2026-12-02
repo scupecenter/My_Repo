@@ -105,6 +105,43 @@ const targetPolicy: { manual_override: boolean; version: number; updated_at: str
   { manual_override: false, version: 1, updated_at: null, updated_by: null };
 const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
+// ------------------------------------------------------------------ settings transfer (contract 0.15.2783, settings review item 24)
+/** The small store the transfer flow reads and writes; trExcluded mirrors settings_transfer_excluded (migration 2783). */
+const trStore: Record<string, unknown> = {
+  'dashboard.snapshot_weekday': 1,
+  'tasks.idle_alert': { enabled: false },
+  'ui.features': { avatars: true },
+  'security.locks': { after_failures: 5 },
+};
+const trExcluded = (k: string) => k === 'require_mfa' || k.startsWith('security.') || k.startsWith('login.') || k.startsWith('session.');
+interface TrEntry { key: string; value: unknown }
+interface TrItem { key: string; status: 'unchanged' | 'changed' | 'added' | 'excluded'; before?: unknown; after?: unknown }
+const trValidate = (bundle: unknown): ReturnType<typeof fields> | null => {
+  const b = bundle as { kind?: unknown; version?: unknown; settings?: unknown };
+  if (!b || typeof b !== 'object' || b.kind !== 'pmis-settings-bundle') return fields({ path: '/kind', code: 'invalid' });
+  if (b.version !== 1) return fields({ path: '/version', code: 'invalid' });
+  if (!Array.isArray(b.settings) || b.settings.length > 500) return fields({ path: '/settings', code: 'invalid' });
+  const seen = new Set<string>();
+  for (let i = 0; i < b.settings.length; i += 1) {
+    const e = b.settings[i] as TrEntry;
+    if (!e || typeof e !== 'object' || typeof e.key !== 'string' || !/^[a-z][a-z0-9_.]{1,79}$/.test(e.key)) return fields({ path: `/settings/${i}/key`, code: 'invalid' });
+    if (seen.has(e.key)) return fields({ path: `/settings/${i}/key`, code: 'duplicate' });
+    if (!('value' in e)) return fields({ path: `/settings/${i}/value`, code: 'required' });
+    seen.add(e.key);
+  }
+  return null;
+};
+const trDiff = (settings: TrEntry[]): { items: TrItem[]; counts: Record<TrItem['status'], number> } => {
+  const items: TrItem[] = [];
+  const counts = { unchanged: 0, changed: 0, added: 0, excluded: 0 };
+  for (const e of settings) {
+    if (trExcluded(e.key)) { items.push({ key: e.key, status: 'excluded' }); counts.excluded += 1; }
+    else if (!(e.key in trStore)) { items.push({ key: e.key, status: 'added', before: null, after: e.value }); counts.added += 1; }
+    else if (JSON.stringify(trStore[e.key]) === JSON.stringify(e.value)) { items.push({ key: e.key, status: 'unchanged', before: trStore[e.key], after: e.value }); counts.unchanged += 1; }
+    else { items.push({ key: e.key, status: 'changed', before: trStore[e.key], after: e.value }); counts.changed += 1; }
+  }
+  return { items, counts };
+};
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
@@ -943,6 +980,32 @@ export const settingsHandlers = [
       items: [{ id: 2, at: '2026-11-27T10:00:00Z', action: scope === 'goals' ? 'goals_update' : 'dashboard_settings_update', setting: scope === 'goals' ? 'dashboard.goals' : 'dashboard.settings',
         reason: 'Quarterly review', actor: { id: '00000000-0000-0000-0000-000000000001', display_name: 'Admin', employee_id: '0001' }, changes: [{ field: 'target', before: 10, after: 12 }] }],
     });
+  }),
+  // ------------------------------------------------------------------ settings transfer (contract 0.15.2783, settings review item 24)
+  // A small store so the export / preview / import flow works end to end; trExcluded mirrors settings_transfer_excluded.
+  http.get(`${B}/settings/transfer/export`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      kind: 'pmis-settings-bundle', version: 1, exported_at: new Date().toISOString(),
+      settings: Object.entries(trStore).filter(([k]) => !trExcluded(k)).map(([key, value]) => ({ key, value })),
+    });
+  }),
+  http.post(`${B}/settings/transfer/preview`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { bundle?: unknown };
+    const bad = trValidate(b?.bundle); if (bad) return bad;
+    return HttpResponse.json(trDiff((b.bundle as { settings: { key: string; value: unknown }[] }).settings));
+  }),
+  http.post(`${B}/settings/transfer/import`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { bundle?: unknown; reason?: string; confirm?: boolean };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (b.confirm !== true) return problem(422, 'confirm_required', 'Preview the bundle, then confirm the import.');
+    const bad = trValidate(b?.bundle); if (bad) return bad;
+    const d = trDiff((b.bundle as { settings: { key: string; value: unknown }[] }).settings);
+    let applied = 0;
+    for (const it of d.items) if (it.status === 'added' || it.status === 'changed') { trStore[it.key] = it.after; applied += 1; }
+    return HttpResponse.json({ ...d, applied });
   }),
   // ------------------------------------------------------------------ forecast window (contract 0.15.431, settings review gap 4)
   http.get(`${B}/settings/dashboard/forecast-window`, () => { const g = guard(); if (g) return g; return HttpResponse.json(fcView(), tag(fcState.version)); }),

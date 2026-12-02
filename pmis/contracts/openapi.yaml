@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2783 (2026-12-03): settings review item 24, the settings bundle between environments (migration 2783, mirror `db/sql/2783_settings_transfer.sql`). Additive. `GET /settings/transfer/export` downloads every setting as one JSON bundle, `POST /settings/transfer/preview` diffs a bundle without writing, `POST /settings/transfer/import` applies it (reason, explicit confirm, one audit row per key). Permission key `settings.transfer`, a System Admin acting without delegation; the sign-in, MFA and Security-tab keys are excluded. Functions `settings_transfer_excluded`, `settings_transfer_diff`, `settings_transfer_export_json`, `settings_transfer_preview_json`, `admin_import_settings`. No table or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -16654,6 +16655,70 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SettingsChangeLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/transfer/export:
+    get:
+      tags: [settings]
+      operationId: getSettingsTransferExport
+      summary: The settings bundle for another environment (0.15.2783)
+      description: |
+        0.15.2783. One JSON document: `kind` (pmis-settings-bundle), `version` (1), `exported_at` and `settings` (the rows, keys ordered).
+        The sign-in, MFA and Security-tab keys (`security.*`, `require_mfa`, `login.*`, `session.*`) are never in it.
+        Permission key `settings.transfer`: a System Admin acting without delegation (403 `delegate_forbidden` otherwise).
+      responses:
+        '200':
+          description: The bundle.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsBundle'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/transfer/preview:
+    post:
+      tags: [settings]
+      operationId: postSettingsTransferPreview
+      summary: Diff a settings bundle against this environment, nothing written (0.15.2783)
+      description: |
+        0.15.2783. Per key a status of `unchanged`, `changed`, `added` or `excluded`, with the value before and after (neither for an
+        excluded key), plus the counts. Permission key `settings.transfer`: a System Admin acting without delegation. 422
+        `validation_failed` names the path (not a bundle, a bundle version other than 1, a bad or duplicate key, more than 500 entries).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsTransferPreviewBody'}
+      responses:
+        '200':
+          description: The diff.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsTransferDiff'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/transfer/import:
+    post:
+      tags: [settings]
+      operationId: postSettingsTransferImport
+      summary: Apply a settings bundle (reason, confirm, audited) (0.15.2783)
+      description: |
+        0.15.2783. Preview first: `confirm` true and a reason of at least 3 characters (422 `confirm_required` / `validation_failed`).
+        The changed and added keys are written inside the audited definer door, one audit row `settings_transfer_import` per key with the
+        value before and after; unchanged and excluded keys are left alone. Permission key `settings.transfer`: a System Admin acting
+        without delegation (403 `delegate_forbidden` otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsTransferImportBody'}
+      responses:
+        '200':
+          description: The diff with the count of applied keys.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsTransferDiff'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -35789,6 +35854,63 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    SettingsBundle:
+      description: '0.15.2783. The settings bundle: every setting of the environment minus the excluded sign-in, MFA and Security-tab keys.'
+      type: object
+      required: [kind, version, exported_at, settings]
+      properties:
+        kind: { type: string, enum: [pmis-settings-bundle] }
+        version: { type: integer, enum: [1] }
+        exported_at: { type: string, format: date-time }
+        settings:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [key, value]
+            properties:
+              key: { type: string, pattern: '^[a-z][a-z0-9_.]{1,79}$' }
+              value: { description: 'Any JSON value.' }
+    SettingsTransferPreviewBody:
+      description: '0.15.2783. The bundle to diff.'
+      type: object
+      required: [bundle]
+      properties:
+        bundle: { $ref: '#/components/schemas/SettingsBundle' }
+      additionalProperties: false
+    SettingsTransferImportBody:
+      description: '0.15.2783. The bundle to apply, with the reason and the explicit confirm.'
+      type: object
+      required: [bundle, reason, confirm]
+      properties:
+        bundle: { $ref: '#/components/schemas/SettingsBundle' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        confirm: { type: boolean }
+      additionalProperties: false
+    SettingsTransferDiff:
+      description: '0.15.2783. The per-key diff of a bundle against this environment; the import adds `applied`.'
+      type: object
+      required: [items, counts]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, status]
+            properties:
+              key: { type: string }
+              status: { type: string, enum: [unchanged, changed, added, excluded] }
+              before: { description: 'The value in force (absent for an added or excluded key).' }
+              after: { description: 'The value the bundle carries (absent for an excluded key).' }
+        counts:
+          type: object
+          required: [unchanged, changed, added, excluded]
+          properties:
+            unchanged: { type: integer }
+            changed: { type: integer }
+            added: { type: integer }
+            excluded: { type: integer }
+        applied: { type: integer, description: 'Only on the import: the keys written.' }
     SettingsChangeLog:
       description: '0.15.433. The change log of the Dashboard settings or the Goals settings.'
       type: object

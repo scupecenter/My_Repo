@@ -1755,7 +1755,8 @@
     "access_no": "ليس لديك صلاحية الوصول إلى هذا.",
     "section_data_health": "صحة النظام",
     "section_data_changes": "تغييرات الإعدادات",
-    "section_data_training": "وضع التدريب"
+    "section_data_training": "وضع التدريب",
+    "section_data_transfer": "تصدير / استيراد"
   },
   "scopeMatch": {
     "title": "مطابقة الفريق والنطاق (المشتريات)",
@@ -9894,6 +9895,28 @@
     "why": "سبب التغيير",
     "cancel": "إلغاء",
     "save": "حفظ"
+  },
+  "settingsTransfer": {
+    "export_title": "تصدير الإعدادات",
+    "export_note": "ملف JSON واحد بكل إعدادات هذه البيئة. إعدادات تسجيل الدخول والتحقق بخطوتين وتبويب الأمان لا تدخل في الملف أبداً.",
+    "export_btn": "تنزيل الحزمة",
+    "exported": "نزّلنا الحزمة ({{count}} إعداداً).",
+    "import_title": "استيراد الإعدادات",
+    "import_note": "اختر حزمة من بيئة أخرى، عاين ما سيتغير، ثم أكّد مع سبب. إعدادات تسجيل الدخول والتحقق بخطوتين وتبويب الأمان تُترك كما هي.",
+    "not_json": "هذا الملف ليس حزمة JSON.",
+    "preview_btn": "معاينة التغييرات",
+    "counts": "{{changed}} متغير، {{added}} مضاف، {{unchanged}} بلا تغيير، {{excluded}} مستثنى.",
+    "col_key": "الإعداد",
+    "col_status": "الحالة",
+    "col_before": "قبل",
+    "col_after": "بعد",
+    "status_unchanged": "بلا تغيير",
+    "status_changed": "متغير",
+    "status_added": "مضاف",
+    "status_excluded": "مستثنى",
+    "confirm_label": "عاينت التغييرات وأريد تطبيقها.",
+    "import_btn": "استيراد ({{count}})",
+    "imported": "تم الاستيراد: كُتب {{count}} إعداداً مع التدقيق."
   },
   "recycleBin": {
     "title": "سلة المحذوفات",

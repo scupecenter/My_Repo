@@ -1755,7 +1755,8 @@
     "access_no": "You do not have access to this.",
     "section_data_health": "System health",
     "section_data_changes": "Configuration changes",
-    "section_data_training": "Training mode"
+    "section_data_training": "Training mode",
+    "section_data_transfer": "Export / import"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -9806,6 +9807,28 @@
     "why": "Reason for the change",
     "cancel": "Cancel",
     "save": "Save"
+  },
+  "settingsTransfer": {
+    "export_title": "Export the settings",
+    "export_note": "One JSON file with every setting of this environment. Sign-in, MFA and Security-tab settings are never in the file.",
+    "export_btn": "Download the bundle",
+    "exported": "Bundle downloaded ({{count}} settings).",
+    "import_title": "Import the settings",
+    "import_note": "Choose a bundle from another environment, preview what would change, then confirm with a reason. The sign-in, MFA and Security-tab settings are left alone.",
+    "not_json": "That file is not a JSON bundle.",
+    "preview_btn": "Preview the changes",
+    "counts": "{{changed}} changed, {{added}} added, {{unchanged}} unchanged, {{excluded}} excluded.",
+    "col_key": "Setting",
+    "col_status": "Status",
+    "col_before": "Before",
+    "col_after": "After",
+    "status_unchanged": "Unchanged",
+    "status_changed": "Changed",
+    "status_added": "Added",
+    "status_excluded": "Excluded",
+    "confirm_label": "I previewed the changes and want to apply them.",
+    "import_btn": "Import ({{count}})",
+    "imported": "Imported: {{count}} settings written, audited."
   },
   "recycleBin": {
     "title": "Recycle bin",
