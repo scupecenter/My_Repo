@@ -3068,6 +3068,6 @@ function PipelineByStyle({
 }) {
   if (style === "funnel") return <PipelineFunnelBody d={d} />;
   if (style === "list") return <PipelineList nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
-  if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} />;
+  if (style === "flow") return <PipelineFlow nodes={nodes} label={label} onSelect={onSelect} stats={stats} lateShare={(m) => { const n = d.pipeline.nodes.find((x) => x.code === m.code); return n && n.sites_total > 0 && n.overdue_open != null ? n.overdue_open / n.sites_total : null; }} />;
   return <Pipeline nodes={nodes} variant={style} label={label} onSelect={onSelect} stats={stats} />;
 }

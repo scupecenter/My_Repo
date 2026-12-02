@@ -11,8 +11,7 @@ import { FieldErr } from './Calendar';
 import { LoadingSkeleton } from '@/components/States';
 
 /**
- * Settings > Alerts > Comment threads, second card (N-062, migration 1049): whether a resolved thread is shown collapsed and whether a comment list opens on the
- * open threads only. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_empty_state). Display only.
+ * Settings > Screens > Dashboard, card (DB-P13, migration 1072): how the dashboard shows a figure that is not available and an empty result. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_empty_state). Display only.
  */
 export function DashEmptyStateSettings() {
   const { t } = useTranslation();

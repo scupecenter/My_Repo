@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useSaveTableDisplay, useTableDisplaySetting } from '@/api/display';
@@ -9,7 +10,6 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
-import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -36,7 +36,7 @@ export function DisplaySettings() {
     </fieldset>
   );
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="display-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <LoadingSkeleton rows={3} />;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   return (
     <section className="card space-y-4 p-4" data-testid="page-display-settings">
       <div>
