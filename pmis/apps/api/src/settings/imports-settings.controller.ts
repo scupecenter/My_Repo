@@ -57,4 +57,19 @@ export class ImportsSettingsController {
   testMatch(@Body() body: unknown) {
     return this.svc.testMatch(body);
   }
+
+  /** DI-5 (migration 1850): who may merge duplicate sites. */
+  @Get('imports/merge')
+  async getMerge(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getMerge();
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
+
+  @Put('imports/merge')
+  async putMerge(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putMerge(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version as number));
+    return r;
+  }
 }
