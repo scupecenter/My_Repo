@@ -84,10 +84,10 @@ describe('Settings, data reset', () => {
     await u.click(screen.getByTestId('dr-approve-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('dr-request')).toHaveAttribute('data-status', 'approved'));
     await u.click(screen.getByTestId('dr-run'));
+    expect(screen.getByTestId('dr-run-dialog-cancel')).toHaveFocus();
     await u.type(screen.getByTestId('dr-run-phrase'), 'RESET pmis');
     const submit = screen.getByTestId('dr-run-dialog-submit');
     expect(submit).toBeDisabled();
-    expect(screen.getByTestId('dr-run-dialog-cancel')).toHaveFocus();
     await waitFor(() => expect(submit).toBeEnabled(), { timeout: 5000 });
     await u.click(submit);
     expect(await screen.findByTestId('dr-result')).toHaveAttribute('data-status', 'completed');
