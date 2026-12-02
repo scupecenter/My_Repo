@@ -110,6 +110,12 @@ export class P4cController {
     return this.p4c.registerLinkOptions(auth, key, field, q);
   }
 
+  /** L2: the closest records to propose for an empty link field (same rights as the picker). */
+  @Get(':key/link-suggest/:field')
+  registerLinkSuggest(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkSuggest(auth, key, field, q);
+  }
+
   /** L7: the conflicts a draft record would meet later (team and scope, contract, expired permit); a warning, never a block. */
   @Get(':key/save-warnings')
   registerSaveWarnings(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
