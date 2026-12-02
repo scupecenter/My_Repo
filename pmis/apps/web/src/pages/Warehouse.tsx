@@ -1,4 +1,5 @@
 import { ClipboardCheck, Lock, Pencil, Plus } from 'lucide-react';
+import { QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
 import { Tip } from '@/components/Tip';
@@ -467,7 +468,7 @@ function Gaps() {
   const q = useConfigGaps();
   const regs = useRegions().data ?? [];
   const admin = isAdmin(useMe(true).data);
-  if (q.isLoading) return <p className="text-mute">{t('common.loading')}</p>;
+  if (q.isLoading) return <QueryFallback queries={[q]} />;
   if (q.isError || !q.data) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
   const g = q.data;
   const rn = (id: number) => { const r = regs.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || String(id); };
