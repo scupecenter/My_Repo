@@ -187,7 +187,7 @@ export function FinanceHubPage() {
       {!anyCard && <EmptyState title={t('fhub.all_hidden')} />}
       {anyCard && summary.isError && <p role="alert" className="card p-4 text-lateInk" data-testid="fh-error">{errText(summary.error, t)}</p>}
       {anyCard && !summary.isError && !s && (w.advances || w.invoices) && <LoadingSkeleton rows={3} />}
-      <HubGrid defs={hubDefs} className="grid gap-3 md:grid-cols-2" />
+      <HubGrid surface='finance_hub' defs={hubDefs} className="grid gap-3 md:grid-cols-2" />
 
       {noAccess && <EmptyState title={t('fhub.no_access')} />}
     </div>

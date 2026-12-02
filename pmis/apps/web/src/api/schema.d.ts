@@ -6010,6 +6010,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/widget-registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The shared widget and KPI registry (ENG-26)
+         * @description Migration 3090: one list of the dashboard cards, KPI thresholds, discipline tiles, custom widgets and the Data hub and Finance hub widgets, with the switch state. Needs the dashboard module view, the same right the dashboard catalogue needs. Lists codes and labels only; it opens no data and widens no access.
+         */
+        get: operations["getWidgetRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/widget-registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the shared widget registry on or off (ENG-26)
+         * @description Migration 3090 (`admin_save_widget_registry`): System Admin only, a reason and If-Match (the setting version). Audited. Off by default; off leaves every screen as it was.
+         */
+        put: operations["putWidgetRegistry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules/{id}/dry-run": {
         parameters: {
             query?: never;
@@ -29746,6 +29786,26 @@ export interface components {
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"] | null;
         };
+        WidgetRegistry: {
+            /** @description Off by default. */
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            entries: {
+                code: string;
+                /** @enum {string} */
+                kind: "card" | "kpi" | "tile" | "custom" | "hub_widget";
+                /** @enum {string} */
+                surface: "dashboard" | "data_hub" | "finance_hub";
+                label_en: string;
+                label_ar?: string | null;
+                register_key?: string | null;
+                unit?: string | null;
+                defined_in: string;
+            }[];
+        };
         /** @description 0.12.7 (Q177): Actual / Planned over the items that have a plan, with the share of the weight they cover. */
         PartialPlanIndex: {
             value: number | null;
@@ -41354,6 +41414,66 @@ export interface operations {
         };
     };
     putPartialCredit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartialCreditSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWidgetRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registry. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putWidgetRegistry: {
         parameters: {
             query?: never;
             header: {

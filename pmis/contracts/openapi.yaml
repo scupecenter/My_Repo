@@ -9510,6 +9510,57 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /widget-registry:
+    get:
+      tags: [dashboard]
+      operationId: getWidgetRegistry
+      summary: The shared widget and KPI registry (ENG-26)
+      description: 'Migration 3090: one list of the dashboard cards, KPI thresholds, discipline tiles, custom widgets and the Data hub and Finance hub widgets, with the switch state. Needs the dashboard module view, the same right the dashboard catalogue needs. Lists codes and labels only; it opens no data and widens no access.'
+      x-db-path: widget_registry_json
+      responses:
+        '200':
+          description: The registry.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WidgetRegistry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/widget-registry:
+    put:
+      tags: [settings]
+      operationId: putWidgetRegistry
+      summary: Switch the shared widget registry on or off (ENG-26)
+      description: 'Migration 3090 (`admin_save_widget_registry`): System Admin only, a reason and If-Match (the setting version). Audited. Off by default; off leaves every screen as it was.'
+      x-db-path: admin_save_widget_registry
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartialCreditSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/alert-rules/{id}/dry-run:
     get:
       tags: [settings]
@@ -38509,6 +38560,28 @@ components:
         version: { type: integer }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    WidgetRegistry:
+      type: object
+      required: [enabled, version, updated_at, updated_by, entries]
+      properties:
+        enabled: { type: boolean, description: 'Off by default.' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [code, kind, surface, label_en, defined_in]
+            properties:
+              code: { type: string }
+              kind: { type: string, enum: [card, kpi, tile, custom, hub_widget] }
+              surface: { type: string, enum: [dashboard, data_hub, finance_hub] }
+              label_en: { type: string }
+              label_ar: { type: [string, 'null'] }
+              register_key: { type: [string, 'null'] }
+              unit: { type: [string, 'null'] }
+              defined_in: { type: string }
     PartialPlanIndex:
       description: '0.12.7 (Q177): Actual / Planned over the items that have a plan, with the share of the weight they cover.'
       type: object

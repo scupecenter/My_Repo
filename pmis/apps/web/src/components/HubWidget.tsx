@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
+import { useWidgetRegistry, type WidgetSurface } from '@/api/widgetRegistry';
+import { resolveWidgets } from '@/lib/widgetRegistry';
 
 /** The test ids of one hub's widgets (each hub keeps its own, so its tests and links do not change). */
 export interface HubIds { card: string; more: string; title: string; badge?: string }
@@ -29,7 +31,9 @@ export interface HubWidgetDef { id: string; enabled: boolean; render: () => Reac
 /** True when the definition has at least one visible widget (the page shows its "all hidden" message otherwise). */
 export const anyHubWidget = (defs: HubWidgetDef[]): boolean => defs.some((d) => d.enabled);
 
-/** A hub's widgets, from its definition: the visible ones in order, in the grid every hub uses. */
-export function HubGrid({ defs, className = 'grid gap-4 md:grid-cols-2' }: { defs: HubWidgetDef[]; className?: string }) {
-  return <div className={className}>{defs.filter((d) => d.enabled).map((d) => <div key={d.id} className="contents">{d.render()}</div>)}</div>;
+/** A hub's widgets, from its definition: the visible ones in order, in the grid every hub uses. ENG-26: with the shared registry switched on the order comes from the registry (same widgets, never more). */
+export function HubGrid({ defs, surface, className = 'grid gap-4 md:grid-cols-2' }: { defs: HubWidgetDef[]; surface: Extract<WidgetSurface, 'data_hub' | 'finance_hub'>; className?: string }) {
+  const reg = useWidgetRegistry();
+  const list = resolveWidgets(reg.data, surface, ['hub_widget'], defs, (d) => d.id);
+  return <div className={className}>{list.filter((d) => d.enabled).map((d) => <div key={d.id} className="contents">{d.render()}</div>)}</div>;
 }

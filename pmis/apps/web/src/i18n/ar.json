@@ -6858,7 +6858,15 @@
     "partial_credit_on": "الاحتساب الجزئي مفعل.",
     "partial_credit_off": "الاحتساب الجزئي متوقف (الافتراضي).",
     "partial_credit_turn_on": "تفعيل",
-    "partial_credit_turn_off": "إيقاف"
+    "partial_credit_turn_off": "إيقاف",
+    "widget_registry_title": "الودجات والمؤشرات المشتركة",
+    "widget_registry_note": "قائمة واحدة لبطاقات لوحة المتابعة وبلاطات المؤشرات والودجات المخصصة وودجات المراكز. عند التفعيل تأخذ الشاشات ترتيبها وأسماءها من هذه القائمة. لا تُظهر ولا تُخفي ولا تفتح أي ودجت، فلا يرى أحد أكثر مما كان يرى. عند الإيقاف (الافتراضي) تحتفظ كل شاشة بقائمتها.",
+    "widget_registry_on": "القائمة المشتركة مفعّلة.",
+    "widget_registry_off": "القائمة المشتركة متوقفة (الافتراضي).",
+    "widget_registry_turn_on": "تفعيل",
+    "widget_registry_turn_off": "إيقاف",
+    "widget_registry_count": "{{n}} عنصرًا",
+    "widget_registry_where": "مكان تعريف كل عنصر والسجل الذي يقرأه"
   },
   "deriveRules": {
     "title": "القيم المشتقة بين السجلات",

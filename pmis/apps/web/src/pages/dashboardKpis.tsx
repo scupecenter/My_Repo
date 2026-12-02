@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
+import type { WidgetRegistry } from "@/api/widgetRegistry";
+import { resolveWidgets } from "@/lib/widgetRegistry";
 import { Card } from "./dashboardBits";
 
 /**
@@ -79,15 +81,19 @@ export function KpiDisciplinesCard({
   ops,
   siteLink,
   basisNote,
+  registry,
 }: {
   streams: StreamLike[];
   ops: DashboardOps | undefined;
   /** the Site Master link of a stream, with the dashboard's own filters */
   siteLink: (stream: string) => string;
   basisNote?: string;
+  /** ENG-26: the shared registry, when loaded; with the switch off it changes nothing */
+  registry?: WidgetRegistry;
 }) {
   const { t } = useTranslation();
-  const tiles = kpiTiles(streams, ops);
+  // ENG-26: the registry (when switched on) sets the order of the tiles; the figures and links stay the ones computed above
+  const tiles = resolveWidgets(registry, "dashboard", ["tile"], kpiTiles(streams, ops), (x) => x.key);
   return (
     <Card title={t("dash.kpis.title")} testid="dash-kpis" basisNote={basisNote} aside={<span className="text-sm text-mute">{t("dash.kpis.hint")}</span>}>
       <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
