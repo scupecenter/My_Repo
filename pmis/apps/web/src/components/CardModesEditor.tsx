@@ -26,6 +26,7 @@ export const CARD_SCREENS: { key: string; lines: string[] }[] = [
   { key: 'warehouse-items', lines: [] }, { key: 'warehouse-movements', lines: [] }, { key: 'warehouse-stock', lines: [] },
   { key: 'wh-reorder', lines: [] }, { key: 'wh-rma', lines: [] }, { key: 'workload', lines: [] },
   { key: 'dashboard-scorecard', lines: [] }, { key: 'audit-diff', lines: [] },
+  { key: 'register-state', lines: [] }, { key: 'register-links', lines: [] },
 ];
 
 type Cards = { off?: string[]; lines?: Record<string, string[]> };
