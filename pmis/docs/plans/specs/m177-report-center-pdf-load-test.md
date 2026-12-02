@@ -1,6 +1,6 @@
-# m177: Report Center and PDF load test (draft spec, nothing built)
+# m177: Report Center and PDF load test (spec and test)
 
-Status: draft for the owner's review. This PR changes only this doc. Low risk: a test and a doc, no product behaviour.
+Status: built. This PR holds this spec, the opt-in reports mix in `apps/api/test/load-test.test.ts` and `docs/ops/load-test.md`. A test and docs only, no product behaviour. The first real numbers come from the production-like host.
 
 ## What exists today
 - `apps/api/test/load-test.test.ts` (`LOAD_TEST=1 npm run test:load`, doc `docs/ops/load-test.md`): 100 users, 1000 synthetic sites, mix of six read screens (`/dashboard`, `/dashboard/site-map`, `/project-status?group_by=region`, `/sites?limit=50`, `/search?q=PF`, `/me/profile`), pass when no request fails and p95 is under 2 s. Knobs: users, rounds, think time, pool, sites, late share.
