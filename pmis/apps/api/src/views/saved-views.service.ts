@@ -39,8 +39,10 @@ const columnsSchema = z.object({
   rules: z.array(z.object({
     id: z.string().min(1).max(40),
     col: colId.min(1),
-    op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead']),
+    op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'rag']),
     value: z.union([z.string().max(120), z.number().finite()]).optional(),
+    // 0.15.2860: for 'rag' only, the RAG threshold context that colours the cell
+    ctx: z.string().min(1).max(60).optional(),
     tone: z.enum(['red', 'amber', 'green', 'blue', 'grey']),
     scope: z.enum(['cell', 'row']),
   }).strict()).max(20).optional(),
