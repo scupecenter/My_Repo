@@ -5,7 +5,7 @@ import type { AnnouncementAudience, MessageThread } from '@/api/types';
 import { accountKeyOf, db, save, stepUpValid, viewer } from './db';
 import { detail, uref, userBy } from './handlers.admin';
 import { guard, page, problem, stepUp } from './handlers';
-import type { MockAnnRow, MockMsg, MockThreadRow } from './orgData';
+import type { MockAnnRow, MockMeetingRow, MockMsg, MockThreadRow } from './orgData';
 import { O } from './orgState';
 import { uid } from './ids';
 
@@ -44,6 +44,25 @@ const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: '
 const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated.by) : null });
 /** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
 const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
+const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
+const meetingsFeaturesState = () => ({ ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), version: O().meetingsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().meetingsFeaturesUpdated?.at ?? null, updated_by: O().meetingsFeaturesUpdated ? refOf(O().meetingsFeaturesUpdated.by) : null });
+const siteCodeOf = (id: string | null) => { if (!id) return null; const st = (A().sites as { id: string; site_code?: string; code?: string }[] | undefined)?.find((x) => x.id === id); return st?.site_code ?? st?.code ?? null; };
+const meetingSummary = (m: MockMeetingRow, me: string) => {
+  const mine = m.participants.find((p) => p.user_id === me);
+  const isOrg = m.created_by === me;
+  const c = { yes: 0, no: 0, maybe: 0, pending: 0 };
+  for (const p of m.participants) c[p.rsvp] += 1;
+  return { id: m.id, title: m.title, site_code: siteCodeOf(m.site_id), starts_at: m.starts_at, ends_at: m.ends_at, status: m.status, provider: m.provider,
+    has_join: !!m.join_url, organizer: refOf(m.created_by), mine_role: mine?.role ?? (isOrg ? 'organizer' : 'none'), mine_rsvp: mine?.rsvp ?? (isOrg ? 'yes' : 'none'),
+    counts: c, has_minutes: !!m.minutes, version: m.version };
+};
+const meetingDetail = (m: MockMeetingRow, me: string) => ({
+  ...meetingSummary(m, me), body: m.body, site_id: m.site_id, join_url: m.join_url, location: m.location, cancelled_at: m.cancelled_at,
+  participants: [...m.participants].sort((a, b) => (a.role === 'organizer' ? -1 : b.role === 'organizer' ? 1 : 0)).map((p) => ({ user: refOf(p.user_id), role: p.role, rsvp: p.rsvp, responded_at: p.responded_at })),
+  minutes: m.minutes, minutes_at: m.minutes_at, minutes_by: m.minutes_by ? refOf(m.minutes_by) : null,
+  decisions: m.decisions.map((d) => ({ ...d, created_by: refOf(d.created_by), linked_by: d.linked_by ? refOf(d.linked_by) : null })),
+});
+const myMeeting = (id: string, me: string) => O().meetings.find((m) => m.id === id && (m.created_by === me || m.participants.some((p) => p.user_id === me)));
 const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated ? refOf(O().msgFeaturesUpdated.by) : null });
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
@@ -320,6 +339,157 @@ export const orgHandlers = [
     O().channelsFeaturesVersion = (O().channelsFeaturesVersion ?? 1) + 1;
     O().channelsFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(channelsFeaturesState());
+  }),
+  // ---- M3 (0.15.2120): meetings
+  http.get(`${B}/meetings/features`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(meetingsFeaturesState());
+  }),
+  http.get(`${B}/settings/meetings-features`, () => {
+    const g = guard(); if (g) return g; // any signed-in user reads it; can_edit marks the admin right
+    return HttpResponse.json(meetingsFeaturesState());
+  }),
+  http.put(`${B}/settings/meetings-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().meetingsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().meetingsFeatures = { ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), ...(b.value ?? {}) };
+    O().meetingsFeaturesVersion = (O().meetingsFeaturesVersion ?? 1) + 1;
+    O().meetingsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(meetingsFeaturesState());
+  }),
+  http.get(`${B}/meetings/presence`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const ids = (new URL(request.url).searchParams.get('users') ?? '').split(',').filter(Boolean).slice(0, 200);
+    const out: Record<string, { status: string; message: string | null }> = {};
+    for (const id of ids) {
+      const p = O().presence[id];
+      const expired = p?.until && new Date(p.until).getTime() <= Date.now();
+      out[id] = { status: p && !expired ? p.status : 'available', message: p && !expired ? p.message : null };
+    }
+    return HttpResponse.json(out);
+  }),
+  http.put(`${B}/me/presence`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { status?: string; message?: string | null; until?: string | null };
+    if (!b.status || !['available', 'busy', 'away', 'dnd'].includes(b.status)) return bad('/status', 'invalid');
+    if (b.message != null && b.message.length > 140) return bad('/message', 'too_long');
+    O().presence[meId()] = { status: b.status, message: b.message ?? null, until: b.until ?? null }; save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/meetings`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), u = new URL(request.url), past = u.searchParams.get('past') === 'true';
+    const limit = Math.min(200, Math.max(1, Number(u.searchParams.get('limit') ?? 50) || 50));
+    const nowIso = now();
+    const mine = O().meetings.filter((m) => m.created_by === me || m.participants.some((p) => p.user_id === me))
+      .filter((m) => past ? m.ends_at < nowIso : m.ends_at >= nowIso)
+      .sort((a, b) => (a.starts_at < b.starts_at ? 1 : -1));
+    return HttpResponse.json({ items: mine.slice(0, limit).map((m) => meetingSummary(m, me)), page: { limit, next_cursor: null } });
+  }),
+  http.post(`${B}/meetings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    if (!meetingsFeaturesState().enabled) return problem(403, 'action_forbidden', 'Meetings are off');
+    const b = (await request.json()) as { title?: string; body?: string; site_id?: string | null; starts_at?: string; ends_at?: string; provider?: MockMeetingRow['provider']; join_url?: string | null; location?: string | null; participants?: { user_id: string; role?: 'required' | 'optional' }[] };
+    if (!lenOk(b.title, 200)) return bad('/title', 'required');
+    if (b.body != null && b.body.length > 5000) return bad('/body', 'too_long');
+    if (!b.starts_at || !b.ends_at || !(new Date(b.ends_at) > new Date(b.starts_at))) return bad('/ends_at', 'invalid', 'The end must be after the start');
+    const provider = b.provider ?? 'none';
+    if (provider !== 'none') {
+      if (!meetingsFeaturesState().allow_join_links) return bad('/join_url', 'forbidden', 'Join links are off');
+      if (!b.join_url || !b.join_url.startsWith('https://')) return bad('/join_url', 'invalid', 'The join link must start with https://');
+    }
+    const ids = [...new Set((b.participants ?? []).map((p) => p.user_id))].filter((id) => id !== me);
+    if (ids.length < 1) return bad('/participants', 'too_few', 'Pick at least one other person');
+    if (ids.some((id) => !isActive(id))) return bad('/participants', 'invalid');
+    const at = now();
+    const m: MockMeetingRow = {
+      id: crypto.randomUUID(), title: b.title.trim(), body: b.body ?? '', site_id: b.site_id ?? null,
+      starts_at: b.starts_at, ends_at: b.ends_at, provider, join_url: provider === 'none' ? null : b.join_url ?? null, location: b.location ?? null,
+      status: 'scheduled', version: 1, created_by: me, cancelled_at: null,
+      participants: [{ user_id: me, role: 'organizer', rsvp: 'yes', responded_at: at },
+        ...ids.map((id) => ({ user_id: id, role: (b.participants ?? []).find((p) => p.user_id === id)?.role ?? 'required' as const, rsvp: 'pending' as const, responded_at: null }))],
+      minutes: null, minutes_at: null, minutes_by: null, decisions: [],
+    };
+    O().meetings.push(m); save();
+    return HttpResponse.json(meetingDetail(m, me), { status: 201 });
+  }),
+  http.get(`${B}/meetings/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.patch(`${B}/meetings/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    if (m.created_by !== me) return problem(403, 'action_forbidden', 'Only the organizer');
+    if (m.status === 'cancelled') return problem(403, 'action_forbidden', 'A cancelled meeting stays cancelled');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== m.version) return problem(412, 'version_conflict', 'The meeting changed since you opened it');
+    const b = (await request.json()) as { title?: string; body?: string; site_id?: string | null; starts_at?: string; ends_at?: string; provider?: MockMeetingRow['provider']; join_url?: string | null; location?: string | null };
+    if (!lenOk(b.title, 200)) return bad('/title', 'required');
+    Object.assign(m, { title: b.title.trim(), body: b.body ?? m.body, site_id: b.site_id ?? null, starts_at: b.starts_at ?? m.starts_at, ends_at: b.ends_at ?? m.ends_at, provider: b.provider ?? m.provider, join_url: b.join_url ?? null, location: b.location ?? null, version: m.version + 1 });
+    save();
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.post(`${B}/meetings/:id/cancel`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    if (m.created_by !== me) return problem(403, 'action_forbidden', 'Only the organizer');
+    m.status = 'cancelled'; m.cancelled_at = now(); m.version += 1; save();
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.post(`${B}/meetings/:id/respond`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    const b = (await request.json()) as { rsvp?: 'yes' | 'no' | 'maybe' };
+    if (!b.rsvp || !['yes', 'no', 'maybe'].includes(b.rsvp)) return bad('/rsvp', 'invalid');
+    if (b.rsvp === 'maybe' && !meetingsFeaturesState().allow_maybe) return bad('/rsvp', 'forbidden', 'Maybe is off');
+    const p = m.participants.find((x) => x.user_id === me);
+    if (!p) return problem(403, 'action_forbidden', 'Only a participant answers');
+    p.rsvp = b.rsvp; p.responded_at = now(); save();
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.put(`${B}/meetings/:id/minutes`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    if (m.created_by !== me && meetingsFeaturesState().minutes_edit !== 'participants') return problem(403, 'action_forbidden', 'Only the organizer edits the minutes');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== m.version) return problem(412, 'version_conflict', 'The meeting changed since you opened it');
+    const b = (await request.json()) as { minutes?: string };
+    if (typeof b.minutes !== 'string' || b.minutes.length > 20000) return bad('/minutes', 'too_long');
+    m.minutes = b.minutes; m.minutes_at = now(); m.minutes_by = me; m.version += 1; save();
+    return HttpResponse.json(meetingDetail(m, me));
+  }),
+  http.post(`${B}/meetings/:id/decisions`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), m = myMeeting(params.id as string, me);
+    if (!m) return problem(404, 'not_found', 'Meeting not found');
+    const b = (await request.json()) as { body?: string };
+    if (!lenOk(b.body, 500)) return bad('/body', 'required');
+    m.decisions.push({ id: crypto.randomUUID(), position: m.decisions.length + 1, body: b.body.trim(), task_id: null, created_by: me, created_at: now(), linked_by: null, linked_at: null });
+    save();
+    return HttpResponse.json(meetingDetail(m, me), { status: 201 });
+  }),
+  http.post(`${B}/meetings/decisions/:id/task`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    const m = O().meetings.find((x) => x.decisions.some((d) => d.id === (params.id as string)) && (x.created_by === me || x.participants.some((p) => p.user_id === me)));
+    const d = m?.decisions.find((x) => x.id === (params.id as string));
+    if (!m || !d) return problem(404, 'not_found', 'Decision not found');
+    const b = (await request.json()) as { task_id?: string };
+    if (!b.task_id) return bad('/task_id', 'required');
+    d.task_id = b.task_id; d.linked_by = me; d.linked_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post(`${B}/messages/channels`, async ({ request }) => {
     const g = guard(); if (g) return g;

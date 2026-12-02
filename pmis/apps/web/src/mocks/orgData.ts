@@ -8,6 +8,14 @@ export type MockDept = { id: string; code: string; name_en: string; name_ar: str
 export type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
 export type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
 export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[] };
+export type MockMeetingRow = {
+  id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string;
+  provider: 'none' | 'zoom' | 'google_meet' | 'teams' | 'other'; join_url: string | null; location: string | null;
+  status: 'scheduled' | 'cancelled'; version: number; created_by: string; cancelled_at: string | null;
+  participants: { user_id: string; role: 'organizer' | 'required' | 'optional'; rsvp: 'pending' | 'yes' | 'no' | 'maybe'; responded_at: string | null }[];
+  minutes: string | null; minutes_at: string | null; minutes_by: string | null;
+  decisions: { id: string; position: number; body: string; task_id: string | null; created_by: string; created_at: string; linked_by: string | null; linked_at: string | null }[];
+};
 export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; members?: string[]; archived?: boolean; mutedBy?: string[] };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
@@ -75,6 +83,9 @@ export function initOrg() {
     msgFeatures: undefined as Record<string, unknown> | undefined, msgFeaturesVersion: undefined as number | undefined,
     msgFeaturesUpdated: undefined as { by: string; at: string } | undefined, pendingAtts: [] as MockAtt[],
     channelsFeatures: undefined as Record<string, unknown> | undefined, channelsFeaturesVersion: undefined as number | undefined,
-    channelsFeaturesUpdated: undefined as { by: string; at: string } | undefined };
+    channelsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    meetingsFeatures: undefined as Record<string, unknown> | undefined, meetingsFeaturesVersion: undefined as number | undefined,
+    meetingsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    meetings: [] as MockMeetingRow[], presence: {} as Record<string, { status: string; message: string | null; until: string | null }> };
 }
 export type OrgDb = ReturnType<typeof initOrg>;

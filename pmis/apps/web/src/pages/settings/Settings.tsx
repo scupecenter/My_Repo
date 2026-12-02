@@ -11,6 +11,7 @@ import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
 import { MessagingSettings } from './MessagingSettings';
 import { ChannelsSettings } from './ChannelsSettings';
+import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
@@ -124,7 +125,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }] },
   // Connect (the 2026-12-02 communication program): Chat and Channels settings live here; Mail, Meetings, Calls and Attendance join with their modules
-  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }] },
+  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'meetings' }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
   { key: 'alerts', sections: [{ key: 'overview' }, { key: 'policy' }, { key: 'expiry', adminOnly: true }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
   // DLP months is a data-protection rule, so it moved here from SLA
@@ -330,6 +331,7 @@ export function SettingsRoutes() {
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="connect/messaging" element={<MessagingSettings />} />
           <Route path="connect/channels" element={<ChannelsSettings />} />
+          <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />

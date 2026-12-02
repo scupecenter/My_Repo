@@ -190,6 +190,7 @@ function staffRoutes() {
         <Route path="connect" element={<Navigate to="/connect/chat" replace />} />
         <Route path="connect/chat" element={<Connect />} />
         <Route path="connect/chat/:threadId" element={<Connect />} />
+        <Route path="connect/meetings" element={<Connect />} />
         {/* M1 (0.15.2100): the old addresses land on Connect > Chat. */}
         <Route path="messages" element={<Navigate to="/connect/chat" replace />} />
         <Route path="messages/:threadId" element={<MessagesRedirect />} />
