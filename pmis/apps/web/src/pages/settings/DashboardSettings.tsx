@@ -17,6 +17,7 @@ import { useToast } from "@/components/Toast";
 import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
+import { EvmPanel } from "./EvmPanel";
 import { ProgressRag } from "./ProgressRag";
 import { SettingsChangeLog } from "./SettingsChangeLog";
 import { CurveSource } from "./CurveSource";
@@ -365,6 +366,7 @@ export function DashboardSettings() {
       <CustomWidgets addOpen={addCustom} onAddClose={() => setAddCustom(false)} />
 
       <FinanceReadersPanel />
+      <EvmPanel />
       {invalid && (
         <p
           role="alert"

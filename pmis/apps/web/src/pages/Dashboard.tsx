@@ -19,7 +19,7 @@ import { DefaultFilterBar, useApplyDefaultFilter } from "./dashboardDefaultFilte
 import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
 import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
-import { setDashFormat, na } from "@/lib/dashFormat";
+import { setDashFormat, fmtNum, na } from "@/lib/dashFormat";
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -147,7 +147,7 @@ const COUNTER_TONE: Record<string, string> = {
   none: "text-mute",
 };
 
-function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
+export function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const { t, i18n } = useTranslation();
   if (!ex)
     return (
@@ -183,7 +183,11 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
         ? `${k.value}%`
         : k.unit === "days"
           ? `${k.value} ${t("dash.counters.days")}`
-          : `${k.value}`;
+          : k.unit === "ratio"
+            ? k.value.toFixed(2)
+            : k.unit === "money"
+              ? fmtNum(k.value)
+              : `${k.value}`;
   return (
     <Card
       title={t("dash.counters.title")}
