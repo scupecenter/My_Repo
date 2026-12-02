@@ -19,6 +19,14 @@ describe('SiteGantt', () => {
     const { container } = render(<SiteGantt site={{ pipeline: [node('A')] } as never} />);
     expect(container.innerHTML).toBe('');
   });
+  it('marks the open stages as the critical path and says which one added the most delay', () => {
+    const site = { pipeline: [{ ...node('A', undefined, '2026-02-10'), baseline_date: '2026-02-01' }, { ...node('B', '2026-03-20'), baseline_date: '2026-03-01' }, { ...node('C', '2026-04-01'), baseline_date: '2026-03-25' }] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    expect(screen.getByTestId('gantt-row-A').getAttribute('data-critical')).toBe('false');
+    expect(screen.getByTestId('gantt-row-B').getAttribute('data-critical')).toBe('true');
+    expect(screen.getByTestId('gantt-row-C').getAttribute('data-critical')).toBe('true');
+    expect(screen.getByTestId('gantt-critical-summary')).toBeTruthy();
+  });
   it('switches to the network layout: the same stages as boxes, a red arrow where the order is broken (C-092)', async () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-02-20')] } as never;
     render(<SiteGantt site={site} today="2026-02-25" />);
@@ -53,19 +61,14 @@ describe('SiteGantt options (V-4)', () => {
   });
 });
 
-describe('SiteGantt critical path (UX-8)', () => {
-  const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-11')] } as never;
-  it('marks the chain of dated stages, with its length and longest wait, only when the setting is on', () => {
-    const { unmount } = render(<SiteGantt site={site} today="2026-02-25" showCritical />);
-    expect(screen.getByTestId('gantt-critical').getAttribute('data-days')).toBe('29');
-    expect(screen.getByTestId('gantt-critical').getAttribute('data-longest')).toBe('19');
-    expect(screen.getByTestId('gantt-row-B').querySelector('[data-critical="true"]')).toBeTruthy();
+describe('SiteGantt critical path switch (UX-8, the path itself is #588)', () => {
+  const site = { pipeline: [{ ...node('A', undefined, '2026-02-10'), baseline_date: '2026-02-01' }, { ...node('B', '2026-03-20'), baseline_date: '2026-03-01' }] } as never;
+  it('shows the critical path by default and hides it when the setting is off', () => {
+    const { unmount } = render(<SiteGantt site={site} today="2026-02-25" />);
+    expect(screen.getByTestId('gantt-critical-summary')).toBeTruthy();
     unmount();
-    render(<SiteGantt site={site} today="2026-02-25" />);
-    expect(screen.queryByTestId('gantt-critical')).toBeNull();
-  });
-  it('shows nothing with a single dated stage', () => {
-    render(<SiteGantt site={{ pipeline: [node('A', undefined, '2026-02-10')] } as never} showCritical />);
-    expect(screen.queryByTestId('gantt-critical')).toBeNull();
+    render(<SiteGantt site={site} today="2026-02-25" showCritical={false} />);
+    expect(screen.queryByTestId('gantt-critical-summary')).toBeNull();
+    expect(screen.getByTestId('gantt-row-B').getAttribute('data-critical')).toBe('false');
   });
 });

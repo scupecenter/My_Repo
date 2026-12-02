@@ -1,6 +1,6 @@
 -- 0942_gantt_view_options (work item V-4): the site timeline (Gantt) shows its dependency connectors and its baseline ghost bars as configured in Settings > Screens > Interface.
 -- ui.features (the guarded setting) gains one section:
---   gantt {deps, ghost, critical} - draw the dependency connectors, draw the ghost bar from the baseline date to the current date (both default on), mark the critical path of the stage dependency (UX-8, default off).
+--   gantt {deps, ghost, critical} - draw the dependency connectors, draw the ghost bar from the baseline date to the current date (both default on), mark the critical path of the stage dependency (UX-8, default on: the critical path summary of the timeline).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
 -- Mirror: apps/api/prisma/migrations/0942_gantt_view_options/migration.sql (kept byte-identical).
@@ -11,7 +11,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"panel": {';
-  seed_add text := '"gantt": {"deps": true, "ghost": true, "critical": false}, ';
+  seed_add text := '"gantt": {"deps": true, "ghost": true, "critical": true}, ';
   list_marker text := '''panel'', ''data_hub'', ''map''';
   list_add text := '''panel'', ''data_hub'', ''map'', ''gantt''';
   block_marker text := '  s := p_sections -> ''panel'';';
