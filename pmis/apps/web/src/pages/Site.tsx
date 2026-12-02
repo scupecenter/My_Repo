@@ -19,6 +19,7 @@ import { SiteSheet } from '@/components/SiteSheet';
 import { SiteHeaderCard } from '@/components/SiteHeaderCard';
 import { SiteShareButton } from '@/components/SiteShareButton';
 import { SitePendingChanges } from '@/components/SitePendingChanges';
+import { SiteWeeklyDraft } from '@/components/SiteWeeklyDraft';
 import { SiteDismantle } from '@/components/SiteDismantle';
 import { SiteRelationsMap } from '@/components/SiteRelationsMap';
 import { SiteSnags } from '@/components/SiteSnags';
@@ -28,6 +29,7 @@ import { SiteDispatchPanel } from '@/components/SiteDispatch';
 import { useSiteDispatch } from '@/api/warehouse';
 import { RecordPin } from '@/components/RecordPin';
 import { siteSignature } from '@/lib/recordMemory';
+import { SiteNewRecord } from '@/components/SiteNewRecord';
 import { SitePhaseTabs } from '@/components/SitePhaseTabs';
 import { DataGapsChip, LocksChip } from '@/components/WorkflowLocks';
 import { Pipeline } from '@/components/Pipeline';
@@ -131,6 +133,7 @@ export function Site() {
             {/* 0.15.4 (migration 0085): the workflow locks of the site (chip and, for an authorized user, the switch) and its data gaps */}
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
+            <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
             <SiteShareButton site={s} region={(i18n.language === 'ar' && region?.name_ar) || region?.name_en} />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
@@ -142,6 +145,7 @@ export function Site() {
           <SiteHeaderCard site={s} />
           <SitePendingChanges siteId={s.id} />
           <EntityRelated kind="site" id={s.id} />
+          <SiteWeeklyDraft siteId={s.id} />
           {cp && <div className="my-3 flex items-center gap-2 rounded-lg bg-openBg p-3 text-openInk" data-testid="cluster-progress"><Layers size={16} />{t('site.cluster', { code: cp.cluster_code, at: cp.sites_at_te_pac, total: cp.sites_total })}</div>}
           <div role="tablist" aria-label={t('site.sections')} className="mt-3 flex gap-1 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap" data-testid="site-section-tabs">
             {([['', t('site.tasks')], ['master', t('siteMaster.src.tab')], ['documents', t('docs.tab')], ['snags', t('snags.tab')], ['scope', t('scope.tab')], ['activity', t('siteActivity.tab')], ['stages', t('stageTimes.tab')], ['linked', t('site.linked_tab')], ...(dispatch.isSuccess ? [['warehouse', t('wh.site_tab')] as const] : [])] as const).map(([k, label]) => (
