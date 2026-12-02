@@ -4,7 +4,7 @@ import { useInspectWhLine, useWhInspection, useWhInspections } from '@/api/whIns
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 
-/** Warehouse > Inspection (a): the lines of posted receipts, accept or reject a quantity. A rejected quantity makes a draft negative adjustment. */
+/** Warehouse > Inspection (a): the lines of posted receipts, accept or reject a quantity. A rejected quantity goes to the quarantine with its serials. */
 export function WhInspectionQueue() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('pending');
