@@ -1,5 +1,5 @@
 -- 1132_tech_queries_register: the Technical Queries and Submittals log: due date, revision, status and reply for each query, drawing submittal or method statement of a site, with the contractor and the task it holds back.
--- Mirror: db/sql/1131_tech_queries_register.sql (kept identical).
+-- Mirror: db/sql/1132_tech_queries_register.sql (kept identical).
 -- Row G-3 of the build list. Additive only: no existing table, function, grant or permission changes. No grant is seeded (no permission widening).
 -- Rollout (decRC-1): Applies to: a new register with its template, Settings lists, Matrix row, nav entry, data-reset part and declared register links. The due date feeds the expiry radar (7 and 3 days). Follow-ups named on this row: the SLA clock on the review time, and blocking the linked task while a query is open. No permission change: no grant seeded, Matrix row empty. No security settings touched.
 SELECT set_config('app.region_ids', '*', true);
