@@ -1382,6 +1382,8 @@
     "saved": "Template saved"
   },
   "roles": {
+    "announcements": "Announcements: {{count}}",
+    "announcements_tip": "Announcements aimed at this role. A role used by an announcement is a protected reference.",
     "copy_of": "Copy of",
     "duplicate": "Duplicate",
     "duplicate_tip": "Duplicate with the same settings, saved as a new inactive entry",
@@ -1432,6 +1434,8 @@
     "dash_hint": "Default: all tabs, nothing hidden. A user with several roles gets the tabs of all of them. This does not change any permission."
   },
   "groups": {
+    "announcements": "Announcements: {{count}}",
+    "announcements_tip": "Announcements aimed at this group.",
     "title": "Groups",
     "subtitle": "Named sets of people used in the matrix and in delegation.",
     "new": "New group",
@@ -2434,6 +2438,8 @@
     "sent": "Sent to {{count}} people."
   },
   "dept": {
+    "announcements": "Announcements: {{count}}",
+    "announcements_tip": "Announcements aimed at this department.",
     "tab": "Departments",
     "subtitle": "The list of departments that people are placed in. A department is never deleted; deactivate it instead.",
     "new": "New department",
