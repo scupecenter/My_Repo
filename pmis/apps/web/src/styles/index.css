@@ -99,14 +99,28 @@
   html[data-printing-card] body * { visibility: hidden !important; }
   html[data-printing-card] [data-print-card], html[data-printing-card] [data-print-card] * { visibility: visible !important; }
   html[data-printing-card] [data-print-card] { position: absolute; inset-inline-start: 0; top: 0; width: 100%; box-shadow: none; }
+  [data-print-filter] { margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 1px solid #999; font-size: 10pt; }
   [data-print-note] { margin-top: 3mm; padding-top: 2mm; border-top: 1px solid #999; font-size: 10pt; white-space: pre-wrap; }
   body { background: #fff !important; }
   [data-testid="page-dashboard"] { font-size: 10pt; }
+  /* 0824 (0.15.803): the assignment letter prints alone — the sheet shows, everything else hides (the print action sets data-print-letter on the body) */
+  body[data-print-letter='1'] * { visibility: hidden !important; }
+  body[data-print-letter='1'] [data-letter-sheet='1'], body[data-print-letter='1'] [data-letter-sheet='1'] * { visibility: visible !important; }
+  body[data-print-letter='1'] [data-letter-sheet='1'] { position: absolute !important; inset-inline-start: 0; top: 0; width: 100%; display: block !important; }
   /* item 13 (0.15.733): the site page prints as its one-page site sheet — the sheet shows, everything else hides */
   [data-testid="page-site"] > *:not([data-sheet='1']) { display: none !important; }
   body:has([data-sheet='1']) [data-testid='sidebar'], body:has([data-sheet='1']) header { display: none !important; }
   body:has([data-sheet='1']) main { padding: 0 !important; }
 }
+.trip-letter { color: #111; font-size: 11pt; line-height: 1.4; }
+.trip-letter h1 { font-size: 16pt; font-weight: 700; margin: 0 0 4mm; text-align: center; }
+.trip-letter dl { display: grid; grid-template-columns: 50mm 1fr; column-gap: 4mm; row-gap: 1.6mm; margin: 0 0 4mm; }
+.trip-letter .trip-letter-row { display: contents; }
+.trip-letter dt { color: #444; }
+.trip-letter dd { margin: 0; }
+.trip-letter .trip-letter-body { margin: 0 0 5mm; }
+.trip-letter .trip-letter-fill { border-bottom: 1px solid #666; min-height: 6mm; }
+.trip-letter .trip-letter-footer { margin-top: 8mm; padding-top: 1.5mm; border-top: 1px solid #999; font-size: 8.5pt; color: #444; }
 .site-sheet { color: #111; font-size: 10pt; line-height: 1.35; }
 .site-sheet h1 { font-size: 15pt; font-weight: 700; margin: 0 0 1mm; }
 .site-sheet .site-sheet-name { font-size: 12pt; margin: 0 0 2mm; }
@@ -189,6 +203,21 @@
   body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none !important; }
   body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
 }
+/* 0828: the background images of the sign-in page */
+.auth-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s ease,transform .9s ease}
+.auth-bg-img[data-active='1']{opacity:1}
+.auth-bg-slide{transform:translateX(6%)}
+.auth-bg-slide[data-active='1']{transform:none}
+.auth-bg-zoom{transform:scale(1.08)}
+.auth-bg-zoom[data-active='1']{transform:none}
+@media (prefers-reduced-motion:reduce){.auth-bg-img{transition:none;transform:none}}
+/* 0828: the preview of the sign-in shell in Settings draws it in a box, so the width rules follow the box (desktop or mobile) and not the browser window */
+.login-preview .auth-shell{min-height:520px}
+.login-preview[data-device='mobile'] [data-testid='auth-panel']{display:none}
+.login-preview[data-device='desktop'] [data-testid='auth-panel']{display:flex}
+.login-preview[data-device='desktop'] .auth-shell[data-layout='split']{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+.login-preview[data-device='desktop'] .auth-shell[data-layout='split'][data-side='end']{grid-template-columns:minmax(0,6fr) minmax(0,5fr)}
+.login-preview[data-device='desktop'] .auth-shell[data-side='end'] [data-testid='auth-panel']{order:2}
 
 /* N-036: adaptive table columns. A cell never shrinks below 4.5rem (long Arabic or Latin words wrap instead of being cut), and a table wider than its box scrolls in its own wrapper. Text align and padding use logical sides, so Arabic mirrors without a second rule set. */
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}

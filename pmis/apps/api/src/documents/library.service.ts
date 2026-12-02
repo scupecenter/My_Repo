@@ -28,6 +28,7 @@ const photoRules = z
     max_size_mb: z.number().int().min(1).max(200).optional(),
     camera_only: z.boolean().optional(),
     blocking: z.boolean().optional(),
+    blocks_send: z.boolean().optional(),
   })
   .strict();
 const f = {
