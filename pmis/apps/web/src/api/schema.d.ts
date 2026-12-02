@@ -10637,6 +10637,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/warranty-pac-auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The warranty start on PAC setting (0.15.3610) */
+        get: operations["getWarrantyPacAuto"];
+        /** Set the warranty start on PAC setting (reason, If-Match, audited) (0.15.3610) */
+        put: operations["setWarrantyPacAuto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warranty-dlp/pac-counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Warranty counters derived from the PAC date, per site and kind (0.15.3610)
+         * @description Empty while the switch is off. A Warranty / DLP record of the site and kind wins over the derived dates (source record, `differs` when its start is not the PAC date).
+         */
+        get: operations["getWarrantyPacCounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warranty-dlp/default-months": {
         parameters: {
             query?: never;
@@ -31110,6 +31148,64 @@ export interface components {
                 soon: number;
                 lead_days: number;
             } | null;
+            /** @description 0.15.3610: warranty counters derived from the PAC date (no Warranty / DLP record of the site and kind) that expired or end within the lead days. Null while the switch is off or nothing is due. */
+            warranty_pac?: {
+                expired: number;
+                soon: number;
+                lead_days: number;
+            } | null;
+        };
+        /** @description Per warranty kind code: the PAC task that starts the counter and the optional FAC task that closes it. */
+        WarrantyPacTasks: {
+            [key: string]: {
+                pac: string;
+                fac?: string | null;
+            };
+        };
+        WarrantyPacInput: {
+            enabled: boolean;
+            lead_days: number;
+            tasks: components["schemas"]["WarrantyPacTasks"];
+            reason: string;
+        };
+        /** @description 0.15.3610. Setting `warranty.pac_auto` (migration 3610). Off by default. */
+        WarrantyPacState: {
+            enabled: boolean;
+            lead_days: number;
+            tasks: components["schemas"]["WarrantyPacTasks"];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        WarrantyPacCounters: {
+            enabled: boolean;
+            lead_days: number;
+            items: {
+                /** Format: uuid */
+                site_id: string;
+                site_code: string;
+                kind: string;
+                pac_task: string;
+                /** Format: date */
+                pac_date?: string;
+                /** Format: date */
+                fac_date?: string;
+                /** @enum {string} */
+                source: "pac" | "record";
+                /** Format: uuid */
+                record_entity_id?: string;
+                months?: number;
+                /** Format: date */
+                start_date?: string;
+                /** Format: date */
+                end_date?: string;
+                differs?: boolean;
+                /** @enum {string} */
+                status: "active" | "expiring" | "expired" | "closed" | "no_months";
+                days_left?: number;
+            }[];
         };
         /** @description 0.15.803: the activity heat calendar of the dashboard (item 9). */
         ActivityCalendar: {
@@ -50021,6 +50117,87 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarrantyPacAuto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyPacState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWarrantyPacAuto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarrantyPacInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyPacState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarrantyPacCounters: {
+        parameters: {
+            query?: {
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyPacCounters"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     lookupWarrantyDefaultMonths: {

@@ -10,6 +10,8 @@ export interface AlertsStrip {
   link_health: { links: number; orphan_rows: number } | null;
   /** Contractor team safety certificates (external_teams.safety_cert_expiry); null when the caller cannot view the Contractors register. */
   team_certs: { expired: number; soon: number; lead_days: number } | null;
+  /** G-13: warranty counters derived from the PAC date (no record of the site and kind yet); null while the switch is off or nothing is due. */
+  warranty_pac?: { expired: number; soon: number; lead_days: number } | null;
 }
 
 /**
@@ -60,6 +62,11 @@ export class DashboardAlertsStripService {
     }
     const tc = (await this.db.tx.$queryRaw<{ expired: number; soon: number; lead_days: number; visible: boolean }[]>(Prisma.sql`SELECT * FROM public.dash_strip_team_certs()`))[0];
     const team_certs = tc?.visible && (tc.expired > 0 || tc.soon > 0) ? { expired: tc.expired, soon: tc.soon, lead_days: tc.lead_days } : null;
-    return { expiries, failed_jobs: failed, link_health: links, team_certs };
+    let warranty_pac: AlertsStrip['warranty_pac'] = null;
+    if ((await this.access.regions('warranty_dlp', 'view'))?.length !== 0) {
+      const w = (await this.db.tx.$queryRaw<{ expired: number; soon: number; lead_days: number }[]>(Prisma.sql`SELECT * FROM public.warranty_pac_strip()`))[0];
+      if (w && (w.expired > 0 || w.soon > 0)) warranty_pac = { expired: w.expired, soon: w.soon, lead_days: w.lead_days };
+    }
+    return { expiries, failed_jobs: failed, link_health: links, team_certs, warranty_pac };
   }
 }
