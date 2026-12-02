@@ -16,6 +16,8 @@ import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
 import { useFieldPwaSettings } from '@/api/fieldPwa';
+import { useDisplayNumbers } from '@/api/displayNumbers';
+import { setOrgFormat } from '@/lib/numberFormat';
 import { fieldPendingCount } from '@/lib/fieldOutbox';
 import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
@@ -163,6 +165,12 @@ function ShellFrame() {
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));
   // Field mode (0411): its menu entry shows only while a System Admin has turned it on
   const fieldOn = useFieldPwaSettings().enabled;
+  const displayNumbers = useDisplayNumbers();
+  // Contract 0.15.3914: one organization number format (Settings > Screens > Number format). Defaults keep each screen's old behavior.
+  useEffect(() => {
+    const d = displayNumbers.data;
+    if (d) setOrgFormat({ grouping: d.grouping, arabicDigits: d.arabic_digits, na: d.na_label });
+  }, [displayNumbers.data]);
   const sideItems = visibleNavItems(me.data).filter((n) => n.key !== 'field' || fieldOn);
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it

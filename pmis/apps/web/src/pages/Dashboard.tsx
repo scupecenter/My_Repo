@@ -19,7 +19,8 @@ import { useDashCompareAllSettings } from "@/api/dashCompareAll";
 import { DefaultFilterBar, useApplyDefaultFilter } from "./dashboardDefaultFilter";
 import { useDashDefaultFilterSettings } from "@/api/dashDefaultFilter";
 import { useDashEmptyStateSettings } from "@/api/dashEmptyState";
-import { useDashNumberFormatSettings } from "@/api/dashNumberFormat";
+import { useDashNumberFormatSection, useDashNumberFormatSettings } from "@/api/dashNumberFormat";
+import { orgFormat } from "@/lib/numberFormat";
 import { setDashFormat, na } from "@/lib/dashFormat";
 import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, Fragment } from "react";
 import { useTranslation } from "react-i18next";
@@ -591,10 +592,18 @@ export function Dashboard() {
   const gate = useDownloadGate();
   // DB-P12: one number format for every figure of the page (Settings > Screens > Dashboard)
   const numFmt = useDashNumberFormatSettings();
+  // Item 22: the dashboard's own choice (Screens > Dashboard) is the more specific one; without it the page follows the organization
+  // number format (Settings > Screens > Number format), whose defaults are exactly the old dashboard look.
+  const numFmtOwn = useDashNumberFormatSection();
   const { t, i18n } = useTranslation();
   const ar = i18n.language === "ar";
   const emptyCfg = useDashEmptyStateSettings();
-  setDashFormat({ grouping: numFmt.grouping, arabicDigits: numFmt.arabic_digits, na: emptyCfg.na_label ? t("dash.na_short") : "" });
+  const org = orgFormat();
+  setDashFormat({
+    grouping: numFmtOwn ? numFmt.grouping : org.grouping,
+    arabicDigits: numFmtOwn ? numFmt.arabic_digits : org.arabicDigits,
+    na: emptyCfg.na_label ? t("dash.na_short") : (numFmtOwn ? "" : org.na),
+  });
   const [issuesBy, setIssuesBy] = useState<"owner" | "category" | "reason" | "trend">("owner");
   const toast = useToast();
   const nav = useNavigate();

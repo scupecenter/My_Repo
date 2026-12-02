@@ -336,5 +336,8 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
 
+**Organization number format (3914, settings deep review item 22).** No table or column: the setting `display.numbers` in the existing settings table {`grouping`, `arabic_digits`, `na_label`}; read by `display_numbers_json()`, written by `admin_save_display_numbers()` with reason, If-Match and audit (`display_numbers_update`). `GET /settings/display-numbers` is open to every signed-in user, `PUT` takes the settings edit right. The web feeds it through `lib/numberFormat.ts` (`Shell` effect); the charts, register pivots, site master grid, site dispatch and warehouse figures follow it, and the dashboard follows it only when its own `ui.features.dash_number_format` section is absent. Money formatters untouched. Spec: `docs/specs/s22-number-formats.md`.
+
+
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
