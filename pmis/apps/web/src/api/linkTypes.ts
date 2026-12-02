@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { components } from './schema';
 
-/** FR-2 (contract 0.15.1763): the kinds of link kept between records. Anyone signed in reads; Settings edits names, active flag and order. */
+/** FR-2 (contract 0.15.922): the kinds of link kept between records. Anyone signed in reads; Settings edits names, active flag and order. */
 export type LinkType = components['schemas']['LinkType'];
 export type LinkTypePatch = components['schemas']['LinkTypePatch'];
 
@@ -18,6 +18,6 @@ export function useSaveLinkType() {
 }
 
 export type RecordLinks = components['schemas']['RecordLinkList'];
-/** The links of one record, both directions (contract 0.15.1763). */
+/** The links of one record, both directions (contract 0.15.922). */
 export const useRecordLinks = (kind: string, id: string) =>
   useQuery({ queryKey: ['record-links', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<RecordLinks>(`/record-links?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`) });

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** FR-2 (0.15.1763): Settings > Registers > Link types lists the types and saves a renamed type through the reason dialog. */
+/** FR-2 (0.15.922): Settings > Registers > Link types lists the types and saves a renamed type through the reason dialog. */
 describe('Settings, link types', () => {
   it('lists the link types and renames one with a reason', async () => {
     const u = userEvent.setup();
