@@ -20,8 +20,8 @@ describe('calendar_events', () => {
   it('returns the one shape, only the known kinds and sources, and an empty list for an empty period', async () => {
     const all = await q<{ source: string; kind: string; from_date: string | null; to_date: string | null }>(db, `SELECT source, kind, from_date::text, to_date::text FROM calendar_events('2000-01-01', '2100-01-01')`);
     for (const r of all) {
-      expect(['vehicle_reservations', 'register_records', 'holidays', 'absences']).toContain(r.source);
-      expect(['absence', 'holiday', 'vehicle_booking', 'field_trip', 'vehicle_inspection', 'vehicle_insurance', 'meeting', 'tool_calibration', 'dlp_end']).toContain(r.kind);
+      expect(['vehicle_reservations', 'register_records', 'holidays', 'absences', 'daily_plan', 'task_instances', 'pm_schedules']).toContain(r.source);
+      expect(['absence', 'holiday', 'vehicle_booking', 'field_trip', 'vehicle_inspection', 'vehicle_insurance', 'meeting', 'tool_calibration', 'dlp_end', 'daily_plan', 'sla_due', 'pm_due']).toContain(r.kind);
       expect(r.from_date! <= r.to_date!).toBe(true);
     }
     expect(await q(db, `SELECT 1 FROM calendar_events('1900-01-01', '1900-01-02')`)).toHaveLength(0);

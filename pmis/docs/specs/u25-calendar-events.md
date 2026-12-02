@@ -22,7 +22,8 @@ The function is `SECURITY INVOKER`: the caller sees exactly what their own row s
 ## Step 3a (released by the owner at 01:07, no widening)
 Holidays are reference data the application role already reads. Absences are read only through `rsn_visible_absences()` (0140), the reader behind the absences API: own, the people the caller leads (`rsn_leads_person`), all for a System Admin. The branch is skipped without a signed-in actor and when a site filter is given (an absence has no site). It cannot show an absence that `GET /absences` would not.
 
-Still to join, each through the reader that already holds its rule (no new rule): the daily plan (`daily_plan_json`, region and `dp_right` checks), preventive-maintenance schedules (settings `pm.schedules`), capacity, SLA due dates. These return jsonb or sit in settings, so each branch needs its shape read first.
+Step 3b (same release): daily plan (the plan rows of the day, the region row security of 0148), SLA due dates (the due date of every task still open, the region row security) and PM schedules (the next due date of an active schedule, only for a register the caller may view - the rule of GET /settings/pm-schedules, 0261).
+Capacity stays out: the weekly capacity plan is computed by the API from open tasks and the `capacity.plan` setting (0666); there are no stored dated rows, so a branch would mean porting that computation to SQL - new logic, not an existing reader.
 
 ## Plan
 1. Step 1 (this PR, migration 4031): the function and its test.

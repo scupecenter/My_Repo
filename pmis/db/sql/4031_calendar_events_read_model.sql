@@ -11,10 +11,12 @@
 --     source (the store), kind, ref_id (the id in that store), who_user_id (person when the line has one), vehicle_entity_id (vehicle when it has one),
 --     site_id, title (a fixed code, never record text), from_date, to_date (both inclusive).
 --   kinds: absence, holiday, vehicle_booking (vehicle_reservations, state reserved), field_trip (Car Dispatcher booking, not cancelled or rejected), vehicle_inspection and
---   vehicle_insurance (Car Dispatcher vehicles), meeting, tool_calibration, dlp_end.
+--   vehicle_insurance (Car Dispatcher vehicles), meeting, tool_calibration, dlp_end, daily_plan, sla_due, pm_due.
 -- Step 3a (released by the owner, no widening): holiday (the holidays table, reference data) and absence (only through rsn_visible_absences(), the reader of
--- the absences API: own, led people, all for a System Admin). Still to join, each through the reader that already holds its rule: daily plan, PM schedules,
--- capacity, SLA due dates.
+-- the absences API: own, led people, all for a System Admin). Step 3b (same release): daily plan (the plan rows of the day, region row security), SLA due
+-- dates (the due date of every task still open) and PM schedules (the next due date of an active schedule, only for a register the caller may view - the
+-- rule of GET /settings/pm-schedules). Capacity stays out: its weekly plan is computed by the API from open tasks and the capacity.plan setting (0666),
+-- there are no stored dated rows to read without porting that computation to SQL.
 -- Execute is granted to the definer role and the application role, as for the other read functions (alias_norm, entity_alias_resolve).
 
 CREATE OR REPLACE FUNCTION calendar_events(p_from date, p_to date, p_site uuid DEFAULT NULL)
@@ -66,6 +68,26 @@ BEGIN
     -- holidays: reference data of the work calendars, readable by the application role (read only there)
     SELECT 'holidays', 'holiday', h.id::text, NULL::uuid, NULL::uuid, NULL::uuid, 'Holiday', h.date, h.date
     FROM public.holidays h
+    UNION ALL
+    -- daily plan: a site on the plan of the day (rows not removed); the region row security of 0148 applies
+    SELECT 'daily_plan', 'daily_plan', r.id::text, NULL::uuid, NULL::uuid, r.site_id, 'On the daily plan', dp.plan_date, dp.plan_date
+    FROM public.daily_plan_rows r JOIN public.daily_plans dp ON dp.id = r.plan_id
+    WHERE NOT r.removed
+    UNION ALL
+    -- SLA due dates: the due date of a task still open (the SLA clock of 0016 keeps it); the region row security applies
+    SELECT 'task_instances', 'sla_due', ti.id::text, NULL::uuid, NULL::uuid, ti.site_id, 'Task due', ti.due_date, ti.due_date
+    FROM public.task_instances ti
+    WHERE ti.due_date IS NOT NULL AND ti.state NOT IN ('approved', 'rejected', 'na', 'skipped')
+    UNION ALL
+    -- PM schedules: the next due date of an active schedule, only for a register the caller may view (the rule of GET /settings/pm-schedules,
+    -- 0261); the settings value is reference data the application role reads
+    SELECT 'pm_schedules', 'pm_due', s.g ->> 'id', NULL::uuid, NULL::uuid,
+           CASE WHEN s.g ->> 'site_id' ~ '^[0-9a-fA-F-]{36}$' THEN (s.g ->> 'site_id')::uuid END,
+           'PM schedule due', (s.g ->> 'next_due')::date, (s.g ->> 'next_due')::date
+    FROM jsonb_array_elements(public.pm_schedules_json() -> 'schedules') s(g)
+    JOIN public.register_definitions d ON d.register_key = s.g ->> 'register_key' AND d.is_active AND d.enabled
+    WHERE coalesce((s.g ->> 'active')::boolean, true) AND s.g ->> 'next_due' ~ '^\d{4}-\d{2}-\d{2}$'
+      AND (public.app_actor_is_admin('settings', 'edit') OR public.app_can(d.module_key, 'view'))
   ) x
   WHERE x.from_date <= p_to AND x.to_date >= p_from AND (p_site IS NULL OR x.site_id = p_site);
   -- absences: only through rsn_visible_absences() (0140), the reader of the absences API: the caller's own, those of the people they lead, all for a
