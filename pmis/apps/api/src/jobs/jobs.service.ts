@@ -7,8 +7,6 @@ import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
-export const REMINDER_DAYS = 14;
-
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;
 const POLICY_TICK_MS = 3_600_000;
@@ -28,8 +26,13 @@ export interface DailyJobResult {
   slaEscalations?: number;
   /** 0166: weekly digest notifications (in-app only) written by this run; only on the week's Sunday */
   digests?: number;
+  /** 0714: daily digest notifications (in-app only) written by this run */
+  dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
+  linkProposals?: number;
+  /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
+  noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
@@ -130,7 +133,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'daily');
         const applied = await tx.$queryRaw<{ n: number }[]>`SELECT sla_apply_due_sets() AS n`;
-        const reminded = await tx.$queryRaw<{ n: number }[]>`SELECT cal_tentative_reminders(${REMINDER_DAYS}::integer) AS n`;
+        // 0849 (B-025): the days come from the setting calendar.tentative_reminder_days (default 14).
+        const reminded = await tx.$queryRaw<{ n: number }[]>`SELECT cal_tentative_reminders(coalesce((calc_setting('calendar.tentative_reminder_days', '14'::jsonb) #>> '{}')::integer, 14)) AS n`;
         return { slaApplied: Number(applied[0]?.n ?? 0), reminders: Number(reminded[0]?.n ?? 0) };
       }, { maxWait: 10_000, timeout: 60_000 });
       if (result) {
@@ -144,6 +148,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (escalated > 0) result.slaEscalations = escalated;
         const ruleNotes = await this.alertRules();
         if (ruleNotes > 0) result.alertRules = ruleNotes;
+        const proposed = await this.linkTriggers();
+        if (proposed > 0) result.linkProposals = proposed;
+        const noGrants = await this.noGrantNotices();
+        if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
         const changed = await this.templateChanges();
@@ -180,14 +188,31 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return p;
   }
 
+  /** FR-8 (migration 1097): the scheduler registry; a missing row means ON, so an existing loop is unchanged. */
+  private async jobEnabled(code: string): Promise<boolean> {
+    try {
+      const r = await this.db.client.$queryRaw<{ on: boolean }[]>`SELECT job_enabled(${code}) AS "on"`;
+      return r[0]?.on !== false;
+    } catch {
+      return true;
+    }
+  }
+
   private async policyStep(): Promise<PolicyTickResult | null> {
-    let counts: Record<string, number> = {};
+
+    if (!(await this.jobEnabled('notification_policy'))) return null;    let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
       const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
       counts = r[0]?.t ?? {};
+      // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
+      const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
+      if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
+      // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
+      const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
+      if (esc > 0) counts = { ...counts, escalation: Number(esc) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;
       return Object.values(counts).reduce((x, y) => x + Number(y), 0);
     });
@@ -201,8 +226,21 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (approvals > 0) result.approvalDigests = approvals;
       const digests = await this.weeklyDigest();
       if (digests > 0) result.digests = digests;
+      const daily = await this.dailyDigest();
+      if (daily > 0) result.dailyDigests = daily;
     }
     return result;
+  }
+  /** 0714 (item 12): the daily digest of what changed for each person, in-app only. Idempotent: a later run of the same day writes nothing twice. */
+  private async dailyDigest(): Promise<number> {
+    if (!(await this.jobEnabled('daily_digest'))) return 0;
+    const n = await this.runs.run('daily_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT daily_digest_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('daily digest failed');
+      await this.syslog.write('error', 'daily digest failed', {});
+      return 0;
+    }
+    return n;
   }
 
   /** The scheduled dashboard snapshots (migrations 0039, 0046); its own transaction and its own lock, so a failure leaves the other job steps alone. Returns the sites stored. */
@@ -225,6 +263,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** P4b (migration 0061): contractors_daily_alerts in its own transaction and lock; a failure is logged and leaves the other steps alone. */
   private async contractorAlerts(): Promise<number> {
+    if (!(await this.jobEnabled('contractor_alerts'))) return 0;
     try {
       return await this.db.client.$transaction(async (tx) => {
         const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.contractor_alerts')) AS ok`;
@@ -245,6 +284,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0165: the SLA escalation ladder, notify only: one in-app notification per person and task for the escalation role of an overdue task's SLA rule. A failure is logged and leaves the other steps alone. */
   private async slaEscalations(): Promise<number> {
+    if (!(await this.jobEnabled('sla_escalation'))) return 0;
     try {
       return await this.db.client.$transaction(async (tx) => {
         const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('pmis.sla_escalation')) AS ok`;
@@ -278,6 +318,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0166: the weekly digest, in-app only; the database function does nothing except on a Sunday and writes one notification per person per week. A failure is logged and leaves the other steps alone. */
   private async weeklyDigest(): Promise<number> {
+    if (!(await this.jobEnabled('weekly_digest'))) return 0;
     const n = await this.runs.run('weekly_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT weekly_digest_notify() AS n`)[0]?.n ?? 0));
     if (n === null) {
       this.log.warn('weekly digest failed');
@@ -295,6 +336,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);
+      // 0614: the run history and one audit row per rule that fired, written by the system (no actor), in the same transaction
+      await tx.$queryRaw`SELECT alert_rules_runs_record() AS n`;
       return base + kpi;
     });
     if (n === null) {
@@ -305,8 +348,32 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
+  /** 0629 (L5): the link triggers propose, never write: one proposal per trigger and source version, a notice to the entry holders of the target row. */
+  private async linkTriggers(): Promise<number> {
+    const n = await this.runs.run('link_triggers', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT link_triggers_run() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('link triggers failed');
+      await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 0702 (L8): one in-app notice per System Admin and module, the first time a module with registers has no permission grant. Notify only; grants nothing. A failure is logged and leaves the other steps alone. */
+  private async noGrantNotices(): Promise<number> {
+    if (!(await this.jobEnabled('module_no_grants'))) return 0;
+    const n = await this.runs.run('module_no_grants', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT modules_no_grants_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('module no-grants notice failed');
+      await this.syslog.write('error', 'module no-grants notice failed', {});
+      return 0;
+    }
+    return n;
+  }
+
   /** 0360 (A3): the expiry radar (permit valid to, lease expiry, billing conversion), in-app notices to the Matrix holders; lead times are the setting expiry.radar. */
   private async expiryRadar(): Promise<number> {
+    if (!(await this.jobEnabled('expiry_radar'))) return 0;
     const n = await this.runs.run('expiry_radar', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT expiry_radar_notify() AS n`)[0]?.n ?? 0));
     if (n === null) {
       this.log.warn('expiry radar failed');
@@ -318,6 +385,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0367 (P3): in-app notice to the entry holders when a register template gets a new version; the setting is templates.change_notice. */
   private async templateChanges(): Promise<number> {
+    if (!(await this.jobEnabled('template_change_notice'))) return 0;
     const n = await this.runs.run('template_change_notice', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT template_change_notify() AS n`)[0]?.n ?? 0));
     if (n === null) {
       this.log.warn('template change notice failed');
@@ -329,6 +397,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** 0362 (A9): the daily approval digest, in-app notices to the Matrix holders of what waits at their level; stale days are the setting approvals.digest. */
   private async approvalDigest(): Promise<number> {
+    if (!(await this.jobEnabled('approval_digest'))) return 0;
     const n = await this.runs.run('approval_digest', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT approval_digest_notify() AS n`)[0]?.n ?? 0));
     if (n === null) {
       this.log.warn('approval digest failed');
