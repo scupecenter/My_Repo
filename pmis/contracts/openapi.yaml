@@ -25434,10 +25434,10 @@ components:
       required: [enabled, rules, version, can_edit]
       properties:
         enabled: {type: boolean, description: Default false.}
-        since: {type: string, format: date-time, nullable: true}
+        since: {type: [string, 'null'], format: date-time}
         rules: {type: array, items: {$ref: '#/components/schemas/HandoverAutogenRuleState'}}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {nullable: true, allOf: [{$ref: '#/components/schemas/UserRef'}]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
         version: {type: integer, description: The ETag value.}
         can_edit: {type: boolean}
     HandoverAutogenInput:
@@ -25464,11 +25464,11 @@ components:
               number: {type: string}
               template_code: {type: string}
               name_en: {type: string}
-              name_ar: {type: string, nullable: true}
+              name_ar: {type: [string, 'null']}
               status: {type: string, enum: [generated, voided]}
               origin: {type: string, enum: [manual, auto]}
               edit_count: {type: integer}
-              edited_at: {type: string, format: date-time, nullable: true}
+              edited_at: {type: [string, 'null'], format: date-time}
               generated_at: {type: string, format: date-time}
               has_file: {type: boolean}
     ApiTokenSetting:

@@ -83,18 +83,18 @@ export class HandoverService {
       const due = await tx.$queryRaw<{ template_id: string; site_id: string; task_id: string }[]>(Prisma.sql`SELECT template_id, site_id, task_id FROM handover_autogen_candidates() LIMIT ${RUN_LIMIT}`);
       let made = 0;
       for (const d of due) {
-        await tx.$executeRawUnsafe('SAVEPOINT handover_item');
+        await tx.$executeRaw(Prisma.sql`SAVEPOINT handover_item`);
         try {
           const r = await tx.$queryRaw<{ j: { id?: string; skipped?: string; data?: Record<string, unknown>; html?: string; bindings?: Record<string, string> } }[]>(
             Prisma.sql`SELECT handover_autogen_one(${d.template_id}::uuid, ${d.site_id}::uuid, ${d.task_id}::uuid) AS j`);
           const g = r[0]!.j;
-          if (g.skipped || !g.id) { await tx.$executeRawUnsafe('RELEASE SAVEPOINT handover_item'); continue; }
+          if (g.skipped || !g.id) { await tx.$executeRaw(Prisma.sql`RELEASE SAVEPOINT handover_item`); continue; }
           const out = renderForm(g.html ?? '', formData(g.data ?? {}, g.bindings));
           await tx.$queryRaw(Prisma.sql`SELECT handover_autogen_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
-          await tx.$executeRawUnsafe('RELEASE SAVEPOINT handover_item');
+          await tx.$executeRaw(Prisma.sql`RELEASE SAVEPOINT handover_item`);
           made += 1;
         } catch (e) {
-          await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT handover_item');
+          await tx.$executeRaw(Prisma.sql`ROLLBACK TO SAVEPOINT handover_item`);
           this.log.warn(`handover item failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
         }
       }
