@@ -13371,7 +13371,7 @@ export interface paths {
         put?: never;
         /**
          * Accept or reject a quantity of a receipt line (0.15.3430)
-         * @description Needs the item master right of the Warehouse and a step-up. Never more than is left on the line. A rejected quantity makes a draft negative ADJ through the same call as `POST /warehouse/movements`; it goes through submit and approval.
+         * @description Needs the item master right of the Warehouse and a step-up. Never more than is left on the line. A rejected quantity goes to the quarantine with its serials; it leaves through `POST /warehouse/quarantine-exits`.
          */
         post: operations["inspectWhReceiptLine"];
         delete?: never;
@@ -16779,6 +16779,8 @@ export interface components {
             rejected?: number;
             reason?: string | null;
             note?: string | null;
+            /** @description The rejected serials of the line (they take the status Returned = quarantined). A line with serials needs as many as the rejected quantity, except a retro receipt. */
+            serials?: string[];
         };
         WhInspectResult: {
             /** Format: uuid */
@@ -16788,8 +16790,7 @@ export interface components {
             accepted: number;
             rejected: number;
             reason?: string;
-            /** Format: uuid */
-            adj_entity_id?: string;
+            serials?: string[];
         };
         /** @description 0.15.3450. Setting `warehouse.asn` (migration 3450). Off by default. */
         WhAsnState: {

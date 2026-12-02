@@ -4,7 +4,7 @@ import { useInspectWhLine, useWhInspection, useWhInspections } from '@/api/whIns
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 
-/** Warehouse > Inspection (a): the lines of posted receipts, accept or reject a quantity. A rejected quantity makes a draft negative adjustment. */
+/** Warehouse > Inspection (a): the lines of posted receipts, accept or reject a quantity. A rejected quantity goes to the quarantine with its serials. */
 export function WhInspectionQueue() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('pending');
@@ -12,10 +12,10 @@ export function WhInspectionQueue() {
   const cfg = useWhInspection();
   const save = useInspectWhLine();
   const [open, setOpen] = useState<string | null>(null);
-  const [acc, setAcc] = useState(''); const [rej, setRej] = useState(''); const [why, setWhy] = useState(''); const [note, setNote] = useState('');
+  const [acc, setAcc] = useState(''); const [rej, setRej] = useState(''); const [why, setWhy] = useState(''); const [note, setNote] = useState(''); const [sers, setSers] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="whiq-loading" />;
-  const go = (lineId: string) => save.mutate({ lineId, accepted: Number(acc) || 0, rejected: Number(rej) || 0, reason: why || null, note: note || null },
-    { onSuccess: () => { setOpen(null); setAcc(''); setRej(''); setWhy(''); setNote(''); } });
+  const go = (lineId: string) => save.mutate({ lineId, accepted: Number(acc) || 0, rejected: Number(rej) || 0, reason: why || null, note: note || null, ...(sers.trim() ? { serials: sers.split(/[\n;,]/).map((x) => x.trim()).filter(Boolean) } : {}) },
+    { onSuccess: () => { setOpen(null); setAcc(''); setRej(''); setWhy(''); setNote(''); setSers(''); } });
   return (
     <section className="card space-y-3 p-4" data-testid="wh-inspection">
       <div className="flex flex-wrap items-center gap-2"><h2 className="font-bold">{t('whInspection.queue')}</h2>
@@ -35,6 +35,7 @@ export function WhInspectionQueue() {
                 <select className="input" aria-label={t('whInspection.reason')} value={why} onChange={(e) => setWhy(e.target.value)}><option value="">{t('whInspection.reason')}</option>
                   {(cfg.data?.reject_reasons ?? []).map((x) => <option key={x} value={x}>{x}</option>)}</select>
                 <input className="input" aria-label={t('whInspection.note_l')} placeholder={t('whInspection.note_l')} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+                <textarea className="input sm:col-span-4" dir="ltr" aria-label={t('whInspection.serials')} placeholder={t('whInspection.serials')} data-testid="whiq-serials" value={sers} onChange={(e) => setSers(e.target.value)} />
                 <button type="button" className="btn btn-accent sm:col-span-4" data-testid="whiq-save" disabled={save.isPending} onClick={() => go(r.line_id)}>{t('whInspection.save')}</button>
                 {save.isError && <p role="alert" className="text-sm text-bad sm:col-span-4">{errText(save.error, t)}</p>}
               </div>)}

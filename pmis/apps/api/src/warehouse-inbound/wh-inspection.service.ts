@@ -14,14 +14,14 @@ import { DbService } from '../db/db.service';
  * Warehouse completeness (a), contract 0.15.3430, migration 3430: quality inspection on receipt.
  *   getState() / setState()  setting warehouse.inspection (enabled false by default, inspect_retro, reject_reasons): System Admin, reason, step-up, If-Match, audited
  *   queue()                  the lines of posted receipts with what was inspected (pending, partial, done); read only, row-level security applies
- *   inspect()                accept / reject (part of) a line; a rejected quantity makes a draft negative ADJ through wh_create_movement. Needs the item master right.
+ *   inspect()                accept / reject (part of) a line; a rejected quantity goes to the quarantine with its serials. Needs the item master right.
  * The stock rules are not changed by the inspection itself.
  */
 const putBody = z.object({
   enabled: z.boolean(), inspect_retro: z.boolean(), reject_reasons: z.array(z.string().trim().min(1).max(40)).max(30), reason: z.string().trim().min(3).max(1000),
 }).strict();
 const inspectBody = z.object({
-  accepted: z.number().min(0).default(0), rejected: z.number().min(0).default(0), reason: z.string().trim().max(60).nullable().optional(), note: z.string().trim().max(1000).nullable().optional(),
+  accepted: z.number().min(0).default(0), rejected: z.number().min(0).default(0), reason: z.string().trim().max(60).nullable().optional(), note: z.string().trim().max(1000).nullable().optional(), serials: z.array(z.string().trim().min(1).max(80)).max(5000).optional(),
 }).strict().refine((b) => b.accepted + b.rejected > 0, { message: 'Accepted and rejected together are above zero.', path: ['accepted'] });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -62,6 +62,6 @@ export class WhInspectionService {
     await this.access.requireAdmin('warehouse_items', 'edit');
     await this.stepUp.require(auth);
     return (await this.db.tx.$queryRaw<{ r: unknown }[]>(
-      Prisma.sql`SELECT admin_wh_inspect_line(${lineId}::uuid, ${b.accepted}::numeric, ${b.rejected}::numeric, ${b.reason ?? null}::text, ${b.note ?? null}::text) AS r`))[0]!.r;
+      Prisma.sql`SELECT admin_wh_inspect_line(${lineId}::uuid, ${b.accepted}::numeric, ${b.rejected}::numeric, ${b.reason ?? null}::text, ${b.note ?? null}::text, ${b.serials ?? null}::text[]) AS r`))[0]!.r;
   }
 }

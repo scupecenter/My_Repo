@@ -3,11 +3,12 @@
 --
 --   * Setting warehouse.inspection: enabled (false by default), inspect_retro (false: a retro receipt is not asked for inspection), reject_reasons (suggested list).
 --     Changed only through admin_set_wh_inspection.
---   * Every line of a posted receipt (PL / OPEN) is "pending" until inspected. This is derived, no row is written when a receipt posts: the stock rules are NOT changed.
+--   * Every line of a posted receipt (PL / OPEN) is "pending" until inspected. This is derived, no row is written when a receipt posts.
 --   * wh_line_inspections: one row per inspected line: qty_accepted, qty_rejected, reason, note. Accepted + rejected = the received quantity (partial inspection is
 --     saved as more than one call: the rows add up; the total can never exceed the line).
---   * A rejected quantity makes a draft negative ADJ through wh_create_movement (same rights, rules, approval and audit as any adjustment), linked on the row
---     (adj_entity_id). Nothing is posted by the inspection itself. The reason text of the ADJ names the receipt and the reject reason.
+--   * A rejected quantity goes to the QUARANTINE like a Faulty return (out of on_hand and available, into quarantine) and leaves it through the Q270 quarantine
+--     exits. Its serials follow (status Returned). While the setting is ON a line not yet inspected is held out of the available stock. wh_stock_levels is patched
+--     in place for this (single-line anchor, checked); with the setting OFF nothing is held for pending lines.
 --   * wh_inspection_queue(): pending and inspected lines with the receipt, shipment and item (read only, row level security applies).
 -- Nothing is refused for missing data. Permission: no new key; inspecting needs the item master right of the Warehouse (warehouse_items edit).
 -- New table wh_line_inspections: closed definer door, select by the visibility of the receipt line.
@@ -25,7 +26,7 @@ CREATE TABLE IF NOT EXISTS wh_line_inspections (
   qty_rejected  numeric(14,3) NOT NULL DEFAULT 0,
   reason        text,
   note          text,
-  adj_entity_id uuid,
+  serials       text[] NOT NULL DEFAULT ARRAY[]::text[],
   inspected_by  uuid,
   inspected_at  timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT wh_line_inspections_qty_chk CHECK (qty_accepted >= 0 AND qty_rejected >= 0 AND qty_accepted + qty_rejected > 0),
@@ -136,11 +137,47 @@ BEGIN
   RETURN jsonb_build_object('enabled', (public.wh_inspection_cfg() ->> 'enabled')::boolean, 'items', rows);
 END $$;
 
--- Inspect (part of) a receipt line: accepted and rejected quantities (together above zero, never above what is left on the line). A rejected quantity needs
--- nothing more, but a reason is kept; it makes a draft negative ADJ (record type adj) that goes through submit and approval like any adjustment.
-CREATE OR REPLACE FUNCTION admin_wh_inspect_line(p_line uuid, p_accepted numeric, p_rejected numeric, p_reason text, p_note text) RETURNS jsonb
+-- Quarantine semantics. A rejected quantity is held like a Faulty return: out of on_hand and available, in the quarantine, so it leaves the stock the same way
+-- (the quarantine exits of Q270: repaired, written off, returned to the supplier). While the setting is ON a line not yet inspected is held out of the available
+-- stock too. While it is OFF nothing is held for pending lines (a rejection already made stays, it is a fact of the goods). Central stock only (p_site NULL).
+CREATE OR REPLACE FUNCTION wh_insp_rejected(p_item uuid) RETURNS numeric
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT coalesce(sum(n.qty_rejected), 0) FROM public.wh_line_inspections n JOIN public.wh_movement_lines l ON l.id = n.line_id
+   JOIN public.wh_movements m ON m.id = l.movement_id WHERE l.item_id = p_item AND m.status = 'posted'
+$$;
+CREATE OR REPLACE FUNCTION wh_insp_pending(p_item uuid) RETURNS numeric
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE WHEN NOT (public.wh_inspection_cfg() ->> 'enabled')::boolean THEN 0 ELSE
+    coalesce((SELECT sum(greatest(l.qty - coalesce((SELECT sum(n.qty_accepted + n.qty_rejected) FROM public.wh_line_inspections n WHERE n.line_id = l.id), 0), 0))
+                FROM public.wh_movement_lines l JOIN public.wh_movements m ON m.id = l.movement_id AND m.kind = 'receipt' AND m.status = 'posted'
+                LEFT JOIN public.register_records r ON r.entity_id = m.entity_id AND r.register_key = 'warehouse' AND r.is_current
+               WHERE l.item_id = p_item AND ((public.wh_inspection_cfg() ->> 'inspect_retro')::boolean OR coalesce(r.data ->> 'is_retro', '') <> 'true')), 0) END
+$$;
+
+-- wh_stock_levels (central stock): on_hand and available lose the rejected quantity, available also loses the pending lines, the quarantine gains the rejected.
+-- Patched in place, single-line anchor, checked: a missing anchor stops the migration.
+DO $$
+DECLARE def text; a1 text;
+BEGIN
+  def := pg_get_functiondef('public.wh_stock_levels(uuid, uuid)'::regprocedure);
+  IF position('wh_insp_rejected' IN def) = 0 THEN
+    a1 := 'SELECT i.id, coalesce(s.oh, 0), coalesce(s.rs, 0), coalesce(s.pi, 0), coalesce(s.pr, 0), coalesce(s.oh, 0) - coalesce(s.rs, 0), coalesce(s.qu, 0), coalesce(s.qp, 0)';
+    IF position(a1 IN def) = 0 THEN RAISE EXCEPTION 'wh_stock_levels: anchor not found'; END IF;
+    def := replace(def, a1, 'SELECT i.id, coalesce(s.oh, 0) - (CASE WHEN p_site IS NULL THEN public.wh_insp_rejected(i.id) ELSE 0 END), coalesce(s.rs, 0), coalesce(s.pi, 0), coalesce(s.pr, 0), '
+      || 'coalesce(s.oh, 0) - coalesce(s.rs, 0) - (CASE WHEN p_site IS NULL THEN public.wh_insp_rejected(i.id) + public.wh_insp_pending(i.id) ELSE 0 END), '
+      || 'coalesce(s.qu, 0) + (CASE WHEN p_site IS NULL THEN public.wh_insp_rejected(i.id) ELSE 0 END), coalesce(s.qp, 0)');
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- Inspect (part of) a receipt line: accepted and rejected quantities (together above zero, never above what is left on the line). The rejected quantity goes to
+-- the quarantine (see above). Its serials follow: p_serials names the rejected serials of the line (they must be on the line and In Stock); they take the status
+-- 'Returned' (= quarantined, as a Faulty return), so the quarantine exits move them on. A line with serials needs exactly as many serials as the rejected
+-- quantity, except for a retro receipt (fewer or none are allowed there, they are added later).
+CREATE OR REPLACE FUNCTION admin_wh_inspect_line(p_line uuid, p_accepted numeric, p_rejected numeric, p_reason text, p_note text, p_serials text[] DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE ln public.wh_movement_lines%ROWTYPE; m public.wh_movements%ROWTYPE; done_q numeric; why text := nullif(btrim(coalesce(p_reason, '')), ''); adj uuid; mid uuid; r public.wh_line_inspections%ROWTYPE;
+DECLARE ln public.wh_movement_lines%ROWTYPE; m public.wh_movements%ROWTYPE; done_q numeric; why text := nullif(btrim(coalesce(p_reason, '')), ''); r public.wh_line_inspections%ROWTYPE;
+        sers text[] := coalesce(p_serials, ARRAY[]::text[]); sn text; retro boolean;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('warehouse_items', true);
@@ -157,22 +194,32 @@ BEGIN
   IF done_q + p_accepted + p_rejected > ln.qty THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'More than the line: ' || trim_scale(ln.qty) || ' received, ' || trim_scale(done_q) || ' already inspected.'));
   END IF;
-  IF p_rejected > 0 THEN
-    mid := public.wh_create_movement('adj'::text, NULL::uuid,
-      jsonb_build_object('reason', left('Inspection reject of receipt ' || coalesce(m.doc_no, '') || coalesce(': ' || why, ''), 200)),
-      jsonb_build_array(jsonb_build_object('item_id', ln.item_id, 'qty', -p_rejected)));
-    SELECT entity_id INTO adj FROM public.wh_movements WHERE id = mid;
+  SELECT coalesce(rr.data ->> 'is_retro', '') = 'true' INTO retro FROM public.register_records rr WHERE rr.entity_id = m.entity_id AND rr.register_key = 'warehouse' AND rr.is_current;
+  IF cardinality(sers) > 0 AND p_rejected = 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Serials are named only with a rejected quantity.')); END IF;
+  IF p_rejected > 0 AND cardinality(ln.serials) > 0 THEN
+    IF cardinality(sers) > p_rejected OR (cardinality(sers) <> p_rejected AND NOT coalesce(retro, false)) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Name the ' || trim_scale(p_rejected) || ' rejected serials of this line.'));
+    END IF;
   END IF;
-  INSERT INTO public.wh_line_inspections (line_id, qty_accepted, qty_rejected, reason, note, adj_entity_id, inspected_by)
-  VALUES (p_line, p_accepted, p_rejected, why, nullif(btrim(coalesce(p_note, '')), ''), adj, public.app_actor()) RETURNING * INTO r;
+  FOREACH sn IN ARRAY sers LOOP
+    IF NOT (sn = ANY (ln.serials)) THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The serial is not on this line: ' || left(sn, 80))); END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.warehouse_serials w WHERE w.item_id = ln.item_id AND w.serial_no = sn AND w.status = 'In Stock') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The serial is not In Stock: ' || left(sn, 80)));
+    END IF;
+  END LOOP;
+  IF cardinality(sers) > 0 THEN
+    UPDATE public.warehouse_serials SET status = 'Returned' WHERE item_id = ln.item_id AND serial_no = ANY (sers) AND status = 'In Stock';
+  END IF;
+  INSERT INTO public.wh_line_inspections (line_id, qty_accepted, qty_rejected, reason, note, serials, inspected_by)
+  VALUES (p_line, p_accepted, p_rejected, why, nullif(btrim(coalesce(p_note, '')), ''), sers, public.app_actor()) RETURNING * INTO r;
   PERFORM public.log_audit_write('wh_receipt_inspect', 'wh_movement', m.id::text, NULL, to_jsonb(r), why);
-  RETURN jsonb_strip_nulls(jsonb_build_object('id', r.id, 'line_id', r.line_id, 'accepted', r.qty_accepted, 'rejected', r.qty_rejected, 'reason', r.reason, 'adj_entity_id', r.adj_entity_id));
+  RETURN jsonb_strip_nulls(jsonb_build_object('id', r.id, 'line_id', r.line_id, 'accepted', r.qty_accepted, 'rejected', r.qty_rejected, 'reason', r.reason, 'serials', to_jsonb(r.serials)));
 END $$;
 
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION wh_inspection_state(), admin_set_wh_inspection(jsonb, text, integer), wh_inspection_queue(text, integer),
-      admin_wh_inspect_line(uuid, numeric, numeric, text, text) TO pmis_app;
+      admin_wh_inspect_line(uuid, numeric, numeric, text, text, text[]) TO pmis_app;
   END IF;
 END $$;

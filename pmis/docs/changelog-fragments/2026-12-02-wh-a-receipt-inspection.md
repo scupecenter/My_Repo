@@ -1,1 +1,1 @@
-WH-A: Quality inspection on receipt (setting off by default, Warehouse > Inspection, rejected quantity makes a draft negative adjustment). Migration 3430, contract 0.15.3430. New table wh_line_inspections.
+WH-A: Quality inspection on receipt (setting off by default, Warehouse > Inspection). A rejected quantity goes to the quarantine with its serials; lines not yet inspected are held out of the available stock while the setting is on. Migration 3430, contract 0.15.3430. New table wh_line_inspections.
