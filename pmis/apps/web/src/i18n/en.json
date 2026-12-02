@@ -10563,7 +10563,16 @@
     "rule_to": "To (the draft)",
     "rule_cap": "Drafts a day",
     "rule_add": "Add draft rule",
-    "rule_help": "When a record of the linked register is approved, one entry draft opens in this register with the link back to it and the copied field. The draft is never submitted or approved for anyone, and the entry holders are told. It acts on approvals made after you switch it on, at most once per record, and a rule that would loop back to a register is refused. A new rule is off until you switch it on."
+    "rule_help": "When a record of the linked register is approved, one entry draft opens in this register with the link back to it and the copied field. The draft is never submitted or approved for anyone, and the entry holders are told. It acts on approvals made after you switch it on, at most once per record, and a rule that would loop back to a register is refused. A new rule is off until you switch it on.",
+    "draft_kind_state": "{{from}} record moves to {{state}} → draft in {{to}}",
+    "rule_event": "When",
+    "event_approved": "The linked record is approved",
+    "event_state": "The linked record moves to a state",
+    "rule_state": "State",
+    "state_entry": "returned for correction",
+    "state_in_review": "in review",
+    "state_in_approval": "in approval",
+    "state_voided": "voided"
   },
   "linkProposals": {
     "title": "Proposed updates",

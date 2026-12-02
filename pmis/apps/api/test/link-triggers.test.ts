@@ -126,3 +126,48 @@ describe('link rule that opens a draft (migration 3905, Q7)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('link rule on the event "linked record moves to a state" (migration 3906, Q6)', () => {
+  it('opens one entry draft when the linked record moves to the chosen state, and only then', async () => {
+    const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
+        JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
+       WHERE k.is_active AND k.register_key <> k.target_register ORDER BY k.sort_order, k.register_key, k.field_code LIMIT 1`)).rows[0] as { register_key: string; field_code: string; target_register: string } | undefined;
+    expect(pick, 'a declared link between two registers').toBeTruthy();
+    const k = pick!;
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    const site = await makeSite(db, REGION, { prefix: 'LSE' });
+    const mk = async (code: string) => (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), $1, $2, $3, false, false, 'entry', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+      [k.target_register, site.id, REGION, adminId, JSON.stringify({ code })])).rows[0] as { id: string; entity_id: string };
+    const drafts = async (entity: string) => (await db.query(`SELECT state FROM register_records WHERE register_key = $1 AND data ->> $2 = $3`, [k.register_key, k.field_code, entity])).rows;
+
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"event_kind":"target_state_changed"}'::jsonb, false, 'No state given') AS j`, [k.register_key, k.field_code]), /./);
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"event_kind":"target_state_changed","to_state":"approved"}'::jsonb, false, 'Approved is the other event') AS j`, [k.register_key, k.field_code]), /./);
+    const id = (await db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"event_kind":"target_state_changed","to_state":"in_review"}'::jsonb, false, 'Add the state rule') AS j`, [k.register_key, k.field_code])).rows[0].j.id as string;
+    const row = async () => ((await db.query('SELECT link_triggers_json() AS j')).rows[0].j.triggers as J[]).find((x) => x.id === id)!;
+    expect(await row()).toMatchObject({ enabled: false, event_kind: 'target_state_changed', params: { to_state: 'in_review' } });
+
+    const a = await mk('LSE-A');
+    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [a.id]);
+    expect(await drafts(a.entity_id)).toHaveLength(0);              // off: nothing opens
+    await db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review"}'::jsonb, true, 'Switch the state rule on') AS j`, [id]);
+    const dry = (await db.query('SELECT link_trigger_preview($1::uuid) AS j', [id])).rows[0].j as J;
+    expect(dry).toMatchObject({ dry_run: true, event_kind: 'target_state_changed', to_state: 'in_review' });
+
+    const b = await mk('LSE-B');
+    await db.query(`UPDATE register_records SET state = 'in_approval' WHERE id = $1`, [b.id]);
+    expect(await drafts(b.entity_id)).toHaveLength(0);              // another state: nothing
+    await db.query(`UPDATE register_records SET state = 'entry' WHERE id = $1`, [b.id]);
+    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [b.id]);
+    const opened = await drafts(b.entity_id);
+    expect(opened).toEqual([{ state: 'entry' }]);                   // one draft, never submitted
+    await db.query(`UPDATE register_records SET state = 'entry' WHERE id = $1`, [b.id]);
+    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [b.id]);
+    expect(await drafts(b.entity_id)).toHaveLength(1);              // once per rule and record
+    await db.query('ROLLBACK');
+  });
+});
+
