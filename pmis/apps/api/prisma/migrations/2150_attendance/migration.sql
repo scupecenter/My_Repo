@@ -7,7 +7,8 @@
 --   Clock-out: always recorded (never trapped); the on-site flag is computed, and is NULL when the reading is worse than the floor.
 -- PUNCH EVENTS ONLY. No continuous tracking: the two readings are the only coordinates stored, and only when the person presses the button.
 -- NO EDITS. The raw punch columns can never change (trigger). Only an admin adjustment (reason, audited, kept in attendance_adjustments) moves the effective times.
--- NO NEW PERMISSION KEY, NO ROLE, NO TABLE GRANT TO pmis_app. Every door is a SECURITY DEFINER function. Settings and reports need admin.settings (existing key).
+-- PERMISSION: one new key, attendance.read (module attendance, action view; approved by the owner 2026-12-02): reads the daily report and payroll figures of the regions of the grant.
+--   Settings, off-site decisions and adjustments stay admin.settings. No role, no table grant to pmis_app. Every door is a SECURITY DEFINER function.
 -- SETTING `attendance.config` (guarded by the same door as every setting): enabled (default false), radius_m, site_radius {site_id: m}, beyond_radius refuse|mark_off_site,
 --   off_site_approval, accuracy_floor_m, shifts [{code,start,end,grace_min}].
 
@@ -332,12 +333,29 @@ BEGIN
   RETURN public.attendance_entry_json(e);
 END $$;
 
--- Admin: the daily report. Late minutes = after the shift start plus its grace, in the business time zone. Holiday and workday from the default work calendar.
+-- Who reads the reports: a System Admin (admin.settings) reads every region; a holder of attendance.read (module attendance, action view) reads the regions of that grant.
+-- Returns NULL for every region, the list of regions otherwise; raises action_forbidden for nobody.
+CREATE OR REPLACE FUNCTION attendance_read_scope() RETURNS integer[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE regs integer[];
+BEGIN
+  IF public.app_actor() IS NULL THEN PERFORM public.wf_err('action_forbidden', '{}'::jsonb); END IF;
+  BEGIN
+    PERFORM public.calc_require_admin('admin.settings', false);
+    RETURN NULL;
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+  regs := public.wf_actor_regions('attendance', 'view');
+  IF regs IS NOT NULL AND cardinality(regs) = 0 THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need attendance.read.')); END IF;
+  RETURN regs;
+END $$;
+
+-- The daily report (admin.settings or attendance.read). Late minutes = after the shift start plus its grace, in the business time zone. Holiday and workday from the default work calendar.
 CREATE OR REPLACE FUNCTION attendance_daily(p_date date, p_site uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.attendance_cfg(); tz text := public.attendance_tz(); hol text; rows jsonb;
+DECLARE cfg jsonb := public.attendance_cfg(); tz text := public.attendance_tz(); hol text; rows jsonb; regs integer[];
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', false);
+  regs := public.attendance_read_scope();
   IF p_date IS NULL THEN RAISE EXCEPTION 'date is required' USING ERRCODE = 'check_violation'; END IF;
   SELECT h.name INTO hol FROM public.holidays h WHERE h.calendar_id = public.cal_default() AND h.date = p_date LIMIT 1;
   SELECT coalesce(jsonb_agg(r.j ORDER BY r.nm, r.ts), '[]'::jsonb) INTO rows FROM (
@@ -347,17 +365,17 @@ BEGIN
         'late_min', coalesce((SELECT greatest(0, (extract(hour FROM (coalesce(e.adj_in_at, e.in_at) AT TIME ZONE tz)::time)::integer * 60 + extract(minute FROM (coalesce(e.adj_in_at, e.in_at) AT TIME ZONE tz)::time)::integer)
                               - (extract(hour FROM (sh ->> 'start')::time)::integer * 60 + extract(minute FROM (sh ->> 'start')::time)::integer) - (sh ->> 'grace_min')::integer)
                       FROM jsonb_array_elements(cfg -> 'shifts') sh WHERE sh ->> 'code' = e.shift_code), 0)) AS j
-    FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id
-    WHERE e.local_date = p_date AND (p_site IS NULL OR e.site_id = p_site)) r;
+    FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id JOIN public.sites st ON st.id = e.site_id
+    WHERE e.local_date = p_date AND (p_site IS NULL OR e.site_id = p_site) AND (regs IS NULL OR st.region_id = ANY (regs))) r;
   RETURN jsonb_build_object('date', p_date, 'is_workday', public.cal_is_workday(p_date), 'holiday', hol, 'rows', rows);
 END $$;
 
--- Admin: the monthly payroll figures per person. Payable minutes: closed entries that are not waiting for or refused by the off-site decision.
+-- The monthly payroll figures per person (admin.settings or attendance.read). Payable minutes: closed entries that are not waiting for or refused by the off-site decision.
 CREATE OR REPLACE FUNCTION attendance_payroll(p_month text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a date; b date;
+DECLARE a date; b date; regs integer[];
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', false);
+  regs := public.attendance_read_scope();
   IF p_month IS NULL OR p_month !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' THEN RAISE EXCEPTION 'month is YYYY-MM' USING ERRCODE = 'check_violation'; END IF;
   a := (p_month || '-01')::date; b := (a + interval '1 month')::date - 1;
   RETURN jsonb_build_object('month', p_month, 'rows', coalesce((
@@ -374,8 +392,8 @@ BEGIN
         count(*) FILTER (WHERE e.approval = 'rejected')::integer AS rej,
         count(*) FILTER (WHERE e.out_at IS NULL)::integer AS opn,
         count(*) FILTER (WHERE e.adjusted)::integer AS adj
-      FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id
-      WHERE e.local_date BETWEEN a AND b GROUP BY e.user_id, u.display_name, u.email) g), '[]'::jsonb));
+      FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id JOIN public.sites st ON st.id = e.site_id
+      WHERE e.local_date BETWEEN a AND b AND (regs IS NULL OR st.region_id = ANY (regs)) GROUP BY e.user_id, u.display_name, u.email) g), '[]'::jsonb));
 END $$;
 
 -- Data reset coverage: the entries are about people, not sites. KEEP, next to absences (the same reason). data_reset_plan() is patched in place, once, and raises when the anchor is gone.
@@ -402,7 +420,7 @@ BEGIN
   GRANT SELECT, UPDATE ON public.attendance_entries, public.attendance_adjustments TO pmis_reset_owner;
   FOREACH f IN ARRAY ARRAY['attendance_cfg()', 'attendance_site_radius(uuid)', 'attendance_config_get()', 'attendance_config_set(jsonb,integer,text)', 'attendance_my_sites()',
                            'attendance_entry_json(public.attendance_entries)', 'attendance_clock_in(uuid,numeric,numeric,numeric)', 'attendance_clock_out(numeric,numeric,numeric)',
-                           'attendance_today()', 'attendance_decide(uuid,boolean,text)', 'attendance_adjust(uuid,timestamptz,timestamptz,text)', 'attendance_daily(date,uuid)', 'attendance_payroll(text)'] LOOP
+                           'attendance_today()', 'attendance_read_scope()', 'attendance_decide(uuid,boolean,text)', 'attendance_adjust(uuid,timestamptz,timestamptz,text)', 'attendance_daily(date,uuid)', 'attendance_payroll(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

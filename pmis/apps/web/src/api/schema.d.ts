@@ -225,7 +225,7 @@ export interface paths {
         };
         /**
          * Daily attendance report
-         * @description 0.15.2150. admin.settings. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
+         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
          */
         get: operations["getAttendanceDaily"];
         put?: never;
@@ -245,7 +245,7 @@ export interface paths {
         };
         /**
          * Monthly payroll figures per person
-         * @description 0.15.2150. admin.settings. Payable minutes count closed entries that are not pending or rejected.
+         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
          */
         get: operations["getAttendancePayroll"];
         put?: never;
@@ -265,7 +265,7 @@ export interface paths {
         };
         /**
          * Monthly payroll as a CSV file
-         * @description 0.15.2150. admin.settings. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
          */
         get: operations["getAttendancePayrollCsv"];
         put?: never;

@@ -68,7 +68,7 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
   const radius = list.find((s) => s.site_id === chosen)?.radius_m;
 
   return (
-    <section className={`card space-y-3 p-4 text-center${compact ? ' text-sm' : ''}`} data-testid="att-card">
+    <section className={`card sticky bottom-2 z-10 space-y-3 p-4 text-center shadow-lg md:static md:shadow-none${compact ? ' text-sm' : ''}`} data-testid="att-card">
       {open ? (
         <>
           <p data-testid="att-since">{t('att.since', { time: hhmm(open.in_at), site: open.site_code ?? '' })}</p>

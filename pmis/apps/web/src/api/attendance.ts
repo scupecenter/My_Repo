@@ -42,4 +42,11 @@ export const useDecideAttendance = () => {
     onSettled: inv,
   });
 };
+export const useAdjustAttendance = () => {
+  const inv = useInvalidate();
+  return useMutation<AttendanceEntry, ApiError, { id: string; in_at?: string; out_at?: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/admin/attendance/entries/${id}/adjust`, { body }),
+    onSettled: inv,
+  });
+};
 export const attendanceCsvUrl = (apiBase: string, month: string) => `${apiBase}/admin/attendance/payroll.csv?month=${encodeURIComponent(month)}`;

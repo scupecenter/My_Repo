@@ -33,8 +33,8 @@ One component, `AttendanceClockCard`, used on the Attendance page, the site page
 7. Wording: "Out of range", never "you are not at the site".
 8. A person with no clock-out stays open; an admin adjusts after the clock-out.
 
-## For Ahmed's decision (nothing shipped for these)
-- No new permission key and no role. Settings, reports, decisions and adjustments use the existing `admin.settings`. Recommendation: later add `attendance.view` (reports, scoped by region) and `attendance.manage` (decide, adjust) so site managers can read their region without System Admin. Needs his yes.
+## For Ahmed's decision (nothing shipped for these; the permission key was decided and is shipped)
+- DECIDED (owner, 2026-12-02): one new key, `attendance.read` (module attendance, action view), for the daily report and payroll figures, scoped to the regions of the grant. No `attendance.manage`: settings, off-site decisions and adjustments stay `admin.settings`. No role.
 - No table-access widening. Nothing is granted to the app role.
 - Open: a nav entry (Connect > Attendance) needs the nav catalogue row and the Connect page, which are not on main yet. The card works on the site and task pages without it.
 - Open: timesheet (#1168), workload and plan link points, pending the integration review.

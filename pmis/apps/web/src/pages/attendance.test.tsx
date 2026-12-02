@@ -108,4 +108,24 @@ describe('M4 Attendance', () => {
     await userEvent.setup().click(await screen.findByTestId('att-in'));
     expect((await screen.findByTestId('att-error')).textContent).toMatch(/cannot give a position/);
   });
+
+  it('an admin adjusts a closed punch with a reason; the row shows it', async () => {
+    await signIn('pm');
+    const first = renderApp(<App />, { route: '/admin/settings/screens/attendance' });
+    await enable();
+    first.unmount();
+    at(MOCK_ATT_SITE.latitude, MOCK_ATT_SITE.longitude);
+    const page = renderApp(<App />, { route: '/attendance' });
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('att-in'));
+    await u.click(await screen.findByTestId('att-out'));
+    await screen.findByTestId('att-in');
+    page.unmount();
+    renderApp(<App />, { route: '/admin/settings/screens/attendance' });
+    const btn = await screen.findByTestId(/^atts-adjust-/);
+    await u.click(btn);
+    await u.type(await screen.findByTestId('atts-adjust-reason'), 'forgot to clock out');
+    await u.click(screen.getByTestId('atts-adjust-submit'));
+    await waitFor(() => expect(screen.queryByTestId('atts-adjust')).toBeNull());
+  });
 });

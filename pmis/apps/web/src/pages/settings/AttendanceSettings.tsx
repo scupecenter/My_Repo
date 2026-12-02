@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { attendanceCsvUrl, useAttendanceConfig, useAttendanceDaily, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig } from '@/api/attendance';
+import { attendanceCsvUrl, useAdjustAttendance, useAttendanceConfig, useAttendanceDaily, useDecideAttendance, useSaveAttendanceConfig, type AttendanceConfig, type AttendanceEntry } from '@/api/attendance';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -74,6 +74,9 @@ function DailyCard() {
   const q = useAttendanceDaily(date);
   const decide = useDecideAttendance();
   const [pick, setPick] = useState<{ id: string; approve: boolean } | null>(null);
+  const adjust = useAdjustAttendance();
+  const [adj, setAdj] = useState<{ e: AttendanceEntry; inAt: string; outAt: string } | null>(null);
+  const local = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
   return (
     <section className="card space-y-3 p-4" data-testid="atts-daily">
       <h2 className="font-bold">{t('atts.daily')}</h2>
@@ -89,10 +92,19 @@ function DailyCard() {
                   <td>{r.out_at ? new Date(r.out_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}</td><td>{r.late_min ?? 0}</td>
                   <td>{r.approval === 'pending' ? (<>
                     <button type="button" className="btn" data-testid={`atts-approve-${r.id}`} onClick={() => setPick({ id: r.id, approve: true })}>{t('atts.approve')}</button>
-                    <button type="button" className="btn" data-testid={`atts-reject-${r.id}`} onClick={() => setPick({ id: r.id, approve: false })}>{t('atts.reject')}</button></>) : !r.in_on_site ? t(`att.approval_${r.approval}`) : ''}</td>
+                    <button type="button" className="btn" data-testid={`atts-reject-${r.id}`} onClick={() => setPick({ id: r.id, approve: false })}>{t('atts.reject')}</button></>) : !r.in_on_site ? t(`att.approval_${r.approval}`) : ''}
+                    {r.out_at && <button type="button" className="btn" data-testid={`atts-adjust-${r.id}`} onClick={() => setAdj({ e: r, inAt: local(r.in_at), outAt: local(r.out_at) })}>{t('atts.adjust')}</button>}</td>
                 </tr>))}</tbody></table></div>
           )}
         </>
+      )}
+      {adj && (
+        <FormDialog open onClose={() => setAdj(null)} testid="atts-adjust" title={t('atts.adjust')} busy={adjust.isPending} error={adjust.isError ? errText(adjust.error, t) : null}
+          onSubmit={(reason) => adjust.mutate({ id: adj.e.id, in_at: new Date(adj.inAt).toISOString(), out_at: new Date(adj.outAt).toISOString(), reason }, { onSuccess: () => setAdj(null) })}>
+          <label className="block text-sm">{t('atts.in')}<input type="datetime-local" className="input mt-1 block" data-testid="atts-adjust-in" value={adj.inAt} onChange={(e) => setAdj({ ...adj, inAt: e.target.value })} /></label>
+          <label className="block text-sm">{t('atts.out')}<input type="datetime-local" className="input mt-1 block" data-testid="atts-adjust-out" value={adj.outAt} onChange={(e) => setAdj({ ...adj, outAt: e.target.value })} /></label>
+          <p className="text-xs text-mute">{t('atts.adjust_note')}</p>
+        </FormDialog>
       )}
       {pick && (
         <FormDialog open onClose={() => setPick(null)} testid="atts-decide" title={t(pick.approve ? 'atts.approve' : 'atts.reject')} busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}

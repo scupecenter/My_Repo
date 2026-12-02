@@ -82,10 +82,14 @@ export const attendanceHandlers = [
     e.approval = b.approve ? 'approved' : 'rejected';
     return HttpResponse.json(e);
   }),
-  http.post(`${B}/admin/attendance/entries/:id/adjust`, async ({ params }) => {
+  http.post(`${B}/admin/attendance/entries/:id/adjust`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const e = entries.find((x) => x.id === params.id);
     if (!e) return problem(404, 'not_found', 'The entry does not exist.');
+    const b = (await request.json()) as { in_at?: string; out_at?: string };
+    if (!e.out_at) return problem(412, 'precondition_failed', 'The person is still clocked in. Adjust after the clock-out.');
+    if (b.in_at) e.in_at = b.in_at;
+    if (b.out_at) e.out_at = b.out_at;
     e.adjusted = true;
     return HttpResponse.json(e);
   }),
