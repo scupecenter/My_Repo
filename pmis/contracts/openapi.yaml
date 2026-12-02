@@ -16406,6 +16406,23 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/defaults:
+    get:
+      tags: [settings]
+      operationId: getSettingsDefaults
+      summary: Which saved settings differ from what the system shipped with (0.15.1391)
+      description: |
+        0.15.1391 (migration 1391, mirror `db/sql/1391_settings_defaults.sql`). Read only. For every setting that has been saved at least once and whose first audit row carries a
+        value before: `default` (that value, the one the system shipped with) and `changed` (the value now differs from it). A setting never saved is not listed (it is at its default).
+        The audit rows the saves already write are read; nothing is written. Needs `admin.settings` view (403 `module_forbidden` otherwise), the same right as the screens.
+      responses:
+        '200':
+          description: The shipped values and whether each was changed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsDefaults'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/change-log:
     get:
       tags: [settings]
@@ -35279,6 +35296,20 @@ components:
         version: { type: integer, minimum: 0 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    SettingsDefaults:
+      description: '0.15.1391. The shipped value of each saved setting and whether it was changed.'
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, default, changed]
+            properties:
+              key: { type: string, description: 'The setting key (the audit entity id), for example ui.features.' }
+              default: { description: 'The value before the first saved change (the version counter and the catalogue left out).' }
+              changed: { type: boolean }
     SettingsChangeLog:
       description: '0.15.433. The change log of the Dashboard settings or the Goals settings.'
       type: object
