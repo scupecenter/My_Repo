@@ -41,6 +41,8 @@ info:
 
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
+    - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
+    - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
@@ -280,6 +282,7 @@ info:
     - 0.15.955 (2026-11-29): auto-number register columns (decision 5 item 2; migration 0955, mirror `db/sql/954_register_auto_number.sql`). Additive. `RegisterColumnType` gains `auto_number`; create and patch take `auto_number` (`RegisterColumnAutoNumber`: prefix, pad, yearly, start) and `RegisterColumn.auto_number` returns it. A new record without a value gets the next number; people cannot type it (derived). No new table, no permission change.
     - 0.15.954 (2026-11-29): formula expressions for computed register columns (decision 5 item 2; migration 0954, mirror `db/sql/953_register_formula_expr.sql`). Additive. `RegisterColumnFormula` is either the two-column form (`op`, `a`, `b`, unchanged) or `{expr}`: a tree of `{field}`, `{const}` and `{op: add|sub|mul|div|min|max|round, args, digits?}` over the active number columns of the register (at most 40 parts and 6 levels; a missing value or a division by zero leaves the cell empty; the result is rounded to 4 decimals). No new table, no permission change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
+    - 0.15.595 (2026-11-28): resource capacity planning (migration 0666, mirror `db/sql/665_capacity_plan.sql`). Additive. `GET /capacity/plan` (the weekly load per region and skill: capacity days against the demand of the open tasks, by planned date else due date, with the effort entered per task definition; `region_id` filter; needs `sites` and `reports` view, region scoped) and `GET`/`PUT /settings/capacity-plan` (setting `capacity.plan`: skills, crews per region, effort per task definition, days per week, utilization, horizon; written by a System Admin or an all-regions delegate of `settings` edit with a reason, step-up and If-Match, audited `capacity_plan_update`). New navigation entry `capacity`.
     - 0.15.68 (2026-11-24): W8 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 201; renumbered from 0.15.64 at the merge with main, which holds 0.15.62 to 0.15.67). Additive. (1) The search parameter `SiteSearch` (`q`) of the site-data lists reads a pasted list: two or more tokens separated by spaces, new lines, tabs, commas or semicolons match Site ID or Site Owner ID exactly, ignoring case, one row per site; at most 1000 distinct codes (422 `too_many_codes` at `/q`). One token keeps the "contains" search. `GET /sites` and `GET /site-master/{menu}/rows` (new `q`) read it on the server, so paging, counts and Export follow it. (2) `search` (`PastedSearch`: `pasted`, `found`, `not_found`) in the answer when `q` is a list; a code is found when it names a site the caller may see on the screen (region scope, row security), whatever the other filters. (3) `counts` (`ListCounts`: `total` every row the caller may see on the screen, `filtered` the rows matching the filters and the search) in the answer of `GET /sites`; `GET /site-master/{menu}/rows` already had both. (4) `GET`/`PUT /settings/table-display` (migration 0148, mirror `db/sql/147_table_display_settings.sql`): the defaults of the Display menu (`TableDisplay`: size, align, density, wrap, zebra), read by every signed-in user, written by a System Admin or an all-regions delegate of `admin.settings` with a reason and If-Match, audited. (5) `SavedViewColumns.density` takes `normal` and `SavedViewColumns.display` keeps the Display options of a view. (6) The same `q`, `counts` and `search` on `GET /registers/{register_key}/records`, `GET /approvals` and `GET /me/tasks`; the last two also take the `filter` tree (the whitelist of `tasks-board`).
     - 0.15.561 (2026-11-28): item 9, the group summary row of grouped tables. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `groupbar` (default true): the count and a status distribution bar on every group header of a grouped table, on the same framework as text size, wrap and zebra rows (organization default in Settings > Screens > Tables, personal choice per screen in the Layout panel). Migration 0652 (mirror `db/sql/651_group_summary_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.67 (2026-11-24): My Work > Daily Plan, the daily progress and the plan of the next working day (plan W7, owner decisions 2026-11-23; migration 0149, mirror `db/sql/148_daily_plan.sql`; CHANGELOG 203; 0.15.62 to 0.15.66 are used by other branches). Additive. New tag `daily-plan`: (1) `GET /daily-plans?date=&region_id=` returns one plan per region per day for the regions the caller sees (the Project Manager and the System Admins see all), with the auto-filled rows (Site Master: Site ID, Tower Owner, Owner ID, Latitude, Longitude, Region, Site Type, SOW; the Procurement assignment of the day: Vendor / Contractor and AAT SE; a CW permit or B3: Access Valid; tasks and field work of the day: Planned Work and Actual Work), the manual values over them, Reason and Remark, the counts and the flags `below_target` and `reason_missing`, plus `next_working_day` (weekend Friday and Saturday, holidays of the calendar). (2) `PATCH`, `POST` and `DELETE` under `/daily-plans/{date}/regions/{region_id}/sites` change a row, add a site or remove one: `view` on `daily_plan` or `sites` for the region and L1 of the new Matrix row `daily_plan` (or a System Admin), `If-Match` = the plan version (`0` before the first change), a row below target without a reason is 422 (`/reason` `required`), a locked day is 409 `plan_locked`, every change audited with before and after. (3) `POST .../lock` (L2 of the row or a System Admin; 422 with the sites that lack a reason) freezes the day; `POST .../unlock` is an admin override (System Admin or a delegate of `overrides.unlock` for the region, reason, step-up, flagged). (4) `GET /daily-plans/export` downloads both tables as one Excel sheet in the exact column order of the owner's sheet (`export` on `daily_plan` or `sites` per region, audited). Reading needs `view` on `daily_plan` or `sites` for the region, as the menu does. (5) `GET`/`PUT /settings/daily-plan`: visible columns and their order per tab, default region scope, automatic lock time, reminder hour (System Admin or an all-regions `admin.settings` delegate, reason, `If-Match`, closed body). The automatic lock and the reminder (notification kind `daily_plan_reminder`) run in the background job.
@@ -774,6 +777,54 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NotificationPersonalSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /admin/notification-escalation:
+    get:
+      tags: [notifications]
+      operationId: getNotificationEscalation
+      summary: Notify-only escalation steps (System Admin)
+      description: 0.15.1010. Unread notices of a kind are passed up the manager line (`to_manager`, one person per step up to `max_steps`) or to the holders of a role (`to_role`, one step), only to people whose role assignment covers the record. Empty by default (off). The ETag is the version.
+      responses:
+        '200':
+          description: The steps.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationEscalation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationEscalation
+      summary: Replace the escalation steps (audited, reason required)
+      description: 0.15.1010. Send `If-Match`. The whole list is replaced; an empty list turns escalation off.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [steps, reason]
+              properties:
+                steps:
+                  type: array
+                  maxItems: 20
+                  items: {$ref: '#/components/schemas/NotificationEscalationStep'}
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationEscalation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -13263,6 +13314,71 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /capacity/plan:
+    get:
+      tags: [insights]
+      operationId: getCapacityPlan
+      summary: The weekly capacity against the planned tasks, per region and skill (0.15.595)
+      description: 'Capacity = crew size x days per week x utilization, split evenly over the crew skills. Demand = open tasks (locked, open, entry, in review, in approval; not N/A) by planned date, else due date (late ones count in the first week), times the person-days entered for the task definition. Tasks without an effort entry are counted per week in `unestimated`. A cell is `ok` up to 85 %, `tight` up to 100 %, `over` above, `none` when empty. Region scoped like the reports.'
+      x-db-path: task_instances
+      parameters:
+      - name: region_id
+        in: query
+        required: false
+        schema: { $ref: '#/components/schemas/RegionId' }
+      responses:
+        '200':
+          description: The plan.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CapacityPlan'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/capacity-plan:
+    get:
+      tags: [settings]
+      operationId: getCapacityPlanSettings
+      summary: The capacity planning settings (skills, crews, efforts) (0.15.595)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+      x-db-path: capacity_plan_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CapacityPlanSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setCapacityPlanSettings
+      summary: Set the capacity planning settings (reason, step-up, If-Match, audited) (0.15.595)
+      description: 'A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (a crew skill or an effort skill must be in the skills list, crew ids and task codes are unique); saving the values in force is 409 `invalid_transition`. Audited `capacity_plan_update`.'
+      x-step-up: true
+      x-db-path: admin_set_capacity_plan
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CapacityPlanInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CapacityPlanSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/login-page:
     get:
       tags: [settings]
@@ -25512,6 +25628,22 @@ components:
             allow_personal: { type: boolean }
             allow_dnd: { type: boolean }
             dedupe_minutes: { type: integer }
+    NotificationEscalationStep:
+      type: object
+      additionalProperties: false
+      required: [kind, after_hours]
+      properties:
+        kind: { type: string, pattern: '^[a-z][a-z0-9_]{0,60}$' }
+        after_hours: { type: integer, minimum: 1, maximum: 720 }
+        to_manager: { type: boolean, description: 'The default target: the manager line (users.manager_id).' }
+        to_role: { type: string, maxLength: 80, description: 'A role code or English name; one step.' }
+        max_steps: { type: integer, minimum: 1, maximum: 5 }
+    NotificationEscalation:
+      type: object
+      required: [version, steps]
+      properties:
+        version: { type: integer }
+        steps: { type: array, items: {$ref: '#/components/schemas/NotificationEscalationStep'} }
     NotificationPersonalSettings:
       type: object
       required: [allow_personal, allow_dnd, dedupe_minutes, decision_retention_days, version]
@@ -33819,6 +33951,93 @@ components:
         enabled: { type: boolean }
         items: { type: array, items: { $ref: '#/components/schemas/MediaItem' } }
         page: { type: object, required: [limit, next_cursor], properties: { limit: { type: integer }, next_cursor: { type: [string, 'null'] } } }
+    CapacitySkill:
+      type: object
+      required: [code, name_en, name_ar]
+      properties:
+        code: { type: string, pattern: '^[a-z0-9_]{2,30}$' }
+        name_en: { type: string, minLength: 1, maxLength: 60 }
+        name_ar: { type: string, maxLength: 60 }
+    CapacityCrew:
+      type: object
+      required: [id, region_id, name, size, skills]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 40 }
+        region_id: { $ref: '#/components/schemas/RegionId' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        size: { type: integer, minimum: 1, maximum: 200, description: People in the crew. }
+        skills: { type: array, maxItems: 30, items: { type: string }, description: Codes from the skills list. }
+    CapacityEffort:
+      type: object
+      required: [task_code, skill, person_days]
+      properties:
+        task_code: { type: string, minLength: 1, maxLength: 60, description: The task definition code. }
+        skill: { type: string }
+        person_days: { type: number, exclusiveMinimum: 0, maximum: 365 }
+    CapacityPlanSettings:
+      type: object
+      description: '0.15.595. Setting `capacity.plan` (migration 0666).'
+      required: [skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks, version, can_edit]
+      properties:
+        skills: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CapacitySkill' } }
+        crews: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/CapacityCrew' } }
+        efforts: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/CapacityEffort' } }
+        days_per_week: { type: integer, minimum: 1, maximum: 7 }
+        utilization_pct: { type: integer, minimum: 10, maximum: 100 }
+        horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    CapacityPlanInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks]
+          properties:
+            skills: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CapacitySkill' } }
+            crews: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/CapacityCrew' } }
+            efforts: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/CapacityEffort' } }
+            days_per_week: { type: integer, minimum: 1, maximum: 7 }
+            utilization_pct: { type: integer, minimum: 10, maximum: 100 }
+            horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
+    CapacityCell:
+      type: object
+      required: [capacity_days, demand_days, load_pct, status]
+      properties:
+        capacity_days: { type: number }
+        demand_days: { type: number }
+        load_pct: { type: [integer, 'null'], description: 'Null when there is no capacity.' }
+        status: { type: string, enum: [none, ok, tight, over] }
+    CapacityPlan:
+      type: object
+      required: [horizon_weeks, weeks, regions, undated_tasks]
+      properties:
+        horizon_weeks: { type: integer }
+        weeks: { type: array, items: { type: string, format: date }, description: The Monday of each week. }
+        undated_tasks: { type: integer, description: Open tasks with neither planned nor due date; not in any week. }
+        regions:
+          type: array
+          items:
+            type: object
+            required: [region_id, code, name_en, name_ar, skills, unestimated, crews]
+            properties:
+              region_id: { $ref: '#/components/schemas/RegionId' }
+              code: { type: string }
+              name_en: { type: string }
+              name_ar: { type: [string, 'null'] }
+              crews: { type: integer }
+              unestimated: { type: array, items: { type: integer }, description: 'Per week: tasks with no effort entry.' }
+              skills:
+                type: array
+                items:
+                  type: object
+                  required: [skill, name_en, name_ar, cells]
+                  properties:
+                    skill: { type: string }
+                    name_en: { type: string }
+                    name_ar: { type: string }
+                    cells: { type: array, items: { $ref: '#/components/schemas/CapacityCell' } }
     LoginPage:
       type: object
       description: '0.15.97. Settings, Screens, Login page (setting `ui.login_page`, migration 0197).'
