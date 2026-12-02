@@ -6179,6 +6179,7 @@ export interface paths {
          * @description 0.15.89. Needs `contractors` view; rows come from tables the caller's regions let it read. A measure with fewer records than `thresholds.min_sample` is `insufficient`
          *     and never colours the contractor. Percent measures are amber at or above the amber threshold and red at or above the red one; the contract is amber when the days left
          *     to the end of the nearest active contract are at or below the amber value and red at or below the red value. `level` is the worst of the known measures. Worst first.
+         *     0.15.2002: the optional `region_id` keeps only the sites of that region in the site-based counts (issues, snags, quality, orders); it only narrows.
          */
         get: operations["getContractorPerformance"];
         put?: never;
@@ -38463,7 +38464,9 @@ export interface operations {
     };
     getContractorPerformance: {
         parameters: {
-            query?: never;
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -3,7 +3,7 @@ import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
 import { useRegisterRecord, useUpdateRecord } from '@/api/registers';
@@ -219,7 +219,8 @@ function Items() {
 function Movements() {
   const { t } = useTranslation();
   const [status, setStatus] = useState('');
-  const [adv, setAdv] = useState(() => new URLSearchParams(window.location.search).get('adv') ?? '');
+  const [sp] = useSearchParams();
+  const [adv, setAdv] = useState(() => sp.get('adv') ?? '');
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
@@ -470,8 +471,9 @@ function Gaps() {
 export function Warehouse() {
   const { t } = useTranslation();
   // DB item 8 (part 2): a dashboard card link opens the movements tab with the dashboard region as the filter (?tab=movements&adv=<tree>).
+  const [sp0] = useSearchParams();
   const [tab, setTab] = useState<Tab>(() => {
-    const v = new URLSearchParams(window.location.search).get('tab');
+    const v = sp0.get('tab');
     return (['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).includes(v as Tab) ? (v as Tab) : 'items';
   });
   return (

@@ -63,3 +63,25 @@ export function warehouseLink(f: DashLinkFilters): string {
   if (f.region_id) p.set("adv", encodeFilter({ op: "and" as const, items: [{ field: "region_id", operator: "is" as const, value: f.region_id }] }));
   return `/warehouse?${p.toString()}`;
 }
+
+/**
+ * The Approvals inbox with the dashboard region as a removable chip (DB item 8, part 3). The page filters the waiting tasks
+ * by their region; cluster and phase are not fields of a task row there, so they are not passed.
+ */
+export function approvalsLink(f: DashLinkFilters): string {
+  const p = new URLSearchParams();
+  if (f.region_id) p.set("region_id", f.region_id);
+  const s = p.toString();
+  return `/approvals${s ? `?${s}` : ""}`;
+}
+
+/**
+ * The company performance ranking with the dashboard region (DB item 8, part 3): `GET /reports/contractor-performance` takes
+ * `region_id` (0.15.2002), so the card's numbers equal the screen's numbers. Cluster and phase are not passed.
+ */
+export function companiesRankingLink(f: DashLinkFilters): string {
+  const p = new URLSearchParams();
+  p.set("tab", "ranking");
+  if (f.region_id) p.set("region_id", f.region_id);
+  return `/companies?${p.toString()}`;
+}

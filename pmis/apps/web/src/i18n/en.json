@@ -474,6 +474,7 @@
     "ics": "Calendar file (.ics)"
   },
   "approvals": {
+    "region_chip": "Region: {name}",
     "standin_text": "You have {{count}} approvals waiting. Going away? Name a stand-in.",
     "standin_open": "Name a stand-in",
     "standin_dismiss": "Not today",
@@ -5806,6 +5807,7 @@
     "s_cost_ceiling_pct": "Delay cost ceiling (percent of PO value, scores 0)"
   },
   "contractorPerf": {
+    "region_chip": "Region: {name}",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
     "none": "No contractor to show.",
