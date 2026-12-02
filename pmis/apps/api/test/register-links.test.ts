@@ -176,7 +176,7 @@ describe('contractor links (migration 1082)', () => {
 
 describe('permits contractor link (migration 1223)', () => {
   it('declares the Permits & HSE contractor link, not same-site, no check yet, and runs again without error', async () => {
-    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1222_permits_contractor_link.sql'), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1223_permits_contractor_link.sql'), 'utf8');
     await db.query('BEGIN');
     await db.query(sql);
     await db.query(sql);
