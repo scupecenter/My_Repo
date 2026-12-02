@@ -10,6 +10,7 @@ import { UploadInterceptor, type UploadedFile } from '../templates/upload.interc
 import { XLSX_MIME } from '../templates/templates.service';
 import { RegisterColumnsService } from './register-columns.service';
 import { StructureProposalsService } from './structure-proposals.service';
+import { downloadHeaders } from '../documents/naming';
 
 type Json = Record<string, unknown>;
 
@@ -67,6 +68,11 @@ export class RegisterColumnsController {
   @Put(':key/fields/:code/show-if')
   async setShowIf(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
     return this.tag(res, await this.cols.setShowIf(key, code, ifMatch, body));
+  }
+
+  @Put(':key/fields/:code/prefill-from-last')
+  async setPrefill(@Param('key') key: string, @Param('code') code: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.setPrefill(key, code, ifMatch, body));
   }
 
   @Delete(':key/fields/:code')
@@ -149,10 +155,7 @@ export class StructureProposalsController {
   @Get(':id/differences')
   async differences(@Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     const { buffer, fileName } = await this.proposals.differences(id);
-    res.setHeader('Content-Type', XLSX_MIME);
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
     return new StreamableFile(buffer);
   }
 

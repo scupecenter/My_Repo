@@ -15,13 +15,25 @@ type Json = Record<string, unknown>;
 
 export const COLUMN_TYPES = [
   'text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'multi_site',
-  'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'child_list',
+  'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan', 'child_list',
 ] as const;
 
+// An auto-number column (0955): prefix, zero padding, yearly restart and the first number; the database checks them again.
+const autoNumber = z.object({ prefix: z.string().max(12).regex(/^[A-Za-z0-9_./-]*$/).optional(), pad: z.number().int().min(1).max(10).optional(), yearly: z.boolean().optional(), start: z.number().int().min(1).max(999999999).optional() }).strict();
 const reason = z.string().trim().min(3).max(1000);
 const label = z.string().trim().min(1).max(200);
 const code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
-const formula = z.object({ op: z.enum(['sum', 'diff', 'product', 'ratio', 'days_between']), a: code, b: code }).strict();
+type ExprNode = { field: string } | { const: number } | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round'; args: ExprNode[]; digits?: number };
+const exprNode: z.ZodType<ExprNode> = z.lazy(() => z.union([
+  z.object({ field: code }).strict(),
+  z.object({ const: z.number().finite() }).strict(),
+  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round']), args: z.array(exprNode).min(1).max(8), digits: z.number().int().min(0).max(6).optional() }).strict(),
+]));
+// The two-column form of 0095 or an expression tree (0954); the database checks depth, size and the columns.
+const formula = z.union([
+  z.object({ op: z.enum(['sum', 'diff', 'product', 'ratio', 'days_between']), a: code, b: code }).strict(),
+  z.object({ expr: exprNode }).strict(),
+]);
 const newList = z.object({
   code: z.string().regex(/^[A-Z][A-Za-z0-9]{1,40}$/).optional(), name_en: z.string().trim().min(2).max(200), name_ar: label.nullable().optional(),
   values: z.array(z.object({ label_en: label, label_ar: label.nullable().optional() }).strict()).min(1).max(200),
@@ -29,13 +41,14 @@ const newList = z.object({
 const visibility = { in_list: z.boolean().optional(), in_filter: z.boolean().optional(), in_template: z.boolean().optional(), in_export: z.boolean().optional() };
 const fieldBase = {
   label_en: label.optional(), label_ar: label.nullable().optional(), required: z.boolean().optional(), section: z.string().trim().min(1).max(120).nullable().optional(),
-  sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), ...visibility,
+  sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), auto_number: autoNumber.optional(), currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ...visibility,
   columns: z.array(z.record(z.string(), z.unknown())).min(1).max(30).optional(),
   import_aliases: z.array(label).max(20).optional(),
 };
 const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z.enum(COLUMN_TYPES), new_list: newList.optional(), reason }).strict();
 const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
+const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
 const logicBody = z.object({ required_if: z.union([z.object({ field: code, op: z.enum(['eq', 'ne', 'in', 'filled', 'empty']), value: z.union([z.string().max(200), z.array(z.string().max(200)).min(1).max(50)]).optional() }).strict(), z.null()]), default_from: z.union([z.object({ field: code }).strict(), z.null()]), reason }).strict();
 const rulesBody = z.object({ rules: z.union([z.object({ min: z.number().optional(), max: z.number().optional(), pattern: z.string().min(1).max(200).optional(), unique: z.boolean().optional() }).strict(), z.null()]), reason }).strict();
 const showIfBody = z.object({ rule: z.union([z.object({ field: code, op: z.enum(['eq', 'ne', 'in', 'filled', 'empty']), value: z.union([z.string().max(200), z.array(z.string().max(200)).min(1).max(50)]).optional() }).strict(), z.null()]), reason }).strict();
@@ -138,6 +151,14 @@ export class RegisterColumnsService {
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_default_set(${key}::text, ${field}::text, ${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
+
+  /** 0.15.731 (B3): the prefill_from_last flag of a column; the register form prefills the column from the latest record of the chosen site on a new record (never applied by the server). */
+  async setPrefill(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(prefillBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_prefill_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
 
   /** 0.15.971: the min, max, pattern and unique rules of a column (null clears them); enforced by the database on every save and upload. */
   async setRules(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {

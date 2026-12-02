@@ -73,6 +73,15 @@ export function useSetColumnDefault(key: string) {
   });
 }
 
+/** 0.15.731 (B3): the prefill_from_last flag of a column; the register form prefills the column from the latest record of the chosen site on a new record. */
+export function useSetColumnPrefill(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; prefill_from_last: boolean }, ApiError, { code: string; version?: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ code, version, enabled, reason }) => api.put(`/registers/${key}/fields/${code}/prefill-from-last`, { version, body: { enabled, reason } }), onSettled: settle,
+  });
+}
+
+
 /** 0.15.864 (N-084): the show-if rule of a column (null clears it); the register form hides the column while the rule is false. */
 export function useSetColumnShowIf(key: string) {
   const settle = useSettle(key);
