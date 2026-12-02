@@ -96,6 +96,8 @@ import { DocumentTextService } from './documents/document-text.service';
 import { ZipService } from './documents/zip.service';
 import { LibraryMenuController } from './library/library.controller';
 import { LibraryMenuService } from './library/library.service';
+import { HandoverController } from './library/handover.controller';
+import { HandoverService } from './library/handover.service';
 import { DbService } from './db/db.service';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
@@ -385,6 +387,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
       DataResetController, // 0.15.62 (0146): project data reset in Settings, two System Admins
       LibraryMenuController, // 0.15.70 (0151, W5): Library > Forms and Archive
+      HandoverController, // 0.15.3620 (3620, G-14): handover package auto-generation
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
@@ -440,6 +443,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       StaffRegistryService, // 0.15.56 (0142)
       DataResetService, DataResetArchiveService, MaintenanceService, // 0.15.62 (0146)
       LibraryMenuService, // 0.15.70 (0151, W5)
+      HandoverService, // 0.15.3620 (3620, G-14)
       DataHubService, // 0.15.311 (0400)
       FinanceHubService, // 0.15.361 (0406)
       FinanceControlsService, // 0.15.1065 (GR-7)
