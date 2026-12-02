@@ -33922,7 +33922,7 @@ components:
             required: [name, total_bytes, approx_rows]
             properties:
               name: { type: string }
-              total_bytes: { type: integer, format: int64, description: Table, indexes and TOAST. }
+              total_bytes: { type: integer, format: int64, description: 'Table, indexes and TOAST.' }
               approx_rows: { type: integer, format: int64 }
     TrainingMode:
       type: object
