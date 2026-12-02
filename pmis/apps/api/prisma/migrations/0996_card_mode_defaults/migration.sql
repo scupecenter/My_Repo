@@ -3,7 +3,7 @@
 --   column ids shown as its two key lines on the card (at most 2 each, at most 100 screens). Default empty: cards on, the code picks the lines.
 --   Presentation only: no table, no permission change. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and
 --   idempotently, so every section added by other migrations stays.
--- Mirror: db/sql/996_card_mode_defaults.sql (kept byte-identical).
+-- Mirror: db/sql/0996_card_mode_defaults.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
