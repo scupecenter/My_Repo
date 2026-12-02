@@ -69,9 +69,9 @@ export class VoipService {
     const register = qStr(q, 'register_key');
     const record = qStr(q, 'record_id');
     const limit = qInt(q, 'limit');
-    const site = qInt(q, 'site_id');
+    const site = qUuid(q, 'site_id');
     return this.call<J[]>(
-      Prisma.sql`SELECT public.call_logs_json(${site}::integer, ${register ?? null}::text, ${record ?? null}::text, ${limit}::integer) AS j`,
+      Prisma.sql`SELECT public.call_logs_json(${site}::uuid, ${register ?? null}::text, ${record ?? null}::text, ${limit}::integer) AS j`,
     );
   }
 
@@ -83,13 +83,13 @@ export class VoipService {
     if (at !== null && Number.isNaN(Date.parse(at))) throw problems.validation([{ path: '/at', code: 'invalid', message: 'A date-time.' }]);
     const outcome = str(b.outcome, '/outcome', false);
     const note = str(b.note, '/note', false) ?? '';
-    const siteId = num(b.site_id, '/site_id', false);
+    const siteId = uuidOrNull(b.site_id, '/site_id');
     const duration = num(b.duration_sec, '/duration_sec', false);
     const registerKey = str(b.register_key, '/register_key', false);
     const recordId = str(b.record_id, '/record_id', false);
     return this.call<J>(
       Prisma.sql`SELECT public.call_log_save(${direction}::text, ${number}::text, ${at}::timestamptz, ${duration}::integer, ${outcome}::text,
-        ${siteId}::integer, ${registerKey}::text, ${recordId}::text, ${note}::text) AS j`,
+        ${siteId}::uuid, ${registerKey}::text, ${recordId}::text, ${note}::text) AS j`,
     );
   }
 
@@ -125,6 +125,17 @@ function num(v: unknown, path: string, required: boolean): number | null {
   }
   if (typeof v !== 'number' || !Number.isInteger(v)) throw problems.validation([{ path, code: 'invalid', message: 'A whole number.' }]);
   return v;
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function uuidOrNull(v: unknown, path: string): string | null {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'string' || !UUID_RE.test(v)) throw problems.validation([{ path, code: 'invalid', message: 'An id.' }]);
+  return v;
+}
+function qUuid(q: Query, key: string): string | null {
+  const v = q[key];
+  if (v === undefined) return null;
+  return uuidOrNull(v, `/${key}`);
 }
 function qStr(q: Query, key: string): string | undefined {
   const v = q[key];

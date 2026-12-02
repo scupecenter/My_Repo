@@ -16519,7 +16519,8 @@ export interface components {
             duration_sec: number;
             /** @enum {string} */
             outcome: "answered" | "missed" | "voicemail" | "busy" | "failed";
-            site_id: number | null;
+            /** Format: uuid */
+            site_id: string | null;
             register_key: string | null;
             record_id: string | null;
             note: string;
@@ -16537,7 +16538,8 @@ export interface components {
             duration_sec?: number;
             /** @enum {string} */
             outcome?: "answered" | "missed" | "voicemail" | "busy" | "failed";
-            site_id?: number;
+            /** Format: uuid */
+            site_id?: string;
             register_key?: string;
             record_id?: string;
             note?: string;
@@ -16557,7 +16559,8 @@ export interface components {
                 external_id?: string;
                 /** Format: uuid */
                 user_id?: string;
-                site_id?: number;
+                /** Format: uuid */
+                site_id?: string;
                 register_key?: string;
                 record_id?: string;
                 note?: string;
@@ -60332,7 +60335,7 @@ export interface operations {
     getCallLogs: {
         parameters: {
             query?: {
-                site_id?: number;
+                site_id?: string;
                 register_key?: string;
                 record_id?: string;
                 limit?: number;

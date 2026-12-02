@@ -25071,7 +25071,7 @@ paths:
         0.15.2210 (migration 2210). The stored call rows, newest first; `site_id`, `register_key` and `record_id` narrow the list, `limit` caps it (1-500, default 100). Answers 409 `voip_off` while the section is off; the caller needs the `calls.log` key.
       x-db-path: call_logs_json
       parameters:
-      - {name: site_id, in: query, required: false, schema: {type: integer}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
       - {name: register_key, in: query, required: false, schema: {type: string}}
       - {name: record_id, in: query, required: false, schema: {type: string}}
       - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
@@ -25496,8 +25496,8 @@ components:
       properties:
         enabled: {type: boolean}
         version: {type: integer}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: string, format: uuid, nullable: true}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
     VoipModuleInput:
       type: object
       required: [enabled, reason]
@@ -25511,8 +25511,8 @@ components:
         enabled: {type: boolean}
         token_set: {type: boolean}
         version: {type: integer}
-        updated_at: {type: string, format: date-time, nullable: true}
-        updated_by: {type: string, format: uuid, nullable: true}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
     CdrSettingsInput:
       type: object
       required: [enabled, reason]
@@ -25524,15 +25524,15 @@ components:
       required: [id, user_id, direction, number, at, duration_sec, outcome, site_id, register_key, record_id, note, source, created_at]
       properties:
         id: {type: string, format: uuid}
-        user_id: {type: string, format: uuid, nullable: true}
+        user_id: {type: [string, 'null'], format: uuid}
         direction: {type: string, enum: [in, out]}
         number: {type: string}
         at: {type: string, format: date-time}
         duration_sec: {type: integer}
         outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
-        site_id: {type: integer, nullable: true}
-        register_key: {type: string, nullable: true}
-        record_id: {type: string, nullable: true}
+        site_id: {type: [string, 'null'], format: uuid}
+        register_key: {type: [string, 'null']}
+        record_id: {type: [string, 'null']}
         note: {type: string}
         source: {type: string, enum: [manual, pbx]}
         created_at: {type: string, format: date-time}
@@ -25545,7 +25545,7 @@ components:
         at: {type: string, format: date-time}
         duration_sec: {type: integer, minimum: 0, maximum: 864000}
         outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
-        site_id: {type: integer}
+        site_id: {type: string, format: uuid}
         register_key: {type: string, maxLength: 100}
         record_id: {type: string, maxLength: 100}
         note: {type: string, maxLength: 2000}
@@ -25568,7 +25568,7 @@ components:
               outcome: {type: string, enum: [answered, missed, voicemail, busy, failed]}
               external_id: {type: string}
               user_id: {type: string, format: uuid}
-              site_id: {type: integer}
+              site_id: {type: string, format: uuid}
               register_key: {type: string}
               record_id: {type: string}
               note: {type: string}

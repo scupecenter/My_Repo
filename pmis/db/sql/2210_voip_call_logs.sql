@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS call_logs (
   at           timestamptz NOT NULL DEFAULT now(),
   duration_sec integer NOT NULL DEFAULT 0 CHECK (duration_sec BETWEEN 0 AND 864000),
   outcome      text NOT NULL DEFAULT 'answered' CHECK (outcome IN ('answered', 'missed', 'voicemail', 'busy', 'failed')),
-  site_id      integer REFERENCES sites(id) ON DELETE SET NULL,
+  site_id      uuid REFERENCES sites(id) ON DELETE SET NULL,
   register_key text CHECK (register_key IS NULL OR char_length(register_key) BETWEEN 1 AND 100),
   record_id    text CHECK (record_id IS NULL OR char_length(record_id) BETWEEN 1 AND 100),
   note         text NOT NULL DEFAULT '' CHECK (char_length(note) <= 2000),
@@ -161,7 +161,7 @@ ALTER TABLE call_logs FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_owner ON call_logs FOR SELECT USING (app_is_seeding() OR user_id = public.app_actor() OR public.app_actor_is_system_admin());
 CREATE POLICY rls_door ON call_logs FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
 
-CREATE OR REPLACE FUNCTION call_logs_json(p_site_id integer, p_register_key text, p_record_id text, p_limit integer) RETURNS jsonb
+CREATE OR REPLACE FUNCTION call_logs_json(p_site_id uuid, p_register_key text, p_record_id text, p_limit integer) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF NOT public.voip_module_enabled() THEN PERFORM public.wf_err('voip_off'); END IF;
@@ -178,7 +178,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION call_log_save(p_direction text, p_number text, p_at timestamptz, p_duration_sec integer, p_outcome text,
-                                         p_site_id integer, p_register_key text, p_record_id text, p_note text) RETURNS jsonb
+                                         p_site_id uuid, p_register_key text, p_record_id text, p_note text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE errs jsonb := '[]'::jsonb; rid uuid;
 BEGIN
@@ -230,7 +230,7 @@ BEGIN
     END IF;
     INSERT INTO public.call_logs (user_id, direction, number, at, duration_sec, outcome, site_id, register_key, record_id, note, source, external_id)
     VALUES (v_user, v_dir, v_num, v_at, v_dur, v_out,
-            CASE WHEN (r ->> 'site_id') ~ '^[0-9]+$' AND EXISTS (SELECT 1 FROM public.sites s WHERE s.id = (r ->> 'site_id')::int) THEN (r ->> 'site_id')::int END,
+            CASE WHEN (r ->> 'site_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' AND EXISTS (SELECT 1 FROM public.sites s WHERE s.id = (r ->> 'site_id')::uuid) THEN (r ->> 'site_id')::uuid END,
             nullif(btrim(coalesce(r ->> 'register_key', '')), ''), nullif(btrim(coalesce(r ->> 'record_id', '')), ''),
             left(coalesce(r ->> 'note', ''), 2000), 'pbx', v_ext)
     ON CONFLICT (source, external_id) WHERE external_id IS NOT NULL DO NOTHING;

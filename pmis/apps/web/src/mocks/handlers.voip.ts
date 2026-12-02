@@ -12,7 +12,7 @@ let moduleState: VoipModuleState = { enabled: true, version: 2, updated_at: '202
 let cdrState: CdrState = { enabled: false, token_set: false, version: 1, updated_at: '2026-12-02T10:00:00Z', updated_by: null };
 let cdrToken = '';
 const calls: CallLog[] = [
-  { id: '7b110000-0000-4000-8000-000000000001', user_id: '00000000-0000-4000-8000-000000000001', direction: 'out', number: '+218910000001', at: '2026-12-02T09:00:00Z', duration_sec: 95, outcome: 'answered', site_id: 101, register_key: null, record_id: null, note: 'Daily coordination (synthetic)', source: 'manual', created_at: '2026-12-02T09:02:00Z' },
+  { id: '7b110000-0000-4000-8000-000000000001', user_id: '00000000-0000-4000-8000-000000000001', direction: 'out', number: '+218910000001', at: '2026-12-02T09:00:00Z', duration_sec: 95, outcome: 'answered', site_id: '5a1e0000-0000-4000-8000-000000000101', register_key: null, record_id: null, note: 'Daily coordination (synthetic)', source: 'manual', created_at: '2026-12-02T09:02:00Z' },
 ];
 
 const reasonOk = (b: { reason?: string }): boolean => typeof b.reason === 'string' && b.reason.trim().length >= 3;
