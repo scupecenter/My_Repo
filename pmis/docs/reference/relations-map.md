@@ -147,6 +147,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
 
+- Knowledge Base (N-135): `kb_article_files.file_id` points to `document_files.id` (RESTRICT); `kb_articles.route` is an app path, not a foreign key; `kb_articles.roles` holds role codes.
+
 ## 4. Gaps and proposals
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in

@@ -421,7 +421,7 @@ describe('hybrid mode list', () => {
       'DELETE /daily-plans/:date/regions/:regionId/claim', 'POST /daily-plans/:date/regions/:regionId/triage', 'GET /warehouse/items/:id/history',
       'POST /daily-plans/:date/regions/:regionId/sites', 'PATCH /daily-plans/:date/regions/:regionId/sites/:siteId',
       'DELETE /daily-plans/:date/regions/:regionId/sites/:siteId', 'POST /daily-plans/:date/regions/:regionId/lock',
-      'POST /daily-plans/:date/regions/:regionId/unlock', 'GET /settings/daily-plan', 'PUT /settings/daily-plan', 'GET /absences', 'POST /absences',
+      'POST /daily-plans/:date/regions/:regionId/unlock', 'GET /knowledge-base/articles', 'POST /knowledge-base/articles', 'GET /knowledge-base/articles/:id', 'PUT /knowledge-base/articles/:id', 'POST /knowledge-base/articles/:id/status', 'GET /knowledge-base/articles/:id/revisions', 'POST /knowledge-base/articles/:id/files', 'DELETE /knowledge-base/articles/:id/files/:fileId', 'GET /settings/knowledge-base', 'PUT /settings/knowledge-base', 'GET /settings/daily-plan', 'PUT /settings/daily-plan', 'GET /absences', 'POST /absences',
       'GET /absences/:id', 'PATCH /absences/:id', 'DELETE /absences/:id', 'GET /reassignments/alerts', 'GET /reassignments/eligible-users',
       'POST /tasks/reassign', 'POST /tasks/:id/act-on-behalf', 'GET /staff-registry/visibility', 'PUT /staff-registry/visibility',
       'GET /staff-registry/:employeeId', 'PATCH /staff-registry/:employeeId', 'GET /users/:id/effective-access', 'GET /users/:id/mfa-exemption',
