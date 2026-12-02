@@ -2,7 +2,6 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import { guard, problem } from './handlers';
-import { uid } from './ids';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { snagsOfSite } from './handlers.qc';
 import { db } from './db';
@@ -11,25 +10,26 @@ const B = API_BASE;
 type Pin = { id: string; sheet_id: string; snag_id: string; snag_title: string; snag_status: string; snag_severity: string; page_no: number; x: number; y: number; note: string | null; created_at: string };
 type Markup = { id: string; sheet_id: string; page_no: number; kind: string; points: { x: number; y: number }[]; color: string; created_at: string };
 type Sheet = { id: string; site_id: string; title: string; page_count: number; mime_type: string; ext: string; size_bytes: number; created_at: string };
-type PlansState = { sheets: Sheet[]; pins: Pin[]; markups: Markup[]; seeded: boolean };
+type PlansState = { sheets: Sheet[]; pins: Pin[]; markups: Markup[]; seededSites: string[] };
 const S = (): PlansState => {
   const d = db() as unknown as { plans?: PlansState };
-  d.plans ??= { sheets: [], pins: [], markups: [], seeded: false };
+  d.plans ??= { sheets: [], pins: [], markups: [], seededSites: [] };
   return d.plans;
 };
-const uf = () => (db() as unknown as { uiFeatures?: UiFeaturesSetting }).uiFeatures ?? { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting;
+const uf = () => (db().cfg as unknown as { uiFeatures?: UiFeaturesSetting }).uiFeatures ?? { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting;
 const on = () => (uf().sections as unknown as { plan_markup?: { enabled: boolean } }).plan_markup?.enabled === true;
 const off = () => problem(422, 'feature_disabled', 'Plan markup is off. A System Admin turns it on in Settings.');
 const now = () => new Date().toISOString();
 
 function seed(siteId: string) {
   const s = S();
-  if (s.sheets.some((x) => x.site_id === siteId)) return;
-  const sheet: Sheet = { id: uid(), site_id: siteId, title: 'Ground floor plan', page_count: 2, mime_type: 'image/png', ext: 'png', size_bytes: 482113, created_at: now() };
+  if (s.seededSites.includes(siteId)) return;
+  s.seededSites.push(siteId);
+  const sheet: Sheet = { id: crypto.randomUUID(), site_id: siteId, title: 'Ground floor plan', page_count: 2, mime_type: 'image/png', ext: 'png', size_bytes: 482113, created_at: now() };
   s.sheets.push(sheet);
   const first = snagsOfSite(siteId)[0];
-  if (first) s.pins.push({ id: uid(), sheet_id: sheet.id, snag_id: first.id, snag_title: first.title, snag_status: first.status, snag_severity: first.severity, page_no: 1, x: 0.32, y: 0.44, note: null, created_at: now() });
-  s.markups.push({ id: uid(), sheet_id: sheet.id, page_no: 1, kind: 'rect', points: [{ x: 0.6, y: 0.2 }, { x: 0.75, y: 0.35 }], color: '#e11d48', created_at: now() });
+  if (first) s.pins.push({ id: crypto.randomUUID(), sheet_id: sheet.id, snag_id: first.id, snag_title: first.title, snag_status: first.status, snag_severity: first.severity, page_no: 1, x: 0.32, y: 0.44, note: null, created_at: now() });
+  s.markups.push({ id: crypto.randomUUID(), sheet_id: sheet.id, page_no: 1, kind: 'rect', points: [{ x: 0.6, y: 0.2 }, { x: 0.75, y: 0.35 }], color: '#e11d48', created_at: now() });
 }
 
 export const plansHandlers = [
@@ -52,7 +52,7 @@ export const plansHandlers = [
     const title = String(form?.get('title') ?? '').trim();
     if (!title) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/title', code: 'required' }] });
     const pages = Math.max(1, Math.min(200, Math.floor(Number(form?.get('page_count') ?? 1)) || 1));
-    const sh: Sheet = { id: uid(), site_id: String(params.id), title, page_count: pages, mime_type: 'application/pdf', ext: 'pdf', size_bytes: 1024, created_at: now() };
+    const sh: Sheet = { id: crypto.randomUUID(), site_id: String(params.id), title, page_count: pages, mime_type: 'application/pdf', ext: 'pdf', size_bytes: 1024, created_at: now() };
     S().sheets.unshift(sh);
     return HttpResponse.json({ id: sh.id });
   }),
@@ -88,7 +88,7 @@ export const plansHandlers = [
     if (typeof b.x !== 'number' || typeof b.y !== 'number' || b.x < 0 || b.x > 1 || b.y < 0 || b.y > 1) {
       return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/x', code: 'invalid' }] });
     }
-    const pin: Pin = { id: uid(), sheet_id: sh.id, snag_id: sn.id, snag_title: sn.title, snag_status: sn.status, snag_severity: sn.severity, page_no: b.page_no ?? 1, x: b.x, y: b.y, note: b.note ?? null, created_at: now() };
+    const pin: Pin = { id: crypto.randomUUID(), sheet_id: sh.id, snag_id: sn.id, snag_title: sn.title, snag_status: sn.status, snag_severity: sn.severity, page_no: b.page_no ?? 1, x: b.x, y: b.y, note: b.note ?? null, created_at: now() };
     S().pins.push(pin);
     return HttpResponse.json({ id: pin.id });
   }),
@@ -118,7 +118,7 @@ export const plansHandlers = [
     if (!sh) return problem(404, 'not_found', 'No such plan sheet.');
     const b = (await request.json().catch(() => ({}))) as { kind?: string; points?: { x: number; y: number }[]; color?: string; page_no?: number };
     if (!b.kind || !Array.isArray(b.points) || b.points.length < 2) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/points', code: 'invalid' }] });
-    const m: Markup = { id: uid(), sheet_id: sh.id, page_no: b.page_no ?? 1, kind: b.kind, points: b.points, color: b.color ?? '#e11d48', created_at: now() };
+    const m: Markup = { id: crypto.randomUUID(), sheet_id: sh.id, page_no: b.page_no ?? 1, kind: b.kind, points: b.points, color: b.color ?? '#e11d48', created_at: now() };
     S().markups.push(m);
     return HttpResponse.json({ id: m.id });
   }),
