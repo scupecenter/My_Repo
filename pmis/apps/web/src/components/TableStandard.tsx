@@ -234,7 +234,7 @@ export const canEditDisplayDefaults = (me: Me | undefined) => !!me && (!!me.is_s
 
 /** The data attributes that draw the Display options on a table container (styles in index.css, `[data-tsize]` and the others). */
 export function displayAttrs(d: Display): Record<string, string> {
-  return { 'data-tsize': d.size, 'data-talign': d.align, 'data-twrap': d.wrap ? '1' : '0', 'data-tzebra': d.zebra ? '1' : '0', 'data-tgroupbar': d.groupbar ? '1' : '0', 'data-density': d.density };
+  return { 'data-tsize': d.size, 'data-talign': d.align, 'data-twrap': d.wrap ? '1' : '0', 'data-tzebra': d.zebra ? '1' : '0', 'data-tgroupbar': d.groupbar ? '1' : '0', 'data-trangeedit': d.rangeedit ? '1' : '0', 'data-density': d.density };
 }
 
 /** Extra pixels of a virtualised row when long text wraps on two lines. */
@@ -252,7 +252,7 @@ export const toCsv = (head: string[], rows: unknown[][]) => [head, ...rows].map(
  * Export current view of a list that the server export service does not cover (My Work, Approvals): the rows of the view as they stand (the
  * server's filtered set, every page loaded), as a UTF-8 CSV with a BOM so Excel reads Arabic. The download stays in the browser.
  */
-export function ExportCsvButton({ testid, name, head, rows }: { testid: string; name: string; head: string[]; rows: () => unknown[][] }) {
+export function ExportCsvButton({ testid, name, head, rows, className = 'btn', label }: { testid: string; name: string; head: string[]; rows: () => unknown[][]; className?: string; label?: string }) {
   const gate = useDownloadGate();
   const { t } = useTranslation();
   const go = () => {
@@ -266,7 +266,7 @@ export function ExportCsvButton({ testid, name, head, rows }: { testid: string; 
   };
   return (
     <Tip text={t('tstd.export_view')}>
-      <button type="button" className="btn" data-testid={testid} aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={go}><Download size={16} /></button>
+      <button type="button" className={className} data-testid={testid} aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={go}><Download size={16} />{label}</button>
     </Tip>
   );
 }
