@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
 import { Bar, Card, pct } from "./dashboardBits";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Aging = NonNullable<
@@ -95,7 +95,7 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
         testid="dash-ops-procurement"
         className="xl:col-span-2 print:break-inside-avoid"
       >
-        <NoAccess testid="dash-ops-proc-unavailable" />
+        <NoAccess testid="dash-ops-proc-unavailable" reason={t("dash.ops.unavailable_orders")} />
       </Card>
     );
   }
@@ -144,7 +144,7 @@ export function OpsProcurementCard({ ops }: { ops: Ops }) {
         {t("dash.ops.materials_title")}
       </h3>
       {!m.available ? (
-        <NoAccess testid="dash-ops-materials-unavailable" />
+        <NoAccess testid="dash-ops-materials-unavailable" reason={t("dash.ops.unavailable_materials")} />
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">

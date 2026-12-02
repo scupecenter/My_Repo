@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { NoAccess } from "@/components/NoAccess";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { AgingRow } from "./dashboardOps";
+import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Part = NonNullable<NonNullable<Ops>["gecol_hlc"]["gecol"]>;
@@ -26,7 +26,7 @@ function UtilityPart({
   const { t } = useTranslation();
   if (!part.available) {
     return (
-      <NoAccess testid={`${testid}-unavailable`} />
+      <NoAccess testid={`${testid}-unavailable`} reason={t(`dash.ops.unavailable_${kind}`)} />
     );
   }
   return (
