@@ -1,7 +1,7 @@
 -- 0610_ps_deliverables_source (contract 0.15.470): the Project Status items HLD, DOC, NMS-S, BILL, PILOT, NMS-I, NMS-A and TRN can read their figure from
 -- the Deliverables register (F4 follow-up 1: accepted share of non-cancelled deliverables, manual value kept
 -- with its history, mapping and mode in Settings, a switch per item "auto" or "manual only", the dashboard shows the source).
--- Mirror: db/sql/609_ps_deliverables_source.sql (kept byte-identical to prisma/migrations/0610_ps_deliverables_source/migration.sql).
+-- Mirror: db/sql/610_ps_deliverables_source.sql (kept byte-identical to prisma/migrations/0610_ps_deliverables_source/migration.sql).
 --
 --   * The mapping is the setting dashboard.ps_deliverables ({"items": {"<item code>": {"kind": "<DeliverableKind code>", "mode": "auto" | "manual"}}}).
 --     Without a saved row the defaults below apply (1.3 HLD, 1.5 DOC, 3.8 NMS-S, 3.10 BILL, 6.1 PILOT, 6.6 NMS-I, 7.7 NMS-A, 8.1 TRN) and every item is "auto".
