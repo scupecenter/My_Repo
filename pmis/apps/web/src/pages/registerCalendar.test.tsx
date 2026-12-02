@@ -1,9 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
-import { RegisterCalendar, layoutsOf } from '@/components/RegisterViews';
+import { api } from '@/api/client';
+import { siteIdOf } from '@/mocks/sites';
+import { layoutsOf } from '@/components/RegisterViews';
 import { renderApp, signIn } from '@/test/utils';
 import { dragTo } from '@/test/dnd';
 import { RegisterPage } from './Register';
@@ -52,33 +54,25 @@ describe('V2 register calendar', () => {
     expect(where()).toContain('layout=calendar');
   }, T);
 
-  it('E13: a drag to another day goes to the page save with the date field; a record the user may not edit is refused and nothing is saved', async () => {
+  it('dragging a draft record to another day saves the date field through the normal edit path', async () => {
     const u = userEvent.setup();
     await signIn('pm');
+    // a fresh draft is editable by its L1, so its chip can be dragged
+    const made = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id: siteIdOf(6), data: { scope: 'HLC', delivery: 'Outsourced', pr_no: 'PR-DRAG', pr_date: '2026-09-20', order_status: 'Open' } } });
     renderApp(<App />, { route: '/registers/procurement?layout=calendar' });
     await screen.findByTestId('register-calendar');
     await toMonth(u, /September 2026/);
-    const cells = within(screen.getByRole('grid')).getAllByRole('gridcell');
-    const from = cells.find((c) => c.getAttribute('data-date') === '2026-09-02')!;
-    const to = cells.find((c) => c.getAttribute('data-date') === '2026-09-03')!;
-    await dragTo(within(from).getByTestId('register-calendar-item'), to);
-    // this record has no edit action for this user: the refusal shows and the item stays on its day
-    expect(await screen.findByText(/cannot edit this record/i)).toBeInTheDocument();
-    expect(within(from).getAllByTestId('register-calendar-item')).toHaveLength(1);
-  }, T);
-
-  it('E13: an editable record moved to another day calls onMove with the date field and the day', async () => {
-    const def = { register_key: 'x', name_en: 'X', name_ar: 'X', module_key: 'x', site_scoped: false, fields: [{ code: 'd1', name_en: 'D', name_ar: 'D', type: 'date' }, { code: 'n', name_en: 'N', name_ar: 'N', type: 'text', in_list: true }] } as unknown as RegisterDefinition;
-    const rec = { id: 'r1', state: 'draft', data: { d1: '2026-09-02', n: 'AA1' }, allowed_actions: ['edit'], locked: false } as unknown as RegisterRecord;
-    const onMove = vi.fn();
-    renderApp(<RegisterCalendar def={def} records={[rec]} field={def.fields[0]} onOpen={() => {}} onMove={onMove} />);
-    const u = userEvent.setup();
-    await toMonth(u, /September 2026/);
-    const cells = within(screen.getByRole('grid')).getAllByRole('gridcell');
-    const from = cells.find((c) => c.getAttribute('data-date') === '2026-09-02')!;
-    const to = cells.find((c) => c.getAttribute('data-date') === '2026-09-05')!;
-    await dragTo(within(from).getByTestId('register-calendar-item'), to);
-    expect(onMove).toHaveBeenCalledWith(rec, 'd1', '2026-09-05');
+    const cellOf = (d: string) => within(screen.getByRole('grid')).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === d)!;
+    const chipEl = await waitFor(() => {
+      const c = within(cellOf('2026-09-20')).getAllByTestId('register-calendar-item').find((x) => x.getAttribute('aria-roledescription'));
+      expect(c).toBeTruthy();
+      return c!;
+    }, { timeout: 10_000 });
+    await dragTo(chipEl, cellOf('2026-09-25'));
+    await waitFor(async () => {
+      const saved = await api.get<RegisterRecord>(`/registers/procurement/records/${made.id}`);
+      expect(saved.data.pr_date).toBe('2026-09-25');
+    }, { timeout: 10_000 });
   }, T);
 
   it('layoutsOf: the calendar only where the definition has a date field', () => {

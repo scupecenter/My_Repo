@@ -16,7 +16,7 @@ import { useChartTones } from '@/lib/chartTones';
 import { FieldValue } from '@/components/FieldValue';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
-import { StatusChip } from '@/components/TableKit';
+import { StateChip, StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
 import { WideTable, type WideCell, type WideColumn, type WideInput, type WideTableRow } from '@/components/WideTable';
 import { isHidden, sectionIdOf, typeHides } from '@/lib/registerForms';
@@ -33,17 +33,6 @@ import type { Display, CardSize } from '@/lib/tablePrefs';
  */
 export type RegisterLayout = 'list' | 'wide' | 'board' | 'gallery' | 'feed' | 'map' | 'calendar' | 'timeline' | 'chart' | 'pivot' | 'matrix';
 export const REGISTER_LAYOUTS: readonly RegisterLayout[] = ['list', 'wide', 'board', 'gallery', 'feed', 'map', 'calendar', 'timeline', 'chart', 'pivot', 'matrix'];
-
-/**
- * Why a record's field may not be changed by a drag (null = it may): the record is locked, the field is read only or locked, or the caller has no
- * edit action on the record. The same checks as the board's, shared with the calendar's date drag (E13); the server still has the last word.
- */
-export function editRefusal(t: (k: string) => string, r: RegisterRecord, field: RegisterField, admin?: boolean): string | null {
-  if (r.locked && !admin) return t('regviews.drag_locked');
-  if (field.read_only || (field.locked && !admin)) return t('regviews.drag_field_locked');
-  if (!r.allowed_actions?.includes('edit')) return t('regviews.drag_no_edit');
-  return null;
-}
 
 /** The board's grouping on the approval state of the records (entry, in review, in approval, approved, voided), which every register has. */
 export const BY_STATE = 'state';
@@ -239,8 +228,9 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
     const to = valueOfKey(k);
     if (to === undefined) return t('regviews.drag_state');
     if (raw(r) === to) return t('regviews.drag_same');
-    const why = editRefusal(t, r, field, admin);
-    if (why) return why;
+    if (r.locked && !admin) return t('regviews.drag_locked');
+    if (field.read_only || (field.locked && !admin)) return t('regviews.drag_field_locked');
+    if (!r.allowed_actions?.includes('edit')) return t('regviews.drag_no_edit');
     if (to === '' && field.required) return t('regviews.drag_required');
     return null;
   };
@@ -292,7 +282,7 @@ export function RegisterBoard({ def, records, by, lane, regionName, onOpen, part
                 {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                 {r.locked && <span className="chip bg-hover" data-testid={`board-record-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
               </div>
-              {groupBy !== BY_STATE && <div className="mt-1 text-xs"><span className={`chip ${STATE_TONE[r.state] ?? ''}`}>{t(`regState.${r.state}`)}</span></div>}
+              {groupBy !== BY_STATE && <div className="mt-1 text-xs"><StateChip tone={STATE_TONE[r.state]}>{t(`regState.${r.state}`)}</StateChip></div>}
             </button>
           );
         }} />
@@ -350,12 +340,10 @@ export function RegisterChart({ def, records, axis, measure, kind, partial }: {
 }
 
 /** Decision V2: the register's records on a month calendar, read only, on the date field chosen in the Layout panel. */
-export function RegisterCalendar({ def, records, field, onOpen, partial, admin = false, onMove, onRefused }: {
+export function RegisterCalendar({ def, records, field, onOpen, partial, onMove, admin }: {
   def: RegisterDefinition; records: RegisterRecord[]; field: RegisterField | undefined; onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
-  /** E13: drag a record to another day: the page saves the date field through the normal edit path (If-Match). Without it the calendar stays read only. */
-  admin?: boolean;
-  onMove?: (r: RegisterRecord, code: string, value: string | null) => void;
-  onRefused?: (why: string) => void;
+  /** drag a record to another day: the page saves the date field through the normal edit path */
+  onMove?: (r: RegisterRecord, date: string) => void; admin?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -363,18 +351,13 @@ export function RegisterCalendar({ def, records, field, onOpen, partial, admin =
   const items = records.map((r) => {
     const titleField = def.fields.find((y) => y.in_list && y.code !== field.code && r.data[y.code] !== undefined && r.data[y.code] !== null && r.data[y.code] !== '');
     const label = [r.site_code, titleField ? valueText(titleField, r.data[titleField.code], lang, t) : ''].filter(Boolean).join(' ') || r.id;
-    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false };
+    return { id: r.id, label, date: String(r.data[field.code] ?? '').slice(0, 10), late: false,
+      movable: !!r.allowed_actions?.includes('edit') && !field.read_only && (!!admin || (!field.locked && !r.locked)) };
   });
   return (
     <section className="card p-3" data-testid="register-calendar-card" aria-label={t('calview.title')}>
       <CalendarGrid testid="register-calendar" items={items} onOpen={onOpen}
-        {...(onMove ? { onMove: (id: string, date: string) => {
-          const r = records.find((x) => x.id === id);
-          if (!r) return;
-          const why = editRefusal(t, r, field, admin);
-          if (why) { onRefused?.(why); return; }
-          onMove(r, field.code, date);
-        } } : {})}
+        onMove={onMove ? (id, date) => { const r = records.find((x) => x.id === id); if (r) onMove(r, date); } : undefined}
         head={partial ? <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-calendar-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span> : undefined} />
     </section>
   );
@@ -434,7 +417,7 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
                     ))}
                   </dl>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-mute">
-                    <span className={`chip ${STATE_TONE[r.state] ?? ''}`} data-testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
+                    <StateChip tone={STATE_TONE[r.state]} testid={`register-gallery-value-${r.id}-state`}>{t(`regState.${r.state}`)}</StateChip>
                     {r.region_id ? <span data-testid={`register-gallery-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
                     {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                     {r.locked && <span className="chip bg-hover" data-testid={`register-gallery-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
@@ -587,7 +570,7 @@ export function RegisterFeed({ def, records, regionName, onOpen, partial }: {
                 aria-label={t('regviews.card', { code: r.site_code ?? '', title: titleOf(r) })}>
                 {r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}
                 <span className="font-medium" data-testid={`register-feed-title-${r.id}`}>{titleOf(r)}</span>
-                <span className={`chip ${STATE_TONE[r.state] ?? ''}`} data-testid={`register-feed-value-${r.id}-state`}>{t(`regState.${r.state}`)}</span>
+                <StateChip tone={STATE_TONE[r.state]} testid={`register-feed-value-${r.id}-state`}>{t(`regState.${r.state}`)}</StateChip>
                 {r.region_id ? <span className="text-xs text-mute" data-testid={`register-feed-value-${r.id}-site`}>{regionName(r.region_id as number)}</span> : null}
                 {r.record_type && <span className="chip border border-line">{r.record_type.toUpperCase()}</span>}
                 {r.locked && <span className="chip bg-hover" data-testid={`register-feed-locked-${r.id}`}>{t('registers.locked_badge')}</span>}
