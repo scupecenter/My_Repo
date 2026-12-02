@@ -13,3 +13,10 @@ One StateChip component (components/TableKit.tsx) colours a state by its kind (o
 - Settings, Lists: a State kind select in the value form, a Kind column in the values table, and a panel on status lists (code or name says status, state or stage) that shows values with no kind and the kind suggested from the name. A suggestion is saved only when the admin clicks Apply, with a reason, through the existing value update.
 - The API accepts and returns `kind` on list values (create, patch, read). The column check refuses any other value.
 - Register records keep their fixed five states. A list field in any register (FieldValue) shows a value as a StateChip of its kind when the value has a kind and no admin colour. An admin colour set in Lists still wins, and Display > Value colours off keeps the plain text.
+## Not in this change (needs the state kind field on the server)
+- The Settings warning list and the suggested kind shown beside it. Needs a kind field on register states.
+- A kind column in exports (later).
+- SiteMasterGrid chips already use StatusChip and are unchanged.
+
+## Off by default
+No setting. The look of existing chips does not change.
