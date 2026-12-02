@@ -65,6 +65,13 @@ export function FieldPwaSettings() {
             {t('fps.q_comment')}
           </label>
         </Tip>
+        <Tip text={t('fps.q_snag_status_hint')}>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid="fps-q-snag-status" checked={(v.queue_kinds ?? []).includes('snag_status')}
+              onChange={(e) => setF({ ...v, queue_kinds: e.target.checked ? [...new Set([...(v.queue_kinds ?? []), 'snag_status'])] : (v.queue_kinds ?? []).filter((k) => k !== 'snag_status') })} />
+            {t('fps.q_snag_status')}
+          </label>
+        </Tip>
         <FieldErr errs={errs} path="/sections/field_pwa/queue_kinds" />
         <label className="block text-sm">
           <span className="font-semibold">{t('fps.distance_unit')}</span>
