@@ -33,11 +33,13 @@ info:
 
     ## Versions
     - 0.15.1622 (2026-12-01): admin default of the comfort switches (migration 1622). New GET and PUT /settings/comfort-defaults (System Admin writes, with a reason, a step-up and If-Match; audited comfort_defaults_update). A person's own device choice still wins. Additive; it changes no data, mail or permission.
+    - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
+    - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -66,6 +68,7 @@ info:
     - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
+    - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
@@ -5021,6 +5024,8 @@ paths:
       operationId: addTaskComment
       summary: Add a comment (with optional mentions)
       description: 0.4.10 (X3). Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body. Only a person who can read the task is stored as mentioned and notified; anyone else is dropped silently, so the answer never shows whether a person can see the task.
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -14771,6 +14776,41 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/link-suggest/{field}:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkSuggest
+      summary: The closest records to propose for an empty link field (0.15.1625)
+      description: |
+        0.15.1625 (L2, migration 1625). Up to 3 records of the target register of a declared link, chosen among the records the picker offers (same register view, region rule, declared state, type and same-site rule), ranked: exact text of `hint`, contains `hint`, same site as `site_id`, then the most recent. Each item has `reason` (`exact`, `contains`, `same_site`, `recent`). Read only; needs the view of both registers.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: hint, in: query, required: false, schema: {type: string, maxLength: 100}}
+      responses:
+        '200':
+          description: The suggestions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [entity_id, label, reason]
+                      properties:
+                        entity_id: {type: string}
+                        label: {type: string}
+                        site_id: {type: string}
+                        reason: {type: string, enum: [exact, contains, same_site, recent]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{key}/link-options/{field}:
     get:
       tags: [registers]
@@ -19112,6 +19152,69 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake:
+    get:
+      tags: [templates]
+      operationId: getImportIntake
+      summary: The review queue of the data intake (DI-3)
+      description: '0.15.1629. `templates` edit for all regions (403 `action_forbidden` otherwise). Rows of one status (default pending), pre-selected first, then by score; `counts` is the number of rows per status.'
+      x-db-path: intake_queue
+      parameters:
+      - {name: status, in: query, schema: {type: string, enum: [pending, accepted, rejected, conflict], default: pending}}
+      - {name: kind, in: query, schema: {type: string, enum: [site, contractor, user]}}
+      - {name: batch, in: query, schema: {type: string, maxLength: 80}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeQueue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/stage:
+    post:
+      tags: [templates]
+      operationId: stageImportIntake
+      summary: Put written names in the review queue (links nothing)
+      description: '0.15.1629. Up to 500 names of one kind. A name that already means a record (its code or an active alias) is not staged; a name already waiting is not staged twice.'
+      x-db-path: intake_stage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntakeStageInput'}
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeStageResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/decide:
+    post:
+      tags: [templates]
+      operationId: decideImportIntake
+      summary: Accept or reject staged names (a reason is required)
+      description: '0.15.1629. `accept` writes an entity alias and the decision on the row, nothing else; `ids` left out means every pending pre-selected row (of `batch` when given). `target` (one row only) names another record: the Site ID, the contractor name, the email or employee id of the person. `reject` needs `ids`. Rows that could not be decided are in `failed` with a reason (`no_candidate`, `target_not_found`, `target_ambiguous`).'
+      x-db-path: intake_decide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntakeDecideInput'}
+      responses:
+        '200':
+          description: What happened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeDecideResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /import-aliases:
     get:
       tags: [templates]
@@ -21233,6 +21336,8 @@ paths:
       operationId: createSnag
       summary: Raise a snag
       x-db-path: qc_raise_snag
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -21982,6 +22087,8 @@ paths:
       summary: Add a comment with mentions (0.4.10, X3)
       description: Mentions come from `mention_user_ids` and from `@1234` employee-ID tokens in the body. Only a person who can read the record (module, region) is stored as mentioned and notified; anyone else is dropped silently, so the answer never shows whether a person can see the record. Audited.
       x-db-path: reg_add_comment
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -23139,6 +23246,8 @@ paths:
       summary: Add an item to the checklist of a task (0.15.887, N-067)
       description: Needs `sites.edit` in the task's region (403 `action_forbidden`). At most 50 items per task (422 `validation_failed`). Not audited, like a reaction on a comment.
       x-db-path: task_checklist_add
+      parameters:
+      - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -32990,6 +33099,102 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    IntakeRow:
+      type: object
+      required: [id, batch, kind, value, decision, candidates, preselected, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        batch: { type: string }
+        kind: { type: string, enum: [site, contractor, user] }
+        value: { type: string, description: The name as the file wrote it. }
+        source: { type: [string, 'null'] }
+        decision: { type: string, enum: [match, review, none] }
+        top_score: { type: [integer, 'null'] }
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [target_id, code, label, score, reason]
+            properties:
+              target_id: { type: string, format: uuid }
+              code: { type: string }
+              label: { type: string }
+              score: { type: integer }
+              reason: { type: string, enum: [code, alias, name, similar] }
+        preselected: { type: boolean }
+        status: { type: string, enum: [pending, accepted, rejected, conflict] }
+        target_id: { type: [string, 'null'], format: uuid }
+        decided_at: { type: [string, 'null'], format: date-time }
+        decision_note: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+    IntakeQueue:
+      type: object
+      required: [items, counts, thresholds]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/IntakeRow' } }
+        counts: { type: object, additionalProperties: { type: integer } }
+        thresholds:
+          type: object
+          required: [auto, review, gap]
+          properties:
+            auto: { type: integer }
+            review: { type: integer }
+            gap: { type: integer }
+    IntakeStageInput:
+      type: object
+      additionalProperties: false
+      required: [kind, values]
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
+        values:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            oneOf:
+            - { type: string, maxLength: 200 }
+            - type: object
+              additionalProperties: false
+              required: [value]
+              properties:
+                value: { type: string, maxLength: 200 }
+                source: { type: string, maxLength: 200 }
+        batch: { type: string, maxLength: 80 }
+    IntakeStageResult:
+      type: object
+      required: [batch, staged, already_known, already_waiting, skipped]
+      properties:
+        batch: { type: string }
+        staged: { type: integer }
+        already_known: { type: integer }
+        already_waiting: { type: integer }
+        skipped: { type: integer }
+    IntakeDecideInput:
+      type: object
+      additionalProperties: false
+      required: [action, reason]
+      properties:
+        action: { type: string, enum: [accept, reject] }
+        ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+        target: { type: string, maxLength: 120 }
+        batch: { type: string, maxLength: 80 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    IntakeDecideResult:
+      type: object
+      required: [accepted, rejected, conflicts, failed]
+      properties:
+        accepted: { type: integer }
+        rejected: { type: integer }
+        conflicts: { type: integer }
+        failed:
+          type: array
+          items:
+            type: object
+            required: [id, value, reason]
+            properties:
+              id: { type: string, format: uuid }
+              value: { type: string }
+              reason: { type: string, enum: [no_candidate, target_not_found, target_ambiguous] }
     ImportsMatch:
       type: object
       description: '0.15.931. The setting `imports.match`: score thresholds of the data intake match engine.'
@@ -33917,7 +34122,7 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
+        key: { type: string, enum: [session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
         group: { type: string, enum: [sessions, rows, exports, media] }
         unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute] }
         default: { type: integer }
