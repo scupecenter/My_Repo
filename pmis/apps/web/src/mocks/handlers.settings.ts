@@ -2428,6 +2428,12 @@ export const settingsHandlers = [
     return HttpResponse.json(C().contractorRules, tag(C().contractorRules.version));
   }),
   http.get(`${B}/reports/team-scope-mismatch`, () => { const g = guard(); if (g) return g; return HttpResponse.json(MISMATCH); }),
+  // Gap 30: the end events check; every event resolves in the demo data.
+  http.get(`${B}/settings/sla-end-events`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [
+    { ref: 'gecol.installation_finish', register: 'gecol', field: 'installation_finish', state: 'ok', rules: 1, rule_set_rows: 1 },
+    { ref: 'hlc.installation_date', register: 'hlc', field: 'installation_date', state: 'ok', rules: 1, rule_set_rows: 1 },
+    { ref: 'hlc.in_service_date', register: 'hlc', field: 'in_service_date', state: 'ok', rules: 0, rule_set_rows: 0 },
+    { ref: 'task.layout_submitted_date', register: 'task', field: 'layout_submitted_date', state: 'ok', rules: 0, rule_set_rows: 0 }] }); }),
   http.get(`${B}/settings/sla-tasks`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: SLA_TASKS, counts: slaCounts() }); }),
   http.put(`${B}/settings/sla-tasks/:task/no-sla`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

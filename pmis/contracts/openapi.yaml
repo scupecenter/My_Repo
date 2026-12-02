@@ -8321,6 +8321,38 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/sla-end-events:
+    get:
+      tags: [settings]
+      operationId: getSlaEndEventsHealth
+      summary: Does each SLA end event still resolve to a live field? (read only)
+      description: |
+        Gap 30. For each of the four end events (`gecol.installation_finish`, `hlc.installation_date`, `hlc.in_service_date`, `task.layout_submitted_date`): `state` is `ok`, `field_missing`, `field_inactive`,
+        `not_date`, `column_missing` (the typed column the SLA close reads) or `guard_missing` (the task value guard of `task.layout_submitted_date`). `rules` and `rule_set_rows` count the rows that use it.
+        Needs `admin.settings` view. Changes nothing; the list of events stays in code.
+      responses:
+        '200':
+          description: One row per end event.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [ref, register, field, state, rules, rule_set_rows]
+                      properties:
+                        ref: {type: string}
+                        register: {type: string}
+                        field: {type: string}
+                        state: {type: string, enum: [ok, field_missing, field_inactive, not_date, column_missing, guard_missing]}
+                        rules: {type: integer}
+                        rule_set_rows: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/sla-rules:
     get:
       tags: [settings]

@@ -797,3 +797,7 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+/** Gap 30: whether each SLA end event still resolves to a live field. Read only. */
+export interface SlaEndEventHealth { ref: string; register: string; field: string; state: 'ok' | 'field_missing' | 'field_inactive' | 'not_date' | 'column_missing' | 'guard_missing'; rules: number; rule_set_rows: number }
+export const useSlaEndEventsHealth = () => useQuery({ queryKey: ['sla-end-events'], queryFn: () => api.get<{ items: SlaEndEventHealth[] }>('/settings/sla-end-events') });
