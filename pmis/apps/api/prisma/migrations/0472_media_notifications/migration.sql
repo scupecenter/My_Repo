@@ -11,7 +11,7 @@
 --   Settings: media.gallery gets notify_new_photo, notify_min_photos, notify_export_ready (default on), min_photos_after_hours (1 to 720, default 24) and
 --   min_photos_repeat_days (1 to 90, default 7), edited in Settings > Documents > Media through admin_set_media_gallery (reason, step-up, audit, version).
 -- Additive and safe to repeat. A stored value without the new keys reads as the defaults (lenient reader); a write that leaves them out keeps the defaults.
--- Mirror: db/sql/471_media_notifications.sql (kept identical to prisma/migrations/0472_media_notifications/migration.sql).
+-- Mirror: db/sql/472_media_notifications.sql (kept identical to prisma/migrations/0472_media_notifications/migration.sql).
 
 GRANT SELECT ON watches, document_slots, document_files, document_types, document_export_jobs, sites, register_definitions, register_records, task_instances, users TO pmis_definer;
 GRANT SELECT, INSERT ON notifications TO pmis_definer;

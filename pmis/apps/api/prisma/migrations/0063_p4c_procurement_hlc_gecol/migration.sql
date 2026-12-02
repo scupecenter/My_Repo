@@ -1,6 +1,6 @@
 -- 0063_p4c_procurement_hlc_gecol: work package P4c of the owner answers of 2026-11-04 (docs/plans/2026-11-04-owner-answers-gap.md section P4c; the owner made every
 -- answer binding, D0). Q114, Q139, Q148, Q150 and Q151.
--- Mirror: db/sql/062_p4c_procurement_hlc_gecol.sql (kept identical to prisma/migrations/0063_p4c_procurement_hlc_gecol/migration.sql).
+-- Mirror: db/sql/63_p4c_procurement_hlc_gecol.sql (kept identical to prisma/migrations/0063_p4c_procurement_hlc_gecol/migration.sql).
 --
 --   Q150  Several HLC purchase requests per site. The HLC execution record names the requests that cover it (table hlc_pr_links, one row per HLC version and
 --         request; a new version copies them, an approved version keeps them as history). The requests "required for the approved scope" are the requests the

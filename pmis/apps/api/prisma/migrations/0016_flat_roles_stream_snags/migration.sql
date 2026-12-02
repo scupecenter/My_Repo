@@ -1,4 +1,4 @@
--- 0016_flat_roles_stream_snags: owner decisions of 2026-10-29. Mirror: db/sql/015_flat_roles_stream_snags.sql (kept identical).
+-- 0016_flat_roles_stream_snags: owner decisions of 2026-10-29. Mirror: db/sql/16_flat_roles_stream_snags.sql (kept identical).
 --
 -- 1. D1, flat roles. There is no main/sub-role split any more: every role is a plain role whose name and properties are edited in
 --    Roles & Responsibilities. The parent link (roles.parent_role_id, with its index and foreign key) is dropped after every

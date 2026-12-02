@@ -1,5 +1,5 @@
 -- 0409_register_links: one declaration per link between registers (D60, phase 1). Additive; nothing is deleted, no permission or grant of a role changes.
--- Mirror: db/sql/408_register_links.sql (kept identical to prisma/migrations/0409_register_links/migration.sql).
+-- Mirror: db/sql/409_register_links.sql (kept identical to prisma/migrations/0409_register_links/migration.sql).
 --
 -- Until now a link between two registers (a field in `data` that holds the id of the other record) was spread over a hand-written list in record_related(),
 -- one trigger per link (0407) and one hand-coded picker per link in the web. This adds the declaration: table register_links, one row per link field.

@@ -1,6 +1,6 @@
 -- 0185_invoices_register: the Invoices register (owner approval 2026-11-27 via the project lead): the supplier and contractor invoices of the
 -- project, from receipt to payment, linked to the procurement record they bill, with the dates the dashboard needs to show invoice ages.
--- Mirror: db/sql/184_invoices_register.sql (kept identical).
+-- Mirror: db/sql/185_invoices_register.sql (kept identical).
 --
 --   1. Lists InvoiceState and InvoiceKind (Settings > Dropdown lists: add, rename, reorder, hide; the codes never change). Cancelling is a state: nothing is deleted.
 --   2. register_definitions row invoices (site-scoped, several per site, two levels: L1 Data Entry, L2 Data Reviewer & Approver), its fields and its Matrix row

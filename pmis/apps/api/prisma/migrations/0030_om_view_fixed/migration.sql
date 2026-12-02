@@ -1,4 +1,4 @@
--- 0030_om_view_fixed: final owner decision on the O&M view (2026-11-01, Q102 final; replaces "D18 moves to O&M only after assignment"). Mirror: db/sql/029_om_view_fixed.sql (kept identical).
+-- 0030_om_view_fixed: final owner decision on the O&M view (2026-11-01, Q102 final; replaces "D18 moves to O&M only after assignment"). Mirror: db/sql/30_om_view_fixed.sql (kept identical).
 --
 --   CW view : stages MS2-MS4 + CW DLP (B14) + CW FAC (B15). Unchanged.
 --   TE view : stages MS5-MS9 (through TE PAC, KPI acceptance and HOTO). TE FAC (D18) is NOT in TE any more.

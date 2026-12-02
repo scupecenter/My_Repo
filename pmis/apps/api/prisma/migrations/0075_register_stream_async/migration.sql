@@ -1,5 +1,5 @@
 -- 0075: register and stream batches in the background, and the setting of the threshold (technical decision of 2026-11-05 (6), CHANGELOG 108).
--- Mirror: db/sql/074_register_stream_async.sql (kept identical).
+-- Mirror: db/sql/75_register_stream_async.sql (kept identical).
 --
 -- WHY. 0074 moved a big New sites batch out of the HTTP request (every request is one transaction that Prisma rolls back after 30 s). The owner asked for the
 -- same with the other batches: a send or an L2 decision of a register batch (an approved register template: Procurement, GECOL, HLC, Permits & HSE,

@@ -1,5 +1,5 @@
 -- 0381_register_state_control: the admin switches a whole register on or off and locks it, from Settings (audit item 1 of the 2026-11-27 relations review).
--- Mirror: db/sql/380_register_state_control.sql (kept identical).
+-- Mirror: db/sql/381_register_state_control.sql (kept identical).
 --
 --   Until now only a migration could change register_definitions.enabled; there was no lock. Every reader already hides a disabled register (the register
 --   list, the definition, the Matrix, the schedules), so DISABLE here means HIDE: no record, step, template or history is touched, and enabling it again restores

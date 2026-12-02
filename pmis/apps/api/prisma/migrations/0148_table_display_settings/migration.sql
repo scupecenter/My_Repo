@@ -1,5 +1,5 @@
 -- 0148_table_display_settings: the defaults of the Display menu of the site-data tables (W8 item 4 of plan 2026-11-23-next-ui-cleanup, contract 0.15.68,
--- CHANGELOG 201). Mirror: db/sql/147_table_display_settings.sql (kept byte-identical).
+-- CHANGELOG 201). Mirror: db/sql/148_table_display_settings.sql (kept byte-identical).
 --
 -- The Display menu (text size, alignment of text cells, row density, wrap long text, zebra rows) is stored per user and per screen in the browser and
 -- in the saved views (SavedViewColumns, no schema change: the columns object is kept as sent, only hidden columns are stripped). Its DEFAULTS are a

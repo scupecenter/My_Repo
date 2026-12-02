@@ -1,5 +1,5 @@
 -- 0159 (P6): custom columns for the Warehouse items catalogue, on the EXISTING engine (field_definitions + the `custom` JSONB of warehouse_items + the custom_validate trigger).
--- Mirror: db/sql/158_item_custom_columns.sql (kept byte-identical).
+-- Mirror: db/sql/159_item_custom_columns.sql (kept byte-identical).
 -- Nothing new is stored. What was missing is a writer:
 --   1. item_fields_json(entity)                      the columns (field_definitions rows) of an entity, active and hidden, with the number of items that hold a value.
 --   2. admin_item_field_save(entity, code, create, patch, reason, version)

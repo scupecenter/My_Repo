@@ -1,5 +1,5 @@
 -- 0475_stock_low_alert_kind: the low-stock kind for the generic alert rules (0342), notifications only (D1; contract 0.15.537).
--- Mirror: db/sql/474_stock_low_alert_kind.sql (kept identical to prisma/migrations/0475_stock_low_alert_kind/migration.sql).
+-- Mirror: db/sql/475_stock_low_alert_kind.sql (kept identical to prisma/migrations/0475_stock_low_alert_kind/migration.sql).
 --
 --   stock_below_reorder  {} no params  fires for every active warehouse item that has a reorder limit (warehouse_reorder_limits, 0413; set on the
 --                        Warehouse Reorder tab or PUT /warehouse/reorder-limits/{id}) whose available stock (wh_stock_levels) is at or under the level.

@@ -1,5 +1,5 @@
 -- 0066_followup_identity_access: follow-up group A of the technical decisions of 2026-11-04 (docs/spec/technical-decisions-2026-11-04.md).
--- Mirror: db/sql/065_followup_identity_access.sql (kept byte-identical to prisma/migrations/0066_followup_identity_access/migration.sql).
+-- Mirror: db/sql/66_followup_identity_access.sql (kept byte-identical to prisma/migrations/0066_followup_identity_access/migration.sql).
 --
 --   1. Q300 (P8): the database refuses an overlapping role assignment, not only the bulk paths of the API. Two rows overlap when they have the same
 --      person and role, overlapping validity dates, a shared region and a shared top-level module (split_part(key, '.', 1); all_regions and

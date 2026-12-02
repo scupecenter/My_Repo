@@ -1,5 +1,5 @@
 -- 0280_ui_features: the interface features of the 2026-11-27 PM-platforms research (items 6 to 15) are configured in one guarded setting, ui.features,
--- Administration > Settings > Screens > Interface. Mirror: db/sql/279_ui_features.sql (kept byte-identical).
+-- Administration > Settings > Screens > Interface. Mirror: db/sql/280_ui_features.sql (kept byte-identical).
 --
 -- The value is {sections: {avatars, new_badge, ...}, version}. Each section is a closed object with its own field errors; a later migration adds a section by
 -- replacing ui_features_validate() and ui_features_seed() (additive: a section missing from the stored value takes its seed). The setting is read by every

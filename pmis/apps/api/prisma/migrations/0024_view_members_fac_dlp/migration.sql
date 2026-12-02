@@ -1,4 +1,4 @@
--- 0024_view_members_fac_dlp: owner correction of the CW / TE / O&M views (2026-11-01, Q102 answered). Mirror: db/sql/023_view_members_fac_dlp.sql (kept identical).
+-- 0024_view_members_fac_dlp: owner correction of the CW / TE / O&M views (2026-11-01, Q102 answered). Mirror: db/sql/24_view_members_fac_dlp.sql (kept identical).
 --
 --   CW view : stages MS2-MS4 + CW DLP (B14) and CW FAC (B15), ALWAYS (om_assigned NULL). CW DLP and CW FAC never concern O&M.
 --   TE view : stages MS5-MS9 + TE FAC (D18) while the O&M team is not assigned (false).

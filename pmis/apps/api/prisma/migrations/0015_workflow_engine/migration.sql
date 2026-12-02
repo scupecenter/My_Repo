@@ -1,4 +1,4 @@
--- 0015_workflow_engine: the approval engine (Entry -> Review -> Approve) in the database. Mirror: db/sql/014_workflow_engine.sql (kept identical).
+-- 0015_workflow_engine: the approval engine (Entry -> Review -> Approve) in the database. Mirror: db/sql/15_workflow_engine.sql (kept identical).
 --
 -- Why in the database: pmis_app is read-mostly (CLAUDE.md, ADR 0003 item 7). Every write of the engine goes through the
 -- wf_* SECURITY DEFINER functions below (owner pmis_definer, BYPASSRLS). Each function takes the actor from app_actor() (never

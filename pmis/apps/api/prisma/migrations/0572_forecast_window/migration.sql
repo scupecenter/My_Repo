@@ -1,5 +1,5 @@
 -- 0572_forecast_window (contract 0.15.431): the number of weeks the dashboard forecast averages is editable in Settings > Dashboard.
--- Mirror: db/sql/571_forecast_window.sql (kept byte-identical).
+-- Mirror: db/sql/572_forecast_window.sql (kept byte-identical).
 --
 -- The forecast of the progress curve (the date the actual curve reaches 100 %) uses the mean weekly gain over the last N real weeks of the saved
 -- snapshots. N was fixed at 4 in the web code (VELOCITY_WINDOW). It becomes the setting dashboard.forecast_window_weeks (a whole number 2 to 12, default 4).

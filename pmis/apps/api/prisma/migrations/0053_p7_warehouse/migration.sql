@@ -1,4 +1,4 @@
--- 0053_p7_warehouse: work package P7 of the owner answers of 2026-11-04 (Q105, Q106, Q107) and the owner decision D6. Mirror: db/sql/052_p7_warehouse.sql
+-- 0053_p7_warehouse: work package P7 of the owner answers of 2026-11-04 (Q105, Q106, Q107) and the owner decision D6. Mirror: db/sql/53_p7_warehouse.sql
 -- (kept identical). Plan: docs/plans/2026-11-04-owner-answers-gap.md section P7; answers: docs/spec/owner-answers-2026-11-04.md.
 --
 -- What it builds

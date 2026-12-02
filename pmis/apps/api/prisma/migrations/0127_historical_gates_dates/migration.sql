@@ -1,7 +1,7 @@
 -- 0127_historical_gates_dates: in the historical Master load approved directly, a phase gate the site has moved past is open, and a milestone with no date of its
 -- own takes the date of the earliest later task approved, both as admin overrides that the existing revert door takes back (owner decisions 2026-11-19;
 -- CHANGELOG 166; contract 0.15.39).
--- Mirror: db/sql/126_historical_gates_dates.sql (kept byte-identical).
+-- Mirror: db/sql/127_historical_gates_dates.sql (kept byte-identical).
 --
 -- WHY (production after the catch-up of 0126): 4740 tasks N/A on 345 sites, the milestones approved went from 0 to 399, but the current stage of the sites in
 -- scope is MS1 144, MS2 3, MS3 198, and the SITE 360 current-stage query shows 396 sites waiting on gate_closed:G3: 360 task rows of CW Completion (MS3) are

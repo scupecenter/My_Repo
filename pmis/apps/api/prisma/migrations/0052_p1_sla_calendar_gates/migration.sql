@@ -1,6 +1,6 @@
 -- 0052_p1_sla_calendar_gates: work package P1 of the owner answers of 2026-11-04 (docs/spec/owner-answers-2026-11-04.md, plan
 -- docs/plans/2026-11-04-owner-answers-gap.md section P1 and the owner decisions on the D list). Binding owner decisions.
--- Mirror: db/sql/051_p1_sla_calendar_gates.sql (kept byte-identical).
+-- Mirror: db/sql/52_p1_sla_calendar_gates.sql (kept byte-identical).
 --
 -- Nothing of an earlier migration is edited in place: functions are CREATE OR REPLACE (owner and grants of the existing ones are kept), the
 -- new tables and functions get their ownership and rights in the last part. pmis_app stays read-only on every new table.

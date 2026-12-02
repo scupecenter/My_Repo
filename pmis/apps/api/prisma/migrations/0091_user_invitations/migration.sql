@@ -1,5 +1,5 @@
 -- 0091: invite a new user by email, with role and properties chosen at invite time (owner decision 2026-11-12, decision 5; CHANGELOG 133).
--- Mirror: db/sql/090_user_invitations.sql (kept identical to prisma/migrations/0091_user_invitations/migration.sql).
+-- Mirror: db/sql/91_user_invitations.sql (kept identical to prisma/migrations/0091_user_invitations/migration.sql).
 --
 -- WHAT. An admin (System Admin or a delegate holding users.create for all regions) invites a person by email and chooses, at that moment, what the account
 -- will hold: role assignments (permission level, team, regions, modules, profiles, validity), department, direct manager, groups and whether two-factor is

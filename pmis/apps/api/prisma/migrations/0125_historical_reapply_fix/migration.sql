@@ -1,7 +1,7 @@
 -- 0125_historical_reapply_fix: the historical re-apply approved directly sends every dated row of a task that is not approved, the Matrix entry holder (L1)
 -- does not stop a row of the System Admin's historical direct approval, and a register value outside its list is kept as typed (owner report 2026-11-18,
 -- run f0274405; CHANGELOG 164; no contract change).
--- Mirror: db/sql/124_historical_reapply_fix.sql (kept byte-identical).
+-- Mirror: db/sql/125_historical_reapply_fix.sql (kept byte-identical).
 --
 -- WHY (what the re-apply of 2026-11-18 14:44 showed, read from the code of 0085 / 0037 / 0122):
 --   1. "unchanged" is decided by imp_stage_task_row against the task itself (task_instances.planned_date, actual_start, actual_date and values), never

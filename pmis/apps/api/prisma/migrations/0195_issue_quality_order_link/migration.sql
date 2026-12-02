@@ -1,5 +1,5 @@
 -- 0195_issue_quality_order_link: an Issue or a Quality record can name the Procurement order it concerns; the contractor is then read from the order.
--- Mirror: db/sql/194_issue_quality_order_link.sql (kept identical to prisma/migrations/0195_issue_quality_order_link/migration.sql).
+-- Mirror: db/sql/195_issue_quality_order_link.sql (kept identical to prisma/migrations/0195_issue_quality_order_link/migration.sql).
 --
 --   Relations map section 4: the contractor of an issue or a quality record was an id column nobody could set from the screen, so the contractor performance view
 --   (0180) saw almost no issues or inspections. Owner principle (2026-11-26): registers feed each other, a value is typed once. The record now names the order
