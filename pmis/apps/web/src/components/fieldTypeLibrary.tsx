@@ -140,7 +140,13 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx, ext
 
 /** R3-1: the library input of a plain type for a screen that holds its own values (a dialog, an inline form): same input, the screen's own limits and test ids in `extra`. The value is text.
  *  `longtext` (a text area), `yes_no` (a checkbox, the value is 'true' or '') and `list` (the screen's own options, no empty option added) are screen-level kinds: they are not contract field types and the register inputs do not change. */
-export type PlainOption = { value: string; label: string; testid?: string; title?: string };
+/** `group` puts the option under an optgroup of that label (options of one group are kept together, in the order given). */
+export type PlainOption = { value: string; label: string; testid?: string; title?: string; group?: string };
+const optionEl = (o: PlainOption) => <option key={o.value} value={o.value} title={o.title} data-testid={o.testid}>{o.label}</option>;
+function PlainOptions({ options }: { options: PlainOption[] }) {
+  const groups = [...new Set(options.filter((o) => o.group).map((o) => o.group as string))];
+  return <>{options.filter((o) => !o.group).map(optionEl)}{groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map(optionEl)}</optgroup>)}</>;
+}
 type PlainKind = 'text' | 'number' | 'date' | 'longtext' | 'yes_no' | 'list' | 'radio' | 'time' | 'search';
 export function PlainInput({ type, code, value, onChange, extra, options, disabled }: { type: PlainKind; code: string; value: string; onChange: (v: string) => void; extra?: FieldExtra; options?: PlainOption[]; disabled?: boolean }) {
   if (type === 'longtext' || type === 'yes_no' || type === 'list' || type === 'radio' || type === 'time' || type === 'search') {
@@ -148,7 +154,7 @@ export function PlainInput({ type, code, value, onChange, extra, options, disabl
     const attrs = { id: e.id, 'data-testid': e.testid ?? e.id, disabled, required: e.required, dir: e.dir, title: e.title, 'aria-label': e['aria-label'], 'aria-invalid': e['aria-invalid'], 'aria-required': e['aria-required'], 'aria-describedby': e['aria-describedby'], 'data-input': e['data-input'], autoComplete: e.autoComplete, onKeyDown: e.onKeyDown };
     if (type === 'yes_no') return <input type="checkbox" {...attrs} className={e.className} checked={value === 'true'} onChange={(ev) => onChange(ev.target.checked ? 'true' : '')} />;
     if (type === 'radio') return <input type="radio" {...attrs} className={e.className} name={e.name} checked={value === 'true'} onChange={(ev) => { if (ev.target.checked) onChange('true'); }} />;
-    if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} value={value} onChange={(ev) => onChange(ev.target.value)}>{(options ?? []).map((o) => <option key={o.value} value={o.value} title={o.title} data-testid={o.testid}>{o.label}</option>)}</select>;
+    if (type === 'list') return <select className={e.className ?? 'input'} {...attrs} value={value} onChange={(ev) => onChange(ev.target.value)}><PlainOptions options={options ?? []} /></select>;
     if (type === 'time' || type === 'search') return <input type={type} className={e.className ?? 'input'} {...attrs} placeholder={e.placeholder} maxLength={e.maxLength} list={e.list} value={value} onChange={(ev) => onChange(ev.target.value)} />;
     return <textarea className={e.className ?? 'input'} {...attrs} rows={e.rows} maxLength={e.maxLength} minLength={e.minLength} placeholder={e.placeholder} value={value} onChange={(ev) => onChange(ev.target.value)} />;
   }

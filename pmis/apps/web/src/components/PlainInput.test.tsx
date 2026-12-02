@@ -47,4 +47,10 @@ describe('PlainInput screen kinds (R3-1)', () => {
     render(<PlainInput type="list" code="l" value="a" onChange={() => undefined} extra={{ testid: 'l' }} options={[{ value: 'a', label: 'A', testid: 'opt-a', title: 'tip' }]} />);
     expect(screen.getByTestId('opt-a')).toHaveAttribute('title', 'tip');
   });
+  it('a list can group options under an optgroup', () => {
+    render(<PlainInput type="list" code="g" value="" onChange={() => undefined} extra={{ testid: 'g' }} options={[{ value: '', label: 'none' }, { value: 'a', label: 'A', group: 'Mine' }, { value: 'b', label: 'B', group: 'Shared' }]} />);
+    const el = screen.getByTestId('g') as HTMLSelectElement;
+    expect(el.querySelectorAll('optgroup').length).toBe(2);
+    expect(el.options.length).toBe(3);
+  });
 });
