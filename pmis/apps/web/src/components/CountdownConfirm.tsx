@@ -1,7 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { countdownSeconds } from '@/lib/confirmPrefs';
+import { useCountdown } from '@/lib/useCountdown';
 
 /**
  * Confirmation dialog before a destructive action (Settings redesign decisions: always ask first, the toast only after the action ran).
@@ -14,16 +15,8 @@ export function CountdownConfirm({ open, title, children, confirmLabel, onConfir
 }) {
   const { t } = useTranslation();
   const total = highRisk ? (seconds ?? countdownSeconds()) : 0;
-  const [left, setLeft] = useState(total);
+  const left = useCountdown(open, total);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // a new opening (or a new length) starts the countdown again; adjusted while rendering, not in an effect
-  const [seen, setSeen] = useState({ open, total });
-  if (seen.open !== open || seen.total !== total) { setSeen({ open, total }); setLeft(total); }
-  useEffect(() => {
-    if (!open || total <= 0) return;
-    const iv = setInterval(() => setLeft((n) => { if (n <= 1) { clearInterval(iv); return 0; } return n - 1; }), 1000);
-    return () => clearInterval(iv);
-  }, [open, total]);
   const waiting = left > 0;
   return (
     <Dialog.Root open={open} onOpenChange={(o) => { if (!o) onCancel(); }}>
