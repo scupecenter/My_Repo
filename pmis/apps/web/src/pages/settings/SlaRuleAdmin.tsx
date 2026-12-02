@@ -226,7 +226,7 @@ export function SlaBulkAdmin() {
         <Field label={t("sla_admin.inline_reason")} className="flex-1"><input className="input w-full" data-testid="sla-inline-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} aria-label={t("sla_admin.title")}>
         <table className="w-full text-sm" data-testid="sla-admin-table">
           <thead>
             <tr>
