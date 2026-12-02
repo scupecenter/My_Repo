@@ -3633,6 +3633,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/matrix/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How every kind of record is approved, in one shape (read only, admin)
+         * @description 0.15.1172 (FR-7 phase 1, migration 1167). The two fixed levels and, for the workflow tasks and each register, the number of active matrix cells that use each rule at the entry and approve level. Read only. Same gate as `GET /matrix/simulate`.
+         */
+        get: operations["getLevelOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/matrix/coverage": {
         parameters: {
             query?: never;
@@ -4835,6 +4855,26 @@ export interface paths {
          * @description 0.15.311. Batches waiting for the caller (count and up to 5, with why each waits), templates whose current version was issued in the last 45 days with the column diff against the version before, and the caller's last download of each template (read from the template_download audit rows of the caller only). Read only. A caller without the templates module sees no batches. The other hub widgets use the endpoints of their own screens.
          */
         get: operations["getDataHubSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/controls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finance controls over the existing registers (0.15.1065)
+         * @description 3-way match per order, duplicate invoices and the custody report per person. Derived and read only. Each part is null when the caller cannot view its register and reads only the rows the register screen would show.
+         */
+        get: operations["getFinanceControls"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7555,7 +7595,7 @@ export interface paths {
          *     menu entry is hidden for everyone else). The plan is the one list of the operator script and of this page (`data_reset_plan`): every table with its decision and the
          *     rows that would be deleted and kept now. `backup` is the latest successful database backup recorded in the System Log (source `backup`, level `info`, written by
          *     `infra/backup/db-backup.sh`); a run is refused unless it is younger than `settings.backup_max_age_hours`. `single_admin` is true while fewer than two System Admins
-         *     are active: then no request can be made and the reset is done on the server with `infra/scripts/reset-project-data.sh`. `request` is the open request, `last_request`
+         *     are active: then no request can be made and the reset is done on the server with `tools/data-reset/reset-project-data.sh`. `request` is the open request, `last_request`
          *     the latest closed one (with its result and the restore instructions on the page). `storage` tells whether the documents are on local disk (the only store the file move
          *     supports) or in S3/MinIO (a run is then refused, 409 `storage_not_supported`).
          */
@@ -9470,6 +9510,26 @@ export interface paths {
          * @description 0.15.332 (D60). One row per link field of the register in the declaration table `register_links`: the field, the target register, the target record type when given, whether the target must be of the same site, and whether the database checks the id in entry (`enforce`). Needs the register view.
          */
         get: operations["listRegisterLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/link-suggest/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The closest records to propose for an empty link field (0.15.1625)
+         * @description 0.15.1625 (L2, migration 1625). Up to 3 records of the target register of a declared link, chosen among the records the picker offers (same register view, region rule, declared state, type and same-site rule), ranked: exact text of `hint`, contains `hint`, same site as `site_id`, then the most recent. Each item has `reason` (`exact`, `contains`, `same_site`, `recent`). Read only; needs the view of both registers.
+         */
+        get: operations["getRegisterLinkSuggest"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12354,6 +12414,66 @@ export interface paths {
          *     Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column GSDN Workspace does not own), `unknown_task`.
          */
         post: operations["saveTemplateMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The review queue of the data intake (DI-3)
+         * @description 0.15.1629. `templates` edit for all regions (403 `action_forbidden` otherwise). Rows of one status (default pending), pre-selected first, then by score; `counts` is the number of rows per status.
+         */
+        get: operations["getImportIntake"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put written names in the review queue (links nothing)
+         * @description 0.15.1629. Up to 500 names of one kind. A name that already means a record (its code or an active alias) is not staged; a name already waiting is not staged twice.
+         */
+        post: operations["stageImportIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or reject staged names (a reason is required)
+         * @description 0.15.1629. `accept` writes an entity alias and the decision on the row, nothing else; `ids` left out means every pending pre-selected row (of `batch` when given). `target` (one row only) names another record: the Site ID, the contractor name, the email or employee id of the person. `reject` needs `ids`. Rows that could not be decided are in `failed` with a reason (`no_candidate`, `target_not_found`, `target_ambiguous`).
+         */
+        post: operations["decideImportIntake"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17421,6 +17541,13 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
+        UiDerivedDates: {
+            warranty_end?: boolean;
+            equipment_next_due?: boolean;
+            equipment_interval_months?: number;
+            template_tokens?: boolean;
+        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -22206,9 +22333,60 @@ export interface components {
                 quick_links: boolean;
                 templates: boolean;
                 outstanding: boolean;
+                /** @description 0.15.1065 (GR-7): the finance controls card. */
+                controls?: boolean;
             };
             settle_warn_days: number;
             aging_days: number[];
+            /** @description 0.15.1065 (GR-7): the tolerance of the 3-way match, in percent. */
+            match_tolerance_pct?: number;
+            /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
+            block_payment?: boolean;
+        };
+        /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
+        FinanceControls: {
+            tolerance_pct: number;
+            /** @description The settle_warn_days of the Finance hub setting. */
+            grace_days: number;
+            currency: string;
+            match: null | {
+                orders_checked: number;
+                flagged: number;
+                truncated: boolean;
+                rows: {
+                    order_id: string;
+                    po_wo_no: string | null;
+                    ordered_qty: number;
+                    received_qty: number | null;
+                    ordered_value: number;
+                    received_value: number | null;
+                    invoiced: number | null;
+                    flags: ("over_received" | "invoiced_over_received" | "invoiced_over_ordered")[];
+                }[];
+            };
+            duplicates: null | {
+                groups: number;
+                truncated: boolean;
+                rows: {
+                    supplier: string | null;
+                    invoice_no: string;
+                    count: number;
+                    invoice_ids: string[];
+                }[];
+            };
+            custody: null | {
+                people: number;
+                rows: {
+                    custodian_user_id: string;
+                    name: string | null;
+                    open_advances: number;
+                    overdue_advances: number;
+                    oldest_days: number | null;
+                    open_balance: number | null;
+                }[];
+            };
+            settle_warn_days?: number;
+            aging_days?: number[];
         };
         FinanceHubOutstandingRow: {
             /**
@@ -22370,6 +22548,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             due_dates?: components["schemas"]["UiDueDates"];
             map: components["schemas"]["UiMap"];
@@ -22392,6 +22571,7 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
+            derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             due_dates?: components["schemas"]["UiDueDates"];
             map?: components["schemas"]["UiMap"];
@@ -24218,6 +24398,85 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        IntakeRow: {
+            /** Format: uuid */
+            id: string;
+            batch: string;
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            /** @description The name as the file wrote it. */
+            value: string;
+            source?: string | null;
+            /** @enum {string} */
+            decision: "match" | "review" | "none";
+            top_score?: number | null;
+            candidates: {
+                /** Format: uuid */
+                target_id: string;
+                code: string;
+                label: string;
+                score: number;
+                /** @enum {string} */
+                reason: "code" | "alias" | "name" | "similar";
+            }[];
+            preselected: boolean;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "rejected" | "conflict";
+            /** Format: uuid */
+            target_id?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            decision_note?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        IntakeQueue: {
+            items: components["schemas"]["IntakeRow"][];
+            counts: {
+                [key: string]: number;
+            };
+            thresholds: {
+                auto: number;
+                review: number;
+                gap: number;
+            };
+        };
+        IntakeStageInput: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
+            values: (string | {
+                value: string;
+                source?: string;
+            })[];
+            batch?: string;
+        };
+        IntakeStageResult: {
+            batch: string;
+            staged: number;
+            already_known: number;
+            already_waiting: number;
+            skipped: number;
+        };
+        IntakeDecideInput: {
+            /** @enum {string} */
+            action: "accept" | "reject";
+            ids?: string[];
+            target?: string;
+            batch?: string;
+            reason: string;
+        };
+        IntakeDecideResult: {
+            accepted: number;
+            rejected: number;
+            conflicts: number;
+            failed: {
+                /** Format: uuid */
+                id: string;
+                value: string;
+                /** @enum {string} */
+                reason: "no_candidate" | "target_not_found" | "target_ambiguous";
+            }[];
+        };
         /** @description 0.15.931. The setting `imports.match`: score thresholds of the data intake match engine. */
         ImportsMatch: {
             auto: number;
@@ -25136,7 +25395,7 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
+            key: "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
             /** @enum {string} */
             group: "sessions" | "rows" | "exports" | "media";
             /** @enum {string} */
@@ -28490,6 +28749,34 @@ export interface components {
                 cw?: components["schemas"]["UserDashboardTab"];
                 te?: components["schemas"]["UserDashboardTab"];
             };
+        };
+        LevelRuleCounts: {
+            any_one: number;
+            all_members: number;
+        };
+        LevelOverviewRow: {
+            kind?: string;
+            label_en?: string;
+            label_ar?: string;
+            rows?: number;
+            register_key?: string;
+            name_en?: string;
+            name_ar?: string;
+            enabled?: boolean;
+            entry: components["schemas"]["LevelRuleCounts"];
+            approve: components["schemas"]["LevelRuleCounts"];
+        };
+        LevelOverview: {
+            fixed_levels: number;
+            levels: {
+                level: number;
+                /** @enum {string} */
+                kind: "entry" | "approve";
+                label_en: string;
+                label_ar: string;
+            }[];
+            tasks: components["schemas"]["LevelOverviewRow"];
+            registers: components["schemas"]["LevelOverviewRow"][];
         };
         /** @description 0.15.585: PUT /me/dashboard-layout/{tab} body. */
         UserDashboardLayoutSave: {
@@ -35542,7 +35829,9 @@ export interface operations {
     addTaskComment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 task_id: components["parameters"]["TaskId"];
             };
@@ -36509,6 +36798,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLevelOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LevelOverview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMatrixCoverage: {
@@ -38708,6 +39019,28 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getFinanceControls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The controls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceControls"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getFinanceHubSummary: {
@@ -47052,6 +47385,44 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRegisterLinkSuggest: {
+        parameters: {
+            query?: {
+                site_id?: string;
+                hint?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            entity_id: string;
+                            label: string;
+                            site_id?: string;
+                            /** @enum {string} */
+                            reason: "exact" | "contains" | "same_site" | "recent";
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listRegisterLinkOptions: {
         parameters: {
             query?: {
@@ -52144,6 +52515,88 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getImportIntake: {
+        parameters: {
+            query?: {
+                status?: "pending" | "accepted" | "rejected" | "conflict";
+                kind?: "site" | "contractor" | "user";
+                batch?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    stageImportIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeStageInput"];
+            };
+        };
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeStageResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideImportIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeDecideInput"];
+            };
+        };
+        responses: {
+            /** @description What happened. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDecideResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listImportAliases: {
         parameters: {
             query?: {
@@ -54705,7 +55158,9 @@ export interface operations {
     createSnag: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 site_id: components["parameters"]["SiteId"];
             };
@@ -55663,7 +56118,9 @@ export interface operations {
     addRegisterRecordComment: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description Register key. */
                 register_key: components["parameters"]["RegisterKeyPath"];
@@ -57029,7 +57486,9 @@ export interface operations {
     addTaskChecklistItem: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 task_id: string;
             };
