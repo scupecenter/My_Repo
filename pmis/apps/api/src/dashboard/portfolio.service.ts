@@ -5,6 +5,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
+import { ragColour } from "../common/rag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { DashboardCacheService } from "./dashboard-cache.service";
@@ -19,11 +20,14 @@ interface SettingJson {
   updated_by: string | null;
 }
 
-interface RagThresholds {
+interface RagContext {
+  code: string;
   enabled: boolean;
   green: number;
   amber: number;
+  direction: "higher" | "lower";
 }
+type RagThresholds = RagContext;
 
 /**
  * N-133 (contract 0.15.2003): the portfolio rollup. One layer above the project: the figures of every project (the sites of
@@ -32,8 +36,8 @@ interface RagThresholds {
  * outside their scope. The screen and the hub tile stay hidden until an admin turns the setting `dashboard.portfolio` on
  * (nothing changes on deploy); while it is off the rollup answers 404.
  *
- * The RAG of a project is coloured from the saved SPI thresholds of `dashboard.progress_rag` (0.15.432) and stays null until an
- * admin saves them. ENG-19 seam: when the unified RAG engine exists, `ragFor` is the one place that reads it instead.
+ * The RAG of a project is coloured by the unified RAG engine (ENG-19, context `progress_spi`) and stays null until an
+ * admin turns that context on in Settings > RAG thresholds.
  */
 @Injectable()
 export class PortfolioService {
@@ -61,7 +65,7 @@ export class PortfolioService {
   }
 
   /** GET /portfolio/rollup */
-  async rollup(auth: AuthContext) {
+  async rollup(_auth: AuthContext) {
     const regions = await this.access.requireRegions("dashboard", "view");
     const s = await this.db.tx.$queryRaw<{ j: SettingJson }[]>`SELECT portfolio_json() AS j`;
     if (!s[0]!.j.enabled) throw problems.notFound("The portfolio rollup is off.");
@@ -80,19 +84,18 @@ export class PortfolioService {
     return { ...value, projects };
   }
 
-  /** The saved SPI thresholds of dashboard.progress_rag, or null when no admin has turned them on. */
+  /** ENG-19: the resolved `progress_spi` context of the unified RAG engine, or null while no admin has turned it on. */
   private async ragThresholds(): Promise<RagThresholds | null> {
-    const r = await this.db.tx.$queryRaw<{ j: { items: { code: string; enabled: boolean; green: number; amber: number }[] } }[]>`SELECT progress_rag_json() AS j`;
-    const spi = r[0]!.j.items.find((i) => i.code === "spi");
-    return spi && spi.enabled ? { enabled: true, green: spi.green, amber: spi.amber } : null;
+    const r = await this.db.tx.$queryRaw<{ j: RagContext[] }[]>`SELECT rag_contexts_resolved() AS j`;
+    const c = (r[0]!.j ?? []).find((i) => i.code === "progress_spi");
+    return c && c.enabled ? c : null;
   }
 
-  /** ENG-19 seam: the one place a project's RAG is decided. Today: the saved SPI thresholds of dashboard.progress_rag. */
+  /** The one place a project's RAG is decided: the shared engine `rag_colour` semantics (higher is better), none maps to null. */
   private ragFor(spi: number | null, t: RagThresholds | null): "green" | "amber" | "red" | null {
     if (!t || spi == null) return null;
-    if (spi >= t.green) return "green";
-    if (spi >= t.amber) return "amber";
-    return "red";
+    const colour = ragColour(spi, t.green, t.amber, t.direction);
+    return colour === "none" ? null : colour;
   }
 
   private async settingDto(j: SettingJson) {
