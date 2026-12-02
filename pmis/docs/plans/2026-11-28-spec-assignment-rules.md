@@ -1,4 +1,4 @@
-# Spec: assignment rules (0.15.481, migration 0622)
+# Spec: assignment rules (0.15.1495, migration 1495)
 
 Goal: when a level opens to any one holder and nobody is named, pick the person by rule, for example region X to person Y.
 

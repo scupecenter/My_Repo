@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /**
- * Migration 0622: assignment rules. Only a System Admin reads or changes them, a rule needs an active person, a change needs the current version, and
+ * Migration 1495: assignment rules. Only a System Admin reads or changes them, a rule needs an active person, a change needs the current version, and
  * removing hides the rule (the row stays). Each write leaves an audit row.
  */
 let db: PgClient;
@@ -20,7 +20,7 @@ afterAll(async () => {
 const save = (id: string | null, version: number | null, patch: unknown) =>
   db.query('SELECT assignment_rule_save($1::uuid, $2::int, $3::jsonb) AS j', [id, version, JSON.stringify(patch)]);
 
-describe('assignment rules (0622)', () => {
+describe('assignment rules (1495)', () => {
   it('lets a System Admin add, change and remove a rule, with audit rows, and never deletes the row', async () => {
     await db.query('BEGIN');
     try {

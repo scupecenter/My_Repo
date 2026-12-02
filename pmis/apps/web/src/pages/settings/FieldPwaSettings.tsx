@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { FIELD_PWA_SEED, type UiFieldPwa } from '@/api/fieldPwa';
@@ -27,7 +28,7 @@ export function FieldPwaSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="fps-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiFieldPwa = f ?? { ...FIELD_PWA_SEED, ...saved.field_pwa };
   return (
@@ -37,6 +38,18 @@ export function FieldPwaSettings() {
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" disabled={!can} data-testid="fps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
           {t('fps.enabled')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="fps-show-distance" checked={v.show_distance !== false} onChange={(e) => setF({ ...v, show_distance: e.target.checked })} />
+          {t('fps.show_distance')}
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t('fps.distance_unit')}</span>
+          <select className="input mt-1 w-40" disabled={!can} data-testid="fps-distance-unit" value={v.distance_unit ?? 'km'} onChange={(e) => setF({ ...v, distance_unit: e.target.value === 'mi' ? 'mi' : 'km' })}>
+            <option value="km">{t('fps.unit_km')}</option>
+            <option value="mi">{t('fps.unit_mi')}</option>
+          </select>
+          <FieldErr errs={errs} path="/sections/field_pwa/distance_unit" />
         </label>
         {NUMS.map((n) => (
           <label key={n.key} className="block text-sm">

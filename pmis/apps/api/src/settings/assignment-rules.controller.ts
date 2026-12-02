@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { AssignmentRulesService } from './assignment-rules.service';
 
-/** Assignment rules (contract tag `settings`, 0.15.481): the session guard is global; the database checks that the caller is a System Admin. */
+/** Assignment rules (contract tag `settings`, 0.15.1495): the session guard is global; the database checks that the caller is a System Admin. */
 @Controller('settings/assignment-rules')
 export class AssignmentRulesController {
   constructor(private readonly svc: AssignmentRulesService) {}
@@ -22,7 +22,7 @@ export class AssignmentRulesController {
     return this.svc.update(id, ifMatch, body);
   }
 
-  /** 0.15.827 (migration 0827): the dispatch skills of people (the guarded setting `dispatch.skills`). */
+  /** 0.15.827 (migration 2070): the dispatch skills of people (the guarded setting `dispatch.skills`). */
   @Get('skills')
   skills() {
     return this.svc.skills();

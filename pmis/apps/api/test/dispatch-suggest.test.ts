@@ -5,7 +5,7 @@ import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 import { makeSite, makeTask, setCell } from './wf-helpers';
 
 /**
- * Migration 0827 (contract 0.15.827): the guarded `dispatch.skills` setting (System Admin only, a reason each time, `dispatch_skills_update` in
+ * Migration 2070 (contract 0.15.827): the guarded `dispatch.skills` setting (System Admin only, a reason each time, `dispatch_skills_update` in
  * the Audit Log) and the smart dispatch suggestion (assign_suggest_task / assign_suggest_record): who a level should go to, ranked by skill
  * (the task's capacity-plan effort skill against `dispatch.skills`; records carry no skill) then lightest open load, at most 5, the first
  * flagged suggested. Only someone eligible for the level (or a System Admin) sees its suggestions, and a suggestion never assigns.
@@ -39,7 +39,7 @@ async function assign(userId: string, modules: string[]): Promise<void> {
   for (const m of modules) await db.query('INSERT INTO user_role_assignment_modules (assignment_id, module_key) VALUES ($1, $2)', [a.rows[0].id, m]);
 }
 
-describe('dispatch skills setting (0827)', () => {
+describe('dispatch skills setting (2070)', () => {
   it('starts empty at version 1 for a System Admin and refuses anyone else', async () => {
     await db.query('BEGIN');
     try {
@@ -84,7 +84,7 @@ describe('dispatch skills setting (0827)', () => {
   });
 });
 
-describe('assign suggestion (0827)', () => {
+describe('assign suggestion (2070)', () => {
   it('ranks skill match first then lightest open load, flags the first, and refuses the ineligible', async () => {
     await db.query('BEGIN');
     try {

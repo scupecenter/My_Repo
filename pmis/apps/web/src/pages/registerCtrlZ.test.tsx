@@ -39,3 +39,33 @@ describe('Ctrl+Z undoes the last register edit (same 8-second undo as the toast)
     expect(await screen.findByText('Change undone.', { exact: false })).toBeInTheDocument();
   }, 20_000);
 });
+
+describe('N-080: the change-history panel (last 10 changes with revert)', () => {
+  it('lists the saved edit and reverts it from the panel', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, { route: '/registers/procurement?view=grid' });
+    const grid = await screen.findByTestId('register-grid');
+    const row = await waitFor(() => {
+      const r = grid.querySelector('tr[data-state="entry"]');
+      if (!r) throw new Error('no editable row');
+      return r as HTMLElement;
+    });
+    const col = () => row.querySelector('td[data-col="f:po_wo_no"]') as HTMLElement;
+    const old = col().textContent;
+    const u = userEvent.setup();
+    await u.click(col());
+    const input = within(await screen.findByTestId('grid-edit-po_wo_no')).getByRole('textbox');
+    await u.clear(input);
+    await u.type(input, 'WO-HIST-1{Enter}');
+    await waitFor(() => expect(col()).toHaveTextContent('WO-HIST-1'));
+    await u.click(await screen.findByTestId('register-history-toggle'));
+    const panel = await screen.findByTestId('register-history');
+    const item = panel.querySelector('li[data-testid^="register-history-"]') as HTMLElement;
+    expect(item).toBeTruthy();
+    const id = item.dataset.testid!.replace('register-history-', '');
+    await u.click(screen.getByTestId(`register-history-revert-${id}`));
+    await waitFor(() => expect(col().textContent).toBe(old));
+    expect(screen.getByTestId(`register-history-used-${id}`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`register-history-revert-${id}`)).not.toBeInTheDocument();
+  }, 20_000);
+});

@@ -5,7 +5,7 @@ import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 
-/** Assignment rules (0.15.481, migration 0622): who a level opens to when a rule matches. System Admin only; the database judges it and checks nothing is widened. */
+/** Assignment rules (0.15.1495, migration 1495): who a level opens to when a rule matches. System Admin only; the database judges it and checks nothing is widened. */
 @Injectable()
 export class AssignmentRulesService {
   constructor(private readonly db: DbService) {}
@@ -24,7 +24,7 @@ export class AssignmentRulesService {
     return this.call(Prisma.sql`SELECT assignment_rule_save(${id}::uuid, ${version}::integer, ${JSON.stringify(body ?? null)}::jsonb) AS j`);
   }
 
-  /** 0.15.827 (migration 0827): the guarded `dispatch.skills` setting with its version. */
+  /** 0.15.827 (migration 2070): the guarded `dispatch.skills` setting with its version. */
   skills(): Promise<unknown> {
     return this.call(Prisma.sql`SELECT dispatch_skills_state() AS j`);
   }

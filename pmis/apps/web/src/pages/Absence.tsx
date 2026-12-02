@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAbsences, useAlerts, useCreateAbsence, useDeleteAbsence, useReassign } from '@/api/admin';
 import { useMe } from '@/api/hooks';
+import { useFixedListCodes } from '@/api/lists';
 import { useActOnBehalf } from '@/api/settings';
 import type { Absence as AbsenceT, ReassignmentAlert, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -13,7 +14,8 @@ import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
 
-const KINDS = ['annual', 'sick', 'emergency', 'other'] as const;
+// 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
+const KINDS_FALLBACK = ['annual', 'sick', 'emergency', 'other'];
 export type Decision = 'reassign' | 'act_on_behalf' | 'keep';
 type Scope = 'task' | 'site' | 'person';
 
@@ -125,11 +127,12 @@ export function Absence() {
   const me = useMe(true), list = useAbsences(), create = useCreateAbsence(), del = useDeleteAbsence();
   // the reassign right is stored as overrides.reassign + administer (the server checks it per region on every write)
   const lead = canReassign(me.data);
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('annual');
+  const KINDS = useFixedListCodes('AbsenceKind', KINDS_FALLBACK);
+  const [kind, setKind] = useState<string>('annual');
   const [who, setWho] = useState<UserPickerItem[]>([]);
   const [from, setFrom] = useState(''), [to, setTo] = useState(''), [note, setNote] = useState('');
   const bad = !from || !to || to < from;
-  const submit = () => create.mutate({ kind, from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
+  const submit = () => create.mutate({ kind: kind as AbsenceT['kind'], from_date: from, to_date: to, ...(who[0] ? { user_id: who[0].id } : {}), ...(note ? { note } : {}) }, {
     onSuccess: () => { toast(t('absence.saved')); setFrom(''); setTo(''); setNote(''); setWho([]); },
   });
   return (

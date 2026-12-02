@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DUPLICATE_EVENT } from '@/lib/registerDuplicate';
 import { isTyping } from '@/lib/shortcuts';
 import { getExtra } from '@/lib/uiExtras';
 import { cellOf, ctxControls, linkOf, newControl, rowControl, rowFrom, rowKeyOf, rowPeek, rowsOf, rowText, stepRow, valueOf, CTX_ACTIONS } from '@/lib/rowNav';
@@ -26,8 +27,15 @@ export function RowActions() {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || isTyping(e.target) || document.querySelector('[role="dialog"]')) return;
       const k = e.key.toLowerCase();
+      if (getExtra('table_options') && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement && document.activeElement === rowFrom(document.activeElement)) {
+        const here = document.activeElement as HTMLElement;
+        const nx = stepRow(rowsOf(here), here, e.key === 'ArrowDown' ? 1 : -1);
+        if (nx) { e.preventDefault(); if (!nx.hasAttribute('tabindex')) nx.tabIndex = -1; nx.focus(); nx.scrollIntoView?.({ block: 'nearest' }); }
+        return;
+      }
       if (k !== 'j' && k !== 'k') {
         if (!getExtra('peek_keys')) return;
+        if (e.key === '/') { const box = Array.from(document.querySelectorAll<HTMLInputElement>('input[data-table-search]')).find((i) => i.offsetParent !== null || i.getClientRects().length > 0) ?? document.querySelector<HTMLInputElement>('input[data-table-search]'); if (box) { e.preventDefault(); box.focus(); box.select(); } return; }
         const rk = rowKeyOf(e);
         const cur = rowFrom(document.activeElement);
         if (rk === 'n') { const c = newControl(); if (c) { e.preventDefault(); c.click(); } return; }
@@ -106,11 +114,16 @@ export function RowActions() {
     items.push({ key: 'open', label: t('rowActions.open'), run: () => (openEl ?? row).click() });
     if (href) items.push({ key: 'tab', label: t('rowActions.open_tab'), run: () => window.open(href, '_blank', 'noopener') });
     if (pick) items.push({ key: 'select', label: pick.checked ? t('rowActions.unselect') : t('rowActions.select'), run: () => pick.click() });
+    const pinCode = row.getAttribute('data-pin-code');
+    if (row.hasAttribute('data-pinnable') && pinCode) items.push({ key: 'pin', label: row.getAttribute('data-pinned') ? t('rowActions.unpin') : t('rowActions.pin'), run: () => window.dispatchEvent(new CustomEvent('row-pin', { detail: pinCode })) });
     for (const name of CTX_ACTIONS) {
       const el = acts[name];
       if (!el || name === 'delete') continue;
       items.push({ key: name, label: t(`rowActions.act_${name}`), run: () => el.click() });
     }
+    const dup = row.dataset.rowDuplicate;
+    // a register row names its record: the register page starts the copy (the server still decides who may create)
+    if (dup) items.push({ key: 'duplicate', label: t('rowActions.duplicate'), run: () => window.dispatchEvent(new CustomEvent(DUPLICATE_EVENT, { detail: { id: dup } })) });
     if (href) items.push({ key: 'link', label: t('rowActions.copy_link'), run: () => copy(href, t('rowActions.link_copied')) });
     if (cell) items.push({ key: 'value', label: t('rowActions.copy_value'), run: () => copy(valueOf(cell), t('rowActions.value_copied')) });
     items.push({ key: 'copy', label: t('rowActions.copy'), run: () => copy(rowText(row) || valueOf(row), t('rowActions.copied')) });
