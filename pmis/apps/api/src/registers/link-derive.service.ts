@@ -28,7 +28,7 @@ export class LinkDeriveService {
   }
 
   /** GET /settings/register-link-derive */
-  async get(_auth: AuthContext) {
+  async get() {
     const r = await this.db.tx.$queryRaw<{ j: DeriveJson }[]>`SELECT link_derive_json() AS j`;
     return this.dto(r[0]!.j);
   }
