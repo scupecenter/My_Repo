@@ -1367,6 +1367,17 @@
     "until_hint": "Leave empty to exempt until revoked.",
     "saved": "MFA exemption saved."
   },
+  "assignTpl": {
+    "title": "Template",
+    "choose": "Choose a template",
+    "none": "No templates yet",
+    "apply": "Apply",
+    "delete": "Delete template",
+    "deleted": "Template deleted",
+    "save_as": "Save these choices as",
+    "save": "Save template",
+    "saved": "Template saved"
+  },
   "roles": {
     "copy_of": "Copy of",
     "duplicate": "Duplicate",
