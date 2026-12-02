@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
@@ -86,6 +88,136 @@ describe('register links (migration 0409)', () => {
     await insert('procurement', site.id, 'approved', { pr_no: `${PREFIX}-PR2`, order_status: 'Cancelled' });
     const opts = await db.query(`SELECT register_link_options('invoices', 'procurement_record_id', $1::uuid, $2) AS j`, [site.id, PREFIX]);
     expect((opts.rows[0].j as { label: string }[]).map((o) => o.label)).toEqual([`${PREFIX}-PO1`]);
+    await db.query('ROLLBACK');
+  });
+
+  it('lists the linked records of a site per register (0651)', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}L`.toUpperCase() });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-LPO1`, order_status: 'Active' });
+    const r = await db.query(`SELECT site_linked_records($1::uuid) AS j`, [site.id]);
+    const regs = r.rows[0].j as { register_key: string; count: number }[];
+    expect(Array.isArray(regs)).toBe(true);
+    expect(regs.find((x) => x.register_key === 'procurement')?.count).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('relations map of a site (migration 0859)', () => {
+  it('counts the rows that hold a link and the ones that are broken, per declared link, for one site', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}M`.toUpperCase() });
+    const po = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-MPO1`, order_status: 'Active' });
+    await insert('issues', site.id, 'approved', { procurement_order_id: po.rows[0].entity_id });
+    await insert('issues', site.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000001' });
+    await insert('issues', site.id, 'approved', {});
+    const r = await db.query(`SELECT site_relations_map($1::uuid) AS j`, [site.id]);
+    const m = r.rows[0].j as { nodes: { register_key: string; count: number }[]; edges: { from: string; field: string; to: string; rows: number; resolved: number; broken: number }[] };
+    expect(m.nodes.find((n) => n.register_key === 'issues')?.count).toBe(3);
+    expect(m.edges.find((e) => e.from === 'issues' && e.field === 'procurement_order_id')).toMatchObject({ to: 'procurement', rows: 2, resolved: 1, broken: 1 });
+    expect(m.edges.every((e) => e.from === 'issues' || e.from === 'procurement')).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('orphan report of the links (migration 0660)', () => {
+  it('lists every active link with its counts for a System Admin, and refuses a call without an actor', async () => {
+    await db.query('BEGIN');
+    let none: unknown = null;
+    await db.query('SAVEPOINT s');
+    try { await db.query(`SELECT register_link_orphans_report() AS j`); none = 'ran'; } catch (e) { none = (e as { code?: string }).code; }
+    await db.query('ROLLBACK TO SAVEPOINT s');
+    expect(none).toBe('42501');
+    await beginAs(db, adminId);
+    const r = await db.query(`SELECT register_link_orphans_report() AS j`);
+    const items = (r.rows[0].j as { items: { register_key: string; field_code: string; rows_with_value: number; orphan_rows: number }[] }).items;
+    expect(items.some((x) => x.register_key === 'issues' && x.field_code === 'risk_entity_id')).toBe(true);
+    expect(items.every((x) => Number(x.orphan_rows) <= Number(x.rows_with_value))).toBe(true);
+  });
+});
+
+describe('extra register links (migration 0596, L10)', () => {
+  it('declares the lesson and permit links with their optional fields, no check yet, and the migration runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '595_extra_register_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const links = await db.query(
+      `SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links
+        WHERE (register_key, field_code) IN (('lessons_learned', 'incident_id'), ('lessons_learned', 'issue_id'), ('incidents', 'permit_id'), ('car_dispatcher', 'parent_booking_id'), ('financial_advances', 'parent_advance_id')) ORDER BY 1`);
+    expect(links.rows).toEqual([
+      { k: 'car_dispatcher.parent_booking_id', target_register: 'car_dispatcher', same_site: true, enforce: false },
+      { k: 'financial_advances.parent_advance_id', target_register: 'financial_advances', same_site: true, enforce: false },
+      { k: 'incidents.permit_id', target_register: 'permits_hse', same_site: true, enforce: false },
+      { k: 'lessons_learned.incident_id', target_register: 'incidents', same_site: true, enforce: false },
+      { k: 'lessons_learned.issue_id', target_register: 'issues', same_site: true, enforce: false },
+    ]);
+    const fields = await db.query(
+      `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('lessons_learned', 'incident_id'), ('lessons_learned', 'issue_id'), ('incidents', 'permit_id')) AND required = false`);
+    expect(fields.rows[0].c).toBe(3);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('GECOL procurement link (migration 1080)', () => {
+  it('declares the link with its optional field, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1080_gecol_procurement_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT target_register, enforce FROM register_links WHERE register_key = 'gecol' AND field_code = 'procurement_record_id'`);
+    expect(r.rows).toEqual([{ target_register: 'procurement', enforce: false }]);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('audit entity modules (migration 1085)', () => {
+  it('adds the missing types, keeps existing entries, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1085_audit_entity_modules.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(`UPDATE settings SET value = value || '{"document": "keepme"}'::jsonb WHERE key = 'logs.audit.entity_modules'`);
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT value ->> 'company' AS company, value ->> 'document' AS document, value ->> 'site' AS site, value ->> 'wh_rma' AS wh FROM settings WHERE key = 'logs.audit.entity_modules'`);
+    expect(r.rows[0]).toEqual({ company: 'contractors', document: 'keepme', site: 'sites', wh: 'warehouse' });
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('contractor links (migration 1082)', () => {
+  it('declares the six links, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1082_contractor_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, enforce FROM register_links WHERE sort_order BETWEEN 1260 AND 1310 ORDER BY sort_order`);
+    expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['deliverables.contractor_id', 'tools_equipment.contractor_id', 'tools_equipment.warehouse_record_id', 'daily_plan.contractor_id', 'risks.contractor_id', 'risks.meeting_id']);
+    expect(r.rows.every((x: { enforce: boolean }) => !x.enforce)).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('remaining register links (migration 0888, L10)', () => {
+  it('declares the as-built and meeting links with optional fields, no check yet, and the migration runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '888_remaining_register_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const links = await db.query(
+      `SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links
+        WHERE (register_key, field_code) IN (('as_built', 'warehouse_record_id'), ('meetings', 'issue_id'), ('meetings', 'risk_id'), ('meetings', 'change_id'), ('meetings', 'procurement_record_id')) ORDER BY 1`);
+    expect(links.rows).toEqual([
+      { k: 'as_built.warehouse_record_id', target_register: 'warehouse', same_site: true, enforce: false },
+      { k: 'meetings.change_id', target_register: 'change_control', same_site: false, enforce: false },
+      { k: 'meetings.issue_id', target_register: 'issues', same_site: false, enforce: false },
+      { k: 'meetings.procurement_record_id', target_register: 'procurement', same_site: false, enforce: false },
+      { k: 'meetings.risk_id', target_register: 'risks', same_site: false, enforce: false },
+    ]);
+    const fields = await db.query(
+      `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('as_built', 'warehouse_record_id'), ('meetings', 'issue_id'), ('meetings', 'risk_id'), ('meetings', 'change_id'), ('meetings', 'procurement_record_id')) AND required = false AND derived = false`);
+    expect(fields.rows[0].c).toBe(5);
     await db.query('ROLLBACK');
   });
 });
