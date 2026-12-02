@@ -12,6 +12,7 @@ import { IdempotencyService } from '../common/idempotency.service';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { Query, isCalendarDate, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
+import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { attachmentHeader } from '../documents/naming';
@@ -166,6 +167,7 @@ export class LogsService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
+    private readonly access: AccessService,
     private readonly sessions: SessionService,
     private readonly idem: IdempotencyService,
     private readonly storage: StorageService,
@@ -242,6 +244,8 @@ export class LogsService {
     const rows = await this.db.tx.$queryRaw<(AuditRow & { win_n?: bigint })[]>(this.auditSql(f, limit + 1, adv));
     const u = await this.users(rows.flatMap((r) => [r.actor_id, r.on_behalf_of]));
     const out = this.page(rows.map((r) => this.auditDto(r, u)), limit, (l) => [l.at, String(l.id)]);
+    // N-092 (0899): a served audit-log page is an 'audit' who-viewed row when that type is on.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('audit'::text, 'list'::text, NULL::uuid, NULL::int)`);
     return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
   }
 
@@ -564,6 +568,7 @@ export class LogsService {
 
   async retention(auth: AuthContext) {
     await this.requireSettingsView(auth);
+    await this.access.requireSecuritySettingsView();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_retention_json() AS j`;
     return this.settingsDto(r[0]!.j);
   }
@@ -581,6 +586,7 @@ export class LogsService {
 
   async alertSettings(auth: AuthContext) {
     await this.requireSettingsView(auth);
+    await this.access.requireSecuritySettingsView();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_alert_settings_json() AS j`;
     return this.settingsDto(r[0]!.j);
   }
