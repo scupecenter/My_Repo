@@ -110,6 +110,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/matrix'],
   ['get', '/matrix/coverage'],
   ['get', '/matrix/simulate'],
+  ['get', '/matrix/levels'],
   // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
   ['put', '/recycle-bin/retention'],
@@ -139,6 +140,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
+  ['get', '/finance-hub/controls'],
   ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
   // Contract 0.15.673 (migration 0673): budget and cost tracking
   ['get', '/finance-hub/budget'],
@@ -593,6 +595,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/warehouse-lots'],
   ['put', '/settings/warehouse-lots'],
   ['get', '/warehouse/stock/lots'],
+  ['get', '/warehouse/serials/:serial'],
+  ['get', '/warehouse/valuation'],
+  ['put', '/warehouse/valuation'],
   ['get', '/warehouse/lots/suggest'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
