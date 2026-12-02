@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { appendDevice } from '@/lib/deviceFix';
 import { api, ApiError, downloadFile, viewFile } from './client';
 import type { Job, Page, TaskDetail } from './types';
 import type { components } from './schema';
@@ -49,6 +50,7 @@ export function useSlotUpload(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTa
       const f = new FormData();
       f.append('file', file);
       if (fromCamera) f.append('capture_source', 'camera');
+      appendDevice(f, file);
       if (marks) { f.append('signed', String(marks.signed)); f.append('stamped', String(marks.stamped)); }
       const cur = slot.files.filter((x) => x.is_current);
       if (replaceGroup) f.append('replaces_file_group_id', replaceGroup);

@@ -11,6 +11,7 @@ import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
+import { PhotoCamera } from './PhotoCamera';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
 import { PhotoReview } from './PhotoReview';
@@ -100,7 +101,6 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
   const [over, setOver] = useState(false);
   const [history, setHistory] = useState(false);
   const [label, setLabel] = useState('');
-  const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
   const [annotate, setAnnotate] = useState<File | null>(null);
   // 0555: a document type that needs a signed and / or stamped copy: the uploader says whether this file is that copy (ticked by default)
@@ -190,13 +190,7 @@ function SlotCard({ slot, canUpload, review, onFile, onReplace, onWithdraw, onDe
             <FileUp size={14} />{t('drawer.drop')}
             <input type="file" className="sr-only" accept={acceptOf(slot) || undefined} data-testid={`slot-input-${slot.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f); e.target.value = ''; }} />
           </label>
-          {camera(slot) && (
-            <>
-              <button type="button" className="btn text-sm" data-testid={`slot-camera-btn-${slot.id}`} onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
-              <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid={`slot-camera-${slot.id}`}
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f, true); e.target.value = ''; }} />
-            </>
-          )}
+          {camera(slot) && <PhotoCamera testid={`slot-camera-btn-${slot.id}`} onFile={(f) => give(f, true)} />}
           {annotateOk && (
             <>
               <button type="button" className="btn text-sm" data-testid={`slot-annotate-open-${slot.id}`} title={t('capture.annotate_title')} onClick={() => annRef.current?.click()}><Pencil size={14} />{t('capture.annotate')}</button>

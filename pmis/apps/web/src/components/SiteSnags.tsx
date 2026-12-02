@@ -9,6 +9,7 @@ import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { DictateButton } from './DictateButton';
 import { RecordVideo } from './RecordVideo';
+import { PhotoCamera } from './PhotoCamera';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
@@ -41,7 +42,6 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
   const [shot, setShot] = useState(shots[0] ?? '');
   const [rejecting, setRejecting] = useState(false);
   const [annotate, setAnnotate] = useState<File | null>(null);
-  const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
   const can = (a: string) => (snag.allowed_actions ?? []).includes(a as never);
   const typeName = (i18n.language === 'ar' && snag.snag_type.name_ar) || snag.snag_type.name_en;
@@ -121,9 +121,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
             <FileUp size={14} />{t('snags.add_photo')}
             <input type="file" className="sr-only" accept={accept} data-testid={`snag-input-${snag.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ''; }} />
           </label>
-          <button type="button" className="btn text-sm" onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
-          <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ''; }} />
+          <PhotoCamera testid={`snag-camera-${snag.id}`} onFile={send} />
           <button type="button" className="btn text-sm" data-testid={`snag-annotate-open-${snag.id}`} title={t('capture.annotate_title')} onClick={() => annRef.current?.click()}><Pencil size={14} />{t('capture.annotate')}</button>
           <input ref={annRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid={`snag-annotate-input-${snag.id}`}
             onChange={(e) => { const f = e.target.files?.[0]; if (f && f.type.startsWith('image/')) setAnnotate(f); e.target.value = ''; }} />
