@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 
 /**
  * Settings > Registers > Recycle bin (contract 0.15.98, System Admin only). The register records that were voided and can still be restored inside the
@@ -34,7 +35,7 @@ export function RecycleBinScreen() {
       <p className="text-sm text-mute">{t('recycleBin.note', { days: d.retention_days })}</p>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-1">{t('recycleBin.register')}
-          <Select className="input" value={reg} onChange={(e) => setReg(e.target.value)} data-testid="rb-register"><option value="">{t('recycleBin.all')}</option>{regs.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</Select>
+<ChooserSelect testid="rb-register" label={t('recycleBin.register')} value={reg} onChange={setReg} placeholder={t('recycleBin.all')} noneLabel={t('recycleBin.all')} options={regs.map(([k, n]) => ({ id: k, label: n }))} />
         </label>
         <input className="input" placeholder={t('recycleBin.search')} value={text} onChange={(e) => setText(e.target.value)} data-testid="rb-search" />
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
