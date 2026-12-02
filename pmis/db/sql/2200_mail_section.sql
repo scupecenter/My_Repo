@@ -533,5 +533,5 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
-GRANT SELECT, UPDATE ON public.mail_accounts, public.mail_messages, public.mail_attachments, public.mail_sync_log,
+GRANT SELECT, UPDATE ON public.mail_accounts, public.mail_account_secrets, public.mail_messages, public.mail_attachments, public.mail_sync_log,
   public.mail_shared_inboxes, public.mail_shared_members, public.mail_shared_items TO pmis_reset_owner;
