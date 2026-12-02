@@ -285,7 +285,7 @@ export interface paths {
         };
         /**
          * Monthly payroll figures per person
-         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
+         * @description 0.15.2150, 0.15.2270. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected. Weekend and holiday minutes are apart. `site_code` limits it to one site.
          */
         get: operations["getAttendancePayroll"];
         put?: never;
@@ -305,7 +305,7 @@ export interface paths {
         };
         /**
          * Monthly payroll as a CSV file
-         * @description 0.15.2150. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+         * @description 0.15.2150, 0.15.2270. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised; numbers use a dot. The file name is attendance-YYYY-MM, plus the site code for one site.
          */
         get: operations["getAttendancePayrollCsv"];
         put?: never;
@@ -17160,7 +17160,12 @@ export interface components {
             email: string;
             days: number;
             payable_minutes: number;
+            weekend_minutes: number;
             holiday_minutes: number;
+            late_minutes: number;
+            late_days: number;
+            absence_days: number;
+            sites: number;
             off_site_entries: number;
             pending_entries: number;
             rejected_entries: number;
@@ -17169,6 +17174,7 @@ export interface components {
         };
         AttendancePayroll: {
             month: string;
+            site_code?: string | null;
             rows: components["schemas"]["AttendancePayrollRow"][];
         };
         NotificationPersonalSettings: {
@@ -31937,6 +31943,7 @@ export interface operations {
         parameters: {
             query: {
                 month: string;
+                site_code?: string;
             };
             header?: never;
             path?: never;
@@ -31961,6 +31968,12 @@ export interface operations {
         parameters: {
             query: {
                 month: string;
+                site_code?: string;
+                /** @description Language of the header row. */
+                lang?: "en" | "ar";
+                unit?: "hours" | "minutes";
+                /** @description A last row with the totals. */
+                totals?: "0" | "1";
             };
             header?: never;
             path?: never;
