@@ -61,7 +61,9 @@ const EXACT: Record<string, string> = {
   "Tomorrow Plan is empty": "t_tomorrow_plan_is_empty",
   "You are exempt from the GSDN Workspace MFA requirement": "t_you_are_exempt_from_the_gsdn_workspace_mfa_requirement",
   "Your MFA exemption was revoked": "t_your_mfa_exemption_was_revoked",
+  "New-device code not sent": "t_new_device_code_not_sent",
   "Your upload was approved by a System Admin": "t_your_upload_was_approved_by_a_system_admin",
+  "Your upload was reverted": "t_your_upload_was_reverted",
   "Rows of your upload were returned": "t_rows_of_your_upload_were_returned",
   "Rows of your upload were decided": "t_rows_of_your_upload_were_decided",
   "Your email change was approved": "t_your_email_change_was_approved",
@@ -79,11 +81,13 @@ const EXACT: Record<string, string> = {
   "A company document has expired": "t_a_company_document_has_expired",
   "A company document expires soon": "t_a_company_document_expires_soon",
   "New photo on a followed site": "t_new_photo_on_a_followed_site",
-  "Your photo export is ready": "t_your_photo_export_is_ready"
+  "Your photo export is ready": "t_your_photo_export_is_ready",
+  "Proposed update from a linked record": "t_proposed_update_from_a_linked_record"
 };
 
 const PATTERNS: [RegExp, string][] = [
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
+  [/^Escalated: (.+)$/, 'p_escalation_notice'],
   [/^Reminder: (.+)$/, 'p_reminder'],
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
