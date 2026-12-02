@@ -2969,6 +2969,7 @@
     "title": "Tab strips",
     "note": "Applies to every tab strip of the app: Library, Settings, the bell panel, saved views, People and the studio add dialog.",
     "arrow_keys": "Move between tabs with the arrow keys (Left, Right, Home, End; mirrored in Arabic)"
+  },
   "dnf": {
     "title": "Dashboard number format",
     "note": "One format for every figure on the dashboard: cards, tables, charts and exports of the screen. Saved with a reason and recorded in the settings history.",
