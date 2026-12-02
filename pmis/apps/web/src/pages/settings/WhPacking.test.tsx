@@ -16,7 +16,7 @@ describe('warehouse packing settings', () => {
   }, 30_000);
 
   it('needs the version and a reason to save', async () => {
-    await signIn('admin');
+    await signIn('pm');
     const cur = await api.get<{ version: number }>('/warehouse/inbound/packing-settings');
     expect(await errCode(api.put('/warehouse/inbound/packing-settings', { version: cur.version, body: { enabled: true, retro_serials: true, pallet_types: [], reason: 'x' } }))).toMatch(/^422:/);
     const saved = await api.put<{ pallet_types: string[]; version: number }>('/warehouse/inbound/packing-settings', { version: cur.version, body: { enabled: true, retro_serials: true, pallet_types: ['Crate'], reason: 'one type only' } });
