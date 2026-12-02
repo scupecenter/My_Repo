@@ -1,5 +1,5 @@
 -- 1164_pm_due_notice: an optional automatic "schedule due" notice for the recurring records of 0261. Additive, notifications only.
--- Mirror: db/sql/1163_pm_due_notice.sql (kept identical to prisma/migrations/1164_pm_due_notice/migration.sql).
+-- Mirror: db/sql/1164_pm_due_notice.sql (kept identical to prisma/migrations/1164_pm_due_notice/migration.sql).
 --
 --   Manual stays the default: a person presses "Create draft" on a due schedule (0261). This adds ONE switch, notify_due (default OFF), kept in the value of
 --   the existing settings key 'pm.schedules' (no new table). When an admin switches it on, the daily job calls pm_due_notice_run(): for each active schedule
