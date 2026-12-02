@@ -1,5 +1,5 @@
 -- 0771_company_doc_expiry_kind: the company document expiry kind for the generic alert rules (0342), notifications only (extras item 1; contract 0.15.489).
--- Mirror: db/sql/770_company_doc_expiry_kind.sql (kept identical to prisma/migrations/0771_company_doc_expiry_kind/migration.sql).
+-- Mirror: db/sql/771_company_doc_expiry_kind.sql (kept identical to prisma/migrations/0771_company_doc_expiry_kind/migration.sql).
 --
 --   company_doc_expiry  {} no params  fires for every active document of an active company (company_documents, 0745) that has an expiry date and is expired
 --                       or expires within the lead days of its document type (company_document_types.lead_days, set in Settings). period: the working week
