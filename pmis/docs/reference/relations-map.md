@@ -334,3 +334,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Site document expiry (gap 18, migration 4133).** No table. The setting `expiry.radar` gains the source `site_documents` (field `valid_to`, disabled by default): `document_slots.valid_to` of approved slots whose `document_types.has_expiry` is true, on active sites, noticed through `expiry_radar_notify` to the uploader of the current `document_files` row (`uploaded_by`, in scope of the slot region and the sites module), else the System Admins (`site_document_expiry_recipients`). Company documents keep their own alert (744).
