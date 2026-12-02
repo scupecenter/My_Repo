@@ -10,7 +10,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
 import { useToast } from '@/components/Toast';
-import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
+import { AnimatedMsg } from '@/components/AnimatedNumber';
 
 /** By-role view of assignments (`GET /assignments`): pick a role, assign many people at once, or end many rows at once. */
 export function Assignments() {

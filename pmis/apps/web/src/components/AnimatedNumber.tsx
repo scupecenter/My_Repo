@@ -27,6 +27,8 @@ export function AnimatedNumber({ value, fmt, decimals = 0, k, money = false, ope
   const ok = value !== null && value !== undefined && Number.isFinite(value);
   const [a] = useState<Anim>(() => ({ v: open && ok && value !== 0 && countUpAllowed() && !(k && COUNTED.has(k)) ? 0 : null, raf: 0, prev: null }));
   const [, setTick] = useState(0);
+  /* The tween state lives in one object kept out of render on purpose (a frame must not re-create it): the effect owns every write to it. */
+  /* eslint-disable react-hooks/immutability */
   useEffect(() => {
     if (value === null || value === undefined || !Number.isFinite(value)) return;
     const first = a.prev === null;
@@ -50,6 +52,7 @@ export function AnimatedNumber({ value, fmt, decimals = 0, k, money = false, ope
     a.raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(a.raf);
   }, [value, a, k, money, open]);
+  /* eslint-enable react-hooks/immutability */
   if (!ok) return <span className={className} data-testid={testid} title={title}>–</span>;
   const r = (n: number) => { const m = Math.pow(10, decimals); return Math.round(n * m) / m; };
   const moving = a.v !== null;

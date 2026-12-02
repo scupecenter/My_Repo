@@ -12,7 +12,7 @@ import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
 import type { NavItem } from './navItems';
-import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
+import { AnimatedText } from '@/components/AnimatedNumber';
 
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 400;

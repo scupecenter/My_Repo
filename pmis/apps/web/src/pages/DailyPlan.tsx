@@ -31,7 +31,7 @@ import {
 } from '@/lib/dailyPlan';
 import type { ColDef } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
-import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
+import { AnimatedMsg } from '@/components/AnimatedNumber';
 
 const SCREEN = 'daily-plan';
 const WIDE = new Set<DpColumn>(['planned_work', 'actual_work', 'reason', 'remark', 'sow', 'contractor', 'aat_se']);

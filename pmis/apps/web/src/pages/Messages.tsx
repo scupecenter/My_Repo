@@ -11,7 +11,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
-import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
+import { AnimatedMsg } from '@/components/AnimatedNumber';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 

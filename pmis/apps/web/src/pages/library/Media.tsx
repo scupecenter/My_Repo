@@ -17,7 +17,7 @@ import { useToast } from '@/components/Toast';
 import { useRememberedView } from '@/lib/viewPreference';
 import { LibraryTabs } from './LibraryTabs';
 import { MediaCompare } from './MediaCompare';
-import { AnimatedMsg, AnimatedText } from '@/components/AnimatedNumber';
+import { AnimatedMsg } from '@/components/AnimatedNumber';
 
 /** View modes of the gallery (kept per user through the shared remembered-view store, screen key library-media). */
 const MODES = ['grid', 'list', 'site', 'date', 'map'] as const;
@@ -133,7 +133,6 @@ function mapData(items: MediaItem[], label: (it: MediaItem) => string): { points
 }
 
 function MapMode({ items, ar, onPick }: { items: MediaItem[]; ar: boolean; onPick: (id: string) => void }) {
-  const { t } = useTranslation();
   const { points, sites } = mapData(items, (it) => ((ar && it.type.name_ar) || it.type.name_en));
   return (
     <div className="space-y-2" data-testid="media-by-map">
