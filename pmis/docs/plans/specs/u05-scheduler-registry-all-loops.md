@@ -9,7 +9,7 @@
 Alert evaluation, the backup-missing check and the data-reset cool-off notice (safety loops), and the ops limits refresh (a read cache).
 
 ## Excluded
-- One `job_runs` row per pass for the new loops (follow-up: each loop has its own history table today).
+- One `job_runs` row per pass: already written for mail_queue (`mail_send`), import_resume (`import_batch_resume`), job_purge (`log_purge`), historical_waiver (`historical_waiver_expire`) and daily_plan (`daily_plan`). Added here for export_schedules: a pass with schedules due writes one `export_schedules` row (rows = schedules due, detail.started, failed when none could start). The other loops (web_push, document_text, outbound_webhooks) keep their own delivery history tables; no pass row is needed for them because a pass with nothing to do is not a run.
 
 ## Rollout
 Additive. Default ON changes nothing. No table, RLS, grant, role or permission key. Switching a code off needs the same admin.settings right as before.

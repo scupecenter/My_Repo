@@ -10,6 +10,7 @@ import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
 import { jobEnabled } from '../jobs/job-gate';
 import { applyContext, jobContext } from '../logs/context';
+import { JobRunsService } from '../logs/job-runs.service';
 import { MasterExportService } from './master-export.service';
 
 const itemSchema = z.object({
@@ -50,7 +51,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
-  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
@@ -146,7 +147,11 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       if (!lock[0]?.ok) return [] as UnattendedRow[];
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });
+    if (due.length === 0) return 0;
+    // U-05 follow-up: a pass that had schedules due is one job_runs row (`export_schedules`), like the mail and import loops
+    const runId = await this.runs.start('export_schedules');
     let started = 0;
+    let failedN = 0;
     for (const s of due) {
       const gos: (() => void)[] = [];
       try {
@@ -173,9 +178,11 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
         }, { maxWait: 10_000, timeout: 60_000 });
         if (ok) { for (const go of gos) go(); started += gos.length; }
       } catch (e) {
+        failedN += 1;
         this.log.warn(`unattended export ${s.id}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    await this.runs.finish(runId, failedN > 0 && started === 0 ? 'failed' : 'ok', due.length, failedN > 0 ? `${failedN} schedule(s) could not start` : null, { started });
     return started;
   }
 
