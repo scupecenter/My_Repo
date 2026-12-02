@@ -113,6 +113,71 @@ describe('a computed column', () => {
   });
 });
 
+describe('an auto-number column', () => {
+  it('numbers new records, keeps a given value and refuses typing', async () => {
+    const bad = await add({ code: 'an_bad', label_en: 'Bad', field_type: 'auto_number', auto_number: { prefix: 'bad prefix!' } });
+    expect(bad.status).toBe(422);
+    const req = await add({ code: 'an_req', label_en: 'Req', field_type: 'auto_number', required: true });
+    expect(req.status).toBe(422);
+    const r = await add({ code: 'an_no', label_en: 'Number', field_type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('an_no')).toMatchObject({ type: 'auto_number', auto_number: { prefix: 'T-', pad: 3, start: 7 } });
+    await clear();
+    const typed = await t.entry.api.call('post', recPath('gecol'), { site_id: t.site.id, data: { pr_no: `GC-AN0-${Date.now()}`, request_date: '2026-01-05', an_no: 'X-1' } });
+    expect(typed.status).toBe(422);
+    const one = await rec({ pr_no: `GC-AN1-${Date.now()}`, request_date: '2026-01-05' });
+    expect(one.data.an_no).toBe('T-007');
+    const ch = await admin.api.call('patch', `${F}/an_no`, { reason: REASON, field_type: 'text' });
+    expect(ch.status).toBe(422);
+  });
+});
+
+describe('a currency code', () => {
+  it('is kept on a currency column and refused elsewhere', async () => {
+    expect((await add({ code: 'cc_bad', label_en: 'Bad', field_type: 'currency', currency: 'usd' })).status).toBe(422);
+    expect((await add({ code: 'cc_num', label_en: 'Num', field_type: 'number', currency: 'USD' })).status).toBe(422);
+    const r = await add({ code: 'cc_amt', label_en: 'Amount', field_type: 'currency', currency: 'LYD' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('cc_amt')).toMatchObject({ type: 'currency', currency: 'LYD' });
+    const ch = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: 'EUR' });
+    expect(ch.status, JSON.stringify(ch.body)).toBe(200);
+    expect(await field('cc_amt')).toMatchObject({ currency: 'EUR' });
+    const clr = await admin.api.call('patch', `${F}/cc_amt`, { reason: REASON, currency: null });
+    expect(clr.status).toBe(200);
+    expect((await field('cc_amt'))?.currency).toBeUndefined();
+  });
+});
+
+describe('a scan column', () => {
+  it('is a text column that tells the form to show the scan button', async () => {
+    const r = await add({ code: 'sc_serial', label_en: 'Serial', field_type: 'scan' });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await field('sc_serial')).toMatchObject({ type: 'scan' });
+    const made = await rec({ pr_no: `GC-SC-${Date.now()}`, request_date: '2026-01-05', sc_serial: 'SN-12345' });
+    expect(made.data.sc_serial).toBe('SN-12345');
+    const ch = await admin.api.call('patch', `${F}/sc_serial`, { reason: REASON, field_type: 'text' });
+    expect(ch.status).toBe(422);
+  });
+});
+
+describe('a computed column with an expression', () => {
+  it('fills from a formula tree and refuses a bad one', async () => {
+    expect((await add({ code: 'x_p', label_en: 'Price X', field_type: 'number' })).status).toBe(201);
+    expect((await add({ code: 'x_q', label_en: 'Qty X', field_type: 'number' })).status).toBe(201);
+    const f = (code: string) => ({ code, label_en: code, field_type: 'computed', in_list: true });
+    const bad = await add({ ...f('x_bad'), formula: { expr: { op: 'add', args: [{ field: 'x_p' }, { field: 'nothing' }] } } });
+    expect(bad.status).toBe(422);
+    const wrongArgs = await add({ ...f('x_bad2'), formula: { expr: { op: 'div', args: [{ field: 'x_p' }] } } });
+    expect(wrongArgs.status).toBe(422);
+    const expr = { op: 'round', digits: 2, args: [{ op: 'div', args: [{ op: 'mul', args: [{ field: 'x_p' }, { field: 'x_q' }] }, { const: 3 }] }] };
+    const r = await add({ ...f('x_calc'), formula: { expr } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    await clear();
+    const made = await rec({ pr_no: `GC-X-${Date.now()}`, request_date: '2026-01-05', x_p: 10, x_q: 2 });
+    expect(made.data.x_calc).toBe(6.67);
+  });
+});
+
 describe('a list column', () => {
   it('picks an existing catalogue', async () => {
     expect((await admin.api.call('post', '/list-catalogues', { code: 'ExistingProbe', name_en: 'Existing probe', reason: REASON })).status).toBe(201);
@@ -349,5 +414,236 @@ describe('default value of a column (0254)', () => {
     // a record saved without the column stays without it: the server never applies the default
     const r = await rec({ pr_no: `GD-${Date.now()}`, request_date: '2026-01-05' });
     expect((r.data as Record<string, unknown>).c_dflt_num).toBeUndefined();
+  });
+});
+
+describe('prefill from the latest record of the site (0776, B3)', () => {
+  const prefill = (code: string, enabled: boolean, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/prefill-from-last`, { enabled, reason: REASON }, headers);
+  it('sets, serves to the form, is admin only and audited; the team columns are seeded on; the server never fills a record', async () => {
+    expect((await add({ code: 'c_pfl_text', label_en: 'Prefill text', field_type: 'text' })).status).toBe(201);
+    expect((await field('c_pfl_text'))?.prefill_from_last ?? false).toBe(false);
+    expect((await prefill('c_pfl_text', true, plain)).status).toBe(403);
+    const ok = await prefill('c_pfl_text', true);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.prefill_from_last).toBe(true);
+    expect((await field('c_pfl_text'))?.prefill_from_last).toBe(true);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; prefill_from_last?: boolean; type: string }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_pfl_text')?.prefill_from_last).toBe(true);
+    // the team columns (external_team) are seeded on by the migration (procurement.team_id is one)
+    const seeded = await q<{ ok: boolean }>(db, `SELECT prefill_from_last AS ok FROM register_fields WHERE register_key = 'procurement' AND code = 'team_id'`);
+    expect(seeded[0]?.ok).toBe(true);
+    // If-Match guards a stale read
+    expect((await prefill('c_pfl_text', false, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    expect((await prefill('c_pfl_text', false)).status).toBe(200);
+    expect((await field('c_pfl_text'))?.prefill_from_last ?? false).toBe(false);
+    // audited
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_prefill' AND entity_id = 'gecol:c_pfl_text'`);
+    expect(audit[0]!.n).toBeGreaterThanOrEqual(2);
+    // a record saved without the column stays without it: the server never applies the prefill
+    const r = await rec({ pr_no: `GP-${Date.now()}`, request_date: '2026-01-05' });
+    expect((r.data as Record<string, unknown>).c_pfl_text).toBeUndefined();
+  });
+});
+
+describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
+  const SP = '/structure-proposals';
+  let second: Actor;
+  const sheetOf = async (): Promise<{ wb: Awaited<ReturnType<typeof import('./tpl-helpers').load>>; ws: import('exceljs').Worksheet }> => {
+    const { load } = await import('./tpl-helpers');
+    const dl = await downloadTemplate(admin.api, 'TPL-GECOL');
+    expect(dl.status).toBe(200);
+    const wb = await load(dl.buffer);
+    return { wb, ws: wb.getWorksheet('Structure') as import('exceljs').Worksheet };
+  };
+  const rowOf = (ws: import('exceljs').Worksheet, code: string): number => {
+    let at = 0;
+    ws.eachRow((r, n) => { if (n > 1 && String(r.getCell(1).value) === code) at = n; });
+    return at;
+  };
+  const upload = async (wb: import('exceljs').Workbook, who: Actor = admin, reasonText = 'Rename and add from Excel') => {
+    const buffer = Buffer.from((await wb.xlsx.writeBuffer()) as ArrayBuffer);
+    const t2 = who.api.raw('post', `${SP}/upload`);
+    if (who.api.csrf) t2.set('X-CSRF-Token', who.api.csrf);
+    return t2.field('reason', reasonText).attach('file', buffer, { filename: 'edited.xlsx', contentType: 'application/octet-stream' });
+  };
+  const version = async (): Promise<number> => Number((await q(db, `SELECT current_version FROM template_definitions WHERE template_id = 'TPL-GECOL'`))[0]!.current_version);
+
+  beforeAll(async () => { second = await plainAdmin(app, db, true); });
+
+  it('the Structure sheet is in the download of who may edit the columns, with one row per column, and not in the download of others', async () => {
+    const { ws } = await sheetOf();
+    expect(ws).toBeTruthy();
+    expect(String(ws.getRow(1).getCell(1).value)).toBe('Code');
+    const fields = (await screen()).fields;
+    expect(ws.actualRowCount - 1).toBeGreaterThanOrEqual(fields.length);
+    expect(rowOf(ws, 'c_text')).toBeGreaterThan(1);
+    const { load } = await import('./tpl-helpers');
+    const other = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+    if (other.status === 200) expect((await load(other.buffer)).getWorksheet('Structure')).toBeUndefined();
+  });
+
+  it('an upload makes a proposal and writes nothing to the register; nobody else can upload', async () => {
+    const { wb, ws } = await sheetOf();
+    const r = rowOf(ws, 'c_text');
+    ws.getCell(r, 2).value = 'Renamed from Excel';
+    const add = ws.actualRowCount + 1;
+    ws.getCell(add, 1).value = 'x_from_sheet';
+    ws.getCell(add, 2).value = 'Added from Excel';
+    ws.getCell(add, 4).value = 'text';
+    const before = await field('c_text');
+    expect((await upload(wb, plain)).status).toBe(403);
+    const res = await upload(wb);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.status).toBe('pending');
+    expect(res.body.blocked_count).toBe(0);
+    expect(res.body.summary).toMatchObject({ rename: 1, add: 1 });
+    expect((await field('c_text'))?.label_en).toBe(before?.label_en);
+    expect(await field('x_from_sheet')).toBeUndefined();
+    expect((await q(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'structure_proposal_submit'`))[0]!.n).toBeGreaterThan(0);
+  });
+
+  it('a sheet with no change is refused, and a file without the sheet is refused', async () => {
+    const { wb } = await sheetOf();
+    const same = await upload(wb);
+    expect(same.status).toBe(422);
+    wb.removeWorksheet('Structure');
+    const none = await upload(wb);
+    expect(none.status).toBe(422);
+    expect(none.body.reason ?? none.body.extra?.reason).toBe('structure_missing');
+  });
+
+  it('the approval applies the items through the column doors, issues a new template version and lists the proposal as applied', async () => {
+    const list = await admin.api.call('get', `${SP}?status=pending`);
+    expect(list.status).toBe(200);
+    const p = (list.body.items as Record<string, any>[]).find((x) => x.summary?.add === 1);
+    expect(p).toBeTruthy();
+    const v0 = await version();
+    expect((await plain.api.call('post', `${SP}/${p!.id}/decision`, { action: 'approve', note: 'ok go' })).status).toBe(403);
+    const ok = await admin.api.call('post', `${SP}/${p!.id}/decision`, { action: 'approve', note: 'Reviewed the differences' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.status).toBe('applied');
+    expect((await field('c_text'))?.label_en).toBe('Renamed from Excel');
+    expect(await field('x_from_sheet')).toMatchObject({ type: 'text', label_en: 'Added from Excel' });
+    expect(await version()).toBeGreaterThan(v0);
+    expect((await admin.api.call('post', `${SP}/${p!.id}/decision`, { action: 'approve', note: 'again please' })).status).toBe(409);
+  });
+
+  it('hiding a column needs a second System Admin, and the approval needs the step-up', async () => {
+    const { wb, ws } = await sheetOf();
+    ws.getCell(rowOf(ws, 'x_from_sheet'), 13).value = 'No';
+    const res = await upload(wb);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.needs_two_people).toBe(true);
+    const id = res.body.id as string;
+    expect((await admin.api.call('post', `${SP}/${id}/decision`, { action: 'approve', note: 'my own proposal' })).status).toBe(403);
+    expect((await noStep.api.call('post', `${SP}/${id}/decision`, { action: 'approve', note: 'no step up' })).status).toBe(401);
+    const ok = await second.api.call('post', `${SP}/${id}/decision`, { action: 'approve', note: 'Second admin approves' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await field('x_from_sheet'))?.is_active).toBe(false);
+  });
+
+  it('a rejection needs a note; a blocked item (a system column is hidden) disables the approval; the differences download as .xlsx', async () => {
+    const sys = (await screen()).fields.find((f) => f.is_system && f.is_active);
+    expect(sys).toBeTruthy();
+    const { wb, ws } = await sheetOf();
+    ws.getCell(rowOf(ws, sys!.code), 13).value = 'No';
+    const res = await upload(wb);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.blocked_count).toBe(1);
+    const id = res.body.id as string;
+    expect((await second.api.call('post', `${SP}/${id}/decision`, { action: 'approve', note: 'try it anyway' })).status).toBe(409);
+    expect((await second.api.call('post', `${SP}/${id}/decision`, { action: 'reject' })).status).toBe(422);
+    const dl = await (await import('./tpl-helpers')).getBinary(second.api, `${SP}/${id}/differences`);
+    expect(dl.status).toBe(200);
+    expect(dl.buffer.subarray(0, 2).toString()).toBe('PK');
+    const rj = await second.api.call('post', `${SP}/${id}/decision`, { action: 'reject', note: 'A system column stays visible' });
+    expect(rj.status).toBe(200);
+    expect(rj.body.status).toBe('rejected');
+    expect((await field(sys!.code))?.is_active).toBe(true);
+  });
+
+  it('an applied proposal is undone by a proposal of its own that goes through the same approval', async () => {
+    const applied = (await admin.api.call('get', `${SP}?status=applied`)).body.items as Record<string, any>[];
+    const rename = applied.find((x) => x.summary?.rename === 1 && x.summary?.add === 1);
+    expect(rename).toBeTruthy();
+    const rv = await admin.api.call('post', `${SP}/${rename!.id}/revert`, { reason: 'Back to the earlier names' });
+    expect(rv.status, JSON.stringify(rv.body)).toBe(201);
+    expect(rv.body.reverts_id).toBe(rename!.id);
+    expect((await second.api.call('post', `${SP}/${rv.body.id}/decision`, { action: 'approve', note: 'Undo reviewed' })).status).toBe(200);
+    expect((await field('c_text'))?.label_en).not.toBe('Renamed from Excel');
+    expect((await admin.api.call('get', `${SP}/${rename!.id}`)).body.status).toBe('reverted');
+  });
+
+  it('the rules (0562): everyone reads them; a change needs a reason, If-Match and the step-up; the size limit, the second person and the notices follow them', async () => {
+    const PO = '/settings/structure-policy';
+    const pol = await admin.api.call('get', PO);
+    expect(pol.status).toBe(200);
+    expect(pol.body).toMatchObject({ who_proposes: 'fields_editors', who_approves: 'admins', two_person: 'risky_only', max_items: 200, notify_approvers: true, notify_proposer: true });
+    expect((await plain.api.call('get', PO)).status).toBe(200);
+    const ifm = (v: number) => ({ 'If-Match': `"${v}"` });
+    expect((await plain.api.call('put', PO, { reason: 'try it', max_items: 5 }, ifm(pol.body.version))).status).toBe(403);
+    expect((await noStep.api.call('put', PO, { reason: 'no step up', max_items: 5 }, ifm(pol.body.version))).status).toBe(401);
+    expect((await admin.api.call('put', PO, { reason: 'bad value', two_person: 'never' }, ifm(pol.body.version))).status).toBe(422);
+    expect((await admin.api.call('put', PO, { reason: 'bad size', max_items: 501 }, ifm(pol.body.version))).status).toBe(422);
+    const one = await admin.api.call('put', PO, { reason: 'one item only', max_items: 1, two_person: 'always' }, ifm(pol.body.version));
+    expect(one.status, JSON.stringify(one.body)).toBe(200);
+    expect(one.body).toMatchObject({ max_items: 1, two_person: 'always' });
+    expect((await admin.api.call('put', PO, { reason: 'stale version', max_items: 2 }, ifm(pol.body.version))).status).toBe(412);
+    expect((await admin.api.call('put', PO, { reason: 'same again', max_items: 1 }, ifm(one.body.version))).status).toBe(409);
+    expect((await q(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'structure_policy_update'`))[0]!.n).toBeGreaterThan(0);
+    try {
+      const two = await admin.api.call('post', SP, { register_key: 'gecol', reason: 'two items', rows: [{ code: 'x_pol_a', label_en: 'Pol A', type: 'text' }, { code: 'x_pol_b', label_en: 'Pol B', type: 'text' }] });
+      expect(two.status).toBe(422);
+      const mk = await admin.api.call('post', SP, { register_key: 'gecol', reason: 'one item', rows: [{ code: 'x_pol_a', label_en: 'Pol A', type: 'text' }] });
+      expect(mk.status, JSON.stringify(mk.body)).toBe(201);
+      expect(mk.body.needs_two_people).toBe(true);
+      expect((await admin.api.call('post', `${SP}/${mk.body.id}/decision`, { action: 'approve', note: 'my own proposal' })).status).toBe(403);
+      const rj = await second.api.call('post', `${SP}/${mk.body.id}/decision`, { action: 'reject', note: 'Not needed for now' });
+      expect(rj.status).toBe(200);
+      const kinds = (await q(db, `SELECT kind FROM notifications WHERE kind IN ('structure_proposal', 'structure_decision')`)).map((x) => x.kind as string);
+      expect(kinds).toEqual(expect.arrayContaining(['structure_proposal', 'structure_decision']));
+    } finally {
+      const cur = await admin.api.call('get', PO);
+      await admin.api.call('put', PO, { reason: 'restore the defaults', max_items: 200, two_person: 'risky_only' }, ifm(cur.body.version));
+    }
+  });
+
+  it('alternative names (0640): they travel through the sheet and a proposal, are stored on the column, and the data upload accepts them as the header', async () => {
+    const { wb, ws } = await sheetOf();
+    const head: Record<string, number> = {};
+    ws.getRow(1).eachCell((c, n) => { head[String(c.value)] = n; });
+    expect(head['Import aliases']).toBeGreaterThan(0);
+    const add = ws.actualRowCount + 1;
+    ws.getCell(add, 1).value = 'x_alias_col';
+    ws.getCell(add, 2).value = 'Alias test column';
+    ws.getCell(add, 4).value = 'text';
+    ws.getCell(add, head['Import aliases']!).value = 'Other name; Remarks ; Other name';
+    const res = await upload(wb);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(await field('x_alias_col')).toBeUndefined();
+    const ok = await admin.api.call('post', `${SP}/${res.body.id}/decision`, { action: 'approve', note: 'aliases' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await field('x_alias_col'))?.import_aliases).toEqual(['Other name', 'Remarks']);
+    // the next download carries them in the Structure sheet, and a header written as an alias passes the header check; any other name does not
+    const again = await sheetOf();
+    expect(String(again.ws.getCell(rowOf(again.ws, 'x_alias_col'), head['Import aliases']!).value)).toBe('Other name; Remarks');
+    const data = again.wb.getWorksheet('Data') as import('exceljs').Worksheet;
+    let col = 0;
+    data.getRow(1).eachCell((c, n) => { if (String(c.value) === 'Alias test column') col = n; });
+    expect(col).toBeGreaterThan(0);
+    const send = async () => {
+      const buffer = Buffer.from((await again.wb.xlsx.writeBuffer()) as ArrayBuffer);
+      const t2 = admin.api.raw('post', '/import-batches');
+      if (admin.api.csrf) t2.set('X-CSRF-Token', admin.api.csrf);
+      return t2.field('template_id', 'TPL-GECOL').attach('file', buffer, { filename: 'alias.xlsx', contentType: 'application/octet-stream' });
+    };
+    data.getCell(1, col).value = ' remarks ';
+    const viaAlias = await send();
+    expect(viaAlias.body.code, JSON.stringify(viaAlias.body)).not.toBe('template_rejected');
+    data.getCell(1, col).value = 'Some other name';
+    const bad = await send();
+    expect(bad.status).toBe(422);
+    expect(bad.body.code).toBe('template_rejected');
   });
 });

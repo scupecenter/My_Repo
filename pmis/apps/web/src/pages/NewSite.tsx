@@ -1,14 +1,16 @@
 import { Check, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
+import { useWorkflowVersions } from '@/api/workflowEditor';
 import { useCreateSiteDraft, useDecideSiteDraft, useDiscardSiteDraft, useRegions, useSiteDrafts, useSubmitSiteDraft, useUpdateSiteDraft } from '@/api/sites';
 import type { SiteDraft, SiteDraftInput } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { RejectDialog } from '@/components/RejectDialog';
 import { useToast } from '@/components/Toast';
 import { DateInput } from '@/components/DateInput';
+import { RequiredMark } from '@/components/RequiredMark';
 
 const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 const SITE_SCENARIOS = ['Indoor', 'Outdoor'];
@@ -46,6 +48,15 @@ export function NewSite() {
   const drafts = useSiteDrafts({});
   const create = useCreateSiteDraft(), update = useUpdateSiteDraft(), submit = useSubmitSiteDraft(), discard = useDiscardSiteDraft(), decide = useDecideSiteDraft();
   const [f, setF] = useState<Form>(EMPTY);
+  // D49: the live workflow version's lock mode preselects the Workflow Locks column of a NEW site (Strict stays the default; the person can change it on the form).
+  const versions = useWorkflowVersions();
+  const modeDefault = ((versions.data?.items ?? []).find((v) => v.is_current) as { lock_mode?: string } | undefined)?.lock_mode === 'open' ? 'Open' : '';
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || !versions.data) return;
+    seeded.current = true;
+    if (modeDefault) setF((p) => (p.workflow_locks === '' && !p.site_code ? { ...p, workflow_locks: modeDefault } : p));
+  }, [versions.data, modeDefault]);
   const [editing, setEditing] = useState<SiteDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -70,7 +81,7 @@ export function NewSite() {
     setFormError(text);
     toast(text, 'err');
   };
-  const reset = () => { setF(EMPTY); setEditing(null); setErrors({}); setFormError(null); };
+  const reset = () => { setF({ ...EMPTY, workflow_locks: modeDefault }); setEditing(null); setErrors({}); setFormError(null); };
   const save = () => {
     setErrors({}); setFormError(null);
     if (editing) update.mutate({ draft: editing, body: toInput(f) }, { onSuccess: (d) => { toast(t('newSite.saved')); setSaved(d.warnings?.length ? { code: d.site_code, warnings: d.warnings } : null); reset(); }, onError: fail });
@@ -79,16 +90,16 @@ export function NewSite() {
   const act = (m: { mutate: (v: never, o: { onSuccess: () => void; onError: (e: unknown) => void }) => void }, v: unknown, done: string) => m.mutate(v as never, { onSuccess: () => toast(done), onError: fail });
   const field = (k: string, label: string, o: { dir?: 'rtl' | 'ltr'; type?: string; required?: boolean } = {}) => (
     <div>
-      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <span aria-hidden> *</span>}</label>
+      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
       {o.type === 'date'
         ? <DateInput id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} />
-        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} />}
+        : <input id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" type={o.type ?? 'text'} dir={o.dir} value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]} aria-required={o.required || undefined} />}
       {errors[k] && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`ns-error-${k}`}>{errors[k]}</p>}
     </div>
   );
   const select = (k: string, label: string, options: [string, string][], o: { blank?: string; required?: boolean } = {}) => (
     <div>
-      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <span aria-hidden> *</span>}</label>
+      <label htmlFor={`ns-${k}`} className="text-sm font-semibold">{label}{o.required && <RequiredMark />}</label>
       <select id={`ns-${k}`} data-testid={`ns-${k}`} className="input mt-1" value={f[k] ?? ''} onChange={(e) => set(k)(e.target.value)} aria-invalid={!!errors[k]}>
         {o.blank !== undefined && <option value="">{o.blank}</option>}
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -123,8 +134,8 @@ export function NewSite() {
           {select('site_scenario', t('newSite.site_scenario'), SITE_SCENARIOS.map((s) => [s, s]), { blank: '—' })}
           {field('site_type', t('newSite.site_type'))}
           {field('sub_region', t('newSite.sub_region'))}
-          {field('latitude', t('newSite.latitude'))}
-          {field('longitude', t('newSite.longitude'))}
+          {field('latitude', t('newSite.latitude'), { required: true })}
+          {field('longitude', t('newSite.longitude'), { required: true })}
           {field('address', t('newSite.address'))}
           {field('rf_survey_date', t('newSite.rf_survey_date'), { type: 'date' })}
         </fieldset>
