@@ -505,6 +505,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
     "empty": "No match",

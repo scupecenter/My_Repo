@@ -263,7 +263,12 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Shared row padding (N-121).** `components/TableKit.tsx` `rowPad(density)` is the one place that maps density to row padding. `StandardTable`, `LogTable`, `Register`, `MyWork` and `Archive` already used it; `WideTable.tsx` and `DocumentsGrid.tsx` now do too (the documents grid reads the density from Settings > Display defaults). No setting, no API.
 
 
+
+**Typo-tolerant search (N-090, 0.15.865).** `GET /search` falls back to pg_trgm similarity (`SearchGroup.fuzzy`) when a group has no exact match; the indexes are the existing trigram GIN ones, no table or setting.
+
+
 2026-11-28 (0.15.480, migration 0621): `plan_freezes` x `plan_freeze_rows` hold a named frozen copy of the approved baseline date of every active site's milestones (no foreign key to `sites`, so a later re-baseline never rewrites a freeze; the variance report joins `sites` and `task_instances` on read). Both tables are registered in the data reset plan as a sites delete. See `docs/customer/plan-baselines.md`.
+
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 2026-11-29 (0.15.879, migration 0879): no new relations; `_dscf` is derived from `_dic` (the request's own applicability aggregation) instead of a separate pass, and the memoization is gone because the map is now scope-local.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
@@ -274,6 +279,9 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+
+
+**Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
 **Entity aliases (0930, DI-1).** `entity_aliases` (kind `site`, `contractor` or `user`, the name after `alias_norm`, the target record id) sits beside `region_aliases` and `role_aliases` and uses the same endpoint, screen, right and audit. It points at `sites`, `external_parties` or `users` by id (no foreign key: those records are hidden, never deleted). `entity_alias_resolve(kind, text)` answers `mapped` or `unknown`; an inactive alias never resolves. Nothing reads it yet except that function; the match engine (DI-2) is the first caller.
 
@@ -314,4 +322,6 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Dashboard screen settings (Settings > Screens > Dashboard).** No table, column or endpoint. It reads `GET /settings/ui-features` and resets six sections with `PUT /settings/ui-features` (the existing audited save). The browser reset touches only `dash.*` local keys.
 
+
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
+
