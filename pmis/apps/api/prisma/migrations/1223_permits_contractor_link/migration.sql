@@ -1,6 +1,6 @@
 -- 1223_permits_contractor_link: the Permits & HSE register points to the contractor company record (the last unlinked
 -- enabled register; the link-declaration step of the links batch). Additive; no table, no grant, no permission change;
--- nothing is deleted. Mirror: db/sql/1222_permits_contractor_link.sql (kept byte-identical).
+-- nothing is deleted. Mirror: db/sql/1223_permits_contractor_link.sql (kept byte-identical).
 --
 -- Same mechanism as 1082: an optional text field that holds the id of a record of another register, declared once in
 -- `register_links` (0409), so it gets the generic picker, the Related records panel (both sides), the orphan report and
