@@ -15935,7 +15935,10 @@ export interface components {
         };
         /** @description 0.15.1042 (LI-8): the layout switcher as icon buttons (Settings > Screens > Interface). */
         UiLayoutSwitch: {
-            /** @enum {string} */
+            /**
+             * @description icons (default) or the old list in the Layout panel.
+             * @enum {string}
+             */
             style?: "icons" | "menu";
             /** @description The most view modes shown as icon buttons; the rest go under More. */
             max_inline?: number;
@@ -21277,7 +21280,6 @@ export interface components {
         };
         /** @enum {string} */
         RegisterColumnType: "text" | "long_text" | "number" | "currency" | "percentage" | "date" | "datetime" | "yes_no" | "list" | "multi_list" | "user" | "multi_user" | "site" | "multi_site" | "external_party" | "warehouse_item" | "email" | "phone" | "link" | "document" | "computed" | "child_list";
-        /** @description A computed column over two other columns (`days_between` over two date columns, the others over two number columns). */
         /** @description A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns. */
         RegisterColumnFormula: {
             /** @enum {string} */
