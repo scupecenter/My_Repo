@@ -8,7 +8,7 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import { accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
@@ -34,7 +34,7 @@ const CR = () => (C().contractorRules ??= initCfg().contractorRules);
 /** Contractor performance (contract 0.15.89): demo thresholds, kept in memory; the report is computed from them in the mock like the API does. */
 const PERF_DEFAULT = { min_sample: 3, snag_overdue_pct: { amber: 10, red: 25 }, snag_return_pct: { amber: 20, red: 40 }, quality_fail_pct: { amber: 10, red: 20 }, contract_expiry_days: { amber: 60, red: 15 } };
 interface AlertRuleRow {
-  id: string; code: string; kind: 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike'; params: Record<string, unknown>; audience: Record<string, unknown>;
+  id: string; code: string; kind: 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict'; params: Record<string, unknown>; audience: Record<string, unknown>;
   title_en: string; title_ar: string; body_en: string; body_ar: string; link: string | null; enabled: boolean; locked: boolean; version: number;
   created_at: string; updated_at: string;
 }
@@ -50,6 +50,11 @@ let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: 
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
+// K8 custom factors and K7 frozen months (migrations 1180, 1181)
+interface CF { code: string; label_en: string; label_ar: string; measure: string; good: number; bad: number; weight: number; party_types: string[]; enabled: boolean }
+const MEASURES = ['snags_overdue_pct', 'snags_returned_pct', 'quality_fail_pct', 'orders_open_pct', 'tasks_late_pct', 'late_days', 'issue_delay_days', 'sites_started_in_time_pct', 'avg_days_access_to_start', 'avg_days_assigned_to_access'];
+let customF: { factors: CF[]; version: number } = { factors: [], version: 1 };
+let frozen: { period: string; total: number; rank: number; rank_of: number }[] = [{ period: '2026-10', total: 70, rank: 1, rank_of: 1 }];
 const scoreOf = () => {
   const values: Record<string, number | null> = { schedule: 80, quality: 90, snags: 100, delays: 80, cost_of_delay: null, completed_work: 100, compliance: 100, responsiveness: 75 };
   const used = Object.entries(values).filter(([, x]) => x !== null);
@@ -57,7 +62,7 @@ const scoreOf = () => {
   const base = Math.round(used.reduce((a, [k, x]) => a + (x as number) * (scoreCfg.weights[k] ?? 0), 0) / sum);
   return {
     party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', total: Math.max(0, Math.min(100, base + (scoreAdj?.points ?? 0))), base, manual: !!scoreAdj, adjustment: scoreAdj,
-    factors: Object.entries(values).map(([factor, value]) => ({ factor, weight: scoreCfg.weights[factor] ?? 0, value, source: value === null ? 'none' : 'computed', used_weight: value === null ? 0 : Math.round(((scoreCfg.weights[factor] ?? 0) * 1000) / sum) / 10 })),
+    factors: [...(Object.entries(values).map(([factor, value]) => ({ factor, weight: scoreCfg.weights[factor] ?? 0, value, source: value === null ? 'none' : 'computed', used_weight: value === null ? 0 : Math.round(((scoreCfg.weights[factor] ?? 0) * 1000) / sum) / 10 }))), ...customF.factors.filter((c) => c.enabled).map((c) => ({ factor: c.code, weight: c.weight, value: 60, source: 'custom', used_weight: c.weight, label_en: c.label_en, label_ar: c.label_ar }))],
     flow: { tasks: 10, late_tasks: 2, late_days: 6, sites: 4, started_in_time: 3, avg_days_access_to_start: 4.5, avg_days_assigned_to_access: 9, po_value: null, rate_per_day: null, currency: null, delay_cost: null },
   };
 };
@@ -298,6 +303,7 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'prefill.max_rows', group: 'rows', unit: 'rows', default: 5000, min: 100, max: 50000 },
   { key: 'prefill.max_sites', group: 'rows', unit: 'sites', default: 5000, min: 100, max: 50000 },
   { key: 'export.max_rows', group: 'exports', unit: 'rows', default: 100000, min: 1000, max: 1000000 },
+  { key: 'idempotency.retention_hours', group: 'exports', unit: 'hours', default: 24, min: 1, max: 168 },
   { key: 'idempotency.max_entries', group: 'exports', unit: 'entries', default: 5000, min: 500, max: 100000 },
   { key: 'login.ip_attempts', group: 'sessions', unit: 'attempts', default: 10, min: 3, max: 100 },
   { key: 'login.ip_window_seconds', group: 'sessions', unit: 'seconds', default: 900, min: 60, max: 86400 },
@@ -305,6 +311,9 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'login.ip_max_seconds', group: 'sessions', unit: 'seconds', default: 60, min: 5, max: 3600 },
   { key: 'login.identifier_attempts', group: 'sessions', unit: 'attempts', default: 5, min: 3, max: 50 },
   { key: 'media.thumbnails_per_minute', group: 'media', unit: 'per_minute', default: 120, min: 0, max: 6000 },
+  { key: 'rate.export_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
+  { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
+  { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
 ];
 const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
@@ -318,6 +327,10 @@ const training: { on: boolean; text_en: string; text_ar: string; version: number
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
 const locksView = () => ({ ...locks, can_edit: isAdmin() });
+/** 0.15.899 (N-092): the who-viewed log setting, in memory, everything off by default. */
+const viewLog: { entity_types: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { entity_types: [], version: 1, updated_at: null, updated_by: null };
+const viewLogView = () => ({ entity_types: viewLog.entity_types, allowed_types: ['staff', 'site', 'audit'], updated_at: viewLog.updated_at, updated_by: viewLog.updated_by, version: viewLog.version, can_edit: true });
 /** 0.15.893 (N-050): the security pages role allowlist, in memory, empty by default. */
 const secPages: { allowed: string[]; version: number; updated_at: string | null } = { allowed: [], version: 1, updated_at: null };
 let secPagesBy: { id: string; display_name: string; employee_id: string | null } | null = null;
@@ -554,6 +567,9 @@ const ragView = () => ({
 /** The number of weeks the dashboard forecast averages (contract 0.15.431): the setting dashboard.forecast_window_weeks, default 4, version 0 until the first save. */
 let fcState = { version: 0, weeks: 4, updated_at: null as string | null, updated_by: null as null };
 const fcView = () => ({ ...fcState });
+/** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
+type WdmRow = { contractor: string | null; scope: string | null; months: number };
+let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
@@ -570,7 +586,7 @@ const obView = () => ({ enabled: obState.enabled, locked: false, version: obStat
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
 const GOALS_CATALOGUE = {
   metrics: [{ code: 'MS1', label_en: 'Site acceptance', label_ar: 'قبول الموقع' }, { code: 'MS6', label_en: 'On-Air', label_ar: 'الربط On-Air' }],
-  regions: [{ id: 1, code: 'Tripoli', name_en: 'Tripoli', name_ar: 'طرابلس' }, { id: 5, code: 'Benghazi', name_en: 'Benghazi', name_ar: 'بنغازي' }],
+  regions: [{ id: 1, code: 'R1', name_en: 'Region 1', name_ar: 'منطقة 1' }, { id: 5, code: 'R5', name_en: 'Region 5', name_ar: 'منطقة 5' }],
   periods: ['month', 'quarter', 'year'],
 };
 type MockGoal = { id: string; name_en: string; name_ar?: string | null; metric: string; region_id?: number | null; period: 'month' | 'quarter' | 'year'; target: number; active?: boolean };
@@ -604,7 +620,7 @@ const BIN = {
 const MATRIX_COVERAGE = {
   workflow_version: 1,
   as_of: '2026-11-27T12:00:00.000Z',
-  regions: [{ id: 1, code: 'Tripoli', name_en: 'Tripoli', name_ar: null }, { id: 2, code: 'Middle', name_en: 'Middle', name_ar: null }],
+  regions: [{ id: 1, code: 'R1', name_en: 'Region 1', name_ar: null }, { id: 2, code: 'R2', name_en: 'Region 2', name_ar: null }],
   summary: { cells: 8, ok: 5, empty: 2, no_active_holder: 1 },
   modules_without_grants: [{ module_key: 'invoices', name_en: 'Invoices', registers: [{ register_key: 'invoices', name_en: 'Invoices', name_ar: 'الفواتير' }] }],
   rows: [
@@ -717,6 +733,16 @@ export const settingsHandlers = [
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.put(`${B}/recycle-bin/retention`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { retention_days: number }; BIN.retention_days = b.retention_days; BIN.version += 1; return HttpResponse.json({ retention_days: BIN.retention_days, version: BIN.version }, tag(BIN.version)); }),
   http.post(`${B}/recycle-bin/:id/restore`, ({ params }) => { const g = guard(); if (g) return g; const i = BIN.items.findIndex((x) => x.id === params.id); if (i < 0) return HttpResponse.json({ code: 'not_found' }, { status: 404 }); const [r] = BIN.items.splice(i, 1); return HttpResponse.json({ id: r!.id, register_key: r!.register_key, state: 'entry', version: r!.version + 1 }); }),
+  http.get(`${B}/matrix/levels`, () => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Forbidden');
+    return HttpResponse.json({
+      fixed_levels: 2,
+      levels: [{ level: 1, kind: 'entry', label_en: 'Data Entry', label_ar: 'إدخال البيانات' }, { level: 2, kind: 'approve', label_en: 'Data Reviewer and Approver', label_ar: 'مراجع ومعتمد البيانات' }],
+      tasks: { kind: 'task', label_en: 'Workflow tasks', label_ar: 'مهام سير العمل', rows: 12, entry: { any_one: 6, all_members: 0 }, approve: { any_one: 5, all_members: 1 } },
+      registers: [{ register_key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', enabled: true, entry: { any_one: 1, all_members: 0 }, approve: { any_one: 0, all_members: 1 } }],
+    });
+  }),
   http.get(`${B}/matrix/simulate`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url); const kind = u.searchParams.get('kind') === 'register' ? 'register' : 'task'; const code = u.searchParams.get('code') ?? '';
@@ -931,6 +957,34 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     fcState = { ...fcState, version: fcState.version + 1, weeks: b.weeks!, updated_at: new Date().toISOString() };
     return HttpResponse.json(fcView(), tag(fcState.version));
+  }),
+  // ------------------------------------------------------------------ default warranty months (contract 0.15.1366, GR-4)
+  http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...wdmState }, tag(wdmState.version)); }),
+  http.put(`${B}/settings/warranty-default-months`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, wdmState.version); if (p) return p;
+    const b = (await request.json()) as { rows?: WdmRow[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const seen = new Set<string>();
+    (b.rows ?? []).forEach((r, i) => {
+      if (!Number.isInteger(r.months) || r.months < 1 || r.months > 240) errs.push({ path: `/rows/${i}/months`, code: 'invalid' });
+      if (!r.contractor && !r.scope) errs.push({ path: `/rows/${i}`, code: 'invalid' });
+      const k = `${r.contractor ?? ''}|${r.scope ?? ''}`;
+      if (seen.has(k)) errs.push({ path: `/rows/${i}`, code: 'duplicate' });
+      seen.add(k);
+    });
+    if (!Array.isArray(b.rows) || b.rows.length > 200) errs.push({ path: '/rows', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    wdmState = { ...wdmState, version: wdmState.version + 1, rows: b.rows!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...wdmState }, tag(wdmState.version));
+  }),
+  http.get(`${B}/warranty-dlp/default-months`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = new URL(request.url).searchParams.get('contractor');
+    const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
+    return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
@@ -1217,6 +1271,59 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
+  // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
+  http.get(`${B}/settings/capacity-plan`, () => { const g = guard(); if (g) return g; const j = { ...capacityPlan(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/capacity-plan`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ skills?: { code: string; name_en: string; name_ar: string }[]; crews?: { id: string; region_id: number; name: string; size: number; skills: string[] }[]; efforts?: { task_code: string; skill: string; person_days: number }[]; days_per_week?: number; utilization_pct?: number; horizon_weeks?: number; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['skills', 'crews', 'efforts', 'days_per_week', 'utilization_pct', 'horizon_weeks', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const skills = Array.isArray(b.skills) ? b.skills : null, crews = Array.isArray(b.crews) ? b.crews : null, efforts = Array.isArray(b.efforts) ? b.efforts : null;
+    if (!skills || skills.length > 30 || !skills.every((s) => /^[a-z0-9_]{2,30}$/.test(s.code) && s.name_en?.trim()) || new Set(skills.map((s) => s.code)).size !== skills.length) errs.push({ path: '/skills', code: 'invalid' });
+    const codes = (skills ?? []).map((s) => s.code);
+    if (!crews || crews.length > 200 || !crews.every((c) => c.id?.trim() && c.name?.trim() && c.region_id >= 1 && c.region_id <= 7 && c.size >= 1 && c.size <= 200 && c.skills.every((x) => codes.includes(x))) || new Set((crews ?? []).map((c) => c.id)).size !== crews.length) errs.push({ path: '/crews', code: 'invalid' });
+    if (!efforts || efforts.length > 500 || !efforts.every((e) => e.task_code?.trim() && codes.includes(e.skill) && e.person_days > 0 && e.person_days <= 365) || new Set((efforts ?? []).map((e) => e.task_code)).size !== efforts.length) errs.push({ path: '/efforts', code: 'invalid' });
+    if (!Number.isInteger(b.days_per_week) || b.days_per_week! < 1 || b.days_per_week! > 7) errs.push({ path: '/days_per_week', code: 'invalid' });
+    if (!Number.isInteger(b.utilization_pct) || b.utilization_pct! < 10 || b.utilization_pct! > 100) errs.push({ path: '/utilization_pct', code: 'invalid' });
+    if (!Number.isInteger(b.horizon_weeks) || b.horizon_weeks! < 1 || b.horizon_weeks! > 26) errs.push({ path: '/horizon_weeks', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, capacityPlan().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const cur = capacityPlan();
+    const nxt = { skills: skills!, crews: crews!, efforts: efforts!, days_per_week: b.days_per_week!, utilization_pct: b.utilization_pct!, horizon_weeks: b.horizon_weeks! };
+    if (JSON.stringify(nxt) === JSON.stringify({ skills: cur.skills, crews: cur.crews, efforts: cur.efforts, days_per_week: cur.days_per_week, utilization_pct: cur.utilization_pct, horizon_weeks: cur.horizon_weeks }))
+      return problem(409, 'invalid_transition', 'These are already the capacity planning settings.');
+    const v = viewer()!;
+    Object.assign(cur, { ...nxt, version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();
+    const j = { ...cur, can_edit: isAdmin() };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/capacity/plan`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = capacityPlan(), only = new URL(request.url).searchParams.get('region_id');
+    const monday = new Date(`${tripoliToday()}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const weeks = Array.from({ length: c.horizon_weeks }, (_, i) => { const d = new Date(monday); d.setUTCDate(d.getUTCDate() + 7 * i); return d.toISOString().slice(0, 10); });
+    const cell = (cap: number, dem: number) => {
+      if (cap === 0 && dem === 0) return { capacity_days: 0, demand_days: 0, load_pct: null, status: 'none' as const };
+      if (cap === 0) return { capacity_days: 0, demand_days: dem, load_pct: null, status: 'over' as const };
+      const l = Math.round((dem / cap) * 100); return { capacity_days: cap, demand_days: dem, load_pct: l, status: l > 100 ? 'over' as const : l > 85 ? 'tight' as const : 'ok' as const };
+    };
+    const regionNames = ['', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'];
+    const ids = [...new Set(c.crews.map((x) => x.region_id))].filter((id) => !only || String(id) === only).sort();
+    const regions = ids.map((id) => {
+      const crews = c.crews.filter((x) => x.region_id === id);
+      const cap = new Map<string, number>();
+      for (const x of crews) for (const s of x.skills) cap.set(s, (cap.get(s) ?? 0) + (x.size * c.days_per_week * c.utilization_pct / 100) / x.skills.length);
+      const dem = new Map<string, number>();
+      if (id === 1) for (const e of c.efforts) dem.set(e.skill, (dem.get(e.skill) ?? 0) + 2 * e.person_days);
+      const codes = [...new Set([...cap.keys(), ...dem.keys()])];
+      return { region_id: id, code: regionNames[id] ?? String(id), name_en: regionNames[id] ?? String(id), name_ar: null, crews: crews.length, unestimated: weeks.map(() => 0),
+        skills: codes.map((s) => { const k = c.skills.find((x) => x.code === s); return { skill: s, name_en: k?.name_en ?? s, name_ar: k?.name_ar ?? '', cells: weeks.map((_, i) => cell(cap.get(s) ?? 0, i === 1 ? dem.get(s) ?? 0 : 0)) }; }) };
+    });
+    return HttpResponse.json({ horizon_weeks: c.horizon_weeks, weeks, regions, undated_tasks: 0 });
+  }),
+
   // ------------------------------------------------------------------ 0.15.97: Settings, Screens, Login page (the sign-in page settings); the public door answers only what the page renders
   http.get(`${B}/settings/login-page/public`, () => HttpResponse.json(loginPagePublic(), { headers: { 'Cache-Control': 'public, max-age=30' } })),
   http.get(`${B}/settings/login-page`, () => { const g = guard(); if (g) return g; const j = loginPageView(); return HttpResponse.json(j, tag(j.version)); }),
@@ -1298,6 +1405,49 @@ export const settingsHandlers = [
   }),
 
   // ------------------------------------------------------------------ 0.15.190: admin lock keys (block public sharing, disable export), both off by default
+  /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
+  http.get(`${B}/settings/access-explanation`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url); const userId = u.searchParams.get('user_id') ?? ''; const mod = u.searchParams.get('module') ?? ''; const act = u.searchParams.get('action') ?? '';
+    const me = viewer()!;
+    const self = userId === uid(me.employee_id ?? '9999');
+    if (!self && !isAdmin()) return problem(403, 'action_forbidden', 'Only a System Admin explains someone else\'s access.');
+    const allowed = mod === 'sites' && act === 'view';
+    return HttpResponse.json({ user: { id: userId, display_name: self ? me.name : 'Mona Fathi', employee_id: '1001' }, module: mod, action: act, allowed,
+      sources: allowed ? [{ source: 'assignment', role: 'project_manager', role_name: 'Project Manager', profiles: ['Site management'], grants: ['sites'], regions: '*' }] : [] });
+  }),
+  http.get(`${B}/settings/access-review`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const mod = new URL(request.url).searchParams.get('module') ?? '';
+    return HttpResponse.json({ module: mod, users: [
+      { user: { id: '7e7f7c4f-25f2-4c9f-b98a-4cf0f3f1cc7c', display_name: 'Samir Ali', employee_id: '1003' }, system_admin: true, actions: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'import', 'download_documents', 'view_audit', 'administer'] },
+      { user: { id: '2b6a6a6c-3d2c-4f0e-9b6c-0d2f0c9b0d11', display_name: 'Mona Fathi', employee_id: '1001' }, system_admin: false, actions: ['view', 'edit'] },
+    ] });
+  }),
+  http.get(`${B}/settings/view-log-settings`, () => { const g = needAdmin(); if (g) return g; const j = viewLogView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/view-log-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ entity_types?: string[]; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (!Array.isArray(b.entity_types)) errs.push({ path: '/entity_types', code: 'required' });
+    else if (b.entity_types.some((e) => !['staff', 'site', 'audit'].includes(e))) errs.push({ path: '/entity_types', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, viewLog.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const next = [...new Set(b.entity_types)].sort();
+    if (JSON.stringify(next) === JSON.stringify([...viewLog.entity_types].sort())) return problem(409, 'invalid_transition', 'This is already the who-viewed log setting in force.');
+    const v = viewer()!;
+    Object.assign(viewLog, { entity_types: next, version: viewLog.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = viewLogView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/view-log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ rows: [], entity_types: viewLog.entity_types });
+  }),
   http.get(`${B}/settings/security-pages-access`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ may_view: true }); }),
   http.get(`${B}/settings/security-role-access`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(secPagesView(), tag(secPages.version)); }),
   http.put(`${B}/settings/security-role-access`, async ({ request }) => {
@@ -2086,6 +2236,11 @@ export const settingsHandlers = [
           if (!['card_keys', 'still'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'calendar_feed') {
+        for (const k of Object.keys(o)) {
+          if (!['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'dash_print') {
         for (const k of Object.keys(o)) {
           if (!['filter_header', 'card_csv'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
@@ -2110,6 +2265,12 @@ export const settingsHandlers = [
         if (typeof o.attribution !== 'string' || o.attribution.length > 200) errs.push({ path: `${path}/attribution`, code: 'invalid' });
         if (typeof o.center_lat !== 'number' || o.center_lat < -85 || o.center_lat > 85) errs.push({ path: `${path}/center_lat`, code: 'invalid' });
         if (typeof o.center_lon !== 'number' || o.center_lon < -180 || o.center_lon > 180) errs.push({ path: `${path}/center_lon`, code: 'invalid' });
+      } else if (name === 'derived_dates') {
+        for (const k of Object.keys(o)) {
+          if (!['warranty_end', 'equipment_next_due', 'equipment_interval_months', 'template_tokens'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (k === 'equipment_interval_months') { if (!Number.isInteger(o[k]) || (o[k] as number) < 1 || (o[k] as number) > 120) errs.push({ path: `${path}/${k}`, code: 'out_of_range' }); }
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'contractor_hub') {
         for (const k of Object.keys(o)) if (!['widgets', 'keys'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         const w = o.widgets as Record<string, unknown> | undefined;
@@ -2128,11 +2289,13 @@ export const settingsHandlers = [
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
       } else if (name === 'finance_hub') {
-        for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days', 'match_tolerance_pct', 'block_payment'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.match_tolerance_pct !== undefined && (typeof o.match_tolerance_pct !== 'number' || o.match_tolerance_pct < 0 || o.match_tolerance_pct > 100)) errs.push({ path: `${path}/match_tolerance_pct`, code: 'invalid' });
+        if (o.block_payment !== undefined && typeof o.block_payment !== 'boolean') errs.push({ path: `${path}/block_payment`, code: 'invalid' });
         const w = o.widgets as Record<string, unknown> | undefined;
         if (!w || typeof w !== 'object') errs.push({ path: `${path}/widgets`, code: 'invalid' });
         else for (const k of Object.keys(w)) {
-          if (!['advances', 'invoices', 'quick_links', 'templates', 'outstanding'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
+          if (!['advances', 'invoices', 'controls', 'quick_links', 'templates', 'outstanding'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
           else if (typeof w[k] !== 'boolean') errs.push({ path: `${path}/widgets/${k}`, code: 'invalid' });
         }
         if (!Number.isInteger(o.settle_warn_days)) errs.push({ path: `${path}/settle_warn_days`, code: 'invalid' });
@@ -2166,6 +2329,39 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     C().uiFeatures = { sections: { ...UF().sections, ...sec } as UiFeaturesSetting['sections'], version: UF().version + 1, updated_by: me(), updated_at: new Date().toISOString() }; save();
     return HttpResponse.json(UF(), tag(UF().version));
+  }),
+  // 0.15.640 (migration 0760): the expiry radar
+  http.get(`${B}/settings/expiry-radar`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().expiryRadar, tag(C().expiryRadar.version)); }),
+  http.put(`${B}/settings/expiry-radar`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, C().expiryRadar.version); if (p) return p;
+    const b = await body<{ enabled?: boolean; registers?: { register_key: string; field: string; lead_days: number[]; enabled?: boolean; recipients?: string; repeat_days?: number; overdue_days?: number }[]; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (!Array.isArray(b.registers)) errs.push({ path: '/registers', code: 'required' });
+    const cands = C().expiryRadar.candidates;
+    (b.registers ?? []).forEach((r, i) => {
+      const c = cands.find((x) => x.register_key === r.register_key);
+      if (!c) errs.push({ path: `/registers/${i}/register_key`, code: 'invalid' });
+      else if (!c.fields.some((x) => x.code === r.field)) errs.push({ path: `/registers/${i}/field`, code: 'invalid' });
+      const l = r.lead_days ?? [];
+      if (!Array.isArray(l) || l.length < 1 || l.length > 6) errs.push({ path: `/registers/${i}/lead_days`, code: 'invalid' });
+      else if (!l.every((d) => int(d, 1, 365))) errs.push({ path: `/registers/${i}/lead_days`, code: 'out_of_range' });
+      else if (new Set(l).size !== l.length) errs.push({ path: `/registers/${i}/lead_days`, code: 'duplicate' });
+      if (r.recipients !== undefined && !['matrix', 'responsible', 'both'].includes(r.recipients)) errs.push({ path: `/registers/${i}/recipients`, code: 'invalid' });
+      if (r.overdue_days !== undefined && !int(r.overdue_days, 0, 365)) errs.push({ path: `/registers/${i}/overdue_days`, code: 'out_of_range' });
+      if (r.repeat_days !== undefined && !int(r.repeat_days, 0, 365)) errs.push({ path: `/registers/${i}/repeat_days`, code: 'out_of_range' });
+    });
+    const r = reasonErr(b.reason); if (r) return r;
+    if (errs.length) return fields(...errs);
+    const regs = b.registers!.map((r) => {
+      const c = cands.find((x) => x.register_key === r.register_key)!;
+      const fl = c.fields.find((x) => x.code === r.field)!;
+      return { register_key: r.register_key, name_en: c.name_en, name_ar: c.name_ar, field: r.field, field_label_en: fl.label_en, field_label_ar: fl.label_ar, lead_days: [...r.lead_days].sort((x, y) => x - y), enabled: r.enabled ?? true, recipients: (r.recipients ?? 'matrix') as 'matrix' | 'responsible' | 'both', repeat_days: r.repeat_days ?? 0, overdue_days: r.overdue_days ?? 0 };
+    });
+    C().expiryRadar = { ...C().expiryRadar, enabled: b.enabled!, registers: regs, version: C().expiryRadar.version + 1, updated_at: new Date().toISOString(), updated_by: { id: 'u-admin', display_name: 'Admin User' } }; save();
+    return HttpResponse.json(C().expiryRadar, tag(C().expiryRadar.version));
   }),
   http.get(`${B}/settings/idle-task-alert`, () => { const g = guard(); if (g) return g; return HttpResponse.json(C().idle, tag(C().idle.version)); }),
   http.put(`${B}/settings/idle-task-alert`, async ({ request }) => {
@@ -2283,6 +2479,30 @@ export const settingsHandlers = [
     scoreCfg = { weights: b.weights, adjust_bound: b.adjust_bound, delay_ceiling: b.delay_ceiling, grace_days: b.grace_days, cost_ceiling_pct: b.cost_ceiling_pct, version: scoreCfg.version + 1 };
     return HttpResponse.json({ ...scoreCfg, can_edit: true }, tag(scoreCfg.version));
   }),
+  http.get(`${B}/settings/company-score/custom-factors`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...customF, measures: MEASURES, can_edit: true }, tag(customF.version)); }),
+  http.put(`${B}/settings/company-score/custom-factors`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, customF.version); if (p) return p;
+    const b = await body<{ reason?: string; factors: CF[] }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (b.factors.filter((f) => f.enabled).reduce((a, f) => a + f.weight, 0) > 50) return fields({ path: '/factors', code: 'weights_over_50' });
+    customF = { factors: b.factors, version: customF.version + 1 };
+    return HttpResponse.json({ ...customF, measures: MEASURES, can_edit: true }, tag(customF.version));
+  }),
+  http.get(`${B}/companies/:id/score/history`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [...frozen].sort((a, b) => (a.period < b.period ? 1 : -1)).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f, change: null, direction: 'none', previous_period: null })) }); }),
+  http.get(`${B}/reports/company-score/history`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const period = new URL(request.url).searchParams.get('period') ?? '';
+    return HttpResponse.json({ period, items: frozen.filter((f) => f.period === period).map((f) => ({ party_id: '00000000-0000-4000-8000-0000000000c1', name: 'Delta Build', ...f })) });
+  }),
+  http.post(`${B}/reports/company-score/freeze`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ period: string; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!frozen.some((f) => f.period === b.period)) { frozen = [...frozen, { period: b.period, total: scoreOf().total, rank: 1, rank_of: 1 }]; return HttpResponse.json({ period: b.period, written: 1, skipped: 0 }); }
+    return HttpResponse.json({ period: b.period, written: 0, skipped: 1 });
+  }),
   http.post(`${B}/companies/:id/score/adjustment`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ points: number; reason?: string }>(request);
@@ -2375,6 +2595,14 @@ export const settingsHandlers = [
       { register_key: 'financial_advances', field_code: 'advance_id', target_register: 'financial_advances', rows_with_value: 5, orphan_rows: 0, examples: [] },
     ] });
   }),
+  http.get(`${B}/settings/alert-rules/:id/dry-run`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ rule_id: String(params.id), would_fire: 2, notifications: 5, targets: [{ period_key: 'week:2026-11-22', target: 'issues.risk_entity_id' }, { period_key: 'week:2026-11-22', target: 'invoices.advance_id' }] });
+  }),
+  http.get(`${B}/settings/alert-rules/:id/log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ runs: [{ run_at: '2026-11-28T03:00:00Z', fired: 2 }], fires: [{ fired_at: '2026-11-28T03:00:00Z', period_key: 'week:2026-11-22', target: 'issues.risk_entity_id' }] });
+  }),
   http.get(`${B}/settings/alert-rules/runs`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ runs: [
@@ -2387,7 +2615,7 @@ export const settingsHandlers = [
     return HttpResponse.json({
       rules: ALERT_RULES,
       catalogue: {
-        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }],
+        kinds: [{ kind: 'weekly_status_missing', params: [] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'kpi_threshold', params: ['kpi', 'op', 'value'] }, { kind: 'advance_unsettled', params: ['days'] }, { kind: 'invoice_due_soon', params: ['days'] }, { kind: 'link_orphans', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'sla_breach', params: ['party_type', 'min_late_days', 'min_snags'] }, { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] }, { kind: 'dlp_ending', params: ['days_before'] }, { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] }, { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] }, { kind: 'stock_below_reorder', params: ['draft_pr'] }, { kind: 'region_progress_drop', params: ['points', 'days'] }, { kind: 'stuck_site', params: ['days'] }, { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] }, { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] }],
         kpis: [{ code: 'sla_breach', label_en: 'SLA breaches (open tasks past the maximum)', label_ar: 'تجاوزات SLA', unit: 'pct', direction: 'lower' }, { code: 'stale_tasks', label_en: 'Stale tasks (idle for N working days)', label_ar: 'مهام راكدة', unit: 'pct', direction: 'lower' }],
         audiences: ['system_admin', 'module'],
         templates: [
@@ -2404,11 +2632,11 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
-    if (typeof b.kind !== 'string' || !['weekly_status_missing', 'record_idle', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike'].includes(b.kind)) return fields({ path: '/kind', code: 'invalid' });
+    if (typeof b.kind !== 'string' || !['weekly_status_missing', 'record_idle', 'kpi_threshold', 'advance_unsettled', 'invoice_due_soon', 'link_orphans', 'sla_breach', 'link_empty', 'dlp_ending', 'result_failed', 'date_approaching', 'stock_below_reorder', 'region_progress_drop', 'stuck_site', 'contractor_rejection_spike', 'link_conflict'].includes(b.kind)) return fields({ path: '/kind', code: 'invalid' });
     if (ALERT_RULES.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
     const row = {
       id: `00000000-0000-4000-8000-${String(ALERT_RULES.length + 1).padStart(12, '0')}`,
-      code: String(b.code), kind: b.kind as 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike',
+      code: String(b.code), kind: b.kind as 'weekly_status_missing' | 'record_idle' | 'kpi_threshold' | 'advance_unsettled' | 'invoice_due_soon' | 'link_orphans' | 'sla_breach' | 'link_empty' | 'dlp_ending' | 'result_failed' | 'date_approaching' | 'stock_below_reorder' | 'region_progress_drop' | 'stuck_site' | 'contractor_rejection_spike' | 'link_conflict',
       params: (b.params ?? {}) as Record<string, unknown>, audience: (b.audience ?? { type: 'system_admin' }) as Record<string, unknown>,
       title_en: String(b.title_en ?? ''), title_ar: String(b.title_ar ?? ''), body_en: String(b.body_en ?? ''), body_ar: String(b.body_ar ?? ''),
       link: (b.link ?? null) as string | null, enabled: b.enabled !== false, locked: b.locked === true, version: 1,
