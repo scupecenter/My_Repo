@@ -33,6 +33,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.4034 (2026-12-03): unification U-22 step 2, the company documents of 0744 onto document slots (migration 4034, mirror `db/sql/4034_u22_company_document_slots.sql`). A slot may now belong to a company (a `party` placement, the one-owner check widened to task, register record, daily plan row, status update, party); every company document type has a mirror document type (one published version, one `party` placement) and every company document a slot of the same id (copy first, nothing deleted; the row keeps `doc_number`, `issued_on`, `notes` and `rev`). `POST`/`PATCH /companies/{id}/documents` keeps the slot and its file versions in step (a new file is a new version, the older superseded). New `GET`/`PUT /settings/company-documents-storage` (`getCompanyDocumentsStorage`, `setCompanyDocumentsStorage`): the guarded read switch of the file facts, `row` (default) or `slots`, settings admin with a reason and If-Match, audited (`u22_company_documents_read_update`). `GET /companies/{id}/documents` and the file download read the slot's current file when the switch is `slots`. No grant, role or permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
@@ -10865,6 +10866,50 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PartyTypeMap'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/company-documents-storage:
+    get:
+      tags: [settings]
+      operationId: getCompanyDocumentsStorage
+      summary: The read switch of the company document files (row or slots)
+      description: 0.15.4034 (migration 4034, U-22 step 2). Needs the Settings screen (`admin.settings` view). The ETag is the version of the setting.
+      responses:
+        '200':
+          description: The source in force and its defaults.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocumentsStorage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setCompanyDocumentsStorage
+      summary: Set the read switch (reason, If-Match, audited)
+      description: |
+        0.15.4034. System Admin, or a delegation of `admin.settings` edit for all regions. `file_from` is `row` (the file facts of 0744 stay on the company document row) or `slots` (they come from the slot's current file). The key is guarded: a plain database write is refused. Audited as `u22_company_documents_read_update`.
+        Field errors: `invalid`.
+      x-db-path: admin_set_u22_company_documents_read
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompanyDocumentsStorageInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CompanyDocumentsStorage'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -30733,6 +30778,29 @@ components:
         lead_days: {type: integer, minimum: 0, maximum: 365}
         has_expiry: {type: boolean}
         is_active: {type: boolean}
+    CompanyDocumentsStorage:
+      type: object
+      additionalProperties: false
+      required: [file_from, defaults, version, can_edit]
+      properties:
+        file_from: { type: string, enum: [row, slots], description: 'Where the file facts of a company document are read from.' }
+        defaults:
+          type: object
+          additionalProperties: false
+          required: [file_from]
+          properties:
+            file_from: { type: string, enum: [row, slots] }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string, format: uuid, nullable: true }
+        version: { type: integer }
+        can_edit: { type: boolean, description: 'True for a System Admin or a delegation of admin.settings edit for all regions.' }
+    CompanyDocumentsStorageInput:
+      type: object
+      additionalProperties: false
+      required: [file_from, reason]
+      properties:
+        file_from: { type: string, enum: [row, slots] }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     CompanyDocumentTypes:
       type: object
       required: [types, party_types, version, can_edit]

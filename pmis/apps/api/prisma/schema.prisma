@@ -121,6 +121,7 @@ enum DocPlacementKind {
   task
   qc
   register
+  party // 4034 (U-22): a company document type (party_type_code)
 }
 
 enum DocStatus {
@@ -1153,6 +1154,7 @@ model DocumentTypePlacement {
   snag_type_id String?          @db.Uuid
   register_key String? // e.g. permits_hse, procurement
   record_type  String? // 0047: a register placement may name one record type of the register
+  party_type_code String? // 4034 (U-22): a party placement names one company document type (0744)
 
   doc_type  DocumentType    @relation(fields: [doc_type_id], references: [id])
   task_def  TaskDefinition? @relation(fields: [task_def_id], references: [id])
@@ -1180,6 +1182,7 @@ model DocumentSlot {
   updated_at      DateTime  @default(now()) @db.Timestamptz(6)
   register_entity_id   String?  @db.Uuid // 0047 (Q131): a slot of a register record, keyed on its logical record (task_id is then null)
   register_key         String?
+  party_id             String?  @db.Uuid // 4034 (U-22): a slot of a company (external_parties); the slot id is the company_documents id
 
   task     TaskInstance?  @relation(fields: [task_id], references: [id])
   doc_type DocumentType   @relation(fields: [doc_type_id], references: [id])

@@ -6855,6 +6855,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/company-documents-storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The read switch of the company document files (row or slots)
+         * @description 0.15.4034 (migration 4034, U-22 step 2). Needs the Settings screen (`admin.settings` view). The ETag is the version of the setting.
+         */
+        get: operations["getCompanyDocumentsStorage"];
+        /**
+         * Set the read switch (reason, If-Match, audited)
+         * @description 0.15.4034. System Admin, or a delegation of `admin.settings` edit for all regions. `file_from` is `row` (the file facts of 0744 stay on the company document row) or `slots` (they come from the slot's current file). The key is guarded: a plain database write is refused. Audited as `u22_company_documents_read_update`.
+         *     Field errors: `invalid`.
+         */
+        put: operations["setCompanyDocumentsStorage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/company-document-types": {
         parameters: {
             query?: never;
@@ -21961,6 +21986,29 @@ export interface components {
             lead_days: number;
             has_expiry: boolean;
             is_active: boolean;
+        };
+        CompanyDocumentsStorage: {
+            /**
+             * @description Where the file facts of a company document are read from.
+             * @enum {string}
+             */
+            file_from: "row" | "slots";
+            defaults: {
+                /** @enum {string} */
+                file_from: "row" | "slots";
+            };
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: uuid */
+            updated_by?: string | null;
+            version: number;
+            /** @description True for a System Admin or a delegation of admin.settings edit for all regions. */
+            can_edit: boolean;
+        };
+        CompanyDocumentsStorageInput: {
+            /** @enum {string} */
+            file_from: "row" | "slots";
+            reason: string;
         };
         CompanyDocumentTypes: {
             types: components["schemas"]["CompanyDocumentType"][];
@@ -43177,6 +43225,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartyTypeMap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getCompanyDocumentsStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source in force and its defaults. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocumentsStorage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setCompanyDocumentsStorage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompanyDocumentsStorageInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDocumentsStorage"];
                 };
             };
             401: components["responses"]["Unauthorized"];

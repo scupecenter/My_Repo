@@ -25,6 +25,7 @@ const docBody = z.object({
   type_code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/).optional(), title: text(160).nullable().optional(), doc_number: text(80).nullable().optional(),
   issued_on: z.string().nullable().optional(), expires_on: z.string().nullable().optional(), notes: text(2000).nullable().optional(), is_active: flag.optional(),
 }).strict();
+const storageReadBody = z.object({ file_from: z.enum(['row', 'slots']), reason: z.string().trim().min(3).max(1000) }).strict();
 const typesBody = z.object({
   reason: z.string().trim().min(3).max(1000),
   types: z.array(z.object({
@@ -81,6 +82,18 @@ export class CompanyRecordsService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(typesBody, raw);
     return (await this.door(Prisma.sql`SELECT admin_save_company_doc_types(${JSON.stringify(b.types)}::jsonb, ${b.reason}::text, ${this.ver(ifMatch)}::int) AS r`)) as Json;
+  }
+
+  /** GET /settings/company-documents-storage (U-22, 4034): the read switch of the company document files, row of 0744 or slots. */
+  async storageRead(auth: AuthContext): Promise<Json> {
+    await this.access.requireModuleView(auth, 'admin.settings');
+    return (await this.door(Prisma.sql`SELECT u22_company_documents_read_json() AS r`)) as Json;
+  }
+
+  /** PUT /settings/company-documents-storage (U-22, 4034): settings admin, a reason, If-Match; audited in the database. */
+  async saveStorageRead(ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(storageReadBody, raw);
+    return (await this.door(Prisma.sql`SELECT admin_set_u22_company_documents_read(${b.file_from}::text, ${b.reason}::text, ${this.ver(ifMatch)}::int) AS r`)) as Json;
   }
 
   // ----------------------------------------------------------------------------------------------------------------- contacts
