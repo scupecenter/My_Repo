@@ -1,5 +1,5 @@
 -- 0710: Settings > Data reset, master data parts (Ahmed's decision: master data tied to the project must be deletable on request).
--- Mirror: db/sql/709_data_reset_master_data.sql (kept byte-identical). Additive: no table, column, permission, role, grant or default value changes for any user role.
+-- Mirror: db/sql/710_data_reset_master_data.sql (kept byte-identical). Additive: no table, column, permission, role, grant or default value changes for any user role.
 -- Three new resettable parts, each OFF by default and never part of "everything" (kind identity, so data_reset_project_parts() does not list them):
 --   master_warehouse_items  the item master and its rules: warehouse_items, warehouse_item_need_rules, warehouse_region_vendors, warehouse_reorder_limits, and the
 --                           supplier returns (wh_rma, whose key to an item is RESTRICT). The Warehouse part (movements, stock) depends on it, so it goes along.
