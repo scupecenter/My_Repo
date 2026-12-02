@@ -35,7 +35,7 @@ describe('entity related: groups', () => {
   });
   it('lists the first items only, counts all, and passes the cap flag on', () => {
     const many = Array.from({ length: MAX_ITEMS + 3 }, (_, i) => row('task', 1, i));
-    const [g] = buildGroups(many, () => true, true);
+    const g = buildGroups(many, () => true, true)[0]!;
     expect(g.count).toBe(MAX_ITEMS + 3); expect(g.items).toHaveLength(MAX_ITEMS); expect(g.truncated).toBe(true);
   });
   it('sorts by count, then name', () => {

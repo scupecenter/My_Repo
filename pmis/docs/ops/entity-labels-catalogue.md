@@ -1,4 +1,4 @@
-# Labels read their kinds from the catalogue (FR-6 step 1, migration 1112, contract 0.15.1112)
+# Labels read their kinds from the catalogue (FR-6 step 1, migration 1682, contract 0.15.1112)
 
 Personal labels no longer keep their own list of kinds. `label_assign()` and `label_links()` read the catalogue (`entity_kinds`, `entity_features`).
 
