@@ -15,6 +15,15 @@ MIG = os.path.join(ROOT, 'apps/api/prisma/migrations')
 SQL = os.path.join(ROOT, 'db/sql')
 EXC = os.path.join(HERE, 'check-migrations.exceptions')
 
+# Two historical mirrors were committed under a shorter name and with the number of the migration itself, so the usual rule
+# (db/sql/<N-1 or N>_<same name>.sql) does not find them. Released contract notes (openapi Versions 0.15.1092 and 0.15.1093) name these files,
+# so they are not renamed. This is an exact list, not a pattern: each migration folder maps to one named mirror, and the two files must still
+# be byte for byte identical. Every other migration follows the usual rule.
+MIRROR_ALIASES = {
+    '1092_party_type_map_settings': '1092_party_type_map.sql',
+    '1093_scope_flags_settings': '1093_scope_flags.sql',
+}
+
 errors = []
 exceptions = set()
 if os.path.exists(EXC):
@@ -51,6 +60,13 @@ used_exceptions = set()
 for d, (n, name) in sorted(migs.items()):
     if d in exceptions or name in exceptions:
         used_exceptions.add(d if d in exceptions else name)
+        continue
+    if d in MIRROR_ALIASES:
+        alias = os.path.join(SQL, MIRROR_ALIASES[d])
+        if not os.path.isfile(alias):
+            errors.append(f'{d}: the listed mirror db/sql/{MIRROR_ALIASES[d]} is missing')
+        elif open(os.path.join(MIG, d, 'migration.sql'), 'rb').read() != open(alias, 'rb').read():
+            errors.append(f'{d}: db/sql/{MIRROR_ALIASES[d]} differs from migration.sql')
         continue
     cands = mirrors.get(name, [])
     if not cands:
