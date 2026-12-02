@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { q } from "./calc-helpers";
-import { startApp, superDb } from "./helpers";
+import { grantProfile, startApp, superDb } from "./helpers";
 import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
@@ -41,7 +41,9 @@ describe("widget registry (migration 3090)", () => {
     expect(new Set(entries.map((e) => `${e.surface}/${e.kind}/${e.code}`)).size).toBe(entries.length);
     const etag = cur.headers.etag as string;
 
-    // a reader without System Admin may read but not switch
+    // reading needs the dashboard view grant (spec: GET /widget-registry is dashboard module view): a user without it is refused, with it may read but not switch
+    expect((await g.entry.api.call("get", "/widget-registry")).status).toBe(403);
+    await grantProfile(db, g.entry.user.id, [["dashboard", "view"]]);
     expect((await g.entry.api.call("get", "/widget-registry")).status).toBe(200);
     expect((await g.entry.api.call("put", "/settings/widget-registry", { enabled: true, reason: "not allowed" }, { "If-Match": etag })).status).toBe(403);
 
