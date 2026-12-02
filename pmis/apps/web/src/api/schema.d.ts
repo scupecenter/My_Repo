@@ -25143,7 +25143,7 @@ export interface components {
             can_edit: boolean;
         };
         InvoiceMatchRuleSettingsInput: {
-            /** @description When true, a task's holders come from the one block_approval expansion (checked equal first); off keeps the old one. */
+            /** @description When true, approving an invoice is refused while its invoice-receipt match says over_billed. Off: it only warns. */
             block_approval: boolean;
             reason: string;
         };
