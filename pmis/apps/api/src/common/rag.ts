@@ -59,3 +59,26 @@ export function riskBands(th: RiskThresholds = RISK_DEFAULT) {
     { band: "critical" as const, min: 20, max: 25 },
   ];
 }
+
+export interface ContextThreshold {
+  green: number;
+  amber: number;
+  direction: RagDirection;
+}
+
+/**
+ * The threshold of one enabled context of a rag_contexts_resolved() list, or null when the context is off or deviates
+ * (a screen shows no colour then). The resolved list already carries the catalogue defaults for a disabled context,
+ * which is why the enabled flag is read here and nowhere else.
+ */
+export function contextThresholdOf(contexts: unknown, code: string): ContextThreshold | null {
+  if (!Array.isArray(contexts)) return null;
+  const it = contexts.find((c) => c && typeof c === "object" && (c as { code?: unknown }).code === code) as
+    | { enabled?: unknown; green?: unknown; amber?: unknown; direction?: unknown }
+    | undefined;
+  if (!it || it.enabled !== true) return null;
+  if (typeof it.green !== "number" || !Number.isFinite(it.green)) return null;
+  if (typeof it.amber !== "number" || !Number.isFinite(it.amber)) return null;
+  if (it.direction !== "higher" && it.direction !== "lower") return null;
+  return { green: it.green, amber: it.amber, direction: it.direction };
+}

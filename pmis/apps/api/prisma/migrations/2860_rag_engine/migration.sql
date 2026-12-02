@@ -69,7 +69,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
     {"code":"site_sla_breach_pct","grp":"site","label_en":"Site health: SLA breaches of open tasks","label_ar":"صحة الموقع: تجاوزات SLA للمهام المفتوحة","unit":"pct","min":0,"max":100,"direction":"lower","default_green":5,"default_amber":10},
     {"code":"delay_risk","grp":"site","label_en":"Site delay risk score","label_ar":"درجة خطر التأخير في الموقع","unit":"score","min":1,"max":100,"direction":"lower","default_green":29,"default_amber":59},
     {"code":"milestone_late_days","grp":"milestone","label_en":"Milestone: days past the planned date","label_ar":"المعلم: الأيام بعد التاريخ المخطط","unit":"days","min":0,"max":3650,"direction":"lower","default_green":0,"default_amber":7},
-    {"code":"warehouse_receive_rate","grp":"warehouse","label_en":"Warehouse: receive rate against ordered","label_ar":"المستودع: نسبة الاستلام مقابل المطلوب","unit":"pct","min":0,"max":100,"direction":"higher","default_green":90,"default_amber":75},
+    {"code":"warehouse_receive_rate","grp":"warehouse","label_en":"Warehouse: receipts naming a Procurement order","label_ar":"المستودع: سندات الاستلام المرتبطة بأمر مشتريات","unit":"pct","min":0,"max":100,"direction":"higher","default_green":90,"default_amber":75},
     {"code":"warehouse_stock_shortage_pct","grp":"warehouse","label_en":"Warehouse: items under the reorder point","label_ar":"المستودع: الأصناف تحت نقطة إعادة الطلب","unit":"pct","min":0,"max":100,"direction":"lower","default_green":2,"default_amber":5}
   ]'::jsonb
 $$;
@@ -574,4 +574,71 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
+END $$;
+
+-- ENG-19 warehouse consumer: wh_stock_summary (only definition 0885; nothing patches it later) gains the figures the
+-- warehouse_receive_rate and warehouse_stock_shortage_pct contexts colour: the share of the period's receipts that name a
+-- Procurement order, and the share of the reorder-limited items that sit at or under their limit. Same output plus the new
+-- keys; the grants and the owner carry over. The API colours the totals (ragColour, src/common/rag.ts); the database stays neutral.
+CREATE OR REPLACE FUNCTION wh_stock_summary(p_from date, p_to date, p_regions integer[]) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE out_ jsonb; d_to date := coalesce(p_to, public.cal_today()); d_from date := coalesce(p_from, public.cal_today() - 29);
+BEGIN
+  IF d_from > d_to THEN
+    PERFORM public.sv_fail('validation_failed', 'The period starts after it ends.', '{"errors":[{"path":"/from","code":"invalid_range"}]}');
+  END IF;
+  WITH fl AS (
+    SELECT i.item_group AS grp, m.kind, m.region_id, li.qty
+    FROM public.wh_movement_lines li JOIN public.wh_movements m ON m.id = li.movement_id AND m.status = 'posted'
+    JOIN public.warehouse_items i ON i.id = li.item_id
+    WHERE m.kind IN ('receipt', 'issue', 'return') AND (m.posted_at AT TIME ZONE 'Africa/Tripoli')::date BETWEEN d_from AND d_to
+      AND (m.kind = 'receipt' OR p_regions IS NULL OR m.region_id = ANY (p_regions))
+  ), rc AS (
+    -- ENG-19 (0.15.2860): the receipts of the period and how many of them name a Procurement order (the document record of
+    -- the movement carries procurement_order_id, 0181/0320). Receipts are central, so p_regions does not limit them (as with received).
+    SELECT count(*)::int AS receipts,
+           count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.register_records rr
+                                          WHERE rr.entity_id = m.entity_id AND rr.is_current
+                                            AND rr.data ->> 'procurement_order_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-'))::int AS ordered_receipts
+    FROM public.wh_movements m
+    WHERE m.kind = 'receipt' AND m.status = 'posted' AND (m.posted_at AT TIME ZONE 'Africa/Tripoli')::date BETWEEN d_from AND d_to
+  ), ul AS (
+    -- The items under their reorder limit (warehouse_reorder_limits, 0413): monitored = the items with a limit, under_reorder = at or under it.
+    SELECT i.item_group AS grp, count(*)::int AS monitored,
+           count(*) FILTER (WHERE s.available <= l.reorder_level)::int AS under_reorder
+    FROM public.warehouse_reorder_limits l
+    JOIN public.warehouse_items i ON i.id = l.item_id
+    JOIN public.wh_stock_levels(NULL, NULL) s ON s.item_id = l.item_id
+    GROUP BY i.item_group
+  ), sl AS (
+    SELECT i.item_group AS grp, count(*) AS items, count(DISTINCT i.unit) FILTER (WHERE i.unit IS NOT NULL) AS units,
+           sum(s.on_hand) AS on_hand, sum(s.reserved) AS reserved, sum(s.available) AS available
+    FROM public.warehouse_items i JOIN public.wh_stock_levels(NULL, NULL) s ON s.item_id = i.id GROUP BY i.item_group
+  ), g AS (
+    SELECT sl.grp, sl.items, sl.units, sl.on_hand, sl.reserved, sl.available,
+      coalesce((SELECT sum(qty) FROM fl WHERE fl.grp = sl.grp AND fl.kind = 'receipt'), 0) AS received,
+      coalesce((SELECT sum(qty) FROM fl WHERE fl.grp = sl.grp AND fl.kind = 'issue'), 0) AS issued,
+      coalesce((SELECT sum(qty) FROM fl WHERE fl.grp = sl.grp AND fl.kind = 'return'), 0) AS returned,
+      coalesce(ul.monitored, 0) AS monitored, coalesce(ul.under_reorder, 0) AS under_reorder
+    FROM sl LEFT JOIN ul ON ul.grp = sl.grp
+  ), r AS (
+    SELECT fl.grp, fl.region_id, sum(fl.qty) FILTER (WHERE fl.kind = 'issue') AS issued, sum(fl.qty) FILTER (WHERE fl.kind = 'return') AS returned
+    FROM fl WHERE fl.kind IN ('issue', 'return') AND fl.region_id IS NOT NULL GROUP BY fl.grp, fl.region_id
+  )
+  SELECT jsonb_build_object('from', d_from, 'to', d_to,
+    'totals', jsonb_build_object('received', coalesce(sum(g.received), 0)::float8, 'issued', coalesce(sum(g.issued), 0)::float8, 'returned', coalesce(sum(g.returned), 0)::float8,
+      'on_hand', coalesce(sum(g.on_hand), 0)::float8, 'reserved', coalesce(sum(g.reserved), 0)::float8, 'available', coalesce(sum(g.available), 0)::float8,
+      'receipts', max(rc.receipts), 'ordered_receipts', max(rc.ordered_receipts),
+      'receive_rate', (CASE WHEN max(rc.receipts) > 0 THEN round(100.0 * max(rc.ordered_receipts) / max(rc.receipts), 1) END)::float8,
+      'monitored', coalesce(sum(g.monitored), 0)::int, 'under_reorder', coalesce(sum(g.under_reorder), 0)::int,
+      'shortage_pct', (CASE WHEN sum(g.monitored) > 0 THEN round(100.0 * sum(g.under_reorder) / sum(g.monitored), 1) END)::float8),
+    'groups', coalesce(jsonb_agg(jsonb_build_object('group', g.grp, 'items', g.items, 'mixed_units', g.units > 1,
+      'received', g.received::float8, 'issued', g.issued::float8, 'returned', g.returned::float8,
+      'on_hand', g.on_hand::float8, 'reserved', g.reserved::float8, 'available', g.available::float8,
+        'monitored', g.monitored, 'under_reorder', g.under_reorder,
+        'shortage_pct', (CASE WHEN g.monitored > 0 THEN round(100.0 * g.under_reorder / g.monitored, 1) END)::float8,
+      'by_region', coalesce((SELECT jsonb_agg(jsonb_build_object('region_id', r.region_id, 'issued', coalesce(r.issued, 0)::float8, 'returned', coalesce(r.returned, 0)::float8)
+                                ORDER BY r.region_id) FROM r WHERE r.grp = g.grp), '[]'::jsonb)) ORDER BY g.grp), '[]'::jsonb))
+  INTO out_ FROM g, rc;
+  RETURN out_;
 END $$;
