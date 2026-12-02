@@ -290,6 +290,53 @@ describe('task_overdue alert rule (1158)', () => {
     expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-20', recent)).toBe(0);
     await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'overdue:2031-03-10', late)).toBe(1);
+describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
+  it('checks the auto_snag param, and raises one snag per record only when it is switched on, as the System actor, audited with the reason', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    const st = (await db.query(`SELECT code, stream FROM snag_types WHERE is_active ORDER BY code LIMIT 1`)).rows[0] as { code: string; stream: string | null };
+    const sev = (await db.query(`SELECT code FROM snag_severities WHERE is_active ORDER BY code LIMIT 1`)).rows[0].code as string;
+    const scope = st.stream ?? 'CW';
+    const base = { register_key: 'issues', field_code: 'issue_status', fail_values: ['AUTO-FAIL'] };
+    await fails(() => save(rule(`${PREFIX}-as1`, { kind: 'result_failed', params: { ...base, auto_snag: { snag_type: 'NOPE-TYPE', severity: sev, scope } } }), 'bad'), /snag_type/);
+    await fails(() => save(rule(`${PREFIX}-as2`, { kind: 'result_failed', params: { ...base, auto_snag: { snag_type: st.code, severity: 'nope-sev', scope } } }), 'bad'), /severity/);
+    await fails(() => save(rule(`${PREFIX}-as3`, { kind: 'result_failed', params: { ...base, auto_snag: { snag_type: st.code, severity: sev, scope: 'XX' } } }), 'bad'), /scope/);
+    await fails(() => save(rule(`${PREFIX}-as4`, { kind: 'result_failed', params: { ...base, auto_snag: { snag_type: st.code, severity: sev, scope, more: 1 } } }), 'bad'), /auto_snag/);
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const ins = async (data: Record<string, string>) => (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'issues', NULL, $1, $2, false, true, 'entry', 1, 3, 0, $3, $4::jsonb) RETURNING id`, [site.id, REGION, adminId, JSON.stringify(data)])).rows[0].id as string;
+    const bad = await ins({ issue_status: 'AUTO-FAIL' });
+    const linked = await ins({ issue_status: 'AUTO-FAIL', remark: 'snag raised' });
+    const snagsOfSite = async (): Promise<{ raised_by: string; found_by: string; severity: string; scope: string; title: string }[]> =>
+      (await db.query(`SELECT raised_by, found_by, severity, scope, title FROM snags WHERE site_id = $1 ORDER BY raised_at`, [site.id])).rows;
+
+    // off by default: a rule without auto_snag only notifies
+    const off = await save(rule(`${PREFIX}-asoff`, { kind: 'result_failed', params: base }), 'add the rule without auto snag');
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    expect(await snagsOfSite()).toEqual([]);
+    await db.query('UPDATE alert_rules SET enabled = false WHERE id = $1', [off.rows[0].j.id]);
+
+    // switched on: one snag for the failing record, none for the one that has a snag link, and none again on the next run
+    const on = await save(rule(`${PREFIX}-ason`, { kind: 'result_failed', params: { ...base, snag_field: 'remark', auto_snag: { snag_type: st.code, severity: sev, scope } } }), 'add the rule with auto snag');
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    const first = await snagsOfSite();
+    expect(first).toHaveLength(1);
+    const sys = (await db.query('SELECT system_user_id() AS id')).rows[0].id as string;
+    expect(first[0]!).toMatchObject({ raised_by: sys, found_by: sys, scope });
+    expect(first[0]!.title).toContain('Failed result');
+    expect(await targetFires(on.rows[0].j.id, 'autosnag', bad)).toBe(1);
+    expect(await targetFires(on.rows[0].j.id, 'autosnag', linked)).toBe(0);
+    await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);
+    expect(await snagsOfSite()).toHaveLength(1);
+    const audit = (await db.query(`SELECT actor_id, reason FROM audit_log WHERE action = 'snag_raise' AND site_id = $1`, [site.id])).rows;
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({ actor_id: sys, reason: `automatic, rule ${PREFIX}-ason` });
+    // the rule does not write to the record: the result is kept and the snag link field stays empty (a trigger may add its own number)
+    const kept = (await db.query(`SELECT data FROM register_records WHERE id = $1`, [bad])).rows[0].data as Record<string, unknown>;
+    expect(kept).toMatchObject({ issue_status: 'AUTO-FAIL' });
+    expect(kept['remark']).toBeUndefined();
     await db.query('ROLLBACK');
   });
 });
