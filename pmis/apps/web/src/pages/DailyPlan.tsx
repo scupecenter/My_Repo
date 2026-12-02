@@ -7,7 +7,8 @@ import { isAdmin } from '@/lib/perm';
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadDailyPlanTemplate, exportDailyPlan, useDailyPlan, useImportDailyPlan, useDailyPlanOps, useDailyPlanSettings, useNeedsAction, type DailyPlanDay, type DailyPlanRegion, type DailyPlanRow, type DailyPlanRowInput, type NeedsActionSite } from '@/api/dailyPlan';
 import { useListCatalogues } from '@/api/lists';
-import { useContractorCompanies } from '@/api/registers';
+import { useContractorCompanies, useRegisterDefs, useRegisterRecords } from '@/api/registers';
+import { useUiFeatures } from '@/api/uiFeatures';
 import type { UserPickerItem } from '@/api/types';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
@@ -304,6 +305,14 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
   const [planOther, setPlanOther] = useState(row.plan_type_other ?? '');
   const [assignee, setAssignee] = useState<UserPickerItem[]>(() => row.assignee_user_id ? [{ id: row.assignee_user_id, display_name: vals.assignee ?? row.assignee_user_id, employee_id: null }] : []);
   const [company, setCompany] = useState(row.company_party_id ?? '');
+  // gap 16 (switch daily_plan_link.record_link, off by default): one register record of the row's own site.
+  const linkOn = useUiFeatures().daily_plan_link?.record_link === true;
+  const [lkReg, setLkReg] = useState(row.record_link?.register_key ?? '');
+  const [lkRec, setLkRec] = useState(row.record_link?.entity_id ?? '');
+  const defs = useRegisterDefs();
+  const lkRecords = useRegisterRecords(lkReg, { q: '', region_id: String(row.region_id), state: '', record_type: '', site_id: row.site_id }, linkOn && !!lkReg);
+  const lkItems = (lkRecords.data?.pages.flatMap((pg) => pg.items) ?? []).filter((x) => x.state === 'approved');
+  const lkLabel = (x: { id: string; data: Record<string, unknown> }) => String(x.data.record_code ?? x.data.title ?? x.id);
   const lists = useListCatalogues(false);
   const types = (lists.data?.find((c) => c.code === 'PlanItemType')?.values ?? []).filter((v) => v.is_active).sort((a, b) => a.sort_order - b.sort_order);
   const typeLabel = (v: { label_en: string; label_ar?: string | null }) => (i18n.language.startsWith('ar') ? v.label_ar ?? v.label_en : v.label_en);
@@ -319,7 +328,8 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
     }
     onSave({ overrides, reason: reason.trim() || null, remark: remark.trim() || null,
       plan_type: planType || null, plan_type_other: planType === 'other' ? planOther.trim() || null : null,
-      assignee_user_id: assignee[0]?.id ?? null, company_party_id: company || null });
+      assignee_user_id: assignee[0]?.id ?? null, company_party_id: company || null,
+      ...(linkOn || row.record_link ? { linked_register_key: lkRec ? lkReg : null, linked_entity_id: lkRec || null } : {}) });
   };
   return (
     <FormDialog open wide withReason={false} onClose={onClose} testid="daily-plan-row-dialog" title={t('dailyPlan.edit_row', { site: row.site_code })} busy={busy} error={error} onSubmit={submit}>
@@ -356,6 +366,25 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
           <label className="text-sm font-semibold">{t('dailyPlan.col.plan_type_other')}
             <input className="input mt-1 font-normal" data-testid="daily-plan-field-plan_type_other" maxLength={300} value={planOther} onChange={(e) => setPlanOther(e.target.value)} />
           </label>
+        )}
+        {(linkOn || row.record_link) && (
+          <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2" data-testid="daily-plan-record-link" title={t('dailyPlan.record_link_hint')}>
+            <label className="text-sm font-semibold">{t('dailyPlan.record_link_register')}
+              <select className="input mt-1 font-normal" data-testid="daily-plan-link-register" value={lkReg} onChange={(e) => { setLkReg(e.target.value); setLkRec(''); }}>
+                <option value="">{t('dailyPlan.record_link_none')}</option>
+                {(defs.data ?? []).filter((d) => d.enabled !== false).map((d) => <option key={d.register_key} value={d.register_key}>{(i18n.language.startsWith('ar') ? d.name_ar : null) ?? d.name_en}</option>)}
+                {lkReg && !(defs.data ?? []).some((d) => d.register_key === lkReg) && <option value={lkReg}>{lkReg}</option>}
+              </select>
+            </label>
+            <label className="text-sm font-semibold">{t('dailyPlan.record_link_record')}
+              <select className="input mt-1 font-normal" data-testid="daily-plan-link-record" disabled={!lkReg} value={lkRec} onChange={(e) => setLkRec(e.target.value)}>
+                <option value="">{t('dailyPlan.record_link_none')}</option>
+                {lkItems.map((x) => { const id = (x as { entity_id?: string }).entity_id ?? x.id; return <option key={id} value={id}>{lkLabel(x)}</option>; })}
+                {lkRec && !lkItems.some((x) => ((x as { entity_id?: string }).entity_id ?? x.id) === lkRec) && <option value={lkRec}>{row.record_link?.label ?? lkRec}</option>}
+              </select>
+              <span className="block text-xs font-normal text-mute">{t('dailyPlan.record_link_hint')}</span>
+            </label>
+          </div>
         )}
         <label className="text-sm font-semibold">{t('dailyPlan.col.company')}
           <select className="input mt-1 font-normal" data-testid="daily-plan-field-company" value={company} disabled={companies.isError} onChange={(e) => setCompany(e.target.value)}>

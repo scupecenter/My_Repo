@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4135 (2026-12-03): links and relations gap 16, a daily-plan row can carry a typed link to one register record of its own site (migration 4135, mirror `db/sql/4135_daily_plan_record_link.sql`). Additive, off by default. New nullable columns `daily_plan_rows.linked_register_key` and `linked_entity_id` (both or none). The interface features setting gains the section `daily_plan_link` (one switch, `record_link`). `DailyPlanRowInput` gains `linked_register_key` and `linked_entity_id` (both, or both null to clear); setting a link while the switch is off is 422 `link_disabled`, a record of another site or region is 422 `not_found`. `DailyPlanRow` gains `record_link` (`register_key`, `entity_id`, `label` only for a person in scope of the register, `href`). Audited with before and after. No record is changed.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -31643,6 +31644,12 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiDailyPlanLink:
+      type: object
+      description: '0.15.4135: links and relations gap 16: the typed record link of a daily-plan row (Settings > Interface). Off by default.'
+      additionalProperties: false
+      properties:
+        record_link: { type: boolean }
     UiCalendarFeed:
       type: object
       description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
@@ -31717,6 +31724,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        daily_plan_link: { $ref: '#/components/schemas/UiDailyPlanLink' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -31742,6 +31750,7 @@ components:
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
+        daily_plan_link: { $ref: '#/components/schemas/UiDailyPlanLink' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
@@ -32013,6 +32022,14 @@ components:
         plan_type_other: {type: [string, 'null']}
         assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0826).'}
         company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company of the row (0826).'}
+        record_link:
+          type: [object, 'null']
+          description: '0.15.4135. The register record this row is linked to (same site). `label` is present only for a person in scope of the register module and region.'
+          properties:
+            register_key: {type: string}
+            entity_id: {type: string, format: uuid}
+            label: {type: [string, 'null']}
+            href: {type: string}
         planned_items: {type: array, items: {$ref: '#/components/schemas/DailyPlanItem'}}
         actual_items: {type: array, items: {$ref: '#/components/schemas/DailyPlanItem'}}
         planned_count: {type: integer}
@@ -32071,6 +32088,8 @@ components:
         plan_type_other: {type: [string, 'null'], maxLength: 300, description: 'The free text of plan_type "other" (0826).'}
         assignee_user_id: {type: [string, 'null'], format: uuid, description: 'The engineer of the row (0826).'}
         company_party_id: {type: [string, 'null'], format: uuid, description: 'The executing company (external party) of the row (0826).'}
+        linked_register_key: {type: [string, 'null'], description: '0.15.4135. With `linked_entity_id`: the register of the linked record. Both, or both null to clear. Needs the switch daily_plan_link.record_link (422 link_disabled).'}
+        linked_entity_id: {type: [string, 'null'], format: uuid, description: '0.15.4135. The logical record (entity_id), a current record of the same site and region as the row.'}
     DailyPlanSettingsInput:
       type: object
       required: [columns, default_region_scope, auto_lock_time, reminder_hour, discipline_view]

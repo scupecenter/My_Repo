@@ -9088,6 +9088,11 @@
     "result_no_backup": "This reset ran without a backup: no backup restores the database to the moment before it. Only the files in the quarantine can be put back."
   },
   "dailyPlan": {
+    "record_link": "Linked record",
+    "record_link_none": "No linked record",
+    "record_link_register": "The register",
+    "record_link_record": "The record",
+    "record_link_hint": "Only records of this site are listed.",
     "template": "Download template (this day)",
     "import": "Import from template",
     "import_apply": "Apply file",
@@ -10308,6 +10313,10 @@
     "cf_vehicle_due_hint": "A line on the inspection and insurance expiry dates of the vehicles in your bookings.",
     "cf_pm_due": "Preventive maintenance due",
     "cf_pm_due_hint": "A line on the next due date of the preventive maintenance schedules whose last record you created.",
+    "dpl_title": "Daily plan record link",
+    "dpl_note": "Lets a Daily Plan row carry a link to one register record of the same site. Off by default. Saved with a reason and audited. Nothing is blocked and no record changes.",
+    "dpl_record_link": "Link a row to a register record",
+    "dpl_record_link_hint": "Adds a Linked record choice to the Daily Plan row dialog: a register and one of its current records at the same site as the row.",
     "extras_title": "On this device",
     "extras_note": "These switches affect only this browser. Nothing is saved on the server.",
     "extra_copy_link": "Copy-link button in drawers",
