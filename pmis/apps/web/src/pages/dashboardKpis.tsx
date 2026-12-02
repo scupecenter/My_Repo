@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import type { WidgetRegistry } from "@/api/widgetRegistry";
-import { resolveWidgets } from "@/lib/widgetRegistry";
+import { registryLabel, resolveWidgets } from "@/lib/widgetRegistry";
 import { Card } from "./dashboardBits";
 
 /**
@@ -91,7 +91,7 @@ export function KpiDisciplinesCard({
   /** ENG-26: the shared registry, when loaded; with the switch off it changes nothing */
   registry?: WidgetRegistry;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // ENG-26: the registry (when switched on) sets the order of the tiles; the figures and links stay the ones computed above
   const tiles = resolveWidgets(registry, "dashboard", ["tile"], kpiTiles(streams, ops), (x) => x.key);
   return (
@@ -101,7 +101,7 @@ export function KpiDisciplinesCard({
           const pct = x.done !== null && x.total ? Math.round((x.done / x.total) * 1000) / 10 : null;
           const body = (
             <>
-              <span className="text-sm text-mute">{t(`dash.kpis.${x.key}`)}</span>
+              <span className="text-sm text-mute">{registryLabel(registry, "dashboard", x.key, i18n.language, t(`dash.kpis.${x.key}`))}</span>
               {x.unavailable ? (
                 <span className="text-sm text-mute" data-testid={`dash-kpi-${x.key}-na`}>
                   {t("dash.kpis.unavailable")}

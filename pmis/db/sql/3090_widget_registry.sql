@@ -38,18 +38,18 @@ CREATE OR REPLACE FUNCTION widget_registry_entries() RETURNS jsonb
     SELECT jsonb_build_object('code', v.code, 'kind', 'tile', 'surface', 'dashboard', 'label_en', v.en, 'label_ar', v.ar,
              'register_key', v.reg, 'defined_in', 'web dashboardKpis') AS e, 3 AS g, v.ord
     FROM (VALUES (1, 'design', 'Design', 'التصميم', NULL), (2, 'procurement', 'Procurement', 'المشتريات', 'procurement'),
-                 (3, 'civil', 'Civil', 'الأعمال المدنية', NULL), (4, 'te', 'TE', 'TE', NULL), (5, 'handover', 'Handover', 'التسليم', NULL),
-                 (6, 'power', 'Power', 'الكهرباء', 'gecol'), (7, 'fiber', 'Fiber', 'الألياف', 'hlc')) AS v(ord, code, en, ar, reg)
+                 (3, 'civil', 'Civil', 'المدني', NULL), (4, 'te', 'TE', 'التركيبات', NULL), (5, 'handover', 'Handover', 'التسليم', NULL),
+                 (6, 'power', 'Power readiness', 'جاهزية الكهرباء', 'gecol'), (7, 'fiber', 'Fiber readiness', 'جاهزية الألياف', 'hlc')) AS v(ord, code, en, ar, reg)
   ),
   hubs AS (
     SELECT jsonb_build_object('code', v.code, 'kind', 'hub_widget', 'surface', v.surface, 'label_en', v.en, 'label_ar', v.ar,
              'register_key', NULL, 'defined_in', 'web ' || v.surface || ' hub') AS e, 4 AS g, v.ord
-    FROM (VALUES (1, 'data_hub', 'batches', 'Batches', 'الدفعات'), (2, 'data_hub', 'template_changes', 'Template changes', 'تغييرات القوالب'),
-                 (3, 'data_hub', 'recent', 'Recent downloads', 'التنزيلات الأخيرة'), (4, 'data_hub', 'health', 'Health', 'الصحة'),
+    FROM (VALUES (1, 'data_hub', 'batches', 'Batches needing action', 'دفعات تحتاج إجراء'), (2, 'data_hub', 'template_changes', 'Template changes', 'تغييرات القوالب'),
+                 (3, 'data_hub', 'recent', 'Recent uploads and exports', 'آخر عمليات الرفع والتصدير'), (4, 'data_hub', 'health', 'Data health', 'سلامة البيانات'),
                  (5, 'data_hub', 'admin', 'Admin', 'الإدارة'),
-                 (6, 'finance_hub', 'advances', 'Advances', 'السلفيات'), (7, 'finance_hub', 'invoices', 'Invoices', 'الفواتير'),
-                 (8, 'finance_hub', 'controls', 'Controls', 'الضوابط'), (9, 'finance_hub', 'budget', 'Budget', 'الميزانية'),
-                 (10, 'finance_hub', 'outstanding', 'Outstanding', 'المستحقات'), (11, 'finance_hub', 'links', 'Quick links', 'روابط سريعة'),
+                 (6, 'finance_hub', 'advances', 'Financial advances', 'العهد المالية'), (7, 'finance_hub', 'invoices', 'Invoices', 'الفواتير'),
+                 (8, 'finance_hub', 'controls', 'Finance controls', 'ضوابط المالية'), (9, 'finance_hub', 'budget', 'Budget and cost', 'الميزانية والتكلفة'),
+                 (10, 'finance_hub', 'outstanding', 'Money in the field', 'المال في الميدان'), (11, 'finance_hub', 'links', 'Quick links', 'روابط سريعة'),
                  (12, 'finance_hub', 'templates', 'Templates', 'القوالب')) AS v(ord, surface, code, en, ar)
   )
   SELECT coalesce(jsonb_agg(e ORDER BY g, ord), '[]'::jsonb)

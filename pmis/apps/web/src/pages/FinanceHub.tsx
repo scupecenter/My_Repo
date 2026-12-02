@@ -5,6 +5,8 @@ import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOu
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
+import { useWidgetRegistry } from '@/api/widgetRegistry';
+import { registryLabel } from '@/lib/widgetRegistry';
 import { FINANCE_HUB_IDS, HubGrid, HubWidget, type HubWidgetDef } from '@/components/HubWidget';
 
 function Stat({ label, value, testid, tone }: { label: string; value: ReactNode; testid: string; tone?: 'late' }) {
@@ -22,12 +24,13 @@ const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'a
 function BudgetCard() {
   const { t, i18n } = useTranslation();
   const q = useFinanceBudget();
+  const reg = useWidgetRegistry();
   const r = q.data;
   if (!r || !r.available || r.lines.length === 0) return null;
   const cur = r.currency;
   return (
     <section className="card flex flex-col gap-2 p-4 md:col-span-2" data-testid="fh-card-budget" aria-labelledby="fh-c-budget">
-      <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{t('fhub.budget_title')}</h2>
+      <h2 id="fh-c-budget" className="text-base font-bold" title={t('fhub.budget_hint')}>{registryLabel(reg.data, 'finance_hub', 'budget', i18n.language, t('fhub.budget_title'))}</h2>
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="fh-budget-table">
           <thead><tr className="text-start text-xs text-mute">
