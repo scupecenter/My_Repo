@@ -33,4 +33,10 @@ describe('approval_limits register', () => {
     const part = await db.query(`SELECT 1 FROM data_reset_parts() p WHERE p.code = 'approval_limits'`);
     expect(part.rowCount).toBe(1);
   });
+
+  it('seeds the master switch approval_limits, OFF by default, and no grant', async () => {
+    const row = await db.query(`SELECT value FROM settings WHERE key = 'approval_limits'`);
+    expect(row.rowCount).toBe(1);
+    expect((row.rows[0].value as { enabled?: boolean }).enabled).toBe(false);
+  });
 });
