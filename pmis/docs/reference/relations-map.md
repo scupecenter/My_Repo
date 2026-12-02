@@ -334,3 +334,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Calendar feed, more kinds (gap 14, migration 4130).** No table. `ui.features` section `calendar_feed` gains `contract_end` (contractors company records), `lease_end` (acquisition `lease_expiry_date`), `absence` (table `absences`, own rows), `acceptance_test` (gecol `aat_acceptance_date`) and `deliverable_due` (deliverables `due_date`, not accepted). Read in `calendar_feed_events(text)`, all off by default, own rows only, no link and no note text.
