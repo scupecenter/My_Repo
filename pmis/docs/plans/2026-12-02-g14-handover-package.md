@@ -9,10 +9,10 @@ Spec: docs/spec/3620-handover-package.md. Contract 0.15.3620. Migration 3621 (pr
 - Settings card (Settings > Documents > Forms) and a package panel on the Library Forms page. EN and AR.
 
 ## Reuse
-Library forms engine (templates, numbering, render, sanitizer). No new table, no new permission key, no new RLS policy. The migration adds columns to `library_generated_docs` and grants the internal definer role the reads and updates its new functions need.
+Library forms engine (templates, numbering, render, sanitizer). No new table, no permission key, no RLS policy and no new table grant: the migration adds columns to `library_generated_docs`, EXECUTE on its 8 functions and a column SELECT on 4 read-only columns for pmis_app.
 
 ## Open questions
 PDF templates and "TI = TE" are not decided by the owner on record. Defaults: HTML layout, TE stream. See the spec.
 
-## Gate
+
 API and DB tests run in CI only (not run locally). Merge waits for green CI.

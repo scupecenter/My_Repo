@@ -13,7 +13,7 @@
 --   3. handover_autogen_candidates / handover_autogen_due / handover_autogen_one / handover_autogen_attach: the runner (the hourly policy tick) lists
 --      due items and generates each in its own transaction with the existing numbering, context and guards (open CW snags for the PAC, printable lines
 --      for DN/RN, an issued PAC and the DLP for the FAC). A guard that fails is a skip, retried at the next run. Only APPROVED templates generate.
--- No new table, no permission key, no grant widening. The generated copy is attributed to the template's approver with origin = auto.
+-- No new table, no permission key, no RLS policy, and no new table grant to pmis_definer (every table the functions read or write is already granted to it on main: 0007, 0008, 0026, 0053, 0151). New: EXECUTE on the 8 functions and a column SELECT on the 4 new read-only columns for pmis_app. The generated copy is attributed to the template's approver with origin = auto.
 SELECT set_config('app.region_ids', '*', true);
 
 -- 1. Setting
@@ -240,9 +240,6 @@ BEGIN
     FROM public.library_generated_docs g JOIN public.library_form_templates x ON x.id = g.template_id WHERE g.site_id = p_site), '[]'::jsonb));
 END $$;
 
-GRANT SELECT ON wh_movements, stage_definitions, task_definitions, task_instances, regions, sites TO pmis_definer;
-GRANT SELECT, INSERT, UPDATE ON library_generated_docs TO pmis_definer;
-GRANT UPDATE ON wh_movements TO pmis_definer;
 DO $$
 DECLARE f text;
 BEGIN

@@ -15,15 +15,15 @@ The Library forms engine already exists (migration 150/151, 711): `library_form_
 4. Manual edits kept: `library_generated_docs` gains `origin`, `edited_html`, `edited_by`, `edited_at`. An admin or the task L1 holder edits the generated copy (sanitized through the same allow-list); download and print serve the edited copy; auto-generation never overwrites a copy that exists, and a void plus regenerate is the only way to start over.
 5. Settings card in Settings > Documents: the switch, the rules table, the state of each rule (waiting for a template, ready, last run).
 6. Web: the generated package shows on the site's Library archive row as "auto" with an edit button. EN and AR.
-7. Safety: no new table, no new permission key and no grant widening (columns added to an existing table; column grants for pmis_app extended for the new read-only fields only). Templates stay admin-approved; nothing generates before an admin turns the switch on and approves a template.
+7. Safety: no new table, no new permission key and no new RLS policy. What the migration adds: 5 columns on `library_generated_docs` (origin, edit_count, edited_by, edited_at, original_sha256); a column-level SELECT on the 4 read-only ones for `pmis_app`; EXECUTE on the 8 new functions for `pmis_definer` and `pmis_app`. No new table grant: every table the functions read or write (wh_movements, stage_definitions, task_definitions, task_instances, regions, sites, library_generated_docs) is already granted to `pmis_definer` on main (0007, 0008, 0026, 0053, 0151), so the earlier GRANT lines were removed. Templates stay admin-approved; nothing generates before an admin turns the switch on and approves a template.
 
 ## Open questions for the owner (not decided; built with the default shown)
 1. PDF templates. Question: "Should an uploaded PDF layout be converted to an HTML layout, as the approved CW forms are, or should the PDF itself be filled?" Default built: HTML layout only. No decision from the owner is on record in this repo; an earlier version of this file said one was made, and that line is removed.
 2. Stream "TI". Question: "In the handover package request, does TI mean the TE stream (Tower Installation)?" Default built: TE (the repo has no stream code TI). Rules name streams in a list, so adding another stream later is a setting change.
 3. Timing. The hourly run means a package appears within an hour of the close; an immediate run after the closing request can be added if wanted.
 
-## Tests (planned)
-API: switch off does nothing; approved template plus closed task generates once; second run writes nothing; unapproved template skipped; edit kept after a run; void then regenerate. Web: settings card, archive edit.
+## Tests
+API `handover-autogen.test.ts` (setting off by default, admin only, reason) and `handover-autogen-run.test.ts` (switch off does nothing, unapproved template skipped, approved template and closed task generate once, second run writes nothing, manual edit kept, voided copy not rebuilt). DB security `tests/db-security/cases/G14_handover_autogen.sql` (HOV-01..03). Web: settings card. Run in CI only.
 
 ## Built in this PR (draft)
 - Runner: hourly policy tick calls `HandoverService.runAutogen` (job `handover_autogen`). Task closure is read from `ti.approved_date >= since`; movements from `wh_movements.status = 'posted'` and `posted_at >= since`.
