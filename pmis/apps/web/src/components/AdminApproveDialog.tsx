@@ -1,7 +1,7 @@
-import * as Dialog from '@radix-ui/react-dialog';
-import { RequiredMark } from './RequiredMark';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormDialog } from './FormDialog';
+import { RequiredMark } from './RequiredMark';
 
 /**
  * Migration 0087 (recorded decision 1 of 2026-11-12): the System Admin approves every open row of a task-stream batch as it is. The reason is mandatory (3 characters,
@@ -12,21 +12,11 @@ export function AdminApproveDialog({ open, count, busy, onClose, onSend }: { ope
   const [reason, setReason] = useState('');
   const [err, setErr] = useState(false);
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="admin-approve-dialog" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(500px,92vw)] space-y-3 p-5">
-          <Dialog.Title className="font-bold">{t('batch.admin_title')}</Dialog.Title>
-          <Dialog.Description className="text-sm text-mute">{t('batch.admin_body', { count })}</Dialog.Description>
-          <label htmlFor="admin-approve-reason" className="text-sm font-semibold">{t('batch.admin_reason')}<RequiredMark /></label>
-          <textarea id="admin-approve-reason" data-testid="admin-approve-reason" className="input min-h-24" value={reason} onChange={(e) => { setReason(e.target.value); setErr(false); }} />
-          {err && <p role="alert" data-testid="admin-approve-error" className="text-lateInk">{t('batch.admin_reason_required')}</p>}
-          <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-primary" data-testid="admin-approve-submit" disabled={busy} onClick={() => (reason.trim().length >= 3 ? onSend(reason.trim()) : setErr(true))}>{t('batch.admin_send')}</button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <FormDialog open={open} onClose={onClose} title={t('batch.admin_title')} description={t('batch.admin_body', { count })} testid="admin-approve-dialog" withReason={false} busy={busy}
+      submitTestid="admin-approve-submit" errorTestid="admin-approve-error" submitLabel={t('batch.admin_send')} error={err ? t('batch.admin_reason_required') : null}
+      onSubmit={() => (reason.trim().length >= 3 ? onSend(reason.trim()) : setErr(true))}>
+      <label htmlFor="admin-approve-reason" className="block text-sm font-semibold">{t('batch.admin_reason')}<RequiredMark /></label>
+      <textarea id="admin-approve-reason" data-testid="admin-approve-reason" className="input min-h-24" value={reason} onChange={(e) => { setReason(e.target.value); setErr(false); }} />
+    </FormDialog>
   );
 }
