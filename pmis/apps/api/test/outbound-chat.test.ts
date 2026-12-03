@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chatUrlProblem, isMaskedChatTarget, maskChatUrl } from '../src/integrations/outbound.service';
 import { OUTBOUND_EVENT_KINDS } from '../src/integrations/outbound.schema';
 
-/** N-094 (contract 0.15.2773): the chat destination takes Slack and Teams incoming-webhook hosts only; the list shows the host, never the path. */
+/** N-094 (contract 0.15.2785): the chat destination takes Slack and Teams incoming-webhook hosts only; the list shows the host, never the path. */
 describe('chat webhook destination', () => {
   it('accepts Slack and Teams hosts and nothing else', () => {
     expect(chatUrlProblem('https://hooks.slack.com/services/T000/B000/XXXX')).toBeNull();

@@ -26711,7 +26711,7 @@ export interface components {
             /** @enum {string} */
             kind: "webhook" | "email" | "chat";
             label: string;
-            /** @description The https URL or the email address. For a `chat` destination (0.15.2773) the host with a masked path; the URL itself is stored encrypted and cannot be read back. */
+            /** @description The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. */
             target: string;
             has_secret: boolean;
             events: string[];
