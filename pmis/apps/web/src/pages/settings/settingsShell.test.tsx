@@ -70,4 +70,16 @@ describe('Settings page shell (SL-2)', () => {
     expect(screen.getByTestId('schedules-save')).toBeEnabled();
     expect(screen.queryByTestId('schedules-discard')).toBeNull();
   }, 30_000);
+  it('Calendar: the weekend card saves from the bar and keeps no Save button of its own (SL-2)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    open('/admin/settings/sla/calendar');
+    await screen.findByTestId('cal-weekend', {}, { timeout: 15_000 });
+    expect(screen.getAllByTestId('weekend-save')).toHaveLength(1);
+    expect(screen.getByTestId('weekend-save')).toBeDisabled();
+    await u.click(screen.getByTestId('weekend-0'));
+    expect(screen.getByTestId('weekend-save')).toBeEnabled();
+    await u.click(screen.getByTestId('settings-bar-discard'));
+    expect(screen.getByTestId('weekend-save')).toBeDisabled();
+  }, 30_000);
 });

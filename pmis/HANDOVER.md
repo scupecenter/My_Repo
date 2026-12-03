@@ -307,3 +307,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - SL-2 catch-up: Company document types, Company onboarding items, File limits and Schedules save from the Settings bar (docs/plans/2026-12-03-sl2-catchup.md).
+- SL-2: Calendar weekend card and Weight sets draft save from the Settings bar (docs/plans/2026-12-04-sl2-calendar-weights.md); DocumentLibrary has no page-level Save and is left as is.
