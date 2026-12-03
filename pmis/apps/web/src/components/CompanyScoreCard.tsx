@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ScoreTrend } from '@/components/ScoreHistory';
 import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -10,7 +11,7 @@ const tone = (v: number | null) => (v === null ? 'bg-card2 text-mute' : v >= 75 
 
 /** The score of one company with the figures behind it (K5). Mounted on the company page (Score tab); also the detail of a ranking row. */
 export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const settings = useCompanyScoreSettings();
   const set = useSetCompanyScoreAdjustment();
@@ -30,12 +31,16 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
       </div>
       <DataTable
         headClass="text-mute"
-        rows={[...FACTORS]}
+        rows={[...FACTORS as readonly string[], ...s.factors.filter((l) => !(FACTORS as readonly string[]).includes(l.factor)).map((l) => l.factor)]}
         rowKey={(f) => f}
         rowClass="border-t border-line"
         rowTestId={(f) => `factor-${f}`}
         cols={[
-          { id: 'factor', head: t('companyScore.factor'), cell: (f) => t(`companyScore.f_${f}`) },
+          { id: 'factor', head: t('companyScore.factor'), cell: (f) => {
+            if ((FACTORS as readonly string[]).includes(f)) return t(`companyScore.f_${f}`);
+            const l = s.factors.find((x) => x.factor === f);
+            return <>{(i18n.language === 'ar' ? l?.label_ar : l?.label_en) ?? f} <span className="chip bg-card2">{t('companyScore.custom_badge')}</span></>;
+          } },
           { id: 'value', head: t('companyScore.value'), cell: (f) => {
             const l = s.factors.find((x) => x.factor === f);
             return <span className={`chip ${tone(l?.value ?? null)}`}>{l?.value === null || !l ? t('companyScore.no_data') : l.value}</span>;
@@ -53,6 +58,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {fl.avg_days_access_to_start !== null && <li>{t('companyScore.flow_start', { n: fl.avg_days_access_to_start })}</li>}
         {fl.delay_cost !== null && <li>{t('companyScore.flow_cost', { cost: fl.delay_cost, cur: fl.currency ?? '' })}</li>}
       </ul>
+      <ScoreTrend partyId={s.party_id} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="score-dialog" title={t('companyScore.adjust')} busy={set.isPending} disabled={bad}
           error={set.isError ? errText(set.error instanceof ApiError ? set.error : null, t) : null}
