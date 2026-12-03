@@ -105,6 +105,7 @@ BEGIN
   END;
   RETURN NULL;
 END $$;
+DROP TRIGGER IF EXISTS z_mail_on_notification ON notifications;
 CREATE TRIGGER z_mail_on_notification AFTER INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION mail_on_notification();
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -112,9 +113,7 @@ CREATE TRIGGER z_mail_on_notification AFTER INSERT ON notifications FOR EACH ROW
 -- ---------------------------------------------------------------------------------------------------------------------
 ALTER TABLE security_alerts DROP CONSTRAINT IF EXISTS security_alerts_severity_check;
 ALTER TABLE security_alerts ADD CONSTRAINT security_alerts_severity_check CHECK (severity IN ('info', 'low', 'medium', 'high', 'critical'));
-ALTER TABLE security_alerts DROP CONSTRAINT IF EXISTS security_alerts_rule_check;
-ALTER TABLE security_alerts ADD CONSTRAINT security_alerts_rule_check CHECK (rule IN ('failed_sign_ins', 'failed_sign_ins_ip', 'new_ip', 'large_export',
-  'admin_set_changed', 'retention_reduced', 'alert_settings_weakened', 'audit_integrity_failure', 'malware_upload', 'break_glass_used'));
+-- (the rule list is not re-carried here: main's security_alerts_rule_check is newer — backup_missing, backup_late, job_failed of 0239/0420 — and this migration adds no rule.)
 
 CREATE OR REPLACE FUNCTION log_severity_rank(p text) RETURNS integer
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
