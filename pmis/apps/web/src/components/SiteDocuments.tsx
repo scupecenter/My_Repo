@@ -9,6 +9,7 @@ import { DocumentsGrid } from './DocumentsGrid';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { SiteLifecycle } from '@/pages/library/Archive';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
@@ -73,7 +74,7 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
             <option value="">{t('common.all')}</option>
             {stageOptions.map((n) => <option key={n.code} value={n.code}>{(i18n.language === 'ar' && n.name_ar) || n.name_en}</option>)}
           </select></label>
-        <label className="text-sm">{t('docs.f_doc')}<input className="input mt-1 w-32" data-testid="docs-filter-doc" value={f.doc_code} onChange={(e) => set('doc_code', e.target.value)} placeholder="A2" /></label>
+        <label className="text-sm">{t('docs.f_doc')}<PlainInput type="text" code="docs-filter-doc" value={f.doc_code} onChange={(nv) => set('doc_code', nv)} extra={{ className: "input mt-1 w-32", testid: "docs-filter-doc", placeholder: "A2" }} /></label>
         <label className="text-sm">{t('docs.f_kind')}
           <select className="input mt-1" data-testid="docs-filter-kind" value={f.kind} onChange={(e) => set('kind', e.target.value)}>
             <option value="">{t('common.all')}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}
@@ -82,8 +83,8 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
           <select className="input mt-1" data-testid="docs-filter-status" value={f.slot_status} onChange={(e) => set('slot_status', e.target.value)}>
             <option value="">{t('common.all')}</option>{STATUSES.map((k) => <option key={k} value={k}>{t(`slotStatus.${k}`)}</option>)}
           </select></label>
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="docs-filter-history" checked={f.history} onChange={(e) => set('history', e.target.checked)} />{t('docs.f_history')}</label>
-        <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="docs-filter-all-sites" checked={f.all} onChange={(e) => set('all', e.target.checked)} />{t('docs.f_all_sites')}</label>
+        <label className="flex items-center gap-1 text-sm"><PlainInput type="yes_no" code="docs-filter-history" value={(f.history) ? 'true' : ''} onChange={(nv) => set('history', (nv === 'true'))} extra={{ testid: "docs-filter-history" }} />{t('docs.f_history')}</label>
+        <label className="flex items-center gap-1 text-sm"><PlainInput type="yes_no" code="docs-filter-all-sites" value={(f.all) ? 'true' : ''} onChange={(nv) => set('all', (nv === 'true'))} extra={{ testid: "docs-filter-all-sites" }} />{t('docs.f_all_sites')}</label>
         <div className="ms-auto flex flex-wrap gap-2">
           <button className="btn" data-testid="docs-zip-picked" disabled={busy || picked.size === 0} onClick={() => zip({ file_ids: [...picked], include_superseded: true })}><Archive size={14} />{t('docs.zip_picked', { count: picked.size })}</button>
           {!f.all && <button className="btn" data-testid="docs-zip-acceptance" disabled={busy} title={t('docs.zip_acceptance_hint')} onClick={() => zip({ site_id: siteId, pack: 'acceptance', include_superseded: false })}><Archive size={14} />{t('docs.zip_acceptance')}</button>}

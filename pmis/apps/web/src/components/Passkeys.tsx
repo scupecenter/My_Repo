@@ -8,6 +8,7 @@ import { createPasskey, getPasskeyAssertion, passkeysSupported, wasCancelled } f
 import { fmtDateTime } from '@/lib/time';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** Profile: the person's own passkeys (0.15.194). Shown only when an admin turned passkeys on. Needs two-step verification; adding one asks for the step-up. */
 export function MyPasskeysSection() {
@@ -51,7 +52,7 @@ export function MyPasskeysSection() {
       {d.can_add && d.ready && passkeysSupported() && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-semibold">{t('passkeys.label')}
-            <input className="input mt-1 block w-56 font-normal" data-testid="pf-passkey-label" maxLength={80} placeholder={t('passkeys.label_ph')} value={label} onChange={(e) => setLabel(e.target.value)} />
+            <PlainInput type="text" code="pf-passkey-label" value={label} onChange={(nv) => setLabel(nv)} extra={{ className: "input mt-1 block w-56 font-normal", testid: "pf-passkey-label", maxLength: 80, placeholder: t('passkeys.label_ph') }} />
           </label>
           <button className="btn btn-accent" data-testid="pf-passkey-add" disabled={!label.trim() || busy} onClick={() => void add()}><Fingerprint size={16} />{t('passkeys.add')}</button>
         </div>

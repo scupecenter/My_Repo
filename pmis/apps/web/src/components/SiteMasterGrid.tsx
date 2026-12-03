@@ -6,6 +6,7 @@ import { DateInput } from "@/components/DateInput";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export interface SiteMasterGridRow {
   id: string;
@@ -456,15 +457,7 @@ export function SiteMasterGrid({
         </div>
         <div className="py-2">
           <div className="mb-1 font-semibold">{t("siteMaster.filter")}</div>
-          <input
-            type="search"
-            aria-label={t("siteMaster.filter_search")}
-            placeholder={t("siteMaster.filter_search")}
-            value={filterSearch}
-            onChange={(e) => setFilterSearch(e.target.value)}
-            className="mb-1 h-6 w-full rounded border border-line bg-transparent px-1"
-            data-testid={`${testid}-filter-search-${letter}`}
-          />
+          <PlainInput type="search" code="field" value={filterSearch} onChange={(nv) => setFilterSearch(nv)} extra={{ 'aria-label': t("siteMaster.filter_search"), placeholder: t("siteMaster.filter_search"), className: "mb-1 h-6 w-full rounded border border-line bg-transparent px-1", testid: `${testid}-filter-search-${letter}` }} />
           <div className="mb-1 flex gap-2">
             <button
               type="button"

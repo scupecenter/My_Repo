@@ -9,6 +9,7 @@ import { useRegions } from '@/api/sites';
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: "Edit (admin)". A System Admin edits identity, scenario and custom fields of a site at once (reason + step-up),
@@ -77,7 +78,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
   const regionName = (id: number) => { const r = regions.data?.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || String(id); };
   const txt = (k: 'name' | 'name_ar' | 'address' | 'latitude' | 'longitude' | 'cluster_code', label: string, dir?: 'rtl') => (
     <label className="flex flex-col gap-1" key={k}><span className="text-mute">{label}</span>
-      <input className="input" data-testid={`site-admin-${k}`} dir={dir} value={form![k]} onChange={(e) => set(k, e.target.value)} aria-invalid={!!errAt(`/identity/${k}`)} />
+      <PlainInput type="text" code="field" value={form![k]} onChange={(nv) => set(k, nv)} extra={{ className: "input", testid: `site-admin-${k}`, dir: dir, 'aria-invalid': !!errAt(`/identity/${k}`) }} />
       {errAt(`/identity/${k}`) && <span className="text-xs text-lateInk" role="alert">{t(`siteIdentity.err.${errAt(`/identity/${k}`)!.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</span>}
     </label>
   );
@@ -114,7 +115,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
                 {f.type === 'bool'
                   ? <select className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })}>
                     <option value="">{t('adminOverride.none')}</option><option value="true">{t('common.yes')}</option><option value="false">{t('common.no')}</option></select>
-                  : <input className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })} />}
+                  : <PlainInput type="text" code="field" value={form.custom[f.code]} onChange={(nv) => setForm({ ...form, custom: { ...form.custom, [f.code]: nv } })} extra={{ className: "input", testid: `site-admin-custom-${f.code}` }} />}
                 {errAt(`/custom/${f.code}`) && <span className="text-xs text-lateInk" role="alert">{t(`siteIdentity.err.${errAt(`/custom/${f.code}`)!.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</span>}
               </label>
             ))}
@@ -123,7 +124,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
             <ul className="text-xs text-lateInk" role="alert" data-testid="site-admin-errors">{errors.filter((e) => !/^\/(identity|custom)\/|^\/scenario$/.test(e.path)).map((e, i) => <li key={i}>{e.path}: {t(`siteIdentity.err.${e.code}`, { defaultValue: t('siteIdentity.err.invalid') })}</li>)}</ul>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-admin-reason" value={form.reason} onChange={(e) => set('reason', e.target.value)} />
+            <PlainInput type="text" code="site-admin-reason" value={form.reason} onChange={(nv) => set('reason', nv)} extra={{ className: "input min-w-[16rem] flex-1", 'aria-label': t('siteIdentity.reason'), placeholder: t('siteIdentity.reason'), testid: "site-admin-reason" }} />
             <button className="btn btn-primary" data-testid="site-admin-apply" disabled={form.reason.trim().length < 3 || !touched || edit.isPending} onClick={send}>{t('siteAdminEdit.apply')}</button>
             <button className="btn" data-testid="site-admin-cancel" onClick={() => { setForm(null); setErrors([]); }}>{t('common.cancel')}</button>
           </div>
@@ -144,7 +145,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
       )}
       {rev && (
         <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="site-admin-revert-form">
-          <input className="input min-w-[16rem] flex-1" aria-label={t('siteIdentity.reason')} placeholder={t('siteIdentity.reason')} data-testid="site-admin-revert-reason" value={rev.reason} onChange={(e) => setRev({ ...rev, reason: e.target.value })} />
+          <PlainInput type="text" code="site-admin-revert-reason" value={rev.reason} onChange={(nv) => setRev({ ...rev, reason: nv })} extra={{ className: "input min-w-[16rem] flex-1", 'aria-label': t('siteIdentity.reason'), placeholder: t('siteIdentity.reason'), testid: "site-admin-revert-reason" }} />
           <button className="btn btn-primary" data-testid="site-admin-revert-send" disabled={rev.reason.trim().length < 3 || revert.isPending} onClick={undo}>{t('adminOverride.revert')}</button>
           <button className="btn" onClick={() => setRev(null)}>{t('common.cancel')}</button>
         </div>

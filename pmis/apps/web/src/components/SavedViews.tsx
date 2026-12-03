@@ -14,6 +14,7 @@ import type { Prefs } from '@/lib/tablePrefs';
 import { errText, FormDialog } from './FormDialog';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
 export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
@@ -169,7 +170,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {view?.can_edit && <button type="button" className="btn px-2" data-testid="views-delete" aria-label={t('savedViews.deactivate')} title={t('savedViews.deactivate')}
         onClick={() => ops.deactivate.mutate({ view, reason: view.is_owner ? undefined : t('savedViews.deactivate') }, { onSuccess: () => { setCur(''); toast(t('savedViews.deactivated')); }, onError: fail })}><Trash2 size={14} aria-hidden /></button>}
       {naming
-        ? <>{foldersOn && <input className="input w-32" data-testid="views-folder-name" aria-label={t('savedViews.folder')} placeholder={t('savedViews.folder')} maxLength={60} list={`views-folders-${screen}`} value={newFolder} onChange={(e) => setNewFolder(e.target.value)} />}
+        ? <>{foldersOn && <PlainInput type="text" code="views-folder-name" value={newFolder} onChange={(nv) => setNewFolder(nv)} extra={{ className: "input w-32", testid: "views-folder-name", 'aria-label': t('savedViews.folder'), placeholder: t('savedViews.folder'), maxLength: 60, list: `views-folders-${screen}` }} />}
           {foldersOn && <datalist id={`views-folders-${screen}`}>{foldersOf(items).map((f) => <option key={f} value={f} />)}</datalist>}
           <input className="input w-40" data-testid="views-name" aria-label={t('savedViews.name')} placeholder={t('savedViews.name')} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
           <button type="button" className="btn btn-accent" data-testid="views-name-ok" disabled={ops.create.isPending} onClick={save}>{t('common.save')}</button></>
@@ -233,7 +234,7 @@ function ShareDialog({ view, scope, manager, onClose, onSave, busy }: {
       onSubmit={(reason) => onSave({ everyone, user_ids: people.map((p) => p.id), role_ids: [...roles], group_ids: [...groups], region_ids: [...regions].sort((x, y) => x - y) }, reason)}>
       <p className="text-sm text-mute">{t('savedViews.share_hint')}</p>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" data-testid="views-share-everyone" checked={everyone} disabled={scope !== 'all' && !manager} onChange={(e) => setEveryone(e.target.checked)} />
+        <PlainInput type="yes_no" code="views-share-everyone" value={(everyone) ? 'true' : ''} onChange={(nv) => setEveryone((nv === 'true'))} disabled={scope !== 'all' && !manager} extra={{ testid: "views-share-everyone" }} />
         {t('savedViews.everyone')}
       </label>
       {scope !== 'all' && !manager && <p className="text-xs text-mute" data-testid="views-share-limited">{t('savedViews.limited_hint')}</p>}

@@ -14,6 +14,7 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type SiteHit = { id: string; site_code: string; name: string | null };
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => x.message).join(' ') || e.problem?.detail || e.message) : '');
@@ -90,7 +91,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
             {recordId ? <p className="text-sm text-mute" data-testid="lib-record-note">{t('lib.from_record')}</p>
               : <SitePicker value={site} onChange={(s) => { setSite(s); setDone(null); preview.reset(); if (s) runPreview(s); }} />}
             <label className="block text-sm font-semibold">{t('lib.remarks')}
-              <input className="input mt-1 w-full" data-testid="lib-remarks" maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} disabled={!!done} />
+              <PlainInput type="text" code="lib-remarks" value={remarks} onChange={(nv) => setRemarks(nv)} disabled={!!done} extra={{ className: "input mt-1 w-full", testid: "lib-remarks", maxLength: 1000 }} />
             </label>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -1,13 +1,10 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list, counted on the head of `feat/r3-1-messages-forms` (2026-12-03): every `.tsx` file outside tests, mocks and the library itself that still draws a raw `<input>`, `<select>` or `<textarea>`. The families already converted (E1 register field types and EntityForm, family 5 messages / daily plan / notification preferences / profile, family 6 column dialog and saved views) are not in the list unless they keep controls on purpose.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 7, Components B and others). Remaining: 248 files, 1131 raw controls.
 
-Totals: 262 files, 1190 raw controls.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
-## Kept on purpose (not a gap)
-Auth fields (password, email, phone, two-factor), hidden file pickers, and controls whose per-option test ids or custom value mapping the library cannot carry. Each conversion PR lists its own exclusions.
-
-## Remaining families (files, raw controls)
+## Remaining files (raw controls)
 
 ### Settings screens (120 files, 677 controls)
 
@@ -132,7 +129,7 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/studio/Studio.tsx`: 1
 - `pages/settings/studio/StudioClosing.tsx`: 1
 
-### Pages (47 files, 191 controls)
+### Pages (46 files, 187 controls)
 
 - `pages/Warehouse.tsx`: 19
 - `pages/Profiles.tsx`: 12
@@ -160,12 +157,11 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/Templates.tsx`: 3
 - `pages/UserDetail.tsx`: 3
 - `pages/dashboardWidgets.tsx`: 3
-- `pages/library/Forms.tsx`: 3
-- `pages/logs/SystemLog.tsx`: 3
 - `pages/InviteAccept.tsx`: 2
 - `pages/Login.tsx`: 2
 - `pages/NewSite.tsx`: 2
 - `pages/OnlineNow.tsx`: 2
+- `pages/library/Forms.tsx`: 2
 - `pages/library/Media.tsx`: 2
 - `pages/AnnouncementResults.tsx`: 1
 - `pages/Capacity.tsx`: 1
@@ -180,23 +176,18 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/dashboardQuickFilters.tsx`: 1
 - `pages/library/MediaCompare.tsx`: 1
 - `pages/logs/ActivityReport.tsx`: 1
-- `pages/logs/JobRuns.tsx`: 1
+- `pages/logs/SystemLog.tsx`: 1
 
-### Components (95 files, 322 controls)
+### Components (82 files, 267 controls)
 
 - `components/ColumnDialog.tsx`: 25
 - `components/FilterBuilder.tsx`: 13
 - `components/InviteDialog.tsx`: 11
-- `components/RegisterFieldTypes.tsx`: 11
 - `components/CompanyContactsDocuments.tsx`: 10
 - `components/DocSlots.tsx`: 9
-- `components/SavedViews.tsx`: 9
-- `components/SiteSnags.tsx`: 9
-- `components/UnifiedFilter.tsx`: 9
 - `components/CustomFactorsSettings.tsx`: 8
-- `components/logs/LogFilters.tsx`: 8
-- `components/SiteAdminEdit.tsx`: 7
-- `components/SiteDocuments.tsx`: 7
+- `components/SavedViews.tsx`: 7
+- `components/SiteSnags.tsx`: 7
 - `components/DelayPeriods.tsx`: 6
 - `components/FormatRulesEditor.tsx`: 6
 - `components/LayoutPanel.tsx`: 6
@@ -204,14 +195,14 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/DashboardShare.tsx`: 5
 - `components/FieldTripSection.tsx`: 5
 - `components/FindReplaceDialog.tsx`: 5
-- `components/NotificationEscalationCard.tsx`: 5
 - `components/WideTable.tsx`: 5
 - `components/AssignmentPanels.tsx`: 4
 - `components/DocumentsGrid.tsx`: 4
+- `components/NotificationEscalationCard.tsx`: 4
 - `components/RegisterDrawer.tsx`: 4
-- `components/SitesBulkEdit.tsx`: 4
+- `components/SiteDocuments.tsx`: 4
 - `components/TaskGrid.tsx`: 4
-- `components/TwoFactor.tsx`: 4
+- `components/UnifiedFilter.tsx`: 4
 - `components/UserDialogs.tsx`: 4
 - `components/AccessGuide.tsx`: 3
 - `components/AdminTaskOverride.tsx`: 3
@@ -221,11 +212,12 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/LabelPicker.tsx`: 3
 - `components/LegacyConversion.tsx`: 3
 - `components/NavLayoutEditor.tsx`: 3
-- `components/SiteFields.tsx`: 3
-- `components/SiteIdentity.tsx`: 3
-- `components/SiteMasterGrid.tsx`: 3
+- `components/SiteAdminEdit.tsx`: 3
+- `components/SitesBulkEdit.tsx`: 3
 - `components/TaskRegisterFields.tsx`: 3
 - `components/TempPassword.tsx`: 3
+- `components/TwoFactor.tsx`: 3
+- `components/logs/LogFilters.tsx`: 3
 - `components/AccessRequestsPanel.tsx`: 2
 - `components/BatchReview.tsx`: 2
 - `components/Comments.tsx`: 2
@@ -234,15 +226,13 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/InlineCell.tsx`: 2
 - `components/InvitationsTab.tsx`: 2
 - `components/PhotoField.tsx`: 2
-- `components/PlanBaselines.tsx`: 2
 - `components/RecordTemplateBar.tsx`: 2
-- `components/RegisterFields.tsx`: 2
-- `components/ScopePicker.tsx`: 2
+- `components/RegisterFieldTypes.tsx`: 2
 - `components/ScoreHistory.tsx`: 2
-- `components/SiteMap.tsx`: 2
+- `components/SiteIdentity.tsx`: 2
+- `components/SiteMasterGrid.tsx`: 2
 - `components/StepUp.tsx`: 2
 - `components/TableKit.tsx`: 2
-- `components/TaskChecklist.tsx`: 2
 - `components/TemplateUploadDialog.tsx`: 2
 - `components/AccessRequestTexts.tsx`: 1
 - `components/AdminApproveDialog.tsx`: 1
@@ -264,21 +254,11 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/InlinePanel.tsx`: 1
 - `components/NotificationPrefsSection.tsx`: 1
 - `components/OrgDialog.tsx`: 1
-- `components/PageHeader.tsx`: 1
-- `components/Passkeys.tsx`: 1
-- `components/PeoplePicker.tsx`: 1
+- `components/PlanBaselines.tsx`: 1
 - `components/RegisterViews.tsx`: 1
 - `components/RejectDialog.tsx`: 1
-- `components/Sidebar.tsx`: 1
 - `components/SiteGateField.tsx`: 1
 - `components/SiteTaskField.tsx`: 1
-- `components/SiteWeeklyDraft.tsx`: 1
 - `components/SitesTimeline.tsx`: 1
 - `components/TableStandard.tsx`: 1
 - `components/TasksBoard.tsx`: 1
-- `components/TripDots.tsx`: 1
-- `components/WorkflowLocks.tsx`: 1
-- `lib/unsavedGuard.tsx`: 1
-
-## How to read it
-Each later R3-1 family PR takes a group of these files, converts them to the library with payload, validation, limits and test ids unchanged, and removes them from this list in the same PR. The list is the rollout checklist: the rollout is complete when it is empty apart from the kept-on-purpose controls.

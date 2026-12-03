@@ -8,6 +8,7 @@ import type { Session } from '@/api/types';
 import { errText, FormDialog } from './FormDialog';
 import { PasskeyButton } from './Passkeys';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** Text of a failed code check. The detail of the server says when the code was already used. */
 export function codeErrorText(e: unknown, t: (k: string) => string): string {
@@ -170,7 +171,7 @@ export function RecoveryCodesView({ codes, onDone, doneLabel }: { codes: string[
         <button type="button" className="btn" data-testid="recovery-download" onClick={download}><Download size={16} />{t('twoFactor.codes_download')}</button>
       </div>
       {state === 'failed' && <p role="alert" className="text-sm text-lateInk">{t('twoFactor.copy_failed')}</p>}
-      <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="recovery-saved" checked={saved} onChange={(e) => setSaved(e.target.checked)} />{t('twoFactor.codes_saved')}</label>
+      <label className="flex items-center gap-2 text-sm font-semibold"><PlainInput type="yes_no" code="recovery-saved" value={(saved) ? 'true' : ''} onChange={(nv) => setSaved((nv === 'true'))} extra={{ testid: "recovery-saved" }} />{t('twoFactor.codes_saved')}</label>
       <div className="flex justify-end"><button type="button" className="btn btn-accent" data-testid="recovery-continue" disabled={!saved} onClick={onDone}>{doneLabel ?? t('twoFactor.codes_continue')}</button></div>
     </div>
   );

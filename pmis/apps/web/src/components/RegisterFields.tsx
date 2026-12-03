@@ -6,6 +6,7 @@ import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import type { FieldIssue } from '@/lib/registerForms';
 import { showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { type Person } from './fieldTypeLibrary';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export { FieldInput } from './fieldTypeLibrary';
 
@@ -53,7 +54,7 @@ export function SiteCodeField({ id, value, onChange, multi, naOption, selfCode, 
       )}
       {!disabled && !full && (
         <>
-          <input id={id} data-testid={id} className="input mt-1" aria-invalid={invalid || undefined} placeholder={t('registers.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <PlainInput type="text" code="field" value={q} onChange={(nv) => setQ(nv)} extra={{ id: id, testid: id, className: "input mt-1", 'aria-invalid': invalid || undefined, placeholder: t('registers.site_search') }} />
           {naOption && !multi && <button type="button" className="btn mt-1 px-2 py-0.5 text-xs" data-testid={`${id}-na`} onClick={() => onChange('N/A')}>N/A</button>}
           {q.trim().length >= 2 && (
             <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm" data-testid={`${id}-results`}>
@@ -81,7 +82,7 @@ export function SitePicker({ value, onChange, disabled, invalid }: { value: { id
   );
   return (
     <div className="relative">
-      <input data-testid="reg-site-search" id="reg-site" className="input" aria-invalid={invalid || undefined} aria-describedby={invalid ? 'reg-site-error' : undefined} placeholder={t('registers.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <PlainInput type="text" code="reg-site-search" value={q} onChange={(nv) => setQ(nv)} extra={{ testid: "reg-site-search", id: "reg-site", className: "input", 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? 'reg-site-error' : undefined, placeholder: t('registers.site_search') }} />
       {q.trim().length >= 2 && (
         <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm" data-testid="reg-site-results">
           {(res.data?.items ?? []).map((s) => <li key={s.id}><button type="button" data-testid={`reg-site-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: s.id, code: s.site_code, region_id: s.region_id }); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>)}

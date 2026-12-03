@@ -12,6 +12,7 @@ import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
 import type { NavItem } from './navItems';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 400;
@@ -251,7 +252,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
     <div className="flex min-h-0 flex-1 flex-col">
       {!compact && (
         <div className="flex items-center gap-1 px-3 pb-2">
-          <input type="search" className="input min-w-0 flex-1 py-1.5" data-testid="nav-search" placeholder={t('nav.search')} aria-label={t('nav.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <PlainInput type="search" code="nav-search" value={q} onChange={(nv) => setQ(nv)} extra={{ className: "input min-w-0 flex-1 py-1.5", testid: "nav-search", placeholder: t('nav.search'), 'aria-label': t('nav.search') }} />
           <button type="button" data-testid="nav-collapse-all" title={t('nav.collapse_all_hint')} aria-label={t('nav.collapse_all')} onClick={() => setAllGroups(false)} className="rounded-md p-1.5 text-faint hover:bg-hover"><ChevronsDownUp size={16} aria-hidden /></button>
           <button type="button" data-testid="nav-expand-all" title={t('nav.expand_all_hint')} aria-label={t('nav.expand_all')} onClick={() => setAllGroups(true)} className="rounded-md p-1.5 text-faint hover:bg-hover"><ChevronsUpDown size={16} aria-hidden /></button>
         </div>

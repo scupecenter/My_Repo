@@ -22,6 +22,7 @@ import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
 } from '@/lib/siteMap';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 // 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
 const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
@@ -65,8 +66,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
           {shown.length === 0 && <p className="p-2 text-mute">{t('siteMap.no_options')}</p>}
           {shown.map((o) => (
             <label key={o.v} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 hover:bg-hover">
-              <input type="checkbox" data-testid={`map-opt-${id}-${o.v || 'none'}`} checked={value.includes(o.v)}
-                onChange={(e) => onChange(e.target.checked ? [...value, o.v] : value.filter((x) => x !== o.v))} />
+              <PlainInput type="yes_no" code="field" value={(value.includes(o.v)) ? 'true' : ''} onChange={(nv) => onChange((nv === 'true') ? [...value, o.v] : value.filter((x) => x !== o.v))} extra={{ testid: `map-opt-${id}-${o.v || 'none'}` }} />
               <span className="flex-1 truncate">{o.label}</span><span className="tnum text-mute">{o.n}</span>
             </label>
           ))}
@@ -205,7 +205,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
 
       {/* filters (in the URL) */}
       <div role="toolbar" aria-label={t('siteMap.filters')} className="mb-2 flex flex-wrap items-center gap-2" data-testid="map-filters">
-        <input className="input w-48 py-1 text-sm" data-testid="map-search" placeholder={t('siteMap.search')} aria-label={t('siteMap.search')} value={f.q} onChange={(e) => set({ q: e.target.value })} />
+        <PlainInput type="text" code="map-search" value={f.q} onChange={(nv) => set({ q: nv })} extra={{ className: "input w-48 py-1 text-sm", testid: "map-search", placeholder: t('siteMap.search'), 'aria-label': t('siteMap.search') }} />
         {/* P2: the map card keeps the Site ID search and Late only; the other chips open with More filters (hidden, not removed; open while one is set) */}
         <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="map-more-filters" aria-expanded={moreOpen || listActive} onClick={() => setMoreOpen(!moreOpen)}>
           {t('siteMap.more_filters')}{listActive ? ` (${LIST_KEYS.filter((k) => f[k].length > 0).length})` : ''}

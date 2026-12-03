@@ -6,6 +6,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SitePicker } from '@/components/RegisterFields';
 import { ActiveChips, type Chip } from '@/components/TableKit';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const ENTITY_TYPES = ['task', 'register_record', 'site', 'user', 'role', 'setting', 'template', 'document'];
 export const ACTIONS = ['task.submit', 'task.approve', 'task.reject', 'task.update', 'record.update', 'record.approve', 'user.session_revoked', 'settings.update', 'document.download', 'export.create', 'audit_log.read'];
@@ -42,8 +43,8 @@ export function LogFilters({ kind, f, set }: { kind: 'audit' | 'field'; f: LogFi
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-48 flex-1">
           {kind === 'audit'
-            ? <L k="logs.f_search"><input className="input" data-testid="f-q" placeholder={t('logs.f_search_hint')} value={f.q} onChange={(e) => up({ q: e.target.value })} /></L>
-            : <L k="logs.f_field"><input className="input" dir="ltr" data-testid="f-field" placeholder="planned_date" value={f.field} onChange={(e) => up({ field: e.target.value })} /></L>}
+            ? <L k="logs.f_search"><PlainInput type="text" code="f-q" value={f.q} onChange={(nv) => up({ q: nv })} extra={{ className: "input", testid: "f-q", placeholder: t('logs.f_search_hint') }} /></L>
+            : <L k="logs.f_field"><PlainInput type="text" code="f-field" value={f.field} onChange={(nv) => up({ field: nv })} extra={{ className: "input", dir: "ltr", testid: "f-field", placeholder: "planned_date" }} /></L>}
         </div>
         <L k="logs.f_from"><DateInput className="input" data-testid="f-from" value={f.from} onChange={(e) => up({ from: e.target.value })} /></L>
         <L k="logs.f_to"><DateInput className="input" data-testid="f-to" value={f.to} onChange={(e) => up({ to: e.target.value })} /></L>
@@ -56,9 +57,9 @@ export function LogFilters({ kind, f, set }: { kind: 'audit' | 'field'; f: LogFi
           <L k="logs.f_site"><SitePicker value={f.site} onChange={(s) => up({ site: s ? { id: s.id, code: s.code } : null })} /></L>
           <L k="logs.f_region"><select className="input" data-testid="f-region" value={f.region} onChange={(e) => up({ region: e.target.value })}><option value="">{t('common.all')}</option>{regions.map((r) => <option key={r.id} value={r.id}>{regionName(r)}</option>)}</select></L>
           <L k="logs.f_entity"><select className="input" data-testid="f-entity" value={f.entity_type} onChange={(e) => up({ entity_type: e.target.value })}><option value="">{t('common.all')}</option>{ENTITY_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}</select></L>
-          <L k="logs.f_entity_id"><input className="input mono" dir="ltr" data-testid="f-entity-id" value={f.entity_id} onChange={(e) => up({ entity_id: e.target.value })} /></L>
-          {kind === 'audit' && <L k="logs.f_action"><input className="input" dir="ltr" list="log-actions" data-testid="f-action" value={f.action} onChange={(e) => up({ action: e.target.value })} /><datalist id="log-actions">{ACTIONS.map((a) => <option key={a} value={a} />)}</datalist></L>}
-          <L k="logs.f_ip"><input className="input mono" dir="ltr" data-testid="f-ip" placeholder="10.20.1." value={f.ip} onChange={(e) => up({ ip: e.target.value })} /></L>
+          <L k="logs.f_entity_id"><PlainInput type="text" code="f-entity-id" value={f.entity_id} onChange={(nv) => up({ entity_id: nv })} extra={{ className: "input mono", dir: "ltr", testid: "f-entity-id" }} /></L>
+          {kind === 'audit' && <L k="logs.f_action"><PlainInput type="text" code="f-action" value={f.action} onChange={(nv) => up({ action: nv })} extra={{ className: "input", dir: "ltr", list: "log-actions", testid: "f-action" }} /><datalist id="log-actions">{ACTIONS.map((a) => <option key={a} value={a} />)}</datalist></L>}
+          <L k="logs.f_ip"><PlainInput type="text" code="f-ip" value={f.ip} onChange={(nv) => up({ ip: nv })} extra={{ className: "input mono", dir: "ltr", testid: "f-ip", placeholder: "10.20.1." }} /></L>
         </div>
       )}
       <ActiveChips chips={chips} onClear={() => set(EMPTY_FILTER)} />
