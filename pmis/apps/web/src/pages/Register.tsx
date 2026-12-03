@@ -338,7 +338,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "type", w: 80, min: 60 },
     ...fieldCols.map((c, i) => ({
       id: `f:${c.code}`,
-      w: 150,
+      w: Math.min(320, Math.max(70, (c as { list_width?: number | null }).list_width ?? 150)), // the width set in Settings > Register columns; a dragged width of the person wins
       min: 70,
       max: 320,
       off: i >= 4,

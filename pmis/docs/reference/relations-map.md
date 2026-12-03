@@ -338,3 +338,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Default width of a register list column (registers widening, migration 3071).** No table. `register_fields.list_width` (70 to 320 px, null = 150) is set in Settings > Register columns and read by the register list when it builds its columns (`GET /registers` field `list_width`); a person's own dragged width, kept per user and screen, wins. Nothing else reads it: no record, filter, export, template or import changes.

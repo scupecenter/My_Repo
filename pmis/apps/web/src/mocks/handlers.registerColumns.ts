@@ -283,6 +283,23 @@ export const registerColumnHandlers = [
     c.version += 1;
     return HttpResponse.json({ code: c.code, version: c.version, default_value: value });
   }),
+  http.put(`${B}/registers/:key/fields/:code/list-width`, async ({ params, request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const c = state(String(params.key))?.fields.find((f) => f.code === params.code);
+    if (!c) return problem(404, "not_found", "The column does not exist.");
+    const b = (await request.json()) as { width?: number | null; reason?: string };
+    if (!reasonOk(b)) return invalid("/reason", "required");
+    const width = b.width === undefined ? null : b.width;
+    if (width !== null && (!Number.isInteger(width) || width < 70 || width > 320)) return invalid("/width", "invalid");
+    (c as { list_width?: number | null }).list_width = width;
+    // the register list reads the definition: keep it in step (the real API serves it from the same column)
+    const rf = REGISTER_DEFS.find((d) => d.register_key === params.key)?.fields.find((f) => f.code === params.code);
+    if (rf) (rf as { list_width?: number }).list_width = width ?? undefined;
+    c.version += 1;
+    return HttpResponse.json({ code: c.code, version: c.version, list_width: width });
+  }),
   http.delete(
     `${B}/registers/:key/fields/:code`,
     async ({ params, request }) => {
