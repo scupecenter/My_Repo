@@ -300,3 +300,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-03 (U-20 callers step 1, migration 4817, contract 0.15.4817): `holder_notice_target(kind, ref)`, the recipient of a reminder or escalation now (holder if available, else cover). Read only. Writers switch in their own changes.
 - 2026-12-03 (U-20 callers step 2, migration 4822, contract 0.15.4822): approval reminder also reaches the cover of an unavailable claimant (`notif_cover_reminders`, tick patched in place; `holder_cover_of`). Existing notices unchanged, no key.
 - 2026-12-03 (U-20 step 3, migration 4829, contract 0.15.4829): escalation notices also reach the cover of an absent owner (cover first, manager line unchanged). No key or widening.
+- 2026-12-03 (U-20 step 4, migration 4831, contract 0.15.4831): record_idle alert also reaches the cover of an absent holder (audience unchanged). No key or widening.

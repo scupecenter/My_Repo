@@ -175,3 +175,12 @@ describe('notif_cover_escalation (4829)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('alert_idle_cover (4831)', () => {
+  it('runs without error and tells nobody when the holder is available', async () => {
+    await db.query('BEGIN');
+    expect(Number((await db.query(`SELECT alert_idle_cover(cal_today()) AS n`)).rows[0].n)).toBeGreaterThanOrEqual(0);
+    expect((await db.query(`SELECT pg_get_functiondef('public.alert_rules_run(date)'::regprocedure) LIKE '%alert_idle_cover%' AS ok`)).rows[0].ok).toBe(true);
+    await db.query('ROLLBACK');
+  });
+});

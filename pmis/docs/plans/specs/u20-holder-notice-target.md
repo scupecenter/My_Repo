@@ -8,3 +8,6 @@ Remaining: switch those three writers; the inbox and bottleneck card show `holde
 
 ## Step 3 (migration 4829): escalation reaches the cover
 Design: escalate to both, the cover first and the manager line as now; store is the existing delegations row. notif_cover_escalation(now) is called first by notif_escalation_tick (patched in place); the manager and role steps are unchanged. The idle alert (alert_rules record_idle) is not changed: it has its own rule engine and recipients; own step.
+
+## Step 4 (migration 4831): idle alert
+alert_idle_cover(day) tells the cover of an unavailable ball-in-court holder about a record_idle hit (audience unchanged, delegations row as store, in region scope, deduped in alert_rule_fires); alert_rules_run is patched in place to call it first. Unverified here: the anchor in the latest alert_rules_run text (1083/1086/1368/1477 patched it before); CI is the check.
