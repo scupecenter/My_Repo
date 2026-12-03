@@ -822,7 +822,117 @@ DROP FUNCTION public.permit_start(public.permit_records);
 DROP TRIGGER permit_records_default_expiry ON public.permit_records;
 DROP FUNCTION public.permit_default_expiry();
 
--- PENDING (next commits on this branch, before the PR opens): [3b/3c DONE: views + permit chain]
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 3d. The remaining procurement / gecol / hlc / permit readers repointed to the approved register records (same projection
+-- rules as reg_apply 0018/0041, latest approved version per entity): reg_hlc_pr (0041), sla_task_close (0073 SLA end refs
+-- gecol.installation_finish, hlc.installation_date, hlc.in_service_date) and p4b_order_problems (0060, with its stop-work
+-- permit probe).
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.reg_hlc_pr(p_site uuid) RETURNS TABLE (record_id uuid, pr_no text, pr_date date, hlc_approval_date date)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT p.register_record_id, p.pr_no, p.pr_date, p.hlc_approval_date FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) p
+  WHERE p.site_id = p_site AND p.scope = 'HLC'
+  ORDER BY (p.hlc_approval_date IS NULL), p.hlc_approval_date DESC, p.pr_date DESC NULLS LAST, p.id
+  LIMIT 1
+$$;
+
+CREATE OR REPLACE FUNCTION sla_task_close(p_task uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE t public.task_instances%ROWTYPE; r public.sla_rules%ROWTYPE; e date; el integer;
+BEGIN
+  SELECT * INTO t FROM public.task_instances WHERE id = p_task;
+  IF NOT FOUND THEN RETURN; END IF;
+  IF t.state IN ('na', 'skipped') THEN
+    -- 0074: only when something is left to clear (the fast applicability of a new site clears it in the same statement as the N/A)
+    UPDATE public.task_instances SET due_date = NULL, sla_target_date = NULL, sla_start_date = NULL, sla_end_date = NULL, sla_elapsed_wd = NULL
+    WHERE id = p_task AND (due_date IS NOT NULL OR sla_target_date IS NOT NULL OR sla_start_date IS NOT NULL OR sla_end_date IS NOT NULL OR sla_elapsed_wd IS NOT NULL);
+    RETURN;
+  END IF;
+  IF t.sla_start_date IS NULL OR t.sla_rule_id IS NULL THEN RETURN; END IF;
+  SELECT * INTO r FROM public.sla_rules WHERE id = t.sla_rule_id;
+  e := CASE r.end_ref
+         WHEN 'gecol.installation_finish' THEN coalesce((SELECT g.installation_finish FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'pr_no' AS pr_no, r.data ->> 'contractor' AS contractor, NULLIF(r.data ->> 'request_date', '')::date AS request_date, NULLIF(r.data ->> 'survey_date', '')::date AS survey_date, NULLIF(r.data ->> 'layout_received', '')::date AS layout_received, NULLIF(r.data ->> 'layout_approved', '')::date AS layout_approved, NULLIF(r.data ->> 'notice_date', '')::date AS notice_date, NULLIF(r.data ->> 'mos_date', '')::date AS mos_date, NULLIF(r.data ->> 'installation_finish', '')::date AS installation_finish, NULLIF(r.data ->> 'aat_acceptance_date', '')::date AS aat_acceptance_date, NULLIF(r.data ->> 'docs_approval_date', '')::date AS docs_approval_date, r.data ->> 'meter_no' AS meter_no, NULLIF(r.data ->> 'power_on_date', '')::date AS power_on_date, NULLIF(r.data ->> 'billing_conversion_date', '')::date AS billing_conversion_date, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'gecol' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) g WHERE g.site_id = t.site_id), t.actual_date, t.approved_date)
+         WHEN 'hlc.installation_date' THEN coalesce((SELECT h.installation_date FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'request_no' AS request_no, NULLIF(r.data ->> 'request_date', '')::date AS request_date, r.data ->> 'fiber_uplink' AS fiber_uplink, r.data ->> 'fiber_status' AS fiber_status, r.data ->> 'internal_fiber_team' AS internal_fiber_team, NULLIF(r.data ->> 'installation_date', '')::date AS installation_date, NULLIF(r.data ->> 'tx_link_tested_date', '')::date AS tx_link_tested_date, NULLIF(r.data ->> 'link_received_date', '')::date AS link_received_date, NULLIF(r.data ->> 'in_service_date', '')::date AS in_service_date, NULLIF(r.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'hlc' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) h WHERE h.site_id = t.site_id), t.actual_date, t.approved_date)
+         WHEN 'hlc.in_service_date' THEN coalesce((SELECT h.in_service_date FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'request_no' AS request_no, NULLIF(r.data ->> 'request_date', '')::date AS request_date, r.data ->> 'fiber_uplink' AS fiber_uplink, r.data ->> 'fiber_status' AS fiber_status, r.data ->> 'internal_fiber_team' AS internal_fiber_team, NULLIF(r.data ->> 'installation_date', '')::date AS installation_date, NULLIF(r.data ->> 'tx_link_tested_date', '')::date AS tx_link_tested_date, NULLIF(r.data ->> 'link_received_date', '')::date AS link_received_date, NULLIF(r.data ->> 'in_service_date', '')::date AS in_service_date, NULLIF(r.data ->> 'procurement_record_id', '')::uuid AS procurement_record_id, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'hlc' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) h WHERE h.site_id = t.site_id), t.actual_date, t.approved_date)
+         WHEN 'task.layout_submitted_date' THEN public.task_value_date(t.values, 'layout_submitted_date')
+         ELSE coalesce(t.actual_date, t.approved_date) END;
+  el := public.cal_workdays_between(t.sla_start_date, e, r.calendar_id);
+  UPDATE public.task_instances SET sla_end_date = e, sla_elapsed_wd = el WHERE id = p_task;
+  IF el < 0 THEN
+    INSERT INTO public.audit_log (action, entity_type, entity_id, site_id, region_id, before, after, reason, actor_id)
+    VALUES ('sla_negative_duration', 'task', p_task::text, t.site_id, t.region_id,
+            jsonb_build_object('sla_start_date', t.sla_start_date, 'sla_end_date', e),
+            jsonb_build_object('sla_elapsed_wd', el), 'data quality: the actual date is before the SLA start (Q82)', public.app_actor());
+    PERFORM public.calc_alert(p_task, 'sla_negative_duration', 'SLA duration is negative',
+      public.wf_label(p_task) || ': the actual date ' || e::text || ' is before the SLA start ' || t.sla_start_date::text || ' (' || el::text || ' working days). Please review the dates.');
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION p4b_order_problems(p_on date) RETURNS TABLE (record_id uuid, entity_id uuid, site_id uuid, region_id integer, scope text, delivery text,
+  team_id uuid, party_id uuid, order_status text, problems jsonb, checked_version integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cfg public.contractor_rules%ROWTYPE; o record; probs jsonb; p jsonb; t record; cpart uuid;
+BEGIN
+  SELECT * INTO cfg FROM public.contractor_rules WHERE id;
+  FOR o IN
+    SELECT pr.id AS eid, pr.register_record_id AS rid, pr.site_id AS sid, pr.region_id AS reg, pr.scope AS sc, pr.delivery AS dl, pr.team_id AS tid, pr.party_id AS pid,
+           pr.order_status AS os, pr.po_wo_no AS po
+    FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr
+    WHERE NOT EXISTS (SELECT 1 FROM unnest(cfg.closed_order_statuses) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))
+    ORDER BY pr.site_id, pr.id
+  LOOP
+    probs := '[]'::jsonb;
+    IF o.tid IS NOT NULL THEN
+      SELECT et.name, et.is_active AS t_active, et.safety_cert_expiry, et.team_type, ep.id AS party, ep.name AS pname, ep.is_active AS p_active
+        INTO t FROM public.external_teams et JOIN public.external_parties ep ON ep.id = et.party_id WHERE et.id = o.tid;
+      p := public.team_scope_problem(o.sc, o.tid);
+      IF p IS NOT NULL THEN probs := probs || jsonb_build_object('code', 'specialization_mismatch', 'severity', 'eligibility', 'message', p ->> 'message'); END IF;
+      IF NOT t.t_active THEN probs := probs || jsonb_build_object('code', 'team_inactive', 'severity', 'eligibility', 'message', 'The team ' || t.name || ' is inactive.'); END IF;
+      IF NOT t.p_active THEN probs := probs || jsonb_build_object('code', 'party_inactive', 'severity', 'eligibility', 'message', 'The contractor ' || t.pname || ' is inactive.'); END IF;
+      IF NOT (o.sc = ANY (cfg.cw_delivery_scopes) AND o.dl = 'In-House') AND public.party_contract_for(t.party, o.sc, p_on) IS NULL THEN
+        probs := probs || jsonb_build_object('code', 'no_active_contract', 'severity', 'eligibility', 'message', 'The contractor ' || t.pname || ' has no active contract covering ' || o.sc || ' today.');
+      END IF;
+      IF t.safety_cert_expiry IS NOT NULL AND t.safety_cert_expiry < p_on THEN
+        probs := probs || jsonb_build_object('code', 'safety_cert_expired', 'severity', 'info', 'message', 'The safety certificate of the team expired on ' || t.safety_cert_expiry::text || ' (information only).');
+      END IF;
+      cpart := t.party;
+    ELSE cpart := NULL; END IF;
+    IF o.sc = ANY (cfg.cw_delivery_scopes) AND o.dl = 'Outsourced' AND o.po IS NOT NULL AND o.pid IS NOT NULL AND o.pid IS DISTINCT FROM cpart
+       AND public.party_contract_for(o.pid, o.sc, p_on) IS NULL THEN
+      probs := probs || jsonb_build_object('code', 'no_active_contract', 'severity', 'eligibility', 'message', 'The contractor of the order has no active contract covering ' || o.sc || ' today.');
+    END IF;
+    IF EXISTS (SELECT 1 FROM (
+        SELECT DISTINCT ON (r.entity_id) r.id, r.site_id,
+          coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date
+        FROM public.register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pm WHERE pm.site_id = o.sid AND pm.stop_work AND (pm.stop_lifted_date IS NULL OR pm.stop_lifted_date > p_on)) THEN
+      probs := probs || jsonb_build_object('code', 'stop_work', 'severity', 'eligibility', 'message', 'A Stop Work is active on the site (Permits & HSE).');
+    END IF;
+    IF jsonb_array_length(probs) > 0 THEN
+      record_id := o.rid; entity_id := o.eid; site_id := o.sid; region_id := o.reg; scope := o.sc; delivery := o.dl; team_id := o.tid; party_id := o.pid; order_status := o.os;
+      problems := probs;
+      checked_version := (SELECT c.match_version FROM public.team_scope_checks c WHERE c.record_id = o.rid);
+      RETURN NEXT;
+    END IF;
+  END LOOP;
+END $$;
+
+-- PENDING (next commits on this branch, before the PR opens): [3b/3c/3d DONE: views, permit chain, reg_hlc_pr/sla_task_close/p4b_order_problems]
 --   4. site_merge_tables() loses the ten retired tables; data_reset_plan()/data_reset_core() lose the eleven (anchor-checked in-place patch).
 --   5. DROP TABLE meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records,
 --      permit_records, quality_inspections, readiness_handover, as_built_records; prisma models removed; API readers repointed; tests re-seeded.
