@@ -29,7 +29,6 @@ const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field
 const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
 const StatusUpdates = lazy(() => import('@/pages/StatusUpdates').then((m) => ({ default: m.StatusUpdates })));
-const CompanyRecords = lazy(() => import('@/pages/CompanyRecords').then((m) => ({ default: m.CompanyRecords })));
 const Workload = lazy(() => import('@/pages/Workload').then((m) => ({ default: m.Workload })));
 const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
