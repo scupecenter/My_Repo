@@ -72,6 +72,7 @@ import {
 import { OpsProcurementCard } from "./dashboardOps";
 import { PsDetailTable } from "./dashboardPsTable";
 import { WarehouseStockCard } from "./dashboardStock";
+import { SiteHealthCard } from "./dashboardSiteHealth";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
@@ -1649,6 +1650,13 @@ export function Dashboard() {
                   <OpsCompareCard ops={ops.data} regions={d.regions.items} />
                 </>
               ),
+              site_health: (
+                <>
+                  {/* 0.15.4157: one health score and colour per site */}
+                  <SiteHealthCard />
+                </>
+              ),
+
               hub_cards: <HubCardsCard ops={ops.data} />,
 
               kpi_disciplines: (

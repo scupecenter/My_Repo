@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -10532,6 +10532,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/site-health-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The weights of the site health factors (0.15.591)
+         * @description 0.15.591. The setting `dashboard.site_health_weights`: how much tasks, documents, snags and delay count (default 40, 20, 25, 15). `version` is 0 until the first save. Needs `dashboard.view`.
+         */
+        get: operations["getSiteHealthWeights"];
+        /**
+         * Save the site health weights (reason, If-Match, audited)
+         * @description 0.15.591. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each weight is a whole number from 0 to 100 and at least one must be above 0
+         *     (422 `invalid`, `all_zero`). One audit row `site_health_weights_update` with before and after values and the reason. The score is computed live, so the new weights apply at once.
+         */
+        put: operations["setSiteHealthWeights"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/snapshot-schedule": {
         parameters: {
             query?: never;
@@ -12607,6 +12632,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/import-header-aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The column names a register import also accepts (DI-15) */
+        get: operations["listImportHeaderAliases"];
+        /**
+         * Create or change one written column name (reason, audited)
+         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+         */
+        put: operations["saveImportHeaderAlias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/import-intake": {
         parameters: {
             query?: never;
@@ -12681,27 +12727,6 @@ export interface paths {
          * @description System Admin or a delegate of `edit` on `templates` for all regions. A role alias with a target is `mapped`; without one it is `ambiguous` or `unmapped` and stays an import exception. A mapping never grants a right.
          */
         put: operations["saveImportAlias"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/import-header-aliases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The column names a register import also accepts (DI-15) */
-        get: operations["listImportHeaderAliases"];
-        /**
-         * Create or change one written column name (reason, audited)
-         * @description Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
-         */
-        put: operations["saveImportHeaderAlias"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14954,6 +14979,49 @@ export interface paths {
          * @description 0.15.1190. Weekly points (the last `weeks` weeks, default 12, 2 to 26, ending today) of actual and planned progress, each computed on read by the Project Status engine for that week with the typed central values (manual values and manual plan points) left out and the weights of the rest renormalised. With the setting `dashboard.curve_source` at `snapshots` the answer has no points and the card keeps reading `GET /project-status/snapshots`. `reports_applied` is false until the Site Daily Reports are part of the figure. Needs `dashboard.view`. Nothing is stored.
          */
         get: operations["getProgressCurve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/site-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health score and colour per site (0.15.591)
+         * @description 0.15.591. One score (0 to 100, higher is better) and a colour per active site, worst first. Four factors: `tasks` (share of SLA clocks inside the limit), `docs` (approved share of mandatory
+         *     document slots of approved tasks), `snags` (100 minus 30 per open critical, 15 per open major, 5 per other open snag) and `delay` (100 minus 10 per delay-period day in the last 30 days).
+         *     A factor with no data is left out and its weight shared by the others. The colour uses `dashboard.health_bands`. Needs `dashboard.view`; only sites of the caller's dashboard regions are listed.
+         *     422 `invalid_enum_value` for an unknown band.
+         */
+        get: operations["listSiteHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/site-health/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The factors behind one site's health score (0.15.591)
+         * @description 0.15.591. The four factors of one site with their weight, value and the number of items behind them. 404 for a site outside the caller's dashboard regions.
+         */
+        get: operations["getSiteHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -26815,6 +26883,78 @@ export interface components {
                 best_streak_months: number;
             }[];
         };
+        SiteHealthWeightsInput: {
+            tasks: number;
+            docs: number;
+            snags: number;
+            delay: number;
+        };
+        /** @description 0.15.591. The setting dashboard.site_health_weights (default 40, 20, 25, 15). */
+        SiteHealthWeights: components["schemas"]["SiteHealthWeightsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @enum {string} */
+        SiteHealthBand: "green" | "amber" | "red";
+        SiteHealthItem: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            region_id: number;
+            /** @description 0 to 100. Null when no factor has data. */
+            score: number | null;
+            band: components["schemas"]["SiteHealthBand"] | null;
+            tasks: number | null;
+            docs: number | null;
+            snags: number;
+            delay: number;
+        };
+        SiteHealthList: {
+            bands: {
+                green: number;
+                amber: number;
+            };
+            weights: {
+                tasks: number;
+                docs: number;
+                snags: number;
+                delay: number;
+                version: number;
+            };
+            total: number;
+            counts: {
+                green: number;
+                amber: number;
+                red: number;
+                unscored: number;
+            };
+            items: components["schemas"]["SiteHealthItem"][];
+        };
+        SiteHealthDetail: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            region_id: number;
+            score: number | null;
+            band: components["schemas"]["SiteHealthBand"] | null;
+            bands: {
+                green: number;
+                amber: number;
+            };
+            factors: {
+                /** @enum {string} */
+                code: "tasks" | "docs" | "snags" | "delay";
+                weight: number;
+                value: number | null;
+                /** @description Items behind the value: clocks, mandatory slots, open snags, delay periods. */
+                count: number;
+                excluded: boolean;
+            }[];
+        };
         IssuesTrend: {
             available: boolean;
             weeks: number;
@@ -28774,6 +28914,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -49799,6 +49954,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSiteHealthWeights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The weights. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthWeights"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiteHealthWeights: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SiteHealthWeightsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthWeights"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getSnapshotSchedule: {
         parameters: {
             query?: never;
@@ -53609,6 +53820,60 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    listImportHeaderAliases: {
+        parameters: {
+            query?: {
+                register?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Written column names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ImportHeaderAlias"][];
+                        can_edit: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveImportHeaderAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportHeaderAliasInput"];
+            };
+        };
+        responses: {
+            /** @description The written column name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportHeaderAlias"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getImportIntake: {
         parameters: {
             query?: {
@@ -53738,60 +54003,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportAlias"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listImportHeaderAliases: {
-        parameters: {
-            query?: {
-                register?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Written column names. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["ImportHeaderAlias"][];
-                        can_edit: boolean;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    saveImportHeaderAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportHeaderAliasInput"];
-            };
-        };
-        responses: {
-            /** @description The written column name. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportHeaderAlias"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -58092,6 +58303,61 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSiteHealth: {
+        parameters: {
+            query?: {
+                region_id?: number;
+                band?: "green" | "amber" | "red";
+                /** @description Site code or name contains. */
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getIssuesTrend: {

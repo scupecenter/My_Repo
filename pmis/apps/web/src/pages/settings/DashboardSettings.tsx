@@ -26,6 +26,7 @@ import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
 import { CustomWidgets } from "./CustomWidgets";
+import { SiteHealthWeights } from "./SiteHealthWeights";
 import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
@@ -169,6 +170,8 @@ export function DashboardSettings() {
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
+      <SiteHealthWeights />
+      <SiteHealthWeights />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset
