@@ -462,6 +462,7 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
             <span className="font-semibold">{x.site_code}</span>
             <span className="text-mute">{x.site_name}</span>
             <span className="ms-auto flex gap-1">
+              {(['procurement', 'access'] as const).filter((b) => x.blockers?.[b]).map((b) => <span key={b} className="chip bg-amber-100 text-amber-800" title={t(`trip.blocked.${b}`)} data-testid={`daily-plan-create-blocked-${x.site_code}-${b}`}>{t(`trip.blocked_short.${b}`)}</span>)}
               {x.why.map((w) => <span key={w} className="chip">{t(`dailyPlan.why_${w}`)}{w === 'open_problem' && x.open_problems > 0 ? ` (${x.open_problems})` : ''}</span>)}
             </span>
           </label>
