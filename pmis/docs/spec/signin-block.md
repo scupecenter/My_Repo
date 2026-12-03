@@ -1,4 +1,4 @@
-# Sign-in block (N-108, block part, migration 0904, contract 0.15.904)
+# Sign-in block (N-108, block part, migration 0904, contract 0.15.1631)
 
 An explicit switch pauses new local sign-ins, for example while the database is moved. Independent of the maintenance window (0894): an announcement never blocks, a block never announces.
 

@@ -8,7 +8,7 @@ import { sblock } from '@/mocks/signinBlock';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings > Security > Sign-in block (N-108, block part, 0904 / 0.15.904): an explicit switch pauses new local sign-ins for
+/** Settings > Security > Sign-in block (N-108, block part, 0904 / 0.15.1631): an explicit switch pauses new local sign-ins for
  * everyone except a System Admin; the sign-in page shows the message; active sessions are untouched. */
 describe('Sign-in block', () => {
   afterEach(() => { Object.assign(sblock, { enabled: false, text_en: '', text_ar: '' }); });

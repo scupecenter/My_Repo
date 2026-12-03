@@ -11,7 +11,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 type Draft = { enabled: boolean; text_en: string; text_ar: string };
 
 /**
- * Settings > Security > Sign-in block (N-108, block part; migration 0904, contract 0.15.904). An explicit switch pauses new
+ * Settings > Security > Sign-in block (N-108, block part; migration 0904, contract 0.15.1631). An explicit switch pauses new
  * local sign-ins for everyone except a System Admin, with a message in English and Arabic on the sign-in page. Independent of
  * the maintenance window: an announcement never blocks, a block never announces. Active sessions are untouched. A System Admin
  * changes it with a reason and a step-up (audited). Off by default.
