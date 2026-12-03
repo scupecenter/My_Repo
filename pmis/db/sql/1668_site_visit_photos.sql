@@ -1,10 +1,10 @@
--- 1991: DAY1-39, a photo field for the site-visit record (the exploratory visit of the Site Requests register, 0825). Additive, data only:
+-- 1668: DAY1-39, a photo field for the site-visit record (the exploratory visit of the Site Requests register, 0825). Additive, data only:
 -- no table, no column, no grant, no endpoint. Same mechanism as 0470 (decision 32): a document type of kind `photo` with a placement on the
 -- register, a mandatory flag and min_files / max_files, all edited in Settings > Documents > Document types. Photos of kind `photo` appear in
 -- the Gallery on their own (media.gallery document_kinds). The kind of a Site Requests record lives in data->>'request_kind', not in
 -- record_type, so the type is scoped to exploratory visits with a condition rule on the record (the shared rule language, ADR 0009 section 7).
 -- Defaults: optional, at least 1 photo, images only (the admin switches mandatory on and sets the minimum per type). An existing type is never touched.
--- Mirror: db/sql/1991_site_visit_photos.sql (kept identical).
+-- Mirror: db/sql/1668_site_visit_photos.sql (kept identical).
 DO $$
 DECLARE did uuid; spec jsonb;
 BEGIN
@@ -21,6 +21,6 @@ BEGIN
     VALUES ('PHOTO_SITE_VISIT', 'Site visit: photos of the exploratory visit', 'photo', false, true, 0, false, now()) RETURNING id INTO did;
     PERFORM doc_apply_spec(did, spec);
     UPDATE document_types SET is_active = true WHERE id = did;   -- doc_apply_spec does not read is_active
-    PERFORM doc_snapshot_version(did, 'new_only', DATE '2024-01-01', 'seed: migration 1991 (DAY1-39 site-visit photos)', 0);
+    PERFORM doc_snapshot_version(did, 'new_only', DATE '2024-01-01', 'seed: migration 1668 (DAY1-39 site-visit photos)', 0);
   END IF;
 END $$;
