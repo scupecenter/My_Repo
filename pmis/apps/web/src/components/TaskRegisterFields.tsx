@@ -57,7 +57,7 @@ function Row({ f, siteId }: { f: TaskRegisterField; siteId: string }) {
           {f.type === 'list' && f.options?.length
             ? <select className="input" aria-label={f.label_en} data-testid={`${id}-input`} value={String(v)} onChange={(e) => setV(e.target.value)}>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label_en}</option>)}</select>
             : f.type === 'yes_no' ? <PlainInput type="yes_no" code="field" value={(v === true) ? 'true' : ''} onChange={(nv) => setV((nv === 'true'))} extra={{ role: "switch", 'aria-label': f.label_en, testid: `${id}-input` }} />
-            : <input className="input" type={f.type === 'list' ? 'text' : f.type} aria-label={f.label_en} data-testid={`${id}-input`} value={String(v)} onChange={(e) => setV(f.type === 'number' && e.target.value !== '' ? Number(e.target.value) : e.target.value)} />}
+            : <PlainInput type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'} code={`${id}-input`} value={String(v)} onChange={(nv) => setV(f.type === 'number' && nv !== '' ? Number(nv) : nv)} extra={{ className: 'input', 'aria-label': f.label_en, testid: `${id}-input` }} />}
           <button className="btn btn-primary" data-testid={`${id}-save`} disabled={busy} onClick={() => void save()}>{t('drawer.save')}</button>
           <button className="btn" onClick={() => { setEdit(false); setV(f.value ?? ''); }}>{t('common.cancel')}</button>
         </div>

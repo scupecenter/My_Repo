@@ -1,6 +1,6 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 7, Components B and others). Remaining: 239 files, 1090 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 7, Components B and others). Remaining: 239 files, 1088 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
@@ -175,7 +175,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/library/Media.tsx`: 1
 - `pages/logs/SystemLog.tsx`: 1
 
-### Components (76 files, 231 controls)
+### Components (76 files, 229 controls)
 
 - `components/ColumnDialog.tsx`: 25
 - `components/FilterBuilder.tsx`: 13
@@ -204,7 +204,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/SavedViews.tsx`: 3
 - `components/SiteAdminEdit.tsx`: 3
 - `components/SiteDocuments.tsx`: 3
-- `components/SitesBulkEdit.tsx`: 3
 - `components/TaskGrid.tsx`: 3
 - `components/logs/LogFilters.tsx`: 3
 - `components/AccessRequestsPanel.tsx`: 2
@@ -216,8 +215,8 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/InvitationsTab.tsx`: 2
 - `components/NotificationEscalationCard.tsx`: 2
 - `components/RegisterFieldTypes.tsx`: 2
+- `components/SitesBulkEdit.tsx`: 2
 - `components/StepUp.tsx`: 2
-- `components/TaskRegisterFields.tsx`: 2
 - `components/TwoFactor.tsx`: 2
 - `components/UnifiedFilter.tsx`: 2
 - `components/UserDialogs.tsx`: 2
@@ -251,5 +250,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/SiteTaskField.tsx`: 1
 - `components/TableKit.tsx`: 1
 - `components/TableStandard.tsx`: 1
+- `components/TaskRegisterFields.tsx`: 1
 - `components/TasksBoard.tsx`: 1
 - `components/TempPassword.tsx`: 1

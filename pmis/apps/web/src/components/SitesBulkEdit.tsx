@@ -82,7 +82,7 @@ export function SitesBulkEdit({ menu, rows, onClose, onRefresh }: { menu: SiteMa
                       ) : (
                         kind === 'date'
                           ? <DateInput id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)} />
-                          : <input id="bulk-edit-value" data-testid="bulk-edit-value" data-input={kind} type={kind} step={kind === 'number' ? 'any' : undefined} className="input w-full" value={draft} onChange={(e) => setDraft(e.target.value)} />
+                          : <PlainInput type={kind === 'number' ? 'number' : 'text'} code="bulk-edit-value" value={draft} onChange={setDraft} extra={{ id: 'bulk-edit-value', testid: 'bulk-edit-value', 'data-input': kind, step: kind === 'number' ? 'any' : undefined, className: 'input w-full' }} />
                       )}
                       {kind === 'list' && anyMissingParent(rows, ord) && <p className="mt-1 text-xs text-mute" data-testid="bulk-edit-parent-hint">{t('sites.wide_bulk_pick_parent')}</p>}
                       </>}
