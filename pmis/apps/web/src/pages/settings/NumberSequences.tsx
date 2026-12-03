@@ -56,9 +56,8 @@ export function NumberSequences() {
       <h2 className="font-bold">{t('seq.title')}</h2>
       <p className="text-sm text-mute">{t('seq.note')}</p>
       <div className="overflow-x-auto">
-        <StandardTable<NumberSequence> screen="number-sequences" testid="seq-table" cols={cols} rows={q.data} rowId={(s) => s.key} rowTestId={(s) => `seq-row-${s.key}`} noun="items" exportName="number-sequences" />
+        <StandardTable<NumberSequence> screen="number-sequences" testid="seq-table" cols={cols} rows={q.data} rowId={(s) => s.key} rowTestId={(s) => `seq-row-${s.key}`} noun="items" exportName="number-sequences" emptyState={<EmptyState testid="seq-empty" title={t('seq.empty')} hint={t('seq.empty_hint')} />} />
       </div>
-      {!q.data.length && <EmptyState testid="seq-empty" title={t('seq.empty')} hint={t('seq.empty_hint')} />}
       {row && f && (
         <InlinePanel testid="seq-panel" title={t('seq.edit_title', { key: row.key })} onClose={close} busy={save.isPending} disabled={Object.keys(patch).length === 0 || badNext || f.pattern.trim() === ''}
           error={save.isError ? registerErrorMessage(t, save.error) : null}
