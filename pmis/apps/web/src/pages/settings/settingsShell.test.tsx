@@ -1,9 +1,11 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
+import { SettingsShell, useSettingsPageBar } from './SettingsShell';
 
 const open = (route: string) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route });
 
@@ -32,5 +34,28 @@ describe('Settings page shell (SL-2)', () => {
     await u.click(screen.getByTestId('settings-bar-discard'));
     expect(input.value).not.toBe('7');
     expect(screen.getByTestId('wip-save')).toBeDisabled();
+  });
+
+  it('a page with several cards gets one bar row per card, each with its own Save and Discard', async () => {
+    const u = userEvent.setup();
+    const calls: string[] = [];
+    function Two() {
+      const [a, setA] = useState(false);
+      const [b, setB] = useState(false);
+      useSettingsPageBar({ id: 'a', dirty: a, saveTestId: 'a-save', onSave: () => calls.push('save-a'), onDiscard: () => setA(false) });
+      useSettingsPageBar({ id: 'b', dirty: b, saveTestId: 'b-save', onSave: () => calls.push('save-b'), onDiscard: () => setB(false) });
+      return <div><button type="button" data-testid="dirty-a" onClick={() => setA(true)}>a</button><button type="button" data-testid="dirty-b" onClick={() => setB(true)}>b</button></div>;
+    }
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsShell><Two /></SettingsShell>} /></Routes>, { route: '/admin/settings/all' });
+    expect(await screen.findByTestId('a-save')).toBeDisabled();
+    expect(screen.getByTestId('b-save')).toBeDisabled();
+    await u.click(screen.getByTestId('dirty-b'));
+    expect(screen.getByTestId('a-save')).toBeDisabled();
+    expect(screen.getByTestId('b-save')).toBeEnabled();
+    await u.click(screen.getByTestId('b-save'));
+    expect(calls).toEqual(['save-b']);
+    await u.click(screen.getByTestId('settings-bar-discard-b'));
+    expect(screen.getByTestId('b-save')).toBeDisabled();
   });
 });
