@@ -153,7 +153,7 @@ export function NotificationBell({ count }: { count: number }) {
             {ui.panel.show_tabs && (
               <div role="tablist" className="flex gap-1" data-testid="bell-tabs">
                 {TABS.map((x) => (
-                  <button key={x} role="tab" aria-selected={tab === x} data-testid={`bell-tab-${x}`} onClick={() => setTab(x)} className={`btn ${tab === x ? 'btn-accent' : ''}`}>{t(`panel.tab_${x}`)}</button>
+                  <Button key={x} role="tab" aria-selected={tab === x} data-testid={`bell-tab-${x}`} onClick={() => setTab(x)} priority={tab === x ? 'accent' : 'secondary'}>{t(`panel.tab_${x}`)}</Button>
                 ))}
               </div>
             )}
@@ -181,7 +181,7 @@ export function NotificationBell({ count }: { count: number }) {
           {ui.panel.show_tabs && (
             <div role="tablist" className="flex gap-1" data-testid="bell-tabs">
               {TABS.map((x) => (
-                <button key={x} role="tab" aria-selected={tab === x} data-testid={`bell-tab-${x}`} onClick={() => setTab(x)} className={`btn ${tab === x ? 'btn-accent' : ''}`}>{t(`panel.tab_${x}`)}</button>
+                <Button key={x} role="tab" aria-selected={tab === x} data-testid={`bell-tab-${x}`} onClick={() => setTab(x)} priority={tab === x ? 'accent' : 'secondary'}>{t(`panel.tab_${x}`)}</Button>
               ))}
             </div>
           )}

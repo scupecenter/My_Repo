@@ -253,7 +253,7 @@ export const toCsv = (head: string[], rows: unknown[][]) => [head, ...rows].map(
  * Export current view of a list that the server export service does not cover (My Work, Approvals): the rows of the view as they stand (the
  * server's filtered set, every page loaded), as a UTF-8 CSV with a BOM so Excel reads Arabic. The download stays in the browser.
  */
-export function ExportCsvButton({ testid, name, head, rows, className = 'btn', label }: { testid: string; name: string; head: string[]; rows: () => unknown[][]; className?: string; label?: string }) {
+export function ExportCsvButton({ testid, name, head, rows, className = '', label }: { testid: string; name: string; head: string[]; rows: () => unknown[][]; className?: string; label?: string }) {
   const gate = useDownloadGate();
   const { t } = useTranslation();
   const go = () => {
@@ -267,7 +267,7 @@ export function ExportCsvButton({ testid, name, head, rows, className = 'btn', l
   };
   return (
     <Tip text={t('tstd.export_view')}>
-      <button type="button" className={className} data-testid={testid} aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={go}><Download size={16} />{label}</button>
+      <Button className={className || undefined} data-testid={testid} aria-label={t('tstd.export_view')} disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={go}><Download size={16} />{label}</Button>
     </Tip>
   );
 }

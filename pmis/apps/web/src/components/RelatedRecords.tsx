@@ -59,9 +59,9 @@ export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { re
       {incoming.length > 0 && (
         <div className="flex flex-wrap gap-2" data-testid="reg-related-new">
           {incoming.map((l) => (
-            <Link key={`${l.from_register}-${l.field}`} className="btn" to={newUrl(l.from_register, l.field)} data-testid={`reg-related-new-${l.from_register}-${l.field}`}>
+            <Button key={`${l.from_register}-${l.field}`} to={newUrl(l.from_register, l.field)} data-testid={`reg-related-new-${l.from_register}-${l.field}`}>
               {t('related.new_linked', { register: t(`related.register.${l.from_register}`, { defaultValue: l.from_register }) })}
-            </Link>
+            </Button>
           ))}
         </div>
       )}
