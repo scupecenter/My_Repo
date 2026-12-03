@@ -1900,6 +1900,7 @@ export const settingsHandlers = [
     if (!b.code || !SC_RUN.includes(b.code)) errs.push({ path: '/code', code: 'invalid' });
     if (errs.length) return fields(...errs);
     return HttpResponse.json({ job: b.code, started: true }, { status: 202 });
+  }),
   // ------------------------------------------------------------------ dashboard thresholds (contract 0.15.2780)
   http.get(`${B}/settings/dashboard-thresholds`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...dtState, ranges: DT_RANGES }, tag(dtState.version)); }),
   http.put(`${B}/settings/dashboard-thresholds`, async ({ request }) => {
