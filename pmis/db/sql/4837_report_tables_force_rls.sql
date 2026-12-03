@@ -1,8 +1,8 @@
--- 4836_report_tables_force_rls: row security forced on the Report Center door tables (migrations 1631 and 1632).
+-- 4837_report_tables_force_rls: row security forced on the Report Center door tables (migrations 1631 and 1632).
 -- Additive and idempotent. report_deliveries, report_delivery_recipients and report_schedules already have row security ON and one
 -- policy for pmis_definer (the owner of the door functions). FORCE makes the table owner obey the same policies, so only the definer
 -- functions reach the rows. No grant, role, permission or visibility change; the doors and their audit lines are untouched.
--- Mirror: apps/api/prisma/migrations/4836_report_tables_force_rls/migration.sql (kept identical).
+-- Mirror: apps/api/prisma/migrations/4837_report_tables_force_rls/migration.sql (kept identical).
 
 DO $$
 DECLARE t text;
@@ -18,4 +18,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('report_tables_force_rls_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('report_deliveries', 'report_delivery_recipients', 'report_schedules')),
-        'Row security forced on the Report Center door tables (migration 4836). Behaviour unchanged for the doors.');
+        'Row security forced on the Report Center door tables (migration 4837). Behaviour unchanged for the doors.');
