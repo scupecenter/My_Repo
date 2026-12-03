@@ -7,6 +7,8 @@ const SRC = join(__dirname, '..', 'src');
 const ROUTES: [file: string, route: string][] = [
   ['exports/exports.controller.ts', "@Post('master')"],
   ['exports/exports.controller.ts', "@Get('master/:id/download')"],
+  ['exports/export-door.controller.ts', "@Post()"],
+  ['exports/export-door.controller.ts', "@Get(':id/download')"],
   ['documents/documents.controller.ts', "@Post('exports/zip')"],
   ['documents/documents.controller.ts', "@Get('exports/zip/:id/download')"],
   ['library/library.controller.ts', "@Post('library/archive/zip')"],
@@ -53,7 +55,7 @@ describe('export routes carry @ExportAction()', () => {
     // Allowed without the lock: blank templates, uploaded documents and generated forms (not exports of data), and the master-import uploaded file.
     const NOT_EXPORTS = new Set(['templates/templates.controller.ts', 'library/library.controller.ts', 'master-import/master-import.controller.ts', 'documents/documents.controller.ts']);
     const listed = new Set(ROUTES.map(([f]) => f));
-    const files = ['exports/exports.controller.ts', 'logs/logs.controller.ts', 'announcements/announcements.controller.ts', 'workflow/tasks.controller.ts', 'dashboard/dashboard.controller.ts', 'daily-plan/daily-plan.controller.ts',
+    const files = ['exports/exports.controller.ts', 'exports/export-door.controller.ts', 'logs/logs.controller.ts', 'announcements/announcements.controller.ts', 'workflow/tasks.controller.ts', 'dashboard/dashboard.controller.ts', 'daily-plan/daily-plan.controller.ts',
       'templates/templates.controller.ts', 'library/library.controller.ts', 'master-import/master-import.controller.ts', 'documents/documents.controller.ts'];
     for (const f of files) {
       const s = readFileSync(join(SRC, f), 'utf8');
