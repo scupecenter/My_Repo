@@ -1,6 +1,6 @@
 # SET-DEEP-9: the Library page cap in Settings
 
-Settings deep review item 9. Migration 1631 (mirror `db/sql/1631_library_page_limit.sql`), contract 0.15.1631.
+Settings deep review item 9. Migration 1631 (mirror `db/sql/1246_library_page_limit.sql`), contract 0.15.1631.
 
 ## Goal
 

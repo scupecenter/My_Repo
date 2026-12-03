@@ -1,5 +1,5 @@
--- 1631_library_page_limit: the Library list page cap joins the operational limits (Settings deep review item 9).
--- Mirror: apps/api/prisma/migrations/1631_library_page_limit/migration.sql (kept byte-identical).
+-- 1246_library_page_limit: the Library list page cap joins the operational limits (Settings deep review item 9).
+-- Mirror: apps/api/prisma/migrations/1246_library_page_limit/migration.sql (kept byte-identical).
 --
 -- WHY. The Library archive list capped one page at 200 rows in the code (parseLimit in the API). A System Admin could not see or change the number. It now
 -- lives in the guarded setting ops.limits as library.page_max, edited in Settings > Security > Limits like every operational limit (0402). The default is
