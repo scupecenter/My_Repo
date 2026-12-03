@@ -9,9 +9,9 @@
 -- sla_escalation_notify (0165): the DISTINCT ON run-dedupe stays; the kind+task dedupe is the engine's 'task' mode.
 CREATE OR REPLACE FUNCTION sla_escalation_notify() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE n integer := 0; r record;
+DECLARE n integer := 0; rec record;
 BEGIN
-  FOR r IN (
+  FOR rec IN (
     SELECT DISTINCT ON (a.user_id, x.task_id)
            a.user_id, x.task_id, x.site_id, x.region_id,
            'SLA escalation: ' || x.site_code || ' ' || x.task_name AS v_title,
@@ -34,7 +34,7 @@ BEGIN
       AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m WHERE m.assignment_id = a.id AND m.module_key = 'sites'))
     ORDER BY a.user_id, x.task_id
   ) LOOP
-    IF public.notify_one(r.user_id, 'sla_escalation', r.v_title, r.v_body, '/sites/' || r.site_id::text, r.task_id, r.region_id, 'sites', 'task') IS NOT NULL THEN
+    IF public.notify_one(rec.user_id, 'sla_escalation', rec.v_title, rec.v_body, '/sites/' || rec.site_id::text, rec.task_id, rec.region_id, 'sites', 'task') IS NOT NULL THEN
       n := n + 1;
     END IF;
   END LOOP;
