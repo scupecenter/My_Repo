@@ -222,6 +222,10 @@ jobs:
         working-directory: pmis
         run: tools/install/test-nginx-headers.sh
 
+      - name: nginx rate-limit zones (S-3)
+        working-directory: pmis
+        run: tools/install/test-nginx-ratelimits.sh
+
       - name: Rollback script (P7)
         working-directory: pmis
         run: tools/install/test-rollback.sh
