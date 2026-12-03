@@ -14,7 +14,7 @@ Stacks on #946 (MO-6 settings), #929 (MO-3), #901 (MO-1). No migration, no contr
 - `components/Pipeline.tsx` stroke-dasharray .6s -> `--motion-slow` (progress ring)
 
 ## Left fixed on purpose
-- The ambient sign-in backdrop loops (auth-drift-a 26s, auth-drift-b 32s, auth-flow 9s, auth-pulse 5.5s/6s): decorative ambience, not role motion. The Off level and the Reduced level still stop them through the one kill-switch of motion.css.
+- Converted: the ambient sign-in backdrop loops (drift 26s/32s, flow 9s, pulse 5.5s/6s), the dashboard pipeline pulse (2s) and travel dot (1.8s), the shimmer (1.4s), the celebrate fall (2.6s) and the sign-in stagger delays (.08s/.16s) now run on `--motion-loop-*`, `--motion-celebrate` and `--motion-stagger-*` in motion.css. Loops follow the speed choice only, not the level factor; the Off and Reduced levels still stop them through the one kill-switch of motion.css.
 - `design/` and `docs/reference/legacy-dashboard/`: design mockups, not the app.
 - Charts and maps already ask `motionReduced` (#946 rollout note).
 

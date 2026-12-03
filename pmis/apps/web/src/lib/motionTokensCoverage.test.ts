@@ -9,12 +9,7 @@ import { describe, expect, it } from 'vitest';
 const FIXED = /(?:transition|animation)(?:-duration)?\s*:[^;}]*?\b\d+(?:\.\d+)?m?s\b/;
 const SCALED = /calc\([^)]*var\(--motion-speed\)/;
 const ALLOWED: Record<string, string> = {
-  'animation:auth-drift-a 26s': 'ambient brand backdrop loop; not role motion (the Off and Reduced kill-switch still stops it)',
-  'animation:auth-drift-b 32s': 'ambient brand backdrop loop; same',
-  'auth-backdrop .link{animation:auth-flow 9s': 'ambient brand backdrop loop; same',
-  'auth-backdrop .pulse{animation:auth-pulse 5.5s': 'ambient brand backdrop loop; same',
-  'auth-brand-art .link{animation:auth-flow 9s': 'ambient brand backdrop loop; same',
-  'auth-brand-art .pulse{animation:auth-pulse 6s': 'ambient brand backdrop loop; same',
+  // none: the ambient loops now run on --motion-loop-* tokens (speed only)
 };
 function cssFiles(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
