@@ -404,6 +404,8 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect(r.status).toBe(200);
     expect(r.body.appearance).toMatchObject({ followup_checklist: 'hide' });
     expect((await patchPrefs(api, { followup_checklist: 'maybe' })).status).toBe(422);
+  });
+
   // 0842 (N-051): Settings Basic / Advanced mode is one more appearance dimension of the same framework.
   it('settings_mode: in the options, advanced by default, chosen personally, validated', async () => {
     const u = await makeUser(db, { assigned: true });
