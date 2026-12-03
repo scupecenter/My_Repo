@@ -675,10 +675,12 @@ export class WarehouseService {
       WHERE s.is_active AND t.state IN ('open', 'entry', 'in_review', 'in_approval') AND t.planned_date IS NOT NULL
         AND t.planned_date BETWEEN cal_today() AND cal_today() + ${days}::int
         ${regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`}
-      ORDER BY 1 LIMIT 500`);
+      ORDER BY 1 LIMIT 501`);
+    const truncated = sites.length > 500;
+    const capped = truncated ? sites.slice(0, 500) : sites;
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    for (const site of sites) {
+    for (const site of capped) {
       const lines = await this.db.tx.$queryRaw<NeedLine[]>(Prisma.sql`SELECT * FROM wh_site_need_lines(${site.id}::uuid)`);
       for (const l of lines) {
         const key = `${l.need_unit}|${l.need_group}`;
@@ -691,7 +693,7 @@ export class WarehouseService {
       }
     }
     const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
-    return { days, planned_sites: sites.length, items };
+    return { days, planned_sites: capped.length, items, truncated };
   }
 
   async listMovements(

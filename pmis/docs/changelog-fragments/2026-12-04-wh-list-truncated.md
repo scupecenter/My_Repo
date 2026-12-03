@@ -1,1 +1,1 @@
-- 2026-12-04: Warehouse: the supplier-returns list and the supplier picker say when their list is cut at the server's 500-row cap (`truncated`, contract 0.15.2773); the screens show a short note then. No migration, no setting.
+- 2026-12-04: Warehouse: the supplier-returns list, the supplier picker and the plan demand say when their list is cut at the server's 500-row cap (`truncated`, contract 0.15.2773); the screens show a short note then. No migration, no setting.

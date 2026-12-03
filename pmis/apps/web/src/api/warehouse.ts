@@ -89,4 +89,4 @@ export const useAddGateLog = () => {
   return useMutation({ mutationFn: (body: { movement_id: string; direction: 'in' | 'out'; vehicle?: string; driver?: string; note?: string }) => api.post<GateLogEntry>('/warehouse/gate-log', { body }), onSuccess: () => qc.invalidateQueries({ queryKey: ['wh-gate-log'] }) });
 };
 export const useWhDemand = (days: number) =>
-  useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; items: DemandGroup[] }>('/warehouse/demand', { query: { days } }) });
+  useQuery({ queryKey: ['wh-demand', days], queryFn: () => api.get<{ days: number; planned_sites: number; items: DemandGroup[]; truncated: boolean }>('/warehouse/demand', { query: { days } }) });

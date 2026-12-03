@@ -329,7 +329,7 @@ export const warehouseHandlers = [
   }),
   http.get(`${B}/warehouse/demand`, () => {
     const g = guard(); if (g) return g;
-    return HttpResponse.json({ days: 90, planned_sites: 0, items: [] });
+    return HttpResponse.json({ days: 90, planned_sites: 0, items: [], truncated: false });
   }),
   http.get(`${B}/warehouse/movements`, ({ request }) => {
     const g = guard(); if (g) return g;
