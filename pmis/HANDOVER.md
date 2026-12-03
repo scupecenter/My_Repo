@@ -309,3 +309,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
+
+- 2026-12-03 (S19 stage 2a, migration 2777, contract 0.15.2777): a currency column can take its code per row from another text or list column of the same register (option `currency_field`, set in the column dialog). Per row: a listed active code wins, else the column's fixed code, else the base currency. `rcol_json()` carries the option; `admin_reg_field_save()` is wrapped again with the 0956 body kept as `admin_reg_field_save_cur`. The validator, the stored amounts and the CSV export are unchanged. Spec `docs/specs/s19-currencies.md`. No table, key, grant or permission.
