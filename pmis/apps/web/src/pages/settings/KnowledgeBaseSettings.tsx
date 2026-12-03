@@ -12,7 +12,9 @@ export function KnowledgeBaseSettings() {
   const q = useKbSettings(), set = useSetKbSettings();
   const [form, setForm] = useState<{ enabled: boolean; help_button: boolean } | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <p className="text-mute" data-testid="kbs-loading">{q.isError ? errText(q.error, t) : t('common.loading')}</p>;
+  if (!q.data) return q.isError
+    ? <p role="alert" className="text-mute" data-testid="kbs-loading">{errText(q.error, t)}</p>
+    : <p className="text-mute" data-testid="kbs-loading">{t('common.loading')}</p>;
   const f = form ?? { enabled: q.data.enabled, help_button: q.data.help_button };
   const body = (reason: string) => ({ version: q.data.version, reason, enabled: f.enabled, help_button: f.help_button });
   return (
