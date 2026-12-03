@@ -527,7 +527,9 @@ describe('weight sets', () => {
     const u = userEvent.setup();
     settings('weights');
     await u.click(await screen.findByTestId('weights-create-draft'));
-    expect(within(screen.getByTestId('weights-base')).getByText(/v2/)).toBeInTheDocument();
+    await u.click(screen.getByTestId('weights-base'));
+    expect(await screen.findByRole('option', { name: /v2/ })).toBeInTheDocument();
+    await u.keyboard('{Escape}');
     await reasonAndSave(u, 'weights-create-dialog', 'Shift 1 point to CW');
     await setNum(u, 'weights-weight-a3', '6');
     expect(await screen.findByTestId('weights-sum-activities')).toHaveTextContent('101%');

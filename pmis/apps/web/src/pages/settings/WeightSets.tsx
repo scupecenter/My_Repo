@@ -24,6 +24,7 @@ import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -760,24 +761,20 @@ export function WeightSets() {
             )
           }
         >
-          <label className="block text-sm font-semibold">
+          <span className="block text-sm font-semibold">
             {t("wtSet.base")}
-            <Select
-              className="input mt-1 font-normal"
-              data-testid="weights-base"
+            <ChooserSelect
+              testid="weights-base"
+              label={t("wtSet.base")}
               value={base}
-              onChange={(e) => setBase(e.target.value)}
-            >
-              <option value="">{t("wtSet.base_current")}</option>
-              {sets
+              onChange={setBase}
+              placeholder={t("wtSet.base_current")}
+              noneLabel={t("wtSet.base_current")}
+              options={sets
                 .filter((w) => w.status === "published" && !w.is_active)
-                .map((w) => (
-                  <option key={w.id} value={w.id}>
-                    v{w.version} · {w.effective_from}
-                  </option>
-                ))}
-            </Select>
-          </label>
+                .map((w) => ({ id: String(w.id), label: `v${w.version} · ${w.effective_from}` }))}
+            />
+          </span>
         </FormDialog>
       )}
     </div>

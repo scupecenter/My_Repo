@@ -5,7 +5,7 @@ import { useMigrateSites, usePreviewMigration, useRevertMigration, useSiteMigrat
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /** Decisions 2026-11-13 (maximum flexibility): the structure of a draft (milestones, gates, their conditions), the migration of open sites and its revert. */
 
@@ -40,11 +40,9 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
       onSubmit={(reason) => migrate.mutate({ preview_hash: pv!.preview_hash, selection, reason, ...(phrase ? { confirm_master_impact: master } : {}) }, { onSuccess: (r) => { toast(t('wfe.migrated', { count: r.sites_migrated })); onClose(); } })}>
       <p className="text-sm text-mute">{t('wfe.migrate_hint')}</p>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="text-sm font-semibold">{t('wfe.from_version')}
-          <Select className="input mt-1 font-normal" data-testid="wfe-mig-from" value={from} onChange={(e) => { setFrom(e.target.value); preview.reset(); }}>
-            <option value="">{t('wfe.any_version')}</option>
-            {versions.filter((x) => x.version !== version && x.status === 'published').map((x) => <option key={x.version} value={x.version}>v{x.version}</option>)}
-          </Select></label>
+        <span className="text-sm font-semibold">{t('wfe.from_version')}
+          <span className="mt-1 block"><ChooserSelect testid="wfe-mig-from" label={t('wfe.from_version')} value={from} onChange={(v) => { setFrom(v); preview.reset(); }} placeholder={t('wfe.any_version')} noneLabel={t('wfe.any_version')}
+            options={versions.filter((x) => x.version !== version && x.status === 'published').map((x) => ({ id: String(x.version), label: `v${x.version}` }))} /></span></span>
         <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
