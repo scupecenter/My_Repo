@@ -932,7 +932,302 @@ BEGIN
   END LOOP;
 END $$;
 
--- PENDING (next commits on this branch, before the PR opens): [3b/3c/3d DONE: views, permit chain, reg_hlc_pr/sla_task_close/p4b_order_problems]
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 3e. lib_cw_form_data (0711: contractor / PO-WO / PAC team reads, the ground-ohm quality read), plan_freeze_report (0874:
+-- the column AJ contractor lateral) repointed; the orphaned quality_snag_site_report diagnostic (0882, no caller anywhere)
+-- dropped. quality_snag_site_guard drops in section 5 with its trigger's table.
+-- ---------------------------------------------------------------------------------------------------------------------
+DROP FUNCTION public.quality_snag_site_report();
+
+CREATE OR REPLACE FUNCTION lib_cw_form_data(p_template uuid, p_site uuid, p_task uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  fk text := public.lib_cw_form_kind(p_template);
+  s public.sites%ROWTYPE; rg public.regions%ROWTYPE;
+  gen date := public.doc_today();
+  tz text := public.calc_setting('calc.timezone', '"Africa/Tripoli"'::jsonb) #>> '{}';
+  mv uuid; mrec jsonb; reason text; party uuid; cname text; cteam text; cspec text; ttype text;
+  sig jsonb; lines jsonb; boq jsonb; pac jsonb; site_x jsonb := '{}'::jsonb; out jsonb := '{}'::jsonb;
+  dlpm int; dlp_expiry date; closed_n int; open_n int; cw_start text; cw_finish text; actual_d date; planned_d date;
+BEGIN
+  IF fk IS NULL THEN RETURN '{}'::jsonb; END IF;
+  SELECT * INTO s FROM public.sites WHERE id = p_site;
+  SELECT * INTO rg FROM public.regions WHERE id = s.region_id;
+  sig := public.lib_cw_signatories(p_task, gen);
+
+  -- the contractor: the party of the site's latest CW procurement row, else the party of the task
+  SELECT pr.party_id INTO party FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr
+   WHERE pr.site_id = p_site AND pr.scope = 'CW' AND pr.party_id IS NOT NULL
+   ORDER BY pr.po_wo_date DESC NULLS LAST, pr.id DESC LIMIT 1;
+  IF party IS NULL AND p_task IS NOT NULL THEN
+    SELECT ti.external_party_id INTO party FROM public.task_instances ti WHERE ti.id = p_task;
+  END IF;
+  cname := coalesce((SELECT ep.name FROM public.external_parties ep WHERE ep.id = party), '');
+
+  -- the site fields every CW form prints (the PO/WO of the latest CW order, the region flag under its printed key, coordinates to 6 decimals)
+  site_x := jsonb_build_object(
+    'po_wo', coalesce((SELECT pr.po_wo_no FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr
+                       WHERE pr.site_id = p_site AND pr.scope = 'CW' AND pr.po_wo_no IS NOT NULL AND btrim(pr.po_wo_no) <> ''
+                       ORDER BY pr.po_wo_date DESC NULLS LAST, pr.id DESC LIMIT 1), ''),
+    'region_is', jsonb_build_object(CASE rg.code WHEN 'TRIPOLI' THEN 'Tripoli' WHEN 'MIDDLE' THEN 'Middle' WHEN 'ZAWIA' THEN 'Zawia'
+                                                 WHEN 'WM' THEN 'WM' WHEN 'SEBHA' THEN 'Sebha' WHEN 'BENGHAZI' THEN 'Benghazi' WHEN 'GM' THEN 'GM'
+                                                 ELSE initcap(lower(rg.code)) END, true),
+    'latitude', coalesce(to_char(s.latitude, 'FM99990.000000'), ''),
+    'longitude', coalesce(to_char(s.longitude, 'FM99990.000000'), ''));
+  out := jsonb_build_object('site', site_x, 'contractor', jsonb_build_object('name', cname));
+
+  IF fk IN ('dn', 'rn') THEN
+    mv := public.lib_cw_movement_id(p_site, 'cw_' || fk);
+    lines := public.lib_cw_movement_lines(mv);
+    SELECT rr.data INTO mrec FROM public.wh_movements m JOIN public.register_records rr ON rr.id = m.record_id WHERE m.id = mv;
+    out := out || jsonb_build_object(
+      'warehouse', jsonb_build_object('name', public.calc_setting('warehouse.central_name', '"Central Warehouse"'::jsonb) #>> '{}'),
+      'lines', lines,
+      'blank_rows', public.lib_cw_blank_rows(upper(fk), jsonb_array_length(lines)),
+      'signatories', sig);
+    IF fk = 'dn' THEN
+      out := out || jsonb_build_object('doc', jsonb_build_object('dispatch_date', coalesce(
+        CASE WHEN coalesce(mrec ->> 'doc_date', '') ~ '^\d{4}-\d{2}-\d{2}$' THEN mrec ->> 'doc_date' END,
+        (SELECT to_char(coalesce(m.posted_at, m.created_at) AT TIME ZONE tz, 'YYYY-MM-DD') FROM public.wh_movements m WHERE m.id = mv), '')));
+    ELSE
+      reason := coalesce(mrec ->> 'reason', '');
+      out := out || jsonb_build_object(
+        'rn', jsonb_build_object(
+          'reason_is', jsonb_build_object('faulty', reason = 'Faulty or Damaged', 'relocation', reason = 'Relocation',
+                                          'cancellation', reason = 'Cancellation', 'other', reason = 'Other'),
+          'reason_other', CASE WHEN reason = 'Other' THEN coalesce(mrec ->> 'remark', '') ELSE '' END),
+        'dismantle', jsonb_build_object(
+          'date', coalesce((SELECT to_char(ti.actual_date, 'YYYY-MM-DD') FROM public.task_instances ti
+                            JOIN public.task_definitions td ON td.id = ti.task_def_id
+                            WHERE ti.site_id = p_site AND td.code = 'E2' AND ti.actual_date IS NOT NULL
+                            ORDER BY ti.id DESC LIMIT 1), ''),
+          'po_wo', coalesce((SELECT pr.po_wo_no FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr
+                             WHERE pr.site_id = p_site AND pr.scope = 'CW' AND pr.po_wo_no IS NOT NULL AND btrim(pr.po_wo_no) <> ''
+                               AND (pr.remark ILIKE '%dismantl%' OR pr.delivery ILIKE '%dismantl%' OR pr.order_status ILIKE '%dismantl%')
+                             ORDER BY pr.po_wo_date DESC NULLS LAST, pr.id DESC LIMIT 1), '')));
+    END IF;
+
+  ELSIF fk = 'pac' THEN
+    dlpm := coalesce((public.calc_setting('dlp.months.cw', 'null'::jsonb) #>> '{}')::integer, 3);
+    dlp_expiry := (gen + make_interval(months => dlpm))::date;
+    SELECT count(*) INTO closed_n FROM public.snags sg WHERE sg.site_id = p_site AND sg.scope = 'CW' AND sg.status = 'closed';
+    SELECT et.name, coalesce(et.specialization, et.team_type, '') INTO cteam, cspec
+      FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr JOIN public.external_teams et ON et.id = pr.team_id
+      WHERE pr.site_id = p_site AND pr.scope = 'CW'
+      ORDER BY pr.po_wo_date DESC NULLS LAST, pr.id DESC LIMIT 1;
+    SELECT to_char(min(ti.actual_start), 'YYYY-MM-DD') INTO cw_start
+      FROM public.task_instances ti JOIN public.task_definitions td ON td.id = ti.task_def_id
+      WHERE ti.site_id = p_site AND td.code ~ '^B[0-9]' AND ti.actual_start IS NOT NULL;
+    SELECT ti.actual_date, ti.planned_date INTO actual_d, planned_d
+      FROM public.task_instances ti JOIN public.task_definitions td ON td.id = ti.task_def_id
+      WHERE ti.site_id = p_site AND td.code = 'B13' ORDER BY ti.id DESC LIMIT 1;
+    cw_finish := to_char(actual_d, 'YYYY-MM-DD');
+    ttype := upper(regexp_replace(coalesce(s.tower_type, ''), '[^A-Za-z0-9]+', '_', 'g'));
+    boq := public.lib_cw_boq(p_site);
+    out := out || jsonb_build_object(
+      'pac', jsonb_build_object(
+        'statement_is', jsonb_build_object('accepted', closed_n = 0, 'with_snags', closed_n > 0, 'not_accepted', false),
+        'dlp_start', to_char(gen, 'YYYY-MM-DD'), 'dlp_expiry', to_char(dlp_expiry, 'YYYY-MM-DD'),
+        'dlp_duration', dlpm::text || ' months', 'final_remarks', ''),
+      'checks', jsonb_build_object('ground_ohm', coalesce((
+        SELECT qi.result FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) qi
+        WHERE qi.site_id = p_site AND qi.result IS NOT NULL AND btrim(qi.result) <> ''
+          AND (qi.point_type ILIKE '%ground%' OR qi.activity ILIKE '%ground%' OR qi.description ILIKE '%ground%')
+        ORDER BY qi.raised_date DESC NULLS LAST, qi.id DESC LIMIT 1), '')),
+      'snags', public.lib_cw_snags(p_site),
+      'boq', boq,
+      'blank_rows', public.lib_cw_blank_rows('PAC', jsonb_array_length(boq)),
+      'signatories', sig || jsonb_build_object('contractor',
+        jsonb_build_object('name', coalesce(cteam, ''), 'position', coalesce(cspec, ''), 'date', to_char(gen, 'YYYY-MM-DD'))));
+    out := jsonb_set(out, '{site}', (out -> 'site') || jsonb_build_object(
+      'cw_start_date', coalesce(cw_start, ''), 'cw_finish_date', coalesce(cw_finish, ''),
+      'sow_is', jsonb_build_object(
+        'erection', s.scope_tower_erection = 'yes' AND s.scope_site_adaption <> 'yes',
+        'adaption', s.scope_site_adaption = 'yes' AND s.scope_tower_erection <> 'yes',
+        'both', s.scope_tower_erection = 'yes' AND s.scope_site_adaption = 'yes'),
+      'tower_is', jsonb_build_object(CASE WHEN ttype ~ 'GF.*SST' OR ttype ~ 'SST.*GF' THEN 'GF_SST'
+                                          WHEN ttype ~ 'GMT' THEN 'RT_GMT'
+                                          WHEN ttype ~ 'POLE' THEN 'RT_Pole' ELSE 'Other' END, true),
+      'schedule_is', jsonb_build_object(
+        'ahead', actual_d IS NOT NULL AND planned_d IS NOT NULL AND actual_d < planned_d,
+        'behind', actual_d IS NOT NULL AND planned_d IS NOT NULL AND actual_d > planned_d,
+        'on', actual_d IS NOT NULL AND planned_d IS NOT NULL AND actual_d = planned_d)));
+
+  ELSIF fk = 'fac' THEN
+    pac := public.lib_cw_pac_ref(p_site);
+    open_n := public.lib_cw_open_snags(p_site);
+    dlp_expiry := nullif(pac ->> 'dlp_expiry', '')::date;
+    out := out || jsonb_build_object(
+      'pac', coalesce(pac, jsonb_build_object('ref_no', '', 'date', '', 'dlp_start', '', 'dlp_expiry', '')),
+      'fac', jsonb_build_object(
+        'recommendation_is', jsonb_build_object(
+          'recommended', dlp_expiry IS NOT NULL AND dlp_expiry <= gen AND open_n = 0,
+          'not_recommended', NOT (dlp_expiry IS NOT NULL AND dlp_expiry <= gen AND open_n = 0)),
+        -- the decision is signed by hand on the printed form (bindings.md), so both boxes stay unticked
+        'decision_is', jsonb_build_object('granted', false, 'withheld', false)),
+      'signatories', sig);
+
+  ELSIF fk = 'snag_list' THEN
+    out := out || jsonb_build_object('snags', public.lib_cw_snags(p_site), 'signatories', sig);
+  END IF;
+  RETURN out;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.plan_freeze_report(p_id uuid, p_region integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE regs int[]; f public.plan_freezes%ROWTYPE; today date := public.cal_today(); res jsonb;
+BEGIN
+  regs := public.plan_freeze_scope(false);
+  SELECT * INTO f FROM public.plan_freezes WHERE id = p_id AND removed_at IS NULL;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  WITH _pfr AS MATERIALIZED (
+    SELECT r.site_id, r.region_id, r.milestone_code AS code, r.baseline_date AS base, act.d AS actual, ctr.name AS contractor
+      FROM public.plan_freeze_rows r
+      LEFT JOIN LATERAL (
+        SELECT min(coalesce(t.actual_date, t.approved_date)) AS d
+          FROM public.sites s
+          JOIN public.stage_definitions sd ON sd.workflow_id = s.workflow_version_id AND sd.code = r.milestone_code
+          JOIN public.task_definitions td ON td.stage_id = sd.id AND td.is_milestone_task
+          JOIN public.task_instances t ON t.site_id = s.id AND t.task_def_id = td.id AND t.state = 'approved'
+         WHERE s.id = r.site_id) act ON true
+      LEFT JOIN LATERAL (
+        -- N-102: Site Master column AJ "Contractor Name" (the 0107/0119 rule, read on the source tables): the party of the
+        -- site's first order of a CW scope, the order neither cancelled nor rejected, the register version not voided.
+        SELECT ep.name
+          FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr
+          JOIN public.external_parties ep ON ep.id = pr.party_id
+         WHERE pr.site_id = r.site_id
+           AND pr.scope IN ('CW', 'Tower Erection', 'Site Adaption')
+           AND NOT coalesce(public.proc_order_cancelled(pr.order_status), false)
+           AND coalesce(pr.order_status, '') !~* '^\s*reject'
+         ORDER BY coalesce(pr.po_wo_date, pr.pr_date) NULLS LAST, pr.id
+         LIMIT 1) ctr ON true
+     WHERE r.freeze_id = p_id AND (regs IS NULL OR r.region_id = ANY (regs)) AND (p_region IS NULL OR r.region_id = p_region))
+  SELECT jsonb_build_object(
+    'freeze', jsonb_build_object('id', f.id, 'label', f.label, 'note', f.note, 'frozen_at', f.frozen_at),
+    'as_of', today,
+    'contractor_source', jsonb_build_object('field', 'Site Master column AJ (Contractor Name): the party of the first active CW order of the site',
+                 'source', 'register_records (register_key procurement, latest approved) + external_parties, the 0107/0119 rule of column AJ'),
+    'totals', (SELECT jsonb_build_object('rows', count(*), 'done', count(*) FILTER (WHERE actual IS NOT NULL),
+                 'done_late', count(*) FILTER (WHERE actual > base), 'open_overdue', count(*) FILTER (WHERE actual IS NULL AND base < today),
+                 'avg_days', round(avg(actual - base) FILTER (WHERE actual IS NOT NULL), 1)) FROM _pfr),
+    'stages', coalesce((SELECT jsonb_agg(jsonb_build_object('code', p.code,
+                 'name_en', (SELECT sd.name_en FROM public.stage_definitions sd WHERE sd.code = p.code AND sd.is_active ORDER BY sd.workflow_id LIMIT 1),
+                 'name_ar', (SELECT sd.name_ar FROM public.stage_definitions sd WHERE sd.code = p.code AND sd.is_active ORDER BY sd.workflow_id LIMIT 1),
+                 'rows', p.n, 'done', p.done, 'done_late', p.late, 'open_overdue', p.overdue, 'avg_days', p.avg_d, 'worst_days', p.worst) ORDER BY p.code)
+               FROM (SELECT code, count(*) AS n, count(*) FILTER (WHERE actual IS NOT NULL) AS done, count(*) FILTER (WHERE actual > base) AS late,
+                            count(*) FILTER (WHERE actual IS NULL AND base < today) AS overdue,
+                            round(avg(actual - base) FILTER (WHERE actual IS NOT NULL), 1) AS avg_d, max(actual - base) AS worst FROM _pfr GROUP BY code) p), '[]'::jsonb),
+    'regions', coalesce((SELECT jsonb_agg(jsonb_build_object('region_id', q.region_id, 'rows', q.n, 'done', q.done, 'done_late', q.late, 'open_overdue', q.overdue, 'avg_days', q.avg_d) ORDER BY q.region_id)
+               FROM (SELECT region_id, count(*) AS n, count(*) FILTER (WHERE actual IS NOT NULL) AS done, count(*) FILTER (WHERE actual > base) AS late,
+                            count(*) FILTER (WHERE actual IS NULL AND base < today) AS overdue, round(avg(actual - base) FILTER (WHERE actual IS NOT NULL), 1) AS avg_d
+                       FROM _pfr GROUP BY region_id) q), '[]'::jsonb),
+    'contractors', coalesce((SELECT jsonb_agg(jsonb_build_object('contractor', c.name, 'rows', c.n, 'done', c.done, 'done_late', c.late,
+                 'open_overdue', c.overdue, 'avg_days', c.avg_d, 'worst_days', c.worst) ORDER BY c.name NULLS LAST)
+               FROM (SELECT contractor AS name, count(*) AS n, count(*) FILTER (WHERE actual IS NOT NULL) AS done, count(*) FILTER (WHERE actual > base) AS late,
+                            count(*) FILTER (WHERE actual IS NULL AND base < today) AS overdue,
+                            round(avg(actual - base) FILTER (WHERE actual IS NOT NULL), 1) AS avg_d, max(actual - base) AS worst FROM _pfr GROUP BY contractor) c), '[]'::jsonb),
+    'worst', coalesce((SELECT jsonb_agg(jsonb_build_object('site_id', w.site_id, 'site_code', w.site_code, 'region_id', w.region_id, 'code', w.code, 'base', w.base,
+                 'actual', w.actual, 'days', w.days, 'open', w.actual IS NULL) ORDER BY w.days DESC, w.site_code, w.code)
+               FROM (SELECT x.site_id, s.site_code, x.region_id, x.code, x.base, x.actual, (coalesce(x.actual, today) - x.base) AS days
+                       FROM _pfr x JOIN public.sites s ON s.id = x.site_id WHERE coalesce(x.actual, today) > x.base
+                      ORDER BY (coalesce(x.actual, today) - x.base) DESC, s.site_code, x.code LIMIT 50) w), '[]'::jsonb)) INTO res;
+  RETURN res;
+END $$;
+
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 4. field_table (0006): the custom-field home of the nine register entity types moves to register_records (their values
+-- live in register_records.custom since 0018). site_merge_tables (0822) without the retired projections. data_reset_plan
+-- (0150) and data_reset_core (0151) drop the 11 retired names from their delete lists, in place with the anchor hit-count
+-- check; the patch aborts loudly when the live body does not hold the expected text exactly once.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION field_table(e "FieldEntityType") RETURNS text
+LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE e::text
+    WHEN 'site' THEN 'sites' WHEN 'milestone' THEN 'stage_definitions' WHEN 'gate' THEN 'phase_gate_rules' WHEN 'task_instance' THEN 'task_instances' WHEN 'rf_design' THEN 'register_records'
+    WHEN 'acquisition' THEN 'register_records' WHEN 'procurement' THEN 'register_records'
+    WHEN 'gecol' THEN 'register_records' WHEN 'hlc' THEN 'register_records' WHEN 'permit' THEN 'register_records'
+    WHEN 'warehouse_item' THEN 'warehouse_items' WHEN 'warehouse_serial' THEN 'warehouse_serials'
+    WHEN 'quality' THEN 'register_records' WHEN 'issue' THEN 'issues' WHEN 'risk' THEN 'risks'
+    WHEN 'change_request' THEN 'change_requests' WHEN 'readiness' THEN 'register_records'
+    WHEN 'as_built' THEN 'register_records' WHEN 'meeting' THEN 'register_records' WHEN 'external_party' THEN 'external_parties'
+  END
+$$;
+
+CREATE OR REPLACE FUNCTION site_merge_tables() RETURNS TABLE (tbl text, one_per_site boolean)
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT * FROM (VALUES ('register_records', false), ('issues', false),
+    ('snags', false), ('change_requests', false), ('warehouse_serials', false), ('document_slots', false)) v(tbl, one_per_site)
+$$;
+
+DO $$
+DECLARE def text; new_def text; old text; new text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  old := $a$    'baseline_entries', 'change_requests', 'rf_design_records', 'acquisition_candidates', 'procurement_records', 'gecol_records', 'hlc_records',
+    'hlc_pr_links', 'hlc_legacy_migrations', 'permit_records', 'quality_inspections', 'issues', 'risks', 'readiness_handover', 'as_built_records',
+    'meetings', 'meeting_actions', 'warehouse_serials', 'warehouse_site_qty',$a$;
+  new := $a$    'baseline_entries', 'change_requests',
+    'hlc_pr_links', 'hlc_legacy_migrations', 'issues', 'risks',
+    'warehouse_serials', 'warehouse_site_qty',$a$;
+  IF (length(def) - length(replace(def, old, ''))) / length(old) <> 1 THEN
+    RAISE EXCEPTION 'data_reset_plan: the legacy register projection list was not found exactly once (3991)';
+  END IF;
+  new_def := replace(def, old, new);
+  EXECUTE new_def;
+
+  def := pg_get_functiondef('public.data_reset_core(boolean, text, jsonb, uuid, uuid, text[], uuid[])'::regprocedure);
+  old := $a$    'rf_design_records', 'acquisition_candidates', 'procurement_records', 'gecol_records', 'hlc_records', 'permit_records', 'quality_inspections', 'issues',
+    'risks', 'readiness_handover', 'as_built_records', 'meeting_actions', 'meetings', 'site_scope_exceptions', 'change_requests', 'site_gate_state',$a$;
+  new := $a$    'issues',
+    'risks', 'site_scope_exceptions', 'change_requests', 'site_gate_state',$a$;
+  IF (length(def) - length(replace(def, old, ''))) / length(old) <> 1 THEN
+    RAISE EXCEPTION 'data_reset_core: the legacy register projection list was not found exactly once (3991)';
+  END IF;
+  new_def := replace(def, old, new);
+  EXECUTE new_def;
+END $$;
+
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 5. The retired projection tables themselves (children first: meeting_actions before meetings). Every reader was repointed
+-- in sections 3-3e; the preflight in section 2 verified that every row of every table has its register_records projection,
+-- so nothing is lost. quality_snag_site_guard's trigger went with quality_inspections; the function follows here.
+-- ---------------------------------------------------------------------------------------------------------------------
+DROP TABLE public.meeting_actions;
+DROP TABLE public.meetings;
+DROP TABLE public.rf_design_records;
+DROP TABLE public.acquisition_candidates;
+DROP TABLE public.procurement_records;
+DROP TABLE public.gecol_records;
+DROP TABLE public.hlc_records;
+DROP TABLE public.permit_records;
+DROP TABLE public.quality_inspections;
+DROP FUNCTION public.quality_snag_site_guard();
+DROP TABLE public.readiness_handover;
+DROP TABLE public.as_built_records;
+
+-- PENDING (next commits on this branch, before the PR opens): [3b-5 DONE: all SQL repoints + patches + drops + prisma models]
 --   4. site_merge_tables() loses the ten retired tables; data_reset_plan()/data_reset_core() lose the eleven (anchor-checked in-place patch).
 --   5. DROP TABLE meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records,
 --      permit_records, quality_inspections, readiness_handover, as_built_records; prisma models removed; API readers repointed; tests re-seeded.
