@@ -1,4 +1,5 @@
 import { HelpCircle } from 'lucide-react';
+import { Combobox } from '@/components/Combobox';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, useUsers } from '@/api/admin';
@@ -38,10 +39,8 @@ export function AccessExplanationSettings() {
       <div className="grid gap-3 sm:grid-cols-3">
         {isAdmin && (
           <div><label className="block text-sm font-semibold" htmlFor="accex-user">{t('accex.user')}</label>
-            <select id="accex-user" className="input mt-1 w-full" data-testid="accex-user" value={uid ?? ''} onChange={(e) => setUid(e.target.value || null)}>
-              <option value="">{t('accex.pick_user')}</option>
-              {(users.data?.items ?? []).map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
-            </select></div>
+            <Combobox testid="accex-user" label={t('accex.user')} placeholder={t('accex.pick_user')} emptyText={t('picker.none')} value={uid ?? ''}
+              options={(users.data?.items ?? []).map((u) => ({ id: u.id, label: u.display_name, hint: u.employee_id ?? undefined, search: u.employee_id ?? undefined }))} onChange={(id) => setUid(id || null)} /></div>
         )}
         <div><label className="block text-sm font-semibold" htmlFor="accex-module">{t('accex.module')}</label>
           <select id="accex-module" className="input mt-1 w-full" data-testid="accex-module" value={mod} onChange={(e) => setMod(e.target.value)}>
