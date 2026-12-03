@@ -27,6 +27,10 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 4011: the report windows (progress curve default, weekly pack S-curve and top risks)
+  'curve.default_weeks': 12,
+  'weekly_pack.scurve_weeks': 26,
+  'weekly_pack.top_risks': 10,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
