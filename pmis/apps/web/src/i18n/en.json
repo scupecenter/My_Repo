@@ -11122,6 +11122,8 @@
     "rate_import_per_minute_hint": "How many imports one person can start in a minute. 0 means no limit.",
     "rate_search_per_minute": "Searches per minute",
     "rate_search_per_minute_hint": "How many searches one person can run in a minute. 0 means no limit.",
+    "rate_public_per_minute": "Public page reads per address",
+    "rate_public_per_minute_hint": "How many reads of the public pages (the sign-in page and the public identity and logo) one network address can run in a minute. A public page always keeps its guard, so 0 is not allowed.",
     "unit_hours": "hours",
     "unit_seconds": "seconds",
     "unit_rows": "rows",

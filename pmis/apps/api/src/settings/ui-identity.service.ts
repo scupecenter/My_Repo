@@ -10,6 +10,7 @@ import { parse } from '../common/zod';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { fileLimit, FILE_LIMIT_RANGES } from '../file-limits/file-limits';
+import { limit } from '../ops/ops-limits';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
 
 /** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
@@ -55,7 +56,7 @@ export interface UiPublicIdentityDto {
   favicon: { version: number; mime: UiAssetDto['mime'] } | null;
 }
 export const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
-const PUBLIC_LIMIT_PER_IP = 120;
+/** 4876: the per-IP guard of the public reads is the ops.limits value rate.public_per_minute (120 until an admin saves). */
 const PUBLIC_WINDOW_MS = 60_000;
 
 /** The hard multipart ceiling of the logo upload route: the top of the branding_image_max_kb range plus the form overhead. The effective cap is the setting. */
@@ -146,7 +147,7 @@ export class UiIdentityService {
   }
 
   private hitPublic(ip: string | null): void {
-    const wait = this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, limit('rate.public_per_minute'), PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
   }
 

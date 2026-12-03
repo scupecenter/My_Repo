@@ -10,6 +10,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { fileLimit } from '../file-limits/file-limits';
+import { limit } from '../ops/ops-limits';
 
 /** The system version shown to signed-in users (the post-login splash and the settings screen). Keep in sync with contracts/openapi.yaml info.version. */
 export const SYSTEM_VERSION = '0.15.97';
@@ -136,7 +137,7 @@ export interface LoginPagePublicDto {
   bg_images: Omit<LoginBgSlot, 'enabled'>[];
 }
 
-const PUBLIC_LIMIT_PER_IP = 120;
+/** 4876: the per-IP guard of the public reads is the ops.limits value rate.public_per_minute (120 until an admin saves). */
 const PUBLIC_WINDOW_MS = 60_000;
 
 /**
@@ -176,7 +177,7 @@ export class LoginPageService {
 
   /** GET /settings/login-page/public (no session): only what the sign-in page renders. */
   async publicConfig(ip: string | null): Promise<LoginPagePublicDto> {
-    const wait = this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, limit('rate.public_per_minute'), PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     const rows = await this.db.tx.$queryRaw<{ r: LoginPagePublicDto }[]>(Prisma.sql`SELECT login_page_public() AS r`);
     return rows[0]!.r;
@@ -216,7 +217,7 @@ export class LoginPageService {
 
   /** GET /settings/login-page/background/:slot (no session): the bytes of an enabled background image, only while the images are the chosen background. */
   async publicBackground(slot: number, ip: string | null): Promise<{ mime: string; bytes: Buffer; version: number }> {
-    const wait = this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = this.limiter.hit(`login-page:ip:${ip ?? 'unknown'}`, limit('rate.public_per_minute'), PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
     this.checkSlot(slot);
     const rows = await this.db.tx.$queryRaw<{ mime: string; bytes: Buffer; version: number }[]>(Prisma.sql`SELECT mime, bytes, version FROM login_page_bg(${slot}::int)`);
