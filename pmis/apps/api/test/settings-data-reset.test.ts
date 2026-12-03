@@ -376,6 +376,95 @@ describe('the scope of a request (0.15.71)', () => {
     const c = await post(admin1, `/requests/${id}/cancel`, { reason: 'Archive test only' }, etag(last));
     expect(c.status).toBe(200);
   });
+
+  /** Requests, approves and (when asked) makes the archive of a synthetic request; returns the request id and its last ETag. */
+  const archived = async (mode: 'download' | 'keep_90', reason: string, make = true) => {
+    const r = await post(admin1, '/requests', { reason, confirm_text: phrase, parts: ['procurement'], archive: mode, require_backup: false, no_backup_confirm: 'NO BACKUP' });
+    expect(r.status).toBe(201);
+    const id = r.body.id as string;
+    const ap = await post(admin2, `/requests/${id}/approve`, { reason: `${reason} approval`, scope_hash: r.body.scope_hash }, etag(r));
+    expect(ap.status).toBe(200);
+    if (make) {
+      expect((await post(admin1, `/requests/${id}/archive`, {})).status).toBe(202);
+      const { DataResetArchiveService } = await import('../src/settings/data-reset-archive.service');
+      for (let i = 0; i < 400 && app.get(DataResetArchiveService).running.size > 0; i++) await Promise.all([...app.get(DataResetArchiveService).running]);
+    }
+    return { id, etag: etag(await admin1.api.call('get', `/settings/data-reset/requests/${id}`)) };
+  };
+  const cancel = async (id: string) => {
+    const cur = await admin1.api.call('get', `/settings/data-reset/requests/${id}`);
+    expect((await post(admin1, `/requests/${id}/cancel`, { reason: 'Archive test only' }, etag(cur))).status).toBe(200);
+  };
+
+  it('archive keep_90 (migration 0371): kept 90 days (not 7), downloadable more than once, each download logged', async () => {
+    const { id } = await archived('keep_90', 'Archive keep 90 synthetic test');
+    const row = (await q<{ status: string; days: number; downloads: number }>(db,
+      `SELECT status, extract(epoch FROM keep_until - ready_at) / 86400 AS days, downloads FROM data_reset_archives WHERE request_id = $1`, [id]))[0]!;
+    expect(row.status).toBe('ready');
+    expect(Number(row.days)).toBeGreaterThan(89.99);
+    expect(Number(row.days)).toBeLessThan(90.01);
+    expect(row.downloads).toBe(0);
+    for (let n = 1; n <= 2; n++) {
+      const dl = await admin1.api.call('get', `/settings/data-reset/requests/${id}/archive/download`);
+      expect(dl.status).toBe(200);
+      expect((await q<{ downloads: number }>(db, `SELECT downloads FROM data_reset_archives WHERE request_id = $1`, [id]))[0]!.downloads).toBe(n);
+    }
+    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'data_reset_archive_download' AND after ->> 'archive_id' = (SELECT id::text FROM data_reset_archives WHERE request_id = $1)`, [id])).toHaveLength(2);
+    await cancel(id);
+  });
+
+  it('archive expiry and purge (migration 0371): past keep_until the download is 410, the stored object goes and the row is purged; the page read does it', async () => {
+    const { id } = await archived('keep_90', 'Archive expiry synthetic test');
+    const key = (await q<{ storage_key: string }>(db, `SELECT storage_key FROM data_reset_archives WHERE request_id = $1`, [id]))[0]!.storage_key;
+    expect(existsSync(join(store, key))).toBe(true);
+    // not yet due: the purge leaves it alone
+    const { DataResetArchiveService } = await import('../src/settings/data-reset-archive.service');
+    await admin1.api.call('get', '/settings/data-reset');
+    expect(existsSync(join(store, key))).toBe(true);
+    expect((await q<{ status: string }>(db, `SELECT status FROM data_reset_archives WHERE request_id = $1`, [id]))[0]!.status).toBe('ready');
+    // the keep date passes
+    await db.query(`UPDATE data_reset_archives SET keep_until = clock_timestamp() - interval '1 minute' WHERE request_id = $1`, [id]);
+    const dl = await admin1.api.call('get', `/settings/data-reset/requests/${id}/archive/download`);
+    expect(dl.status).toBe(410);
+    expect(dl.body.code).toBe('archive_expired');
+    // reading the page purges: the object is removed, then the row is marked
+    expect((await admin1.api.call('get', '/settings/data-reset')).status).toBe(200);
+    expect(existsSync(join(store, key))).toBe(false);
+    const after = (await q<{ status: string; purged_at: string | null }>(db, `SELECT status, purged_at FROM data_reset_archives WHERE request_id = $1`, [id]))[0]!;
+    expect(after.status).toBe('purged');
+    expect(after.purged_at).not.toBeNull();
+    // a purged archive has nothing to download, and a second purge changes nothing
+    expect((await admin1.api.call('get', `/settings/data-reset/requests/${id}/archive/download`)).status).toBe(404);
+    await app.get(DataResetArchiveService).purgeDue();
+    expect((await q<{ status: string }>(db, `SELECT status FROM data_reset_archives WHERE request_id = $1`, [id]))[0]!.status).toBe('purged');
+    await cancel(id);
+  });
+
+  it('archive build failure (migration 0371): the archive is failed with its error, nothing is stored, the run stays refused, and the archive can be made again', async () => {
+    const { MasterExportService } = await import('../src/exports/master-export.service');
+    const spy = vi.spyOn(app.get(MasterExportService), 'archiveRegisters').mockRejectedValueOnce(new Error('synthetic: the workbook could not be built'));
+    const { id, etag: tag } = await archived('keep_90', 'Archive failure synthetic test');
+    expect(spy).toHaveBeenCalledTimes(1);
+    const row = (await q<{ status: string; error: string; storage_key: string | null; keep_until: string | null }>(db,
+      `SELECT status, error, storage_key, keep_until FROM data_reset_archives WHERE request_id = $1`, [id]))[0]!;
+    expect(row.status).toBe('failed');
+    expect(row.error).toContain('synthetic: the workbook could not be built');
+    expect(row.storage_key).toBeNull();
+    expect(row.keep_until).toBeNull();
+    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'data_reset_archive_failed' AND after ->> 'archive_id' = (SELECT id::text FROM data_reset_archives WHERE request_id = $1)`, [id])).toHaveLength(1);
+    // a failed archive does not satisfy the run, and there is nothing to download
+    const run = await post(admin1, `/requests/${id}/run`, { confirm_text: phrase }, tag);
+    expect(run.status).toBe(409);
+    expect(run.body.code).toBe('archive_required');
+    expect((await admin1.api.call('get', `/settings/data-reset/requests/${id}/archive/download`)).status).toBe(404);
+    // the failed row does not block a new build (one live archive per request only)
+    expect((await post(admin1, `/requests/${id}/archive`, {})).status).toBe(202);
+    const { DataResetArchiveService } = await import('../src/settings/data-reset-archive.service');
+    for (let i = 0; i < 400 && app.get(DataResetArchiveService).running.size > 0; i++) await Promise.all([...app.get(DataResetArchiveService).running]);
+    expect((await q<{ status: string }>(db, `SELECT status FROM data_reset_archives WHERE request_id = $1 ORDER BY created_at`, [id])).map((r) => r.status)).toEqual(['failed', 'ready']);
+    spy.mockRestore();
+    await cancel(id);
+  });
 });
 
 describe('the guarded settings', () => {
