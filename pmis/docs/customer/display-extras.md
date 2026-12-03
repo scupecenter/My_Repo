@@ -18,3 +18,9 @@ Settings > Screens > Interface > "On this device" holds personal switches for sm
 
 - آخر تحديث: ملاحظة «آخر تحديث: قبل 3 د» وزر تحديث في رأس لوحة المعلومات والقوائم والسجلات. تؤرّخ بيانات الصفحة (لا العناصر الخلفية كالإشعارات) والزر يعيد تحميلها.
 - تواريخ الاستحقاق بالكلمات: بجانب تاريخ استحقاق المهمة (في شبكة المهام ولوحة المهمة) شارة ملونة تقول «غدًا» أو «قبل يومين» أو «خلال 3 أسابيع». المتأخر أحمر، من اليوم إلى يومين كهرماني، خلال أسبوع أزرق، وما بعده هادئ. المهمة المنجزة بلا شارة.
+
+## On-Air board of the regions (EN)
+Dashboard card that ranks the regions by the sites they took On-Air this month, with the total and the streak (the months in a row with at least one site On-Air). Hide it in Settings > Screens > Motion. You see only the regions you can see.
+
+## لوحة وصول المناطق إلى On-Air (AR)
+بطاقة في لوحة المتابعة ترتّب المناطق بحسب المواقع التي أوصلتها إلى On-Air هذا الشهر، مع الإجمالي والسلسلة (الأشهر المتتالية التي وصل فيها موقع واحد على الأقل). يمكن إخفاؤها من الإعدادات > الشاشات > الحركة. ترى المناطق المتاحة لك فقط.
