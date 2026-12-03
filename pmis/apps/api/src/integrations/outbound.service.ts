@@ -13,8 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
-import { AdapterRegistry, ChannelKey, createAdapters, recipientOk, renderMessage } from "./channels";
-import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
+import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -79,8 +78,6 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   private readonly log = new Logger("outbound");
   private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
-  /** the provider adapters by channel (N-063); a test replaces them with `useAdapters` */
-  private adapters: AdapterRegistry = createAdapters();
 
   constructor(
     private readonly db: DbService,
@@ -99,10 +96,6 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
-  }
-
-  useAdapters(a: AdapterRegistry): void {
-    this.adapters = a;
   }
 
   private key(): Buffer {
@@ -164,115 +157,15 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     return { items: r[0]!.j };
   }
 
-  /** GET /settings/integrations/outbound/channels */
-  async channels(auth: AuthContext) {
-    void auth;
-    await this.access.requireAdmin("admin.settings", "view");
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT admin_outbound_channels() AS j`;
-    return r[0]!.j;
-  }
-
-  /** PUT /settings/integrations/outbound/channels/:key. The provider key is encrypted with the existing key (AES-256-GCM, the channel is the authenticated data) and never returned. */
-  async saveChannel(_auth: AuthContext, key: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const ck = parse(outboundChannelKeySchema, key);
-    const b = parse(outboundChannelSchema, raw);
-    if (b.secret) {
-      const bad = this.adapters[ck].validateSecret(b.secret);
-      if (bad) throw problems.validation([{ path: "/secret", code: "invalid", message: bad }]);
-    }
-    const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${ck}`, Buffer.from(b.secret, "utf8")) : null;
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
-      SELECT admin_save_outbound_channel(${ck}::text, ${b.enabled}::boolean, ${b.provider}::text, ${b.sender}::text, ${enc}::text, ${b.clear_key}::boolean,
-        ${JSON.stringify(b.templates)}::jsonb, ${b.max_attempts}::int, ${b.backoff_minutes}::int[], ${b.reason}::text, ${b.version ?? null}::int) AS j`);
-    if (b.to_recipient === undefined) return r[0]!.j;
-    const t = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_set_outbound_to_recipient(${ck}::text, ${b.to_recipient}::boolean, ${b.reason}::text) AS j`);
-    return t[0]!.j;
-  }
-
-  /** POST /settings/integrations/outbound/destinations/:id/test: one test message through the real queue (refused while the channel is off). */
-  async test(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const did = parse(uuidSchema, id);
-    const b = parse(outboundReasonSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_outbound_test(${did}::uuid, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
-
-  /** POST /settings/integrations/outbound/deliveries/:id/requeue: a dead delivery goes back to the queue. */
-  async requeue(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit");
-    const did = parse(uuidSchema, id);
-    const b = parse(outboundReasonSchema, raw);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_outbound_requeue(${did}::uuid, ${b.reason}::text) AS j`);
-    return r[0]!.j;
-  }
-
   // ------------------------------------------------------------------ the worker
-  /** Sends what is due: the webhooks, then the messenger channels. One job_runs row (`outbound_send`) per run that had something to send. Never throws. */
+  /** Posts what is due. One job_runs row (`outbound_send`) per run that had something to send. Never throws. */
   processQueue(): Promise<{ claimed: number; sent: number; failed: number }> {
     if (this.busy) return this.busy as Promise<{ claimed: number; sent: number; failed: number }>;
-    const p = (async () => {
-      const a = await this.drain();
-      const b = await this.drainChannels();
-      return { claimed: a.claimed + b.claimed, sent: a.sent + b.sent, failed: a.failed + b.failed };
-    })().finally(() => {
+    const p = this.drain().finally(() => {
       this.busy = null;
     });
     this.busy = p;
     return p;
-  }
-
-  /** The messenger channels (N-063): claim, build the text from the template, call the adapter of the channel, mark the answer. Never throws. */
-  private async drainChannels(): Promise<{ claimed: number; sent: number; failed: number }> {
-    const out = { claimed: 0, sent: 0, failed: 0 };
-    type Claimed = { id: string; destination_id: string; channel: ChannelKey; target: string; payload: Record<string, unknown>; attempts: number; provider: string; sender: string; secret_enc: string | null; templates: Record<string, unknown> };
-    let claimed: Claimed[];
-    try {
-      claimed = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, jobContext("outbound_send"));
-        return tx.$queryRaw<Claimed[]>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, channel, target, payload, attempts, provider, sender, secret_enc, templates FROM outbound_claim_channels(10::int)`);
-      });
-    } catch (e) {
-      this.log.warn(`channel claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-      return out;
-    }
-    if (claimed.length === 0) return out;
-    out.claimed = claimed.length;
-    const run = await this.runs.start("outbound_send");
-    for (const d of claimed) {
-      const r = await this.sendOne(d);
-      try {
-        await this.db.client.$transaction(async (tx) => {
-          await applyContext(tx, jobContext("outbound_send"));
-          await tx.$queryRaw(Prisma.sql`SELECT outbound_mark_channel(${d.id}::uuid, ${r.ok}::boolean, ${r.retry}::boolean, ${r.id ?? null}::text, ${r.http ?? null}::int, ${r.error ?? null}::text)`);
-        });
-      } catch (e) {
-        this.log.warn(`channel mark failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-      }
-      if (r.ok) out.sent++;
-      else out.failed++;
-    }
-    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} message(s) not delivered` : null, { sent: out.sent, failed: out.failed, kind: "channels" });
-    return out;
-  }
-
-  /** One attempt through the adapter of the channel. Never throws; the key is read here and goes nowhere but the adapter. */
-  private async sendOne(d: { id: string; channel: ChannelKey; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown> }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
-    try {
-      const adapter = this.adapters[d.channel];
-      if (!adapter) return { ok: false, retry: false, error: "no adapter" };
-      if (!recipientOk(d.channel, d.target)) return { ok: false, retry: false, error: "recipient not valid" };
-      let secret = "";
-      if (d.channel !== "mock") {
-        if (!d.secret_enc) return { ok: false, retry: false, error: "no key" };
-        secret = decryptSecret(this.key(), `outbound-channel:${d.channel}`, d.secret_enc).toString("utf8");
-      }
-      const text = renderMessage(d.templates, d.payload, this.config.appBaseUrl, adapter.maxText);
-      return await adapter.send({ to: d.target, text, key: d.id }, { sender: d.sender }, secret);
-    } catch (e) {
-      return { ok: false, retry: true, error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "send failed" };
-    }
   }
 
   private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {

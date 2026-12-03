@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Param, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -37,28 +37,6 @@ export class OutboundController {
   @Post("destinations/:id/archive")
   archive(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.archive(auth, id, body);
-  }
-
-  @Get("channels")
-  channels(@Auth() auth: AuthContext) {
-    return this.svc.channels(auth);
-  }
-
-  @Put("channels/:key")
-  saveChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
-    return this.svc.saveChannel(auth, key, body);
-  }
-
-  @Post("destinations/:id/test")
-  @HttpCode(200)
-  test(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
-    return this.svc.test(auth, id, body);
-  }
-
-  @Post("deliveries/:id/requeue")
-  @HttpCode(200)
-  requeue(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
-    return this.svc.requeue(auth, id, body);
   }
 
   @Get("deliveries")

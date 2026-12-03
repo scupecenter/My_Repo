@@ -1,6 +1,6 @@
 # N-063: notification delivery foundation (WhatsApp, SMS, Telegram, webhook)
 
-Status: built (draft PR, migrations 1660 and 1661, contract 0.15.1661, 2026-12-03). The new table, its grants and RLS are not merge-approved: that gate goes to Ahmed (relayed via Main, 17:00 EET). Decision of 30 Nov 2026 (owner decision, relayed via Main): build it complete with all options, ending at activation.
+Status: spec for review, then built in small draft batches in this PR chain. Decision of 30 Nov 2026 (user decision, relayed): build it complete with all options, ending at activation.
 
 ## Goal
 Everything needed to send a notification through a messenger channel is built, tested with a mock and switched off. Activation is only Settings: enter the channel key, choose the provider settings, turn the channel on. No new code at activation.
@@ -55,20 +55,11 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - No change to permissions, roles, grants, the master switch default or the webhook behaviour.
 
 ## Data and rollout
-- One additive migration (1660): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
+- One additive migration (1005): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
 - Everything is off after deploy. Activation order for the owner: master switch, channel key and settings, a destination, test message, channel on.
 
 ## Batches (draft PRs, each with tests)
 1. This spec.
-2. Migration 1660, the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
+2. Migration 1005, the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
 3. Web Channels card, destination kinds, deliveries view, mocks, i18n en and ar, tests.
 4. Docs: HANDOVER, ops page, Arabic changelog fragments.
-
-## Send to the recipient (per-person numbers), as built (migration 1661)
-- Number: the phone already on the user profile (`users.phone`). No new phone field, no new screen for it, no change to who may see or edit it.
-- Admin switch per channel (whatsapp, sms): `to_recipient`, off by default. It lives on `outbound_channels` (column `to_recipient boolean NOT NULL DEFAULT false`). Telegram and mock have no per-person number and ignore it.
-- Per-person opt-out in My Notifications: `notification_user_prefs.channel_optout text[] NOT NULL DEFAULT '{}'` (values `whatsapp`, `sms`). Written by the person for themselves through the existing personal-settings door, no one else can set it.
-- Queue: when the channel is on and `to_recipient` is on, one delivery per notice and person is queued for the recipient of the notice (destination kinds `whatsapp` and `sms` with no target, or a built-in recipient route). A person with no phone, an invalid number, or an opt-out gets none. Quiet time, snooze, templates, retry and dead follow the same rules as the destination path.
-- The number is read inside the database door at send time and is never put in the payload, the audit row, the list of deliveries or any API answer.
-- Migration 1661 (additive only), contract 0.15.1661, tests for: off by default, opt-out, no phone, quiet time, number absent from every answer.
-- Order: spec (this section), migration and API with tests, then My Notifications opt-out and the Settings switch (batch 3).

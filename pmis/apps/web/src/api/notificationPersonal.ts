@@ -7,8 +7,6 @@ export interface NotificationDnd { enabled: boolean; start: number; end: number;
 export type DigestFrequency = 'default' | 'daily' | 'weekly' | 'off';
 export interface NotificationPrefs {
   version: number; digest_frequency?: DigestFrequency; types: NotificationTypePref[]; dnd: NotificationDnd; snooze_until: string | null; quiet_now: boolean;
-  /** 0.15.1661: channels this person does not want on their own phone; and the channels the organisation sends to the recipient on */
-  channel_optout?: ('whatsapp' | 'sms')[]; recipient_channels?: ('whatsapp' | 'sms')[];
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
 export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail'; title: string | null; link: string | null; created_at: string }
@@ -16,7 +14,6 @@ export interface NotificationPersonalSettings { allow_personal: boolean; allow_d
 export interface NotificationPrefsInput {
   digest_frequency?: DigestFrequency;
   types?: Record<string, { in_app?: boolean; email?: boolean }>;
-  channel_optout?: ('whatsapp' | 'sms')[];
   dnd?: { enabled?: boolean; start?: number; end?: number; days?: number[]; timezone?: string | null };
 }
 
