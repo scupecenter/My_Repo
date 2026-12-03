@@ -64,7 +64,7 @@ jobs:
           output-format: table
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4, pinned by commit (S-5)
         with:
-          node-version: '22'
+          node-version: '24'
       # S-5: audit the production dependency trees (high and above fails, same bar as grype).
       - name: npm audit (production dependencies)
         working-directory: pmis
@@ -106,7 +106,7 @@ jobs:
         run: |
           (cd apps/api && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
           (cd apps/web && npm ci --ignore-scripts --omit=dev --no-audit --no-fund)
-          bash tools/check-licenses.sh
+          bash tools/checks/check-licenses.sh
 
   iac:
     name: IaC (checkov, report only)
