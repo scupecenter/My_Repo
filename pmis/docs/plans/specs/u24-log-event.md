@@ -8,4 +8,6 @@ Goal: one door for writing events into the tamper-evident log, instead of one wr
 - `log_streams()` lists streams, chains and writers for the one reader.
 - No table, no policy, no permission key, no role, no access widening. Grants: EXECUTE to `pmis_app` and `pmis_definer`.
 
-Not in this step: moving the callers of `site_gate_events` / `wh_gate_log` to the door, the one reader and export screen over the streams, folding history of the two gate tables into `audit_log`. Each is its own change.
+Step 2 (migration 4818): `log_gate_stream`, a security-invoker read view of `site_gate_events` and `wh_gate_log` in the audit row shape, so the one log reader unions it with `audit_log` without copying gate rows into the chain (jobs recompute gate events and have no actor for `log_event`). Gate tables stay as they are.
+
+Not in this step: the log reader route and export screen using the union, a back-fill of gate history into `audit_log` (needs its own review because it touches the chain).

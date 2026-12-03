@@ -62,3 +62,11 @@ describe("log_event (migration 4812)", () => {
     await expect(db.query(`UPDATE audit_log SET reason = 'x' WHERE id = (SELECT max(id) FROM audit_log)`)).rejects.toBeTruthy();
   });
 });
+
+describe("log_gate_stream (migration 4818)", () => {
+  it("holds exactly the rows of the two gate tables, in the audit row shape", async () => {
+    const n = async (sql: string) => Number((await db.query(sql)).rows[0].n);
+    expect(await n(`SELECT count(*) AS n FROM log_gate_stream`)).toBe((await n(`SELECT count(*) AS n FROM site_gate_events`)) + (await n(`SELECT count(*) AS n FROM wh_gate_log`)));
+    expect(await n(`SELECT count(*) AS n FROM log_gate_stream WHERE stream <> 'gate' OR action NOT LIKE 'gate.%' OR entity_type NOT IN ('site_gate', 'wh_gate')`)).toBe(0);
+  });
+});
