@@ -143,7 +143,7 @@ export function PastedChip({ search, testid = 'pasted-chip' }: { search: PastedS
             <button type="button" className="underline underline-offset-2" data-testid={`${testid}-missing`}>{t('tstd.not_found', { count: search.not_found.length })}</button>
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Content align="start" sideOffset={6} className="card z-50 max-h-72 w-64 overflow-auto p-3 text-sm shadow-lg" data-testid={`${testid}-panel`}>
+            <Popover.Content align="start" sideOffset={6} className="card z-50 max-h-72 w-64 overflow-auto p-3 text-sm pop" data-testid={`${testid}-panel`}>
               <div className="mb-2 flex items-center gap-2"><b className="flex-1">{t('tstd.not_found_title')}</b>
                 <button type="button" className="btn px-1.5 py-0.5" aria-label={t('table.copy_codes')} data-testid={`${testid}-copy`} onClick={() => void navigator.clipboard?.writeText(search.not_found.join('\n'))}><Copy size={12} /></button></div>
               <ul className="mono space-y-0.5" data-testid={`${testid}-list`}>{search.not_found.map((c) => <li key={c}>{c}</li>)}</ul>

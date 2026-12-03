@@ -46,7 +46,7 @@ export function MultiUserInput({ id, value, onChange, ctx, disabled }: { id: str
         <div className="relative">
           <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} value={q} onChange={(e) => setQ(e.target.value)} />
           {q.trim().length >= 2 && (
-            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
+            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm pop">
               {(res.data ?? []).filter((u) => !ids.includes(u.id)).map((u) => (
                 <li key={u.id}><button type="button" data-testid={`${id}-opt-${u.employee_id ?? u.id}`} className="w-full p-2 text-start hover:bg-hover"
                   onClick={() => { setNames((n) => ({ ...n, [u.id]: u.display_name })); onChange([...ids, u.id]); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>
@@ -75,7 +75,7 @@ export function MultiSiteInput({ id, value, onChange, ctx, disabled }: { id: str
         <div className="relative">
           <input id={id} data-testid={id} className="input" placeholder={t('registers.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
           {q.trim().length >= 2 && (
-            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
+            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm pop">
               {(res.data?.items ?? []).filter((s) => !ids.includes(s.id)).map((s) => (
                 <li key={s.id}><button type="button" data-testid={`${id}-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover"
                   onClick={() => { setCodes((c) => ({ ...c, [s.id]: s.site_code })); onChange([...ids, s.id]); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>
@@ -118,7 +118,7 @@ export function CellUser({ id, value, onChange, ctx }: { id: string; value: unkn
     <div className="relative">
       <input data-testid={id} aria-label={t('fieldTypes.person')} className="input" placeholder={t('picker.search')} value={q} onChange={(e) => setQ(e.target.value)} />
       {q.trim().length >= 2 && (
-        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-40 overflow-y-auto text-sm">
+        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-40 overflow-y-auto text-sm pop">
           {(res.data ?? []).map((u) => <li key={u.id}><button type="button" data-testid={`${id}-opt-${u.employee_id ?? u.id}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { setName(u.display_name); onChange(u.id); setQ(''); }}>{u.display_name}</button></li>)}
         </ul>
       )}

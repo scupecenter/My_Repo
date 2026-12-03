@@ -64,7 +64,7 @@ function SubmenuFlyout({ enabled, onNavigate, children, panel, testid = 'nav-fly
       onKeyDown={(e) => { if (e.key === 'Escape') setPos(null); }}>
       {children}
       {enabled && pos && (
-        <div className="fixed z-50 min-w-48 rounded-md border border-line bg-card p-1 shadow-lg" style={pos} data-testid={testid}>
+        <div className="fixed z-50 min-w-48 rounded-md border border-line bg-card p-1 shadow-lg pop" style={pos} data-testid={testid}>
           {panel ? panel(() => { setPos(null); onNavigate?.(); }) : <SiteSubmenus onNavigate={() => { setPos(null); onNavigate?.(); }} />}
         </div>
       )}
