@@ -9315,6 +9315,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/org-currency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organisation currency (0.15.2779)
+         * @description 0.15.2779. The setting `org.currency` (an ISO 4217 code, default `LYD`, and the side of the mark: `locale` as the language writes it, `before` or `after`): the currency money is shown in. Display only, nothing is converted. Every signed-in user reads it.
+         *     `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getOrgCurrency"];
+        /**
+         * Save the organisation currency (reason, If-Match, audited)
+         * @description 0.15.2779. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The code is three capitals and the position one of the three words (422 `validation_failed`, paths `/code`, `/symbol_position`).
+         *     One audit row `org_currency_update` with the old and new value and the reason. The server code takes the new currency within 30 seconds.
+         */
+        put: operations["setOrgCurrency"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -22801,7 +22827,7 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
-        /** @description 0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets. */
+        /** @description 0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the day bounds (2 to 6, ascending) of the open-invoice aging bands. */
         UiFinanceHub: {
             widgets: {
                 advances: boolean;
@@ -22862,7 +22888,6 @@ export interface components {
                 }[];
             };
             settle_warn_days?: number;
-            aging_days?: number[];
         };
         FinanceHubOutstandingRow: {
             /**
@@ -22906,14 +22931,11 @@ export interface components {
                 by_state: {
                     [key: string]: number;
                 };
+                /** @description One entry per band of finance_hub.aging_days, oldest last: upto is the band bound in days (null for the last, open band). */
                 aging: {
-                    /** @description Received up to aging_days[0] days ago. */
-                    first: number;
-                    /** @description Received aging_days[0]+1 to aging_days[1] days ago. */
-                    second: number;
-                    /** @description Received more than aging_days[1] days ago. */
-                    third: number;
-                };
+                    upto: number | null;
+                    count: number;
+                }[];
                 /** @description Due date past, not Paid or Cancelled. */
                 overdue_count: number;
             } | null;
@@ -25984,6 +26006,15 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             minutes?: number;
+        };
+        OrgCurrency: {
+            code: string;
+            /** @enum {string} */
+            symbol_position: "locale" | "before" | "after";
+            default_code: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
         };
         SchedulesInput: {
             daily: number;
@@ -47929,6 +47960,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getOrgCurrency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The currency. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgCurrency"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setOrgCurrency: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    code: string;
+                    /** @enum {string} */
+                    symbol_position: "locale" | "before" | "after";
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgCurrency"];
                 };
             };
             401: components["responses"]["Unauthorized"];

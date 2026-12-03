@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { orgCurrency } from '../org-currency/org-currency';
 
 export interface MatchRow {
   order_id: string; po_wo_no: string | null; ordered_qty: number; received_qty: number | null; ordered_value: number; received_value: number | null; invoiced: number | null;
@@ -36,7 +37,7 @@ export class FinanceControlsService {
     const tol = typeof s?.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
     const grace = typeof s?.settle_warn_days === 'number' && s.settle_warn_days >= 1 ? s.settle_warn_days : 30;
     const [match, duplicates, custody] = await Promise.all([this.match(tol, null), this.duplicates(), this.custody(grace)]);
-    return { tolerance_pct: tol, grace_days: grace, currency: 'LYD', match, duplicates, custody };
+    return { tolerance_pct: tol, grace_days: grace, currency: orgCurrency().code, match, duplicates, custody };
   }
 
   /**

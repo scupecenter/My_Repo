@@ -12,6 +12,20 @@
     "add": "Add a currency",
     "updated": "Last saved {{at}}"
   },
+  "orgCurrency": {
+    "title": "Base currency",
+    "note": "The currency that money is shown in: the Finance hub, the dashboard, the panels and every money column without a code of its own. Display only: no stored amount is converted, and a column that names its own currency keeps it.",
+    "code": "Currency code",
+    "code_hint": "Three capital letters (ISO 4217), such as LYD or USD. Default {{def}}.",
+    "position": "Where the mark sits",
+    "pos_locale": "As the language writes it",
+    "pos_before": "Before the amount",
+    "pos_after": "After the amount",
+    "invalid": "Three capital letters, such as LYD.",
+    "sample": "Example, 12,500:",
+    "updated": "Last changed {{at}}",
+    "position_hint": "Applies to the base currency; a currency listed with its own side keeps it unless this is set to before or after."
+  },
   "a11y": {
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
@@ -150,9 +164,14 @@
     "widget_templates": "Templates",
     "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days)"
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)"
   },
   "trip": {
     "title": "Vehicle / advance",
