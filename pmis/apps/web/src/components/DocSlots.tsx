@@ -13,7 +13,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -122,8 +122,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {canUpload && !old && onReplace && (
         <label className="btn cursor-pointer px-1 py-0.5 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
           <RefreshCw size={12} className="me-1 inline" />{t('docs.replace')}
-          <input type="file" className="sr-only" accept={acceptOf(slot) || undefined} data-testid={`file-replace-input-${f.id}`} disabled={busy}
-            onChange={(e) => { const file = e.target.files?.[0]; if (file) onReplace(file, f.file_group_id); e.target.value = ''; }} />
+          <PlainFile onFile={(f, reset) => { const file = f; if (file) onReplace(file, f.file_group_id); reset(); }} disabled={busy} extra={{ className: "sr-only", accept: acceptOf(slot) || undefined, testid: `file-replace-input-${f.id}` }} />
         </label>
       )}
       <span className="chip bg-card2" data-testid={`file-v-${f.id}`}>v{f.version}</span>
@@ -177,7 +176,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
           <label data-testid={`slot-drop-${slot.id}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
             className={`flex min-w-48 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed p-2 text-sm ${over ? 'border-accent bg-accentSoft' : 'border-line text-mute hover:bg-hover'}`}>
             <FileUp size={14} />{t('drawer.drop')}
-            <input type="file" className="sr-only" accept={acceptOf(slot) || undefined} data-testid={`slot-input-${slot.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f); e.target.value = ''; }} />
+            <PlainFile onFile={(f, reset) => { if (f) give(f); reset(); }} extra={{ className: "sr-only", accept: acceptOf(slot) || undefined, testid: `slot-input-${slot.id}` }} />
           </label>
           {camera(slot) && (
             <>

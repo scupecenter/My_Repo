@@ -9,7 +9,7 @@ import { QueryFallback } from './States';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
 import { fieldErrors } from '@/lib/fields';
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const chip: Record<string, string> = { expired: 'bg-lateBg text-lateInk', expiring: 'bg-waitBg text-waitInk', missing: 'bg-lateBg text-lateInk', valid: 'bg-doneBg text-doneInk', ok: 'bg-doneBg text-doneInk', no_expiry: 'bg-doneBg text-doneInk' };
 
@@ -117,7 +117,7 @@ function Documents({ party, canEdit }: { party: string; canEdit: boolean }) {
           <label className="text-sm font-semibold">{t('companyDocs.issued')}<PlainInput type="date" code="cd-issued" value={String((f.issued_on) ?? '')} onChange={(nv) => setF({ ...f, issued_on: nv })} extra={{ className: "input mt-1 font-normal", testid: "cd-issued" }} /></label>
           <label className="text-sm font-semibold">{t('companyDocs.expiry')}<PlainInput type="date" code="cd-expiry" value={String((f.expires_on) ?? '')} onChange={(nv) => setF({ ...f, expires_on: nv })} extra={{ className: "input mt-1 font-normal", testid: "cd-expiry" }} />
             {errs['/expires_on'] && <span role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs['/expires_on']}`, { defaultValue: errs['/expires_on'] })}</span>}</label>
-          <label className="text-sm font-semibold">{t('companyDocs.file')}<input type="file" className="mt-1 block w-full text-sm font-normal" data-testid="cd-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+          <label className="text-sm font-semibold">{t('companyDocs.file')}<PlainFile onFile={(f) => setFile(f)} extra={{ className: "mt-1 block w-full text-sm font-normal", testid: "cd-file" }} /></label>
           <div className="flex items-end"><button className="btn btn-accent" data-testid="cd-add" disabled={!f.type_code || save.isPending}>{t('companyDocs.add')}</button></div>
         </form>
       )}

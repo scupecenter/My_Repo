@@ -1,8 +1,8 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 249 files, 1093 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 246 files, 1085 raw controls.
 
-Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
@@ -179,7 +179,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/logs/ActivityReport.tsx`: 1
 - `pages/logs/JobRuns.tsx`: 1
 
-### Components (82 files, 225 controls)
+### Components (79 files, 217 controls)
 
 - `components/RegisterFieldTypes.tsx`: 11
 - `components/InviteDialog.tsx`: 9
@@ -191,10 +191,10 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/FilterBuilder.tsx`: 7
 - `components/SiteAdminEdit.tsx`: 7
 - `components/SiteDocuments.tsx`: 7
-- `components/DocSlots.tsx`: 6
 - `components/NotificationEscalationCard.tsx`: 5
 - `components/WideTable.tsx`: 5
 - `components/AssignDialog.tsx`: 4
+- `components/DocSlots.tsx`: 4
 - `components/FormatRulesEditor.tsx`: 4
 - `components/RegisterDrawer.tsx`: 4
 - `components/SitesBulkEdit.tsx`: 4
@@ -202,7 +202,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/TwoFactor.tsx`: 4
 - `components/UserDialogs.tsx`: 4
 - `components/AccessGuide.tsx`: 3
-- `components/CompanyOnboarding.tsx`: 3
 - `components/DateInput.tsx`: 3
 - `components/NavLayoutEditor.tsx`: 3
 - `components/SiteFields.tsx`: 3
@@ -213,7 +212,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/AccessRequestsPanel.tsx`: 2
 - `components/AssignmentPanels.tsx`: 2
 - `components/Comments.tsx`: 2
-- `components/CompanyContactsDocuments.tsx`: 2
 - `components/DashboardShare.tsx`: 2
 - `components/DelayPeriods.tsx`: 2
 - `components/InlineCell.tsx`: 2
@@ -229,21 +227,20 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/TaskChecklist.tsx`: 2
 - `components/TemplateUploadDialog.tsx`: 2
 - `components/AdminTaskOverride.tsx`: 1
-- `components/AnnouncementPopup.tsx`: 1
 - `components/AuthShell.tsx`: 1
 - `components/BatchReview.tsx`: 1
 - `components/BulkSetFieldDialog.tsx`: 1
 - `components/CalendarFeedSection.tsx`: 1
 - `components/Combobox.tsx`: 1
 - `components/CommandPalette.tsx`: 1
+- `components/CompanyContactsDocuments.tsx`: 1
+- `components/CompanyOnboarding.tsx`: 1
 - `components/CustomFactorsSettings.tsx`: 1
 - `components/DashViewMenu.tsx`: 1
 - `components/DocumentsGrid.tsx`: 1
 - `components/EntityLocks.tsx`: 1
 - `components/FieldTripSection.tsx`: 1
 - `components/FindReplaceDialog.tsx`: 1
-- `components/FormDialog.tsx`: 1
-- `components/InlinePanel.tsx`: 1
 - `components/InvitationsTab.tsx`: 1
 - `components/LabelPicker.tsx`: 1
 - `components/NotificationPrefsSection.tsx`: 1
