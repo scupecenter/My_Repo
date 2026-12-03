@@ -701,6 +701,7 @@ export const settingsHandlers = [
     if (!tlState.enabled) return HttpResponse.json({ ...base, total_photos: 0, truncated: false, frames: [] });
     const frames = [['2026-11-01', 2], ['2026-11-10', 1], ['2026-11-20', 3]].map(([d, n], k) => ({ period: String(d), taken_at: `${String(d)}T09:00:00Z`, count: Number(n), item: tlItem(`tl-${k}`, `${String(d)}T09:00:00Z`) }));
     return HttpResponse.json({ ...base, total_photos: 6, truncated: false, frames });
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
