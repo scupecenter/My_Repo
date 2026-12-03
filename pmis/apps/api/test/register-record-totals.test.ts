@@ -29,14 +29,14 @@ beforeAll(async () => {
   await db.query(
     `INSERT INTO register_records (entity_id, register_key, is_global, state, levels_required, data, created_at, updated_at)
      SELECT gen_random_uuid(), $1, true, 'entry', 3,
-       jsonb_build_object('title', $2 || '-' || g, $3, CASE WHEN g <= 11 THEN g ELSE NULL END, $4, 'x'),
+       jsonb_build_object('title', $2 || '-' || g, $3::text, CASE WHEN g <= 11 THEN g ELSE NULL END, $4::text, 'x'),
        now() - (g || ' seconds')::interval, now() FROM generate_series(1, 12) g`,
     [KEY, TAG, NUM, TEXT],
   );
   // region-scoped records: region 1 (10, 20), region 2 (40, 80)
   await db.query(
     `INSERT INTO register_records (entity_id, register_key, is_global, region_id, state, levels_required, data, created_at, updated_at)
-     SELECT gen_random_uuid(), $1, false, reg, 'entry', 3, jsonb_build_object('title', $2 || '-r' || reg || '-' || g, $3, val, $4, 'x'), now(), now()
+     SELECT gen_random_uuid(), $1, false, reg, 'entry', 3, jsonb_build_object('title', $2 || '-r' || reg || '-' || g, $3::text, val, $4::text, 'x'), now(), now()
      FROM (SELECT 1 AS reg, 10 AS val, 1 AS g UNION ALL SELECT 1, 20, 2 UNION ALL SELECT 2, 40, 1 UNION ALL SELECT 2, 80, 2) x`,
     [KEY, TAG, NUM, TEXT],
   );
