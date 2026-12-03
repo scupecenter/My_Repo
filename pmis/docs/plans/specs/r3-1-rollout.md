@@ -1,12 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 1, Settings A). Remaining: 244 files, 998 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 1, Settings A). Remaining: 244 files, 997 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (102 files, 485 controls)
+### Settings screens (102 files, 484 controls)
 
 - `pages/settings/studio/StudioAdd.tsx`: 23
 - `pages/settings/InterfaceSettings.tsx`: 19
@@ -41,7 +41,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/SupportAccess.tsx`: 6
 - `pages/settings/studio/StudioColumns.tsx`: 6
 - `pages/settings/studio/StudioReview.tsx`: 6
-- `pages/settings/DocumentLibrary.tsx`: 5
 - `pages/settings/ItemColumns.tsx`: 5
 - `pages/settings/LinkTriggers.tsx`: 5
 - `pages/settings/MailPolicy.tsx`: 5
@@ -50,6 +49,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/TeamScopeMatch.tsx`: 5
 - `pages/settings/CustomWidgets.tsx`: 4
 - `pages/settings/DeriveRules.tsx`: 4
+- `pages/settings/DocumentLibrary.tsx`: 4
 - `pages/settings/IssueTaskMap.tsx`: 4
 - `pages/settings/LinkFills.tsx`: 4
 - `pages/settings/MatrixSimulate.tsx`: 4
