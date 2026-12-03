@@ -335,3 +335,4 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+**Site-visit photos (1991, DAY1-39).** The exploratory visit of the Site Requests register (`permits_hse`, 0825) has a photo field: the seeded document type `PHOTO_SITE_VISIT` (kind `photo`, 0470 pattern) placed on the register and scoped by the record rule `request_kind = exploratory_visit`; required/optional and the minimum are the type settings; the photos feed the Media gallery. Spec: `docs/specs/site-visit-photos.md`.
