@@ -277,13 +277,6 @@
     "no_category": "No category"
   },
   "fhub": {
-    "ev_progress": "Progress",
-    "ev_ev": "Earned",
-    "ev_cpi": "CPI",
-    "ev_eac": "EAC",
-    "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",
-    "cpi_hint": "Cost performance index = earned / actual. Below 1.00 the work costs more than it earns.",
-    "eac_hint": "Estimate at completion = planned / CPI. In red when above the planned amount.",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",
     "ctl_match": "Orders outside the 3-way match",
