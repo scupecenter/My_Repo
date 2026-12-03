@@ -286,7 +286,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION admin_save_progress_rag(p_items jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE errs jsonb := '[]'::jsonb; e jsonb; mapped jsonb := '{}'::jsonb; api jsonb := '{}'::jsonb;
+DECLARE errs jsonb := '[]'::jsonb; e jsonb; mapped jsonb := '{}'::jsonb; api jsonb := '{}'::jsonb; before jsonb;
 BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'object' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/items', 'required', 'An object with one entry per figure.')));
@@ -300,7 +300,10 @@ BEGIN
     END IF;
   END LOOP;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  PERFORM public.rag_thresholds_merge(mapped, p_reason, p_version, 'progress_rag_update', api);
+  before := public.rag_thresholds_store();
+  -- the progress figures keep their historic audit row: action progress_rag_update on the setting dashboard.progress_rag
+  PERFORM public.rag_thresholds_merge(mapped, p_reason, p_version, NULL, api);
+  PERFORM public.log_audit_write('progress_rag_update', 'setting', 'dashboard.progress_rag', before, public.rag_thresholds_store(), btrim(p_reason));
   RETURN public.progress_rag_json();
 END
 $$;
