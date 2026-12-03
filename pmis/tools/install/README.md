@@ -141,6 +141,7 @@ The SMTP settings live only in `/etc/gsdn-pmis/pmis.env`. A first install writes
 never the body).
 
 | Setting | Meaning | Example |
+|---|---|---|
 | `SMTP_HOST` | The internal relay (empty = mail off) | `smtp.aljeel.local` |
 | `SMTP_PORT` | 587 for STARTTLS, 465 for implicit TLS, 25 for a relay without TLS | `587` |
 | `SMTP_TLS` | `starttls` (required: a relay that does not offer it is refused, never downgraded), `tls` (port 465) or `none` | `starttls` |
