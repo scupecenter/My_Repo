@@ -43,7 +43,7 @@ function DraftTab() {
   const run = useAiDraftText();
   return (
     <section className="card space-y-3 p-3" data-testid="ai-draft">
-      <input className="input w-full" data-testid="ai-draft-search" placeholder={t('ai.draft.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="input w-full" data-testid="ai-draft-search" aria-label={t('ai.draft.search')} placeholder={t('ai.draft.search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="divide-y text-sm" data-testid="ai-draft-sites">
         {(sites.data?.pages[0]?.items ?? []).slice(0, 10).map((s) => (
           <li key={s.id}>
