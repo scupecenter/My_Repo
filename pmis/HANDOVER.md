@@ -302,3 +302,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 ## Optional session controls (2026-11-30)
 
 Settings > Security > Limits adds unlimited-by-default concurrent sessions and off-by-default browser binding. My Profile can end all own sessions with confirmation. See `docs/spec/session-policy.md`. Migration 1351; draft implementation requires PostgreSQL concurrency/integration verification before merge.
+- 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
