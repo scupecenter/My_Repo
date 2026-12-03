@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Combobox } from '@/components/Combobox';
 
 /**
  * Settings > Registers > Fill linked records (automation item 9, migration 0772). A rule says: when a record of this register gets its final approval, copy this field of it
@@ -64,15 +65,11 @@ export function LinkFills() {
               {links.map((l) => <option key={`${l.register_key}/${l.link_field}`} value={`${l.register_key}/${l.link_field}`}>{l.register_key}.{l.link_field} &rarr; {l.target_register}</option>)}
             </select></label>
           <label className="text-sm font-semibold">{t('linkFills.from')}
-            <select className="input mt-1 font-normal" data-testid="lf-new-source" value={n.source_field} onChange={(e) => setN({ ...n, source_field: e.target.value, target_field: '' })}>
-              <option value="">{t('linkFills.pick')}</option>
-              {(sel?.source_fields ?? []).map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
-            </select></label>
+            <Combobox testid="lf-new-source" label={t('linkFills.pick')} placeholder={t('linkFills.pick')} emptyText={t('picker.none')} value={n.source_field}
+                options={[{ id: '', label: t('linkFills.pick') }, ...(sel?.source_fields ?? []).map((f) => ({ id: f.code, label: lname(f) }))]} onChange={(id) => setN({ ...n, source_field: id, target_field: '' })} /></label>
           <label className="text-sm font-semibold">{t('linkFills.to')}
-            <select className="input mt-1 font-normal" data-testid="lf-new-target" value={n.target_field} onChange={(e) => setN({ ...n, target_field: e.target.value })}>
-              <option value="">{t('linkFills.pick')}</option>
-              {targets.map((f) => <option key={f.code} value={f.code}>{lname(f)}</option>)}
-            </select></label>
+            <Combobox testid="lf-new-target" label={t('linkFills.pick')} placeholder={t('linkFills.pick')} emptyText={t('picker.none')} value={n.target_field}
+                options={[{ id: '', label: t('linkFills.pick') }, ...targets.map((f) => ({ id: f.code, label: lname(f) }))]} onChange={(id) => setN({ ...n, target_field: id })} /></label>
           <button className="btn" data-testid="lf-new-add" disabled={!addable}
             onClick={() => {
               if (!sel) return;

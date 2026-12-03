@@ -6,6 +6,7 @@ import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
 import type { Ctx } from './studioCtx';
+import { Combobox } from '@/components/Combobox';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
 type Edit = { name_en?: string; name_ar?: string; sla_min?: number; sla_max?: number; weight?: number };
@@ -171,8 +172,8 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
       <div className="flex flex-wrap items-center gap-2">
         {kind !== 'milestones' && (
           <label className="text-sm"><span className="sr-only">{t('studio.milestone')}</span>
-            <select className="input min-h-10 w-auto" data-testid="studio-filter-ms" value={ms} onChange={(e) => setMs(e.target.value)}>
-              <option value="">{t('studioLists.all_ms')}</option>{c.milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+            <Combobox testid="studio-filter-ms" label={t('studioLists.all_ms')} placeholder={t('studioLists.all_ms')} emptyText={t('picker.none')} value={ms}
+                options={[{ id: '', label: t('studioLists.all_ms') }, ...c.milestones.map((m) => ({ id: m.code, label: `${m.code} ${c.nm(m)}` }))]} onChange={(id) => setMs(id)} /></label>
         )}
         <label className="text-sm"><span className="sr-only">{t('studioLists.status')}</span>
           <select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>

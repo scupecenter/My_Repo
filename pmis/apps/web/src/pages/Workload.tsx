@@ -17,6 +17,7 @@ import { ApiError } from '@/api/client';
 import { heatLevel } from '@/lib/heat';
 import { canReassign, fmtDuration } from '@/lib/x';
 import { CoverDialog } from './Absence';
+import { Combobox } from '@/components/Combobox';
 
 const TEAM_TONE: Record<string, string> = { cw: 'bg-openBg text-openInk', te: 'bg-waitBg text-waitInk', both: 'bg-card2 text-ink', none: 'bg-lockBg text-lockInk' };
 
@@ -24,10 +25,8 @@ function RegionSelect({ value, onChange }: { value: string; onChange: (v: string
   const { t, i18n } = useTranslation();
   const regions = useRegions();
   return (
-    <select className="input w-auto" aria-label={t('sites.all_regions')} data-testid="workload-region" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{t('sites.all_regions')}</option>
-      {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
-    </select>
+    <Combobox testid="workload-region" label={t('sites.all_regions')} placeholder={t('sites.all_regions')} emptyText={t('picker.none')} value={value}
+        options={[{ id: '', label: t('sites.all_regions') }, ...(regions.data ?? []).map((r) => ({ id: r.id, label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))]} onChange={(id) => onChange(id)} />
   );
 }
 
