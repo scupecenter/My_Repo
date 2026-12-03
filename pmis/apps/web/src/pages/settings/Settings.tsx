@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import { PanelLeft } from 'lucide-react';
+import { usePinList } from '@/api/pins';
+import { setPinKey } from '@/lib/pinKeys';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
@@ -220,6 +223,22 @@ function Layout() {
   );
 }
 
+/** Pin item 5: a Settings page pinned into the menu is a set.<slug> key of the profile pin list (the same 20-pin list the favourites use). */
+function PinSection({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const navPins = usePinList();
+  const pinKey = setPinKey(`/admin/settings/${id}`);
+  const pinned = navPins.pins.includes(pinKey);
+  return (
+    <div className="mb-3 flex items-center gap-1">
+      <button type="button" className="btn px-2 py-1 text-xs" aria-pressed={pinned} data-testid="settings-navpin" disabled={!navPins.ready || (!pinned && navPins.full)}
+        onClick={() => navPins.setPins(pinned ? navPins.pins.filter((k) => k !== pinKey) : [...navPins.pins, pinKey])}>
+        <PanelLeft size={12} aria-hidden className={`me-1 inline ${pinned ? 'text-accentText' : ''}`} />{t(pinned ? 'settings.unpin_nav' : 'settings.pin_nav')}
+      </button>
+    </div>
+  );
+}
+
 /** A tab with sections: a small sub-navigation, then the section. System-admin-only sections are hidden from others. */
 function TabFrame({ tab }: { tab: string }) {
   const { t } = useTranslation();
@@ -234,6 +253,7 @@ function TabFrame({ tab }: { tab: string }) {
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
+      {section && <PinSection id={`${tab}/${section}`} />}
       <WhereUsed id={`${tab}/${section}`} />
       <Outlet />
     </div>

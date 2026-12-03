@@ -1613,6 +1613,8 @@
     "6": "Saturday"
   },
   "settings": {
+    "pin_nav": "Pin to the menu",
+    "unpin_nav": "Unpin from the menu",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
