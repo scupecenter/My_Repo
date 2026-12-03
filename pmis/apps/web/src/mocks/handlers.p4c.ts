@@ -122,6 +122,10 @@ export const p4cHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [] });
   }),
+  http.get(`${B}/registers/:key/save-warnings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ warnings: [] });
+  }),
   http.get(`${B}/registers/:key/link-options/:field`, ({ request, params }) => {
     const g = guard(); if (g) return g;
     const site = new URL(request.url).searchParams.get('site_id');
