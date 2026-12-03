@@ -17,7 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const split = (s: string) =>
   s
@@ -475,7 +475,7 @@ function ImportValues({ list }: { list: ListCatalogue }) {
           <Download size={14} />
           {t("lists.template_current")}
         </button>
-        <input type="file" accept=".xlsx" data-testid="lists-import-file" aria-label={t("lists.import_file")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <PlainFile onFile={(f) => setFile(f)} extra={{ accept: ".xlsx", testid: "lists-import-file", 'aria-label': t("lists.import_file") }} />
         <PlainInput type="text" code="lists-import-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input max-w-64", testid: "lists-import-reason", 'aria-label': t("lists.reason_short"), placeholder: t("lists.reason_short") }} />
         <button type="button" className="btn btn-accent" data-testid="lists-import-submit" disabled={!file || reason.trim().length < 3 || imp.isPending} onClick={submit}>
           {t("lists.import_submit")}

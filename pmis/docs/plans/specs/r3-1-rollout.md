@@ -1,12 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 2, Settings screens B). Remaining: 248 files, 1041 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 2, Settings B). Remaining: 248 files, 1038 raw controls.
 
-Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (106 files, 528 controls)
+### Settings screens (106 files, 525 controls)
 
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
@@ -25,13 +25,13 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/CompanyDocumentTypes.tsx`: 8
 - `pages/settings/DailyPlanSettings.tsx`: 8
 - `pages/settings/ExpiryRadar.tsx`: 8
-- `pages/settings/Lists.tsx`: 8
 - `pages/settings/PmSchedulesSettings.tsx`: 8
 - `pages/settings/TaskSourceRules.tsx`: 8
 - `pages/settings/ApiTokens.tsx`: 7
 - `pages/settings/CompanyOnboardingItems.tsx`: 7
 - `pages/settings/DashboardSettings.tsx`: 7
 - `pages/settings/DeriveRules.tsx`: 7
+- `pages/settings/Lists.tsx`: 7
 - `pages/settings/OutboundSettings.tsx`: 7
 - `pages/settings/ScopeFlags.tsx`: 7
 - `pages/settings/wf/Forms.tsx`: 7
@@ -60,7 +60,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/ContractorPerfThresholds.tsx`: 3
 - `pages/settings/DataHubSettings.tsx`: 3
 - `pages/settings/DocumentMarksSettings.tsx`: 3
-- `pages/settings/FormTemplates.tsx`: 3
 - `pages/settings/GoalsSettings.tsx`: 3
 - `pages/settings/LinkFills.tsx`: 3
 - `pages/settings/LinkTriggers.tsx`: 3
@@ -80,8 +79,8 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/DashNumberFormatSettings.tsx`: 2
 - `pages/settings/DashPrintSettings.tsx`: 2
 - `pages/settings/DuplicateRows.tsx`: 2
+- `pages/settings/FormTemplates.tsx`: 2
 - `pages/settings/GecolOrderWarnings.tsx`: 2
-- `pages/settings/Identity.tsx`: 2
 - `pages/settings/IssueTaskMap.tsx`: 2
 - `pages/settings/MailPolicy.tsx`: 2
 - `pages/settings/MatrixCoverage.tsx`: 2
@@ -99,6 +98,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/ForecastWindow.tsx`: 1
 - `pages/settings/GuestAccess.tsx`: 1
 - `pages/settings/HomeScreenCard.tsx`: 1
+- `pages/settings/Identity.tsx`: 1
 - `pages/settings/Imports.tsx`: 1
 - `pages/settings/ItemColumns.tsx`: 1
 - `pages/settings/NumberSequences.tsx`: 1

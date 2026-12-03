@@ -10,7 +10,7 @@ import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
@@ -196,7 +196,7 @@ export function FormTemplates() {
           <select className="input mt-1 w-full" data-testid="ft-reset" value={f.numbering_reset} onChange={(e) => set('numbering_reset', e.target.value)}>
             <option value="yearly">{t('ft.reset_yearly')}</option><option value="never">{t('ft.reset_never')}</option>
           </select></label>
-        <label className="block text-sm font-semibold">{t('ft.file')}<input type="file" className="mt-1 block text-sm" accept=".html,.htm,text/html" data-testid="ft-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+        <label className="block text-sm font-semibold">{t('ft.file')}<PlainFile onFile={(f) => setFile(f)} extra={{ className: "mt-1 block text-sm", accept: ".html,.htm,text/html", testid: "ft-file" }} /></label>
         <label className="block text-sm font-semibold sm:col-span-2">{t('ft.bindings')}
           <PlainInput type="longtext" code="ft-bindings" value={f.bindings} onChange={(nv) => set('bindings', nv)} extra={{ className: "input mono mt-1 w-full", rows: 3, testid: "ft-bindings" }} />
           <span className="text-xs font-normal text-mute">{bind ? t('ft.bindings_hint') : t('ft.bindings_invalid')}</span></label>
