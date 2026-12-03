@@ -4,6 +4,7 @@ import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
 import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 
@@ -47,7 +48,8 @@ export function ReorderLimits() {
         )}
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        {lim.isLoading && <LoadingSkeleton rows={3} />}
+        {!lim.isLoading && (<table className="w-full text-sm">
           <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'rl_level', 'rl_qty', 'rl_available'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : `wh.${c}`)}</th>)}<th /></tr></thead>
           <tbody data-testid="wh-rl-list">
             {rows.map((r) => (
@@ -60,7 +62,7 @@ export function ReorderLimits() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>)}
         {lim.isSuccess && !rows.length && <p className="p-6 text-center text-mute" data-testid="wh-rl-empty">{t('wh.rl_empty')}</p>}
         {lim.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
@@ -113,7 +115,8 @@ export function SupplierReturns() {
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        {list.isLoading && <LoadingSkeleton rows={3} />}
+        {!list.isLoading && (<table className="w-full text-sm">
           <thead><tr className="border-b border-line bg-card2 text-mute">{['rma_no', 'code', 'rma_qty', 'rma_supplier', 'status', 'rma_sent_on'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : c === 'status' ? 'wh.status' : `wh.${c}`)}</th>)}<th /></tr></thead>
           <tbody data-testid="wh-rma-list">
             {(list.data?.items ?? []).map((r) => (
@@ -124,7 +127,7 @@ export function SupplierReturns() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>)}
         {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="wh-rma-empty">{t('wh.rma_empty')}</p>}
         {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
       </div>
