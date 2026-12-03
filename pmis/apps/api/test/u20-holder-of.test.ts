@@ -101,3 +101,19 @@ describe('holders_of (4813)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('holder_notice_target (4817)', () => {
+  it('an available holder is the target; a record nobody holds has no target and no redirect', async () => {
+    await db.query('BEGIN');
+    const a = await record(holderId);
+    const b = await record(null);
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [holderId]);
+    const t = (await db.query(`SELECT * FROM holder_notice_target('register_record', $1::uuid)`, [a])).rows[0] as Record<string, unknown>;
+    expect(t.target_id).toBe(holderId);
+    expect(t.redirected).toBe(false);
+    const o = (await db.query(`SELECT * FROM holder_notice_target('register_record', $1::uuid)`, [b])).rows[0] as Record<string, unknown>;
+    expect(o.target_id).toBeNull();
+    expect(o.redirected).toBe(false);
+    await db.query('ROLLBACK');
+  });
+});
