@@ -756,6 +756,11 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/matrix/coverage`, () => { const g = guard(); if (g) return g; return HttpResponse.json(MATRIX_COVERAGE); }),
   // ------------------------------------------------------------------ preventive-maintenance schedules (contract 0.15.161)
+  http.get(`${B}/settings/installation`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ server_version: '0.15.97', node_env: 'test', host: '127.0.0.1', port: 3000, db_pool_size: 10, cookie_secure: true, jobs_enabled: true, app_base_url: 'https://pmis.example.ly',
+      storage: { driver: 'local' }, scan: { mode: 'off', on_failure: 'fail_closed' }, mail: { enabled: false }, web_push: { enabled: false } });
+  }),
   http.get(`${B}/settings/pm-schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmView(), tag(pmState.version)); }),
   http.put(`${B}/settings/pm-schedules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

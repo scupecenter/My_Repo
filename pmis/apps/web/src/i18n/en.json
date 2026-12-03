@@ -1607,6 +1607,29 @@
     "5": "Friday",
     "6": "Saturday"
   },
+  "installation": {
+  "title": "Installation",
+  "note": "How this installation is set up. The environment owns these values; they are read-only here, and secrets are never shown.",
+  "server_version": "Server version",
+  "node_env": "Environment",
+  "listen": "Listens on",
+  "db_pool": "Database connections",
+  "default_pool": "driver default",
+  "cookie_secure": "Secure cookies",
+  "jobs": "Daily job",
+  "app_base_url": "Link base",
+  "relative_links": "relative links",
+  "storage": "Document storage",
+  "storage_local": "local disk",
+  "scan": "Virus scan",
+  "scan_fail_closed": "refuse on scanner outage",
+  "scan_fail_open": "store and flag on scanner outage",
+  "mail": "Outbound mail",
+  "mail_logged": "off (mails are logged)",
+  "web_push": "Web push",
+  "on": "on",
+  "off": "off"
+  },
   "settings": {
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
@@ -1762,6 +1785,7 @@
     "access_open": "Open",
     "access_no": "You do not have access to this.",
     "section_data_health": "System health",
+    "section_data_installation": "Installation",
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode"
   },
