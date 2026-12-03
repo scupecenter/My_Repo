@@ -37,7 +37,13 @@ function fromSettings(s: Settings) {
   const rows = Object.fromEntries(
     TABS.map((tab) => [tab, tabRows(s.tabs[tab], cards)]),
   ) as Record<DashboardTab, CardRow[]>;
-  return { targets: s.targets, thresholds: s.thresholds as Thresholds, rows };
+  return {
+    targets: s.targets,
+    thresholds: s.thresholds as Thresholds,
+    rows,
+    opsStale: s.ops_stale_days ?? 30,
+    dueSoon: s.invoice_due_soon_days ?? 7,
+  };
 }
 
 function toInput(d: ReturnType<typeof fromSettings>): DashboardSettingsInput {
@@ -49,6 +55,8 @@ function toInput(d: ReturnType<typeof fromSettings>): DashboardSettingsInput {
       cw: toLayout(d.rows.cw),
       te: toLayout(d.rows.te),
     },
+    ops_stale_days: d.opsStale,
+    invoice_due_soon_days: d.dueSoon,
   };
 }
 
@@ -103,12 +111,21 @@ export function DashboardSettings() {
       ...cur,
       targets: { ...cur.targets, [key]: value === "" ? null : Number(value) },
     });
-  const invalid = s.catalogue.kpis.some((k) => {
-    const th = cur.thresholds[k.code];
-    if (!th || !Number.isFinite(th.green) || !Number.isFinite(th.amber))
-      return true;
-    return k.direction === "higher" ? th.green < th.amber : th.green > th.amber;
-  });
+  const setOpsDays = (key: "opsStale" | "dueSoon", value: string) =>
+    setDraft({ ...cur, [key]: value === "" ? NaN : Number(value) });
+  const invalid =
+    s.catalogue.kpis.some((k) => {
+      const th = cur.thresholds[k.code];
+      if (!th || !Number.isFinite(th.green) || !Number.isFinite(th.amber))
+        return true;
+      return k.direction === "higher" ? th.green < th.amber : th.green > th.amber;
+    }) ||
+    !Number.isInteger(cur.opsStale) ||
+    cur.opsStale < 1 ||
+    cur.opsStale > 365 ||
+    !Number.isInteger(cur.dueSoon) ||
+    cur.dueSoon < 0 ||
+    cur.dueSoon > 365;
 
   return (
     <>
@@ -161,6 +178,44 @@ export function DashboardSettings() {
           {t("dashSettings.targets_derived")}
         </p>
       )}
+
+      <fieldset
+        className="space-y-2 rounded-md border border-line p-3"
+        data-testid="dsettings-ops-thresholds"
+      >
+        <legend className="px-1 text-sm font-semibold">
+          {t("dashSettings.ops_thresholds")}
+        </legend>
+        <p className="text-xs text-mute">
+          {t("dashSettings.ops_thresholds_note")}
+        </p>
+        <label className="block text-sm">
+          {t("dashSettings.ops_stale_days")}
+          <input
+            type="number"
+            min={1}
+            max={365}
+            step={1}
+            className="input mt-1 w-32"
+            data-testid="dsettings-ops-stale-days"
+            value={Number.isFinite(cur.opsStale) ? cur.opsStale : ""}
+            onChange={(e) => setOpsDays("opsStale", e.target.value)}
+          />
+        </label>
+        <label className="block text-sm">
+          {t("dashSettings.invoice_due_soon_days")}
+          <input
+            type="number"
+            min={0}
+            max={365}
+            step={1}
+            className="input mt-1 w-32"
+            data-testid="dsettings-invoice-due-soon-days"
+            value={Number.isFinite(cur.dueSoon) ? cur.dueSoon : ""}
+            onChange={(e) => setOpsDays("dueSoon", e.target.value)}
+          />
+        </label>
+      </fieldset>
 
       <SnapshotSchedule />
       <TabActivities />
