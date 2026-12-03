@@ -9,7 +9,7 @@ Settings deep review item 12A remainder. Two numbers of the operational-limits f
 
 ## How
 
-- Migration `1636_alert_lookback_hours` patches `ops_limits_catalogue()` in place, anchored on the first key of the list, idempotent (pattern of 0563, 0571, 0531). Mirror `db/sql/1636_alert_lookback_hours.sql` is byte-identical.
+- Migration `1251_alert_lookback_hours` patches `ops_limits_catalogue()` in place, anchored on the first key of the list, idempotent (pattern of 0563, 0571, 0531). Mirror `db/sql/1251_alert_lookback_hours.sql` is byte-identical.
 - Both services read through `limit()` in `src/ops/ops-limits.ts`; a change applies within 30 seconds.
 - UI: group `system` joins the Limits page groups; EN/AR labels and hints added. Mock catalogue gains the key.
 - Contract 0.15.1636: `OpsLimitItem.key` gains `jobs.alert_lookback_hours`, `OpsLimitItem.group` gains `system`. Additive; no operation changes.

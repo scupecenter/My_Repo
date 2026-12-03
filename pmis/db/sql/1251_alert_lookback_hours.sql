@@ -1,5 +1,5 @@
--- 1636_alert_lookback_hours: the failed-jobs lookback joins the operational limits, and the Online-now sessions listing reads the session idle setting (Settings deep review item 12A remainder).
--- Mirror: apps/api/prisma/migrations/1636_alert_lookback_hours/migration.sql (kept byte-identical).
+-- 1251_alert_lookback_hours: the failed-jobs lookback joins the operational limits, and the Online-now sessions listing reads the session idle setting (Settings deep review item 12A remainder).
+-- Mirror: apps/api/prisma/migrations/1251_alert_lookback_hours/migration.sql (kept byte-identical).
 --
 -- WHY. Two numbers of the same family sat in the code where a System Admin could not see or change them. The admin alerts strip looked back a hardcoded 24 hours for failed
 -- job runs; that becomes the limit jobs.alert_lookback_hours in the guarded setting ops.limits, edited in Settings > Security > Limits like every operational limit (0402),
