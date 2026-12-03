@@ -8,7 +8,8 @@
 -- admin_register_delete(p_key, p_reason, p_version) removes one custom register and what its life issued:
 --   1. the record locks and the records (register_records has no cascade from the definition, 0019; the locks restrict, 0103);
 --   2. the template versions and the upload/download template of the register (only an enabled register has them; the versions restrict, 0001);
---   3. the definition itself. Columns, register links and matrix rows go with it by the cascades of 0095, 0409, 0019 and 0020.
+--   3. the definition itself. Columns and register links go with it by the cascades of 0095, 0409 and 0019; its matrix cells are
+--      deleted first (0019's matrix_cells key has no delete cascade; the cell assignees follow their cells by the cascade of 0001).
 -- A register with import batches is refused (0037 restricts the batch rows): the import history is audit and is never deleted here.
 -- Record drafts of the register are left, as in the Settings data reset (0152).
 --
@@ -40,6 +41,7 @@ BEGIN
   DELETE FROM public.register_records r WHERE r.register_key = p_key;
   DELETE FROM public.template_versions v WHERE v.template_def_id IN (SELECT t.id FROM public.template_definitions t WHERE t.register_key = p_key);
   DELETE FROM public.template_definitions t WHERE t.register_key = p_key;
+  DELETE FROM public.matrix_cells c WHERE c.register_key = p_key;
   DELETE FROM public.register_definitions x WHERE x.register_key = p_key;
   IF d.enabled THEN PERFORM public.tpl_sync_all(); END IF;
   PERFORM public.log_audit_write('register_delete', 'register', p_key,
@@ -49,7 +51,7 @@ BEGIN
 END $$;
 
 -- the definer deletes through the door only; the batch rows stay insert-only for it
-GRANT DELETE ON public.register_record_locks, public.register_records, public.template_versions, public.template_definitions, public.register_definitions TO pmis_definer;
+GRANT DELETE ON public.register_record_locks, public.register_records, public.template_versions, public.template_definitions, public.register_definitions, public.matrix_cells TO pmis_definer;
 
 DO $$
 BEGIN
