@@ -14,6 +14,14 @@ export class TimeController {
   @Put('entries')
   entry(@Body() body: unknown) { return this.svc.setEntry(body); }
 
+  @Post('timer/start')
+  @HttpCode(200)
+  timerStart(@Body() body: unknown) { return this.svc.timerStart(body); }
+
+  @Post('timer/stop')
+  @HttpCode(200)
+  timerStop() { return this.svc.timerStop(); }
+
   @Post('week/submit')
   @HttpCode(200)
   submit(@Body() body: unknown) { return this.svc.submit(body); }

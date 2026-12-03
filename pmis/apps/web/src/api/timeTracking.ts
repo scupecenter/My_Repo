@@ -59,14 +59,10 @@ export const useSaveTimeEntry = (start: string) =>
   useWeekMutation(start, (v: { task_id: string; day: string; minutes: number; note?: string; billable?: boolean }) => api.put<TimeEntry>('/time/entries', { body: v }));
 export const useSubmitTimeWeek = (start: string) => useWeekMutation(start, () => api.post<TimeWeek>('/time/week/submit', { body: { week_start: start } }));
 
-/** The timer runs on this device only (no server state): start remembers the task and the time, stop turns the elapsed minutes into a normal entry for today. */
-const TIMER_KEY = 'pmis.time.timer';
+/** The timer lives on the server (one running timer per person, migration 1452): the week payload carries it, start/stop are these mutations. */
 export interface RunningTimer { task_id: string; started_at: string }
-export function readTimer(): RunningTimer | null {
-  try { const v = JSON.parse(localStorage.getItem(TIMER_KEY) ?? 'null') as RunningTimer | null; return v && typeof v.task_id === 'string' && typeof v.started_at === 'string' ? v : null; } catch { return null; }
-}
-export function startTimer(task_id: string): void { try { localStorage.setItem(TIMER_KEY, JSON.stringify({ task_id, started_at: new Date().toISOString() })); } catch { /* storage unavailable */ } }
-export function clearTimer(): void { try { localStorage.removeItem(TIMER_KEY); } catch { /* nothing to clear */ } }
+export const useStartTimer = (start: string) => useWeekMutation(start, (v: { task_id: string; note?: string }) => api.post('/time/timer/start', { body: v }));
+export const useStopTimer = (start: string) => useWeekMutation(start, () => api.post('/time/timer/stop', { body: {} }));
 /** Whole minutes since the timer started, at least 1. */
 export const timerMinutes = (t: RunningTimer, now = Date.now()): number => Math.max(1, Math.round((now - Date.parse(t.started_at)) / 60_000));
 

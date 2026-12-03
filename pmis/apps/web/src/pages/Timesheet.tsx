@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Copy, Download, Play, Square } from 'lucide-
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
-import { clearTimer, downloadTimeWeek, useDecideTimeWeek, useTimeSuggestions, useTimeTeam, fmtHours, readTimer, shiftWeek, startTimer, timerMinutes, useSaveTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf, type TimeTask, type TimeWeek } from '@/api/timeTracking';
+import { downloadTimeWeek, useDecideTimeWeek, useStartTimer, useStopTimer, useTimeSuggestions, useTimeTeam, fmtHours, shiftWeek, timerMinutes, useSaveTimeEntry, useSubmitTimeWeek, useTimeTrackingSettings, useTimeWeek, weekDays, weekStartOf, type TimeTask, type TimeWeek } from '@/api/timeTracking';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
@@ -22,7 +22,7 @@ export function Timesheet() {
   const start = shiftWeek(weekStartOf(today(), cfg.week_start), offset);
   const q = useTimeWeek(start, cfg.enabled);
   const save = useSaveTimeEntry(start), submit = useSubmitTimeWeek(start);
-  const [timer, setTimer] = useState(readTimer);
+  const startT = useStartTimer(start), stopT = useStopTimer(start);
   const [task, setTask] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -62,16 +62,15 @@ export function Timesheet() {
     const label = m.holiday ? t('tt.day_holiday', { name: (i18n.language === 'ar' && m.holiday.name_ar) || m.holiday.name }) : m.leave ? t('tt.day_leave', { kind: t(`absence.kind_${m.leave}`, { defaultValue: m.leave }) }) : t('tt.day_weekend');
     return <div className="text-xs font-normal text-mute" data-testid={`tt-mark-${d}`} data-kind={m.holiday ? 'holiday' : m.leave ? 'leave' : 'weekend'}>{label}</div>;
   };
+  const timer = w.timer;
   const cell = (id: string, day: string) => w.entries.find((e) => e.task_id === id && e.day === day)?.minutes ?? 0;
   const dayTotal = (day: string) => w.entries.filter((e) => e.day === day).reduce((a, e) => a + e.minutes, 0);
   const total = w.entries.reduce((a, e) => a + e.minutes, 0);
   const dayName = (d: string) => new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   const stop = () => {
     if (!timer) return;
-    const minutes = timerMinutes(timer), d = today();
-    const total = cell(timer.task_id, d) + minutes;
-    clearTimer(); setTimer(null);
-    run(save.mutateAsync({ task_id: timer.task_id, day: d, minutes: total, note: cfg.require_note ? note : undefined }).then(() => toast(t('tt.timer_stopped', { minutes }))));
+    const minutes = timerMinutes(timer);
+    run(stopT.mutateAsync(undefined).then(() => toast(t('tt.timer_stopped', { minutes }))));
   };
   const onCell = (id: string, day: string, raw: string) => {
     const hours = Number(raw.replace(',', '.'));
@@ -113,7 +112,7 @@ export function Timesheet() {
                   <option value="">{t('tt.pick_task')}</option>
                   {w.tasks.map((x) => <option key={x.id} value={x.id}>{x.code} {x.title}</option>)}
                 </select>
-                <button type="button" className="btn" data-testid="tt-timer-start" disabled={!task} onClick={() => { startTimer(task); setTimer(readTimer()); }}><Play size={14} aria-hidden /> {t('tt.start')}</button>
+                <button type="button" className="btn" data-testid="tt-timer-start" disabled={!task || startT.isPending} onClick={() => run(startT.mutateAsync({ task_id: task, note: note || undefined }))}><Play size={14} aria-hidden /> {t('tt.start')}</button>
               </>
             )}
           </div>
