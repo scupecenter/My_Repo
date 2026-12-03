@@ -15,7 +15,7 @@ interface SettingsJson {
   version: number;
   targets: { sites_per_batch: number | null; monthly_on_air: number | null };
   thresholds: Record<string, { green: number; amber: number }>;
-  tabs: Record<string, { order: string[]; hidden: string[] }>;
+  tabs: Record<string, { order: string[]; hidden: string[]; half?: string[]; sections?: Record<string, string> }>;
   stale_idle_days: number;
   updated_at: string | null;
   updated_by: string | null;
@@ -175,14 +175,14 @@ export class DashboardSettingsService {
     };
   }
 
-  /** GET /settings/dashboard/index-texts (0.15.1054) */
+  /** GET /settings/dashboard/index-texts (0.15.1051) */
   async getIndexTexts(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     const r = await this.db.tx.$queryRaw<{ j: IndexTextsJson }[]>`SELECT dash_index_texts_json() AS j`;
     return this.textsDto(r[0]!.j);
   }
 
-  /** PUT /settings/dashboard/index-texts (0.15.1054) */
+  /** PUT /settings/dashboard/index-texts (0.15.1051) */
   async putIndexTexts(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);

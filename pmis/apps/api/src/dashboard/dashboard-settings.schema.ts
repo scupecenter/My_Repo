@@ -6,6 +6,9 @@ const layout = z
   .object({
     order: z.array(code).max(60),
     hidden: z.array(code).max(60),
+    // DB-R: the default width (half) and the heading above a card, for everyone without a layout of their own
+    half: z.array(code).max(60).optional(),
+    sections: z.record(code, z.string().min(1).max(60)).optional(),
   })
   .strict();
 const whole = z.number().int().min(0).max(100000).nullable();
@@ -35,7 +38,7 @@ export const healthBandsPutSchema = z
   })
   .strict();
 
-/** PUT /settings/dashboard/index-texts body (contract 0.15.1054): the band edges and the wording of the SPI and CPI labels. The database checks the same rules again. */
+/** PUT /settings/dashboard/index-texts body (contract 0.15.1051): the band edges and the wording of the SPI and CPI labels. The database checks the same rules again. */
 const indexTextKeys = ["spi.ahead", "spi.on", "spi.behind", "spi.explain", "cpi.ahead", "cpi.on", "cpi.behind", "cpi.explain", "score.green.label", "score.green.explain", "score.amber.label", "score.amber.explain", "score.red.label", "score.red.explain"] as const;
 const indexTexts = z.record(z.enum(indexTextKeys), z.string().max(200));
 export const indexTextsPutSchema = z

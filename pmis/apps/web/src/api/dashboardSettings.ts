@@ -52,6 +52,31 @@ export function useSetSnapshotSchedule() {
   });
 }
 
+/** 0.15.1220: the Project Status activities the CW and TE dashboard tabs count. Kept in the setting dashboard.tab_activities. */
+export type TabActivities = S["TabActivities"];
+
+export const useTabActivities = () =>
+  useQuery({
+    queryKey: ["tabActivities"],
+    queryFn: () => api.get<TabActivities>("/settings/dashboard/tab-activities"),
+  });
+
+export function useSetTabActivities() {
+  const qc = useQueryClient();
+  return useMutation<
+    TabActivities,
+    ApiError,
+    { version: number; body: { cw: string[]; te: string[]; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/tab-activities", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["tabActivities"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
 /** 0.15.435 (settings review gap 8): the health index bands, green and amber. Kept in the setting dashboard.health_bands. */
 export type HealthBands = S["HealthBands"];
 
@@ -160,7 +185,7 @@ export function useSetForecastWindow() {
   });
 }
 
-/** 0.15.1054: the band edges and wording of the SPI and CPI labels. Kept in the setting dashboard.index_texts. */
+/** 0.15.1051: the band edges and wording of the SPI and CPI labels. Kept in the setting dashboard.index_texts. */
 export type IndexTextsSetting = S["IndexTexts"];
 
 export const useIndexTexts = () =>
@@ -183,3 +208,36 @@ export function useSetIndexTexts() {
     },
   });
 }
+/** 0.15.1190: where the dashboard progress curve reads its figures (snapshots, tasks or tasks plus the daily reports). Kept in the setting dashboard.curve_source. */
+export type CurveSource = S["CurveSource"];
+export type ProgressCurve = S["ProgressCurve"];
+
+export const useCurveSource = () =>
+  useQuery({
+    queryKey: ["curveSource"],
+    queryFn: () => api.get<CurveSource>("/settings/dashboard/curve-source"),
+  });
+
+export function useSetCurveSource() {
+  const qc = useQueryClient();
+  return useMutation<
+    CurveSource,
+    ApiError,
+    { version: number; body: { source: "snapshots" | "tasks" | "tasks_reports"; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/curve-source", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["curveSource"] });
+      void qc.invalidateQueries({ queryKey: ["progressCurve"] });
+    },
+  });
+}
+
+/** 0.15.1190: the curve points computed from task data (empty while the source is snapshots). */
+export const useProgressCurve = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["progressCurve"],
+    enabled,
+    queryFn: () => api.get<ProgressCurve>("/dashboard/progress-curve"),
+  });
