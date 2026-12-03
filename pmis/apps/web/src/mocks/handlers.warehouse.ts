@@ -15,10 +15,8 @@ const SEQ_EDITS = new Map<string, Record<string, unknown>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
 const GATE_LOG: { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type: string; doc_no: string | null; site_code: string | null }[] = [];
-const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; status: string; reason: string; movement_id: null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
 const RMA_SUPPLIERS = [{ id: '00000000-0000-4000-8000-0000000000a1', name: 'Acme Telecom Supply' }, { id: '00000000-0000-4000-8000-0000000000a2', name: 'Delta Cables' }];
 const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; item_name: string; qty: number; supplier: string; supplier_party_id: string | null; status: string; reason: string; movement_id: string | null; sent_on: string; resolved_on: null; resolution_note: null; version: number; created_at: string }[] = [];
-
 /** 1497: the valuation setting of the mock (off by default). */
 const VAL = { enabled: false, v: 1 };
 const VENDORS = new Map<number, { v: string | null; n: number }>();
@@ -200,7 +198,6 @@ export const warehouseHandlers = [
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!admin()) return problem(403, 'forbidden', 'Not allowed');
-    const b = (await request.json()) as { record_type?: string; doc_no?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
     const b = (await request.json()) as { record_type?: string; doc_no?: string; procurement_order_id?: string; lines?: { item_id: string; qty: number; unit_cost?: number | null; serials?: string[] }[] };
     if (!['pl', 'open'].includes(b.record_type ?? '')) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'not_in_list' }] });
     const lines = b.lines ?? [];
