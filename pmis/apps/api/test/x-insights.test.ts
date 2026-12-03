@@ -156,7 +156,7 @@ describe('X4 report per person and per team', () => {
     const reportsOnly = await actor(app, db, { level: 'view', grants: G('reports', 'view'), regions: [R7], modules: null });
     expect((await reportsOnly.api.call('get', '/reports/time-in-state')).status).toBe(403);
     const r = await reports();
-    for (const q of ['group_by=x', 'region_id=0', 'region_id=8', 'region_id=abc', 'from=2026-13-40', 'from=02/01/2026', 'to=yesterday']) {
+    for (const q of ['group_by=x', 'region_id=0', 'region_id=100', 'region_id=abc', 'from=2026-13-40', 'from=02/01/2026', 'to=yesterday']) {
       expect((await r.api.call('get', `/reports/time-in-state?${q}`)).status, q).toBe(422);
     }
   });
@@ -258,7 +258,7 @@ describe('X5 workload', () => {
     const reportsOnly = await actor(app, db, { level: 'view', grants: G('reports', 'view'), regions: [R7], modules: null });
     expect((await reportsOnly.api.call('get', '/reports/workload')).status).toBe(403);
     const r = await reports();
-    for (const q of ['region_id=0', 'region_id=8', 'region_id=x']) expect((await r.api.call('get', `/reports/workload?${q}`)).status, q).toBe(422);
+    for (const q of ['region_id=0', 'region_id=100', 'region_id=x']) expect((await r.api.call('get', `/reports/workload?${q}`)).status, q).toBe(422);
   });
 });
 
