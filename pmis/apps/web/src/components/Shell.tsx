@@ -262,8 +262,8 @@ function ShellFrame() {
       </>}
       {drawer && (
         <div className="fixed inset-0 z-50 md:hidden" data-testid="sidebar-drawer-root">
-          <button className="absolute inset-0 bg-scrim" aria-label={t('nav.close_menu')} tabIndex={-1} onClick={() => setDrawer(false)} />
-          <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col border-e border-line bg-card">
+          <button className="mo-overlay absolute inset-0 bg-scrim" data-state="open" aria-label={t('nav.close_menu')} tabIndex={-1} onClick={() => setDrawer(false)} />
+          <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="motion-slide-in absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col border-e border-line bg-card">
             <div className="flex items-center justify-between pe-2">
               <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{t('app.name')}</div>
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
