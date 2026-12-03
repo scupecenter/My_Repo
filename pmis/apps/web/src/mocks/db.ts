@@ -206,12 +206,6 @@ export function initLoginCard() {
     frozen: false, frozen_until: null as string | null, frozen_contact_url: '',
   };
 }
-type CapacityState = { skills: { code: string; name_en: string; name_ar: string }[]; crews: { id: string; region_id: number; name: string; size: number; skills: string[] }[]; efforts: { task_code: string; skill: string; person_days: number }[]; days_per_week: number; utilization_pct: number; horizon_weeks: number; version: number; updated_at: string | null; updated_by: null | { id: string; display_name: string; employee_id: string | null } };
-function initCapacityPlan(): CapacityState {
-  return { skills: [], crews: [], efforts: [], days_per_week: 5, utilization_pct: 80, horizon_weeks: 8, version: 1, updated_at: null, updated_by: null };
-}
-/** 0.15.595: the capacity planning settings (older saved mock states have none). */
-export const capacityPlan = () => (db().capacityPlan ??= initCapacityPlan());
 /** 0828: the background image slots (1 to 6) kept by the mock; the bytes stay in uiAssetBytes. */
 export const loginBgSlots = () => { const c = loginPage() as unknown as { bg_slots?: { slot: number; version: number; mime: string; enabled: boolean }[] }; return (c.bg_slots ??= []); }
 /** 0.15.97: the login page settings (older saved mock states have none). */
