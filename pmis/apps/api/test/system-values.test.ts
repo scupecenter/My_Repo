@@ -9,6 +9,21 @@ const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2785_sys
 const mirror = readFileSync(join(root, 'db', 'sql', '2785_system_values_timing.sql'), 'utf8');
 const catalogue = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(mig)![1]!) as { group: string; key: string; kind: string; min: number; max: number; default: unknown }[];
 
+const calc = readFileSync(join(root, 'db', 'sql', '2787_system_values_calc.sql'), 'utf8');
+const calcMirror = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2787_system_values_calc', 'migration.sql'), 'utf8');
+
+describe('system values, calc group (migration 2787)', () => {
+  it('mirror is identical, the catalogue keeps the timing rows and adds the five calc keys, and no table is created', () => {
+    expect(calcMirror).toBe(calc);
+    const cat = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(calc)![1]!) as { group: string; key: string; kind: string; default: unknown }[];
+    expect(cat.filter((c) => c.group === 'timing').map((c) => c.key).sort()).toEqual(catalogue.map((c) => c.key).sort());
+    expect(cat.filter((c) => c.group === 'calc').map((c) => c.key).sort()).toEqual(['calc.baseline_include_d1', 'calc.gate_lock_exempt_tasks', 'calc.milestone_ge_gate', 'calc.milestone_manual', 'calc.rfi_not_before_gate']);
+    expect(cat.find((c) => c.key === 'calc.milestone_manual')!.default).toEqual(['MS4']);
+    expect(calc).not.toMatch(/CREATE TABLE/i);
+    expect(calc).toContain("calc_require_admin('admin.settings', true)");
+  });
+});
+
 describe('system values', () => {
   it('the migration and its mirror are identical', () => {
     expect(mig).toBe(mirror);
