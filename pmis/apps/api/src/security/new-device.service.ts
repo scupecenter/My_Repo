@@ -12,7 +12,6 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { MailService } from '../mail/mail.service';
 
@@ -58,16 +57,13 @@ export class NewDeviceService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
-    private readonly access: AccessService,
     private readonly limiter: RateLimiter,
     private readonly mail: MailService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   // ------------------------------------------------------------------ admin side
-  /** GET /settings/new-device-code (a security settings page: admins and allowed roles only, N-050) */
   async getSetting(): Promise<NewDeviceSettingDto> {
-    await this.access.requireSecuritySettingsView();
     const rows = await this.db.tx.$queryRaw<{ r: Omit<NewDeviceSettingDto, 'mail_ready'> }[]>(Prisma.sql`SELECT new_device_code_state() AS r`);
     return { ...rows[0]!.r, mail_ready: this.mail.enabled };
   }

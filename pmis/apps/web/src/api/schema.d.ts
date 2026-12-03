@@ -8740,51 +8740,18 @@ export interface paths {
          * @description The recent `record_view` rows (newest first, at most 500), optionally one entity type. Rows exist only for the types the setting records.
         get: operations["getViewLog"];
     "/settings/security-pages-access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * May the caller open the security settings pages? (0.15.893)
          * @description Every signed-in user may read it; it answers `may_view` only. The web hides Settings > Security when it is false. N-050 (migration 0893).
-         */
         get: operations["getSecurityPagesAccess"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/security-role-access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
          * The roles allowed to open the security settings pages (0.15.893)
          * @description System Admin or a delegate of `settings` edit (403 `action_forbidden` otherwise). Lists every active role with its `allowed` flag (setting `security.settings_roles`, empty by default). N-050 (migration 0893).
-         */
         get: operations["getSecurityRoleAccess"];
-        /**
          * Set the roles allowed to open the security settings pages (System Admin, reason, step-up, If-Match, audited) (0.15.893)
          * @description System Admin only (403 `action_forbidden` otherwise, a delegate included). A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412)
          *     are required. Every id must be an active role (422 `unknown`). Saving the list already in force is 409 `invalid_transition`. Audited
          *     `security_settings_roles_update` with before and after. N-050 (migration 0893).
-         */
         put: operations["setSecurityRoleAccess"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/support-access": {
         parameters: {
             query?: never;
@@ -16596,9 +16563,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
-         * The API token setting (System Admin only) (0.15.731)
-         * @description System Admin only (403 otherwise). `enabled` is `false` until a System Admin turns it on. `scopes` lists the scopes a token may have.
+         * Stop an API token at once (its owner or a System Admin, reason) (0.15.731)
+         * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
          */
         get: operations["getApiTokenSetting"];
          * Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731)
@@ -16650,11 +16619,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Stop an API token at once (its owner or a System Admin, reason) (0.15.731)
-         * @description Revoking a token that is already revoked is 409 `invalid_transition`. Audited `api_token_revoked`.
+         * The API token setting (System Admin only) (0.15.731)
+         * @description System Admin only (403 otherwise). `enabled` is `false` until a System Admin turns it on. `scopes` lists the scopes a token may have.
          */
         post: operations["revokeApiToken"];
          * The API token setting (System Admin only) (0.15.731)
@@ -16662,6 +16629,8 @@ export interface paths {
         get: operations["getApiTokenSetting"];
          * Turn API tokens on or off and set the limits (System Admin, reason, step-up, If-Match, audited) (0.15.731)
          * @description Reason (3+ characters), a step-up and `If-Match` are required. `max_days` is 1 to 365, `max_per_user` 1 to 50. Saving the values already in force is 409 `invalid_transition`. Audited `api_tokens_update`. Turning it off stops every token at once.
+        /**
+         */
         put: operations["setApiTokenSetting"];
         post?: never;
         delete?: never;
@@ -16674,19 +16643,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
-        ApiTokenSetting: {
-            enabled: boolean;
-            max_days: number;
-            max_per_user: number;
-            scopes: string[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            can_edit: boolean;
-        };
         /** @description 0.15.731. A personal API token. The secret is never part of it. */
         ApiToken: {
             /** Format: uuid */
@@ -16706,6 +16662,19 @@ export interface components {
             owner?: components["schemas"]["UserRef"] | null;
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
+        };
+        /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
+        ApiTokenSetting: {
+            enabled: boolean;
+            max_days: number;
+            max_per_user: number;
+            scopes: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
         };
         LinkFillField: {
             code: string;
@@ -25757,36 +25726,6 @@ export interface components {
             templates: boolean;
             uploaded_files: boolean;
             generated_documents: boolean;
-        };
-        /** @description 0.15.893. May the caller open the security settings pages (N-050, migration 0893). */
-        SecurityPagesAccess: {
-            /** @description true for a System Admin, a settings editor, or a holder of an allowed role. */
-            may_view: boolean;
-        };
-        /** @description 0.15.893. One role of the security pages allowlist. */
-        SecurityRoleAccessRole: {
-            /** Format: uuid */
-            id: string;
-            code: string;
-            name_en: string;
-            name_ar?: string | null;
-            /** @description true: holders of this role may open the security settings pages although they only view. */
-            allowed: boolean;
-        };
-        /** @description 0.15.893. The security pages allowlist (setting `security.settings_roles`, migration 0893). */
-        SecurityRoleAccess: {
-            roles: components["schemas"]["SecurityRoleAccessRole"][];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-            /** @description The ETag value. */
-            version: number;
-            /** @description A System Admin only. */
-            can_edit: boolean;
-        };
-        SecurityRoleAccessInput: components["schemas"]["WithReason"] & {
-            /** @description Every id must be an active role. */
-            allowed_role_ids: string[];
         };
         /** @description 0.15.190. The admin lock keys (setting `security.locks`, migration 0290). */
         SecurityLocks: {
@@ -46982,83 +46921,13 @@ export interface operations {
             /** @description The rows. */
                     "application/json": components["schemas"]["ViewLog"];
     getSecurityPagesAccess: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The caller's access. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["SecurityPagesAccess"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getSecurityRoleAccess: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
             /** @description The roles and the version. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
                     "application/json": components["schemas"]["SecurityRoleAccess"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     setSecurityRoleAccess: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
                 "application/json": components["schemas"]["SecurityRoleAccessInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SecurityRoleAccess"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getSupportAccess: {
         parameters: {
             query?: never;
@@ -60999,6 +60868,28 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
     createApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+        responses: {
+            /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                    "application/json": components["schemas"]["ApiToken"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+    createApiToken: {
             path?: never;
         requestBody?: never;
             /** @description The setting. */
@@ -61010,6 +60901,7 @@ export interface operations {
                     days: number;
             /** @description Created. */
             201: {
+        };
                     "application/json": {
                         token: components["schemas"]["ApiToken"];
                         /** @description Shown once. */
@@ -61022,6 +60914,23 @@ export interface operations {
                         enabled: boolean;
                         max_days: number;
                         items: components["schemas"]["ApiToken"][];
+                    };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        parameters: {
+            header?: never;
+            path?: never;
+            cookie?: never;
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                content: {
+                    "application/json": {
+                        scopes: string[];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -61066,7 +60975,7 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    listApiTokens: {
+    getApiTokenSetting: {
         parameters: {
             query?: {
                 all?: "1";
@@ -61079,9 +60988,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Tokens. */
+            /** @description The setting. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -61113,19 +61023,15 @@ export interface operations {
                     name: string;
                     scopes: string[];
                     days: number;
-                };
         responses: {
             /** @description Created. */
             201: {
                 headers: {
                     [name: string]: unknown;
-                };
-                content: {
                     "application/json": {
                         token: components["schemas"]["ApiToken"];
                         /** @description Shown once. */
                         secret: string;
-                    };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
@@ -61139,18 +61045,4 @@ export interface operations {
             200: {
                     "application/json": components["schemas"]["ApiToken"];
             404: components["responses"]["NotFound"];
-        };
-        parameters: {
-            query?: never;
-            header?: never;
-            cookie?: never;
-        requestBody: {
-            content: {
-        responses: {
-                headers: {
-                    [name: string]: unknown;
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
 }

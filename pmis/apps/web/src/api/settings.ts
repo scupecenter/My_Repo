@@ -7,7 +7,7 @@ import type { LoginPageInput, OpsLimits, TrainingMode, PasskeyItem, PasskeySetti
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
+import type { DuplicateRowsSettings } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -146,15 +146,6 @@ export const useSetSecurityLocks = () => {
   const qc = useQueryClient();
   return useMutation<SecurityLocks, ApiError, { version: number; block_public_sharing: boolean; disable_export: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/security-locks', { version, body }), onSettled: () => refresh(qc, 'security-locks'),
-  });
-};
-/** 0.15.893 (migration 0893, N-050): may the signed-in user open the security settings pages, and the per-role allowlist a System Admin manages. */
-export const useSecurityPagesAccess = () => useQuery({ queryKey: ['security-pages-access'], queryFn: () => api.get<SecurityPagesAccess>('/settings/security-pages-access') });
-export const useSecurityRoleAccess = () => useQuery({ queryKey: ['security-role-access'], queryFn: () => api.get<SecurityRoleAccess>('/settings/security-role-access') });
-export const useSetSecurityRoleAccess = () => {
-  const qc = useQueryClient();
-  return useMutation<SecurityRoleAccess, ApiError, { version: number; allowed_role_ids: string[]; reason: string }>({
-    mutationFn: ({ version, ...body }) => api.put('/settings/security-role-access', { version, body }), onSettled: () => refresh(qc, 'security-role-access', 'security-pages-access'),
   });
 };
 /** 0.15.193 (migration 0293): the download lock categories (setting security.download_locks): templates, uploaded files, generated documents. */

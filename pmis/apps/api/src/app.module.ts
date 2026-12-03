@@ -192,8 +192,6 @@ import { FileLimitsService } from './file-limits/file-limits.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
 import { SecurityLocksController } from './security/security-locks.controller';
-import { SecurityPagesController } from './security/security-pages.controller';
-import { SecurityPagesService } from './security/security-pages.service';
 import { SecurityLocksService } from './security/security-locks.service';
 import { DownloadLocksController } from './security/download-locks.controller';
 import { DownloadLocksService } from './security/download-locks.service';
@@ -385,7 +383,6 @@ TrainingModeController, DashboardController, DashboardSharesController, Dashboar
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
-      SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
