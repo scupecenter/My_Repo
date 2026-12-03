@@ -28,7 +28,7 @@ jobs:
   api:
     name: API (typecheck, lint, build, tests on PostgreSQL 16)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
@@ -98,7 +98,7 @@ jobs:
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, pinned by commit (S-5)
 
@@ -219,15 +219,19 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/install-ubuntu.sh tools/install/update.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
+        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
         run: tools/install/test-nginx-headers.sh
 
+      - name: Rollback script (P7)
+        working-directory: pmis
+        run: tools/install/test-rollback.sh
+
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/install-ubuntu.sh tools/install/update.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
+        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
 
       - name: Neutral names in live docs
         working-directory: pmis

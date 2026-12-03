@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
@@ -10,18 +10,6 @@ import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
-import { PeopleAdminLayout } from '@/components/PeopleAdmin';
-import { Approvals } from '@/pages/Approvals';
-import { Field } from '@/pages/Field';
-import { Inbox } from '@/pages/Inbox';
-import { LinkProposals } from '@/pages/LinkProposals';
-import { StatusUpdates } from '@/pages/StatusUpdates';
-import { CompanyRecords } from '@/pages/CompanyRecords';
-import { Workload } from '@/pages/Workload';
-import { Capacity } from '@/pages/Capacity';
-import { Dashboard } from '@/pages/Dashboard';
-import { SharedDashboard } from '@/components/DashboardShare';
-import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
 import { EmployeeId } from '@/pages/EmployeeId';
@@ -29,55 +17,73 @@ import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
-import { MatrixPage } from '@/pages/Matrix';
-import { MyWork } from '@/pages/MyWork';
-import { DailyPlan } from '@/pages/DailyPlan';
-import { RegisterPage, RegisterRecordPage } from '@/pages/Register';
-import { Companies } from '@/pages/Companies';
-import { RegisterBatch } from '@/pages/RegisterBatch';
-import { DataHubPage } from '@/pages/DataHub';
-import { FinanceHubPage } from '@/pages/FinanceHub';
-import { CustomRegistersHub } from './pages/CustomRegistersHub';
-import { TemplatesPage } from '@/pages/Templates';
-import { LibraryForms } from '@/pages/library/Forms';
-import { LibraryTemplates } from '@/pages/library/Templates';
-import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
-import { LibraryMedia } from '@/pages/library/Media';
-import { ReconciliationPage } from '@/pages/Reconciliation';
-import { AsBuiltItems } from '@/pages/AsBuiltItems';
-import { MenuGroup } from './pages/MenuGroup';
-import { Warehouse } from '@/pages/Warehouse';
-import { Site } from '@/pages/Site';
-import { Sites } from '@/pages/Sites';
-import { NewSite } from '@/pages/NewSite';
-import { Absence } from '@/pages/Absence';
-import { AnnouncementResults } from '@/pages/AnnouncementResults';
-import { Announcements } from '@/pages/Announcements';
-import { Messages } from '@/pages/Messages';
-import { Delegation } from '@/pages/Delegation';
-import { Groups } from '@/pages/Groups';
-import { MyLabels } from '@/pages/MyLabels';
-import { Assignments } from '@/pages/Assignments';
-import { Profiles } from '@/pages/Profiles';
-import { Roles } from '@/pages/Roles';
-import { UserDetailPage } from '@/pages/UserDetail';
-import { Users } from '@/pages/Users';
 import { Pending } from '@/pages/Pending';
-import { Profile } from '@/pages/Profile';
-import { WhatsNew } from '@/pages/WhatsNew';
-import { Guide } from '@/pages/Guide';
-import { SecurityLog } from '@/pages/SecurityLog';
-import { ActivityReport } from '@/pages/logs/ActivityReport';
-import { AuditLog } from '@/pages/logs/AuditLog';
-import { FieldChanges } from '@/pages/logs/FieldChanges';
-import { Deployments, JobRuns } from '@/pages/logs/JobRuns';
-import { OnlineSessions } from '@/pages/logs/OnlineSessions';
-import { SecurityAlerts } from '@/pages/logs/SecurityAlerts';
-import { MailDelivery } from '@/pages/logs/MailDelivery';
-import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
-import { SystemLog } from '@/pages/logs/SystemLog';
-import { SettingsRoutes } from '@/pages/settings/Settings';
 import { FaviconSync } from '@/components/PublicLogo';
+
+/* N-020: every page behind the shell loads as its own chunk; the login and session-gate screens stay in the entry chunk. */
+const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
+const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
+const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
+const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
+const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
+const StatusUpdates = lazy(() => import('@/pages/StatusUpdates').then((m) => ({ default: m.StatusUpdates })));
+const Workload = lazy(() => import('@/pages/Workload').then((m) => ({ default: m.Workload })));
+const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
+const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const SharedDashboard = lazy(() => import('@/components/DashboardShare').then((m) => ({ default: m.SharedDashboard })));
+const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
+const MatrixPage = lazy(() => import('@/pages/Matrix').then((m) => ({ default: m.MatrixPage })));
+const MyWork = lazy(() => import('@/pages/MyWork').then((m) => ({ default: m.MyWork })));
+const DailyPlan = lazy(() => import('@/pages/DailyPlan').then((m) => ({ default: m.DailyPlan })));
+const RegisterPage = lazy(() => import('@/pages/Register').then((m) => ({ default: m.RegisterPage })));
+const RegisterRecordPage = lazy(() => import('@/pages/Register').then((m) => ({ default: m.RegisterRecordPage })));
+const Companies = lazy(() => import('@/pages/Companies').then((m) => ({ default: m.Companies })));
+const RegisterBatch = lazy(() => import('@/pages/RegisterBatch').then((m) => ({ default: m.RegisterBatch })));
+const CompanyPage = lazy(() => import('@/pages/CompanyPage').then((m) => ({ default: m.CompanyPage })));
+const DataHubPage = lazy(() => import('@/pages/DataHub').then((m) => ({ default: m.DataHubPage })));
+const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
+const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
+const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
+const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
+const LibraryForms = lazy(() => import('@/pages/library/Forms').then((m) => ({ default: m.LibraryForms })));
+const LibraryTemplates = lazy(() => import('@/pages/library/Templates').then((m) => ({ default: m.LibraryTemplates })));
+const ArchiveList = lazy(() => import('@/pages/library/Archive').then((m) => ({ default: m.ArchiveList })));
+const LibraryArchive = lazy(() => import('@/pages/library/Archive').then((m) => ({ default: m.LibraryArchive })));
+const LibraryMedia = lazy(() => import('@/pages/library/Media').then((m) => ({ default: m.LibraryMedia })));
+const ReconciliationPage = lazy(() => import('@/pages/Reconciliation').then((m) => ({ default: m.ReconciliationPage })));
+const AsBuiltItems = lazy(() => import('@/pages/AsBuiltItems').then((m) => ({ default: m.AsBuiltItems })));
+const MenuGroup = lazy(() => import('./pages/MenuGroup').then((m) => ({ default: m.MenuGroup })));
+const Warehouse = lazy(() => import('@/pages/Warehouse').then((m) => ({ default: m.Warehouse })));
+const Site = lazy(() => import('@/pages/Site').then((m) => ({ default: m.Site })));
+const Sites = lazy(() => import('@/pages/Sites').then((m) => ({ default: m.Sites })));
+const NewSite = lazy(() => import('@/pages/NewSite').then((m) => ({ default: m.NewSite })));
+const Absence = lazy(() => import('@/pages/Absence').then((m) => ({ default: m.Absence })));
+const AnnouncementResults = lazy(() => import('@/pages/AnnouncementResults').then((m) => ({ default: m.AnnouncementResults })));
+const Announcements = lazy(() => import('@/pages/Announcements').then((m) => ({ default: m.Announcements })));
+const Messages = lazy(() => import('@/pages/Messages').then((m) => ({ default: m.Messages })));
+const Delegation = lazy(() => import('@/pages/Delegation').then((m) => ({ default: m.Delegation })));
+const Groups = lazy(() => import('@/pages/Groups').then((m) => ({ default: m.Groups })));
+const MyLabels = lazy(() => import('@/pages/MyLabels').then((m) => ({ default: m.MyLabels })));
+const Assignments = lazy(() => import('@/pages/Assignments').then((m) => ({ default: m.Assignments })));
+const Profiles = lazy(() => import('@/pages/Profiles').then((m) => ({ default: m.Profiles })));
+const Roles = lazy(() => import('@/pages/Roles').then((m) => ({ default: m.Roles })));
+const UserDetailPage = lazy(() => import('@/pages/UserDetail').then((m) => ({ default: m.UserDetailPage })));
+const Users = lazy(() => import('@/pages/Users').then((m) => ({ default: m.Users })));
+const Profile = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.Profile })));
+const WhatsNew = lazy(() => import('@/pages/WhatsNew').then((m) => ({ default: m.WhatsNew })));
+const Guide = lazy(() => import('@/pages/Guide').then((m) => ({ default: m.Guide })));
+const SecurityLog = lazy(() => import('@/pages/SecurityLog').then((m) => ({ default: m.SecurityLog })));
+const ActivityReport = lazy(() => import('@/pages/logs/ActivityReport').then((m) => ({ default: m.ActivityReport })));
+const AuditLog = lazy(() => import('@/pages/logs/AuditLog').then((m) => ({ default: m.AuditLog })));
+const FieldChanges = lazy(() => import('@/pages/logs/FieldChanges').then((m) => ({ default: m.FieldChanges })));
+const Deployments = lazy(() => import('@/pages/logs/JobRuns').then((m) => ({ default: m.Deployments })));
+const JobRuns = lazy(() => import('@/pages/logs/JobRuns').then((m) => ({ default: m.JobRuns })));
+const OnlineSessions = lazy(() => import('@/pages/logs/OnlineSessions').then((m) => ({ default: m.OnlineSessions })));
+const SecurityAlerts = lazy(() => import('@/pages/logs/SecurityAlerts').then((m) => ({ default: m.SecurityAlerts })));
+const MailDelivery = lazy(() => import('@/pages/logs/MailDelivery').then((m) => ({ default: m.MailDelivery })));
+const IntegrityRuns = lazy(() => import('@/pages/logs/IntegrityRuns').then((m) => ({ default: m.IntegrityRuns })));
+const SystemLog = lazy(() => import('@/pages/logs/SystemLog').then((m) => ({ default: m.SystemLog })));
+const SettingsRoutes = lazy(() => import('@/pages/settings/Settings').then((m) => ({ default: m.SettingsRoutes })));
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
 export function SettingsAlias() {
@@ -127,11 +133,11 @@ function GuestOrStaff() {
   if (me.isLoading || !me.data) return null;
   if (guestAssignment(me.data)) {
     return (
-      <Routes>
+      <Suspense fallback={null}><Routes>
         <Route path="portal" element={<Portal me={me.data} />} />
         <Route path="change-password" element={<ChangePassword />} />
         <Route path="*" element={<Navigate to="/portal" replace />} />
-      </Routes>
+      </Routes></Suspense>
     );
   }
   return staffRoutes();
@@ -139,7 +145,7 @@ function GuestOrStaff() {
 
 function staffRoutes() {
   return (
-    <Routes>
+    <Suspense fallback={null}><Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
         <Route path="change-password" element={<ChangePassword />} />
@@ -155,7 +161,7 @@ function staffRoutes() {
         <Route path="workload" element={<Workload />} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
-        <Route path="companies/:id" element={<CompanyRecords />} />
+        <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
@@ -172,6 +178,7 @@ function staffRoutes() {
         <Route path="as-built/items" element={<AsBuiltItems />} />
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
+        <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="templates" element={<TemplatesPage />} />
@@ -217,7 +224,7 @@ function staffRoutes() {
         <Route path="settings/*" element={<SettingsAlias />} />
         <Route path="*" element={<Soon />} />
       </Route>
-    </Routes>
+    </Routes></Suspense>
   );
 }
 
@@ -231,7 +238,7 @@ export function App() {
   return (
     <>
     <FaviconSync />
-    <Routes>
+    <Suspense fallback={null}><Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
@@ -240,7 +247,7 @@ export function App() {
       {USE_MOCKS && <Route path="/mock-m365" element={<MockM365 />} />}
       {USE_MOCKS && <Route path="/mock-m365/step-up" element={<MockStepUp />} />}
       <Route path="/*" element={<Gate />} />
-    </Routes>
+    </Routes></Suspense>
     </>
   );
 }
