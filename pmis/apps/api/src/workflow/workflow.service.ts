@@ -294,7 +294,6 @@ export class WorkflowService {
                 AND w.level >= 2 AND w.created_at <= c.converted_at) AS previous_path
       FROM workflow_steps w WHERE w.task_id = ${taskId}::uuid ${after} ORDER BY w.created_at, w.id LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
-    const recordRefs = await readRecordRefs(this.db.tx, ids);
     const refs = await this.view.userRefs([...new Set(page.flatMap((r) => [r.acted_by, r.on_behalf_of]).filter((x): x is string => !!x))]);
     const last = page[page.length - 1];
     return {
@@ -336,6 +335,7 @@ export class WorkflowService {
       this.db.tx.$queryRaw<{ comment_id: string; emoji: string; user_id: string }[]>(
         Prisma.sql`SELECT comment_id::text AS comment_id, emoji, user_id::text AS user_id FROM comment_reactions WHERE comment_id = ANY(${ids}::uuid[])`),
     ]);
+    const recordRefs = await readRecordRefs(this.db.tx, ids);
     const refs = await this.view.userRefs([
       ...new Set([...rows.map((r) => r.author_id), ...mentions.map((m) => m.user_id), ...rows.map((r) => r.resolved_by).filter((x): x is string => !!x)]),
     ]);
