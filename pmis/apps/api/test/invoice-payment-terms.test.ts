@@ -63,4 +63,11 @@ describe('payment terms', () => {
     expect(cleared.status).toBe(200);
     expect(cleared.body.data.due_date).toBeUndefined();
   });
+
+  it('carries the payment terms column in the Procurement import template (tpl_columns default, 0095 in_template)', async () => {
+    const { rows } = await db.query<{ cols: { code: string; header: string }[] }>(`SELECT public.tpl_columns('procurement') AS cols`);
+    const col = rows[0].cols.find((c) => c.code === 'payment_terms_days');
+    expect(col).toBeDefined();
+    expect(col!.header).toBe('Payment terms (days)');
+  });
 });
