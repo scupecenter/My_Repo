@@ -60,9 +60,15 @@ export class WeeklyDraftService {
     const issues = await this.db.tx.$queryRaw<IssueDto[]>(Prisma.sql`
       SELECT i.id::text, i.title, i.status::text, i.raised_date::text,
              (public.cal_today() - i.raised_date)::int AS age_days,
-             coalesce(u.display_name, i.owner_text) AS owner
-      FROM issues i LEFT JOIN users u ON u.id = i.owner_id
-      WHERE i.site_id = ${siteId}::uuid AND i.status IN ('open', 'in_progress')
+             coalesce(u.display_name, i.data ->> 'owner_text') AS owner
+      FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.data,
+              coalesce(r.data ->> 'pending_issue', '?') AS title,
+              public.p4a_status(r.data ->> 'issue_status')::text AS status,
+              public.p4a_date(r.data ->> 'raised_date') AS raised_date,
+              CASE WHEN r.data ->> 'owner_user' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (r.data ->> 'owner_user')::uuid END AS owner_id
+            FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND r.site_id IS NOT NULL ORDER BY r.entity_id, r.version DESC) i
+      LEFT JOIN users u ON u.id = i.owner_id
+      WHERE i.site_id = ${siteId}::uuid AND i.raised_date IS NOT NULL AND i.status IN ('open', 'in_progress')
       ORDER BY i.raised_date, i.id`);
 
     // the stopped-at row of 0.15.87 for this one site (computed, never stored): the latest late or blocked open task in workflow order

@@ -165,8 +165,12 @@ export class DashboardExtrasService {
       ${scope === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${scope}::int[]))`}
       ${region ? Prisma.sql`AND (r.is_global OR r.region_id = ${region})` : Prisma.empty}`;
     const rows = await this.db.tx.$queryRaw<RiskRow[]>(Prisma.sql`
-      SELECT r.risk_code, r.statement, r.probability, r.impact, r.status::text AS status, r.risk_owner, r.region_id, r.is_global
-      FROM risks r WHERE r.status IN ('open', 'in_progress') ${where}`);
+      SELECT r.data ->> 'risk_id' AS risk_code, r.data ->> 'risk_statement' AS statement,
+        public.p4a_num(r.data -> 'probability')::int AS probability, public.p4a_num(r.data -> 'impact')::int AS impact,
+        public.p4a_status(r.data ->> 'status')::text AS status, r.data ->> 'risk_owner' AS risk_owner, r.region_id, r.is_global
+      FROM (SELECT DISTINCT ON (x.entity_id) x.entity_id, x.region_id, x.is_global, x.data FROM register_records x WHERE x.register_key = 'risks' AND x.state = 'approved' ORDER BY x.entity_id, x.version DESC) r
+      WHERE public.p4a_num(r.data -> 'probability') IS NOT NULL AND public.p4a_num(r.data -> 'impact') IS NOT NULL
+        AND public.p4a_status(r.data ->> 'status')::text IN ('open', 'in_progress') ${where}`);
     const matrix = buildRiskMatrix(
       rows.map((r) => ({ probability: r.probability, impact: r.impact })),
     );

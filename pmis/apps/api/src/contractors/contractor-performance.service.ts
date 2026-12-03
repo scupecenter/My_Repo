@@ -114,8 +114,10 @@ export class ContractorPerformanceService {
         : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`
       WITH cfg AS (SELECT closed_order_statuses AS cl FROM contractor_rules LIMIT 1),
-      iss AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE status::text <> 'closed'))::int AS open, coalesce(sum(delay_days), 0)::int AS delay
-              FROM issues WHERE party_id IS NOT NULL ${inPhase('site_id')} GROUP BY party_id),
+      iss AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE status <> 'closed'))::int AS open, 0::int AS delay
+              FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id, r.site_id, r.external_party_id AS party_id, public.p4a_status(r.data ->> 'issue_status')::text AS status
+                    FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND r.site_id IS NOT NULL AND public.p4a_date(r.data ->> 'raised_date') IS NOT NULL ORDER BY r.entity_id, r.version DESC) i
+              WHERE party_id IS NOT NULL ${inPhase('site_id')} GROUP BY party_id), -- no flow ever wrote issues.delay_days, so the sum was always 0; the register has no such field and the parity is a literal 0
       sn AS (SELECT responsible_party_id AS party_id, count(*)::int AS total,
                     (count(*) FILTER (WHERE status::text NOT IN ('closed', 'cancelled')))::int AS open,
                     (count(*) FILTER (WHERE target_date IS NOT NULL AND ((status::text NOT IN ('closed', 'cancelled') AND target_date < CURRENT_DATE)
