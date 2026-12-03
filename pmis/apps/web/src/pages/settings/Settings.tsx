@@ -106,6 +106,7 @@ import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { BiFeed } from './BiFeed';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
+
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
