@@ -52,7 +52,7 @@ export function HandoverAutogenCard() {
                   <label key={s} className="flex items-center gap-1 text-sm">
                     <input type="checkbox" data-testid={`handover-stream-${r.template_code}-${s}`} checked={r.streams.includes(s)} disabled={!cur.can_edit}
                       onChange={(e) => upd(i, { streams: STREAMS.filter((x) => (x === s ? e.target.checked : r.streams.includes(x))) })} />
-                    {s}
+                    {s === 'TE' ? 'TE (TI)' : s}
                   </label>
                 ))}
                 {cur.can_edit && <button className="btn min-h-11" aria-label={t('common.remove')} data-testid={`handover-remove-${r.template_code}`} onClick={() => setRules(list.filter((_, k) => k !== i))}><Trash2 size={14} /></button>}
