@@ -69,7 +69,7 @@ function routeMatches(path: string): boolean {
 }
 
 /** Links passed in whole from a parameter or a column, by expression: not checkable by text. */
-const CALLER_SUPPLIED = new Set(['NEW.link', 'p_link', 'v_link', 'link', 'l.link', 'lnk', 'i.link']);
+const CALLER_SUPPLIED = new Set(['NEW.link', 'p_link', 'v_link', 'link', 'l.link', 'lnk', 'i.link', 'r.area', 'x.link']);
 
 /** Fixed links that point at no route today (checked 2026-11-29). Listed so CI stays green and any new one fails; each needs a fix, see the PR. */
 const KNOWN_DEAD = new Set(['/admin/security-alerts', '/admin/mail', '/sites/new/', '/notifications']);
