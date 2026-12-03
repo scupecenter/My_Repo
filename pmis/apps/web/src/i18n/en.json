@@ -6689,7 +6689,8 @@
     "wip_under": "(within the limit)",
     "note": "Counts only. Nothing is saved or changed until you confirm.",
     "cperf_summary": "{{total}} contractors. With these values: red {{red}}, amber {{amber}}, good {{ok}}, not enough data {{none}}.",
-    "cperf_change": "Contractors whose level changes: {{changed}}. Now: red {{red}}, amber {{amber}}."
+    "cperf_change": "Contractors whose level changes: {{changed}}. Now: red {{red}}, amber {{amber}}.",
+    "wip_none_changed": "No column changes over or under the limit with these values."
   },
   "changeLog": {
     "title": "Change log",
