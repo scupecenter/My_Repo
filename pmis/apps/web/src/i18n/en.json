@@ -138,9 +138,14 @@
     "widget_templates": "Templates",
     "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days)"
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)"
   },
   "trip": {
     "title": "Vehicle / advance",
@@ -258,6 +263,13 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "ev_progress": "Progress",
+    "ev_ev": "Earned",
+    "ev_cpi": "CPI",
+    "ev_eac": "EAC",
+    "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",
+    "cpi_hint": "Cost performance index = earned / actual. Below 1.00 the work costs more than it earns.",
+    "eac_hint": "Estimate at completion = planned / CPI. In red when above the planned amount.",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",
     "ctl_match": "Orders outside the 3-way match",
@@ -1215,6 +1227,10 @@
     "everything": "Everything (System Admin)"
   },
   "unopenable": {
+    "grant": "Grant View",
+    "grant_title": "Grant View on {{module}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\". Everyone who holds that profile gets it. Nothing else changes.",
+    "granted": "View added to the profile.",
     "title": "{{n}} modules have no profile with View yet, so only a System Admin can open them.",
     "suggest": "profile \"{{name}}\" already has other rights here.",
     "open": "Open profiles"
@@ -1757,7 +1773,9 @@
     "access_no": "You do not have access to this.",
     "section_data_health": "System health",
     "section_data_changes": "Configuration changes",
-    "section_data_training": "Training mode"
+    "section_data_training": "Training mode",
+    "section_data_schedules": "Schedules",
+    "section_data_file-limits": "Files and exports limits"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -1826,6 +1844,10 @@
     "in_the_future": "The cutoff date cannot be in the future."
   },
   "accessReq": {
+    "grant": "Grant View",
+    "grant_title": "Grant View to {{name}}",
+    "grant_note": "Adds View on \"{{module}}\" to the profile \"{{profile}}\" that this person already holds. Everyone who holds that profile gets it too. Nothing else changes.",
+    "grant_unresolved": "This request names no module, or the person holds no single active profile. Use Approve and choose the profile.",
     "title": "{{n}} open access requests",
     "approve": "Approve",
     "decline": "Decline",
@@ -5565,6 +5587,29 @@
     "remove": "Remove item",
     "ticked_by": "Ticked by {{name}} {{at}}"
   },
+  "siteCompare": {
+    "title": "Compare with another site",
+    "tip": "Pick a second site to see both side by side. You see only sites your regions cover.",
+    "note": "Status, tasks and the days in each stage, with the difference. The difference is the second site minus the first, so a plus means the second took longer.",
+    "search": "Search a site by code or name",
+    "pick": "Choose the site to compare with",
+    "none": "No sites found.",
+    "change": "Change site",
+    "tasks": "Tasks that apply",
+    "approved": "Approved",
+    "open": "Open",
+    "overdue": "Overdue",
+    "worst": "Worst delay (days)",
+    "status": "Status",
+    "milestone": "Current milestone",
+    "region": "Region",
+    "stage": "Stage",
+    "diff": "Difference",
+    "slower": "{{code}} took longer",
+    "faster": "{{code}} was quicker",
+    "same": "Same days",
+    "tab": "Compare"
+  },
   "delayp": {
     "suggest_planned_date": "The planned date has passed. Suggested delay period: {{from}} to {{to}}.",
     "suggest_sla": "The SLA is red. Suggested delay period: {{from}} to {{to}}.",
@@ -8810,6 +8855,34 @@
     "readonly": "Only a System Admin can change this.",
     "confirm": "Save the comment thread settings?"
   },
+  "schedules": {
+    "title": "Schedules",
+    "note": "The hour each nightly job starts, in the organisation time zone. Each starts at the hour used before, so nothing changes until you save. Intervals stay in the code. The on/off switches are in Logs > Job runs.",
+    "timers_off": "The job timers are switched off on this server (JOBS_ENABLED). Hours are saved but nothing runs by itself; run-now still works.",
+    "job_daily": "Daily job (SLA, reminders, snapshots, notices)",
+    "job_daily_hint": "Default {{def}}.",
+    "job_storage_purge": "Storage purge (expired exports)",
+    "job_storage_purge_hint": "Default {{def}}.",
+    "job_malware_rescan": "Malware rescan",
+    "job_malware_rescan_hint": "Default {{def}}.",
+    "job_integrity": "Log integrity check",
+    "job_integrity_hint": "Default {{def}}.",
+    "run_title": "Run now",
+    "run_note": "Starts the job at once with a reason. The run is a row in Logs > Job runs. A job that is already running is not started twice.",
+    "run_button": "Run now",
+    "run_daily": "Daily job",
+    "run_notification_policy": "Notification policy step (hourly)",
+    "run_storage_purge": "Storage purge",
+    "run_malware_rescan": "Malware rescan",
+    "run_integrity": "Log integrity check",
+    "see_runs": "See the runs in Logs > Job runs",
+    "started": "Started. See Logs > Job runs.",
+    "reg_title": "Job switches (read-only)",
+    "reg_note": "Turn a job on or off in Logs > Job runs.",
+    "cadence_hourly": "Every hour",
+    "cadence_daily": "Every day",
+    "cadence_weekly": "Every week"
+  },
   "tstd": {
     "empty": "Nothing to show.",
     "search_table": "Search this table",
@@ -11038,6 +11111,27 @@
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
   },
+  "fileLimits": {
+    "title": "Files and exports limits",
+    "note": "Four numbers that used to sit in the code. Each starts at the value used before, so nothing changes until you save. Security limits stay in Settings > Security > Limits.",
+    "company_file_max_mb": "Company file, largest size (MB)",
+    "company_file_max_mb_hint": "{{min}} to {{max}} (default {{def}}). A company document or contact file larger than this is refused.",
+    "media_export_max_items": "Media export, most items in one export",
+    "media_export_max_items_hint": "{{min}} to {{max}} (default {{def}}). The size cap in Settings > Documents > Media still applies.",
+    "presence_minutes": "Online presence (minutes)",
+    "presence_minutes_hint": "{{min}} to {{max}} (default {{def}}). A person with activity inside this time shows as online in the session log.",
+    "finance_scan_max_rows": "Finance controls, most rows listed",
+    "finance_scan_max_rows_hint": "{{min}} to {{max}} (default {{def}}). The 3-way match and the duplicate invoice check list at most this many rows and say when more exist.",
+    "invalid": "Check the highlighted numbers: each must be a whole number inside its range.",
+    "env_title": "Set by the installer (read-only)",
+    "env_note": "These import limits come from the server environment. Changing one needs the installer and a restart.",
+    "env_import_bytes": "Import file, largest size (bytes)",
+    "env_import_unzipped": "Import file, largest size unzipped (bytes)",
+    "env_import_rows": "Import, most rows (the Security > Limits value, or the environment value when none is saved)",
+    "env_other": "Other",
+    "src_env": "from the environment",
+    "src_default": "built-in default"
+  },
   "oplimits": {
     "title": "Operational limits",
     "note": "The numbers the system keeps for itself: how long a sign-in lasts, how recent a password check must be, and how many rows one request or file may carry. Every value starts at the number the system always used, so nothing changes until you change one. Each change asks for your password again, needs a reason and is written to the audit log.",
@@ -11314,6 +11408,18 @@
     "applies_to": "Applies to"
   },
   "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
+  "headerAliases": {
+    "title": "Column names",
+    "note": "A column name written in a file and the register column it means. The import reads the file's own names first, then these. Nothing is deleted.",
+    "register": "Register",
+    "column": "Register column",
+    "written": "Written name",
+    "add": "Add",
+    "none": "No written names yet.",
+    "off": "(off)",
+    "switch_off": "Switch off",
+    "switch_on": "Switch on"
+  },
   "linkFills": {
     "pick": "Pick…",
     "add": "Add",
