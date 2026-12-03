@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
 import { useToast } from '@/components/Toast';
@@ -23,14 +23,12 @@ function Cell({ value, saved, onSet, disabled, why, dir, number, testid, label, 
 }) {
   const [on, setOn] = useState(false);
   const [text, setText] = useState(value);
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (on) ref.current?.focus(); }, [on]);
   const dirty = value !== saved;
   const commit = () => { setOn(false); if (text.trim() !== value) onSet(text.trim()); };
   if (on) {
     return (
-      <input ref={ref} className="input min-h-9 w-full px-2 py-1 text-sm" type={number ? 'number' : 'text'} min={number ? 0 : undefined} step={number ? 'any' : undefined} dir={dir} aria-label={label} data-testid={`${testid}-input`}
-        value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setText(value); setOn(false); } }} />
+      <PlainInput type={number ? 'number' : 'text'} code={`${testid}-input`}
+        value={text} onChange={setText} extra={{ className: 'input min-h-9 w-full px-2 py-1 text-sm', min: number ? 0 : undefined, step: number ? 'any' : undefined, dir, 'aria-label': label, testid: `${testid}-input`, autoFocus: true, onBlur: commit, onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { setText(value); setOn(false); } } }} />
     );
   }
   return (

@@ -123,7 +123,7 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       </StudioCard>
 
       <StudioCard title={t('studio.options_title')} testid="studio-review-options">
-        <label className="flex min-h-11 items-start gap-2 text-sm opacity-60"><input type="checkbox" className="mt-1 h-5 w-5" disabled data-testid="studio-opt-sla" /><span>{t('studio.opt_sla')}<span className="block text-xs text-mute">{t('studio.opt_sla_note')}</span></span></label>
+        <label className="flex min-h-11 items-start gap-2 text-sm opacity-60"><PlainInput type="yes_no" code="studio-opt-sla" value="" disabled onChange={() => undefined} extra={{ className: 'mt-1 h-5 w-5', testid: 'studio-opt-sla' }} /><span>{t('studio.opt_sla')}<span className="block text-xs text-mute">{t('studio.opt_sla_note')}</span></span></label>
         <fieldset className="space-y-1"><legend className="text-sm font-semibold">{t('studio.open_sites')}</legend>
           {(['new_only', 'migrate_all', 'later'] as const).map((k) => (
             <label key={k} className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="radio" code="field" value={(opt === k) ? 'true' : ''} onChange={() => setOpt(k)} extra={{ name: "studio-open-sites", className: "h-5 w-5", testid: `studio-opt-${k}` }} />{t(`studio.open_${k}`)}</label>))}

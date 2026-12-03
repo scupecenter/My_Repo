@@ -1,12 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 4, Settings subfolders). Remaining: 258 files, 1124 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 4, Settings subfolders). Remaining: 258 files, 1122 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (116 files, 611 controls)
+### Settings screens (116 files, 609 controls)
 
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
@@ -85,7 +85,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/TrainingMode.tsx`: 3
 - `pages/settings/WarrantyDefaultMonths.tsx`: 3
 - `pages/settings/WorkflowStructure.tsx`: 3
-- `pages/settings/studio/StudioLists.tsx`: 3
 - `pages/settings/CommentThreadsSettings.tsx`: 2
 - `pages/settings/DashCompareAllSettings.tsx`: 2
 - `pages/settings/DashDefaultFilterSettings.tsx`: 2
@@ -103,7 +102,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/SlaTasksPanel.tsx`: 2
 - `pages/settings/TabActivities.tsx`: 2
 - `pages/settings/studio/StudioColumns.tsx`: 2
-- `pages/settings/studio/StudioReview.tsx`: 2
+- `pages/settings/studio/StudioLists.tsx`: 2
 - `pages/settings/wf/Forms.tsx`: 2
 - `pages/settings/wf/SlaWeightSection.tsx`: 2
 - `pages/settings/AccessReview.tsx`: 1
@@ -124,6 +123,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/SnapshotSchedule.tsx`: 1
 - `pages/settings/StructureByTemplate.tsx`: 1
 - `pages/settings/ViewLog.tsx`: 1
+- `pages/settings/studio/StudioReview.tsx`: 1
 
 ### Pages (47 files, 191 controls)
 
