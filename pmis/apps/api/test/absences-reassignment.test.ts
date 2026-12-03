@@ -214,7 +214,7 @@ describe('alerts, the absent badge and the eligible people', () => {
     expect(ids).toContain(h.user.id);
     expect(ids).not.toContain(e.user.id); // the holder, absent today
     expect(ids).not.toContain(deactivated); // not active
-    expect(Object.keys(res.body.items[0]).sort()).toEqual(['department', 'display_name', 'employee_id', 'id']); // 0.15.583: the department label only here, never on /users/picker
+    expect(Object.keys(res.body.items[0]).sort()).toEqual(['department', 'display_name', 'employee_id', 'id']); // 0.15.1630: the department label only here, never on /users/picker
     const byPerson = await lead.api.call('get', '/reassignments/eligible-users').query({ from_user_id: e.user.id });
     expect((byPerson.body.items as J[]).map((x) => x.id)).toContain(h.user.id);
     expect((await lead.api.call('get', '/reassignments/eligible-users')).status).toBe(422);

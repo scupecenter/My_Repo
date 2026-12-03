@@ -15548,7 +15548,7 @@ export interface components {
             /** @description 0.3.1: null for a local account created without an employee ID. */
             employee_id: string | null;
         };
-        /** @description 0.15.583. A `UserPickerItem` plus the person's department, so the assign and reassign lists can group by team. Only this list carries it; `GET /users/picker` is unchanged. */
+        /** @description 0.15.1630. A `UserPickerItem` plus the person's department, so the assign and reassign lists can group by team. Only this list carries it; `GET /users/picker` is unchanged. */
         EligibleUserItem: {
             /** Format: uuid */
             id: string;

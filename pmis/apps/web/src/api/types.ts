@@ -59,7 +59,7 @@ export type MatrixAssignee = S['MatrixAssignee'];
 export type Role = S['Role'];
 export type Group = S['Group'];
 export type UserPickerItem = S['UserPickerItem'];
-/** 0.15.583: the assign and reassign lists also carry the department (null when none). */
+/** 0.15.1630: the assign and reassign lists also carry the department (null when none). */
 export type EligibleUserItem = S['EligibleUserItem'];
 export type TaskEntryPatch = S['TaskEntryPatch'];
 export type AllowedAction = S['AllowedAction'];
