@@ -8,6 +8,7 @@ import type { RegisterRecord, TaskRegisterField } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { FieldHistory } from './logs/FieldHistory';
 import { useToast } from './Toast';
+import { QueryError } from './States';
 
 const EDITABLE = ['text', 'number', 'date', 'list', 'yes_no'];
 
@@ -25,6 +26,8 @@ function Row({ f, siteId }: { f: TaskRegisterField; siteId: string }) {
   const canEdit = f.editable && f.edit_via !== 'none' && EDITABLE.includes(f.type);
   const shown = f.value === null || f.value === undefined || f.value === '' ? '—' : f.type === 'yes_no' ? (f.value ? t('common.yes') : t('common.no')) : String((f.options?.find((o) => o.value === f.value)?.label_en) ?? f.value);
   const data = { [f.source.field.replace(/^data\./, '')]: v === '' ? null : v };
+
+  if (defs.isError) return <QueryError error={defs.error} onRetry={() => void defs.refetch()} testid="trf-defs-error" />;
 
   // The three write paths are the existing register endpoints; the tasks are refetched on success, the hooks roll their own optimistic edits back.
   const save = async () => {
