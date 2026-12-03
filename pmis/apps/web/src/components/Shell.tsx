@@ -40,7 +40,6 @@ import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { NAV } from './navItems';
 import { BottomTabBar } from './BottomTabBar';
 import { PullToRefresh } from './PullToRefresh';
-import { useUiFeatures } from '@/api/uiFeatures';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 import { useToast } from './Toast';
 
