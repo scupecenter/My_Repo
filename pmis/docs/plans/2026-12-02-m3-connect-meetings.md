@@ -38,5 +38,14 @@ Settings > Connect > Meetings: master switch, join links, maybe answers, who may
 M11 ("meeting minutes linked to the site") is delivered inside this module instead of a separate PR: a Meetings section on the
 Site page (shown only while meetings.features is on) lists the caller's meetings of that site, upcoming and past, each with a
 minutes chip, deep-linked to the detail at /connect/meetings/:meetingId. GET /meetings takes an optional site_id filter; the
-read stays caller-scoped (RLS unchanged). Widening the site view to every meeting of the site for any site viewer would widen
-table access and is listed as an owner decision, not shipped.
+read stays caller-scoped (RLS unchanged).
+
+Owner decision 2026-12-03 (site-wide minutes visibility = yes): the site view is widened to every meeting of the site for
+any site viewer, with audit logging of every read (migration 2121). A "site viewer" is the same rule the Site page itself
+uses: the session regions cover the site's region. The RLS of 2120 is unchanged - the ordinary reads stay participant-only -
+and the site-level reads go through two new SECURITY DEFINER doors, each writing one audit_log row per read:
+meeting_site_minutes_list(site) (the headers of every meeting of the site, `mine` flags the caller's own;
+audit meeting_minutes_site_list) and meeting_site_minutes_read(meeting) (the header and the minutes of one meeting, no
+participants or decisions; audit meeting_minutes_site_read). Routes GET /meetings/site/{site_id}/minutes and
+GET /meetings/{meeting_id}/site-view; contract 0.15.2121. On the Site page the caller's own meetings keep deep-linking to
+Connect; any other meeting of the site opens its minutes inline through the audited read.

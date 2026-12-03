@@ -109,6 +109,13 @@ INSERT INTO secsuite_ids SELECT 'MTG_ALICE',
     'zoom', 'https://zoom.example.test/j/1', NULL, jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-4000-8000-00000000a003')))::text;
 SELECT meeting_decision_add((SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_ALICE'), 'Synthetic decision');
 
+-- 2121: a second meeting of Alice and Bob, linked to the region-1 site and with minutes, for the site-level read cases.
+INSERT INTO secsuite_ids SELECT 'MTG_SITE',
+  meeting_create('Synthetic site meeting', 'Synthetic agenda', (SELECT value::uuid FROM secsuite_ids WHERE name = 'SITE_TRI'),
+    now() + interval '1 day', now() + interval '1 day 1 hour',
+    'none', NULL, NULL, jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-4000-8000-00000000a003')))::text;
+SELECT meeting_minutes_set((SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_SITE'), 'Synthetic site minutes', NULL);
+
 -- Announcements: A goes to Alice and Carol, B to Carol only, C to Alice and Carol (nobody has answered C).
 SET app.user_id = '00000000-0000-4000-8000-00000000a001';
 INSERT INTO secsuite_ids SELECT 'ANN_A', ann_send('Synthetic notice A', 'Synthetic body A', false,

@@ -14,6 +14,14 @@ const refreshMeetings = (qc: QueryClient) => { void qc.invalidateQueries({ query
 
 export const useMeetingsFeatures = (enabled = true) => useQuery({ queryKey: ['meetings-features'], enabled, queryFn: () => api.get<MeetingFeatures>('/meetings/features') });
 
+/** 2121: the site-level minutes list for the Site page (any site viewer; every read is audited server-side). */
+export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
+export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
+export const useSiteMinutes = (siteId: string, enabled = true) =>
+  useQuery({ queryKey: ['site-minutes', siteId], enabled, queryFn: () => api.get<{ items: SiteMeetingSummary[] }>(`/meetings/site/${siteId}/minutes`) });
+export const useSiteMeetingView = (id: string | null) =>
+  useQuery({ queryKey: ['site-meeting-view', id], enabled: id !== null, queryFn: () => api.get<SiteMeetingView>(`/meetings/${id}/site-view`) });
+
 export const useMeetings = (past: boolean, enabled = true, siteId?: string) =>
   useQuery({ queryKey: ['meetings', { past, site: siteId ?? '' }], enabled, queryFn: () => api.get<Page<MeetingSummary>>('/meetings', { query: { past: past || undefined, site_id: siteId, limit: 50 } }) });
 

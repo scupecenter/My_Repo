@@ -60,6 +60,12 @@ export type PresenceMap = Record<string, { status: string; message: string | nul
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
 
+/** 2121: one row of the site-level meetings list (the Site page section). `mine` = the caller organizes or attends it. */
+export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
+
+/** 2121: the site-level minutes read: the meeting header and the minutes, no participants or decisions (those stay participant-only). */
+export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
+
 @Injectable()
 export class MeetingsService {
   constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
@@ -101,6 +107,23 @@ export class MeetingsService {
       decisions: decs.map((d) => ({ id: d.id, position: d.position, body: d.body, task_id: d.task_id, created_by: d.cid ? ref(d.cid, d.cname ?? '', d.cemp) : null, created_at: d.created_at, linked_by: d.lid ? ref(d.lid, d.lname ?? '', d.lemp) : null, linked_at: d.linked_at })),
       cancelled_at: h.cancelled_at,
     };
+  }
+
+  /**
+   * 2121: the site-level read of meeting minutes (owner decision 2026-12-03). Any site viewer reads the headers of the
+   * meetings of a site they can view, and one meeting's minutes at a time; each door writes one audit_log row per read.
+   * The caller-scoped reads above and the RLS of 2120 are unchanged.
+   */
+  async siteList(siteId: string): Promise<{ items: SiteMeetingSummary[] }> {
+    if (!uuidSchema.safeParse(siteId).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ r: SiteMeetingSummary[] }[]>`SELECT public.meeting_site_minutes_list(${siteId}::uuid) AS r`;
+    return { items: rows[0]?.r ?? [] };
+  }
+
+  async siteView(id: string): Promise<SiteMeetingView> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ r: SiteMeetingView }[]>`SELECT public.meeting_site_minutes_read(${id}::uuid) AS r`;
+    return rows[0]!.r;
   }
 
   async list(auth: AuthContext, q: Query): Promise<{ items: MeetingSummaryDto[]; page: { limit: number; next_cursor: string | null } }> {

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { MeetingDto, MeetingsService, MeetingSummaryDto, PresenceMap } from './meetings.service';
+import { MeetingDto, MeetingsService, MeetingSummaryDto, PresenceMap, SiteMeetingSummary, SiteMeetingView } from './meetings.service';
 
 // M3 (2120): meetings in Connect.
 @Controller()
@@ -19,6 +19,18 @@ export class MeetingsController {
   presenceOf(@Auth() auth: AuthContext, @Query('users') users?: string | string[]): Promise<PresenceMap> {
     const ids = Array.isArray(users) ? users : typeof users === 'string' ? users.split(',') : [];
     return this.meetings.presenceOf(auth, ids);
+  }
+
+  // 2121: the site-level minutes reads (declared before :id so "site" is not read as a meeting id). Any site viewer;
+  // every read writes one audit row (owner decision 2026-12-03).
+  @Get('meetings/site/:siteId/minutes')
+  siteMinutes(@Param('siteId') siteId: string): Promise<{ items: SiteMeetingSummary[] }> {
+    return this.meetings.siteList(siteId);
+  }
+
+  @Get('meetings/:id/site-view')
+  siteView(@Param('id') id: string): Promise<SiteMeetingView> {
+    return this.meetings.siteView(id);
   }
 
   @Get('meetings')
