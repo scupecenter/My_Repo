@@ -223,3 +223,14 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* Register list on a narrow screen: each row becomes a card (label above value), no horizontal scroll. Desktop is unchanged. */
+@media (max-width: 767px) {
+  .reg-head { display: none; }
+  .reg-cards { min-width: 0 !important; }
+  .reg-cards .reg-card { display: flex !important; flex-wrap: wrap; gap: 0.25rem 0.5rem; padding: 0.5rem 0.75rem; }
+  .reg-cards .reg-card > div { position: static !important; inset: auto !important; width: auto !important; min-width: 0; flex: 1 1 45%; padding-inline: 0; }
+  .reg-cards .reg-card > div:first-child { flex: 0 0 auto; }
+  .reg-cards .reg-card > [data-col="rowno"] { display: none; }
+  .reg-cards .reg-card > [data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--mute, #6b7280); }
+}
