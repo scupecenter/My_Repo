@@ -31,6 +31,7 @@ export const REGISTER_SCREENS: { key: string; name: string; site: boolean; why?:
   { key: 'tools_equipment', name: 'Tools & Equipment', site: true },
   { key: 'contract_boq', name: 'Contract Quantities (BOQ)', site: false, why: 'contract quantities belong to a package and a contractor, not to one site' },
   { key: 'warranty_dlp', name: 'Warranty / DLP Tracker', site: true },
+  { key: 'stakeholder_directory', name: 'Stakeholder Directory', site: false, why: 'one directory for the whole project' },
   { key: 'incidents', name: 'Incidents & Security', site: true },
   { key: 'warehouse', name: 'Warehouse', site: false, why: 'stock movements are not site records' },
   { key: 'quality', name: 'Quality Control', site: true },
