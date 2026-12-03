@@ -54837,7 +54837,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["WarehouseRma"][];
-                        /** @description 0.15.RMANUM. True when there are more than 500 returns and the answer holds the newest 500. */
+                        /** @description 0.15.2677. True when there are more than 500 returns and the answer holds the newest 500. */
                         truncated?: boolean;
                     };
                 };
