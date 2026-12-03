@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Draft = { enabled: boolean; notify_parent_author: boolean };
 
@@ -15,18 +16,24 @@ type Draft = { enabled: boolean; notify_parent_author: boolean };
  * one field of the record. Off refuses new replies and field comments; existing comments read as before. A System Admin changes it with a reason and a step-up (audited).
  */
 export function CommentThreadsSettings() {
+  const q = useCommentThreadSettings();
+  if (!q.data) return <QueryFallback queries={[q]} testid="threads-loading" />;
+  return <CommentThreadsForm cur={q.data} />;
+}
+
+function CommentThreadsForm({ cur }: { cur: NonNullable<ReturnType<typeof useCommentThreadSettings>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useCommentThreadSettings(), set = useSetCommentThreadSettings();
+  const set = useSetCommentThreadSettings();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="threads-loading" />;
-  const cur = q.data;
   const base: Draft = { enabled: cur.enabled, notify_parent_author: cur.notify_parent_author };
   const v = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: !ro, dirty, saving: set.isPending, saveTestId: 'threads-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-comment-threads">
       <div>
@@ -46,7 +53,7 @@ export function CommentThreadsSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="threads-readonly">{t('threads.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="threads-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : inShell ? null : <button className="btn btn-accent" data-testid="threads-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('threads.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
