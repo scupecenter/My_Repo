@@ -38749,7 +38749,6 @@ components:
       additionalProperties: false
       properties:
         scope: {type: string, enum: [region, team]}
-        region_id: {type: integer, minimum: 1, maximum: 7, description: 'Required for a region update; optional for a team update (omitted = all regions).'}
         region_id: {type: integer, minimum: 1, maximum: 99, description: 'Required for a region update; optional for a team update (omitted = all regions).'}
         team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
         health: {$ref: '#/components/schemas/StatusHealth'}
