@@ -107,10 +107,13 @@ export function useLiveUpdates(enabled: boolean): void {
 /** UX-7 conflict warning: has somebody else changed this record or task since `active` turned on? Reset when it turns off or the row changes. */
 export function useChangedByOthers(kind: 'record' | 'task', id: string, me: string | undefined, active: boolean): { changed: boolean; dismiss: () => void } {
   const [changed, setChanged] = useState(false);
+  // reset when the row or the switch changes: adjust state during render, not in an effect
+  const scope = `${kind}:${id}:${active}`;
+  const [seen, setSeen] = useState(scope);
+  if (seen !== scope) { setSeen(scope); setChanged(false); }
   const meRef = useRef(me);
-  meRef.current = me;
+  useEffect(() => { meRef.current = me; }, [me]);
   useEffect(() => {
-    setChanged(false);
     if (!active || !id) return;
     return onLiveEvent((ev) => { if (ev.kind === kind && ev.id === id && ev.by !== meRef.current) setChanged(true); });
   }, [kind, id, active]);
