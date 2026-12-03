@@ -1,6 +1,6 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { superDb } from './helpers';
+import { makeAdmin, superDb } from './helpers';
 
 /** B1 (migration 3270): the BOQ register is the contract baseline; the typed item quantity is the fallback and is never changed. */
 let db: PgClient;
@@ -18,7 +18,8 @@ describe('contract baseline', () => {
   it('an item with an approved current BOQ line takes the BOQ total; the typed quantity stays', async () => {
     await db.query('BEGIN');
     try {
-      await db.query(`SELECT set_config('app.region_ids', '*', true)`);
+      const admin = await makeAdmin(db);
+      await db.query(`SELECT set_config('app.user_id', $1, true), set_config('app.region_ids', '*', true)`, [admin.id]);
       const it = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name, unit, serialised, contract_qty, is_active) VALUES ('B1-TEST', 'test', 'B1 test', 'pcs', false, 10, true) RETURNING id`)).rows[0].id as string;
       expect(await qty(it)).toEqual({ qty: '10.000', source: 'item' });
       for (const [n, q] of [['L1', 30], ['L2', 20]] as const) {

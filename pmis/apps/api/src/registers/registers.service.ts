@@ -659,6 +659,44 @@ export class RegistersService {
         }
       }
     }
+    // B2 (migration 4533): the computed variance of a Material Reconciliation record, derived and read only. For a non-retro
+    // record with a typed physical count (installed_qty): the computed remaining of the record's site and item
+    // (mat_recon_computed, the caller's own views) minus the typed count. The item comes from the record's Contract Quantity
+    // line (boq_record_id), else the item code typed in item_desc. A retro row keeps its typed figures; a record without a
+    // site or an item match carries no variance.
+    const reconRows = rows.filter((r) => r.register_key === 'material_reconciliation' && r.site_id);
+    const reconVar = new Map<string, number>();
+    if (reconRows.length) {
+      const live = reconRows.filter((r) => String((r.data as Record<string, unknown> | null)?.retro_entry ?? '').toLowerCase() !== 'yes');
+      const numRe = /^-?[0-9]+([.][0-9]+)?$/;
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const boqIds = [...new Set(live.map((r) => String((r.data as Record<string, unknown> | null)?.boq_record_id ?? '').trim()).filter((x) => uuidRe.test(x)))];
+      const boqItem = new Map<string, string>();
+      if (boqIds.length) {
+        const bq = await this.db.tx.$queryRaw<{ e: string; item: string | null }[]>(Prisma.sql`
+          SELECT r.entity_id::text AS e, nullif(r.data ->> 'warehouse_item_id', '') AS item FROM register_records r
+          WHERE r.register_key = 'contract_boq' AND r.entity_id::text = ANY(${boqIds}::text[])
+            AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`);
+        for (const b of bq) if (b.item && uuidRe.test(b.item)) boqItem.set(b.e, b.item);
+      }
+      const bySite = new Map<string, { byItem: Map<string, number>; byCode: Map<string, string> }>();
+      for (const s of [...new Set(live.map((r) => r.site_id as string))]) {
+        try {
+          const comp = await this.db.tx.$queryRaw<{ item_id: string; code: string; remaining: string | null }[]>(
+            Prisma.sql`SELECT item_id::text, code, remaining::text FROM mat_recon_computed(${s}::uuid)`);
+          bySite.set(s, { byItem: new Map(comp.map((c) => [c.item_id, Number(c.remaining ?? '0')])), byCode: new Map(comp.map((c) => [c.code.toLowerCase(), c.item_id])) });
+        } catch { /* the computation is off or not permitted here: no derived variance */ }
+      }
+      const round3 = (n: number) => Math.round(n * 1000) / 1000;
+      for (const r of live) {
+        const d = r.data as Record<string, unknown> | null;
+        const inst = String(d?.installed_qty ?? '').trim();
+        const site = bySite.get(r.site_id as string);
+        if (!site || !numRe.test(inst)) continue;
+        const itemId = boqItem.get(String(d?.boq_record_id ?? '').trim()) ?? site.byCode.get(String(d?.item_desc ?? '').trim().toLowerCase());
+        if (itemId && site.byItem.has(itemId)) reconVar.set(r.id, round3(site.byItem.get(itemId)! - Number(inst)));
+      }
+    }
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
@@ -679,7 +717,10 @@ export class RegistersService {
         state: r.state,
         current_level: r.current_level,
         levels_required: r.n_levels,
-        data: r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
+        data: r.register_key === 'risks' ? withRiskScore(r.data)
+          : invoiced.has(r.id) || reconVar.has(r.id)
+            ? { ...r.data, ...(invoiced.has(r.id) ? { invoiced_total: invoiced.get(r.id) } : {}), ...(reconVar.has(r.id) ? { variance_computed: reconVar.get(r.id) } : {}) }
+            : r.data,
         custom: r.custom,
         return_count: r.return_count,
         last_return_note: r.last_return_note,

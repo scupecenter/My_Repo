@@ -27,7 +27,13 @@ Migration 3301: the central warehouse progress of the dashboard (`dash_build_ite
 ## Stack
 Based on #980 (GR-5) and merged with #1951 (B1). Merge order: #1951, #1953, #1955, #980, then this.
 
-## Not in this PR yet
+## The computed variance (migration 4533)
+`variance_computed` (derived, never typed, in lists): the computed remaining of the record's site and item minus the typed physical count `installed_qty`. The item comes from the record's Contract Quantity line (`boq_record_id`), else the item code typed in `item_desc`. The API fills it on read (the 0889 pattern); when the record's item is a row of the panel table, the panel also shows the typed count and the variance, with a hint that a variance needs its reason.
+At submit the reason is needed only for the variance (`reg_validate_core`, patched in place): a non-retro row whose computed variance is known and not zero needs `variance_reason`; a part the caller cannot view leaves the variance unknown and never blocks.
+
+## Retro and bulk entry (migration 4533)
+`retro_entry` (YesNo, in lists) marks a pre-system row. A retro row keeps its typed figures (no derivation), is never blocked by missing fields (the V4 required check skips it) and needs `variance_reason` only when its typed `variance_qty` is not zero. Bulk entry is the register template (`TPL-MATERIAL-RECONCILIATION`, reissued by `tpl_sync_all` with the new fields); the historical Master load maps gain a Material Reconciliation sheet (`apps/api/src/master-import/register-maps/material_reconciliation.csv`); a file without that sheet is skipped, as before.
+
+## Not in this PR
 - Delivery confirmation computed from DN plus receipts: owned by G-12 on #980, reuse `mat_recon_computed`; not duplicated here.
-- Bulk and retro entry of pre-system figures: the register has its import template (`TPL-MATERIAL-RECONCILIATION`); a register map for the historical Master load and the retro marker with no blocking on missing fields are still to build.
-- A DB behaviour test with real movements. API and SQL were not run in the builder environment (no database or dependencies).
+- API and SQL were not run in the builder environment (no database or dependencies); the DB behaviour test with real movements is `apps/api/test/mat-recon.test.ts`.
