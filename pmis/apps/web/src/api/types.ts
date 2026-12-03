@@ -313,3 +313,4 @@ export type StageTimesReport = S['StageTimesReport'];
 export type Sso = S['Sso'];
 export type SsoInput = S['SsoInput'];
 export type SsoPublic = S['SsoPublic'];
+export type SiteCompare = S['SiteCompare'];
