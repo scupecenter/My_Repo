@@ -7671,7 +7671,6 @@ paths:
       tags: [system]
       operationId: getHealth
       summary: Health for an external monitor (no session; words only)
-      description: 'For a monitor outside PMIS (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
       description: 'For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code''s migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
       security: []
       responses:
