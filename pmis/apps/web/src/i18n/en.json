@@ -2182,6 +2182,7 @@
     "open": "Invite by email",
     "dialog_title": "Invite a new person",
     "note": "The person gets a link by email, valid once. They choose their own password, and the account is created with everything chosen here. You can only invite with rights you hold yourself.",
+    "role": "Role",
     "roles": "Roles",
     "add_role": "Add a role",
     "remove_role": "Remove",
