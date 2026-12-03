@@ -20,6 +20,15 @@ export default {
       fontFamily: { sans: v('font') },
       borderRadius: { DEFAULT: v('radius-3'), md: v('radius-4'), lg: v('radius-6') },
       boxShadow: { sm: v('shadow-sm'), md: v('shadow-md'), lg: v('shadow-lg') },
+      // MO-6 sweep: Tailwind's own `transition*` and `animate-*` utilities run on the motion role tokens, so the motion level and speed choices reach them.
+      transitionDuration: { DEFAULT: 'var(--motion-fast)' },
+      transitionTimingFunction: { DEFAULT: 'var(--ease-out)' },
+      animation: {
+        spin: 'spin calc(1s * var(--speed-factor, 1)) linear infinite',
+        ping: 'ping calc(1s * var(--speed-factor, 1)) cubic-bezier(0, 0, 0.2, 1) infinite',
+        pulse: 'pulse calc(2s * var(--speed-factor, 1)) cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        bounce: 'bounce calc(1s * var(--speed-factor, 1)) infinite',
+      },
     },
   },
 };

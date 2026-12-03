@@ -49,4 +49,21 @@ describe('MO-6: no fixed-duration motion outside the role tokens', () => {
     walk(join(__dirname, '..'));
     expect(bad).toEqual([]);
   });
+  it('Tailwind utilities run on the tokens and no class sets a fixed duration', () => {
+    const cfg = readFileSync(join(__dirname, '..', '..', 'tailwind.config.js'), 'utf8');
+    expect(cfg).toMatch(/transitionDuration:\s*{\s*DEFAULT:\s*'var\(--motion-fast\)'/);
+    for (const n of ['spin', 'ping', 'pulse', 'bounce']) expect(cfg).toMatch(new RegExp(`${n}:\\s*'${n} calc\\([^)]*var\\(--speed-factor`));
+    const bad: string[] = [];
+    const walk = (dir: string): void => {
+      for (const n of readdirSync(dir)) {
+        const p = join(dir, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.tsx$/.test(n) && !/\.test\./.test(n)) {
+          for (const m of readFileSync(p, 'utf8').matchAll(/(?<![\w-])(?:duration|delay)-(?:\d+|\[[^\]]+\])/g)) bad.push(`${p}: ${m[0]}`);
+        }
+      }
+    };
+    walk(join(__dirname, '..'));
+    expect(bad).toEqual([]);
+  });
 });
