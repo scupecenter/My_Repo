@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { DashboardOps } from "@/api/dashboard";
+import { StatusChip } from "@/components/ui";
 import { Bar, Card, pct } from "./dashboardBits";
 
 type Ops = DashboardOps | undefined;
@@ -26,24 +27,24 @@ export function OpsPhaseCard({ ops }: { ops: Ops }) {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap gap-2 text-sm">
-            <span className="chip border border-line" data-testid="dash-phase-total" title={t("dash.phase.total_hint")}>
+            <StatusChip data-testid="dash-phase-total" title={t("dash.phase.total_hint")}>
               {t("dash.phase.total")} <b className="ms-1 tnum">{p.total.sites}</b>
-            </span>
-            <span className="chip border border-line" data-testid="dash-phase-onair" title={t("dash.phase.onair_hint")}>
+            </StatusChip>
+            <StatusChip data-testid="dash-phase-onair" title={t("dash.phase.onair_hint")}>
               {t("dash.phase.on_air")} <b className="ms-1 tnum">{p.total.on_air}</b> ({pct(p.total.progress_pct)})
-            </span>
-            <span className="chip border border-line" data-testid="dash-phase-monthly" title={t("dash.phase.monthly_hint")}>
+            </StatusChip>
+            <StatusChip data-testid="dash-phase-monthly" title={t("dash.phase.monthly_hint")}>
               {t("dash.phase.monthly")}{" "}
               <b className="ms-1 tnum">{p.monthly_on_air_auto?.value ?? t("dash.phase.no_target")}</b>
               {p.monthly_on_air_auto?.source === "manual" && (
-                <span className="chip ms-1 border border-line text-xs" data-testid="dash-phase-manual">{t("dash.phase.manual")}</span>
+                <StatusChip className="ms-1 text-xs" data-testid="dash-phase-manual">{t("dash.phase.manual")}</StatusChip>
               )}
               {p.monthly_on_air_auto?.source !== "manual" && p.monthly_on_air_auto?.planned_end && (
                 <span className="ms-1 text-xs text-mute">
                   {t("dash.phase.monthly_basis", { n: p.monthly_on_air_auto.remaining, m: p.monthly_on_air_auto.months_left, d: p.monthly_on_air_auto.planned_end })}
                 </span>
               )}
-            </span>
+            </StatusChip>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="dash-phase-table">
