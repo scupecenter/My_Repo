@@ -674,7 +674,7 @@ export function WeightSets() {
         <p className="text-sm text-mute">{t("wtSet.note")}</p>
       </section>
       {id && <Editor key={id} id={id} pin={() => setSel(id)} />}
-      <section className="card overflow-x-auto p-4">
+      <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t("rules.versions")}>
         <h2 className="mb-2 font-bold">{t("rules.versions")}</h2>
         <StandardTable<WeightSet> screen="weight-set-versions" testid="weights-table" cols={vcols} rows={sets} rowId={(w) => String(w.id)} rowTestId={(w) => `weights-version-${w.code}-${w.version}`} noun="items" exportName="weight-set-versions" />
       </section>
