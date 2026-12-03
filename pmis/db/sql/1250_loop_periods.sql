@@ -1,5 +1,5 @@
--- 1635_loop_periods: the background loop periods join the operational limits, and the TV refresh joins ui.features (Settings deep review item 4).
--- Mirror: apps/api/prisma/migrations/1635_loop_periods/migration.sql (kept byte-identical).
+-- 1250_loop_periods: the background loop periods join the operational limits, and the TV refresh joins ui.features (Settings deep review item 4).
+-- Mirror: apps/api/prisma/migrations/1250_loop_periods/migration.sql (kept byte-identical).
 --
 -- WHY. The periods of the background workers were numbers in the code (document text indexing 5 minutes, scheduled exports and the notification policy
 -- hourly, outbound webhooks and web push 30 seconds, alerts 5 minutes, job history purge daily, the backup check 6 hours, the mail queue one minute,

@@ -1,6 +1,6 @@
 # SET-DEEP-4: the background loop periods in Settings
 
-Settings deep review item 4. Migration 1635 (mirror `db/sql/1635_loop_periods.sql`), contract 0.15.1635.
+Settings deep review item 4. Migration 1635 (mirror `db/sql/1250_loop_periods.sql`), contract 0.15.1635.
 
 ## Goal
 
