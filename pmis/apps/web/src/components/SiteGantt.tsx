@@ -23,8 +23,6 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
   const nm = (n: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && n.name_ar) || n.name_en;
   const dot = (d: number | null, cls: string, label: string, milestone = false) => d === null ? null : (
     <span key={label} title={label} data-shape={milestone ? 'diamond' : 'dot'} className={`absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 ${milestone ? 'rotate-45' : 'rounded-full'} ${cls}`} style={{ left: `${pos(sm, d)}%` }} />
-  const dot = (d: number | null, cls: string, label: string) => d === null ? null : (
-    <span key={label} title={label} className={`absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${cls}`} style={{ left: `${pos(sm, d)}%` }} />
   );
   const conflicts = m.deps.filter((d) => d.conflict).length;
   const depOf = (code: string) => m.deps.find((d) => d.to === code);
@@ -88,7 +86,6 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
       </div>
       <div className="overflow-x-auto"><div className="relative" style={width ? { width: width + 168 } : undefined} data-testid="gantt-canvas" data-zoom={zoom}>
 
-      <div className="relative">
         <ul className="space-y-1">
           {m.rows.map((r) => {
             const dep = depOf(r.code);
@@ -110,9 +107,6 @@ export function SiteGantt({ site, today }: { site: SiteDetail; today?: string })
                   {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'), r.node.kind === 'milestone')}
                   {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'), r.node.kind === 'milestone')}
                   {dot(r.actual, 'bg-accent', t('gantt.actual'), r.node.kind === 'milestone')}
-                  {dot(r.baseline, 'border-2 border-mute bg-card', t('gantt.baseline'))}
-                  {dot(r.planned, 'border-2 border-accent bg-card', t('gantt.planned'))}
-                  {dot(r.actual, 'bg-accent', t('gantt.actual'))}
                   {wi?.moved[r.code] !== undefined && (
                     <span data-testid={`gantt-ghost-${r.code}`} title={t('gantt.whatif_ghost')} className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-late bg-card" style={{ left: `${pos(sm, wi.moved[r.code]!)}%` }} />
                   )}
