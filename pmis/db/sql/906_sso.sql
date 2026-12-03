@@ -35,6 +35,10 @@ CREATE TABLE oidc_states (
 COMMENT ON TABLE oidc_states IS 'N-065 (0906): the server-side state of one OIDC sign-in attempt (10 minutes, single use). Only the SHA-256 of the state is stored.';
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON oidc_states TO pmis_identity_owner;
+-- Closed to every role but its owner: RLS is on with NO policy on purpose. The table belongs to pmis_identity_owner (like the
+-- auth_pending family) and is reached only through oidc_state_* and auth_session_create, which that role owns; the owner bypasses RLS.
+ALTER TABLE oidc_states OWNER TO pmis_identity_owner;
+ALTER TABLE oidc_states ENABLE ROW LEVEL SECURITY;  -- no policy: reads and writes go through the identity-owner doors (oidc_state_*, auth_session_create)
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
@@ -213,11 +217,16 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['sso_value()', 'sso_state()', 'sso_public()', 'admin_set_sso(boolean,text,text,text,text,text,text,text,integer)',
-                           'oidc_state_create(text,text,text,text,inet)', 'oidc_state_load(text)', 'oidc_state_consume(text)', 'oidc_state_finish(text,text,boolean)'] LOOP
+  FOREACH f IN ARRAY ARRAY['sso_value()', 'sso_state()', 'sso_public()', 'admin_set_sso(boolean,text,text,text,text,text,text,text,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  -- The one-time state doors touch only oidc_states (RLS on, no policy), so they belong to the table owner.
+  FOREACH f IN ARRAY ARRAY['oidc_state_create(text,text,text,text,inet)', 'oidc_state_load(text)', 'oidc_state_consume(text)', 'oidc_state_finish(text,text,boolean)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION sso_state(), sso_public(), admin_set_sso(boolean, text, text, text, text, text, text, text, integer),

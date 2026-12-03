@@ -12,7 +12,7 @@ default, configured in Settings; the local sign-in is unchanged and stays the fa
   `has_secret`, never the envelope).
 - The envelope encryption of two-factor (`encryptSecret` / `decryptSecret`, `TOTP_ENC_KEY`): the client secret is
   encrypted by the API before it is stored; reads show only `has_secret`.
-- The `auth_pending` pattern for the one-time server-side attempt state: `oidc_states` (SHA-256 of the state, nonce,
+- The `auth_pending` pattern for the one-time server-side attempt state: `oidc_states` (SHA-256 of the state, nonce, The table has RLS enabled with no policy on purpose: it is owned by `pmis_identity_owner`, and only that role's doors (`oidc_state_*`, `auth_session_create`) reach it.
   validated `return_to`, the registry email server-side only, 10 minutes, single use).
 - `auth_session_create` (0014) gains the OIDC proof (a consumed state for the user's email in the same minute), like the
   recent-password proof of the local sign-in. `AuthMethod` gains `oidc`.
