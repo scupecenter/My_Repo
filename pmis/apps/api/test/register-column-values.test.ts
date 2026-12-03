@@ -27,14 +27,14 @@ beforeAll(async () => {
   await db.query(
     `INSERT INTO register_records (entity_id, register_key, is_global, state, levels_required, data, created_at, updated_at)
      SELECT gen_random_uuid(), $1, true, 'entry', 3,
-       jsonb_build_object('title', $2 || '-' || g, $3, CASE WHEN g <= 6 THEN 'alpha' WHEN g <= 10 THEN 'beta' WHEN g = 11 THEN 'gamma' ELSE NULL END),
+       jsonb_build_object('title', $2 || '-' || g, $3::text, CASE WHEN g <= 6 THEN 'alpha' WHEN g <= 10 THEN 'beta' WHEN g = 11 THEN 'gamma' ELSE NULL END),
        now() - (g || ' seconds')::interval, now() FROM generate_series(1, 12) g`,
     [KEY, TAG, TEXT],
   );
   // region-scoped records: region 1 (delta x3), region 2 (epsilon x3)
   await db.query(
     `INSERT INTO register_records (entity_id, register_key, is_global, region_id, state, levels_required, data, created_at, updated_at)
-     SELECT gen_random_uuid(), $1, false, reg, 'entry', 3, jsonb_build_object('title', $2 || '-r' || reg || '-' || g, $3, val), now(), now()
+     SELECT gen_random_uuid(), $1, false, reg, 'entry', 3, jsonb_build_object('title', $2 || '-r' || reg || '-' || g, $3::text, val), now(), now()
      FROM (SELECT 1 AS reg, 'delta' AS val, generate_series(1, 3) AS g UNION ALL SELECT 2, 'epsilon', generate_series(1, 3)) x`,
     [KEY, TAG, TEXT],
   );

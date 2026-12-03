@@ -38,6 +38,9 @@
   "app": {
     "name": "GSDN Workspace"
   },
+  "title": {
+    "product": "Telecom Site Delivery Workspace"
+  },
   "hint": {
     "docs_edit": "Edit this document type: its name, where it applies, mandatory or not, formats and limits. Saved as a draft until you publish.",
     "docs_publish": "Publish the draft so new tasks use it. Choose whether open tasks get it too.",
@@ -115,11 +118,11 @@
       }
     }
   },
+  "tileMap": {"zoom_in": "Zoom in", "zoom_out": "Zoom out", "show_outline": "Outline map", "show_tiles": "Map tiles", "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server.", "cluster_tip": "{{n}} sites here. Click to zoom in.", "legend": "Colour legend"},
+  "maps": {"title": "Map", "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.", "enabled": "Show the site map on map tiles", "tile_url": "Tile address", "tile_url_note": "A path on this server with {z}, {x} and {y}, for example /tiles/{z}/{x}/{y}.png. Leave empty for no tiles.", "tile_url_bad": "Empty, or a path on this server with {z}, {x} and {y}. Another website is not allowed.", "min_zoom": "Smallest zoom", "max_zoom": "Largest zoom", "default_zoom": "Start zoom", "zoom_bad": "The largest zoom cannot be below the smallest.", "center_lat": "Start latitude", "center_lon": "Start longitude", "attribution": "Credit line", "attribution_note": "Shown in the corner of the map, for example the source of the map data.", "coords_title": "Site coordinates check", "coords_note": "Every site needs valid coordinates inside the country to appear on the map. Fix the sites below on their page.", "coords_ok": "{{ok}} of {{total}} sites have coordinates", "coords_ok_hint": "Live sites whose coordinates are valid and drawn on the map", "coords_missing_one": "{{count}} site without valid coordinates", "coords_missing_other": "{{count}} sites without valid coordinates", "coords_missing_hint": "Empty, zero or outside the country: not drawn on the map", "coords_all_good": "All live sites have valid coordinates.", "coords_more_one": "and {{count}} more site", "coords_more_other": "and {{count}} more sites", "coords_error": "The coordinates check could not be loaded.", "route_link": "Route planner map link", "route_link_note": "Empty uses the built-in default. Otherwise an https address with {points}, replaced by the stops as lat,lon/lat,lon.", "route_link_bad": "Empty, or an https address that contains {points}."},
   "field": {"photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.","nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "retry": "Try again", "tab_tasks": "Tasks", "tab_snags": "Snags", "tab_queue": "Queue", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?"},
   "fps": {"show_distance": "Show the distance to each site and offer Nearest first", "distance_unit": "Unit of distance", "unit_km": "Kilometres", "unit_mi": "Miles", "title": "Field mode", "note": "The narrow offline screen for site teams: read tasks, add snag photos and submit a fix. Off by default. Actions are never approved offline.", "enabled": "Turn Field mode on", "cache_hours": "Hours a saved copy is kept", "max_queue": "Most waiting actions per device", "max_photo_mb": "Largest photo (MB)", "sync_seconds": "Seconds between send attempts"},
-  "tileMap": {"cluster_tip": "{{n}} sites here. Click to zoom in.", "legend": "Colour legend", "zoom_in": "Zoom in", "zoom_out": "Zoom out", "show_outline": "Outline map", "show_tiles": "Map tiles", "missing": "The map tiles could not be loaded. Check the tile address and that the tiles are installed on the server."},
   "route": {"title": "Route for a visit day", "hint": "Pick sites for a visit day: use the + button in the list or on a site card.", "summary": "{{n}} stops, about {{km}} km in a straight line", "nearest": "Nearest next", "nearest_hint": "Keeps the first stop and always goes to the nearest stop next. A simple order, not an optimiser.", "open": "Open map link", "open_hint": "Opens the route in your own map app or website (Settings, Screens, Map).", "copy": "Copy link", "copied": "Link copied", "clear": "Clear route", "need_two": "Two stops with coordinates are needed", "up": "Move up", "down": "Move down", "remove": "Remove from route", "add": "Add to route", "add_site": "Add {{code}} to the route", "in_route": "In the route", "no_coords": "Stops without coordinates are left out of the link: {{count}}", "max": "The link takes the first {{n}} stops.", "no_coords_site": "This site has no coordinates"},
-  "maps": {"title": "Map", "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.", "enabled": "Show the site map on map tiles", "tile_url": "Tile address", "tile_url_note": "A path on this server with {z}, {x} and {y}, for example /tiles/{z}/{x}/{y}.png. Leave empty for no tiles.", "tile_url_bad": "Empty, or a path on this server with {z}, {x} and {y}. Another website is not allowed.", "min_zoom": "Smallest zoom", "max_zoom": "Largest zoom", "default_zoom": "Start zoom", "zoom_bad": "The largest zoom cannot be below the smallest.", "center_lat": "Start latitude", "center_lon": "Start longitude", "attribution": "Credit line", "attribution_note": "Shown in the corner of the map, for example the source of the map data.", "route_link": "Route planner map link", "route_link_note": "Empty uses the built-in default. Otherwise an https address with {points}, replaced by the stops as lat,lon/lat,lon.", "route_link_bad": "Empty, or an https address that contains {points}."},
   "fhs": {
     "widget_controls": "Finance controls",
     "match_tolerance": "3-way match tolerance (%)",
@@ -505,6 +508,7 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
     "empty": "No match",
@@ -970,6 +974,8 @@
     "awaiting_confirmation": "Awaiting"
   },
   "site": {
+    "no_coords": "No coordinates",
+    "no_coords_hint": "This site has no valid coordinates, so it is not drawn on the map. Add them in the site details.",
     "not_found": "This site does not exist or is outside your regions.",
     "cluster": "Cluster {{code}}: {{at}} of {{total}} sites at TE PAC (information only)",
     "tasks": "Tasks",
@@ -1051,6 +1057,8 @@
     "new_version_note": "Saving creates a new version"
   },
   "comment": {
+    "reply": "Reply",
+    "reply_cancel": "Cancel reply",
     "reply": "Reply",
     "reply_tip": "Answer this comment (one level of replies)",
     "reply_label": "Your reply",
@@ -1361,6 +1369,17 @@
     "until_label": "Until (optional)",
     "until_hint": "Leave empty to exempt until revoked.",
     "saved": "MFA exemption saved."
+  },
+  "assignTpl": {
+    "title": "Template",
+    "choose": "Choose a template",
+    "none": "No templates yet",
+    "apply": "Apply",
+    "delete": "Delete template",
+    "deleted": "Template deleted",
+    "save_as": "Save these choices as",
+    "save": "Save template",
+    "saved": "Template saved"
   },
   "roles": {
     "copy_of": "Copy of",
@@ -2634,6 +2653,7 @@
     "duplicate_number": "Another record of this register already has this number ({{count}}). You can still save.",
     "duplicate": "Duplicate",
     "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
+    "link_banner": "Opened from {{label}}: the link to that record is filled in. Nothing is saved yet. Check the form, then save or submit.",
     "dup_banner": "Copy of {{code}}: the values are copied, nothing is saved yet. Check them, then save or submit.",
     "dup_note": "Created as a copy of {{code}}.",
     "bulk_set": "Set a field",
@@ -3271,6 +3291,8 @@
     "rma_no": "RMA no.",
     "rma_qty": "Quantity",
     "rma_supplier": "Supplier",
+    "rma_supplier_party": "Supplier party",
+    "rma_supplier_party_hint": "Optional. Pick a supplier from the parties list; the supplier text below is filled with its name when empty. The text stays editable.",
     "rma_sent_on": "Sent on",
     "rma_sent": "Sent",
     "rma_replaced": "Replaced",
@@ -3327,6 +3349,25 @@
     "no": "No",
     "name": "Name",
     "tab_dispatch": "TE dispatch",
+    "tab_flow": "Materials flow",
+    "flow_note": "Per item: the BOQ, what was received, issued, returned and installed, and where a step is higher than the one before it. Derived from posted movements, nothing is blocked.",
+    "flow_item": "Item",
+    "flow_boq": "BOQ",
+    "flow_ordered": "Ordered",
+    "flow_received_over_ordered": "received more than ordered",
+    "flow_received_short": "received less than ordered",
+    "flow_received": "Received",
+    "flow_issued": "Issued",
+    "flow_returned": "Returned",
+    "flow_installed": "Installed",
+    "flow_on_site": "On sites",
+    "flow_flagged": "Items with a difference",
+    "flow_none": "No movements or BOQ lines yet.",
+    "flow_no_installed": "The Installed column is empty: the Site Material Reconciliation register is not installed or not visible to you.",
+    "flow_received_over_boq": "received more than the BOQ",
+    "flow_issued_over_received": "issued more than received",
+    "flow_installed_over_issued": "installed more than issued",
+    "flow_not_installed": "issued to sites, not yet installed",
     "tab_gaps": "Missing configuration",
     "quarantine": "Quarantine",
     "quarantine_hint": "Faulty or damaged returns: not available for issue.",
@@ -3698,6 +3739,15 @@
     "started": "You follow this now. Changes reach your inbox.",
     "stopped": "You no longer follow this.",
     "hint": "Get a notification when it changes, without holding the task. Following gives no access."
+  },
+  "slash": {
+    "title": "Quick text",
+    "date": "Today's date",
+    "ack": "Acknowledged",
+    "done": "Done",
+    "blocked": "Blocked",
+    "review": "Ask for a review",
+    "followup": "Follow up on today's date"
   },
   "mention": {
     "placeholder": "Write a comment. Type @ and a name to mention someone",
@@ -4715,7 +4765,12 @@
     "pins": {
       "title": "Pinned views",
       "hint": "Your pinned views; the counter is what you may see there.",
-      "empty": "No pinned views yet. Pin a view from its screen with the pin button."
+      "empty": "No pinned views yet. Pin a view from its screen with the pin button.",
+      "pin_card": "Pin card",
+      "unpin_card": "Unpin card",
+      "cards_title": "Pinned cards",
+      "cards_hint": "Your pinned dashboard cards; order and unpin them here.",
+      "cards_empty": "No pinned cards yet. Pin a card with its star button."
     },
     "region_health": {
       "style": "Style",
@@ -5487,6 +5542,29 @@
     "remove": "Remove item",
     "ticked_by": "Ticked by {{name}} {{at}}"
   },
+  "siteCompare": {
+    "title": "Compare with another site",
+    "tip": "Pick a second site to see both side by side. You see only sites your regions cover.",
+    "note": "Status, tasks and the days in each stage, with the difference. The difference is the second site minus the first, so a plus means the second took longer.",
+    "search": "Search a site by code or name",
+    "pick": "Choose the site to compare with",
+    "none": "No sites found.",
+    "change": "Change site",
+    "tasks": "Tasks that apply",
+    "approved": "Approved",
+    "open": "Open",
+    "overdue": "Overdue",
+    "worst": "Worst delay (days)",
+    "status": "Status",
+    "milestone": "Current milestone",
+    "region": "Region",
+    "stage": "Stage",
+    "diff": "Difference",
+    "slower": "{{code}} took longer",
+    "faster": "{{code}} was quicker",
+    "same": "Same days",
+    "tab": "Compare"
+  },
   "delayp": {
     "suggest_planned_date": "The planned date has passed. Suggested delay period: {{from}} to {{to}}.",
     "suggest_sla": "The SLA is red. Suggested delay period: {{from}} to {{to}}.",
@@ -6032,6 +6110,10 @@
     "prefill_turn_on": "Switch on",
     "prefill_turn_off": "Switch off"
   },
+  "regions": {
+    "sites_count_one": "{{count}} site",
+    "sites_count_other": "{{count}} sites"
+  },
   "lists": {
     "colour": "Colour",
     "colour_hint": "Colour (#RRGGBB, optional)",
@@ -6068,6 +6150,7 @@
     "bind_pick_field": "Choose a list column",
     "bind_submit": "Bind",
     "bind_done": "The column now reads this list",
+    "regions_note": "Regions are added, renamed (English and Arabic), reordered and hidden here. A region in use by users, roles, sites, plans or vendors can be renamed but not hidden, and no region is deleted. Permissions keep reading the same region ids.",
     "mirrored": "This list follows the snag severities (CRITICAL, MAJOR, MINOR): its values, names and order are changed in Settings, QC snag severities, not here.",
     "title": "Lists",
     "note": "Every list of a register is data. A value keeps its code for ever (records store the code); rename its labels, add old names as aliases, deactivate it instead of deleting it. Pending lists are drafts for the owner's review. A critical list accepts only its own values and blocks approvals while it has none.",
@@ -6502,6 +6585,7 @@
     "internal_types": "Team types of an internal team (In-House), separated by commas",
     "closed": "Order statuses that end an order, separated by commas"
   },
+  "company": {"tab_records": "Contacts and documents", "tab_records_hint": "Contacts, documents with expiry, onboarding checklist and related records of this company.", "back": "All companies", "not_found": "This company was not found.", "tabs": "Company sections", "type_hint": "Company type", "scopes": "Scope of work", "no_perf": "No performance data yet for this company.", "perf_forbidden": "You do not have the right to read performance.", "tab_overview": "Overview", "tab_performance": "Performance", "tab_record": "Record", "tab_overview_hint": "The key numbers of this company", "tab_performance_hint": "Delays, snags, quality, orders and contract, worked out from the records", "tab_record_hint": "The register record: edit, drafts, approval and history", "record_note": "The company data (name, type, contacts in the record, scope) is kept in the Companies register. Open the record to edit it, see its drafts and its history.", "open_record": "Open the register record"},
   "print": {"filters": "Filters", "printed_by": "Printed by {{name}} on {{when}}", "button": "Print / PDF", "hint": "Opens the print dialog on A4. Choose Save as PDF to get a PDF file."},
   "companies": {"title": "Companies", "tabs": "Company views", "tab_onboarding": "Onboarding", "tab_onboarding_hint": "Onboarding checklist per company, set one item for many companies, company templates", "tab_list": "List", "tab_ranking": "Ranking", "tab_complete": "Data to complete", "tab_match": "Team and scope match", "tab_list_hint": "The register of companies: add, edit, import and export", "tab_ranking_hint": "How each company performs on delays, snags, quality, orders and contract", "tab_complete_hint": "Companies, teams and contracts that miss data", "tab_match_hint": "Running orders whose team no longer matches the scope"},
   "contractorReports": {
@@ -8849,6 +8933,32 @@
     "why_in_record": "Edit this field in the record"
   },
   "dr": {
+    "by_part": "Choose by part (advanced)",
+    "cats_title": "Quick choice by category",
+    "cat_registers": "Registers",
+    "cat_registers_n_one": "{{count}} chosen",
+    "cat_registers_n_other": "{{count}} chosen",
+    "cat_registers_hint": "Tick one or more registers (Site Master, GECOL, HLC, Deliverables and the others). Registers that depend on a chosen one are added and shown.",
+    "cat_daily_status": "Daily Plan and Status Updates",
+    "cat_daily_status_hint": "The Daily Plan and the Project Status and KPI snapshots. The append-only status log is kept.",
+    "cat_media_documents": "Media and Documents",
+    "cat_media_documents_hint": "Generated documents and uploaded files. Files are moved to the quarantine folder, not erased.",
+    "cat_invoices_payments": "Invoices and payments",
+    "cat_invoices_payments_hint": "The Invoices register with its payment references.",
+    "cat_alerts_notifications": "Alerts and notification log",
+    "cat_alerts_notifications_hint": "Notifications in the inbox and follows.",
+    "cat_other": "Other parts",
+    "cat_all": "Select all categories (not the audit log)",
+    "cat_audit": "Audit log",
+    "cat_audit_locked": "Never deleted by a reset. The audit log and the security log are kept as tamper-proof evidence, and every reset is recorded in them (who, when, what).",
+    "confirm_title": "Confirm the reset",
+    "confirm_permanent": "This is permanent. Deleted rows cannot be brought back from the application, only from a backup or an archive.",
+    "confirm_everything": "Everything (as today): all project data.",
+    "confirm_kept": "Never deleted by this: users, roles and permissions, settings, and the audit log. A second System Admin still has to approve the request.",
+    "confirm_go": "Yes, request the reset",
+    "result_done_title": "Reset completed",
+    "result_done_total": "{{count}} rows deleted in total.",
+    "result_done_kept": "Users, roles, permissions, settings and the audit log were not touched. The reset is recorded in the audit log.",
     "cooloff_label": "Waiting period after approval",
     "cooloff_now": "Immediately",
     "cooloff_custom": "Custom",
@@ -9594,6 +9704,13 @@
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
   },
+  "tabbar": {
+    "label": "Main screens",
+    "more": "More",
+    "pull": "Pull to refresh",
+    "release": "Release to refresh",
+    "refreshing": "Refreshing"
+  },
   "siteSummary": {
     "title": "Site summary",
     "progress": "{{done}} of {{total}} stages done",
@@ -9621,6 +9738,17 @@
     "critical_late": "{{days}} day(s) after the baseline finish.",
     "critical_ontime": "{{days}} day(s) ahead of or on the baseline finish.",
     "critical_driver": "Most delay added by {{name}} ({{days}} day(s)).",
+
+    "whatif": "What if",
+    "whatif_tip": "Move a stage by some days to see the effect on the finish date. A picture only: nothing is saved and no date changes.",
+    "whatif_stage": "Stage",
+    "whatif_days": "Move by (days)",
+    "whatif_reset": "Reset",
+    "whatif_result": "{{count}} stage(s) move; the finish moves {{shift}} day(s) to {{date}}.",
+    "whatif_conflicts": "{{count}} stage(s) would be dated before the one they wait for.",
+    "whatif_note": "Not saved.",
+    "whatif_ghost": "Where this stage would be",
+
     "view": "Layout",
     "view_timeline": "Timeline",
     "view_network": "Network",
@@ -9884,6 +10012,16 @@
     "unattended": "Run when due without me signed in",
     "unattended_off": "Unattended runs are off in this system: this schedule starts when you open Exports until a System Admin turns them on."
   },
+  "onairboard": {
+    "title": "On-Air board of the regions",
+    "note": "Sites that reached On-Air in {{month}}, and the months in a row each region has taken at least one site On-Air.",
+    "month": "{{n}} this month",
+    "month_tip": "Sites whose On-Air task was approved this month",
+    "total": "{{n}} of {{sites}} On-Air",
+    "streak": "Streak: {{n}} months",
+    "no_streak": "No streak",
+    "streak_tip": "Months in a row with at least one site On-Air. Best so far: {{best}}"
+  },
   "motion": {
     "title": "Motion",
     "note": "One motion system for the whole app: dialogs, messages, cards, progress bars, charts and the map. This choice is saved in this browser, like the theme and the language.",
@@ -9895,6 +10033,8 @@
     "replay": "Replay",
     "link_display": "Tables (Display) settings",
     "celebrate_label": "Celebrate when a site reaches On-Air",
+    "onair_board_label": "Show the On-Air board of the regions on the dashboard",
+    "onair_board_note": "Which region took the most sites On-Air this month, and the months in a row each region has taken at least one. Read only; saved in this browser.",
     "celebrate_note": "A short celebration on the screen when the site you have open reaches On-Air. It never plays on first load. With reduced motion only the message shows. Saved in this browser.",
     "swipe_label": "Swipe on cards (phones and tablets)",
     "swipe_note": "Swipe a board card toward the end of the line to run its main action, toward the start to open its menu. Touch screens only; saved in this browser."
@@ -10174,6 +10314,22 @@
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
   "ui": {
+    "gadgets_title": "Navigation gadgets",
+    "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
+    "gadgets_bar": "Quick toggles",
+    "gadget_back_to_top": "Back to top",
+    "gadget_back_to_top_hint": "Shows a button after you scroll down that takes you to the top of the page.",
+    "gadget_focus_mode": "Focus mode",
+    "gadget_focus_mode_hint": "Lets you hide the menu and the top bar to see the page alone. Esc brings them back.",
+    "gadget_quick_bar": "Quick-toggle bar",
+    "gadget_quick_bar_hint": "Keeps the toggles (focus mode, collapse all, expand all) always in view at the bottom corner.",
+    "gadget_collapse_all": "Collapse or expand all",
+    "gadget_collapse_all_hint": "Adds buttons that close or open every collapsible section on the page at once.",
+    "gadget_focus_on": "Focus mode: hide menu and top bar",
+    "gadget_focus_off": "Leave focus mode (Esc)",
+    "gadget_collapse": "Collapse all sections",
+    "gadget_expand": "Expand all sections",
+    "gadget_top": "Back to top",
     "behaviour_title": "Refresh and display",
     "behaviour_note": "How often the menu counts, who is online and the Data hub badge refresh, how many recent records each screen remembers, and the colours used by charts and timelines.",
     "poll_menu_seconds": "Menu counts and threads (seconds)",
@@ -10203,6 +10359,11 @@
     "dd_field_hint": "Worked out from {{from}}",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
+    "ff_title": "Phone layout",
+    "ff_note": "For site teams on a phone. Each switch is off until you turn it on, and only changes the layout on small screens.",
+    "ff_tab_bar": "Bottom tab bar (My Work, Approvals, Inbox, Sites and More)",
+    "ff_pull_refresh": "Pull down to refresh the page",
+    "ff_one_hand": "Put the + shortcuts in the middle of the bar (needs the tab bar)",
     "my_day_change_days": "Followed sites changed within (days)",
     "cf_title": "Calendar feed: more kinds of lines",
     "cf_note": "What else the personal calendar feed (ICS) carries besides planned work and permit expiry. Every kind is off by default and shows only your own rows. Saved with a reason and recorded in the settings history.",
@@ -10296,6 +10457,7 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "new_linked": "New {{register}} linked to this record",
     "open": "Related",
     "empty": "Nothing is linked to this record.",
     "error": "Related records could not be loaded.",
@@ -11230,6 +11392,37 @@
     "missing_docs": "Missing documents",
     "none": "\u2014",
     "footer": "Telecom Site Delivery Workspace \u00b7 Printed {{date}} \u00b7 {{code}}"
+  },
+  "reports": {
+    "title": "Report builder",
+    "hub_hint": "Build, save, run and schedule a report from any register.",
+    "subtitle": "Build a report from a register: choose the rows, the columns and the order, save it, run it as an Excel file, or schedule it.",
+    "none_exportable": "You have no register you may export, so there is nothing to build a report from.",
+    "source": "Register",
+    "saved_title": "Saved reports",
+    "new": "New",
+    "no_saved": "No saved report for this register yet.",
+    "sharing_note": "A report is a saved view of the register: private to you until you share it from the register's views menu (needs the right to share views).",
+    "builder": "Report",
+    "name": "Report name",
+    "name_hint": "For example: Open permits by region",
+    "filters": "Rows",
+    "columns": "Columns",
+    "order": "Order of the columns",
+    "up": "Move up",
+    "down": "Move down",
+    "save": "Save report",
+    "save_changes": "Save changes",
+    "saved": "Report saved.",
+    "reason": "Report edited in the report builder",
+    "run": "Run now",
+    "run_started": "The report is being prepared. Find the file in Exports.",
+    "cadence": "How often",
+    "mail_me": "Mail me when done",
+    "schedule": "Schedule",
+    "scheduled": "Scheduled. It runs with your rights each time.",
+    "rights_note": "Every run checks your export right, your regions and the field rules again, so a report never gives anyone more than they may see.",
+    "manage_schedules": "Manage scheduled exports"
   },
   "health": {
     "title": "System health",
