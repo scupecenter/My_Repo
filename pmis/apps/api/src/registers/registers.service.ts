@@ -17,7 +17,7 @@ import { setVia, viaSchema } from '../common/via';
 import { resolveMentions } from '../common/mentions';
 import { evidenceDot } from '../site-master/site-master.service';
 import { DUPLICATE_WARNED_FIELDS, normaliseNumber } from './duplicate-numbers';
-import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
+import { RiskBandDef, riskBand, riskBandsFromLimits, riskScore } from '../dashboard/dashboard-extras.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
@@ -660,6 +660,8 @@ export class RegistersService {
       }
     }
     const out: Record<string, unknown>[] = [];
+    // A2 bands follow the System values setting dashboard.risk_band_limits (2795), read once for the page; the owner default when missing or invalid.
+    const bands = rows.some((r) => r.register_key === 'risks') ? await this.riskBands() : undefined;
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
       const module = (defs.get(r.register_key) as DefRow).module_key;
@@ -679,7 +681,7 @@ export class RegistersService {
         state: r.state,
         current_level: r.current_level,
         levels_required: r.n_levels,
-        data: r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
+        data: r.register_key === 'risks' ? withRiskScore(r.data, bands) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
         custom: r.custom,
         return_count: r.return_count,
         last_return_note: r.last_return_note,
@@ -1146,14 +1148,20 @@ export class RegistersService {
     const [dto] = await this.workflow.commentDtos(rows, auth.user.id);
     return dto;
   }
+
+  /** The bands of the 5x5 risk matrix from the settings table (System values dashboard.risk_band_limits, 2795); the owner default when missing or invalid. */
+  private async riskBands(): Promise<readonly RiskBandDef[]> {
+    const r = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT calc_setting('dashboard.risk_band_limits', '[4, 9, 16]'::jsonb) AS v`);
+    return riskBandsFromLimits(r[0]?.v);
+  }
 }
 
 /** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. */
-export function withRiskScore(data: Record<string, unknown>): Record<string, unknown> {
+export function withRiskScore(data: Record<string, unknown>, bands?: readonly RiskBandDef[]): Record<string, unknown> {
   const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
   const score = riskScore(num(data.probability), num(data.impact));
   if (score === null) return data;
-  const band = riskBand(score);
+  const band = riskBand(score, bands);
   return { ...data, risk_score: score, ...(band ? { risk_level: band } : {}) };
 }
 

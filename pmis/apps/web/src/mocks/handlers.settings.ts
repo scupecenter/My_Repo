@@ -140,6 +140,7 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'dash', key: 'dashboard.curve_max_weeks', kind: 'int', min: 2, max: 52, default: 26 },
   { group: 'dash', key: 'exports.weekly_pack_scurve_weeks', kind: 'int', min: 4, max: 104, default: 26 },
   { group: 'dash', key: 'exports.weekly_pack_top_risks', kind: 'int', min: 1, max: 50, default: 10 },
+  { group: 'dash', key: 'dashboard.risk_band_limits', kind: 'int_list', min: 1, max: 25, min_items: 3, max_items: 3, default: [4, 9, 16] },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {

@@ -11094,6 +11094,8 @@
     "hint_exports_weekly_pack_scurve_weeks": "From {{min}} to {{max}}. The latest weekly snapshots listed in the executive weekly pack. Default {{def}}.",
     "key_exports_weekly_pack_top_risks": "Weekly pack: risks listed",
     "hint_exports_weekly_pack_top_risks": "From {{min}} to {{max}}. The highest open risks listed in the executive weekly pack. Default {{def}}.",
+    "key_dashboard_risk_band_limits": "Risk matrix: band tops (low, medium, high)",
+    "hint_dashboard_risk_band_limits": "Three ascending whole numbers from {{min}} to {{max}}. The top score of the low, medium and high bands of the 5x5 risk matrix; critical is everything above. Default {{def}}.",
     "invalid": "A value is outside its limits."
   },
   "fileLimits": {
