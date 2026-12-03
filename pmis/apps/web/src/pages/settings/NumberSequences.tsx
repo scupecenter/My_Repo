@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNumberSequences, useSaveNumberSequence, type SequencePatch } from '@/api/numberSequences';
 import type { NumberSequence } from '@/api/types';
 import { InlinePanel } from '@/components/InlinePanel';
-import { QueryFallback } from '@/components/States';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
@@ -64,6 +64,7 @@ export function NumberSequences() {
           </tbody>
         </table>
       </div>
+      {!q.data.length && <EmptyState testid="seq-empty" title={t('seq.empty')} hint={t('seq.empty_hint')} />}
       {row && f && (
         <InlinePanel testid="seq-panel" title={t('seq.edit_title', { key: row.key })} onClose={close} busy={save.isPending} disabled={Object.keys(patch).length === 0 || badNext || f.pattern.trim() === ''}
           error={save.isError ? registerErrorMessage(t, save.error) : null}
