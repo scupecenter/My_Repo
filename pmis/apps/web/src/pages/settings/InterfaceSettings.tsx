@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
@@ -12,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
+import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
@@ -28,12 +30,13 @@ export function InterfaceSettings() {
   const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
+  const [gadgets, setGadgets] = useNavGadgets();
   const [f, setF] = useState<UiFeatures | null>(null);
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ui-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
   const v: UiFeatures = f ?? { ...UI_FEATURES_SEED, ...q.data.sections };
   const set = <K extends keyof UiFeatures>(k: K, patch: Partial<UiFeatures[K]>) => setF({ ...v, [k]: { ...v[k], ...patch } });
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, on: (x: T) => void) => (
@@ -134,6 +137,46 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
+        <div>
+          <h2 className="font-bold">{t('ui.dd_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.dd_note')}</p>
+        </div>
+        {(['warranty_end', 'equipment_next_due', 'template_tokens'] as const).map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.dd_${k}_hint`)}>
+            <input type="checkbox" disabled={!can} data-testid={`ui-dd-${k}`} checked={v.derived_dates?.[k] === true} onChange={(e) => set('derived_dates', { [k]: e.target.checked })} />
+            <span>{t(`ui.dd_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.dd_${k}_hint`)}</span></span>
+          </label>
+        ))}
+        <label className="block text-sm font-semibold" title={t('ui.dd_interval_hint')}>{t('ui.dd_interval')}
+          <input type="number" min={1} max={120} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-dd-interval" value={v.derived_dates?.equipment_interval_months ?? 12}
+            onChange={(e) => set('derived_dates', { equipment_interval_months: Number(e.target.value) })} />
+          <span className="block text-xs font-normal text-mute">{t('ui.dd_interval_hint')}</span>
+          <FieldErr errs={errs} path="/sections/derived_dates/equipment_interval_months" />
+        </label>
+        <FieldErr errs={errs} path="/sections/derived_dates" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-field-first">
+        <div>
+          <h2 className="font-bold">{t('ui.ff_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.ff_note')}</p>
+        </div>
+        {(['tab_bar', 'pull_refresh', 'one_hand'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can || (k === 'one_hand' && !v.field_first?.tab_bar)} data-testid={`ui-ff-${k}`} checked={v.field_first?.[k] === true} onChange={(e) => set('field_first', { ...v.field_first, [k]: e.target.checked })} />{t(`ui.ff_${k}`)}</label>
+        ))}
+        <FieldErr errs={errs} path="/sections/field_first" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-gadgets">
+        <div>
+          <h2 className="font-bold">{t('ui.gadgets_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.gadgets_note')}</p>
+        </div>
+        <div className="grid gap-1 sm:grid-cols-2">
+          {NAV_GADGET_KEYS.map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.gadget_${k}_hint`)}><input type="checkbox" data-testid={`ui-gadget-${k}`} checked={gadgets[k]} onChange={(e) => setGadgets({ [k]: e.target.checked })} />{t(`ui.gadget_${k}`)}</label>
+          ))}
+        </div>
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>
@@ -144,6 +187,19 @@ export function InterfaceSettings() {
           <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
+        <div>
+          <h2 className="font-bold">{t('ui.cf_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.cf_note')}</p>
+        </div>
+        {(['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'] as const).map((k) => (
+          <label key={k} className="flex items-start gap-2 text-sm font-semibold" title={t(`ui.cf_${k}_hint`)}>
+            <input type="checkbox" disabled={!can} data-testid={`ui-cf-${k}`} checked={v.calendar_feed?.[k] === true} onChange={(e) => set('calendar_feed', { [k]: e.target.checked })} />
+            <span>{t(`ui.cf_${k}`)}<span className="block text-xs font-normal text-mute">{t(`ui.cf_${k}_hint`)}</span></span>
+          </label>
+        ))}
+        <FieldErr errs={errs} path="/sections/calendar_feed" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-behaviour">
         <div>
