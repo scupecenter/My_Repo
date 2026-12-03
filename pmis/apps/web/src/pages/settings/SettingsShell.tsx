@@ -8,21 +8,21 @@ import { Link, useLocation } from 'react-router-dom';
  * It reuses what exists: the unsaved-input guard stays each page's own `UnsavedGuard`, and Save still opens the page's own audited reason dialog.
  * Layout only: no right, saved value or step-up rule is read or changed here.
  */
-export interface PageBar { /** false: the person cannot edit this page, so no bar is shown */ enabled?: boolean; dirty: boolean; saving?: boolean; saveDisabled?: boolean; /** the test id the page's own Save button carried, kept on the bar's Save */ saveTestId?: string; onSave: () => void; onDiscard: () => void }
-interface BarState { active: boolean; dirty: boolean; saving: boolean; saveDisabled: boolean; saveTestId: string }
-const OFF: BarState = { active: false, dirty: false, saving: false, saveDisabled: false, saveTestId: 'settings-bar-save' };
+export interface PageBar { /** false: the person cannot edit this page, so no bar is shown */ enabled?: boolean; dirty: boolean; saving?: boolean; saveDisabled?: boolean; /** the test id the page's own Save button carried, kept on the bar's Save */ saveTestId?: string; /** custom Save caption when the page's own button did not say common.save */ saveLabel?: string; onSave: () => void; onDiscard: () => void }
+interface BarState { active: boolean; dirty: boolean; saving: boolean; saveDisabled: boolean; saveTestId: string; saveLabel: string | null }
+const OFF: BarState = { active: false, dirty: false, saving: false, saveDisabled: false, saveTestId: 'settings-bar-save', saveLabel: null };
 
 function createBarStore() {
   let state = OFF;
   let cb: Pick<PageBar, 'onSave' | 'onDiscard'> = { onSave: () => undefined, onDiscard: () => undefined };
   const subs = new Set<() => void>();
   const put = (next: BarState) => {
-    if (next.active === state.active && next.dirty === state.dirty && next.saving === state.saving && next.saveDisabled === state.saveDisabled && next.saveTestId === state.saveTestId) return;
+    if (next.active === state.active && next.dirty === state.dirty && next.saving === state.saving && next.saveDisabled === state.saveDisabled && next.saveTestId === state.saveTestId && next.saveLabel === state.saveLabel) return;
     state = next;
     subs.forEach((f) => f());
   };
   return {
-    set: (b: PageBar) => { cb = { onSave: b.onSave, onDiscard: b.onDiscard }; put({ active: true, dirty: b.dirty, saving: !!b.saving, saveDisabled: !!b.saveDisabled, saveTestId: b.saveTestId ?? 'settings-bar-save' }); },
+    set: (b: PageBar) => { cb = { onSave: b.onSave, onDiscard: b.onDiscard }; put({ active: true, dirty: b.dirty, saving: !!b.saving, saveDisabled: !!b.saveDisabled, saveTestId: b.saveTestId ?? 'settings-bar-save', saveLabel: b.saveLabel ?? null }); },
     clear: () => put(OFF),
     get: () => state,
     save: () => cb.onSave(),
@@ -115,7 +115,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
           <div className="sticky bottom-0 z-10 mt-3 flex flex-wrap items-center gap-2 border-t border-line bg-card p-2" data-testid="settings-bar" role="region" aria-label={t('common.save')}>
             <span className="me-auto text-sm text-mute" data-testid="settings-bar-state">{bar.dirty ? t('settings.shell_unsaved') : ''}</span>
             <button type="button" className="btn" data-testid="settings-bar-discard" disabled={!bar.dirty || bar.saving} onClick={() => store.discard()}>{t('settings.shell_discard')}</button>
-            <button type="button" className="btn btn-accent" data-testid={bar.saveTestId} disabled={!bar.dirty || bar.saving || bar.saveDisabled} onClick={() => store.save()}>{t('common.save')}</button>
+            <button type="button" className="btn btn-accent" data-testid={bar.saveTestId} disabled={!bar.dirty || bar.saving || bar.saveDisabled} onClick={() => store.save()}>{bar.saveLabel ?? t('common.save')}</button>
           </div>
         )}
       </div>
