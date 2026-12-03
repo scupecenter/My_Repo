@@ -62,7 +62,7 @@ BEGIN
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('config_versions/' || p_kind || '/' || p_key, 0));
   SELECT coalesce(max(version), 0) INTO head FROM public.config_versions WHERE kind = p_kind AND key = p_key;
-  IF p_if_match IS NOT NULL AND p_if_match <> head THEN RAISE EXCEPTION 'precondition_failed' USING ERRCODE = '40001'; END IF;
+  IF p_if_match IS NOT NULL AND p_if_match <> head THEN PERFORM public.wf_err('precondition_failed'); END IF;
   RETURN head;
 END $$;
 
