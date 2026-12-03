@@ -163,6 +163,7 @@ export function InterfaceSettings() {
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-settings-help-descriptions" checked={v.settings_help?.descriptions !== false} onChange={(e) => set('settings_help', { ...v.settings_help, descriptions: e.target.checked })} />{t('ui.settings_help_descriptions')}</label>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-settings-help-where-used" checked={v.settings_help?.where_used !== false} onChange={(e) => set('settings_help', { ...v.settings_help, where_used: e.target.checked })} />{t('ui.settings_help_where_used')}</label>
         <FieldErr errs={errs} path="/sections/settings_help" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-gadgets">
         <div>
           <h2 className="font-bold">{t('ui.gadgets_title')}</h2>
