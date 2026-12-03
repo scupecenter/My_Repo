@@ -1,5 +1,5 @@
 -- 3300_mat_recon_computed: computed material reconciliation per site, with a per-site BOQ breakdown switch (B2; contract 0.15.3300).
--- Mirror: db/sql/3300_mat_recon_computed.sql (kept identical to prisma/migrations/3300_mat_recon_computed/migration.sql). Stacked on #980 (GR-5, migration 1144).
+-- Mirror: db/sql/3300_mat_recon_computed.sql (kept identical to prisma/migrations/3300_mat_recon_computed/migration.sql). Stacked on #980 (GR-5, migration 4531).
 --
 -- Additive: one setting and four functions. No table, column, policy, role or permission key.
 --   Setting warehouse.reconciliation: computed (ON by default) and per_site_boq (OFF by default: the Contract Quantities stay at package x site type x contractor; ON adds the site's own lines).
@@ -124,14 +124,14 @@ BEGIN
       AND (fb IS NULL OR r.is_global OR r.region_id = ANY (fb))
     GROUP BY r.data ->> 'warehouse_item_id'
   )
-  SELECT i.id, i.code, i.name_en, i.unit, coalesce(mv.sup, 0), coalesce(mv.iss, 0), coalesce(mv.ret, 0), coalesce(ab.ins, 0),
+  SELECT i.id, i.item_code AS code, i.name AS name_en, i.unit, coalesce(mv.sup, 0), coalesce(mv.iss, 0), coalesce(mv.ret, 0), coalesce(ab.ins, 0),
          coalesce(mv.iss, 0) - coalesce(mv.ret, 0) - coalesce(ab.ins, 0),
          CASE WHEN per_site AND bq.site_q IS NOT NULL THEN bq.site_q ELSE bq.all_q END,
          CASE WHEN bq.all_q IS NULL THEN NULL WHEN per_site AND bq.site_q IS NOT NULL THEN 'site' ELSE 'package' END
   FROM public.warehouse_items i
   LEFT JOIN mv ON mv.iid = i.id LEFT JOIN ab ON ab.iid = i.id LEFT JOIN bq ON bq.iid = i.id::text
   WHERE mv.iid IS NOT NULL OR ab.iid IS NOT NULL
-  ORDER BY i.code;
+  ORDER BY i.item_code;
 END $$;
 
 DO $$
