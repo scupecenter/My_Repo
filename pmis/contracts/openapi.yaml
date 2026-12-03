@@ -8,7 +8,6 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.2001 (2026-12-02): Settings screen for the G-8 training check (migration 2001, mirror `db/sql/2000_training_assignment_settings.sql`). Additive: `GET`/`PUT /settings/training-assignment` (`getTrainingAssignment`, `setTrainingAssignment`) read and save the setting `training.assignment` (`warn`, `block`, `required_types`; defaults of 1147: warn on, block OFF, Induction). The write is a System Admin or a delegate of `admin.settings` edit for all regions, with a reason, If-Match and one audit row `training_assignment_update`. No new table, permission key or policy.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -32,6 +31,7 @@ info:
     - **Maintenance (0.15.62)**: while a project data reset started in Settings runs its database transaction, every route except `GET /settings/data-reset`, `GET /settings/data-reset/requests/{request_id}`, `GET /auth/session` and `GET /health` answers 503 `maintenance` (`Retry-After`).
     - **Database paths**: `x-db-path` names the SECURITY DEFINER function that performs the write (ADR 0003 §7). The API never writes
       identity or permission tables directly.
+    - 0.15.2001 (2026-12-02): Settings screen for the G-8 training check (migration 2001, mirror `db/sql/2000_training_assignment_settings.sql`). Additive: `GET`/`PUT /settings/training-assignment` (`getTrainingAssignment`, `setTrainingAssignment`) read and save the setting `training.assignment` (`warn`, `block`, `required_types`; defaults of 1147: warn on, block OFF, Induction). The write is a System Admin or a delegate of `admin.settings` edit for all regions, with a reason, If-Match and one audit row `training_assignment_update`. No new table, permission key or policy.
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
@@ -41,13 +41,12 @@ info:
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
-    - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1473_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
     - 0.15.1462 (2026-12-01): pin proposal item 6, pinned dashboard cards (migration 1462, mirror `db/sql/1462_dash_pinned_cards_card.sql`). Additive. The dashboard card catalogue gains the card `pinned_cards` (the caller's pinned dashboard cards, ordered and unpinned on the dashboard home; the pins themselves are the caller's own nav pins). No operation changes.
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
     - 0.15.1010 (2026-12-01): notify-only escalation (FINAL-T5 (b), migration 1008, mirror `db/sql/1008_notification_escalation.sql`). Additive. `GET/PUT /admin/notification-escalation` (System Admin, audited, reason required, `If-Match`): the setting `notifications.escalation`, a list of steps (kind, after_hours, to_manager or to_role, max_steps), empty by default. No permission change; it writes in-app notices only.
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
-    - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -436,7 +435,6 @@ info:
     - 0.15.409 (2026-11-27): hardening layer 1b, locks for the Daily Plan (migration 0566, after 0565). Additive. The `entity-locks` routes of 0.15.408 take the kinds `daily_plan` (the plan of a region and day) and `daily_plan_row` (one stored row, and a column of the rows for every plan). A locked plan or row refuses the plan doors (a manual value, add, remove, and the template import) with 403 `register_locked` for everyone except a System Admin; a locked column refuses a body that names it. The plan head gains `plan_id` and `entity_locked`, a row gains `row_id` (null until stored), and `can_edit` is false on a locked plan for a non-admin. Same administer right, reason, step-up and audit as the register locks. The day lock of 0149 is unchanged.
     - 0.15.562 (2026-11-28): a module with registers and no permission grant is told to the System Admins and shown on the Matrix coverage screen (L8; migration 0702, mirror `db/sql/701_module_no_grants_notice.sql`). `GET /matrix/coverage` gains `modules_without_grants` (module_key, name_en, registers). The daily job writes one in-app notification (kind `module_no_grants`, link the Matrix, the admin's language) per System Admin and module the first time the module is seen without grants. Read and notify only: no grant, role, profile or Matrix cell is changed and the seeds stay empty. Additive, no table or setting.
     - 0.15.867 (2026-11-29): `GET /me/drafts/{draft_key}?optional=true` answers 204 when there is no draft (N-031; no migration). Additive. Without the parameter it still answers 404. The web form asks with it, so a missing `form.viewpref.*` draft no longer shows a 404 in the browser console. No table, grant or permission change.
-    - 0.15.897 (2026-11-29): `GET /health` gains three words in `checks`: `migrations` (`ok`, `behind`, `unmanaged`), `storage` (`ok`, `failing`) and `pdf` (`ok`, `missing`). Additive; no migration. `degraded` also when the document store is not writable or the database is behind the code. The installer and update.sh stop when database, migrations or storage are not `ok`.
     - 0.15.866 (2026-11-29): `PUT /settings/register-links` accepts what `GET` returns (N-030; no migration). Additive. The body may keep `version` (the precondition when there is no If-Match header; the header wins) and `can_edit` (ignored); the link items already ignored the read only `target_record_type` and `target_state`. Any other unknown key is still refused. No table, grant or permission change.
     - 0.15.586 (2026-11-28): Settings > Register links on the D60 table (migration 0713, mirror `db/sql/712_register_link_catalogue.sql`). Additive. `GET /settings/register-links` (`listRegisterLinkCatalogue`, every signed-in user) lists every declared link of `register_links`, switched-off ones included, with the version; `PUT /settings/register-links` (`saveRegisterLinkCatalogue`, System Admin, reason, If-Match, audited) switches a link on or off, sets `enforce` and `same_site`, and declares a new link; a link is switched off, never removed, and its register, field and target never change. New column `register_links.rev` (version). The picker, the check and the orphan report stay D60 (`GET /registers/{key}/links`, `GET /registers/{key}/link-options/{field}`).
     - 0.15.564 (2026-11-28): the missing photo indicator (D6, no migration, no table). Additive and read only. `DocumentSlot` gains `photo_min_count` and `photos_missing`, from the `photo_rules.min_count` of the document type (set in Settings > Documents) and the current image files of the slot. They inform only; nothing is blocked. No new right: the slots are shown to whoever can already see the task.
@@ -7667,7 +7665,7 @@ paths:
       tags: [system]
       operationId: getHealth
       summary: Health for an external monitor (no session; words only)
-      description: 'For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code''s migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
+      description: 'For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
       security: []
       responses:
         '200':
@@ -16285,52 +16283,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/training-assignment:
-    get:
-      tags: [settings]
-      operationId: getTrainingAssignment
-      summary: The training check before a task is handed to a person (0.15.2001)
-      description: |
-        0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
-      responses:
-        '200':
-          description: The setting.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrainingAssignment'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [settings]
-      operationId: setTrainingAssignment
-      summary: Save the training check (reason, If-Match, audited)
-      description: |
-        0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
-      x-db-path: admin_save_training_assignment
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-              - {$ref: '#/components/schemas/WithReason'}
-              - {$ref: '#/components/schemas/TrainingAssignmentInput'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TrainingAssignment'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/warranty-default-months:
     get:
       tags: [settings]
@@ -16443,6 +16395,52 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/CurveSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/training-assignment:
+    get:
+      tags: [settings]
+      operationId: getTrainingAssignment
+      summary: The training check before a task is handed to a person (0.15.2001)
+      description: |
+        0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingAssignment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setTrainingAssignment
+      summary: Save the training check (reason, If-Match, audited)
+      description: |
+        0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
+      x-db-path: admin_save_training_assignment
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/TrainingAssignmentInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingAssignment'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -22557,26 +22555,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /reports/site-compare:
-    get:
-      tags: [insights]
-      operationId: getSiteCompare
-      summary: Two sites side by side (0.15.1494)
-      description: 0.15.1494 (migration 1494). Needs `view` on `sites`; a site outside the caller's regions answers 404 for the pair. The same site twice is 422. Per site the identity, the task counts and the worst delay, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). Nothing is written.
-      x-db-path: site_compare
-      parameters:
-      - {name: a, in: query, required: true, schema: {type: string, format: uuid}}
-      - {name: b, in: query, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: The comparison.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/SiteCompare'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/workload:
     get:
       tags: [insights]
@@ -22604,7 +22582,7 @@ paths:
       parameters:
       - {name: scope, in: query, schema: {type: string, enum: [region, team]}}
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
-      - {name: team, in: query, schema: {type: string, description: 'A code of the StatusUpdateTeam list (Settings > Registers > Lists), active or not.'}}
+      - {name: team, in: query, schema: {type: string, enum: [cw, te]}}
       - {name: week_start, in: query, schema: {type: string, format: date}}
       - {$ref: '#/components/parameters/Limit'}
       - {$ref: '#/components/parameters/Cursor'}
@@ -27206,7 +27184,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, training_records, contract_boq, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition, training_records]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -32822,7 +32800,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, training_records, contract_boq, warranty_dlp]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp, training_records]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -33378,6 +33356,30 @@ components:
       description: '0.12.11 (Q114). An approved, active Procurement order of a Dismantle part.'
       required: [entity_id, record_id, scope]
       properties:
+    TrainingAssignment:
+      description: '0.15.2001. The setting training.assignment (G-8).'
+      allOf:
+      - $ref: '#/components/schemas/TrainingAssignmentInput'
+      - type: object
+        required: [version, available_types]
+        properties:
+          version: { type: integer, minimum: 0 }
+          available_types:
+            type: array
+            items:
+              type: object
+              required: [code, label_en, label_ar]
+              properties: { code: { type: string }, label_en: { type: string }, label_ar: { type: string } }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    TrainingAssignmentInput:
+      type: object
+      required: [warn, block, required_types]
+      additionalProperties: false
+      properties:
+        warn: { type: boolean, description: 'Show a warning first when the person has no valid training for a required type.' }
+        block: { type: boolean, description: 'Refuse the hand-over instead. OFF by default.' }
+        required_types: { type: array, maxItems: 20, items: { type: string }, description: 'TrainingType list codes (default Induction).' }
         entity_id: { type: string, format: uuid, description: 'The value of the Dismantle field `procurement_order_id`.' }
         record_id: { type: string, format: uuid }
         scope: { type: string, enum: [CW Dismantle, TE Dismantle] }
@@ -35851,30 +35853,6 @@ components:
               contractor: { type: [string, 'null'], format: uuid }
               scope: { type: [string, 'null'], minLength: 1, maxLength: 41 }
               months: { type: integer, minimum: 1, maximum: 240 }
-    TrainingAssignment:
-      description: '0.15.2001. The setting training.assignment (G-8).'
-      allOf:
-      - $ref: '#/components/schemas/TrainingAssignmentInput'
-      - type: object
-        required: [version, available_types]
-        properties:
-          version: { type: integer, minimum: 0 }
-          available_types:
-            type: array
-            items:
-              type: object
-              required: [code, label_en, label_ar]
-              properties: { code: { type: string }, label_en: { type: string }, label_ar: { type: string } }
-          updated_at: { type: [string, 'null'], format: date-time }
-          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-    TrainingAssignmentInput:
-      type: object
-      required: [warn, block, required_types]
-      additionalProperties: false
-      properties:
-        warn: { type: boolean, description: 'Show a warning first when the person has no valid training for a required type.' }
-        block: { type: boolean, description: 'Refuse the hand-over instead. OFF by default.' }
-        required_types: { type: array, maxItems: 20, items: { type: string }, description: 'TrainingType list codes (default Induction).' }
     WarrantyDefaultMonths:
       description: '0.15.1366. The setting warranty.default_months (empty by default).'
       allOf:
@@ -37536,12 +37514,9 @@ components:
         status: { type: string, enum: [ok, degraded, down] }
         checks:
           type: object
-          required: [database, migrations, storage, mail, integrity, jobs, pdf]
+          required: [database, mail, integrity, jobs]
           properties:
             database: { type: string, enum: [ok, down] }
-            migrations: { type: string, enum: [ok, behind, unmanaged, unknown], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
-            storage: { type: string, enum: [ok, failing, unknown], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
-            pdf: { type: string, enum: [ok, missing, unknown], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
             mail: { type: string, enum: [ok, disabled, unverified, failing, unknown] }
             integrity: { type: string, enum: [ok, broken, unknown] }
             jobs: { type: string, enum: [ok, failing, unknown] }
@@ -38378,52 +38353,6 @@ components:
               tasks: { type: integer }
               done: { type: integer }
               rank: { type: [integer, 'null'] }
-    SiteCompareSide:
-      type: object
-      required: [id, site_code, region_id, status, tasks]
-      properties:
-        id: { type: string, format: uuid }
-        site_code: { type: string }
-        name: { type: [string, 'null'] }
-        name_ar: { type: [string, 'null'] }
-        region_id: { type: integer }
-        status: { type: string }
-        current_milestone: { type: [string, 'null'] }
-        delivery_scenario: { type: [string, 'null'] }
-        project_phase: { type: [string, 'null'] }
-        tasks:
-          type: object
-          required: [applicable, approved, open, overdue, worst_delay_days]
-          properties:
-            applicable: { type: integer }
-            approved: { type: integer }
-            open: { type: integer }
-            overdue: { type: integer }
-            worst_delay_days: { type: integer }
-    SiteCompare:
-      type: object
-      required: [as_of, a, b, stages]
-      properties:
-        as_of: { type: string, format: date }
-        a: { $ref: '#/components/schemas/SiteCompareSide' }
-        b: { $ref: '#/components/schemas/SiteCompareSide' }
-        stages:
-          type: array
-          items:
-            type: object
-            required: [code, seq, name_en]
-            properties:
-              code: { type: string }
-              seq: { type: integer }
-              name_en: { type: string }
-              name_ar: { type: [string, 'null'] }
-              a_state: { type: [string, 'null'] }
-              a_days: { type: [integer, 'null'] }
-              a_finished: { type: [string, 'null'] }
-              b_state: { type: [string, 'null'] }
-              b_days: { type: [integer, 'null'] }
-              b_finished: { type: [string, 'null'] }
-              diff_days: { type: [integer, 'null'], description: 'b minus a; set when both sides have days.' }
     StageTimesReport:
       type: object
       required: [as_of, stages, slowest_sites]
@@ -38547,7 +38476,7 @@ components:
       properties:
         scope: {type: string, enum: [region, team]}
         region_id: {type: integer, minimum: 1, maximum: 99, description: 'Required for a region update; optional for a team update (omitted = all regions).'}
-        team: {type: string, maxLength: 50, description: 'Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists).'}
+        team: {type: string, enum: [cw, te], description: 'Required for a team update.'}
         health: {$ref: '#/components/schemas/StatusHealth'}
         summary: {type: string, minLength: 1, maxLength: 4000}
     StatusUpdatePatch:
