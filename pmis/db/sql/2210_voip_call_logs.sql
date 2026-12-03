@@ -251,15 +251,15 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['voip_module_enabled()', 'voip_module_json()', 'admin_set_voip_module(boolean,text,integer)',
     'voip_cdr_json()', 'admin_set_cdr(boolean,text,integer)', 'admin_regen_cdr_token(text,text)',
-    'call_logs_json(integer,text,text,integer)', 'call_log_save(text,text,timestamptz,integer,text,integer,text,text,text)', 'cdr_import(text,jsonb)'] LOOP
+    'call_logs_json(uuid,text,text,integer)', 'call_log_save(text,text,timestamptz,integer,text,uuid,text,text,text)', 'cdr_import(text,jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION voip_module_json(), admin_set_voip_module(boolean,text,integer), voip_cdr_json(),
-      admin_set_cdr(boolean,text,integer), admin_regen_cdr_token(text,text), call_logs_json(integer,text,text,integer),
-      call_log_save(text,text,timestamptz,integer,text,integer,text,text,text), cdr_import(text,jsonb) TO pmis_app;
+      admin_set_cdr(boolean,text,integer), admin_regen_cdr_token(text,text), call_logs_json(uuid,text,text,integer),
+      call_log_save(text,text,timestamptz,integer,text,uuid,text,text,text), cdr_import(text,jsonb) TO pmis_app;
   END IF;
 END $$;
 
