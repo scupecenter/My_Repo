@@ -272,4 +272,25 @@ describe('Warehouse tab error states', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByTestId('wh-rma-empty')).not.toBeInTheDocument();
   });
+
+  it('the dispatch tab shows its error note on a failed load', async () => {
+    fail('/warehouse/dispatch-status');
+    await signIn('pm');
+    openTab('dispatch');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('the as-built items screen shows its error note on a failed load', async () => {
+    fail('/as-built/items');
+    await signIn('pm');
+    show('/as-built/items');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
+  it('the gaps tab shows its error note on a failed load', async () => {
+    fail('/warehouse/config-gaps');
+    await signIn('pm');
+    openTab('gaps');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
 });
