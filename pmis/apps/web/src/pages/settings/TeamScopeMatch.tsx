@@ -69,7 +69,7 @@ function TeamScopeMatchForm({ data, readOnly }: { data: NonNullable<ReturnType<t
   };
   const body: TeamScopeMatchInput = { specializations: cur.specializations, scopes: cur.scopes };
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: editable, dirty: !!draft, saving: set.isPending, saveTestId: 'tsm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ enabled: editable, dirty: !!draft, saving: set.isPending, saveLabel: t('scopeMatch.save'), saveTestId: 'tsm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-team-scope">
       <h2 className="font-bold">{t('scopeMatch.title')}</h2>

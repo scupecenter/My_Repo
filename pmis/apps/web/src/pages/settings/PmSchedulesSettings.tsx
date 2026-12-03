@@ -54,7 +54,7 @@ function PmSchedulesForm({ s }: { s: NonNullable<ReturnType<typeof usePmSchedule
     || (!!s.catalogue.registers.find((r) => r.key === g.register_key)?.site_scoped && !g.site_id));
   const dueIds = new Set(dueSchedules(s).map((x) => x.id));
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
-  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveTestId: 'pm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: invalid, saveTestId: 'pm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-pm-settings">
       <h2 className="font-bold">{t("pm.settings_title")}</h2>

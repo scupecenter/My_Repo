@@ -57,7 +57,7 @@ function CapacitySettingsForm({ cur }: { cur: NonNullable<ReturnType<typeof useC
   const num = (s: string) => (s === '' || Number.isNaN(Number(s)) ? 0 : Number(s));
   const save = (reason: string) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } });
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: !ro, dirty, saving: set.isPending, saveTestId: 'capset-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ enabled: !ro, dirty, saving: set.isPending, saveDisabled: !ok, saveTestId: 'capset-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-5 p-4" data-testid="page-capacity-settings">
       <div>

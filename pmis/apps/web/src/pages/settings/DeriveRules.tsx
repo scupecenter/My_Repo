@@ -32,7 +32,7 @@ function DeriveRulesForm({ data }: { data: NonNullable<ReturnType<typeof useDeri
   const blank = (): DeriveRule => ({ key: `rule_${cur.length + 1}`, enabled: false, target_register: regs[0]?.register_key ?? '', output: `value_${cur.length + 1}`, source_register: regs[1]?.register_key ?? '', source: 'external_party', link_field: null });
   const invalid = cur.some((r) => !r.target_register || !r.source_register || r.target_register === r.source_register);
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveTestId: 'derive-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: invalid, saveLabel: t('scopeMatch.save'), saveTestId: 'derive-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-derive">
       <h2 className="font-bold">{t('deriveRules.title')}</h2>

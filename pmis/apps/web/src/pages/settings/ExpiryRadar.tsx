@@ -58,7 +58,7 @@ function ExpiryRadarForm({ data }: { data: NonNullable<ReturnType<typeof useExpi
   const dirty = f !== null;
   const invalid = dup || v.rows.some((r) => r.lead_days.length < 1 || !r.field);
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
-  const inShell = useSettingsPageBar({ dirty, saving: save.isPending, saveTestId: 'radar-save', onSave: () => setOpen(true), onDiscard: () => { setF(null); setDraft({}); } });
+  const inShell = useSettingsPageBar({ dirty, saving: save.isPending, saveDisabled: invalid, saveTestId: 'radar-save', onSave: () => setOpen(true), onDiscard: () => { setF(null); setDraft({}); } });
   return (
     <div className="space-y-4" data-testid="page-expiry-radar">
       <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />

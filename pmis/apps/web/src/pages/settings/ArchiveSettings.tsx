@@ -38,7 +38,7 @@ function ArchiveSettingsForm({ s, cards }: { s: NonNullable<ReturnType<typeof us
   const zip = Number(d.zip);
   const valid = Number.isInteger(zip) && zip >= 1 && zip <= 5000 && d.cols.length > 0;
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ dirty: !!draft, saving: save.isPending, saveTestId: 'as-save', onSave: () => setSaving(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: save.isPending, saveDisabled: !valid, saveTestId: 'as-save', onSave: () => setSaving(true), onDiscard: () => setDraft(null) });
   return (
     <div className="space-y-4" data-testid="settings-library-archive">
       <div><h2 className="font-bold">{t('as.title')}</h2><p className="text-sm text-mute">{t('as.note')}</p></div>

@@ -31,7 +31,7 @@ function GecolOrderWarningsForm({ data }: { data: NonNullable<ReturnType<typeof 
   const label = (code: string) => { const f = fields.find((x) => x.code === code); return (i18n.language === 'ar' && f?.label_ar) || f?.label_en || code; };
   const setChain = (i: number, chain: string[]) => setDraft({ ...cur, chains: cur.chains.map((c, j) => (j === i ? chain : c)) });
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveTestId: 'gow-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: cur.chains.some((c) => c.length < 2), saveLabel: t('scopeMatch.save'), saveTestId: 'gow-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-gecol-order">
       <h2 className="font-bold">{t('gecolOrder.title')}</h2>

@@ -47,7 +47,7 @@ function NotificationsForm({ p, cat }: { p: NonNullable<ReturnType<typeof usePol
   });
   const matrixErrs = Object.entries(server).filter(([k]) => k.startsWith('/matrix'));
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
-  const inShell = useSettingsPageBar({ dirty: !!draft, saving: save.isPending, saveTestId: 'np-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: save.isPending, saveDisabled: Object.keys(local).length > 0, saveTestId: 'np-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <div className="space-y-4" data-testid="page-notifications">
       <section className="card space-y-3 p-4">

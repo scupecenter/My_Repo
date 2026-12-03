@@ -70,7 +70,7 @@ function GoalsSettingsForm({ s }: { s: NonNullable<ReturnType<typeof useGoals>['
     (g) => g.name_en.trim() === "" || !Number.isInteger(g.target) || g.target < 1 || g.target > 100000,
   );
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
-  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveTestId: 'goals-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveDisabled: invalid, saveTestId: 'goals-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-goals-settings">
       <h2 className="font-bold">{t("goals.settings_title")}</h2>
