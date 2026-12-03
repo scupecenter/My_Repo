@@ -972,7 +972,7 @@ export const settingsHandlers = [
     const p = ver(request, rpsState.version); if (p) return p;
     const b = (await request.json()) as { page_size?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
-    if (!Number.isInteger(b.page_size) || b.page_size! < 10 || b.page_size! > 500) errs.push({ path: '/page_size', code: 'invalid' });
+    if (!Number.isInteger(b.page_size) || b.page_size! < 10 || b.page_size! > 200) errs.push({ path: '/page_size', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     rpsState = { page_size: b.page_size!, version: rpsState.version + 1, updated_at: new Date().toISOString() };

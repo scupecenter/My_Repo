@@ -30,11 +30,11 @@ describe('Settings, register page size', () => {
     page();
     const input = await screen.findByTestId('rps-input');
     await u.clear(input);
-    await u.type(input, '250');
+    await u.type(input, '150');
     await u.click(screen.getByTestId('rps-save'));
     await u.type(await screen.findByTestId('rps-dialog-reason'), 'Wider pages for the review');
     await u.click(screen.getByTestId('rps-dialog-submit'));
-    await waitFor(() => expect(screen.getByTestId('rps-input')).toHaveValue(250));
+    await waitFor(() => expect(screen.getByTestId('rps-input')).toHaveValue(150));
   });
 
   it('a size outside 10 to 200 is refused at /page_size', async () => {
