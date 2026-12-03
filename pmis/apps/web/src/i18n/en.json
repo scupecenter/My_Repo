@@ -1773,7 +1773,7 @@
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
     "section_data_locks": "Lock kinds"
   },
   "scopeMatch": {
