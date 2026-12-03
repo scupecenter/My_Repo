@@ -130,6 +130,7 @@ import {
   ErrorState,
   LoadingSkeleton,
   NoResults,
+  QueryError,
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
@@ -883,7 +884,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             />
           </Suspense>
         ) : <span data-testid="register-filter-pending" />}
-        extra={<PastedChip search={first?.search} />}
+        extra={<span className="flex items-center gap-2"><PastedChip search={first?.search} />{templates.isError && <QueryError error={templates.error} onRetry={() => void templates.refetch()} testid="register-templates-error" />}</span>}
         count={
           <span className="flex items-center gap-2">
             {activeFilters > 0 && <span className="chip bg-accentSoft text-accentText" data-testid="toolbar-active-filters">{t("states.filters")} {activeFilters}</span>}
