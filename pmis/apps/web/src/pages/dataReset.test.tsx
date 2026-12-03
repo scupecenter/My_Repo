@@ -68,6 +68,11 @@ describe('Settings, data reset', () => {
     expect(screen.getByTestId('dr-result-quarantine')).toHaveTextContent('/var/lib/gsdn-pmis/files/.pre-reset-20261124-101500');
     expect(screen.getByTestId('dr-restore')).toHaveTextContent('cp -a -n /var/lib/gsdn-pmis/files/.pre-reset-20261124-101500/.');
     expect(screen.getByTestId('dr-restore')).toHaveTextContent('db-restore.sh');
+    await u.click(screen.getByTestId('dr-result-close'));
+    await u.click(screen.getByTestId('dr-restore-files'));
+    await u.type(screen.getByTestId('dr-restore-files-dialog-reason'), 'Putting the files back');
+    await u.click(screen.getByTestId('dr-restore-files-dialog-submit'));
+    expect(await screen.findByTestId('dr-restore-files-done')).toHaveTextContent('Put back: 2.');
   });
 
   it('archive before delete (0.15.266): the form offers three modes (download once is the default); the run waits for the archive, which is made, downloaded once, then the run is open', async () => {

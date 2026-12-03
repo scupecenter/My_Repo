@@ -181,6 +181,15 @@ is root 0755) and so the move stays a rename on one filesystem; no storage key c
 whole (the store cannot be read), the request stays `files_pending`: `POST .../retry-files` (any System Admin, reason, step-up, audited) moves the keys
 still pending; the database part is never run again. A key found already in the quarantine counts as moved.
 
+**Quarantine with restore (migration 2781).** The files in the quarantine can be put back from the screen: on the result of a completed reset, "Put the files back"
+(`POST /settings/data-reset/requests/{id}/restore-files`: a System Admin, a reason of 3 characters or more, a step-up; 409 `reset_running` while a reset runs,
+409 `invalid_transition` unless the request is `completed`). `admin_data_reset_files_restore_claim` returns the keys the request moved and audits the start
+(`data_reset_files_restore_begin`); the API moves each key (and its thumbnails) from `<quarantine>` to its own place with the same rules as the move: the key format, no
+symbolic link, a regular file only, never over an existing file (a key that exists in the store again is refused and stays in the quarantine, so nothing written after
+the reset is replaced), never a delete; `admin_data_reset_files_restore_record` audits the counts (`data_reset_files_restored`: restored, missing, refused). The
+decided file outcomes of the request never change (the guard), so a restore is in the audit log and the quarantine manifest (`RESTORED` / `MISSING-RESTORE` /
+`REFUSED-RESTORE` lines). It can be run again. The database rows are not part of it: they come back from the archive (template upload) or the backup. No new table, no new role.
+
 **Backup rule.** `infra/backup/db-backup.sh` writes, after a successful pgBackRest backup to at least one repository, one System Log row: source `backup`,
 level `info`, message `Database backup completed (<mode>, <type>) to repository <n>`, context `{"script": "db-backup", "event": "backup_ok", "mode",
 "type", "repos", "failed", "stanza"}`. The run needs such a row with `type` `full` or `diff` younger than `backup_max_age_hours`. Before migration 0146

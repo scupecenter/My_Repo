@@ -173,3 +173,68 @@ export async function thumbKeysFor(store: string, keys: string[]): Promise<strin
   }
   return out;
 }
+
+export type RestoreOutcome = { storage_key: string; outcome: 'restored' | 'missing' | 'refused'; detail: string | null };
+
+/**
+ * The way back of the quarantine move: each key goes from the quarantine directory to its own place in the store (a rename on one filesystem). The same care as
+ * the move: the key format, no symbolic link on any component of the quarantine side or of the store side, a regular file only, never over an existing file
+ * (a key already in the store is refused, so a file written after the reset is never replaced), never a delete. A key not in the quarantine is `missing`.
+ * Appends RESTORED / MISSING / REFUSED lines to `<quarantine>.manifest`.
+ */
+export async function restoreFiles(store: string, qdir: string, keys: string[]): Promise<RestoreOutcome[]> {
+  const storeReal = await checkStore(store);
+  const q = resolve(qdir);
+  if (dirname(q) !== storeReal || !q.slice(storeReal.length + 1).startsWith(QUARANTINE_PREFIX)) {
+    throw new Error(`the quarantine ${qdir} is not a ${QUARANTINE_PREFIX}* directory of the store`);
+  }
+  const qst = await lstatOrNull(q);
+  if (!qst) throw new Error(`the quarantine ${qdir} does not exist`);
+  if (qst.isSymbolicLink() || !qst.isDirectory()) throw new Error(`the quarantine ${qdir} is not a plain directory`);
+  const out: RestoreOutcome[] = [];
+  const lines: string[] = [];
+  const rec = (key: string, outcome: RestoreOutcome['outcome'], detail: string | null, line: string) => {
+    out.push({ storage_key: key, outcome, detail });
+    lines.push(line);
+  };
+  for (const key of keys) {
+    if (!STORAGE_KEY_RE.test(key) || key.split('/').some((c) => c === '' || c === '.' || c === '..')) {
+      rec(key, 'refused', 'not a storage key: left in the quarantine', `REFUSED-RESTORE ${key} (not a storage key)`);
+      continue;
+    }
+    try {
+      const parts = key.split('/');
+      let p = q;
+      let bad = '';
+      for (const c of parts) {
+        p = join(p, c);
+        const st = await lstatOrNull(p);
+        if (st?.isSymbolicLink()) { bad = 'symbolic link in the quarantine'; break; }
+        if (!st) { bad = 'missing'; break; }
+      }
+      if (bad === 'missing') { rec(key, 'missing', null, `MISSING-RESTORE ${key}`); continue; }
+      if (bad || !(await fs.lstat(p)).isFile()) { rec(key, 'refused', `${bad || 'not a regular file'}: left in the quarantine`, `REFUSED-RESTORE ${key} (${bad || 'not a regular file'})`); continue; }
+      const dst = join(storeReal, key);
+      // every component of the store side that exists must be a plain directory, and the file itself must not exist
+      let sp = storeReal;
+      let blocked = '';
+      for (const c of parts.slice(0, -1)) {
+        sp = join(sp, c);
+        const st = await lstatOrNull(sp);
+        if (!st) break;
+        if (st.isSymbolicLink() || !st.isDirectory()) { blocked = 'the place in the store is not a plain directory'; break; }
+      }
+      if (!blocked && (await lstatOrNull(dst))) blocked = 'a file exists at its place';
+      if (blocked) { rec(key, 'refused', `${blocked}: left in the quarantine`, `REFUSED-RESTORE ${key} (${blocked})`); continue; }
+      await fs.mkdir(dirname(dst), { recursive: true, mode: 0o700 });
+      await fs.rename(p, dst);
+      const [a, b] = await Promise.all([lstatOrNull(dst), lstatOrNull(p)]);
+      if (!a?.isFile() || b) throw new Error('not moved');
+      rec(key, 'restored', null, `RESTORED ${key}`);
+    } catch (e) {
+      rec(key, 'refused', `the move failed (${code(e) ?? 'error'}): left in the quarantine`, `REFUSED-RESTORE ${key} (the move failed)`);
+    }
+  }
+  if (lines.length > 0) await fs.appendFile(`${q}.manifest`, `${lines.join('\n')}\n`, { mode: 0o600 });
+  return out;
+}

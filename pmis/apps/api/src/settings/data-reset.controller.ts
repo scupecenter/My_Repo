@@ -77,6 +77,13 @@ export class DataResetController {
     return this.svc.retryFiles(auth, id, body);
   }
 
+  /** Migration 2781: puts the files of a completed reset back from its quarantine (System Admin, reason, step-up; audited; never replaces a file). */
+  @Post('requests/:id/restore-files')
+  @HttpCode(200)
+  restoreFiles(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<Json> {
+    return this.svc.restoreFiles(auth, id, body);
+  }
+
   /** Contract 0.15.266 (migration 0371): makes the archive of an approved request (async: the request shows its state). */
   @Post('requests/:id/archive')
   @HttpCode(202)
