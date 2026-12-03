@@ -17,7 +17,7 @@ Entry drafts only; once per rule and record (a record that moves to the state ag
 - A link has one draft rule, so one event: approved or a state.
 - Records already in the state when the rule is switched on are not opened (it acts on moves).
 - The state `approved` is the other event; moves between other states than the chosen one open nothing.
-- Upload-required is not built: it would gate the approval of the linked record (a change to the approval path), so it waits for Ahmed's decision.
+- Upload-required needs no new mechanism (chain design, section 4c): the draft a rule opens carries the mandatory document slots of its document types and placements, the same as a draft made by hand, so the rule only has to open the draft. Which documents are mandatory stays a configuration of document types. No gate on any approval is added.
 
 ## Notice only (same PR)
 - `params.notice_only: true` (boolean, default false, both events, `link_rule_save` refuses anything else). The event opens no draft. The entry holders of the register that holds the link get one in-app notice (`reg_entry_holders`), and one journal row (`link_trigger_proposals`, no new record) keeps once per rule and record and counts toward the daily cap.
