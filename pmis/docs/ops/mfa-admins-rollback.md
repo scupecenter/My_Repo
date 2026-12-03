@@ -2,8 +2,8 @@
 
 The policy is **off in the database**. An upgrade that ships migration 3011 changes no
 sign-in behaviour: `auth_mfa_required` only gains the System Admin condition while
-`security.mfa_admins.enabled` is true, and the stored setting starts false. The installer
-turns it on for a fresh install only.
+`security.mfa_admins.enabled` is true, and the stored setting starts false. A fresh or
+unattended install never turns it on (decZ88).
 
 Rollback has three levels, from softest to hardest. Take the softest that fixes the problem.
 

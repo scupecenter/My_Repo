@@ -498,27 +498,10 @@ printf 'ALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
-# 3011 (S-1 of the security review): two-factor required for System Admin accounts. The database ships the switch OFF so an
-# upgrade changes nothing. On a fresh install (no migrations recorded and no users table when this run started) the installer
-# asks - the default answer is yes, and an unattended run (AUTO) answers yes - and turns it on. A re-run or an update never
-# asks and never flips a policy an administrator changed after the install. The guarded setting changes as pmis_definer, the
-# same path its audited function uses; the change is recorded in the audit log.
-MFA_ADMINS_ON=0
-if (( RECORDED == 0 && HAS_USERS == 0 )); then
-  if ask_no "Require two-factor sign-in for System Admin accounts?"; then
-    MFA_ADMINS_ON=1
-    psql_su -d "$DB_NAME" >/dev/null <<'SQL'
-SET ROLE pmis_definer;
-UPDATE settings SET value = '{"enabled": true}'::jsonb, updated_at = now() WHERE key = 'security.mfa_admins';
-INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('mfa_admins_install_default', 'setting', 'security.mfa_admins', '{"enabled": true}'::jsonb,
-        'S-1 (3011): the installer turned two-factor for System Admin accounts on at install.');
-SQL
-    echo "   Two-factor is required for System Admin accounts (Settings, Security, Two-factor for administrators)."
-  else
-    echo "   Two-factor for System Admin accounts is off. Turn it on later: Settings, Security, Two-factor for administrators."
-  fi
-fi
+# 3011 (S-1 of the security review): two-factor required for System Admin accounts. The database ships the switch OFF and a
+# fresh or unattended install never turns it on and never enrols the first administrator automatically (owner decision 29 Nov,
+# decZ88: off by default on a fresh install, with the admin banner and the recovery paths). An administrator turns it on later:
+# Settings, Security, Two-factor for administrators. A re-run or an update never flips a policy an administrator changed.
 
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in pmis.env);
 # the database keeps the same key in pmis_context_keys (readable only by pmis_definer) and verifies. Created once; an update keeps it, and loads it again
@@ -711,7 +694,6 @@ PREV_MINIO_DIR='${MINIO_DIR:-}'
 PREV_TLS_MODE='$SAVED_TLS_MODE'
 PREV_LE_NAME='$SAVED_LE_NAME'
 PREV_CSP_MODE='$CSP_MODE'
-PREV_MFA_ADMINS='${MFA_ADMINS_ON:-}'
 EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/pmis.env"; chmod 640 "$CONF_DIR/pmis.env"; chmod 600 "$CONF_DIR/install.conf"
@@ -759,16 +741,9 @@ if (( NEED_ADMIN )); then
     | psql_su -d "$DB_NAME" >/dev/null
   unset ADMIN_PASSWORD ADMIN_HASH
   echo "Created. Sign in with $ADMIN_EMAIL${ADMIN_EMP:+ or $ADMIN_EMP} and the password you typed."
-  if (( ${MFA_ADMINS_ON:-0} )); then
-    # S-1: with two-factor required for System Admins the first admin could not sign in with the password alone and no other admin exists
-    # to issue a code. Put the account into "required, not enrolled" now and print the one-time enrolment code (shown once).
-    bash "$PMIS_DIR/tools/install/reset-two-factor.sh" "$ADMIN_EMAIL" --require \
-      || echo "WARNING: could not issue the enrolment code. Run: sudo bash $PMIS_DIR/tools/install/reset-two-factor.sh $ADMIN_EMAIL --require"
-    echo "At the first sign-in, enter the password and then the enrolment code above to set up the authenticator app."
-  else
+  # S-1 (decZ88): a fresh install never turns administrator two-factor on and never enrols this account automatically.
   echo "Two-factor (TOTP) is off for this account. Nobody turns it on or off for themselves: create a second System Admin, who can turn it on for you in Users & Roles."
   echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $PMIS_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
-  fi
 fi
 
 # ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)

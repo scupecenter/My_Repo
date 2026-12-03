@@ -8261,7 +8261,7 @@
   "mfaadmins": {
     "self_enrol": "Set up two-factor for my account",
     "title": "Two-factor for administrators",
-    "note": "One switch for a System Admin. It is off in the database, so an upgrade changes nothing; on a fresh install the installer asks and turns it on by default. You can turn it off again at any time.",
+    "note": "One switch for a System Admin. It is off in the database, so an upgrade or a fresh install changes nothing. You can turn it off again at any time.",
     "enabled": "Require two-factor for System Admin accounts",
     "enabled_note": "While on, a System Admin who has not set up two-factor cannot sign in with a password alone. The sign-in stops and asks for two-factor until it is set up. Current sessions are not signed out; the policy binds from the next sign-in.",
     "global_note": "This switch covers System Admin accounts only. The global “require MFA” switch of the identity settings stays as it is; a valid MFA exemption still counts.",

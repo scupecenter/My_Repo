@@ -11,7 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 
 /**
  * Settings, Security, Two-factor for administrators (S-1 of the security review; migration 3011, contract 0.15.3011): while on, a System Admin without two-factor cannot
- * sign in with a password alone. Off in the database, so an upgrade changes nothing; the installer turns it on by default on a fresh install. System Admin only, a
+ * sign in with a password alone. Off in the database, so an upgrade changes nothing; a fresh or unattended install never turns it on (decZ88). System Admin only, a
  * reason, a step-up, audited. The global require-mfa switch of 0143 is untouched; the MFA exemption rules still count. Turning the policy off is as easy as turning it on.
  */
 export function MfaAdmins() {
