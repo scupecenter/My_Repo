@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOrgTimezone, useSetOrgTimezone } from "@/api/orgTimezone";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
@@ -48,6 +49,7 @@ export function OrgTimezoneSettings() {
           <button type="button" className="btn" data-testid="org-tz-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
         </div>
       </section>
+      <UnsavedGuard scope="settings" dirty={!!draft && draft !== s.timezone} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { timezone: v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="org-tz-dialog" title={t("orgTz.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: s.version, body: { timezone: v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } })} />

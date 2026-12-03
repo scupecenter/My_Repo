@@ -34725,7 +34725,7 @@ components:
         timezone: {type: string}
         default: {type: string}
         version: {type: integer, minimum: 0}
-        updated_at: {type: string, format: date-time, nullable: true}
+        updated_at: {type: [string, 'null'], format: date-time}
     SchedulesInput:
       type: object
       required: [daily, storage_purge, malware_rescan, integrity]
@@ -34742,8 +34742,8 @@ components:
         required: [version, updated_at, updated_by, defaults, run_now, enabled]
         properties:
           version: {type: integer, minimum: 0}
-          updated_at: {type: string, format: date-time, nullable: true}
-          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           defaults: {$ref: '#/components/schemas/SchedulesInput'}
           run_now:
             type: array
@@ -34779,8 +34779,8 @@ components:
         required: [version, updated_at, updated_by, ranges, environment]
         properties:
           version: {type: integer, minimum: 0}
-          updated_at: {type: string, format: date-time, nullable: true}
-          updated_by: {allOf: [{$ref: '#/components/schemas/UserRef'}], nullable: true}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
             required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
