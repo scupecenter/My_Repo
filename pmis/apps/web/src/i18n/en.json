@@ -11092,6 +11092,8 @@
     "export_max_rows": "Rows per log export",
     "export_max_rows_hint": "Audit log and security log exports are refused above this many rows; narrow the dates or export in parts.",
     "export_download_days": "Days a finished export can be downloaded",
+    "template_blank_rows": "Validated blank rows in a generated template",
+    "template_blank_rows_hint": "A generated register template formats and validates this many empty rows below the filled ones for typing and drop-downs; more rows can be typed but without the checks.",
     "export_download_days_hint": "After this many days the stored export file is deleted and the row shows expired; start the export again for a new file.",
     "idempotency_max_entries": "Remembered repeat-protection keys",
     "idempotency_retention_hours": "How long repeat-protection keys are kept",
