@@ -483,9 +483,9 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
-    "training_records": "Training & Competency",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
+    "training_records": "Training & Competency",
     "incidents": "Incidents & Security"
   },
   "toast": {
@@ -5535,29 +5535,6 @@
     "remove": "Remove item",
     "ticked_by": "Ticked by {{name}} {{at}}"
   },
-  "siteCompare": {
-    "title": "Compare with another site",
-    "tip": "Pick a second site to see both side by side. You see only sites your regions cover.",
-    "note": "Status, tasks and the days in each stage, with the difference. The difference is the second site minus the first, so a plus means the second took longer.",
-    "search": "Search a site by code or name",
-    "pick": "Choose the site to compare with",
-    "none": "No sites found.",
-    "change": "Change site",
-    "tasks": "Tasks that apply",
-    "approved": "Approved",
-    "open": "Open",
-    "overdue": "Overdue",
-    "worst": "Worst delay (days)",
-    "status": "Status",
-    "milestone": "Current milestone",
-    "region": "Region",
-    "stage": "Stage",
-    "diff": "Difference",
-    "slower": "{{code}} took longer",
-    "faster": "{{code}} was quicker",
-    "same": "Same days",
-    "tab": "Compare"
-  },
   "delayp": {
     "suggest_planned_date": "The planned date has passed. Suggested delay period: {{from}} to {{to}}.",
     "suggest_sla": "The SLA is red. Suggested delay period: {{from}} to {{to}}.",
@@ -6759,14 +6736,6 @@
     "mean": "Mean weekly gain",
     "linear": "Fitted straight line"
   },
-  "trainingAssignment": {
-    "title": "Training check when a task is handed to a person",
-    "note": "When a task is handed to a person who has no valid record of a required training type in the Training and Competency register, the person doing the hand-over sees a warning first. The record must be approved and not expired.",
-    "warn": "Show a warning first",
-    "block": "Refuse the hand-over (block)",
-    "block_note": "Off by default. When on, a hand-over to a person without valid training is refused instead of warned about.",
-    "types": "Required training types"
-  },
   "warrantyMonths": {
     "title": "Default warranty months",
     "note": "The months a new Warranty / DLP record starts with, by contractor and scope. The scope is a scope flag of Settings > Workflow, the contractor a record of the Contractors register. The most specific row wins: contractor and scope, then scope only, then contractor only. The person can still change the months on the record. An empty table prefills nothing. The period starts at PAC and ends at FAC. Own save, reason and audit row.",
@@ -6785,6 +6754,14 @@
     "remove_hint": "Remove this row.",
     "invalid": "Each row needs a contractor or a scope, months from 1 to 240, and no contractor and scope twice.",
     "prefilled": "Months prefilled from Settings"
+  },
+  "trainingAssignment": {
+    "title": "Training check when a task is handed to a person",
+    "note": "When a task is handed to a person who has no valid record of a required training type in the Training and Competency register, the person doing the hand-over sees a warning first. The record must be approved and not expired.",
+    "warn": "Show a warning first",
+    "block": "Refuse the hand-over (block)",
+    "block_note": "Off by default. When on, a hand-over to a person without valid training is refused instead of warned about.",
+    "types": "Required training types"
   },
   "forecastWindow": {
     "title": "Forecast window",

@@ -10611,30 +10611,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/training-assignment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The training check before a task is handed to a person (0.15.2001)
-         * @description 0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
-         */
-        get: operations["getTrainingAssignment"];
-        /**
-         * Save the training check (reason, If-Match, audited)
-         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
-         */
-        put: operations["setTrainingAssignment"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/warranty-default-months": {
         parameters: {
             query?: never;
@@ -10699,6 +10675,30 @@ export interface paths {
          * @description 0.15.1190. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field error (422 `validation_failed`): `invalid` (`source` is `snapshots`, `tasks` or `tasks_reports`). One audit row with before and after values and the reason. Nothing stored is recomputed.
          */
         put: operations["setCurveSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/training-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The training check before a task is handed to a person (0.15.2001)
+         * @description 0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getTrainingAssignment"];
+        /**
+         * Save the training check (reason, If-Match, audited)
+         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
+         */
+        put: operations["setTrainingAssignment"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14695,26 +14695,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/site-compare": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Two sites side by side (0.15.1494)
-         * @description 0.15.1494 (migration 1494). Needs `view` on `sites`; a site outside the caller's regions answers 404 for the pair. The same site twice is 422. Per site the identity, the task counts and the worst delay, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). Nothing is written.
-         */
-        get: operations["getSiteCompare"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/workload": {
         parameters: {
             query?: never;
@@ -18151,7 +18131,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "training_records" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "training_records";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -24024,7 +24004,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "training_records" | "contract_boq" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "training_records";
         RegisterField: {
             code: string;
             label_en: string;
@@ -24642,16 +24622,35 @@ export interface components {
             txn_status?: string;
         };
         /** @description 0.12.11 (Q114). An approved, active Procurement order of a Dismantle part. */
-        DismantleOrderOption: {
+        DismantleOrderOption: Record<string, never>;
+        /** @description 0.15.2001. The setting training.assignment (G-8). */
+        TrainingAssignment: components["schemas"]["TrainingAssignmentInput"] & {
+            version: number;
+            available_types: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        TrainingAssignmentInput: {
+            /** @description Show a warning first when the person has no valid training for a required type. */
+            warn: boolean;
+            /** @description Refuse the hand-over instead. OFF by default. */
+            block: boolean;
+            /** @description TrainingType list codes (default Induction). */
+            required_types: string[];
             /**
              * Format: uuid
              * @description The value of the Dismantle field `procurement_order_id`.
              */
-            entity_id: string;
+            entity_id?: string;
             /** Format: uuid */
-            record_id: string;
+            record_id?: string;
             /** @enum {string} */
-            scope: "CW Dismantle" | "TE Dismantle";
+            scope?: "CW Dismantle" | "TE Dismantle";
             delivery?: string;
             pr_no?: string;
             po_wo_no?: string;
@@ -26980,26 +26979,6 @@ export interface components {
                 scope: string | null;
                 months: number;
             }[];
-        };
-        /** @description 0.15.2001. The setting training.assignment (G-8). */
-        TrainingAssignment: components["schemas"]["TrainingAssignmentInput"] & {
-            version: number;
-            available_types: {
-                code: string;
-                label_en: string;
-                label_ar: string;
-            }[];
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
-        TrainingAssignmentInput: {
-            /** @description Show a warning first when the person has no valid training for a required type. */
-            warn: boolean;
-            /** @description Refuse the hand-over instead. OFF by default. */
-            block: boolean;
-            /** @description TrainingType list codes (default Induction). */
-            required_types: string[];
         };
         /** @description 0.15.1366. The setting warranty.default_months (empty by default). */
         WarrantyDefaultMonths: components["schemas"]["WarrantyDefaultMonthsInput"] & {
@@ -29719,45 +29698,6 @@ export interface components {
                 rank?: number | null;
             }[];
         };
-        SiteCompareSide: {
-            /** Format: uuid */
-            id: string;
-            site_code: string;
-            name?: string | null;
-            name_ar?: string | null;
-            region_id: number;
-            status: string;
-            current_milestone?: string | null;
-            delivery_scenario?: string | null;
-            project_phase?: string | null;
-            tasks: {
-                applicable: number;
-                approved: number;
-                open: number;
-                overdue: number;
-                worst_delay_days: number;
-            };
-        };
-        SiteCompare: {
-            /** Format: date */
-            as_of: string;
-            a: components["schemas"]["SiteCompareSide"];
-            b: components["schemas"]["SiteCompareSide"];
-            stages: {
-                code: string;
-                seq: number;
-                name_en: string;
-                name_ar?: string | null;
-                a_state?: string | null;
-                a_days?: number | null;
-                a_finished?: string | null;
-                b_state?: string | null;
-                b_days?: number | null;
-                b_finished?: string | null;
-                /** @description b minus a; set when both sides have days. */
-                diff_days?: number | null;
-            }[];
-        };
         StageTimesReport: {
             /** Format: date */
             as_of: string;
@@ -29852,8 +29792,11 @@ export interface components {
             scope: "region" | "team";
             /** @description Required for a region update; optional for a team update (omitted = all regions). */
             region_id?: number;
-            /** @description Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists). */
-            team?: string;
+            /**
+             * @description Required for a team update.
+             * @enum {string}
+             */
+            team?: "cw" | "te";
             health: components["schemas"]["StatusHealth"];
             summary: string;
         };
@@ -50041,61 +49984,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    getTrainingAssignment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The setting. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingAssignment"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setTrainingAssignment: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TrainingAssignmentInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrainingAssignment"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getWarrantyDefaultMonths: {
         parameters: {
             query?: never;
@@ -50226,6 +50114,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurveSource"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TrainingAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -57741,33 +57684,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getSiteCompare: {
-        parameters: {
-            query: {
-                a: string;
-                b: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The comparison. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SiteCompare"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getWorkload: {
         parameters: {
             query?: {
@@ -57799,7 +57715,7 @@ export interface operations {
             query?: {
                 scope?: "region" | "team";
                 region_id?: number;
-                team?: string;
+                team?: "cw" | "te";
                 week_start?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
