@@ -1,4 +1,5 @@
 import { fileLimit } from '../file-limits/file-limits';
+import { limit as opsLimit } from '../ops/ops-limits';
 import { Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { isIP } from 'node:net';
@@ -101,8 +102,8 @@ function filters(q: Record<string, unknown>, keys: string[]): Record<string, unk
   return out;
 }
 
-/** How many of the newest visible rows the advanced filter looks through for one page. */
-const LOG_FILTER_WINDOW = 20000;
+/** How many of the newest visible rows the advanced filter looks through for one page: the limit logs.filter_window (default 20000, migration 4010). */
+const filterWindow = (): number => opsLimit('logs.filter_window');
 const AUDIT_FILTERS = ['from', 'to', 'actor_id', 'site_id', 'region_id', 'entity_type', 'entity_id', 'action', 'module_key', 'via', 'ip', 'session_id', 'batch_id', 'bulk_action_id', 'admin_override', 'privileged', 'q'];
 const FIELD_FILTERS = ['entity_type', 'entity_id', 'site_id', 'field', 'actor_id', 'from', 'to', 'ip', 'via'];
 const SEC_FILTERS = ['from', 'to', 'event', 'outcome', 'user_id', 'ip', 'q'];
@@ -223,10 +224,10 @@ export class LogsService {
     };
   }
 
-  /** The + Filter tree reads the newest LOG_FILTER_WINDOW rows the reader may see (after the simple filters and the dates); the tree only narrows what the log function returns. */
+  /** The + Filter tree reads the newest logs.filter_window rows the reader may see (after the simple filters and the dates); the tree only narrows what the log function returns. */
   private auditSql(f: Record<string, unknown>, limit: number, adv: Prisma.Sql | null = null): Prisma.Sql {
     if (adv) {
-      return Prisma.sql`WITH w AS (SELECT * FROM log_audit_read(${JSON.stringify(f)}::jsonb, ${LOG_FILTER_WINDOW}::int))
+      return Prisma.sql`WITH w AS (SELECT * FROM log_audit_read(${JSON.stringify(f)}::jsonb, ${filterWindow()}::int))
       SELECT a.*, log_ts_text(a.at) AS at_text, log_is_privileged(a.action, a.entity_type, a.is_admin_override) AS privileged,
         s.site_code, log_audit_chain_seq(a.id) AS chain_seq, (SELECT count(*) FROM w) AS win_n
       FROM w a LEFT JOIN sites s ON s.id = a.site_id
@@ -248,7 +249,7 @@ export class LogsService {
     const out = this.page(rows.map((r) => this.auditDto(r, u)), limit, (l) => [l.at, String(l.id)]);
     // N-092 (0899): a served audit-log page is an 'audit' who-viewed row when that type is on.
     await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('audit'::text, 'list'::text, NULL::uuid, NULL::int)`);
-    return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
+    return adv ? { ...out, page: { ...out.page, filter_window: { rows: filterWindow(), full: Number(rows[0]?.win_n ?? 0) >= filterWindow() } } } : out;
   }
 
   // ------------------------------------------------------------------ field changes
@@ -366,7 +367,7 @@ export class LogsService {
     const adv = await this.filters.fromQuery('security-log', q);
     const rows = await this.db.tx.$queryRaw<{ id: bigint; at_text: string; event: string; outcome: string; user_id: string | null; actor_id: string | null; identifier_hash: string | null;
       client_type: string; ip: string | null; user_agent: string | null; device: unknown; session_id: string | null; request_id: string | null; detail: unknown; win_n?: bigint }[]>(adv ? Prisma.sql`
-      WITH w AS (SELECT * FROM sec_log_read(${JSON.stringify(f)}::jsonb, ${LOG_FILTER_WINDOW}::int))
+      WITH w AS (SELECT * FROM sec_log_read(${JSON.stringify(f)}::jsonb, ${filterWindow()}::int))
       SELECT s.*, log_ts_text(s.at) AS at_text, (SELECT count(*) FROM w) AS win_n FROM w s WHERE (${adv}) ORDER BY s.at DESC, s.id DESC LIMIT ${limit + 1}::int` : Prisma.sql`
       SELECT s.*, log_ts_text(s.at) AS at_text FROM sec_log_read(${JSON.stringify(f)}::jsonb, ${limit + 1}::int) s ORDER BY s.at DESC, s.id DESC`);
     const u = await this.users(rows.flatMap((r) => [r.user_id, r.actor_id]));
@@ -376,7 +377,7 @@ export class LogsService {
       session_id: r.session_id, request_id: r.request_id, details: r.detail ?? null,
     }));
     const out = this.page(items, limit, (l) => [l.at, String(l.id)]);
-    return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
+    return adv ? { ...out, page: { ...out.page, filter_window: { rows: filterWindow(), full: Number(rows[0]?.win_n ?? 0) >= filterWindow() } } } : out;
   }
 
   // ------------------------------------------------------------------ System Log
