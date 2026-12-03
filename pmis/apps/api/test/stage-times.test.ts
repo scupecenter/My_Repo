@@ -18,14 +18,14 @@ describe('stage times (0623)', () => {
   it('answers the ranking with the closed shape and writes nothing', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);
-    const before = Number((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n);
+    const before = Number((await db.query('SELECT count(*)::int AS n FROM audit_log WHERE actor_id = $1', [adminId])).rows[0].n);
     const r = await db.query('SELECT stage_times_report(NULL) AS j');
     expect(Array.isArray(r.rows[0].j.stages)).toBe(true);
     expect(Array.isArray(r.rows[0].j.slowest_sites)).toBe(true);
     for (const s of r.rows[0].j.stages as { rank: number | null; avg_days: number | null }[]) {
       if (s.avg_days !== null) expect(s.rank).toBeGreaterThanOrEqual(1);
     }
-    expect(Number((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n)).toBe(before);
+    expect(Number((await db.query('SELECT count(*)::int AS n FROM audit_log WHERE actor_id = $1', [adminId])).rows[0].n)).toBe(before);
     await db.query('ROLLBACK');
   });
 

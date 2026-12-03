@@ -20,4 +20,9 @@ export class StageTimesController {
   breakdown(@Query() q: Record<string, unknown>) {
     return this.svc.breakdown(q);
   }
+
+  @Get("reports/site-compare")
+  compare(@Query() q: Record<string, unknown>) {
+    return this.svc.compare(q);
+  }
 }

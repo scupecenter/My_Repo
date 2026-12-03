@@ -4,7 +4,9 @@
  * the fix" they pressed. Nothing here is a permission: the server checks the rights again when an action is sent.
  */
 
-export type FieldActionKind = 'snag_photo' | 'snag_submit';
+export type FieldActionKind = 'snag_photo' | 'snag_submit' | (string & {});
+/** The kinds of the original snag queue; every other kind is sent by a sender registered for it (lib/fieldSync registerFieldSender). */
+export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
 export type FieldActionState = 'waiting' | 'attention' | 'done';
 
@@ -12,9 +14,15 @@ export interface FieldAction {
   /** Client id; also the Idempotency-Key of the request, so a replay after a lost answer returns the first answer. */
   id: string;
   kind: FieldActionKind;
-  snagId: string;
-  snagLabel: string;
-  createdAt: string;
+  /** Snag kinds: the snag. Other kinds leave it empty and use groupId. */
+  snagId?: string;
+  snagLabel?: string;
+  /** WH-5: what the action belongs to (an equipment item, a purchase order, a record). Actions of one group are sent in order and stop together when one needs attention. Defaults to snagId. */
+  groupId?: string;
+  /** WH-5: the text the person sees for a non-snag action. Defaults to snagLabel. */
+  label?: string;
+  /** WH-5: the body of a non-snag action, plain JSON only (what the sender of the kind needs). */
+  payload?: Record<string, unknown>;  createdAt: string;
   state: FieldActionState;
   tries: number;
   /** Why it needs attention (a problem code of the server, or one of the client codes below). */
@@ -31,6 +39,11 @@ export interface FieldAction {
   lon?: number | null;
   inAppCamera?: boolean;
 }
+
+/** The group an action is ordered and blocked by. */
+export const groupOf = (a: Pick<FieldAction, 'groupId' | 'snagId' | 'id'>): string => a.groupId ?? a.snagId ?? a.id;
+/** The text shown for an action. */
+export const labelOf = (a: Pick<FieldAction, 'label' | 'snagLabel'>): string => a.label ?? a.snagLabel ?? '';
 
 /** Client side reasons of an action that needs attention. */
 export const CLIENT_REASONS = ['earlier_failed', 'already_changed', 'photos_missing', 'retries_exhausted', 'too_large'] as const;
