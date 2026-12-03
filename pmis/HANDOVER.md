@@ -26,6 +26,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Register sticky bars | `apps/web/src/pages/Register.tsx`, `apps/web/src/components/TableKit.tsx` (BulkBar), `apps/web/src/pages/registerStickyBars.test.ts` | The batch edit bar sits under the wide grid and is sticky like the bulk bar. Both bars sit above the mobile tab bar below `md` when it is on. Layout only. |
 | Register card layout on narrow screens (REG-CARD) | `apps/web/src/pages/Register.tsx`, `apps/web/src/styles/index.css`, `apps/web/src/pages/registerCards.test.tsx` | Below 768px each register row is a card with the column label above the value; the table header is hidden. CSS only; desktop unchanged. |
 | Shared calendar opens as a list on narrow screens | `apps/web/src/components/CalendarGrid.tsx`, `components/calendarGridNarrow.test.tsx` | Below 768px the shared calendar (register calendar view and other users) opens in the list view; the buttons still switch. Wide screens unchanged. |
+| Register narrow-screen CSS is screen-only (print) | `apps/web/src/styles/index.css`, `pages/registerPrintScope.test.ts`, `pages/registerCards.test.tsx` | The register card layout and bar offset no longer apply when printing on small paper. Layout only. |
 |---|---|---|
 | Data model | `apps/api/prisma/schema.prisma` | Prisma schema (141 models and 34 enums on 2026-11-28) |
 | Migrations | `apps/api/prisma/migrations/0001`–`0023` | 0001 init to 0023 CW/TE/O&M views. Each mirrors a file in `db/sql/` where one exists; keep both copies identical. |

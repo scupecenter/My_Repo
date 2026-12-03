@@ -15,7 +15,7 @@ describe('register list card layout (narrow width)', () => {
   });
   it('the stylesheet turns rows into cards only below md and hides the table header there', () => {
     const c = src('../styles/index.css');
-    const i = c.indexOf('@media (max-width: 767px)');
+    const i = c.indexOf('@media screen and (max-width: 767px)');
     expect(i).toBeGreaterThan(-1);
     const block = c.slice(i);
     expect(block).toContain('.reg-head { display: none; }');
