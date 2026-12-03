@@ -98,6 +98,13 @@ describe("recurrence link and meeting carry-over (contract 0.15.1487)", () => {
       // the previous meeting is left as it was
       const old = await withHolders(db, m, () => m.entry.api.call("get", recPath("meetings", prev.body.id)));
       expect(old.body.data.action_items_list).toHaveLength(3);
+      // the old meeting shows where its open actions went (derived, read only)
+      const to = await withHolders(db, m, () => m.entry.api.call("get", `/meeting-carry-over/${prev.body.id}/carried-to`));
+      expect(to.status).toBe(200);
+      expect(to.body.items).toHaveLength(2);
+      expect(to.body.items[0]).toMatchObject({ record_id: next.body.id });
+      const none = await withHolders(db, m, () => m.entry.api.call("get", `/meeting-carry-over/${next.body.id}/carried-to`));
+      expect(none.body.items).toHaveLength(0);
       const audit = await db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'meeting_carry_actions' AND entity_id = $1", [next.body.entity_id]);
       expect(audit.rows[0].n).toBe(2);
     } finally {

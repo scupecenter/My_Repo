@@ -118,10 +118,24 @@ BEGIN
 END
 $$;
 
+-- The old side of a carry: which later meeting each action of this meeting was carried to. Read only, runs as the caller (row security shows only the meetings the caller may read).
+-- The "carried to" state is derived (an approved meeting is not edited): a later action whose carried_from is the id of this action.
+CREATE OR REPLACE FUNCTION meeting_carried_to(p_record uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce(jsonb_agg(j.o ORDER BY j.d NULLS LAST, j.aid), '[]'::jsonb)
+    FROM (SELECT jsonb_build_object('action_id', it ->> 'id', 'record_id', x.id, 'title', x.data ->> 'title', 'meeting_date', x.data ->> 'meeting_date') AS o,
+                 x.data ->> 'meeting_date' AS d, it ->> 'id' AS aid
+            FROM public.register_records r
+            CROSS JOIN LATERAL jsonb_array_elements(coalesce(r.data -> 'action_items_list', '[]'::jsonb)) it
+            JOIN public.register_records x ON x.register_key = 'meetings' AND x.state <> 'voided' AND x.entity_id <> r.entity_id
+            CROSS JOIN LATERAL jsonb_array_elements(coalesce(x.data -> 'action_items_list', '[]'::jsonb)) y
+           WHERE r.id = p_record AND r.register_key = 'meetings' AND jsonb_typeof(it) = 'object' AND (it ->> 'id') IS NOT NULL AND y ->> 'carried_from' = it ->> 'id') j
+$$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['meeting_carry_over_json()', 'admin_save_meeting_carry_over(boolean,text,integer)', 'meeting_carry_actions(uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['meeting_carry_over_json()', 'admin_save_meeting_carry_over(boolean,text,integer)', 'meeting_carry_actions(uuid)', 'meeting_carried_to(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN

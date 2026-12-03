@@ -6221,7 +6221,9 @@
     "done": "{{count}} action(s) carried.",
     "opt_title": "Carry open actions to the next meeting",
     "opt_hint": "Shows a Carry open actions button on a meeting in entry. It copies the open actions of the previous meeting of the same title and region as new actions, once each. Off by default.",
-    "opt_note": "Off by default. Only people who may edit the meeting can use the button."
+    "opt_note": "Off by default. Only people who may edit the meeting can use the button.",
+    "carried_to": "Carried to {{count}} later action(s) of:",
+    "carried_to_hint": "Shows the later meetings this meeting's open actions were carried to."
   },
   "legacy": {
     "title": "Old text (to convert)",

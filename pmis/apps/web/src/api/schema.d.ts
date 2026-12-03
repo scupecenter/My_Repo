@@ -11022,6 +11022,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/meeting-carry-over/{id}/carried-to": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The later meetings the actions of this meeting were carried to (0.15.1487)
+         * @description 0.15.1487. Read only and derived: a later meeting action whose `carried_from` is the id of an action of this meeting. Only the meetings the caller may read are listed. An empty list when nothing was carried.
+         */
+        get: operations["getMeetingCarriedTo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/meeting-carry-over/{id}/carry": {
         parameters: {
             query?: never;
@@ -17169,6 +17189,15 @@ export interface components {
         MeetingCarryOverInput: {
             /** @description Show the Carry open actions button on a meeting. */
             enabled: boolean;
+        };
+        MeetingCarriedTo: {
+            items: {
+                action_id: string;
+                /** Format: uuid */
+                record_id: string;
+                title?: string | null;
+                meeting_date?: string | null;
+            }[];
         };
         MeetingCarryResult: {
             /** Format: uuid */
@@ -50768,6 +50797,30 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMeetingCarriedTo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The carried actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarriedTo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     carryMeetingActions: {

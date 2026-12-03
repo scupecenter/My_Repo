@@ -115,6 +115,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/recycle-bin'],
   ['get', '/meeting-carry-over'],
   ['put', '/meeting-carry-over'],
+  ['get', '/meeting-carry-over/:id/carried-to'],
   ['post', '/meeting-carry-over/:id/carry'],
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],

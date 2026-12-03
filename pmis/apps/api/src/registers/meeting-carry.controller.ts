@@ -24,6 +24,11 @@ export class MeetingCarryController {
     return r;
   }
 
+  @Get(":id/carried-to")
+  carriedTo(@Param("id") id: string) {
+    return this.svc.carriedTo(id);
+  }
+
   @Post(":id/carry")
   @HttpCode(200)
   carry(@Auth() auth: AuthContext, @Param("id") id: string) {

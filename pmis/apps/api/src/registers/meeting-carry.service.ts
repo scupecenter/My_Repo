@@ -62,4 +62,11 @@ export class MeetingCarryService {
     const j = r[0]!.j;
     return { ...j, record: await this.registers.get(auth, "meetings", id) };
   }
+
+  /** GET /meeting-carry-over/{id}/carried-to: the later meetings the actions of this meeting were carried to (derived, read only; the caller sees only the meetings row security shows). */
+  async carriedTo(id: string) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw problems.notFound();
+    const r = await this.db.tx.$queryRaw<{ j: { action_id: string; record_id: string; title: string | null; meeting_date: string | null }[] }[]>(Prisma.sql`SELECT meeting_carried_to(${id}::uuid) AS j`);
+    return { items: r[0]!.j };
+  }
 }

@@ -682,6 +682,7 @@ export const settingsHandlers = [
     mcoState = { ...mcoState, version: mcoState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...mcoState }, tag(mcoState.version));
   }),
+  http.get(`${B}/meeting-carry-over/:id/carried-to`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.post(`${B}/meeting-carry-over/:id/carry`, ({ params }) => {
     const g = guard(); if (g) return g;
     if (!mcoState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off in Settings.');

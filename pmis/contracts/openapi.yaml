@@ -17033,6 +17033,24 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /meeting-carry-over/{id}/carried-to:
+    get:
+      tags: [registers]
+      operationId: getMeetingCarriedTo
+      summary: The later meetings the actions of this meeting were carried to (0.15.1487)
+      description: |
+        0.15.1487. Read only and derived: a later meeting action whose `carried_from` is the id of an action of this meeting. Only the meetings the caller may read are listed. An empty list when nothing was carried.
+      x-db-path: meeting_carried_to
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The carried actions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarriedTo'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /meeting-carry-over/{id}/carry:
     post:
       tags: [registers]
@@ -26304,6 +26322,20 @@ components:
       additionalProperties: false
       properties:
         enabled: { type: boolean, description: 'Show the Carry open actions button on a meeting.' }
+    MeetingCarriedTo:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [action_id, record_id]
+            properties:
+              action_id: { type: string }
+              record_id: { type: string, format: uuid }
+              title: { type: [string, 'null'] }
+              meeting_date: { type: [string, 'null'] }
     MeetingCarryResult:
       type: object
       required: [record_id, carried, skipped, record]
