@@ -22859,11 +22859,8 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
-<<<<<<< HEAD
             print: components["schemas"]["UiPrint"];
-=======
             field_first: components["schemas"]["UiFieldFirst"];
->>>>>>> origin/feat/e15-print-pdf
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -22887,11 +22884,8 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
-<<<<<<< HEAD
             print?: components["schemas"]["UiPrint"];
-=======
             field_first?: components["schemas"]["UiFieldFirst"];
->>>>>>> origin/feat/e15-print-pdf
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
