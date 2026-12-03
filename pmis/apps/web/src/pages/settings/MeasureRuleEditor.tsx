@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useStartEvents } from '@/api/settings';
 import { EMPTY_RULE, parseRule, RULE_METHODS, ruleErrors, serializeRule, type Rule, type RuleMethod } from '@/lib/measureRule';
 import { Switch } from '@/components/ui';
+import { Combobox } from '@/components/Combobox';
 
 /**
  * The measure rule of one weight item as fields (Gap 1 of the Settings review): how the dashboard counts the item, which tasks of the workflow in force it
@@ -43,10 +44,9 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
             ))}
           </ul>
           <label className="block text-xs font-semibold">{label('plan')}
-            <select className="input mt-1 font-normal" data-testid={`weights-item-plan-${code}`} value={rule.plan} disabled={disabled} onChange={(e) => set({ plan: e.target.value })}>
-              <option value="">{label('plan_none')}</option>
-              {milestones.map((m) => <option key={m.code} value={m.code}>{m.code}</option>)}
-            </select>
+            <Combobox testid={`weights-item-plan-${code}`} disabled={disabled} label={label('plan_none')} placeholder={label('plan_none')} emptyText={t('picker.none')} value={rule.plan}
+
+                options={[{ id: '', label: label('plan_none') }, ...milestones.map((m) => ({ id: m.code, label: m.code }))]} onChange={(id) => set({ plan: id })} />
           </label>
         </>
       )}

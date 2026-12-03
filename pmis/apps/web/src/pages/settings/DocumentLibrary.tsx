@@ -101,8 +101,9 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
         <legend className="text-sm font-semibold">{t('docs.lib.placements')}</legend>
         {d.placements.map((p, i) => (
           <div key={i} className="mt-1 flex gap-2">
-            <select className="input w-32" aria-label={t('docs.lib.target')} data-testid={`doc-placement-target-${i}`} value={p.target} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, target: e.target.value as 'task' | 'qc' | 'register', ref: '' } : x)))}>
-              {(['task', 'qc', 'register'] as const).map((k) => <option key={k} value={k}>{t(`docs.lib.target_${k}`)}</option>)}</select>
+            <Combobox testid={`doc-placement-target-${i}`} label={t('docs.lib.target')} placeholder={t('docs.lib.target')} emptyText={t('picker.none')} value={p.target}
+
+                options={(['task', 'qc', 'register'] as const).map((k) => ({ id: k, label: `${t(`docs.lib.target_${k}`)}` }))} onChange={(id) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, target: id as 'task' | 'qc' | 'register', ref: '' } : x)))} />
             <PlacementRef i={i} target={p.target} value={p.ref} onChange={(v) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, ref: v } : x)))} />
             <button type="button" className="btn px-2" aria-label={t('common.remove')} disabled={d.placements.length === 1} onClick={() => up('placements', d.placements.filter((_, j) => j !== i))}>×</button>
           </div>

@@ -12,6 +12,7 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { DateInput } from '@/components/DateInput';
 import { Switch } from '@/components/ui';
+import { Combobox } from '@/components/Combobox';
 
 const UNITS = ["week", "month"] as const;
 /** Field types a schedule can pre-fill as plain text. */
@@ -84,9 +85,9 @@ export function PmSchedulesSettings() {
                 <div className="flex items-end gap-2">
                   <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.every")}</span>
                     <input type="number" min={1} max={52} className="input w-20" data-testid={`pm-every-${g.id}`} value={Number.isFinite(g.every) ? g.every : ""} onChange={(e) => change(i, { every: e.target.value === "" ? NaN : Number(e.target.value) })} /></label>
-                  <select className="input" aria-label={t("pm.unit")} data-testid={`pm-unit-${g.id}`} value={g.unit} onChange={(e) => change(i, { unit: e.target.value as PmScheduleInput["unit"] })}>
-                    {UNITS.map((u) => <option key={u} value={u}>{t(`pm.unit_${u}`)}</option>)}
-                  </select>
+                  <Combobox testid={`pm-unit-${g.id}`} label={t("pm.unit")} placeholder={t("pm.unit")} emptyText={t('picker.none')} value={g.unit}
+
+                      options={UNITS.map((u) => ({ id: u, label: `${t(`pm.unit_${u}`)}` }))} onChange={(id) => change(i, { unit: id as PmScheduleInput["unit"] })} />
                 </div>
                 <label className="block space-y-1"><span className="text-xs font-semibold text-mute">{t("pm.next_due")}</span>
                   <DateInput dir="ltr" className="input w-full" data-testid={`pm-next-${g.id}`} value={g.next_due} onChange={(e) => change(i, { next_due: e.target.value })} /></label>

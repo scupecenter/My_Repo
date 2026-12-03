@@ -6,6 +6,7 @@ import { useFilterFields, type FilterTree } from "@/api/views";
 import { FilterTreeEditor } from "@/components/FilterBuilder";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Combobox } from '@/components/Combobox';
 
 const MEASURES = ["count", "share", "avg_days"] as const;
 const CHARTS = ["none", "bar", "donut"] as const;
@@ -103,10 +104,9 @@ export function CustomWidgets({ addOpen, onAddClose }: { addOpen: boolean; onAdd
             <div className="grid gap-3 sm:grid-cols-2">
               {([["from", from, setFrom], ["to", to, setTo]] as const).map(([k, val, fn]) => (
                 <label key={k} className="block text-sm">{t(`customWidgets.date_${k}`)}
-                  <select className="input mt-1" data-testid={`custom-widget-date-${k}`} value={val} onChange={(e) => fn(e.target.value)}>
-                    <option value="">{t("customWidgets.pick")}</option>
-                    {dates.map((f) => <option key={f.key} value={f.key}>{(i18n.language === "ar" && f.label_ar) || f.label_en}</option>)}
-                  </select>
+                  <Combobox testid={`custom-widget-date-${k}`} label={t("customWidgets.pick")} placeholder={t("customWidgets.pick")} emptyText={t('picker.none')} value={val}
+
+                      options={[{ id: '', label: t("customWidgets.pick") }, ...dates.map((f) => ({ id: f.key, label: (i18n.language === "ar" && f.label_ar) || f.label_en }))]} onChange={(id) => fn(id)} />
                 </label>
               ))}
             </div>
