@@ -660,7 +660,21 @@
   "confirm": {
     "ok": "تأكيد",
     "ok_in": "تأكيد بعد {{n}}…",
-    "countdown_announce": "يمكنك التأكيد بعد {{n}} ثانية."
+    "countdown_announce": "يمكنك التأكيد بعد {{n}} ثانية.",
+    "delete_named": "حذف {{name}}؟",
+    "remove_named": "إزالة {{name}}؟",
+    "withdraw_photo": "سحب هذه الصورة؟",
+    "withdraw_file": "سحب هذا الملف؟",
+    "reset_layout": "استعادة الترتيب الافتراضي للوحة المتابعة؟",
+    "delete_absence": "حذف هذا الغياب؟",
+    "discard_draft_named": "استبعاد المسودة {{name}}؟",
+    "cancel_email": "إلغاء تغيير البريد الإلكتروني؟",
+    "cancel_phone": "إلغاء تغيير رقم الهاتف؟",
+    "feed_disable": "تعطيل موجز التقويم؟ سيتوقف الرابط عن العمل.",
+    "signout_pending": "تسجيل الخروج على أي حال؟",
+    "action_delete": "حذف",
+    "action_remove": "إزالة",
+    "action_discard": "استبعاد"
   },
   "card": {
     "phone": "الهاتف",
@@ -10452,6 +10466,8 @@
     "confirm_field_hint": "صور الملاحظات والإجراءات المعلقة دون اتصال",
     "confirm_lists": "صفوف القوائم",
     "confirm_lists_hint": "الغيابات وصفوف قوائم التحقق",
+    "confirm_documents": "ملفات المستندات",
+    "confirm_documents_hint": "سحب ملف مرفوع من خانة",
     "confirm_countdown": "العد التنازلي للتأكيدات عالية الخطورة (بالثواني)",
     "confirm_countdown_hint": "مدة بقاء زر التأكيد معطلاً في التأكيد عالي الخطورة. صفر يسأل دون انتظار.",
     "confirm_preview": "معاينة مربع الحوار",

@@ -42,6 +42,7 @@ const colDefs = (cols: DpColumn[]): ColDef[] => cols.map((id) => ({ id, w: id ==
  * Toolbar: saved views, + Filter (region, contractor, AAT SE, SOW), search, count, density, columns, Export (Excel in the owner's column order) and Copy for email.
  * The table is a plain <table> so the shared table toolbar of W8 can wrap it later.
  */
+import { useConfirm } from '@/lib/useConfirm';
 export function DailyPlan() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -58,6 +59,7 @@ export function DailyPlan() {
   const tomorrow = useDailyPlan(next);
   const day = tab === 'progress' ? progress : tomorrow;
   const ops = useDailyPlanOps();
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
 
   const cols = (settings.data?.columns?.[tab] as DpColumn[] | undefined) ?? OWNER_COLUMNS[tab];
   const colKey = cols.join(',');
@@ -230,7 +232,7 @@ export function DailyPlan() {
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.edit_row', { site: r.site_code })} data-testid={`daily-plan-edit-${r.site_code}`} onClick={() => setEdit(r)}><Pencil size={14} aria-hidden /></button>
                         {admin && r.row_id && <EntityLockButton kind="daily_plan_row" id={r.row_id} testid={`daily-plan-row-lock-${r.site_code}`} />}
                         <button type="button" className="btn px-1.5 py-1" aria-label={t('dailyPlan.remove_row', { site: r.site_code })} data-testid={`daily-plan-remove-${r.site_code}`}
-                          onClick={() => ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail })}><Trash2 size={14} aria-hidden /></button>
+                          onClick={() => void askConfirm({ title: t('confirm.remove_named', { name: r.site_code }), confirmLabel: t('confirm.action_remove'), scope: 'plans' }).then((ok) => { if (ok) ops.remove.mutate({ date: shownDate, region: r.region_id, site: r.site_id, version: p.version }, { onSuccess: () => toast(t('dailyPlan.removed')), onError: fail }); })}><Trash2 size={14} aria-hidden /></button>
                       </>}
                     </td>
                   </tr>
@@ -255,6 +257,7 @@ export function DailyPlan() {
 
       <input ref={importInput} type="file" accept=".xlsx" className="sr-only" tabIndex={-1} data-testid="daily-plan-import-file" aria-label={t('dailyPlan.import')}
         onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); importer.reset(); e.target.value = ''; }} />
+      {confirmEl}
       {importFile && (
         <FormDialog open withReason={false} onClose={() => setImportFile(null)} testid="daily-plan-import-dialog" title={t('dailyPlan.import')} submitLabel={t('dailyPlan.import_apply')} busy={importer.isPending}
           error={importer.isError ? errText(importer.error, t) : null}

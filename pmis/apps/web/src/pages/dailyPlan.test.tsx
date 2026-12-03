@@ -92,6 +92,10 @@ describe('My Work > Daily Plan', () => {
     await u.click(screen.getByTestId('daily-plan-add-dialog-submit'));
     expect(await screen.findByTestId('daily-plan-row-TR150')).toBeInTheDocument();
     await u.click(screen.getByTestId('daily-plan-remove-TR150'));
+    // DAY1-13: the shared confirmation asks first; nothing is removed before OK
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument();
+    expect(screen.getByTestId('daily-plan-row-TR150')).toBeInTheDocument();
+    await u.click(screen.getByTestId('confirm-ok'));
     await waitFor(() => expect(screen.queryByTestId('daily-plan-row-TR150')).toBeNull());
   });
 

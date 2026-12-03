@@ -5,7 +5,7 @@
 --   * enabled (master switch, default true): when off, the web asks nothing beyond what it asked before this section existed.
 --   * One switch per area, all default true: registers (register record delete and bulk delete), plans (daily-plan removals, export
 --     schedules, the new-site draft), personal (dashboard templates and layout, the calendar feed, passkeys, contact-change cancels),
---     field (snag photos, the offline queue), lists (absences, checklist rows).
+--     field (snag photos, the offline queue), lists (absences, checklist rows), documents (withdrawing an uploaded file from a slot).
 --   * countdown_seconds (0-30, default 0 = off): for a high-risk confirmation, how long OK stays disabled before it can be pressed.
 -- The setting is still written only through admin_set_ui_features (existing guard, reason, If-Match, audit). ui_features_seed() and
 -- ui_features_validate(jsonb) are patched IN PLACE and idempotently (the 1444/0863 pattern); a stored value without the section takes
@@ -17,7 +17,7 @@ DO $$
 DECLARE
   def text;
   seed_marker text := '"panel": {';
-  seed_add text := '"confirm_delete": {"enabled": true, "registers": true, "plans": true, "personal": true, "field": true, "lists": true, "countdown_seconds": 0}, ';
+  seed_add text := '"confirm_delete": {"enabled": true, "registers": true, "plans": true, "personal": true, "field": true, "lists": true, "documents": true, "countdown_seconds": 0}, ';
   list_marker text := '''records'', ''charts''';
   list_add text := '''records'', ''charts'', ''confirm_delete''';
   block_marker text := '  s := p_sections -> ''panel'';';
@@ -27,7 +27,7 @@ DECLARE
       errs := errs || public.reg_err_item('/sections/confirm_delete', 'invalid', 'An object.');
     ELSE
       FOR kk IN SELECT jsonb_object_keys(s) LOOP
-        IF kk NOT IN ('enabled', 'registers', 'plans', 'personal', 'field', 'lists', 'countdown_seconds') THEN errs := errs || public.reg_err_item('/sections/confirm_delete/' || kk, 'unknown_key', 'Unknown key.');
+        IF kk NOT IN ('enabled', 'registers', 'plans', 'personal', 'field', 'lists', 'documents', 'countdown_seconds') THEN errs := errs || public.reg_err_item('/sections/confirm_delete/' || kk, 'unknown_key', 'Unknown key.');
         ELSIF kk = 'countdown_seconds' THEN
           IF jsonb_typeof(s -> kk) IS DISTINCT FROM 'number' OR (s ->> kk) !~ '^[0-9]+$' OR (s ->> kk)::integer > 30 THEN
             errs := errs || public.reg_err_item('/sections/confirm_delete/countdown_seconds', 'out_of_range', 'A whole number of seconds from 0 to 30.');

@@ -41,6 +41,7 @@ const toForm = (d: SiteDraft): Form => {
 };
 
 /** The "New site" screen (contract 0.14.0, Q460): the manual entry way. L1 enters a draft and sends it; L2 approves it (a site is created only then) or returns it with a note. */
+import { useConfirm } from '@/lib/useConfirm';
 export function NewSite() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -61,6 +62,7 @@ export function NewSite() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [returning, setReturning] = useState<SiteDraft | null>(null);
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   /** 0257: the duplicate warnings of the draft just saved (never blocking; the draft is saved) */
   const [saved, setSaved] = useState<{ code: string; warnings: NonNullable<SiteDraft['warnings']> } | null>(null);
   const set = (k: string) => (v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -178,7 +180,7 @@ export function NewSite() {
                       <span className="flex flex-wrap gap-1">
                         {may('edit') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-edit-${d.site_code}`} onClick={() => { setEditing(d); setF(toForm(d)); setErrors({}); }}><Pencil size={12} />{t('newSite.edit')}</button>}
                         {may('submit') && <button className="btn btn-primary px-2 py-0.5 text-xs" data-testid={`ns-submit-${d.site_code}`} disabled={submit.isPending} onClick={() => act(submit, d, t('newSite.sent'))}><Send size={12} />{t('newSite.send')}</button>}
-                        {may('discard') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-discard-${d.site_code}`} disabled={discard.isPending} onClick={() => act(discard, d, t('newSite.discarded'))}><Trash2 size={12} />{t('newSite.discard')}</button>}
+                        {may('discard') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-discard-${d.site_code}`} disabled={discard.isPending} onClick={() => void askConfirm({ title: t('confirm.discard_draft_named', { name: d.site_code }), confirmLabel: t('confirm.action_discard'), scope: 'plans' }).then((ok) => { if (ok) act(discard, d, t('newSite.discarded')); })}><Trash2 size={12} />{t('newSite.discard')}</button>}
                         {may('approve') && <button className="btn btn-primary px-2 py-0.5 text-xs" data-testid={`ns-approve-${d.site_code}`} disabled={decide.isPending} onClick={() => act(decide, { draft: d, action: 'approve' }, t('newSite.approved_toast', { code: d.site_code }))}><Check size={12} />{t('newSite.approve')}</button>}
                         {may('reject') && <button className="btn btn-danger px-2 py-0.5 text-xs" data-testid={`ns-return-${d.site_code}`} onClick={() => setReturning(d)}><Undo2 size={12} />{t('newSite.return')}</button>}
                         {d.site_id && <Link className="btn px-2 py-0.5 text-xs" data-testid={`ns-open-${d.site_code}`} to={`/sites/${d.site_id}`}>{t('newSite.open_site')}</Link>}
@@ -193,6 +195,7 @@ export function NewSite() {
           {drafts.isSuccess && !items.length && <p className="p-4 text-center text-mute" data-testid="ns-empty">{t('newSite.empty')}</p>}
         </div>
       </section>
+      {confirmEl}
       <RejectDialog open={!!returning} title={t('newSite.return_title')} onClose={() => setReturning(null)}
         onSend={(note) => { const d = returning; setReturning(null); if (d) act(decide, { draft: d, action: 'reject', note }, t('newSite.returned')); }} />
     </div>

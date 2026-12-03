@@ -660,7 +660,21 @@
   "confirm": {
     "ok": "Confirm",
     "ok_in": "Confirm in {{n}}…",
-    "countdown_announce": "You can confirm in {{n}} seconds."
+    "countdown_announce": "You can confirm in {{n}} seconds.",
+    "delete_named": "Delete {{name}}?",
+    "remove_named": "Remove {{name}}?",
+    "withdraw_photo": "Withdraw this photo?",
+    "withdraw_file": "Withdraw this file?",
+    "reset_layout": "Reset the dashboard layout to the default?",
+    "delete_absence": "Delete this absence?",
+    "discard_draft_named": "Discard the draft {{name}}?",
+    "cancel_email": "Cancel the email change?",
+    "cancel_phone": "Cancel the phone number change?",
+    "feed_disable": "Disable the calendar feed? The link stops working.",
+    "signout_pending": "Sign out anyway?",
+    "action_delete": "Delete",
+    "action_remove": "Remove",
+    "action_discard": "Discard"
   },
   "card": {
     "phone": "Phone",
@@ -10360,6 +10374,8 @@
     "confirm_field_hint": "Snag photos and queued offline actions",
     "confirm_lists": "List rows",
     "confirm_lists_hint": "Absences and checklist rows",
+    "confirm_documents": "Document files",
+    "confirm_documents_hint": "Withdrawing an uploaded file from a slot",
     "confirm_countdown": "Countdown on high-risk confirmations (seconds)",
     "confirm_countdown_hint": "How long Confirm stays disabled on a high-risk confirmation. 0 asks without a wait.",
     "confirm_preview": "Preview the dialog",

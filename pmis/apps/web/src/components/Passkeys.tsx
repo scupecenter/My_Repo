@@ -10,13 +10,14 @@ import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 
 /** Profile: the person's own passkeys (0.15.194). Shown only when an admin turned passkeys on. Needs two-step verification; adding one asks for the step-up. */
+import { useConfirm } from '@/lib/useConfirm';
 export function MyPasskeysSection() {
   const { t, i18n } = useTranslation();
   const q = useMyPasskeys();
   const opts = usePasskeyRegisterOptions(), verify = usePasskeyRegisterVerify(), remove = useRemovePasskey();
   const [label, setLabel] = useState('');
   const [err, setErr] = useState('');
-  const [gone, setGone] = useState<string | null>(null);
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   if (!q.data || !q.data.enabled) return null;
   const d = q.data;
   const add = async () => {
@@ -41,7 +42,7 @@ export function MyPasskeysSection() {
         {d.items.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line p-2 text-sm" data-testid={`pf-passkey-${p.id}`}>
             <span><span className="font-semibold">{p.label}</span> <span className="text-xs text-mute">{t('passkeys.added', { when: fmtDateTime(p.created_at, i18n.language === 'ar' ? 'ar' : 'en') })}{p.last_used_at ? ` · ${t('passkeys.last_used', { when: fmtDateTime(p.last_used_at, i18n.language === 'ar' ? 'ar' : 'en') })}` : ''}</span></span>
-            <button className="btn" data-testid={`pf-passkey-remove-${p.id}`} onClick={() => setGone(p.id)}><Trash2 size={14} />{t('passkeys.remove')}</button>
+            <button className="btn" data-testid={`pf-passkey-remove-${p.id}`} onClick={() => void askConfirm({ title: t('passkeys.remove'), body: t('passkeys.remove_note'), confirmLabel: t('passkeys.remove'), scope: 'personal' }).then((ok) => { if (ok) remove.mutate(p.id, { onError: (e) => setErr(errText(e as never, t)) }); })}><Trash2 size={14} />{t('passkeys.remove')}</button>
           </li>
         ))}
       </ul>
@@ -57,12 +58,7 @@ export function MyPasskeysSection() {
         </div>
       )}
       {err && <p role="alert" className="text-sm text-lateInk" data-testid="pf-passkeys-error">{err}</p>}
-      {gone && (
-        <FormDialog open onClose={() => setGone(null)} testid="pf-passkey-dialog" title={t('passkeys.remove')} busy={remove.isPending} error={remove.isError ? errText(remove.error as never, t) : null} withReason={false}
-          onSubmit={() => remove.mutate(gone, { onSuccess: () => setGone(null) })}>
-          <p className="text-sm text-mute">{t('passkeys.remove_note')}</p>
-        </FormDialog>
-      )}
+      {confirmEl}
     </div>
   );
 }

@@ -22784,6 +22784,7 @@ export interface components {
             personal: boolean;
             field: boolean;
             lists: boolean;
+            documents: boolean;
             countdown_seconds: number;
         };
         /** @description 0.15.185. The sections of the interface features setting; every section is complete. */

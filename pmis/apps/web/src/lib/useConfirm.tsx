@@ -3,7 +3,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 /** The areas of ui.features.confirm_delete (migration 4072): which confirmations the organization switched on. */
-export type ConfirmScope = 'registers' | 'plans' | 'personal' | 'field' | 'lists';
+export type ConfirmScope = 'registers' | 'plans' | 'personal' | 'field' | 'lists' | 'documents';
 
 export type ConfirmRequest = {
   title: string;

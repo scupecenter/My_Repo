@@ -145,7 +145,7 @@ export function InterfaceSettings() {
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-confirm-enabled" checked={v.confirm_delete.enabled} onChange={(e) => set('confirm_delete', { enabled: e.target.checked })} />{t('ui.confirm_enabled')}</label>
         <div className="grid gap-1 sm:grid-cols-2">
-          {(['registers', 'plans', 'personal', 'field', 'lists'] as const).map((k) => (
+          {(['registers', 'plans', 'personal', 'field', 'lists', 'documents'] as const).map((k) => (
             <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.confirm_${k}_hint`)}><input type="checkbox" disabled={!can || !v.confirm_delete.enabled} data-testid={`ui-confirm-${k}`} checked={v.confirm_delete[k]} onChange={(e) => set('confirm_delete', { [k]: e.target.checked })} />{t(`ui.confirm_${k}`)}</label>
           ))}
         </div>
@@ -251,8 +251,8 @@ export function InterfaceSettings() {
           <button type="button" className="btn" data-testid="ui-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}
+      <ConfirmDialog open={demo} highRisk seconds={v.confirm_delete.countdown_seconds} title={t('ui.confirm_title')} confirmLabel={t('confirm.ok')} onConfirm={() => setDemo(false)} onCancel={() => setDemo(false)} testid="ui-confirm-demo">{t('ui.confirm_preview_body')}</ConfirmDialog>
       {open && (
-        <ConfirmDialog open={demo} highRisk seconds={v.confirm_delete.countdown_seconds} title={t('ui.confirm_title')} confirmLabel={t('confirm.ok')} onConfirm={() => setDemo(false)} onCancel={() => setDemo(false)} testid="ui-confirm-demo">{t('ui.confirm_preview_body')}</ConfirmDialog>
         <FormDialog open onClose={() => setOpen(false)} testid="ui-dialog" title={t('ui.settings_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}

@@ -69,6 +69,10 @@ describe('Task drawer: named slots', () => {
     expect(screen.queryByTestId(`slot-history-${id}`)).toBeNull();
     // the file can be withdrawn again
     await u.click(within(line.closest('li')!).getByTestId(/^file-withdraw-/));
+    // DAY1-13: the shared confirmation asks first; the slot keeps its file before OK
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument();
+    expect(screen.getByTestId(`slot-status-${id}`)).not.toHaveTextContent('Missing');
+    await u.click(screen.getByTestId('confirm-ok'));
     await waitFor(() => expect(screen.getByTestId(`slot-status-${id}`)).toHaveTextContent('Missing'));
   });
 

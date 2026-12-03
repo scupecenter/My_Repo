@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument } from '@/api/documents';
+import { useConfirm } from '@/lib/useConfirm';
 import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto, useSnagSeverities, useSnagTypes, useWithdrawSnagPhoto, type Snag } from '@/api/qc';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
@@ -37,6 +38,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const up = useSnagPhoto(siteId), del = useWithdrawSnagPhoto(siteId), op = useSnagOp(siteId), ev = useDecideEvidence(siteId);
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   const rules = snag.snag_type.photo_rules;
   const shots = rules.shot_types ?? [];
   const [shot, setShot] = useState(shots[0] ?? '');
@@ -106,7 +108,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
             )}
             {can('upload') && p.status !== 'rejected' && (
               <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`snag-photo-withdraw-${p.id}`} disabled={busy}
-                onClick={() => del.mutate({ snag, photoId: p.id }, { onError: (e) => toast(snagError(t, e), 'err') })}><Trash2 size={12} /></button>
+                onClick={() => void askConfirm({ title: t('confirm.withdraw_photo'), confirmLabel: t('docs.withdraw'), scope: 'field' }).then((ok) => { if (ok) del.mutate({ snag, photoId: p.id }, { onError: (e) => toast(snagError(t, e), 'err') }); })}><Trash2 size={12} /></button>
             )}
           </li>
         ))}
@@ -145,6 +147,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
 
+      {confirmEl}
       <div className="mt-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /></div>
 
       <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
