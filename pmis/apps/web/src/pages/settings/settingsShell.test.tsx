@@ -33,4 +33,21 @@ describe('Settings page shell (SL-2)', () => {
     expect(input.value).not.toBe('7');
     expect(screen.getByTestId('wip-save')).toBeDisabled();
   });
+
+  it('SL-2 rollout: single-card pages use the bar (own Save hidden, test id kept on the bar), Discard resets', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    open('/admin/settings/screens/goals');
+    const save = await screen.findByTestId('goals-save');
+    expect(save.closest('[data-testid="settings-bar"]')).not.toBeNull();
+    expect(save).toBeDisabled();
+    expect(screen.getAllByTestId('goals-save')).toHaveLength(1);
+    await u.click(await screen.findByTestId('goal-add'));
+    expect(screen.getByTestId('goals-save')).toBeDisabled(); // a blank goal is invalid, so Save stays off
+    const name = screen.getByTestId('page-goals-settings').querySelector('tbody input:not([type="number"])') as HTMLInputElement;
+    await u.type(name, 'Sites on air');
+    expect(screen.getByTestId('goals-save')).toBeEnabled();
+    await u.click(screen.getByTestId('settings-bar-discard'));
+    expect(screen.getByTestId('goals-save')).toBeDisabled();
+  });
 });
