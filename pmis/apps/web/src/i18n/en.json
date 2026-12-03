@@ -8838,7 +8838,14 @@
     "reg_note": "Turn a job on or off in Logs > Job runs.",
     "cadence_hourly": "Every hour",
     "cadence_daily": "Every day",
-    "cadence_weekly": "Every week"
+    "cadence_weekly": "Every week",
+    "late_title": "Late jobs",
+    "late_note": "A job is late when its last good run finished more than this many hours ago. This only shows the state here; nothing is sent and nothing stops. A job switched off in Logs > Job runs is never late.",
+    "late_hours_hint": "hours, default {{def}}",
+    "late_state_ok": "On time ({{h}} h since the last good run)",
+    "late_state_late": "Late ({{h}} h since the last good run)",
+    "late_state_never": "No good run yet",
+    "late_state_switched_off": "Switched off"
   },
   "tstd": {
     "empty": "Nothing to show.",

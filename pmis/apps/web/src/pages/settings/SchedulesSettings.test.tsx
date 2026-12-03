@@ -45,4 +45,28 @@ describe('Schedules (Settings > Data)', () => {
     expect(await errCode(put({}, cur.version + 5))).toBe('412:precondition_failed');
     expect(await errCode(api.post('/settings/schedules/run-now', { body: { code: 'nope', reason: 'Rules test' } }))).toBe('422:validation_failed');
   }, T);
+
+  it('shows which jobs are late, saves the limits with a reason, and the server refuses a limit outside 1 to 168', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    expect(await screen.findByTestId('schedules-late-daily')).toHaveValue(26);
+    expect(screen.getByTestId('schedules-late-state-daily')).toHaveTextContent('Late');
+    expect(screen.getByTestId('schedules-late-state-notification_policy')).toHaveTextContent('On time');
+    expect(screen.getByTestId('schedules-late-state-integrity')).toHaveTextContent('No good run yet');
+    await u.clear(screen.getByTestId('schedules-late-daily'));
+    await u.type(screen.getByTestId('schedules-late-daily'), '48');
+    await u.click(screen.getByTestId('schedules-late-save'));
+    await u.type(await screen.findByTestId('schedules-late-dialog-reason'), 'Allow a day of slack');
+    await u.click(screen.getByTestId('schedules-late-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('schedules-late-state-daily')).toHaveTextContent('On time'));
+    const cur = await api.get<{ version: number }>('/settings/schedules/late-after');
+    expect(cur.version).toBe(1);
+    const ok = { daily: 26, notification_policy: 3, storage_purge: 26, malware_rescan: 26, integrity: 26 };
+    const put = (b: Record<string, unknown>, version = cur.version) => api.put('/settings/schedules/late-after', { version, body: { reason: 'Rules test', ...ok, ...b } });
+    expect(await errCode(put({ daily: 0 }))).toBe('422:validation_failed');
+    expect(await errCode(put({ integrity: 169 }))).toBe('422:validation_failed');
+    expect(await errCode(put({ reason: '' }))).toBe('422:validation_failed');
+    expect(await errCode(put({}, cur.version + 5))).toBe('412:precondition_failed');
+  }, T);
 });
