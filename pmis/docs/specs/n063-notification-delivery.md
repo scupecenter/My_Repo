@@ -55,12 +55,12 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - No change to permissions, roles, grants, the master switch default or the webhook behaviour.
 
 ## Data and rollout
-- One additive migration (1005): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
+- One additive migration (3813): `outbound_channels` (config, kept by a data reset), new columns on `outbound_deliveries`, widened kind check on `outbound_destinations`, new door functions, patched `outbound_on_notification`, `outbound_claim`, `outbound_mark` (in place). `data_reset_plan()` patched, `pmis_reset_owner` granted, row in `docs/ops/data-reset.md`. Byte-identical mirror in `db/sql`.
 - Everything is off after deploy. Activation order for the owner: master switch, channel key and settings, a destination, test message, channel on.
 
 ## Batches (draft PRs, each with tests)
 1. This spec.
-2. Migration 1005, the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
+2. Migration 3813, the API adapters, registry, worker changes, Settings doors, API tests (mock path, quiet hold, retry, dead, secret never returned, off by default).
 3. Web Channels card, destination kinds, deliveries view, mocks, i18n en and ar, tests.
 4. Docs: HANDOVER, ops page, Arabic changelog fragments.
 
@@ -70,5 +70,5 @@ Per channel `max_attempts` and `backoff_minutes`. A delivery ends `sent` (with t
 - Per-person opt-out in My Notifications: `notification_user_prefs.channel_optout text[] NOT NULL DEFAULT '{}'` (values `whatsapp`, `sms`). Written by the person for themselves through the existing personal-settings door, no one else can set it.
 - Queue: when the channel is on and `to_recipient` is on, one delivery per notice and person is queued for the recipient of the notice (destination kinds `whatsapp` and `sms` with no target, or a built-in recipient route). A person with no phone, an invalid number, or an opt-out gets none. Quiet time, snooze, templates, retry and dead follow the same rules as the destination path.
 - The number is read inside the database door at send time and is never put in the payload, the audit row, the list of deliveries or any API answer.
-- Migration 1006 (additive only), contract 0.15.1008, tests for: off by default, opt-out, no phone, quiet time, number absent from every answer.
+- Migration 3814 (additive only), contract 0.15.1008, tests for: off by default, opt-out, no phone, quiet time, number absent from every answer.
 - Order: spec (this section), migration and API with tests, then My Notifications opt-out and the Settings switch (batch 3).
