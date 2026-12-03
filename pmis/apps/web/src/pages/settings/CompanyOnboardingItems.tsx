@@ -5,6 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { fieldErrors } from '@/lib/fields';
 
 /**
@@ -12,18 +13,25 @@ import { fieldErrors } from '@/lib/fields';
  * check): label EN/AR and the company types each applies to (empty until set, so nothing shows before the owner picks). An item is hidden, never deleted.
  */
 export function CompanyOnboardingItems() {
+  const q = useCompanyOnboardingItems();
+  if (!q.data) return <section className="card p-4" data-testid="page-company-onb-items"><QueryFallback queries={[q]} testid="coi-loading" /></section>;
+  return <CompanyOnboardingItemsForm data={q.data} />;
+}
+
+function CompanyOnboardingItemsForm({ data }: { data: NonNullable<ReturnType<typeof useCompanyOnboardingItems>['data']> }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useCompanyOnboardingItems(), save = useSaveCompanyOnboardingItems();
+  const save = useSaveCompanyOnboardingItems();
   const [rows, setRows] = useState<CompanyOnboardingItem[] | null>(null);
   const [open, setOpen] = useState(false);
   const [n, setN] = useState({ code: '', label_en: '', label_ar: '' });
-  if (!q.data) return <section className="card p-4" data-testid="page-company-onb-items"><QueryFallback queries={[q]} testid="coi-loading" /></section>;
-  const list = rows ?? q.data.items;
-  const can = q.data.can_edit;
+  const list = rows ?? data.items;
+  const can = data.can_edit;
   const errs = fieldErrors(save.error);
   const set = (code: string, p: Partial<CompanyOnboardingItem>) => setRows(list.map((x) => (x.code === code ? { ...x, ...p } : x)));
-  const body = (reason: string) => ({ version: q.data.version, body: { reason, items: list } });
+  const body = (reason: string) => ({ version: data.version, body: { reason, items: list } });
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: can, dirty: !!rows, saving: save.isPending, saveTestId: 'coi-save', onSave: () => setOpen(true), onDiscard: () => setRows(null) });
   const addable = /^[a-z][a-z0-9_]{1,40}$/.test(n.code) && n.label_en.trim() !== '' && !list.some((x) => x.code === n.code);
   return (
     <section className="card space-y-3 p-4" data-testid="page-company-onb-items">
@@ -39,7 +47,7 @@ export function CompanyOnboardingItems() {
                 <td><input className="input" dir="rtl" disabled={!can} data-testid={`coi-ar-${x.code}`} value={x.label_ar ?? ''} onChange={(e) => set(x.code, { label_ar: e.target.value })} /></td>
                 <td>
                   <div className="flex flex-wrap gap-2">
-                    {q.data.party_types.map((pt) => (
+                    {data.party_types.map((pt) => (
                       <label key={pt} className="flex items-center gap-1"><input type="checkbox" disabled={!can} data-testid={`coi-req-${x.code}-${pt}`} checked={x.required_for.includes(pt)}
                         onChange={(e) => set(x.code, { required_for: e.target.checked ? [...x.required_for, pt] : x.required_for.filter((v) => v !== pt) })} />{pt}</label>
                     ))}
@@ -61,8 +69,8 @@ export function CompanyOnboardingItems() {
         </div>
       )}
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
-      <p className="mono text-xs text-mute" data-testid="coi-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="coi-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <p className="mono text-xs text-mute" data-testid="coi-version">{t('scopeMatch.version', { version: data.version })}</p>
+      {(inShell && can) ? null : <button className="btn btn-accent" data-testid="coi-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="coi-dialog" title={t('companyOnb.items_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}

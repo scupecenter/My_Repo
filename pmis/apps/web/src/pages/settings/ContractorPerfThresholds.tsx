@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { useTranslation } from 'react-i18next';
 import { useContractorPerfThresholds, useSetContractorPerfThresholds } from '@/api/settings';
 import type { ContractorPerformanceSettings } from '@/api/types';
@@ -20,13 +21,18 @@ const whole = (v: string, max: number) => v.trim() !== '' && Number.isInteger(Nu
 
 /** Settings, Registers, Contractors: the thresholds of the contractor performance view (contract 0.15.89); read only unless the caller can edit. */
 export function ContractorPerfThresholds() {
+  const q = useContractorPerfThresholds();
+  if (!q.data) return <section className="card p-4" data-testid="page-contractor-perf"><QueryFallback queries={[q]} testid="cperf-loading" /></section>;
+  return <ContractorPerfForm data={q.data} />;
+}
+
+function ContractorPerfForm({ data }: { data: NonNullable<ReturnType<typeof useContractorPerfThresholds>['data']> }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useContractorPerfThresholds(), set = useSetContractorPerfThresholds();
+  const set = useSetContractorPerfThresholds();
   const [f, setF] = useState<Form | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <section className="card p-4" data-testid="page-contractor-perf"><QueryFallback queries={[q]} testid="cperf-loading" /></section>;
-  const v = f ?? toForm(q.data.thresholds);
+  const v = f ?? toForm(data.thresholds);
   const errs = fieldErrors(set.error);
   const max = (k: Pairs) => (k === 'contract_expiry_days' ? 365 : 100);
   const bad = !whole(v.min_sample, 100) || Number(v.min_sample) < 1
@@ -39,7 +45,9 @@ export function ContractorPerfThresholds() {
     quality_fail_pct: { amber: Number(v.quality_fail_pct_amber), red: Number(v.quality_fail_pct_red) },
     contract_expiry_days: { amber: Number(v.contract_expiry_days_amber), red: Number(v.contract_expiry_days_red) },
   });
-  const ro = !q.data.can_edit;
+  const ro = !data.can_edit;
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: !ro, dirty: !!f, saving: set.isPending, saveTestId: 'cperf-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-contractor-perf">
       <h2 className="font-bold">{t('contractorPerf.thresholds_title')}</h2>
@@ -56,12 +64,12 @@ export function ContractorPerfThresholds() {
           {errs[`/thresholds/${k}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/thresholds/${k}`]}`, { defaultValue: errs[`/thresholds/${k}`] })}</p>}
         </fieldset>
       ))}
-      {!ro && <button className="btn btn-accent" data-testid="cperf-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
-      <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { reason, thresholds: body() } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {!ro && !inShell && <button className="btn btn-accent" data-testid="cperf-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: data.version, body: { reason, thresholds: body() } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cperf-dialog" title={t('contractorPerf.thresholds_title')} busy={set.isPending}
           error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: q.data.version, body: { reason, thresholds: body() } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+          onSubmit={(reason) => set.mutate({ version: data.version, body: { reason, thresholds: body() } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
     </section>
   );
