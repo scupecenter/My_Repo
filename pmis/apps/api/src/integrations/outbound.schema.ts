@@ -16,6 +16,7 @@ export const OUTBOUND_EVENT_KINDS = [
   "record_status_changed",
   "record_approved",
   "record_deleted",
+  "attendance_punched",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);
