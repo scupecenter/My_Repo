@@ -25,8 +25,8 @@ export const PEOPLE_TABS: readonly { key: string; to: string; label: string; gra
   { key: 'admin.matrix', to: '/admin/matrix', label: 'nav.admin.matrix' },
 ];
 
-/** The Settings section that owns each People page's configuration (Roles, Groups and Delegation have none: they are the Settings > Access entries themselves). */
-const PEOPLE_GEAR: Record<string, ScreenKey> = { 'admin.users': 'users', 'admin.online': 'users', 'admin.assignments': 'assignments', 'admin.matrix': 'matrix' };
+/** The Settings section that owns each People page's configuration (Roles, Groups and Delegation point at Security > Limits). */
+const PEOPLE_GEAR: Record<string, ScreenKey> = { 'admin.users': 'users', 'admin.online': 'users', 'admin.roles': 'roles', 'admin.groups': 'groups', 'admin.delegation': 'delegation', 'admin.assignments': 'assignments', 'admin.matrix': 'matrix' };
 
 export const PEOPLE_KEYS: ReadonlySet<string> = new Set(PEOPLE_TABS.map((p) => p.key));
 

@@ -86,3 +86,17 @@ describe('settings gear: on screens', () => {
     expect(gear.getAttribute('aria-label')).toBe(`${ar.screenSettings.title}: ${ar.settings.section_workflow_editor}`);
   });
 });
+
+describe('settings review item 12: the gear is on every NAV screen that has a row (not only in the map)', () => {
+  it.each([
+    ['/workload', 'workload', () => import('@/pages/Workload').then((m) => <m.Workload />)],
+    ['/status-updates', 'status_updates', () => import('@/pages/StatusUpdates').then((m) => <m.StatusUpdates />)],
+    ['/messages', 'messages', () => import('@/pages/Messages').then((m) => <m.Messages />)],
+    ['/absence', 'absence', () => import('@/pages/Absence').then((m) => <m.Absence />)],
+  ])('%s shows the gear of %s', async (route, screen_, load) => {
+    await signIn('pm');
+    const ui = await load();
+    renderApp(<Routes><Route path={route} element={ui} /></Routes>, { route });
+    expect((await screen.findByTestId('screen-settings-link', {}, { timeout: 10_000 })).getAttribute('data-screen')).toBe(screen_);
+  }, 30_000);
+});

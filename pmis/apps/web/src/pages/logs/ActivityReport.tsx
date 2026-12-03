@@ -33,7 +33,7 @@ export function ActivityReport() {
   const th = (k: string) => <th key={k} className="p-2 text-start">{t(`logs.r_${k}`)}</th>;
   return (
     <div data-testid="page-activity-report" className="space-y-3">
-      <PageHeader title={t('nav.logs.activity_report')} subtitle={t('logs.report_subtitle')} />
+      <PageHeader title={t('nav.logs.activity_report')} subtitle={t('logs.report_subtitle')} settings="activity_report" />
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm font-semibold">{t('logs.r_month')}<input type="month" className="input mt-1 font-normal" data-testid="report-month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
         <button className="btn btn-accent ms-auto" data-testid="report-xlsx" disabled={gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={() => void downloadActivityXlsx(month).catch(() => undefined)}><FileSpreadsheet size={14} />{t('logs.r_xlsx')}</button>
