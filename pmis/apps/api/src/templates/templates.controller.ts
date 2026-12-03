@@ -113,7 +113,11 @@ export class ImportBatchesController {
     return this.importUndo.plan(auth, id);
   }
 
-  /** DI-14 step 2 (0.15.928): runs the plan through the existing flows, one transaction, step-up, the caller's own rights. */
+  /** DI-14 step 2 (0.15.928): runs the plan through the existing flows, one transaction, step-up, the caller's own rights. Own door `undo-run` since FR-9 (0.15.1098) holds `:id/undo`. */
+  @Post(':id/undo-run')
+  undoRun(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined) {
+    return this.idem.run(auth.user.id, `undoImportBatch:${id}`, key, body, () => this.importUndo.undo(auth, id, body));
+  }
 
   @Get(':id/rows')
   rows(@Auth() auth: AuthContext, @Param('id') id: string, @Query() q: Record<string, unknown>) {

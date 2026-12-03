@@ -450,7 +450,7 @@ info:
     - 0.15.1097 (2026-11-30): the notification pipeline (FR-8, migration 1097, mirror `db/sql/1097_notify_pipeline.sql`). Additive. One writer `notify(event, entity, entity_id, recipients, title, body, link)` for in-app notifications; the policy and personal trigger layers (0530, 0583) still govern every insert. The scheduler registry `job_registry` lists the named ticks of the one scheduler loop, switched from Logs > Job runs with new GET/PUT /settings/job-registry (System Admin or an all-regions delegate of admin.settings, reason, If-Match, audited `job_registry_update`; a tick is toggled, never added or deleted) and new GET /settings/registry, the read-only catalogue of the settings keys. Additive only; no permission change.
     - 0.15.926 (DI-14 undo plan, no migration): `GET /import-batches/{batch_id}/undo-plan` says row by row what undoing a batch would do (nothing, discard staged, withdraw, reviewed restore, reviewed retire, skip changed) without changing anything. Same right and visibility as reading the batch. The undo itself follows through the existing flows.
     - 0.15.1853 (DI-14 undo screen, migration 1853, mirror `db/sql/1853_import_undo_switch.sql`): the import batch screen gains the Undo action (the plan row by row with the counts, a reason, then what ran and the rows that were left). Additive: `UiFeatures` and `UiFeaturesPatch` gain `import_undo` (`UiImportUndo`: `enabled`, default on; off hides the action, the door is unchanged). A stored value without the section takes the seed. No new path, no permission change.
-    - 0.15.928 (DI-14 undo action, no migration): `POST /import-batches/{batch_id}/undo` (was documented as not built) runs the undo plan through the existing flows with the caller's own rights and the step-up, in one transaction: discard for a batch never sent, void for records in review or created by the import, a submitted new version with the values from before for updated records. Other row kinds and changed rows come back in `left`.
+    - 0.15.928 (DI-14 undo action, no migration): `POST /import-batches/{batch_id}/undo-run` (was documented as not built; the door is `undo-run` since FR-9 0.15.1098 holds `/undo`) runs the undo plan through the existing flows with the caller's own rights and the step-up, in one transaction: discard for a batch never sent, void for records in review or created by the import, a submitted new version with the values from before for updated records. Other row kinds and changed rows come back in `left`.
 
     - 0.15.367 (2026-11-27): phase scope on the dashboard (migration 0524, mirror `db/sql/523_dash_ops_phase.sql`). Additive and read only. `GET /dashboard/ops` gains the section `phase_scope` (`DashboardOpsPhaseScope`): the registered, not cancelled sites per project phase (`sites.project_phase`) with the sites on air (approved On-Air task), the progress and the derived target, plus `monthly_on_air_auto`, the monthly On-Air target derived from the scope (sites not yet on air over the months left to the latest planned date of the On-Air task). Every figure is computed from the sites; nothing is typed. Needs the dashboard view; no amounts. `GET` and `PUT /settings/dashboard-target-policy` (`DashboardTargetPolicy`): the manual override of the typed dashboard targets, off by default, turned on only with a reason, a step-up and If-Match, audited `dashboard_target_policy_update`; while off the typed numbers are kept but not used and the targets are derived from the scope (`phase_scope.monthly_on_air_auto.source` says which). The `on_air_vs_target` figure uses the target in force.
     - 0.15.540 (2026-11-27): invoice ages in the restricted financial summary (dashboard proposals item 9; no migration). Additive. `DashboardOpsFinance` gains `invoices` (`DashboardFinanceInvoices`: `open`, `overdue`, `aging`), or null when the invoices register has no approved records. Derived only from the `invoices` register (latest approved version of each, same regions): age = today minus the invoice date while the state is not Paid or Cancelled; overdue = due date before today. Same readers and visibility as the rest of the summary; nothing typed.
@@ -19053,6 +19053,46 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /import-batches/{batch_id}/undo-run:
+    parameters:
+    - {$ref: '#/components/parameters/BatchId'}
+    post:
+      tags: [templates]
+      operationId: undoImportBatchRun
+      summary: Undo a batch through the existing flows (0.15.928, DI-14 step 2)
+      description: |
+        0.15.928. Runs the undo plan (`GET .../undo-plan`) through the flows that already exist, with the caller's own rights and the step-up, in one transaction (a refusal of any flow stops the whole undo). A batch that was never sent is discarded. A register record in review, or one the import created, is voided with the reason. A record the import updated gets a new version with the values from before, submitted for review, so it only goes back when a reviewer approves it. Rows of other kinds and rows changed after the import are not touched and come back in `left`. The batch status is not set here. Own door `undo-run` since FR-9 (0.15.1098) holds `/undo`.
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: What was done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [batch_id, discarded, voided, restore_submitted, left]
+                properties:
+                  batch_id: {type: string, format: uuid}
+                  discarded: {type: boolean}
+                  voided: {type: integer}
+                  restore_submitted: {type: integer}
+                  left:
+                    type: array
+                    items:
+                      type: object
+                      required: [row_no, sheet, reason]
+                      properties: {row_no: {type: integer}, sheet: {type: string}, reason: {type: string}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /master-import/runs:
     get:
       tags: [templates]
@@ -31613,8 +31653,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, field_pwa, map, unsaved_guard, finance_hub, my_day, import_undo]
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, import_undo]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
