@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSettingsHealth } from '@/api/dataQuality';
 
-/** 4080: the settings that point at something that no longer exists. Read only; it runs when the button is pressed, never on its own. */
+/** 4082: the settings that point at something that no longer exists. Read only; it runs when the button is pressed, never on its own. */
 export function SettingsHealth() {
   const { t } = useTranslation();
   const [on, setOn] = useState(false);
