@@ -13,6 +13,11 @@ import { siteIndex, siteMeta } from './sites';
 
 const B = API_BASE;
 const R = () => db().reg;
+/** 1630: the order lines of the mock, keyed by the order entity id; a test seeds with seedOrderLines. */
+type MockOrderLine = { id: string; order_id: string; item_id: string; qty: number; unit_cost: number | null; version: number };
+const ORDER_LINES = new Map<string, MockOrderLine[]>();
+export const seedOrderLines = (orderId: string, lines: { item_id: string; qty: number; unit_cost: number | null }[]) =>
+  ORDER_LINES.set(orderId, lines.map((l, i) => ({ id: `ol-${orderId.slice(-4)}-${i}`, order_id: orderId, version: 1, ...l })));
 const isAdmin = () => viewer()?.key === 'pm';
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const body = async <T,>(r: Request) => ((await r.json().catch(() => ({}))) ?? {}) as T;
@@ -96,6 +101,10 @@ export const p4cHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [] });
   }),
+  http.get(`${B}/registers/:key/save-warnings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ warnings: [] });
+  }),
   http.get(`${B}/registers/:key/link-options/:field`, ({ request, params }) => {
     const g = guard(); if (g) return g;
     const site = new URL(request.url).searchParams.get('site_id');
@@ -139,6 +148,40 @@ export const p4cHandlers = [
     const items = R().records
       .filter((o: MockRecord) => o.register_key === 'warehouse' && o.state !== 'voided' && o.data.procurement_order_id === params.entity_id)
       .map((o: MockRecord) => ({ entity_id: o.entity_id, record_id: o.id, record_type: o.record_type, state: o.state, doc_no: o.data.doc_no, doc_date: o.data.doc_date, txn_status: o.data.txn_status, lines: 0, qty: 0 }));
+    return HttpResponse.json({ items });
+  }),
+
+  // 1630: the lines of a Procurement order (qty and unit cost per item); PUT replaces the set (reason, audited)
+  http.get(`${B}/registers/procurement/:entity_id/lines`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const order = R().records.find((o: MockRecord) => o.entity_id === params.entity_id && o.register_key === 'procurement' && o.state === 'approved' && !/^\s*cancel/i.test(String(o.data.order_status ?? '')));
+    if (!order) return problem(422, 'order_not_active', 'The order is not approved and active');
+    return HttpResponse.json({ items: ORDER_LINES.get(String(params.entity_id)) ?? [] });
+  }),
+  http.put(`${B}/registers/procurement/:entity_id/lines`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const order = R().records.find((o: MockRecord) => o.entity_id === params.entity_id && o.register_key === 'procurement' && o.state === 'approved' && !/^\s*cancel/i.test(String(o.data.order_status ?? '')));
+    if (!order) return problem(422, 'order_not_active', 'The order is not approved and active');
+    const b = await body<{ lines?: { item_id?: string; qty?: number; unit_cost?: number | null }[]; reason?: string }>(request);
+    if (!b.reason || String(b.reason).trim().length < 3) return fields({ path: '/reason', code: 'too_short' });
+    const lines = b.lines ?? [];
+    if (!Array.isArray(lines) || lines.length === 0 || lines.length > 500) return fields({ path: '/lines', code: 'invalid' });
+    const errs: { path: string; code: string }[] = [];
+    const seen = new Set<string>();
+    lines.forEach((l, i) => {
+      if (!l.item_id) errs.push({ path: `/lines/${i}/item_id`, code: 'required' });
+      else if (seen.has(l.item_id)) errs.push({ path: `/lines/${i}/item_id`, code: 'duplicate' });
+      else seen.add(l.item_id);
+      if (typeof l.qty !== 'number' || !(l.qty > 0)) errs.push({ path: `/lines/${i}/qty`, code: 'not_positive' });
+      if (l.unit_cost !== undefined && l.unit_cost !== null && l.unit_cost < 0) errs.push({ path: `/lines/${i}/unit_cost`, code: 'invalid' });
+    });
+    if (errs.length) return fields(...errs);
+    const prev = ORDER_LINES.get(String(params.entity_id)) ?? [];
+    const items = lines.map((l, i) => {
+      const kept = prev.find((p) => p.item_id === l.item_id);
+      return { id: kept?.id ?? `ol-${String(params.entity_id).slice(-4)}-n${i}`, order_id: String(params.entity_id), item_id: l.item_id!, qty: l.qty!, unit_cost: l.unit_cost ?? null, version: (kept?.version ?? 0) + 1 };
+    });
+    ORDER_LINES.set(String(params.entity_id), items);
     return HttpResponse.json({ items });
   }),
 

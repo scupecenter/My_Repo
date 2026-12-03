@@ -88,6 +88,9 @@ export const useRelatedRecords = (key: string | null | undefined, entityId: stri
     queryKey: ['related-records', key, entityId], enabled: !!key && !!entityId,
     queryFn: () => api.get<{ groups: S['RelatedRecordGroup'][] }>(`/registers/${key}/${entityId}/related`).then((r) => r.groups),
   });
+/** LH-2: the next page of one group (`direction:register_key:field`) of the related records panel. */
+export const relatedPage = (key: string, entityId: string, group: string, offset: number) =>
+  api.get<{ groups: S['RelatedRecordGroup'][] }>(`/registers/${key}/${entityId}/related`, { query: { group, offset, limit: 25 } }).then((r) => r.groups[0]?.items ?? []);
 
 /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason; the server asks for a step-up). */
 export function useHlcLegacyMigration() {
@@ -151,3 +154,31 @@ export type SiteLinkedItem = { entity_id: string; record_id?: string; record_typ
 export type SiteLinkedRegister = { register_key: string; name_en: string; name_ar?: string | null; count: number; linked: boolean; items: SiteLinkedItem[] };
 export const useSiteLinked = (siteId: string, enabled = true) =>
   useQuery({ queryKey: ['site-linked', siteId], enabled, queryFn: () => api.get<{ items: SiteLinkedRegister[] }>(`/registers/site-linked/${siteId}`).then((r) => r.items) });
+
+/** L7: GET /registers/{key}/save-warnings: the conflicts a draft would meet later (team and scope, contract, expired permit). A warning, never a block. */
+export type SaveWarning = { kind: 'team_scope' | 'no_contract' | 'permit_expired'; message: string };
+export const useRegisterSaveWarnings = (key: string, siteId: string | null | undefined, data: Record<string, unknown>, enabled: boolean) => {
+  const json = JSON.stringify(data);
+  return useQuery({
+    queryKey: ['register-save-warnings', key, siteId ?? null, json], enabled: enabled && json.length <= 4000, staleTime: 15_000,
+    queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
+  });
+};
+
+export type OrderLine = S['OrderLine'];
+
+/** GET /registers/procurement/{id}/lines: the lines (qty, unit cost) of an approved order (1630). */
+export const useOrderLines = (entityId: string | null | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ['order-lines', entityId], enabled: enabled && !!entityId,
+    queryFn: () => api.get<{ items: OrderLine[] }>(`/registers/procurement/${entityId}/lines`).then((r) => r.items),
+  });
+
+/** PUT /registers/procurement/{id}/lines: replace the line set (Procurement edit, reason, audited). */
+export function useSaveOrderLines() {
+  const qc = useQueryClient();
+  return useMutation<OrderLine[], ApiError, { entityId: string; lines: { item_id: string; qty: number; unit_cost?: number | null }[]; reason: string }>({
+    mutationFn: ({ entityId, lines, reason }) => api.put<{ items: OrderLine[] }>(`/registers/procurement/${entityId}/lines`, { body: { lines, reason } }).then((r) => r.items),
+    onSuccess: (r, v) => qc.setQueryData(['order-lines', v.entityId], r),
+  });
+}

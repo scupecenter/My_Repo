@@ -16,6 +16,8 @@ import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import { useWarehouseLots } from '@/api/settings';
 import { useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
+import { useOrderLines, useWarehouseOrders } from '@/api/p4c';
+import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
@@ -30,8 +32,9 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
+import { MaterialsFlowTab } from './WarehouseFlow';
 
-type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
+type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
 type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
@@ -421,6 +424,9 @@ function ValuationSwitch({ enabled, version }: { enabled: boolean; version: numb
 type RLine = { item_id: string; qty: string; unit_cost: string; serials: string; lot_no: string; lot_expiry: string };
 const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '', lot_no: '', lot_expiry: '' };
 function ReceiptLineFields({ line, items, costOn, lotsOn, onChange, idx }: { line: RLine; items: StockLevel[]; costOn: boolean; lotsOn: boolean; onChange: (p: Partial<RLine>) => void; idx: number }) {
+type RLine = { item_id: string; qty: string; unit_cost: string; serials: string };
+const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '' };
+function ReceiptLineFields({ line, items, costOn, onChange, idx }: { line: RLine; items: StockLevel[]; costOn: boolean; onChange: (p: Partial<RLine>) => void; idx: number }) {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-1 gap-2 rounded border border-line p-2 sm:grid-cols-4" data-testid={`wh-rc-line-${idx}`}>
@@ -459,6 +465,37 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
     lines: lines.map((l) => {
       const sers = l.serials.split('\n').map((x) => x.trim()).filter(Boolean);
       return { item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(sers.length ? { serials: sers } : {}), ...(lotsOn && l.lot_no.trim() ? { lots: [{ lot_no: l.lot_no.trim(), expiry_date: l.lot_expiry || null, qty: Number(l.qty) }] } : {}) };
+  const [orderId, setOrderId] = useState('');
+  const [lines, setLines] = useState<RLine[]>([{ ...NEW_LINE }]);
+  const [err, setErr] = useState<string | null>(null);
+  const orders = useWarehouseOrders(null, true);
+  const orderLines = useOrderLines(orderId || null, !!orderId);
+  // RULE-59: a line whose item is on the named order starts with the order's unit cost (editable).
+  const patchLine = (i: number, p: Partial<RLine>) => setLines((ls) => ls.map((x, j) => {
+    if (j !== i) return x;
+    const n = { ...x, ...p };
+    if (p.item_id && orderLines.data) {
+      const ol = orderLines.data.find((o) => o.item_id === p.item_id);
+      if (ol && ol.unit_cost != null && n.unit_cost === '') n.unit_cost = String(ol.unit_cost);
+    }
+    return n;
+  }));
+  // Lines arriving after the user picked the items still prefill an untouched cost (adjust during render, once per load).
+  const [prefilled, setPrefilled] = useState<typeof orderLines.data>(undefined);
+  if (orderLines.data && orderLines.data !== prefilled) {
+    setPrefilled(orderLines.data);
+    setLines((ls) => ls.map((l) => {
+      if (l.unit_cost !== '') return l;
+      const ol = orderLines.data.find((o) => o.item_id === l.item_id);
+      return ol && ol.unit_cost != null ? { ...l, unit_cost: String(ol.unit_cost) } : l;
+    }));
+  }
+  const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && (l.unit_cost === '' || Number(l.unit_cost) >= 0));
+  const submit = () => save.mutate({
+    record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}), ...(orderId ? { procurement_order_id: orderId } : {}),
+    lines: lines.map((l) => {
+      const sers = l.serials.split('\n').map((x) => x.trim()).filter(Boolean);
+      return { item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(sers.length ? { serials: sers } : {}) };
     }),
   }, {
     onSuccess: (m) => { toast(t('wh.rc_done', { doc_no: m.doc_no ?? '' }), 'ok'); onClose(); },
@@ -474,6 +511,12 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
           <input className="input mt-1 font-normal" data-testid="wh-rc-docno" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
       </div>
       {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} lotsOn={lotsOn} onChange={(p) => setLines(lines.map((x, j) => (j === i ? { ...x, ...p } : x)))} />)}
+      <label className="block text-sm font-semibold">{t('wh.rc_order')}
+        <select className="input mt-1 font-normal" data-testid="wh-rc-order" value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+          <option value="">{t('wh.rc_order_none')}</option>
+          {(orders.data ?? []).map((o) => <option key={o.entity_id} value={o.entity_id}>{o.po_wo_no ?? o.pr_no ?? o.entity_id}{o.external_party ? ` — ${o.external_party.name}` : ''}</option>)}
+        </select></label>
+      {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} onChange={(p) => patchLine(i, p)} />)}
       <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
     </FormDialog>
   );
@@ -739,7 +782,7 @@ export function Warehouse() {
   const { t } = useTranslation();
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
-  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
+  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
@@ -747,12 +790,12 @@ export function Warehouse() {
         <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-        {(['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
+        {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
+      {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }
