@@ -8,6 +8,8 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
+    - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -35,13 +37,14 @@ info:
 
     ## Versions
     - 0.15.1661 (2026-12-02): AI integration foundation (migration 1661, mirror `db/sql/1661_ai_foundation.sql`). Access mode off/read/read_write, off by default (no read, no write), admin-only, every mode change audited. Provider abstraction: a local model server on the internal network (Ollama or any OpenAI-compatible endpoint) or an external provider, each with its own endpoint, model list, default model and timeout; a failed call may fall back to the other provider; nothing leaves the network while `external_allowed` is off. Provider keys are write-only and stored encrypted; per-feature switches, daily limits and a per-use audit. Additive: `GET`/`PUT /settings/ai`, `PUT /settings/ai/key`, `GET /settings/ai/calls`.
+    - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
-    - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1473_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
+    - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
     - 0.15.1462 (2026-12-01): pin proposal item 6, pinned dashboard cards (migration 1462, mirror `db/sql/1462_dash_pinned_cards_card.sql`). Additive. The dashboard card catalogue gains the card `pinned_cards` (the caller's pinned dashboard cards, ordered and unpinned on the dashboard home; the pins themselves are the caller's own nav pins). No operation changes.
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
@@ -14436,6 +14439,141 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/schedules:
+    get:
+      tags: [settings]
+      operationId: getSchedules
+      summary: The hour of the nightly jobs (0.15.2772)
+      description: |
+        0.15.2772. The setting `jobs.hours`: `daily`, `storage_purge`, `malware_rescan` and `integrity`, each a whole hour 0 to 23 in the organisation time zone (defaults 2, 3, 4, 3, repeated in `defaults`).
+        `run_now` lists the jobs `POST /settings/schedules/run-now` accepts. `enabled` is false when the server runs without its job timers (JOBS_ENABLED off). `version` is 0 until the first save and moves on every
+        save (the ETag). Reads need `admin.settings` view. Intervals stay in the code and the on/off switches stay in the job registry.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSchedules
+      summary: Save the hour of the nightly jobs (reason, If-Match, audited)
+      description: |
+        0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four hours are sent. Field errors (422 `validation_failed`, code `invalid` or
+        `unknown_key`) name the path. One audit row `job_hours_update` with before and after values and the reason. Each timer is set again at once.
+      x-db-path: admin_save_job_hours
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SchedulesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Schedules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/schedules/run-now:
+    post:
+      tags: [settings]
+      operationId: runScheduleNow
+      summary: Run a scheduled job now (reason, audited)
+      description: |
+        0.15.2772. System Admin, or a delegation of `admin.settings` edit for all regions. Writes one audit row `job_run_now` with the reason, then starts the job and answers at once (202). The run is a row of
+        Logs > Job runs like any other. `code` is one of `daily`, `notification_policy`, `storage_purge`, `malware_rescan`, `integrity`. A job already running is not started twice.
+      x-db-path: admin_audit_job_run_now
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [code]
+                additionalProperties: false
+                properties:
+                  code: {type: string, enum: [daily, notification_policy, storage_purge, malware_rescan, integrity]}
+      responses:
+        '202':
+          description: Started.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job, started]
+                properties:
+                  job: {type: string}
+                  started: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/file-limits:
+    get:
+      tags: [settings]
+      operationId: getFileLimits
+      summary: The files and exports limits (0.15.2771)
+      description: |
+        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
+        `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+        (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setFileLimits
+      summary: Save the files and exports limits (reason, If-Match, audited)
+      description: |
+        0.15.2771. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All four numbers are sent. Field errors (422 `validation_failed`,
+        code `invalid` or `unknown_key`) name the path. One audit row `file_limits_update` with before and after values and the reason. A saved value applies within 30 seconds.
+      x-db-path: admin_save_file_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/FileLimitsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/ops-limits:
     get:
       tags: [settings]
@@ -19391,6 +19529,48 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TemplateMappingResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-header-aliases:
+    get:
+      tags: [templates]
+      operationId: listImportHeaderAliases
+      summary: The column names a register import also accepts (DI-15)
+      parameters:
+      - {name: register, in: query, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: Written column names.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, can_edit]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ImportHeaderAlias'}
+                  can_edit: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [templates]
+      operationId: saveImportHeaderAlias
+      summary: Create or change one written column name (reason, audited)
+      description: Same right as the other import aliases (System Admin or a delegate of `edit` on `templates` for all regions). The name is added after the file's own names for that register column; it never changes what a file already read and never grants a right. Switched off, never deleted.
+      x-db-path: imp_header_alias_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportHeaderAliasInput'}
+      responses:
+        '200':
+          description: The written column name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportHeaderAlias'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -30779,6 +30959,26 @@ components:
         is_active: { type: boolean, default: true }
         note: { type: [string, 'null'], maxLength: 500 }
         reason: { type: string, maxLength: 500 }
+    ImportHeaderAlias:
+      type: object
+      required: [register, template_header, alias, label, is_active]
+      properties:
+        register: { type: string }
+        template_header: { type: string }
+        alias: { type: string }
+        label: { type: string }
+        is_active: { type: boolean }
+        updated_at: { type: string, format: date-time }
+    ImportHeaderAliasInput:
+      type: object
+      required: [register, template_header, alias, reason]
+      additionalProperties: false
+      properties:
+        register: { type: string, maxLength: 60 }
+        template_header: { type: string, maxLength: 200 }
+        alias: { type: string, maxLength: 120 }
+        is_active: { type: boolean, default: true }
+        reason: { type: string, maxLength: 500 }
     ImportDecisionRequest:
       type: object
       required: [action, scope]
@@ -31670,7 +31870,7 @@ components:
         at: { type: string, format: date-time }
     UiFinanceHub:
       type: object
-      description: '0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.'
+      description: '0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the day bounds (2 to 6, ascending) of the open-invoice aging bands.'
       additionalProperties: false
       required: [widgets, settle_warn_days, aging_days]
       properties:
@@ -31686,7 +31886,7 @@ components:
             outstanding: { type: boolean }
             controls: { type: boolean, description: '0.15.1065 (GR-7): the finance controls card.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
-        aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
+        aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
     FinanceControls:
@@ -31761,7 +31961,6 @@ components:
                     oldest_days: { type: [integer, 'null'] }
                     open_balance: { type: [number, 'null'] }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
-        aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
     FinanceHubOutstandingRow:
       type: object
       required: [custodian_user_id, custodian_name, site_id, site_code, site_name, site_name_ar, open_count, open_amount]
@@ -31801,12 +32000,14 @@ components:
             open_count: { type: integer, minimum: 0, description: 'Latest invoices whose state is not Paid or Cancelled.' }
             by_state: { type: object, additionalProperties: { type: integer, minimum: 0 }, description: 'Open invoices per state (Received, UnderReview, Approved, Disputed); a state with none is listed with 0.' }
             aging:
-              type: object
-              required: [first, second, third]
-              properties:
-                first: { type: integer, minimum: 0, description: 'Received up to aging_days[0] days ago.' }
-                second: { type: integer, minimum: 0, description: 'Received aging_days[0]+1 to aging_days[1] days ago.' }
-                third: { type: integer, minimum: 0, description: 'Received more than aging_days[1] days ago.' }
+              type: array
+              description: 'One entry per band of finance_hub.aging_days, oldest last: upto is the band bound in days (null for the last, open band).'
+              items:
+                type: object
+                required: [upto, count]
+                properties:
+                  upto: { type: [integer, 'null'], minimum: 1 }
+                  count: { type: integer, minimum: 0 }
             overdue_count: { type: integer, minimum: 0, description: 'Due date past, not Paid or Cancelled.' }
     DataHubSummary:
       type: object
@@ -34800,6 +35001,72 @@ components:
           properties:
             user_id: { type: string, format: uuid }
             minutes: { type: integer, minimum: 1, maximum: 60 }
+    SchedulesInput:
+      type: object
+      required: [daily, storage_purge, malware_rescan, integrity]
+      additionalProperties: false
+      properties:
+        daily: {type: integer, minimum: 0, maximum: 23}
+        storage_purge: {type: integer, minimum: 0, maximum: 23}
+        malware_rescan: {type: integer, minimum: 0, maximum: 23}
+        integrity: {type: integer, minimum: 0, maximum: 23}
+    Schedules:
+      allOf:
+      - {$ref: '#/components/schemas/SchedulesInput'}
+      - type: object
+        required: [version, updated_at, updated_by, defaults, run_now, enabled]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+          defaults: {$ref: '#/components/schemas/SchedulesInput'}
+          run_now:
+            type: array
+            items: {type: string}
+          enabled: {type: boolean}
+    FileLimitsInput:
+      type: object
+      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+      additionalProperties: false
+      properties:
+        company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
+        media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
+        presence_minutes: {type: integer, minimum: 1, maximum: 60}
+        finance_scan_max_rows: {type: integer, minimum: 50, maximum: 5000}
+    FileLimitRange:
+      type: object
+      required: [default, min, max]
+      properties:
+        default: {type: integer}
+        min: {type: integer}
+        max: {type: integer}
+    FileLimitEnvironment:
+      type: object
+      required: [key, value, source]
+      properties:
+        key: {type: string}
+        value: {type: integer}
+        source: {type: string, enum: [env, default]}
+    FileLimits:
+      allOf:
+      - {$ref: '#/components/schemas/FileLimitsInput'}
+      - type: object
+        required: [version, updated_at, updated_by, ranges, environment]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+          ranges:
+            type: object
+            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+            properties:
+              company_file_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
+              media_export_max_items: {$ref: '#/components/schemas/FileLimitRange'}
+              presence_minutes: {$ref: '#/components/schemas/FileLimitRange'}
+              finance_scan_max_rows: {$ref: '#/components/schemas/FileLimitRange'}
+          environment:
+            type: array
+            items: {$ref: '#/components/schemas/FileLimitEnvironment'}
     OpsLimitItem:
       type: object
       description: '0.15.312. One operational limit.'
