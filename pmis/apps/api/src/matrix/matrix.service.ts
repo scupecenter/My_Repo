@@ -32,8 +32,6 @@ const patchSchema = z.object({
   training_ack: z.boolean().optional(),
 }).strict().refine((b) => (b.stage_levels?.length ?? 0) + (b.cells?.length ?? 0) > 0, { message: 'Change at least one cell or level count.', path: [] });
 
-export type MatrixPatchBody = z.infer<typeof patchSchema>;
-
 interface UserRefDto { id: string; display_name: string; employee_id: string | null }
 interface AssigneeDto {
   kind: 'user' | 'role' | 'group'; ref_id: string; label: string; employee_id: string | null;
@@ -368,6 +366,22 @@ export class MatrixService {
     const bare = (await tx.$queryRaw<{ j: { module_key: string; registers: { register_key: string; name_en: string; name_ar: string | null }[] }[] }[]>(Prisma.sql`SELECT modules_without_grants_json() AS j`))[0]!.j;
     const modules_without_grants = bare.map((m) => ({ module_key: m.module_key, name_en: MODULES.find((x) => x.key === m.module_key)?.name_en ?? m.module_key, registers: m.registers }));
     return { workflow_version: wf.version, as_of: new Date().toISOString(), regions, summary, rows: [...byRow.values()], modules_without_grants };
+  }
+
+  /** GET /matrix/levels (FR-7 phase 1, migration 1167): the one read model of the approval levels; the function checks the admin gate itself. */
+  async levelOverview(): Promise<Record<string, unknown>> {
+    await this.db.tx.$executeRaw`SAVEPOINT matrix_levels`;
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT level_engine_overview() AS r`);
+      await this.db.tx.$executeRaw`RELEASE SAVEPOINT matrix_levels`;
+      return (rows[0] as { r: Record<string, unknown> }).r;
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT matrix_levels`;
+      throw p;
+    }
   }
 
   /**
