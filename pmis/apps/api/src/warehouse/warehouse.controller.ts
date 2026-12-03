@@ -16,7 +16,9 @@ import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
+import { IdempotencyService } from "../common/idempotency.service";
 import { AsBuiltItemsService } from "./as-built-items.service";
+import { MaterialsFlowService } from "./materials-flow.service";
 import { WarehouseConfigService } from "./warehouse-config.service";
 import { WarehouseService } from "./warehouse.service";
 
@@ -26,7 +28,15 @@ export class WarehouseController {
   constructor(
     private readonly wh: WarehouseService,
     private readonly cfg: WarehouseConfigService,
+    private readonly flow: MaterialsFlowService,
+    private readonly idem: IdempotencyService,
   ) {}
+
+  /** FINAL-H4: BOQ, received, issued, returned and installed per item with the differences, derived and read only. */
+  @Get("materials-flow")
+  materialsFlow() {
+    return this.flow.flow();
+  }
 
   // Migration 0053 (P7): the TE dispatch of each site (D6), the region WL vendors (D58) and the owner data still missing (Q107).
   @Get("dispatch-status")
@@ -236,9 +246,11 @@ export class WarehouseController {
   async createQuarantineExit(
     @Auth() auth: AuthContext,
     @Body() body: unknown,
+    @Headers("idempotency-key") key: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const r = await this.wh.createQuarantineExit(auth, body);
+    // 1406 (idempotency audit): a replay after a lost answer returns the first answer and does not take the stock out twice.
+    const r = await this.idem.run(auth.user.id, "createQuarantineExit", key, body ?? null, () => this.wh.createQuarantineExit(auth, body));
     res.setHeader("ETag", etagHeader(r.version as number));
     return r;
   }

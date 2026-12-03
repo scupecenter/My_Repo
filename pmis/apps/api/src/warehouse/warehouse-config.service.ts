@@ -250,8 +250,7 @@ export class WarehouseConfigService {
 
   /** 1517 (WH-11): the active supplier parties for the picker of the RMA form. */
   async rmaSuppliers(auth: AuthContext): Promise<{ items: { id: string; name: string }[] }> {
-    await this.access.requireRegions("warehouse", "view");
-    void auth;
+    await this.access.requireModuleView(auth, "warehouse");
     const rows = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(
       Prisma.sql`SELECT id::text AS id, name FROM external_parties WHERE type = 'supplier' AND is_active ORDER BY name LIMIT 500`,
     );
@@ -266,7 +265,6 @@ export class WarehouseConfigService {
    */
   async rmaPrefill(auth: AuthContext, q: Query): Promise<unknown> {
     await this.access.requireRegions("warehouse", "view");
-    void auth;
     const item = oneParam(q, "item_id");
     if (!item || !uuidSchema.safeParse(item).success)
       throw problems.validation([{ path: "/item_id", code: "invalid", message: "item_id is a UUID." }]);
