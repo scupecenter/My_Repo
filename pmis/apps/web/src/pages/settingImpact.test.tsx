@@ -49,4 +49,16 @@ describe('Affected-preview before saving a setting', () => {
     expect(await screen.findByTestId('impact-contractors-summary')).toBeInTheDocument();
     expect(await screen.findByTestId('impact-contractors-samples')).toBeInTheDocument();
   });
+
+  it('the progress-RAG dialog shows the colour flips per figure', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderSettings('/admin/settings/dashboard');
+    await u.click(await screen.findByTestId('progress-rag-on-spi'));
+    await u.click(screen.getByTestId('progress-rag-save'));
+    expect(await screen.findByTestId('impact-progress-rag')).toBeInTheDocument();
+    expect(screen.getByTestId('impact-rag-summary')).toBeInTheDocument();
+    expect(screen.getByTestId('impact-rag-spi')).toHaveTextContent(/SPI/);
+    expect(screen.getByTestId('impact-rag-samples')).toBeInTheDocument();
+  });
 });

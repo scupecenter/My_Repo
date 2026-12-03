@@ -312,4 +312,5 @@ export type SettingImpactRequest = S['SettingImpactRequest'];
 export type IdleImpactPreview = S['IdleImpactPreview'];
 export type WipImpactPreview = S['WipImpactPreview'];
 export type ContractorImpactPreview = S['ContractorImpactPreview'];
+export type ProgressRagImpactPreview = S['ProgressRagImpactPreview'];
 export type SiteCompare = S['SiteCompare'];

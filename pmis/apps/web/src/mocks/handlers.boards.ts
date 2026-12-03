@@ -108,7 +108,7 @@ export const boardHandlers = [
     wipState.updated_at = new Date().toISOString();
     return HttpResponse.json(wipBody(), { headers: { ETag: `"${wipState.version}"` } });
   }),
-  // SL-7 (0.15.941): the affected-preview of the idle-task alert and the board WIP limits. Counts only; nothing is stored.
+  // SL-7 (0.15.941): the affected-preview of the risky settings. Counts only; nothing is stored.
   http.post(`${B}/settings/impact-preview`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!wipBody().can_edit) return problem(403, 'action_forbidden', 'Not allowed');
@@ -127,6 +127,15 @@ export const boardHandlers = [
         return { key: c, name_en: c, name_ar: null, count, limit_now: before, limit_after: after, over_now: before !== null && count > before, over_after: after !== null && count > after };
       });
       return HttpResponse.json({ key: 'kanban.wip_limits', columns, newly_over: columns.filter((c) => c.over_after && !c.over_now).length, no_longer_over: columns.filter((c) => c.over_now && !c.over_after).length, over_after: columns.filter((c) => c.over_after).length });
+    }
+    if (b.key === 'dashboard.progress_rag') {
+      return HttpResponse.json({ key: 'dashboard.progress_rag', scopes: 3,
+        figures: {
+          spi: { colored_now: 2, colored_after: 3, flips_worse: 0, flips_better: 1 },
+          progress_gap: { colored_now: 3, colored_after: 2, flips_worse: 1, flips_better: 0 },
+          velocity: { colored_now: 1, colored_after: 1, flips_worse: 0, flips_better: 0 },
+        },
+        samples: [{ scope: 'project', region_id: null, figure: 'spi', value: 0.92, before: 'amber', after: 'green' }] });
     }
     if (b.key === 'contractors.performance') {
       return HttpResponse.json({ key: 'contractors.performance', contractors: 6, now: { red: 1, amber: 2, ok: 2, insufficient: 1 }, after: { red: 2, amber: 2, ok: 1, insufficient: 1 }, changed: 1,

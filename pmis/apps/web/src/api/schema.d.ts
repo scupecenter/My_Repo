@@ -31199,7 +31199,7 @@ export interface components {
         };
         SettingImpactRequest: {
             /** @enum {string} */
-            key: "tasks.idle_alert" | "kanban.wip_limits" | "contractors.performance";
+            key: "tasks.idle_alert" | "kanban.wip_limits" | "contractors.performance" | "dashboard.progress_rag";
             body: {
                 [key: string]: unknown;
             };
@@ -31263,6 +31263,31 @@ export interface components {
             amber: number;
             ok: number;
             insufficient: number;
+        };
+        ProgressRagImpactPreview: {
+            /** @enum {string} */
+            key: "dashboard.progress_rag";
+            scopes: number;
+            figures: {
+                spi: components["schemas"]["RagFigureImpact"];
+                progress_gap: components["schemas"]["RagFigureImpact"];
+                velocity: components["schemas"]["RagFigureImpact"];
+            };
+            samples: {
+                scope: string;
+                region_id: number | null;
+                /** @enum {string} */
+                figure: "spi" | "progress_gap" | "velocity";
+                value: number;
+                before: "green" | "amber" | "red" | null;
+                after: "green" | "amber" | "red" | null;
+            }[];
+        };
+        RagFigureImpact: {
+            colored_now: number;
+            colored_after: number;
+            flips_worse: number;
+            flips_better: number;
         };
         TaskSourceRule: {
             register_key: string;
@@ -50496,7 +50521,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"];
+                    "application/json": components["schemas"]["IdleImpactPreview"] | components["schemas"]["WipImpactPreview"] | components["schemas"]["ContractorImpactPreview"] | components["schemas"]["ProgressRagImpactPreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];

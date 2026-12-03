@@ -66,6 +66,24 @@ describe('Setting impact preview (0941)', () => {
     expect((await post(admin, { key: 'contractors.performance', body: { thresholds: { min_sample: 0 } } })).status).toBe(422);
   });
 
+  it('previews the progress-RAG thresholds with consistent counts, and stores nothing', async () => {
+    const items = { spi: { enabled: true, green: 0.9, amber: 0.8 }, progress_gap: { enabled: true, green: 0, amber: -5 }, velocity: { enabled: true, green: 2, amber: 0.5 } };
+    const r = await post(admin, { key: 'dashboard.progress_rag', body: { items } });
+    expect(r.status).toBe(200);
+    const b = r.body as { key: string; scopes: number; figures: Record<string, { colored_now: number; colored_after: number; flips_worse: number; flips_better: number }>; samples: unknown[] };
+    expect(b.key).toBe('dashboard.progress_rag');
+    for (const f of Object.values(b.figures)) {
+      expect(f.colored_now).toBeLessThanOrEqual(b.scopes);
+      expect(f.colored_after).toBeLessThanOrEqual(b.scopes);
+      expect(f.flips_worse).toBeGreaterThanOrEqual(0);
+      expect(f.flips_better).toBeGreaterThanOrEqual(0);
+    }
+    expect(b.samples.length).toBeLessThanOrEqual(10);
+    expect((await post(reader, { key: 'dashboard.progress_rag', body: { items } })).status).toBe(403);
+    expect((await post(admin, { key: 'dashboard.progress_rag', body: { items: { ...items, spi: { enabled: true, green: 6, amber: 0.8 } } } })).status).toBe(422);
+    expect((await post(admin, { key: 'dashboard.progress_rag', body: { items: { ...items, spi: { enabled: true, green: 0.7, amber: 0.8 } } } })).status).toBe(422);
+  });
+
   it('refuses a caller without the right, a signed-out caller, an unknown key and a value out of range', async () => {
     expect((await post(reader, { key: 'tasks.idle_alert', body: { enabled: true, working_days: 3 } })).status).toBe(403);
     expect((await new Api(app).raw('post', '/settings/impact-preview', { key: 'tasks.idle_alert', body: { enabled: true, working_days: 3 } })).status).toBe(401);
