@@ -20,12 +20,14 @@ export function LabelChip({ l }: { l: Pick<Label, 'name' | 'colour'> }) {
  * Improvement list item 2: the caller's own coloured labels on a record. Chips show the labels on it; the button opens a small panel to tick labels, make a new one
  * (name and colour) or hide one. Labels are personal: nobody else sees them, so this changes no one's access. Quiet when the labels cannot be read.
  */
+import { useConfirm } from '@/lib/useConfirm';
 export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: string; context?: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const labels = useLabels();
   const links = useLabelLinks(kind);
   const ops = useLabelOps();
+  const { ask: askConfirm, element: confirmEl } = useConfirm();
   const [name, setName] = useState('');
   const [colour, setColour] = useState<LabelColour>('blue');
   if (labels.isError || !labels.data) return null;
@@ -52,11 +54,12 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
                     onChange={(e) => ops.assign.mutate({ id: l.id, kind, ref_id: refId, ...(context ? { context } : {}), on: e.target.checked }, { onError: fail })} />
                   <LabelChip l={l} />
                 </label>
-                <button type="button" className="text-xs text-mute underline" data-testid={`label-hide-${l.name}`} onClick={() => ops.archive.mutate(l.id, { onError: fail })}>{t('labels.hide')}</button>
+                <button type="button" className="text-xs text-mute underline" data-testid={`label-hide-${l.name}`} onClick={() => void askConfirm({ title: t('confirm.delete_named', { name: l.name }), confirmLabel: t('labels.hide'), scope: 'lists' }).then((ok) => { if (ok) ops.archive.mutate(l.id, { onError: fail }); })}>{t('labels.hide')}</button>
               </li>
             ))}
             {!labels.data.length && <li className="text-xs text-mute">{t('labels.none')}</li>}
           </ul>
+          {confirmEl}
           <div className="flex items-center gap-1 border-t border-line pt-2">
             <input className="input min-w-0 flex-1 py-1 text-xs" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="label-new-name"
               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
