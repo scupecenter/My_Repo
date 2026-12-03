@@ -1,5 +1,5 @@
--- 1660_notification_channels (N-063, contract 0.15.1660): the delivery foundation for WhatsApp, SMS and Telegram on the D8 outbound engine (0613, 0860). Spec: docs/specs/n063-notification-delivery.md.
--- Mirror: db/sql/1660_notification_channels.sql (kept byte-identical).
+-- 1252_notification_channels (N-063, contract 0.15.1660): the delivery foundation for WhatsApp, SMS and Telegram on the D8 outbound engine (0613, 0860). Spec: docs/specs/n063-notification-delivery.md.
+-- Mirror: db/sql/1252_notification_channels.sql (kept byte-identical).
 --
 -- Everything is OFF after this migration: every channel starts disabled with no key, and a destination of a channel kind is not even queued while its channel is off, the master
 -- switch (integrations.outbound_enabled) is off, or the disable_export lock is on. No permission, role or grant widens; the doors are admin.settings, all regions, with a reason.
