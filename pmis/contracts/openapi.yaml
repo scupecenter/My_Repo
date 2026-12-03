@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4811 (2026-12-03): U-13 one personal state store (migration 4811, mirror `db/sql/4811_user_state.sql`). Additive. `GET /me/state`, `GET|PUT|DELETE /me/state/{key}` and `POST /me/state/reset` keep the caller's own display state (favourites, recents, pins, widths) so it follows the person to another device. Owner only: row level security shows a caller only their own rows, there is no write grant on the table, the doors act on the signed-in caller and never on an id from the request. Signed in is the only requirement; no permission key, role, visibility or audit change. Key `^[a-z0-9][a-z0-9._:-]{0,79}$`, value up to 64 KB, at most 200 keys per caller, `version` 0 for a new key (a stale version answers 412 `precondition_failed`).
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -24972,6 +24973,115 @@ paths:
                   status: {type: string, enum: [dismissed]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /me/state:
+    get:
+      tags: [me]
+      operationId: getMyState
+      summary: The caller's own personal state, every key (0.15.4811)
+      description: 0.15.4811 (migration 4811, U-13). Only the caller's rows. Empty object when nothing is stored.
+      responses:
+        '200':
+          description: The caller's keys.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: object
+                    additionalProperties: {$ref: '#/components/schemas/UserStateEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/state/reset:
+    post:
+      tags: [me]
+      operationId: resetMyState
+      summary: Reset my view, the caller's keys under a prefix or all of them (0.15.4811)
+      description: 0.15.4811. Removes only the caller's own keys that start with `prefix` (empty prefix removes all of the caller's keys).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                prefix: {type: string, maxLength: 80, default: ''}
+      responses:
+        '200':
+          description: Reset.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prefix, removed]
+                properties:
+                  prefix: {type: string}
+                  removed: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/state/{key}:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9._:-]{0,79}$'}}
+    get:
+      tags: [me]
+      operationId: getMyStateKey
+      summary: One personal state value of the caller (0.15.4811)
+      description: 0.15.4811. 404 `not_found` when the caller has no value for the key.
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserStateEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [me]
+      operationId: putMyStateKey
+      summary: Store one personal state value for the caller (0.15.4811)
+      description: >-
+        0.15.4811. `version` is the version read with the value (0 for a key that has none yet); a stale version answers 412 `precondition_failed`.
+        Value up to 64 KB; at most 200 keys per caller (422 `validation_failed`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value, version]
+              additionalProperties: false
+              properties:
+                value: {description: 'Any JSON value.'}
+                version: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserStateEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [me]
+      operationId: deleteMyStateKey
+      summary: Remove one personal state value of the caller (0.15.4811)
+      description: 0.15.4811. No error when the key is absent.
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, deleted]
+                properties:
+                  key: {type: string}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/dashboard-layout:
     get:
       tags: [dashboard]
@@ -38321,6 +38431,15 @@ components:
         half: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
         sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
         version: {type: integer, minimum: 1}
+    UserStateEntry:
+      type: object
+      description: '0.15.4811: one personal state value with the version to send back on the next save.'
+      required: [value, version]
+      properties:
+        key: {type: string}
+        value: {description: 'Any JSON value.'}
+        version: {type: integer, minimum: 1}
+        updated_at: {type: string, format: date-time}
     UserDashboardLayouts:
       type: object
       description: '0.15.585: the tabs the caller customised; a tab that is absent follows the global layout.'
