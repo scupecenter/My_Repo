@@ -60,7 +60,7 @@ export class ReportSharesService {
 
   async revoke(id: string): Promise<void> {
     if (!z.string().uuid().safeParse(id).success) throw problems.notFound();
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT report_share_revoke(${id}::uuid)`);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT report_share_revoke(${id}::uuid)::text`);
   }
 
   /** No session. The same 404 for a wrong secret, a revoked or expired link and a switch that is OFF. */

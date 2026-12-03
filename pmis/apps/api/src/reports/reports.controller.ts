@@ -108,6 +108,7 @@ export class ReportsController {
     return this.svc.sendToContacts(auth, key, body);
   }
 
+  @HttpCode(200)
   @Post('reports/:key/run')
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.run(auth, key, body);

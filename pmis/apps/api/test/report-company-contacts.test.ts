@@ -47,7 +47,7 @@ describe('report to company contacts', () => {
     expect(on.body.enabled).toBe(true);
     const id = await contact('notice-on@example.test');
     const noMail = await contact(null);
-    const sender = await actor(app, db, { grants: [['procurement', 'view']] });
+    const sender = await actor(app, db, { grants: [['procurement', 'view'], ['contractors', 'view']] });
     expect((await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [noMail] })).status).toBe(422);
     const r = await sender.api.call('post', '/reports/procurement_status/send-contacts', { contact_ids: [id], note: 'For Monday' });
     expect(r.status).toBe(201);
