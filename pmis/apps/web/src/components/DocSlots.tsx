@@ -1,4 +1,3 @@
-import * as Dialog from '@radix-ui/react-dialog';
 import { LoadingSkeleton } from './States';
 import { FormDialog } from './FormDialog';
 import { RequiredMark } from './RequiredMark';
@@ -235,16 +234,9 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
   }, [task, files]);
   const label = (s: DocumentSlot) => `${s.doc_code} · ${(i18n.language === 'ar' && s.name_ar) || s.name_en}${s.candidate_label ? ` (${s.candidate_label})` : ''}`;
   return (
-    <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="suggest-dialog" className="card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-5">
-          <Dialog.Title className="text-lg font-bold">{t('docs.suggest_title')}</Dialog.Title>
-          <Dialog.Description className="text-sm text-mute">{t('docs.suggest_help')}</Dialog.Description>
-          {loading || !rows ? <LoadingSkeleton rows={3} testid="suggest-loading" /> : (
     <FormDialog open onClose={onClose} title={t('docs.suggest_title')} description={t('docs.suggest_help')} testid="suggest-dialog" withReason={false} wide
       submitTestid="suggest-confirm" submitLabel={t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })} disabled={loading || !rows || !rows.some((r) => r.slotId)} onSubmit={() => rows && onUpload(rows.filter((r) => r.slotId))}>
-      {loading || !rows ? <p>{t('common.loading')}</p> : (
+      {loading || !rows ? <LoadingSkeleton rows={3} testid="suggest-loading" /> : (
             <ul className="space-y-2">
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">
