@@ -1,5 +1,5 @@
--- 1473_site_compare: two sites side by side (contract 0.15.1494). Additive, read only: one function, no table, no setting. Reads the stage times of migration 0623.
--- Mirror: db/sql/1473_site_compare.sql (kept identical to prisma/migrations/1473_site_compare/migration.sql).
+-- 1494_site_compare: two sites side by side (contract 0.15.1494). Additive, read only: one function, no table, no setting. Reads the stage times of migration 0623.
+-- Mirror: db/sql/1494_site_compare.sql (kept identical to prisma/migrations/1494_site_compare/migration.sql).
 --
 -- WHAT. For two sites: identity (code, names, region, status, milestone, scenario, phase), task counts (that apply, approved, open, overdue, the worst delay in
 -- calendar days against the planned date), and the stages of 0623 merged by code with the days of each side and the difference (second minus first).
