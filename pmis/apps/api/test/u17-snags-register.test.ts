@@ -81,3 +81,23 @@ describe('snag types as record types and photo slots (4838)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('snag approval votes on the level engine (4839)', () => {
+  it('the vote copy is idempotent, in parity and undone exactly; a user without the fields admin right is refused', async () => {
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [adminId]);
+    await db.query(`SELECT snag_register_copy()`);
+    await db.query(`SELECT snag_register_copy_votes()`);
+    expect((await db.query(`SELECT snag_register_copy_votes() AS n`)).rows[0].n).toBe((await db.query(`SELECT count(*)::int AS n FROM snag_level_voters`)).rows[0].n);
+    expect((await db.query(`SELECT * FROM snag_votes_parity()`)).rows).toEqual([]);
+    await db.query(`SELECT snag_register_uncopy_votes()`);
+    expect((await db.query(`SELECT count(*)::int AS n FROM register_level_voters x JOIN register_records r ON r.id = x.record_id WHERE r.register_key = 'snags'`)).rows[0].n).toBe(0);
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+    await expect(db.query(`SELECT snag_register_copy_votes()`)).rejects.toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});

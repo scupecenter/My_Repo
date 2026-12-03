@@ -6,3 +6,6 @@
 
 ## Step 5: snag types as record types, photo slots (migration 4838)
 Functions and a view only; test in `u17-snags-register.test.ts` (DB, CI). Next: photo files into the documents system, then level-engine approval, then the route and screen switch.
+
+## Step 6: approval votes (migration 4839)
+Three functions; test in `u17-snags-register.test.ts` (DB, CI). Next: photo files, then the route and screen switch.
