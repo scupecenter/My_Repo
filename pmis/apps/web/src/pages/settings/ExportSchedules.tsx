@@ -79,6 +79,7 @@ export function ExportSchedulesScreen() {
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
         <StandardTable screen="export-schedules" testid="es-table" cols={esCols} rows={q.data} rowId={(s) => s.id} rowTestId={(s) => `es-row-${s.id}`} />
+
       )}
       {!f && <button type="button" className="btn" onClick={() => setF({ ...EMPTY })} data-testid="es-new">{t('exportSchedules.add')}</button>}
       {f && (
@@ -91,7 +92,18 @@ export function ExportSchedulesScreen() {
             {f.cadence === 'weekly' && <select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</select>}
             {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
           </label>
-          <fieldset>
+          <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
+            <input type="checkbox" checked={f.spec?.pack === 'weekly'} data-testid="es-pack"
+              onChange={(e) => setF({ ...f, spec: e.target.checked ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} />{t('exportSchedules.pack')}
+          </label>
+          {f.spec?.pack === 'weekly' && (
+            <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
+              <select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
+                <option value="xlsx">Excel (xlsx)</option><option value="pdf">PDF</option>
+              </select>
+            </label>
+          )}
+          {f.spec?.pack !== 'weekly' && <fieldset>
             <legend className="text-mute">{t('exportSchedules.content')} ({t('exportSchedules.parts_hint')})</legend>
             <div className="flex flex-wrap gap-3">
               {(parts.data ?? []).map((p) => (
@@ -99,7 +111,7 @@ export function ExportSchedulesScreen() {
                   onChange={(e) => { const next = new Set(chosen); if (e.target.checked) next.add(p.key); else next.delete(p.key); setF({ ...f, spec: { ...f.spec, parts: [...next] } }); }} />{ar && p.label_ar ? p.label_ar : p.label_en}</label>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.enabled !== false} onChange={(e) => setF({ ...f, enabled: e.target.checked })} data-testid="es-enabled" />{t('exportSchedules.enabled')}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.mail === true} onChange={(e) => setF({ ...f, mail: e.target.checked })} data-testid="es-mail" />{t('exportSchedules.mail')}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.unattended === true} onChange={(e) => setF({ ...f, unattended: e.target.checked })} data-testid="es-unattended" />{t('exportSchedules.unattended')}</label>
