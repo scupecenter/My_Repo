@@ -478,6 +478,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.2090 (2026-12-02): per-link "required before submit" (R-b, migration 2090, mirror `db/sql/2090_link_required_before_submit.sql`). Additive. `RegisterLinkEntry.required_before_submit` (default false) on `GET` and `PUT /settings/register-links`; when on, submitting a record of that register while the link field is empty is 422 `validation_failed` with code `link_required` on `/data/<field>`. Entry saves stay allowed. Reason, If-Match and audit unchanged.
 
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -27081,6 +27082,7 @@ components:
         target_state: { type: string, description: 'Read only: the state a record must have to be picked or accepted.' }
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
+        required_before_submit: { type: boolean, description: '0.15.2090 (R-b). When true, a record of the register cannot be submitted (leave Entry) while this link field is empty; an empty link stays fine in Entry. Default false for every link; omitted on PUT keeps the stored value.' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
     RegisterLinkCatalogue:
       type: object

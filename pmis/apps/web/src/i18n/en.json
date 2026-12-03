@@ -5810,6 +5810,7 @@
     "enabled": "On",
     "enforce": "Check on save",
     "same_site": "Same site only",
+    "required_before_submit": "Required before submit",
     "state": "Record state needed",
     "saved": "Links saved",
     "add": "Add a link",
