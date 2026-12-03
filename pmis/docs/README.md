@@ -21,10 +21,21 @@ Every document folder of the project and what it holds. Start with the first thr
 | [`reference/`](reference/) | The relations map between registers and tables, the rebuild decisions, the blueprint and the user manual (HTML). | Developers, analysts |
 | [`ops/`](ops/README.md) | Operations notes: deploy, update, migration recovery, backups, settings per feature. | Operators |
 | [`customer/`](customer/README.md) | Guides for the customer (Arabic and English): overview, architecture, admin guide, training. | Customer staff, IT |
-| [`handover/`](handover/) | Open gaps in the database model (a dated note of 2026-10-26, historical). | Developers |
 | [`test-plans/`](test-plans/) | Test plan and user acceptance plan. | Testers |
 | [`walkthrough/`](walkthrough/) | Screenshots that prove features on the real stack. | Reviewers |
-| [`review/`](review/) | Review material (document drafts). | Reviewers |
+| [`archive/`](archive/) | Finished material kept for the record, not maintained: the database gaps note of 2026-10-26 (`db-gaps.md`) and the document drafts workbook (`document-drafts-stages-4-10.xlsx`). | Developers, reviewers |
+
+## Where a new document goes
+
+| It is | Put it in |
+|---|---|
+| A business rule, user story, owner answer or the task catalogue that stays true | `spec/` |
+| The spec of one feature or change | `specs/` (`plans/specs/` holds the earlier ones; add no new files there) |
+| A dated plan, design or review with the decisions behind it | `plans/` (UI review notes in `plans/ui-review/`) |
+| A decision about structure or a project rule | `adr/` |
+| A note for operators (deploy, backup, settings per feature) | `ops/` |
+| An Arabic changelog entry waiting to be assembled | `changelog-fragments/` (read by `tools/assemble-changelog.mjs`, never archived) |
+| Something finished that must be kept | `archive/` |
 
 Outside this folder:
 
