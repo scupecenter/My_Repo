@@ -27,7 +27,7 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
-  // 2773: the download lifetime of a finished export, in days
+  // 2801: the download lifetime of a finished export, in days
   'export.download_days': 7,
   // 2774: the blank validated rows below the pre-filled ones of a generated register template
   'template.blank_rows': 300,
