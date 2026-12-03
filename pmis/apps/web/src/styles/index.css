@@ -224,9 +224,12 @@ table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
 
+/* The narrow-screen select-all (the table header is hidden there) */
+.reg-selectall { display: none; }
 /* Register list on a narrow screen: each row becomes a card (label above value), no horizontal scroll. Desktop is unchanged. */
 @media (max-width: 767px) {
   .reg-head { display: none; }
+  .reg-selectall { display: flex; }
   .reg-cards { min-width: 0 !important; }
   .reg-cards .reg-card { display: flex !important; flex-wrap: wrap; gap: 0.25rem 0.5rem; padding: 0.5rem 0.75rem; }
   .reg-cards .reg-card > div { position: static !important; inset: auto !important; width: auto !important; min-width: 0; flex: 1 1 45%; padding-inline: 0; }

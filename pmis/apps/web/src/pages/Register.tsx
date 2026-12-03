@@ -1334,6 +1334,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 }}
               />
               </div>
+              <div className="reg-selectall items-center gap-2 border-b border-line px-3 py-2 text-sm">
+                <SelectBox
+                  checked={allPicked}
+                  indeterminate={picked.size > 0 && !allPicked}
+                  onChange={() => setPicked(allPicked ? new Set() : new Set(real.map((r) => r.id)))}
+                  label={t("table.select_all")}
+                  testid="register-select-all-narrow"
+                />
+                <span>{t("table.select_all")}</span>
+              </div>
               <div
                 data-testid="register-list"
                 role="list"
