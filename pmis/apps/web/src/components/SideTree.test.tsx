@@ -96,6 +96,34 @@ describe('SideTree', () => {
     render(<Host />);
     expect(screen.getByTestId('tr')).toHaveStyle({ width: '360px' });
   });
+  it('a11y: Enter on the focused All item clears the selection instead of picking the first node', async () => {
+    render(<Host />);
+    await userEvent.click(screen.getByTestId('tr-node-d:A1'));
+    expect(screen.getByTestId('tr-node-d:A1')).toHaveAttribute('aria-selected', 'true');
+    const all = screen.getByTestId('tr-all');
+    fireEvent.focus(all);
+    fireEvent.keyDown(all, { key: 'Enter' });
+    expect(all).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('tr-node-d:A1')).toHaveAttribute('aria-selected', 'false');
+  });
+  it('a11y: ArrowDown from All lands on the first node', async () => {
+    render(<Host />);
+    const all = screen.getByTestId('tr-all');
+    fireEvent.focus(all);
+    fireEvent.keyDown(all, { key: 'ArrowDown' });
+    await waitFor(() => expect(screen.getByTestId('tr-node-d:A1')).toHaveFocus());
+  });
+  it('a11y: the resize separator works from the keyboard and stores the width', () => {
+    render(<Host />);
+    const bar = screen.getByTestId('tr-resize');
+    expect(bar).toHaveAttribute('tabindex', '0');
+    expect(bar).toHaveAttribute('aria-valuenow', '260');
+    fireEvent.keyDown(bar, { key: 'ArrowRight' });
+    expect(bar).toHaveAttribute('aria-valuenow', '276');
+    expect(localStorage.getItem('sidetree.test.w')).toBe('276');
+    fireEvent.keyDown(bar, { key: 'ArrowLeft' });
+    expect(bar).toHaveAttribute('aria-valuenow', '260');
+  });
   it('the mobile drawer opens from the toolbar button and a pick closes it', async () => {
     render(<Host />);
     await userEvent.click(screen.getByTestId('tr-open-drawer'));

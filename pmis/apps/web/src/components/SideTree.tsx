@@ -80,7 +80,7 @@ export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolba
     else if (e.key === 'ArrowUp') { e.preventDefault(); jump(focus - 1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); const f = flat[focus]; if (f?.hasKids && !openSet.has(f.node.id)) toggleKids(f.node.id); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); const f = flat[focus]; if (f?.hasKids && openSet.has(f.node.id)) toggleKids(f.node.id); }
-    else if (e.key === 'Enter') { e.preventDefault(); const f = flat[focus]; if (f) pick(f.node.id === selected ? null : f.node.id); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (focus < 0) { pick(null); return; } const f = flat[focus]; if (f) pick(f.node.id === selected ? null : f.node.id); }
     // typing a character opens the tree search (spec: "typing opens the tree search")
     else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ') { e.preventDefault(); setQ((v) => v + e.key); setFocus(0); searchRef.current?.focus(); }
     else return;
@@ -97,7 +97,7 @@ export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolba
       <ul ref={listRef} role="tree" aria-label={t('tree.title')} data-testid={`${testid}-tree`} className="min-h-0 flex-1 overflow-y-auto px-1 pb-2 text-sm">
         <li role="treeitem" aria-selected={selected === null} data-ix="-1" tabIndex={0}
           className={`cursor-pointer rounded px-2 py-1 font-semibold ${selected === null ? 'bg-openBg text-openInk' : 'hover:bg-hover'}`}
-          data-testid={`${testid}-all`} onClick={() => pick(null)}>{t('tree.all')}</li>
+          data-testid={`${testid}-all`} onClick={() => pick(null)} onFocus={() => setFocus(-1)}>{t('tree.all')}</li>
         {flat.map((f, ix) => (
           <li key={f.node.id} role="treeitem" aria-expanded={f.hasKids ? openSet.has(f.node.id) : undefined} aria-selected={selected === f.node.id}
             data-ix={ix} tabIndex={ix === Math.min(focus, flat.length - 1) ? 0 : -1} style={{ paddingInlineStart: `${8 + f.depth * 16}px` }}
@@ -144,6 +144,14 @@ export function SideTree({ testid, nodes, selected, onSelect, storageKey, toolba
           </div>
           {tree}
           <div role="separator" aria-orientation="vertical" aria-label={t('tree.resize')} data-testid={`${testid}-resize`}
+            tabIndex={0} aria-valuenow={width} aria-valuemin={180} aria-valuemax={480}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+              e.preventDefault(); e.stopPropagation();
+              const step = (e.key === 'ArrowRight' ? 16 : -16) * (document.dir === 'rtl' ? -1 : 1);
+              const nw = Math.min(480, Math.max(180, width + step));
+              widthRef.current = nw; setWidth(nw); store.set(`${storageKey}.w`, String(nw));
+            }}
             className="absolute inset-y-0 end-0 w-1.5 cursor-col-resize hover:bg-accentSoft"
             onPointerDown={(e) => {
               const x0 = e.clientX, w0 = width;
