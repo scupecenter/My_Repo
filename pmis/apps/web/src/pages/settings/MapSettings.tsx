@@ -11,7 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -88,7 +88,7 @@ export function MapSettings() {
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="maps-save" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <Button priority="accent" data-testid="maps-save" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</Button>
           <button type="button" className="btn" data-testid="maps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}

@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { Button } from '@/components/ui';
 
 /**
  * Settings, Mail kinds (Q441, contract 0.14.2): which notification kinds are also mailed. System Admin only; saving needs a reason and step-up. The list is the kinds
@@ -57,7 +58,7 @@ export function MailKinds() {
         ))}
       </ul>
       {Object.keys(errs).filter((p) => p.startsWith('/kinds')).map((p) => <p key={p} role="alert" className="text-xs text-lateInk" data-testid={`err${p.replace(/\//g, '-')}`}>{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p>)}
-      <button className="btn btn-accent" data-testid="mail-kinds-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <Button priority="accent" data-testid="mail-kinds-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, kinds: sel, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="mail-kinds-dialog" title={t('mailKinds.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

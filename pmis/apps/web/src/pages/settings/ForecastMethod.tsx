@@ -8,6 +8,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Button } from '@/components/ui';
 
 const METHODS = ["mean", "linear"] as const;
 
@@ -79,14 +80,14 @@ export function ForecastMethod() {
           )
         }
       />
-      <button
-        className="btn btn-accent"
+      <Button
+        priority="accent"
         data-testid="forecast-method-save"
         disabled={draft === null || !changed}
         onClick={() => setOpen(true)}
       >
         {t("scopeMatch.save")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open

@@ -9,6 +9,7 @@ import { MenuPicker } from './StudioColumns';
 import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextColumnLetter } from './studioModel';
+import { Button } from '@/components/ui';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -131,7 +132,7 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
 
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn min-h-11" data-testid="studio-add-cancel" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-accent min-h-11" data-testid="studio-add-submit" disabled={!valid || !c.canCols} title={!c.canCols ? t('studio.columns.readonly') : undefined} onClick={submit}>{t('studio.columns.add')}</button>
+        <Button className="min-h-11" priority="accent" data-testid="studio-add-submit" disabled={!valid || !c.canCols} title={!c.canCols ? t('studio.columns.readonly') : undefined} onClick={submit}>{t('studio.columns.add')}</Button>
       </div>
     </div>
   );

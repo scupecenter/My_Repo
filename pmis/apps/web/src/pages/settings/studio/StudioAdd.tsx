@@ -12,6 +12,7 @@ import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextMilestone } from './studioModel';
 import { AddColumn } from './StudioAddColumn';
+import { Button } from '@/components/ui';
 
 export type AddTab = 'task' | 'milestone' | 'gate' | 'column';
 const lbl = 'block text-sm font-semibold';
@@ -47,7 +48,7 @@ function Footer({ onClose, onAdd, disabled, why }: { onClose: () => void; onAdd:
   return (
     <div className="flex flex-wrap justify-end gap-2">
       <button type="button" className="btn min-h-11" data-testid="studio-add-cancel" onClick={onClose}>{t('common.cancel')}</button>
-      <button type="button" className="btn btn-accent min-h-11" data-testid="studio-add-submit" disabled={disabled} title={disabled && why ? why : undefined} onClick={onAdd}>{t('studio.add_to_draft')}</button>
+      <Button className="min-h-11" priority="accent" data-testid="studio-add-submit" disabled={disabled} title={disabled && why ? why : undefined} onClick={onAdd}>{t('studio.add_to_draft')}</Button>
     </div>
   );
 }

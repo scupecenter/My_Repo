@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P14, migration 1075): keyboard navigation between cards and a still dashboard. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_keyboard). Display only.
@@ -34,7 +35,7 @@ export function DashKeyboardSettings() {
       <FieldErr errs={errs} path="/sections/dash_keyboard/card_keys" />
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="dkb-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <Button priority="accent" data-testid="dkb-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
           <button type="button" className="btn" data-testid="dkb-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="dkb-read-only">{t('tstd.settings_read_only')}</p>}

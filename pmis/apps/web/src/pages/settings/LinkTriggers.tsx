@@ -85,7 +85,7 @@ export function LinkTriggers() {
           </select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.reason')}</span>
           <input className="input w-64" data-testid="lt-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-        <button type="submit" className="btn btn-accent" disabled={!canAdd} data-testid="lt-add">{t('linkTriggers.add')}</button>
+        <Button type="submit" priority="accent" disabled={!canAdd} data-testid="lt-add">{t('linkTriggers.add')}</Button>
         <p className="w-full text-xs text-mute">{t('linkTriggers.add_help')}</p>
       </form>
     </section>

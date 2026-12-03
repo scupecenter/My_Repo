@@ -10,6 +10,7 @@ import { StructurePolicyCard } from './StructurePolicyCard';
 import { useToast } from '@/components/Toast';
 import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { fmtDateTime } from '@/lib/time';
+import { Button } from '@/components/ui';
 
 const STATUS_CLS: Record<string, string> = { pending: 'text-warn', applied: 'text-ok', rejected: 'text-bad', reverted: 'text-mute', approved: 'text-ok' };
 
@@ -161,8 +162,8 @@ function Review({ p, onClose }: { p: StructureProposal; onClose: () => void }) {
       </table>
       {decide.isError && <p className="text-sm text-bad" role="alert" data-testid="struct-error">{errText(decide.error, t)}</p>}
       <div className="flex flex-wrap gap-2">
-        {pending && <button type="button" className="btn btn-accent" data-testid="struct-approve" disabled={p.blocked_count > 0 || decide.isPending} title={p.blocked_count > 0 ? t('struct.approve_blocked') : undefined}
-          onClick={() => decide.mutate({ id: p.id, action: 'approve' }, { onSuccess: () => toast(t('struct.applied')) })}>{t('struct.approve')}</button>}
+        {pending && <Button priority="accent" data-testid="struct-approve" disabled={p.blocked_count > 0 || decide.isPending} title={p.blocked_count > 0 ? t('struct.approve_blocked') : undefined}
+          onClick={() => decide.mutate({ id: p.id, action: 'approve' }, { onSuccess: () => toast(t('struct.applied')) })}>{t('struct.approve')}</Button>}
         {pending && <button type="button" className="btn" data-testid="struct-reject" onClick={() => setDlg('reject')}>{t('struct.reject')}</button>}
         <button type="button" className="btn" data-testid="struct-diff" onClick={() => { void downloadStructureDifferences(p.id).catch((e) => toast(errText(e, t))); }}>{t('struct.differences')}</button>
         {p.status === 'applied' && <button type="button" className="btn" data-testid="struct-revert" onClick={() => setDlg('revert')}>{t('struct.revert')}</button>}

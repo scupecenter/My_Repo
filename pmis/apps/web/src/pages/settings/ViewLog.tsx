@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Button } from '@/components/ui';
 
 const TYPE_KEYS = ['staff', 'site', 'audit'] as const;
 
@@ -53,7 +54,7 @@ export function ViewLogSettingsPage() {
       <p className="text-xs text-mute" data-testid="viewlog-updated">
         {cur.updated_by && cur.updated_at ? t('training.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('viewlog.never')}
       </p>
-      <button className="btn btn-accent" data-testid="viewlog-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <Button priority="accent" data-testid="viewlog-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</Button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('viewlog.title')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="viewlog-dialog" title={t('viewlog.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

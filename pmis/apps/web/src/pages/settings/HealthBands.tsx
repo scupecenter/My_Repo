@@ -5,6 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { Button } from '@/components/ui';
 
 /** The edge values of the health index bands. A band edge is a whole number; green is above amber, red is everything below amber. */
 export function bandsInvalid(green: number, amber: number): boolean {
@@ -111,14 +112,14 @@ export function HealthBands() {
           )
         }
       />
-      <button
-        className="btn btn-accent"
+      <Button
+        priority="accent"
         data-testid="health-bands-save"
         disabled={!draft || !changed || invalid}
         onClick={() => setOpen(true)}
       >
         {t("scopeMatch.save")}
-      </button>
+      </Button>
       {open && (
         <FormDialog
           open
