@@ -2344,6 +2344,11 @@ export const settingsHandlers = [
       } else if (name === 'field_first') {
         for (const key of Object.keys(o)) if (!['tab_bar', 'pull_refresh', 'one_hand'].includes(key)) errs.push({ path: `${path}/${key}`, code: 'unknown_key' });
         for (const key of ['tab_bar', 'pull_refresh', 'one_hand']) if (o[key] !== undefined && typeof o[key] !== 'boolean') errs.push({ path: `${path}/${key}`, code: 'invalid' });
+      } else if (name === 'loading') {
+        for (const k of Object.keys(o)) if (!['enabled', 'level'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
+        if (o.level !== undefined && !['full', 'subtle'].includes(o.level as string)) errs.push({ path: `${path}/level`, code: 'invalid' });
+
       } else if (name === 'my_day') {
         for (const k of Object.keys(o)) if (!['enabled', 'change_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });

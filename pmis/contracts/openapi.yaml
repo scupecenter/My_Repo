@@ -32026,6 +32026,8 @@ components:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
       required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, loading, field_first]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, loading]
+
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -32050,6 +32052,8 @@ components:
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         loading: { $ref: '#/components/schemas/UiLoading' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        loading: { $ref: '#/components/schemas/UiLoading' }
+
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -32077,6 +32081,8 @@ components:
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         loading: { $ref: '#/components/schemas/UiLoading' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        loading: { $ref: '#/components/schemas/UiLoading' }
+
     UiFeaturesSetting:
       type: object
       required: [sections, version]

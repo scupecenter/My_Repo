@@ -55,6 +55,7 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
             <button type="button" className={`${danger ? 'btn btn-danger' : 'btn btn-accent'} inline-flex items-center gap-2`} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{busy && <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden data-testid={`${testid}-spinner`} />}{submitLabel ?? t('common.save')}</button>
+            <button type="button" className={(danger ? 'btn btn-danger' : 'btn btn-accent') + ' inline-flex items-center gap-2'} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{busy && <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden data-testid={`${testid}-spinner`} />}{submitLabel ?? t('common.save')}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

@@ -33,6 +33,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   my_day: { enabled: true, change_days: 3 },
   loading: { enabled: true, level: 'full', count_up: true, skeleton: true, charts: true, count_up_ms: 600 },
   field_first: { tab_bar: false, pull_refresh: false, one_hand: false },
+  loading: { enabled: true, level: 'full' },
   // 0.15.849 (B-025): refresh intervals, the recent-records count and the timeline colour row (were constants in the code).
   polling: { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 },
   records: { recent_max: 6 },
