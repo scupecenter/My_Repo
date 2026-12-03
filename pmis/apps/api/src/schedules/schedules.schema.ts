@@ -14,7 +14,7 @@ export const runNowSchema = z.object({ code: z.enum(RUN_NOW_CODES), reason: z.st
 
 const late = z.number().int().min(JOB_LATE_MIN).max(JOB_LATE_MAX);
 
-/** PUT /settings/schedules/late-after body (contract 0.15.2777). Hours 1 to 168; the database checks the same range again. */
+/** PUT /settings/schedules/late-after body (contract 0.15.2778). Hours 1 to 168; the database checks the same range again. */
 export const jobLatePutSchema = z
   .object({ reason: z.string().trim().min(3).max(1000), daily: late, notification_policy: late, storage_purge: late, malware_rescan: late, integrity: late })
   .strict();

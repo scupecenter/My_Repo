@@ -1,6 +1,6 @@
 # Settings review item 26: late jobs
 
-Status: built in this PR (migration 2777, contract 0.15.2777). Stacked on the schedules PR (item 3), because the page it extends is there.
+Status: built in this PR (migration 2778, contract 0.15.2778). Stacked on the schedules PR (item 3), because the page it extends is there.
 
 ## What it does
 Settings > Data > Schedules gets a "Late jobs" card. A job is late when its last run with outcome ok finished more than N hours ago. N is one whole number of hours (1 to 168) per job.

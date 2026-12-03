@@ -9249,13 +9249,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * How long a job may go without a good run, and which jobs are late (0.15.2777)
-         * @description 0.15.2777. The setting `jobs.late_after`; `status` has one row per job (ok, late, never, switched_off). Reads need `admin.settings` view.
+         * How long a job may go without a good run, and which jobs are late (0.15.2778)
+         * @description 0.15.2778. The setting `jobs.late_after`; `status` has one row per job (ok, late, never, switched_off). Reads need `admin.settings` view.
          */
         get: operations["getJobLateAfter"];
         /**
          * Save the lateness limits (reason, If-Match, audited)
-         * @description 0.15.2777. All five limits are sent, each 1 to 168 hours. One audit row `job_late_after_update`.
+         * @description 0.15.2778. All five limits are sent, each 1 to 168 hours. One audit row `job_late_after_update`.
          */
         put: operations["setJobLateAfter"];
         post?: never;
