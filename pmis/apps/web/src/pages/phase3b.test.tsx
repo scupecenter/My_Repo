@@ -344,8 +344,9 @@ describe('delegation targets', () => {
     renderApp(<Delegation />);
     await u.click(await screen.findByTestId('deleg-new'));
     await u.click(screen.getByTestId('deleg-kind-role'));
-    await waitFor(() => expect(within(screen.getByTestId('deleg-target')).getAllByRole('option').length).toBeGreaterThan(2));
-    await u.selectOptions(screen.getByTestId('deleg-target'), within(screen.getByTestId('deleg-target')).getAllByRole('option')[1] as HTMLOptionElement);
+    await u.click(screen.getByTestId('deleg-target'));
+    const roleOpts = await screen.findAllByTestId(/^deleg-target-opt-.+/);
+    await u.click(roleOpts[0]);
     await u.click(screen.getByTestId('deleg-right-reassign'));
     await u.click(screen.getByTestId('deleg-regions-all'));
     await u.click(await screen.findByTestId('deleg-regions-1'));

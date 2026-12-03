@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
@@ -10,7 +11,6 @@ import { HolderChip } from '@/components/HolderChip';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { useToast } from '@/components/Toast';
 import { L1_CELL, L2_CELL, levelCode, usedLevels } from '@/lib/matrixLevels';
-import { Select } from '@/components/Select';
 
 type Row = MatrixT['stages'][number];
 /** Two fixed levels (owner decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
@@ -106,10 +106,8 @@ function Overrides() {
       <div className="mb-2 flex flex-wrap items-end gap-3">
         <div className="flex-1"><h3 className="font-bold">{t('matrix.overrides_title')}</h3><p className="text-sm text-mute">{t('matrix.overrides_hint')}</p></div>
         <label className="text-sm">{t('matrix.overrides_region')}{' '}
-          <Select className="input w-auto" data-testid="matrix-overrides-region" value={region ?? ''} onChange={(e) => setRegion(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">{t('matrix.overrides_tasks_only')}</option>
-            {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(i18n.language === 'ar' && r.name_ar) || r.name_en}</option>)}
-          </Select>
+          <ChooserSelect testid="matrix-overrides-region" label={t('matrix.overrides_region')} value={region === null ? '' : String(region)} onChange={(v) => setRegion(v ? Number(v) : null)} placeholder={t('matrix.overrides_region')} noneLabel={t('matrix.overrides_tasks_only')} width="w-auto"
+            options={(regions.data ?? []).map((r) => ({ id: String(r.id), label: (i18n.language === 'ar' && r.name_ar) || r.name_en }))} />
         </label>
       </div>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="matrix-overrides-empty">{t('matrix.overrides_none')}</p> : (
