@@ -73,7 +73,7 @@ describe('contractor performance API', () => {
     await db.query(`INSERT INTO issues (site_id, region_id, party_id, title, detail, raised_date, status, delay_days) VALUES ($1, 1, $2, 'Region one issue', 'd', CURRENT_DATE, 'open', 3)`, [s1.id, party]);
     await db.query(`INSERT INTO issues (site_id, region_id, party_id, title, detail, raised_date, status, delay_days) VALUES ($1, 2, $2, 'Region two issue', 'd', CURRENT_DATE, 'open', 5)`, [s2.id, party]);
     const a = await actor(app, db, { regions: [1, 2], grants: [['contractors', 'view']] });
-    const row = (b: { items: { party_id: string }[] }) => b.items.find((r) => r.party_id === party) as { issues_total: number; delay_days: number };
+    const row = (b: { items: { party_id: string }[] }) => b.items.find((r) => r.party_id === party) as unknown as { issues_total: number; delay_days: number };
     const all = await a.api.call('get', '/reports/contractor-performance');
     expect(all.status).toBe(200);
     expect(row(all.body).issues_total).toBe(2);
