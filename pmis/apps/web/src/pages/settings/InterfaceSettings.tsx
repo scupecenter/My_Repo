@@ -165,6 +165,7 @@ export function InterfaceSettings() {
           <span>{t('ui.dpl_enabled')}<span className="block text-xs font-normal text-mute">{t('ui.dpl_enabled_hint')}</span></span>
         </label>
         <FieldErr errs={errs} path="/sections/daily_plan_links" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-field-first">
         <div>
           <h2 className="font-bold">{t('ui.ff_title')}</h2>
