@@ -13,6 +13,7 @@ async function main(): Promise<void> {
 
 main().catch((e: unknown) => {
   // Configuration errors name the setting, never its value.
+  // eslint-disable-next-line no-console -- the startup failure path cannot use the logger, which is not up yet (S-6)
   console.error(e instanceof Error ? e.message : String(e));
   process.exit(1);
 });
