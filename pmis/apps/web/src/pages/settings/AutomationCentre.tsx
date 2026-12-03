@@ -243,7 +243,7 @@ function AssignmentRules() {
               <p className="mt-1 flex items-center gap-2"><span data-testid="assign-who">{who.name}</span><button className="btn" onClick={() => { setWho(null); setSearch(''); }}>{t('automation.assign_remove')}</button></p>
             ) : (
               <>
-                <input className="input mt-1" data-testid="assign-search" placeholder={t('automation.assign_person_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input className="input mt-1" data-testid="assign-search" aria-label={t('automation.assign_person_ph')} placeholder={t('automation.assign_person_ph')} value={search} onChange={(e) => setSearch(e.target.value)} />
                 <ul className="mt-1 max-h-40 overflow-y-auto">
                   {(picker.data ?? []).map((u) => <li key={u.id}><button className="w-full px-2 py-1 text-start hover:bg-card2" data-testid={`assign-pick-${u.id}`} onClick={() => setWho({ id: u.id, name: u.display_name })}>{u.display_name}</button></li>)}
                 </ul>
