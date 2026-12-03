@@ -22753,7 +22753,7 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
-        /** @description 0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets. */
+        /** @description 0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the day bounds (2 to 6, ascending) of the open-invoice aging bands. */
         UiFinanceHub: {
             widgets: {
                 advances: boolean;
@@ -22814,7 +22814,6 @@ export interface components {
                 }[];
             };
             settle_warn_days?: number;
-            aging_days?: number[];
         };
         FinanceHubOutstandingRow: {
             /**
@@ -22858,14 +22857,11 @@ export interface components {
                 by_state: {
                     [key: string]: number;
                 };
+                /** @description One entry per band of finance_hub.aging_days, oldest last: upto is the band bound in days (null for the last, open band). */
                 aging: {
-                    /** @description Received up to aging_days[0] days ago. */
-                    first: number;
-                    /** @description Received aging_days[0]+1 to aging_days[1] days ago. */
-                    second: number;
-                    /** @description Received more than aging_days[1] days ago. */
-                    third: number;
-                };
+                    upto: number | null;
+                    count: number;
+                }[];
                 /** @description Due date past, not Paid or Cancelled. */
                 overdue_count: number;
             } | null;

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
+import { useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
@@ -67,7 +67,6 @@ export function FinanceHubPage() {
   const s: FinanceHubSummary | undefined = summary.data;
   const adv = s?.advances ?? null;
   const inv = s?.invoices ?? null;
-  const [b0, b1] = cfg.aging_days ?? FINANCE_HUB_SEED.aging_days;
   const ctl = useFinanceControls(!!w.controls).data;
   const anyCard = w.advances || w.invoices || w.controls || w.quick_links || w.templates || w.outstanding;
   const noAccess = s && s.advances == null && s.invoices == null && outstanding.data?.rows == null;
@@ -91,9 +90,11 @@ export function FinanceHubPage() {
                   <Stat key={st} label={t(`fhub.inv_state_${st}`)} value={inv!.by_state?.[st] ?? 0} testid={`fh-inv-state-${st}`} />
                 ))}
                 <p className="mb-1 mt-2 text-xs font-semibold text-mute">{t('fhub.inv_aging')}</p>
-                <Stat label={t('fhub.inv_age_first', { days: b0 })} value={inv!.aging.first} testid="fh-inv-age-first" />
-                <Stat label={t('fhub.inv_age_second', { from: b0 + 1, to: b1 })} value={inv!.aging.second} testid="fh-inv-age-second" />
-                <Stat label={t('fhub.inv_age_third', { days: b1 })} value={inv!.aging.third} testid="fh-inv-age-third" />
+                {inv!.aging.map((bk, i, all) => {
+                  const prev = i === 0 ? 0 : (all[i - 1]!.upto ?? 0);
+                  const label = i === 0 ? t('fhub.inv_age_first', { days: bk.upto }) : bk.upto == null ? t('fhub.inv_age_third', { days: prev }) : t('fhub.inv_age_second', { from: prev + 1, to: bk.upto });
+                  return <Stat key={i} label={label} value={bk.count} testid={`fh-inv-age-${i}`} />;
+                })}
               </div>
             </HubWidget>
     ) },
