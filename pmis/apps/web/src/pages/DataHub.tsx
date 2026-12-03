@@ -2,8 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { useDataHubSettings, useDataHubSummary, type DataHubBatch } from '@/api/dataHub';
+import { useDataReset } from '@/api/dataReset';
 import { useIntegrityRuns } from '@/api/logs';
 import { useMasterRuns } from '@/api/masterImport';
+import { useRecycleBin } from '@/api/recycleBin';
 import { useBatches, useTemplates } from '@/api/registers';
 import { useExports } from '@/api/admin';
 import { useStructureProposals } from '@/api/structureProposals';
@@ -33,6 +35,8 @@ export function DataHubPage() {
   const exportsQ = useExports(w.recent);
   const runs = useIntegrityRuns();
   const master = useMasterRuns();
+  const reset = useDataReset(admin && w.admin);
+  const bin = useRecycleBin();
   const structure = useStructureProposals(admin && w.admin);
   const structPending = (structure.data ?? []).filter((p) => p.status === 'pending').length;
   const nameOf = (x: { name_en: string; name_ar?: string | null }) => (i18n.language === 'ar' && x.name_ar) || x.name_en;
@@ -45,6 +49,7 @@ export function DataHubPage() {
   const lastRun = (runs.data ?? [])[0];
   const openDiffs = (master.data?.items ?? []).filter((r) => r.status === 'previewed').length;
   const held = (batches.data?.items ?? []).reduce((n, b) => n + (((b as { counts?: { held?: number } }).counts?.held) ?? 0), 0);
+  const binCount = bin.data?.items.length ?? 0;
 
   const hubDefs: HubWidgetDef[] = [
     { id: 'batches', enabled: w.batches, render: () => (
