@@ -6,7 +6,7 @@ import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings, Screens, Number format (contract 0.15.3914, settings deep review item 22): defaults are the former screen behavior;
+/** Settings, Screens, Number format (contract 0.15.4732, settings deep review item 22): defaults are the former screen behavior;
  * an admin saves with a reason and a step-up; without the edit right the card is read-only. */
 const page = (opts = {}) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/numbers', ...opts });
 

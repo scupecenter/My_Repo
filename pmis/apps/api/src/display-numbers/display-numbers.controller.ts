@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { DisplayNumbersService } from './display-numbers.service';
 
-/** The organization number format (contract tag `settings`, 0.15.3914). */
+/** The organization number format (contract tag `settings`, 0.15.4732). */
 @Controller()
 export class DisplayNumbersController {
   constructor(private readonly svc: DisplayNumbersService) {}

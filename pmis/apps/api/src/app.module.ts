@@ -347,7 +347,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       CustomWidgetsController, // 0.15.594 (own line)
-      DisplayNumbersController, // 0.15.3914 (own line)
+      DisplayNumbersController, // 0.15.4732 (own line)
       CustomRegistersController,
       FileLimitsController, // 0.15.2771 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -438,6 +438,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       DisplayNumbersService, // 0.15.3914 (own line)
+      DisplayNumbersService, // 0.15.4732 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,

@@ -4,7 +4,7 @@
    `admin_save_display_numbers(jsonb, text, int)` (admin check, reason, If-Match, validation, audit `display_numbers_update`),
    owned by `pmis_definer`, `EXECUTE` to `pmis_app` (the 2771 pattern).
 2. API: `src/display-numbers/` (module, zod schema, service, controller): GET open to every signed-in user, PUT admin; registered
-   in `app.module.ts`. Contract: `DisplayNumbersInput`/`DisplayNumbers`, paths `/settings/display-numbers`, history line 0.15.3914;
+   in `app.module.ts`. Contract: `DisplayNumbersInput`/`DisplayNumbers`, paths `/settings/display-numbers`, history line 0.15.4732;
    `schema.d.ts` regenerated.
 3. Web: `api/displayNumbers.ts` hooks; `lib/numberFormat.ts` (`setOrgFormat`, `fmtOrgNum`, `orgNa`) fed by a `Shell` effect; the
    card `NumberFormatSettings.tsx` (read-only without the edit right) under Settings > Screens > Number format; WHERE_USED entry.

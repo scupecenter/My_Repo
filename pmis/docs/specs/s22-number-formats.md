@@ -1,6 +1,6 @@
 # S22: the organization number format (settings deep review item 22)
 
-Status: built. Migration `4732_display_numbers` (mirror `db/sql/4732_display_numbers.sql`), contract 0.15.3914, setting key
+Status: built. Migration `4732_display_numbers` (mirror `db/sql/4732_display_numbers.sql`), contract 0.15.4732, setting key
 `display.numbers` in the existing settings table.
 
 ## Why

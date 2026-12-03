@@ -166,7 +166,7 @@ function ShellFrame() {
   // Field mode (0411): its menu entry shows only while a System Admin has turned it on
   const fieldOn = useFieldPwaSettings().enabled;
   const displayNumbers = useDisplayNumbers();
-  // Contract 0.15.3914: one organization number format (Settings > Screens > Number format). Defaults keep each screen's old behavior.
+  // Contract 0.15.4732: one organization number format (Settings > Screens > Number format). Defaults keep each screen's old behavior.
   useEffect(() => {
     const d = displayNumbers.data;
     if (d) setOrgFormat({ grouping: d.grouping, arabicDigits: d.arabic_digits, na: d.na_label });
