@@ -54,6 +54,7 @@ import { NewSite } from '@/pages/NewSite';
 import { Absence } from '@/pages/Absence';
 import { AnnouncementResults } from '@/pages/AnnouncementResults';
 import { Announcements } from '@/pages/Announcements';
+import { Calls } from '@/pages/calls/CallsPage';
 import { Messages } from '@/pages/Messages';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
@@ -189,6 +190,7 @@ function staffRoutes() {
         <Route path="templates/mapping" element={<MappingRedirect />} />
         <Route path="absence" element={<Absence />} />
         <Route path="messages" element={<Messages />} />
+        <Route path="calls" element={<Calls />} />
         <Route path="messages/:threadId" element={<Messages />} />
         <Route path="admin/announcements" element={<Announcements />} />
         <Route path="admin/announcements/:id" element={<AnnouncementResults />} />

@@ -6,6 +6,8 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'calls/module': { en: 'Click-to-call and the call log on the Calls screen: the module switch and who may place a call.', ar: 'الاتصال بنقرة وسجل المكالمات في شاشة المكالمات: مفتاح الوحدة ومن يحق له إجراء مكالمة.' },
+  'calls/cdr': { en: 'The PBX call detail import: the feed token and the mapping of PBX extensions to users for the call log.', ar: 'استيراد تفاصيل مكالمات المقسم: رمز التغذية وربط التحويلات بالمستخدمين لسجل المكالمات.' },
   'sla/rules': { en: 'Task due dates and late flags on My Work, the site task list, the dashboard SLA card and the SLA reports.', ar: 'مواعيد استحقاق المهام وعلامات التأخر في عملي وقائمة مهام الموقع وبطاقة SLA في لوحة المعلومات وتقارير SLA.', to: '/dashboard' },
   'sla/calendar': { en: 'Working days and holidays used when SLA clocks count time, and the delay periods on the dashboard.', ar: 'أيام العمل والعطل التي تحسبها ساعات SLA وفترات التأخير في لوحة المعلومات.' },
   'sla/weights': { en: 'Progress percentages of sites and the dashboard progress, S-curve and Project Status figures.', ar: 'نسب تقدم المواقع وأرقام التقدم ومنحنى S وحالة المشروع في لوحة المعلومات.', to: '/dashboard' },

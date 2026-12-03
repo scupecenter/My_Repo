@@ -335,12 +335,15 @@ import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
+import { VoipController } from './voip/voip.controller';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { VoipService } from './voip/voip.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       CustomWidgetsController, // 0.15.594 (own line)
+      VoipController, // 2210 (M6): click-to-call, the call log and the CDR import (own line)
       CustomRegistersController,
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
@@ -398,6 +401,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
     ],
     providers: [
       CustomWidgetsService, // 0.15.594 (own line)
+      VoipService, // 2210 (M6): click-to-call, the call log and the CDR import (own line)
       CustomRegistersService,
       { provide: APP_CONFIG, useValue: config },
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
