@@ -10,7 +10,6 @@ import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWid
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
 import { useDashPrefs } from "@/lib/dashPrefs";
-import { DashViewMenu } from "@/components/DashViewMenu";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
 import { filterSummary } from "@/lib/dashPrint";
