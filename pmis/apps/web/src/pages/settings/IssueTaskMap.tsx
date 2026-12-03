@@ -6,7 +6,6 @@ import type { IssueTaskMapItem } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useErr } from './wf/useErr';
-import { Select } from '@/components/Select';
 import { Switch } from '@/components/ui';
 
 /**
@@ -69,17 +68,14 @@ export function IssueTaskMap() {
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-testid="issue-map-dialog">
           <div className="card w-full max-w-md space-y-3 p-4">
             <h3 className="font-bold">{t('issueMap.edit')}: {dlg.task_code}</h3>
-            <label className="block text-sm">{t('issueMap.col_category')}
-              <Select className="input mt-1 w-full" data-testid="issue-map-cat" value={cat} onChange={(e) => setCat(e.target.value)}>
-                {values('IssueCategory').map((v) => <option key={v.code} value={v.code}>{label('IssueCategory', v.code)}</option>)}
-              </Select>
-            </label>
-            <label className="block text-sm">{t('issueMap.col_reason')}
-              <Select className="input mt-1 w-full" data-testid="issue-map-rsn" value={rsn} onChange={(e) => setRsn(e.target.value)}>
-                <option value="">{t('issueMap.not_classified')}</option>
-                {values('BlockerReason').map((v) => <option key={v.code} value={v.code}>{label('BlockerReason', v.code)}</option>)}
-              </Select>
-            </label>
+            <span className="block text-sm">{t('issueMap.col_category')}
+              <span className="mt-1 block"><ChooserSelect testid="issue-map-cat" label={t('issueMap.col_category')} value={cat} onChange={setCat} placeholder={t('issueMap.col_category')}
+                options={values('IssueCategory').map((v) => ({ id: v.code, label: label('IssueCategory', v.code) }))} /></span>
+            </span>
+            <span className="block text-sm">{t('issueMap.col_reason')}
+              <span className="mt-1 block"><ChooserSelect testid="issue-map-rsn" label={t('issueMap.col_reason')} value={rsn} onChange={setRsn} placeholder={t('issueMap.not_classified')} noneLabel={t('issueMap.not_classified')}
+                options={values('BlockerReason').map((v) => ({ id: v.code, label: label('BlockerReason', v.code) }))} /></span>
+            </span>
             <Switch label={t('issueMap.active')} checked={active} onChange={(e) => setActive(e.target.checked)} />
             <label className="block text-sm">{t('issueMap.why')}<input className="input mt-1 w-full" data-testid="issue-map-why" value={why} onChange={(e) => setWhy(e.target.value)} /></label>
             <div className="flex justify-end gap-2">

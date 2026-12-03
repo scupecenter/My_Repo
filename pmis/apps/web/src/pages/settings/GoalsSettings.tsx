@@ -109,19 +109,12 @@ export function GoalsSettings() {
                   <MissingArabicHint en={g.name_en} ar={g.name_ar} testid={`goal-name-ar-warn-${g.id}`} />
                 </td>
                 <td className="px-2">
-                  <Select className="input" aria-label={t("goals.metric")} data-testid={`goal-metric-${g.id}`} value={g.metric} onChange={(e) => change(i, { metric: e.target.value })}>
-                    {s.catalogue.metrics.map((m) => (
-                      <option key={m.code} value={m.code}>{m.code} · {(ar && m.label_ar) || m.label_en}</option>
-                    ))}
-                  </Select>
+                  <ChooserSelect testid={`goal-metric-${g.id}`} label={t("goals.metric")} value={g.metric} onChange={(v) => change(i, { metric: v })} placeholder={t("goals.metric")}
+                    options={s.catalogue.metrics.map((m) => ({ id: m.code, label: `${m.code} · ${(ar && m.label_ar) || m.label_en}` }))} />
                 </td>
                 <td className="px-2">
-                  <Select className="input" aria-label={t("goals.region")} data-testid={`goal-region-${g.id}`} value={g.region_id ?? ""} onChange={(e) => change(i, { region_id: e.target.value === "" ? null : Number(e.target.value) })}>
-                    <option value="">{t("goals.all_regions")}</option>
-                    {s.catalogue.regions.map((r) => (
-                      <option key={r.id} value={r.id}>{(ar && r.name_ar) || r.name_en}</option>
-                    ))}
-                  </Select>
+                  <ChooserSelect testid={`goal-region-${g.id}`} label={t("goals.region")} value={g.region_id == null ? "" : String(g.region_id)} onChange={(v) => change(i, { region_id: v === "" ? null : Number(v) })} placeholder={t("goals.all_regions")} noneLabel={t("goals.all_regions")}
+                    options={s.catalogue.regions.map((r) => ({ id: String(r.id), label: (ar && r.name_ar) || r.name_en }))} />
                 </td>
                 <td className="px-2">
                   <Select className="input" aria-label={t("goals.period")} data-testid={`goal-period-${g.id}`} value={g.period} onChange={(e) => change(i, { period: e.target.value as Goal["period"] })}>
