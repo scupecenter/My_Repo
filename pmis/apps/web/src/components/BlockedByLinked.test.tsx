@@ -25,4 +25,10 @@ describe('LNK-S4 blocked-by: linked register records, information only', () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(screen.queryByTestId('blocked-by')).toBeNull();
   });
+  it('says when the list was cut at 50', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/tasks/${tid}/blocked-by`, () => HttpResponse.json({ task_id: tid, state: 'open', blocked: false, items: [], linked_pending: [rec], linked_pending_more: true })));
+    renderApp(<BlockedByPanel taskId={tid} siteId="s1" />);
+    expect(await screen.findByTestId('blocked-linked-more')).toHaveTextContent('More than 1 records');
+  });
 });

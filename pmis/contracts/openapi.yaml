@@ -38750,6 +38750,9 @@ components:
               record_id: {type: string, format: uuid}
               state: {type: string}
               title: {type: string}
+        linked_pending_more:
+          type: boolean
+          description: 'LNK-S4. True when more than 50 such records exist and the list was cut.'
     StatusHealth:
       type: string
       enum: [on_track, at_risk, off_track]

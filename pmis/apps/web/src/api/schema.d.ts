@@ -29782,6 +29782,8 @@ export interface components {
                 state: string;
                 title: string;
             }[];
+            /** @description LNK-S4. True when more than 50 such records exist and the list was cut. */
+            linked_pending_more?: boolean;
         };
         /** @enum {string} */
         StatusHealth: "on_track" | "at_risk" | "off_track";
