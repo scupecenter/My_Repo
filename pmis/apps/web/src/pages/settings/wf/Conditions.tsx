@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 const TYPES = ['task', 'milestone', 'permit', 'date_field', 'stop_work_blocks'] as const;
 
@@ -19,9 +20,8 @@ function DateRefInput({ value, onChange, tasks, prefix }: { value: string | unde
         <option value="task">{t('wfe.cond.kind_task')}</option><option value="site">{t('wfe.cond.kind_site')}</option><option value="custom">{t('wfe.cond.kind_custom')}</option>
       </Select>
       {d.kind === 'task' && <>
-        <Select className={sel} aria-label={t('wfe.cond.task')} data-testid={`${prefix}-dtask`} value={d.task} onChange={(e) => onChange(dateRefString({ ...d, task: e.target.value }))}>
-          {tasks.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code}</option>)}
-        </Select>
+        <ChooserSelect testid={`${prefix}-dtask`} label={t('wfe.cond.task')} value={d.task} onChange={(v) => onChange(dateRefString({ ...d, task: v }))} placeholder={t('wfe.cond.task')}
+          options={tasks.map((p) => ({ id: p.task_code, label: p.task_code }))} />
         <Select className={sel} aria-label={t('wfe.cond.field')} data-testid={`${prefix}-dfield`} value={d.field} onChange={(e) => onChange(dateRefString({ ...d, field: e.target.value }))}>
           {TASK_DATES.map((f) => <option key={f} value={f}>{t(`wfe.cond.f_${f}`)}</option>)}
         </Select>
@@ -64,14 +64,12 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
             {TYPES.map((x) => <option key={x} value={x}>{t(`wfe.cond.type_${x}`)}</option>)}
           </Select>
           {c.type === 'task' && (
-            <Select className="input" aria-label={t('wfe.condition_ref')} data-testid={`${prefix}-cref-${i}`} value={c.ref ?? ''} onChange={(e) => set(i, { ref: e.target.value })}>
-              {tasks.map((p) => <option key={p.task_code} value={p.task_code}>{p.task_code} {p.name_en}</option>)}
-            </Select>
+            <ChooserSelect testid={`${prefix}-cref-${i}`} label={t('wfe.condition_ref')} value={c.ref ?? ''} onChange={(v) => set(i, { ref: v })} placeholder={t('wfe.condition_ref')}
+              options={tasks.map((p) => ({ id: p.task_code, label: `${p.task_code} ${p.name_en}` }))} />
           )}
           {c.type === 'milestone' && (
-            <Select className="input" aria-label={t('wfe.condition_ref')} data-testid={`${prefix}-cref-${i}`} value={c.ref ?? ''} onChange={(e) => set(i, { ref: e.target.value })}>
-              {milestones.map((m) => <option key={m.code} value={m.code}>{m.code} {m.name_en}</option>)}
-            </Select>
+            <ChooserSelect testid={`${prefix}-cref-${i}`} label={t('wfe.condition_ref')} value={c.ref ?? ''} onChange={(v) => set(i, { ref: v })} placeholder={t('wfe.condition_ref')}
+              options={milestones.map((m) => ({ id: m.code, label: `${m.code} ${m.name_en}` }))} />
           )}
           {(c.type === 'permit' || c.type === 'stop_work_blocks') && (
             <>
