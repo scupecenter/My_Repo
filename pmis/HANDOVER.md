@@ -307,3 +307,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-03 (U-27 write door, migration 4820, contract 0.15.4820): `field_save` and `list_value_save`, one door routing to the existing field and list-value doors, same rights and audit; field permissions refused at this door. No data move, no key.
 - 2026-12-03 (U-27 step 2, migration 4825, contract 0.15.4825): register_field_save/_delete/_fields_order doors routing to admin_reg_field_*; no key, no permission change.
 - 2026-12-03 (U-27 step 3, migration 4828, contract 0.15.4828): field list copy functions with parity and undo (not run by the migration). No key or permission change.
+- 2026-12-04 (U-27 step 4, migration 4874, contract 0.15.4874): the field list copy follows field saves (no-op until the copy is run); readers unchanged. No key or permission change.

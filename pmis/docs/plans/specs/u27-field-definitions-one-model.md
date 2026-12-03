@@ -15,3 +15,6 @@ Still remaining: a register field write door, folding list values into the catal
 
 ## Step 3 (migration 4828): list value copy
 field_lists_copy / field_lists_uncopy / field_lists_parity copy field_list_values into list_catalogues and list_values (catalogue FL plus the field id), idempotent and reversible, not run by the migration. Readers and writers still use field_list_values; they switch only after a parity run is empty. Not folded: the register_fields table into field_definitions (a different column set, 4 readers in the API and the register screens; own change).
+
+## Step 4 (migration 4874): the copy follows saves
+`field_list_follow(field id)` keeps the copy catalogue of one field in step with field_list_values after a save; it does nothing until `field_lists_copy` has been run (no catalogue). `admin_save_field` is renamed `admin_save_field_core` and wrapped with the same signature and result; its checks, version and audit run unchanged inside. Readers still read field_list_values, so what a reader sees does not change, and parity stays empty. The reader switch itself is a later reviewed change. The Settings screens and the register_fields fold are a separate branch.

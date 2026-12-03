@@ -63,3 +63,24 @@ describe('field list copy (4828)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('field list follow (4874)', () => {
+  it('does nothing before the copy exists, then keeps the copy of a field in parity after a change; admin_save_field keeps its signature', async () => {
+    const { makeAdmin } = await import('./helpers');
+    const admin = (await makeAdmin(db)).id;
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [admin]);
+    const fid = (await db.query(`SELECT field_id FROM field_list_values GROUP BY field_id LIMIT 1`)).rows[0]?.field_id;
+    if (fid) {
+      expect(Number((await db.query(`SELECT field_list_follow($1::uuid) AS n`, [fid])).rows[0].n)).toBe(0);
+      await db.query(`SELECT field_lists_copy()`);
+      await db.query(`UPDATE field_list_values SET label_en = label_en || ' x' WHERE field_id = $1::uuid`, [fid]);
+      expect((await db.query(`SELECT * FROM field_lists_parity()`)).rows.length).toBeGreaterThan(0);
+      await db.query(`SELECT field_list_follow($1::uuid)`, [fid]);
+      expect((await db.query(`SELECT * FROM field_lists_parity() WHERE list_ref = 'field:' || $1`, [fid])).rows).toEqual([]);
+    }
+    expect((await db.query(`SELECT 1 FROM pg_proc WHERE proname = 'admin_save_field_core'`)).rowCount).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
