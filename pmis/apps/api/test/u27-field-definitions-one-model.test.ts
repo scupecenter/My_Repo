@@ -1,0 +1,22 @@
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { superDb } from './helpers';
+
+/** Migration 4815 (U-27): the two read models hold exactly the rows of the stores they read, and expose no permission data. */
+let db: PgClient;
+beforeAll(async () => { db = await superDb(); });
+afterAll(async () => { await db.end(); });
+const n = async (sql: string) => Number((await db.query(sql)).rows[0].n);
+
+describe('field_definitions_all and field_lists_all (4815)', () => {
+  it('parity: row counts equal the sum of the stores, per source', async () => {
+    expect(await n(`SELECT count(*) AS n FROM field_definitions_all`)).toBe((await n(`SELECT count(*) AS n FROM field_definitions`)) + (await n(`SELECT count(*) AS n FROM register_fields`)));
+    expect(await n(`SELECT count(*) AS n FROM field_lists_all`)).toBe((await n(`SELECT count(*) AS n FROM field_list_values`)) + (await n(`SELECT count(*) AS n FROM list_values`)));
+    expect(await n(`SELECT count(*) AS n FROM field_definitions_all WHERE source = 'register_fields' AND owner_kind <> 'register'`)).toBe(0);
+  });
+  it('every list_ref of a register field resolves to a catalogue and no view column carries field permissions', async () => {
+    expect(await n(`SELECT count(*) AS n FROM field_definitions_all a WHERE a.list_ref LIKE 'catalogue:%' AND NOT EXISTS (SELECT 1 FROM list_catalogues c WHERE 'catalogue:' || c.code = a.list_ref)`)).toBe(0);
+    const cols = (await db.query(`SELECT column_name FROM information_schema.columns WHERE table_name IN ('field_definitions_all', 'field_lists_all')`)).rows.map((r) => r.column_name as string);
+    expect(cols.some((c) => /perm|access|role|profile/.test(c))).toBe(false);
+  });
+});
