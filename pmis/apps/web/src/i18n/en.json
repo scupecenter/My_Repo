@@ -4745,7 +4745,12 @@
     "pins": {
       "title": "Pinned views",
       "hint": "Your pinned views; the counter is what you may see there.",
-      "empty": "No pinned views yet. Pin a view from its screen with the pin button."
+      "empty": "No pinned views yet. Pin a view from its screen with the pin button.",
+      "pin_card": "Pin card",
+      "unpin_card": "Unpin card",
+      "cards_title": "Pinned cards",
+      "cards_hint": "Your pinned dashboard cards; order and unpin them here.",
+      "cards_empty": "No pinned cards yet. Pin a card with its star button."
     },
     "region_health": {
       "style": "Style",
