@@ -9861,6 +9861,165 @@ export interface paths {
         patch: operations["patchEntityFeature"];
         trace?: never;
     };
+    "/entities/{kind}/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The comment thread of any record whose kind has the comments feature (0.15.925)
+         * @description 0.15.925 (FR-6). One reader for the comments of every kind in `entity_features` with the `comments` feature active (today `task` and `register_record`). It hands the read to the reader that already owns that kind, so visibility, region and module checks, paging and the Comment shape are those of `GET /tasks/{task_id}/comments` and `GET /registers/{register_key}/records/{record_id}/comments`. For `register_record` the id is the stable record (entity) id. 404 when the record is not visible, or the kind has no active comments feature; 422 for a malformed kind or id.
+         */
+        get: operations["listEntityComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow any record whose kind has the follows feature (0.15.927)
+         * @description 0.15.927 (FR-6b). Hands the follow to the existing site or register-record follow (X2), so the view right, regions and idempotence are unchanged. 404 when the kind has no active `follows` feature (Settings > Registers > Entity features).
+         */
+        put: operations["followEntity"];
+        post?: never;
+        /**
+         * Stop following a record by kind and id (0.15.927)
+         * @description Removes only the caller's own follow. Still allowed after the feature is hidden in Settings.
+         */
+        delete: operations["unfollowEntity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own labels on a record whose kind has the labels feature (0.15.927)
+         * @description 0.15.927 (FR-6c). Hands the read to the personal labels reader (`GET /labels/links`), so only the caller's own labels are returned. 404 when the kind has no active `labels` feature.
+         */
+        get: operations["listEntityLabels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workflow history of a task or a register record, by kind and id (0.15.927)
+         * @description 0.15.927 (FR-6d). Hands the read to the history reader that owns the kind (`GET /tasks/{id}/history`, `GET /registers/{key}/records/{id}/history`), so visibility, paging and shape are unchanged. 404 for a kind with no active feature or no history reader.
+         */
+        get: operations["listEntityActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/record-locks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The switch and the kinds of the record locks (0.15.1116)
+         * @description 0.15.1116 (FR-6 step 3). System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; nothing is refused while it is off. `kinds` is the closed list that can be locked (site, company, task, snag, document); register records and warehouse items keep their own locks.
+         */
+        get: operations["getRecordLocksSetting"];
+        /**
+         * Change the switch and the excluded kinds (0.15.1116)
+         * @description 0.15.1116. System Admin, reason, step-up, If-Match; audited as `record_locks_update`. 422 `validation_failed` (`/enabled`, `/excluded_kinds[/i]` `unknown_kind` or `duplicate`, `unknown_key`).
+         */
+        put: operations["setRecordLocksSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/record-locks/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The column locks and the lockable columns of each kind (0.15.1117)
+         * @description 0.15.1117 (FR-6 step 3). System Admin only (403 `action_forbidden`). `locks` are the open column locks; `columns` lists, per kind, the real columns of its table that can be locked.
+         */
+        get: operations["getRecordColumnLocks"];
+        /**
+         * Lock or unlock one column of a kind (0.15.1117)
+         * @description 0.15.1117. System Admin only, reason, step-up; audited as `record_column_lock` or `record_column_unlock`. 422 `validation_failed` (`/kind`, `/column` `not_in_list`), 409 `invalid_transition` when it is already in that state. It takes effect only while the switch of `/settings/record-locks` is on.
+         */
+        put: operations["setRecordColumnLock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entities/{kind}/{id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Whether a record is locked (0.15.1116)
+         * @description 0.15.1116 (FR-6 step 3). 404 for a kind with no lock here or a record the caller cannot open. `enabled` is false while the switch is off or the kind is excluded.
+         */
+        get: operations["getRecordLock"];
+        /**
+         * Lock or unlock a record (0.15.1116)
+         * @description 0.15.1116. System Admin only (403 `action_forbidden`), reason, step-up; audited as `record_lock` or `record_unlock`. 409 `feature_off` while the switch is off or the kind is excluded; 409 `invalid_transition` when it is already in that state. While a record is locked every writer of its table answers 403 `register_locked` except for a System Admin and system jobs.
+         */
+        put: operations["setRecordLock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{kind}/{id}/related": {
         parameters: {
             query?: never;
@@ -17524,6 +17683,40 @@ export interface components {
             /** @description 0.3.1: null for a local account created without an employee ID. */
             employee_id: string | null;
         };
+        RecordLocksSetting: {
+            enabled: boolean;
+            excluded_kinds: string[];
+            kinds: string[];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
+        };
+        RecordColumnLocks: {
+            locks: {
+                kind: string;
+                column: string;
+                reason: string;
+                /** Format: date-time */
+                locked_at?: string;
+                locked_by?: string | null;
+            }[];
+            columns: {
+                [key: string]: string[];
+            };
+        };
+        RecordLockState: {
+            locked: boolean;
+            enabled: boolean;
+            reason?: string;
+            /** Format: date-time */
+            locked_at?: string;
+            locked_by?: string | null;
+        };
         Problem: {
             /**
              * Format: uri-reference
@@ -17619,13 +17812,6 @@ export interface components {
             followed_changed: number;
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
-        };
-        /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
-        UiDerivedDates: {
-            warranty_end?: boolean;
-            equipment_next_due?: boolean;
-            equipment_interval_months?: number;
-            template_tokens?: boolean;
         };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
@@ -22566,7 +22752,6 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
-            derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
@@ -22588,7 +22773,6 @@ export interface components {
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
-            derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
@@ -47915,6 +48099,354 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    listEntityComments: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["Comment"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    followEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Following. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Follow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unfollowEntity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not following. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEntityLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's labels on the record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEntityActivity: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description comments, links or both (comma separated): merge them into the feed (FR-6 step 2). */
+                include?: string;
+            };
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Steps, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordLocksSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLocksSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRecordLocksSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    enabled: boolean;
+                    excluded_kinds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLocksSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getRecordColumnLocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The locks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordColumnLocks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setRecordColumnLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind: string;
+                    column: string;
+                    locked: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The locks after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordColumnLocks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description invalid_transition. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRecordLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lock state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLockState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRecordLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locked: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordLockState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description feature_off or invalid_transition. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listEntityRelated: {
         parameters: {
             query?: never;
@@ -58768,7 +59300,7 @@ export interface operations {
     listLabelLinks: {
         parameters: {
             query: {
-                kind: "site" | "register_record" | "task" | "document";
+                kind: string;
                 ref_id?: string;
             };
             header?: never;
