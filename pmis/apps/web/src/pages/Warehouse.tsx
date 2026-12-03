@@ -29,7 +29,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
-import { fmtNum } from '@/lib/format';
+import { fmtMoment, fmtNum } from '@/lib/format';
 import { MaterialsFlowTab } from './WarehouseFlow';
 
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
@@ -502,7 +502,7 @@ function GateLog() {
           <tbody>
             {(list.data?.items ?? []).map((g) => (
               <tr key={g.id} className="border-b border-line" data-testid={`wh-gate-${g.id}`}>
-                <td className="py-1">{new Date(g.passed_at).toLocaleString()}</td>
+                <td className="py-1">{fmtMoment(g.passed_at)}</td>
                 <td className="mono">{g.doc_no ?? '—'}</td>
                 <td>{g.site_code ?? '—'}</td>
                 <td><span className={`chip ${g.direction === 'in' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'}`}>{t(`wh.gate_${g.direction}`)}</span></td>
