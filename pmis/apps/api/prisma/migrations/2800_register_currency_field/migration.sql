@@ -1,5 +1,5 @@
--- 2777_register_currency_field (contract 0.15.2777, settings review item 19, stage 2a): a currency column can take its currency code from another column of the same register, row by row.
--- Mirror: db/sql/2777_register_currency_field.sql (kept identical).
+-- 2800_register_currency_field (contract 0.15.2800, settings review item 19, stage 2a): a currency column can take its currency code from another column of the same register, row by row.
+-- Mirror: db/sql/2800_register_currency_field.sql (kept identical).
 --
 -- Why: 0956 gives a currency column one code for every row. With several currencies (stage 1, org.currencies) an invoice or an advance needs its own code. Reuse: the code is an ordinary
 -- column the admin already knows how to add (a list or text column named Currency); the money column names it in its options as `currency_field`. The record validator is not touched,
