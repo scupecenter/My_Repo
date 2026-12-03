@@ -310,3 +310,77 @@ describe('merged links resolve at read time (migration 1001)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('physical re-pointing of merged links (migration 1662)', () => {
+  const rec = (key: string, siteId: string, state: string, dupOf: string | null, data: Record<string, unknown>) => db.query(
+    `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data, triage_duplicate_of)
+     VALUES (gen_random_uuid(), $1, $2, $3, false, true, $4, 1, 3, 0, $5, $6::jsonb, $7::uuid) RETURNING id, entity_id`,
+    [key, siteId, REGION, state, adminId, JSON.stringify(data), dupOf]);
+  const field = async (id: string) => (await db.query(`SELECT data ->> 'procurement_order_id' AS v, version FROM register_records WHERE id = $1`, [id])).rows[0] as { v: string; version: number };
+
+  it('previews without writing, applies only with the previewed count, logs every change and restores it', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}R`.toUpperCase() });
+    const live = await rec('procurement', site.id, 'approved', null, { po_wo_no: `${PREFIX}-RS`, order_status: 'Active' });
+    const dup = await rec('procurement', site.id, 'voided', live.rows[0].entity_id, { po_wo_no: `${PREFIX}-RD` });
+    const a = await rec('issues', site.id, 'approved', null, { procurement_order_id: dup.rows[0].entity_id });
+    const b = await rec('issues', site.id, 'approved', null, { procurement_order_id: dup.rows[0].entity_id });
+    const other = await rec('issues', site.id, 'approved', null, { procurement_order_id: live.rows[0].entity_id });
+    const v0 = (await field(a.rows[0].id)).version;
+
+    const pv = (await db.query(`SELECT admin_link_repoint_preview('procurement', $1::uuid) AS j`, [dup.rows[0].entity_id])).rows[0].j as { ok: boolean; survivor: string; count: number; items: unknown[] };
+    expect(pv).toMatchObject({ ok: true, survivor: live.rows[0].entity_id, count: 2 });
+    expect(pv.items).toHaveLength(2);
+    expect((await field(a.rows[0].id)).v).toBe(dup.rows[0].entity_id);
+    expect((await db.query(`SELECT count(*)::int AS n FROM link_repoint_log`)).rows[0].n).toBe(0);
+
+    await db.query('SAVEPOINT s1');
+    await expect(db.query(`SELECT admin_link_repoint_apply('procurement', $1::uuid, 1, 'wrong count')`, [dup.rows[0].entity_id])).rejects.toThrow();
+    await db.query('ROLLBACK TO SAVEPOINT s1');
+    await db.query('SAVEPOINT s2');
+    await expect(db.query(`SELECT admin_link_repoint_apply('procurement', $1::uuid, 2, '')`, [dup.rows[0].entity_id])).rejects.toThrow();
+    await db.query('ROLLBACK TO SAVEPOINT s2');
+
+    const ap = (await db.query(`SELECT admin_link_repoint_apply('procurement', $1::uuid, 2, 'merge cleanup') AS j`, [dup.rows[0].entity_id])).rows[0].j as { batch_id: string; changed: number };
+    expect(ap.changed).toBe(2);
+    expect((await field(a.rows[0].id)).v).toBe(live.rows[0].entity_id);
+    expect((await field(b.rows[0].id)).v).toBe(live.rows[0].entity_id);
+    expect((await field(other.rows[0].id)).v).toBe(live.rows[0].entity_id);
+    expect((await field(a.rows[0].id)).version).toBe(v0 + 1);
+    const log = await db.query(`SELECT old_target::text AS o, new_target::text AS n, reason FROM link_repoint_log WHERE batch_id = $1`, [ap.batch_id]);
+    expect(log.rows).toHaveLength(2);
+    expect(log.rows[0]).toEqual({ o: dup.rows[0].entity_id, n: live.rows[0].entity_id, reason: 'merge cleanup' });
+    expect((await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'link_repoint_apply' AND entity_id = $1`, [ap.batch_id])).rows[0].n).toBe(1);
+    expect(((await db.query(`SELECT admin_link_repoint_preview('procurement', $1::uuid) AS j`, [dup.rows[0].entity_id])).rows[0].j as { count: number }).count).toBe(0);
+
+    await db.query(`UPDATE register_records SET data = jsonb_set(data, '{procurement_order_id}', to_jsonb($2::text)) WHERE id = $1`, [b.rows[0].id, '00000000-0000-4000-8000-0000000000aa']);
+    const rs = (await db.query(`SELECT admin_link_repoint_restore($1::uuid, 'undo') AS j`, [ap.batch_id])).rows[0].j as { restored: number; skipped: number };
+    expect(rs).toMatchObject({ restored: 1, skipped: 1 });
+    expect((await field(a.rows[0].id)).v).toBe(dup.rows[0].entity_id);
+    expect((await field(b.rows[0].id)).v).toBe('00000000-0000-4000-8000-0000000000aa');
+    const lg = (await db.query(`SELECT admin_link_repoint_log(10) AS j`)).rows[0].j as { batches: { changed: number; restored: number }[] };
+    expect(lg.batches[0]).toMatchObject({ changed: 2, restored: 1 });
+    await db.query('ROLLBACK');
+  });
+
+  it('refuses a record that is not a merged duplicate and a caller who is not an admin, and the runtime role cannot read the log', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}Q`.toUpperCase() });
+    const live = await rec('procurement', site.id, 'approved', null, { po_wo_no: `${PREFIX}-QS` });
+    const pv = (await db.query(`SELECT admin_link_repoint_preview('procurement', $1::uuid) AS j`, [live.rows[0].entity_id])).rows[0].j as { ok: boolean; code: string };
+    expect(pv).toMatchObject({ ok: false, code: 'no_survivor' });
+    await db.query('SAVEPOINT s1');
+    await expect(db.query(`SELECT admin_link_repoint_apply('procurement', $1::uuid, 0, 'not a duplicate')`, [live.rows[0].entity_id])).rejects.toThrow();
+    await db.query('ROLLBACK TO SAVEPOINT s1');
+    await db.query('ROLLBACK');
+
+    await db.query('BEGIN');
+    await beginAs(db, null);
+    await expect(db.query(`SELECT admin_link_repoint_log(5)`)).rejects.toThrow();
+    await db.query('ROLLBACK');
+    const g = await db.query(`SELECT has_table_privilege('pmis_app', 'link_repoint_log', 'SELECT') AS s, has_table_privilege('pmis_app', 'link_repoint_log', 'INSERT') AS i, has_table_privilege('pmis_app', 'link_repoint_log', 'UPDATE') AS u`);
+    expect(g.rows[0]).toEqual({ s: false, i: false, u: false });
+  });
+});

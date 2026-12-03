@@ -635,3 +635,7 @@ The approval does not open the run at once. Settings > Data > Data reset has a s
 ## Custom registers (migration 0592)
 
 The records of the custom registers (keys `custom_...`) are one part, `custom_registers`. Their definitions and columns are settings and stay.
+
+## Merged-link re-pointing log (1662)
+
+`link_repoint_log` (migration 1662) is a log table: KEEP, like `mail_outbox`. It is listed in the plan of `data_reset_plan` as KEEP and granted to the reset role (needed for the share lock). The runtime role has no grant on it; it is written and read only by the `admin_link_repoint_*` definer functions.

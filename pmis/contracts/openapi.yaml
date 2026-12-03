@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1662 (2026-12-03): physical re-pointing of links that name a merged duplicate (R3-18, migration 1662, mirror `db/sql/1662_link_repoint.sql`). Additive. Four admin endpoints under `/settings/register-links/repoint` (preview, apply, restore, log; System Admin or an all-regions delegate of `settings`, reason, audited). New table `link_repoint_log` (no grant for the runtime role; written only by the definer doors). Only the link field of the current version of a record is rewritten; each change is logged and can be restored. No role, permission key or existing grant changes.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -8197,6 +8198,104 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/register-links/repoint/preview:
+    get:
+      tags: [settings]
+      operationId: previewLinkRepoint
+      summary: Dry run, which links still name a merged duplicate
+      x-db-path: admin_link_repoint_preview
+      description: |
+        0.15.1662 (migration 1662). System Admin or an all-regions delegate of `settings`. Writes nothing. Lists the current versions of records whose declared link field holds the merged duplicate, and the live survivor the chain leads to (`ok` false and `code` no_survivor when there is none).
+      parameters:
+        - { name: register, in: query, required: true, schema: { type: string } }
+        - { name: duplicate, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkRepointPreview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/register-links/repoint/apply:
+    post:
+      tags: [settings]
+      operationId: applyLinkRepoint
+      summary: Re-point the links of a merged duplicate to its survivor
+      x-db-path: admin_link_repoint_apply
+      description: |
+        0.15.1662 (migration 1662). System Admin or an all-regions delegate of `settings`, with a reason, audited. `expected` is the count the preview showed (412 when it changed). Only the link field of the current version of each record is rewritten (version + 1); each change is written to the restore log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [register, duplicate, expected, reason]
+              additionalProperties: false
+              properties:
+                register: { type: string }
+                duplicate: { type: string, format: uuid }
+                expected: { type: integer, minimum: 0 }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: The batch.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkRepointResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/register-links/repoint/restore:
+    post:
+      tags: [settings]
+      operationId: restoreLinkRepoint
+      summary: Put the old links of a batch back
+      x-db-path: admin_link_repoint_restore
+      description: |
+        0.15.1662 (migration 1662). System Admin or an all-regions delegate of `settings`, with a reason, audited. Per change: the old value goes back only where the field still holds the new target; anything changed since is skipped and counted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [batch_id, reason]
+              additionalProperties: false
+              properties:
+                batch_id: { type: string, format: uuid }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: How many were restored and skipped.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkRepointRestoreResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/register-links/repoint/log:
+    get:
+      tags: [settings]
+      operationId: listLinkRepointLog
+      summary: The re-pointing batches
+      x-db-path: admin_link_repoint_log
+      description: |
+        0.15.1662 (migration 1662). System Admin or an all-regions delegate of `settings`. One row per batch, newest first.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: The batches.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LinkRepointLog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/task-source-rules:
     get:
       tags: [settings]
@@ -27061,6 +27160,61 @@ components:
         same_site: { type: boolean }
         enforce: { type: boolean, description: 'Check the id in entry (D60).' }
         enabled: { type: boolean, description: 'Declared and active (register_links.is_active).' }
+    LinkRepointPreview:
+      type: object
+      required: [duplicate, register, survivor, ok, code, count, items]
+      properties:
+        duplicate: { type: string, format: uuid }
+        register: { type: string }
+        survivor: { type: [string, 'null'], format: uuid }
+        ok: { type: boolean }
+        code: { type: [string, 'null'] }
+        count: { type: integer }
+        items:
+          type: array
+          description: At most 200 of the changes.
+          items:
+            type: object
+            required: [register, entity_id, record_id, field]
+            properties:
+              register: { type: string }
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              field: { type: string }
+    LinkRepointResult:
+      type: object
+      required: [batch_id, duplicate, survivor, changed]
+      properties:
+        batch_id: { type: string, format: uuid }
+        duplicate: { type: string, format: uuid }
+        survivor: { type: string, format: uuid }
+        changed: { type: integer }
+    LinkRepointRestoreResult:
+      type: object
+      required: [batch_id, restored, skipped]
+      properties:
+        batch_id: { type: string, format: uuid }
+        restored: { type: integer }
+        skipped: { type: integer }
+    LinkRepointLog:
+      type: object
+      required: [batches]
+      properties:
+        batches:
+          type: array
+          items:
+            type: object
+            required: [batch_id, done_at, register, duplicate, survivor, changed, restored, reason]
+            properties:
+              batch_id: { type: string, format: uuid }
+              done_at: { type: string, format: date-time }
+              done_by: { type: [string, 'null'] }
+              register: { type: string }
+              duplicate: { type: string }
+              survivor: { type: string }
+              changed: { type: integer }
+              restored: { type: integer }
+              reason: { type: string }
     RegisterLinkCatalogue:
       type: object
       required: [links, version, can_edit]

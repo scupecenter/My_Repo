@@ -12,7 +12,7 @@ const SEED: RegisterLinkEntry[] = [
 ];
 let links: RegisterLinkEntry[] = SEED.map((l) => ({ ...l }));
 let version = 1;
-export const resetRegisterLinks = () => { links = SEED.map((l) => ({ ...l })); version = 1; };
+export const resetRegisterLinks = () => { links = SEED.map((l) => ({ ...l })); version = 1; resetRepoint(); };
 const isAdmin = () => viewer()?.key === 'pm';
 
 export const registerLinksHandlers = [
@@ -37,3 +37,47 @@ export const registerLinksHandlers = [
     return HttpResponse.json({ links, version, can_edit: true }, { headers: { ETag: `"${version}"` } });
   }),
 ];
+
+/** Contract 0.15.1662: the re-pointing doors of migration 1662. Synthetic: one merged duplicate with two links to it. */
+const DUP = '00000000-0000-4000-8000-0000000000d1';
+let repointed = false;
+let batches: { batch_id: string; done_at: string; done_by: string; register: string; duplicate: string; survivor: string; changed: number; restored: number; reason: string }[] = [];
+export const resetRepoint = () => { repointed = false; batches = []; };
+export const repointHandlers = [
+  http.get(`${B}/settings/register-links/repoint/preview`, ({ request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const u = new URL(request.url);
+    const duplicate = u.searchParams.get('duplicate') ?? '';
+    const ok = duplicate === DUP;
+    return HttpResponse.json({ duplicate, register: u.searchParams.get('register') ?? '', survivor: ok ? '00000000-0000-4000-8000-0000000000e1' : null, ok, code: ok ? null : 'no_survivor', count: ok && !repointed ? 2 : 0, items: [] });
+  }),
+  http.post(`${B}/settings/register-links/repoint/apply`, async ({ request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const b = (await request.json()) as { register: string; duplicate: string; expected: number; reason: string };
+    if (b.expected !== 2 || repointed) return problem(409, 'count_changed', 'The count changed.');
+    repointed = true;
+    const row = { batch_id: '00000000-0000-4000-8000-0000000000b1', done_at: '2026-12-03T12:00:00Z', done_by: 'pm', register: b.register, duplicate: b.duplicate, survivor: '00000000-0000-4000-8000-0000000000e1', changed: 2, restored: 0, reason: b.reason };
+    batches = [row];
+    return HttpResponse.json({ batch_id: row.batch_id, duplicate: b.duplicate, survivor: row.survivor, changed: 2 });
+  }),
+  http.post(`${B}/settings/register-links/repoint/restore`, async ({ request }) => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    const b = (await request.json()) as { batch_id: string };
+    batches = batches.map((x) => (x.batch_id === b.batch_id ? { ...x, restored: x.changed } : x));
+    repointed = false;
+    return HttpResponse.json({ batch_id: b.batch_id, restored: 2, skipped: 0 });
+  }),
+  http.get(`${B}/settings/register-links/repoint/log`, () => {
+    const g = guard();
+    if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'You are not allowed to do this.');
+    return HttpResponse.json({ batches });
+  }),
+];
+registerLinksHandlers.push(...repointHandlers);

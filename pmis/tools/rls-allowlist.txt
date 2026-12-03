@@ -78,3 +78,4 @@ register_table_links # table-link picker config; REVOKE ALL from PUBLIC, granted
 alert_rule_runs # automation run log; owned by definer, REVOKE ALL from PUBLIC, no pmis_app grant, read and written only by definer functions (0614_automation_centre)
 company_score_custom # one row of custom factors; REVOKE ALL from pmis_app, read and written only by definer functions (1180_company_score_custom)
 api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and reset owner only, writes blocked outside the admin path by the api_tokens_guarded trigger (0890_api_tokens)
+link_repoint_log # merged-link re-pointing log; owned by definer, REVOKE ALL from PUBLIC and pmis_app, written and read only by the admin_link_repoint_* definer functions (1662_link_repoint)
