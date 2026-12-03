@@ -38,4 +38,18 @@ describe('Settings, link types', () => {
     await u.click(screen.getByTestId('lt-edit-register_field'));
     expect(await screen.findByTestId('lt-block-loop')).toBeChecked();
   });
+
+  it('has the task-source warning switch on by default and saves it off', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/link-types' });
+    await u.click(await screen.findByTestId('lt-edit-register_field'));
+    expect(await screen.findByTestId('lt-warn-source')).toBeChecked();
+    await u.click(screen.getByTestId('lt-warn-source'));
+    await u.type(await screen.findByTestId('lt-dialog-reason'), 'no warning wanted for now');
+    await u.click(screen.getByTestId('lt-dialog-submit'));
+    await screen.findByTestId('lt-row-register_field');
+    await u.click(screen.getByTestId('lt-edit-register_field'));
+    expect(await screen.findByTestId('lt-warn-source')).not.toBeChecked();
+  });
 });

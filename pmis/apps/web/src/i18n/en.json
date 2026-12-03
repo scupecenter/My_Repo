@@ -1650,6 +1650,7 @@
     "lt_block_self": "Refuse a link to the record itself",
     "lt_block_dup": "Refuse the same record in two link fields of one record",
     "lt_block_loop": "Refuse a link that makes a loop (A links to B, B links back to A)",
+    "lt_warn_source": "Warn (never refuse) when a link makes a second record a source of the same open task of the site",
     "lt_guards_note": "Checked when a record is typed or edited and a link value changed. Old data are never refused later.",
     "section_registers_team-scope": "Team / scope match",
     "section_documents_library": "Document Library",
@@ -10033,6 +10034,7 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "source_warning": "Linked records of this site are also a source of task {{task}} ({{count}}). Check which record should close the task. The link was kept.",
     "open": "Related",
     "empty": "Nothing is linked to this record.",
     "error": "Related records could not be loaded.",

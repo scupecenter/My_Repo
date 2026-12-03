@@ -545,8 +545,8 @@ const dashView = () => ({
   catalogue: { ...DASH_CATALOGUE, cards: [...cwState.items.map((w) => ({ code: w.code, label_en: w.name_en, label_ar: w.name_ar || w.name_en })), ...DASH_CATALOGUE.cards] },
 });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
-let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; block_self?: boolean; block_duplicate?: boolean; block_loop?: boolean; sort_order: number; version: number; link_count: number }[] = [
-  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, block_self: true, block_duplicate: true, block_loop: false, sort_order: 10, version: 1, link_count: 12 },
+let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; block_self?: boolean; block_duplicate?: boolean; block_loop?: boolean; warn_task_source?: boolean; sort_order: number; version: number; link_count: number }[] = [
+  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, block_self: true, block_duplicate: true, block_loop: false, warn_task_source: true, sort_order: 10, version: 1, link_count: 12 },
 ];
 let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
   { kind: 'site', name_en: 'Site', name_ar: 'موقع', module_key: 'sites', has_related: true, is_active: true, sort_order: 10, version: 1, href_template: '/sites/{id}' },
@@ -835,16 +835,16 @@ export const settingsHandlers = [
     const cur = linkTypes.find((k) => k.code === params.code);
     if (!cur) return problem(404, 'not_found', 'Unknown link type');
     const p = ver(request, cur.version); if (p) return p;
-    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number; block_self?: boolean; block_duplicate?: boolean; block_loop?: boolean };
+    const b = (await request.json()) as { reason?: string; name_en?: string; name_ar?: string | null; is_active?: boolean; sort_order?: number; block_self?: boolean; block_duplicate?: boolean; block_loop?: boolean; warn_task_source?: boolean };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (b.name_en !== undefined && b.name_en.trim().length < 2) errs.push({ path: '/name_en', code: 'invalid' });
     if (errs.length) return fields(...errs);
-    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, block_self: b.block_self ?? cur.block_self, block_duplicate: b.block_duplicate ?? cur.block_duplicate, block_loop: b.block_loop ?? cur.block_loop, version: cur.version + 1 };
+    const next = { ...cur, name_en: b.name_en?.trim() ?? cur.name_en, name_ar: b.name_ar === undefined ? cur.name_ar : (b.name_ar?.trim() || null), is_active: b.is_active ?? cur.is_active, sort_order: b.sort_order ?? cur.sort_order, block_self: b.block_self ?? cur.block_self, block_duplicate: b.block_duplicate ?? cur.block_duplicate, block_loop: b.block_loop ?? cur.block_loop, warn_task_source: b.warn_task_source ?? cur.warn_task_source, version: cur.version + 1 };
     linkTypes = linkTypes.map((k) => (k.code === cur.code ? next : k));
     return HttpResponse.json(next, tag(next.version));
   }),
-  http.get(`${B}/record-links`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0 }); }),
+  http.get(`${B}/record-links`, ({ request }) => { const g = guard(); if (g) return g; const u = new URL(request.url); return HttpResponse.json({ kind: u.searchParams.get('kind') ?? '', id: u.searchParams.get('id') ?? '', items: [], hidden: 0, source_warnings: [] }); }),
   // ------------------------------------------------------------------ weekly snapshot day (contract 0.15.430, settings review gap 3)
   http.get(`${B}/settings/dashboard/snapshot-schedule`, () => { const g = guard(); if (g) return g; return HttpResponse.json(snapView(), tag(snapState.version)); }),
   http.put(`${B}/settings/dashboard/snapshot-schedule`, async ({ request }) => {
