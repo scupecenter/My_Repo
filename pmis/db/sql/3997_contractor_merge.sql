@@ -1,4 +1,4 @@
--- 3997 (data intake, contractor merge, contract 0.15.3997): merge a duplicate contractor into the one that stays, the way 0823 does for sites. Depends on 0935 (merge_allowed) and 0930.
+-- 3997 (data intake, contractor merge, contract 0.15.3997): merge a duplicate contractor into the one that stays, the way 0823 does for sites. Depends on 3994 (merge_allowed) and 0930.
 --
 -- Nothing is deleted. The duplicate contractor is hidden (is_active = false) and points at the one that stays (merged_into_party_id, merged_at, merged_by); its row and name stay,
 -- so old references keep resolving. Every column that references external_parties(id) is found from the database catalog (contractor_merge_refs), so a register added later is
