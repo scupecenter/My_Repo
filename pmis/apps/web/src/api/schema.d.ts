@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -28359,6 +28359,7 @@ export interface components {
              * @default 8
              */
             digest_hour: number;
+            quiet?: components["schemas"]["NotificationQuietHours"];
             /**
              * @description true = working days come from the work calendar (weekend Friday and Saturday by default, `/settings/weekend-days`) and `work_days` is derived.
              * @default true
@@ -28384,12 +28385,20 @@ export interface components {
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
         };
+        /** @description 0.15.4071 (migration 4071, SET-PROP-11): the organization default quiet hours, in `timezone`; may cross midnight. null (the default) = off. A person with no do-not-disturb schedule of their own follows this window: e-mail written in quiet time is not sent and push waits; the bell always receives. A change is a protected change (System Admin with a step-up), like the digest hour. */
+        NotificationQuietHours: {
+            /** @example 22:00 */
+            from: string;
+            /** @example 07:00 */
+            to: string;
+        } | null;
         /** @description Closed schema. `work_days` is needed only when `work_days_follow_calendar` is false; `columns` may be omitted to keep the current ones. Read-only fields (`name`, `mandatory`) are ignored if echoed back. */
         NotificationPolicyInput: {
             reason: components["schemas"]["Reason"];
             enabled: boolean;
             timezone: string;
             digest_hour: number;
+            quiet?: components["schemas"]["NotificationQuietHours"];
             work_days_follow_calendar: boolean;
             work_days?: number[];
             thresholds: components["schemas"]["NotificationThresholds"];
@@ -28620,6 +28629,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */

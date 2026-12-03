@@ -13,8 +13,8 @@ import { QueryFallback } from '@/components/States';
 import { NotificationEscalationCard } from '@/components/NotificationEscalationCard';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
 
-type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
-const fromPolicy = (p: NotificationPolicy): Draft => ({ enabled: p.enabled, timezone: p.timezone, digest_hour: p.digest_hour, follow: p.work_days_follow_calendar, work_days: p.work_days, thresholds: { ...p.thresholds }, matrix: p.matrix.map((r) => ({ ...r, channels: { ...r.channels }, cells: r.cells.map((c) => ({ ...c })) })) });
+type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; quiet: boolean; quiet_from: string; quiet_to: string; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
+const fromPolicy = (p: NotificationPolicy): Draft => ({ enabled: p.enabled, timezone: p.timezone, digest_hour: p.digest_hour, quiet: p.quiet != null, quiet_from: p.quiet?.from ?? '22:00', quiet_to: p.quiet?.to ?? '07:00', follow: p.work_days_follow_calendar, work_days: p.work_days, thresholds: { ...p.thresholds }, matrix: p.matrix.map((r) => ({ ...r, channels: { ...r.channels }, cells: r.cells.map((c) => ({ ...c })) })) });
 
 export function Notifications() {
   const { t, i18n } = useTranslation();
@@ -27,7 +27,7 @@ export function Notifications() {
   const d = draft ?? fromPolicy(p);
   const ar = i18n.language === 'ar';
   const set = (patch: Partial<Draft>) => setDraft({ ...d, ...patch });
-  const local: Record<string, string> = { ...thresholdErrors(d.thresholds), ...(d.digest_hour === '' || d.digest_hour < 0 || d.digest_hour > 23 ? { '/digest_hour': 'out_of_range' } : {}) };
+  const local: Record<string, string> = { ...thresholdErrors(d.thresholds), ...(d.digest_hour === '' || d.digest_hour < 0 || d.digest_hour > 23 ? { '/digest_hour': 'out_of_range' } : {}), ...(d.quiet && d.quiet_from === d.quiet_to ? { '/quiet': 'invalid' } : {}) };
   const server = fieldErrors(save.error);
   const errs = { ...server, ...local };
   const groups = [...new Set(cat.data.map((c) => c.category))];
@@ -36,7 +36,7 @@ export function Notifications() {
   const setCell = (code: string, c: { kind: 'role' | 'group'; id: string }, on: boolean) =>
     patchRow(code, (r) => ({ ...r, cells: r.cells.some((x) => x.id === c.id) ? r.cells.map((x) => (x.id === c.id ? { ...x, on } : x)) : [...r.cells, { kind: c.kind, id: c.id, on }] }));
   const body = (reason: string) => ({
-    reason, enabled: d.enabled, timezone: d.timezone.trim(), digest_hour: Number(d.digest_hour), work_days_follow_calendar: d.follow, ...(d.follow ? {} : { work_days: d.work_days }),
+    reason, enabled: d.enabled, timezone: d.timezone.trim(), digest_hour: Number(d.digest_hour), quiet: d.quiet ? { from: d.quiet_from, to: d.quiet_to } : null, work_days_follow_calendar: d.follow, ...(d.follow ? {} : { work_days: d.work_days }),
     thresholds: Object.fromEntries(Object.entries(d.thresholds).map(([k, v]) => [k, Number(v)])) as unknown as NotificationThresholds,
     matrix: d.matrix.map(({ type_code, channels, cells }) => ({ type_code, channels, cells })),
   });
@@ -54,6 +54,15 @@ export function Notifications() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="np-follow" checked={d.follow} onChange={(e) => set({ follow: e.target.checked })} />{t('np.follow_calendar')}</label>
           <div className="mt-1 flex flex-wrap gap-3 text-sm">{[0, 1, 2, 3, 4, 5, 6].map((x) => <label key={x} className="flex items-center gap-1"><input type="checkbox" data-testid={`np-day-${x}`} disabled={d.follow} checked={(d.follow ? p.work_days : d.work_days).includes(x)} onChange={(e) => set({ work_days: e.target.checked ? [...d.work_days, x] : d.work_days.filter((y) => y !== x) })} />{t(`weekday.${x}`)}</label>)}</div>
           <FieldErr errs={errs} path="/work_days" />
+        </fieldset>
+        <fieldset><legend className="text-sm font-semibold">{t('np.quiet')}</legend>
+          <p className="text-xs text-mute">{t('np.quiet_note')}</p>
+          <label className="mt-1 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="np-quiet" checked={d.quiet} onChange={(e) => set({ quiet: e.target.checked })} />{t('np.quiet_on')}</label>
+          {d.quiet && <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
+            <label>{t('np.quiet_from')}<input type="time" className="input mt-1 font-normal" dir="ltr" data-testid="np-quiet-from" value={d.quiet_from} onChange={(e) => set({ quiet_from: e.target.value })} /></label>
+            <label>{t('np.quiet_to')}<input type="time" className="input mt-1 font-normal" dir="ltr" data-testid="np-quiet-to" value={d.quiet_to} onChange={(e) => set({ quiet_to: e.target.value })} /></label>
+          </div>}
+          <FieldErr errs={errs} path="/quiet" />
         </fieldset>
       </section>
       <section className="card p-4" data-testid="np-thresholds">

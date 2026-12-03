@@ -37289,6 +37289,7 @@ components:
         enabled: { type: boolean, description: 'Master switch. Mandatory types are still sent when false.' }
         timezone: { type: string, default: Africa/Tripoli, description: 'IANA time zone used for the digest hour and working days.' }
         digest_hour: { type: integer, minimum: 0, maximum: 23, default: 8, description: 'Hour (0-23, in `timezone`) at which the daily digest is sent.' }
+        quiet: { $ref: '#/components/schemas/NotificationQuietHours' }
         work_days_follow_calendar: { type: boolean, default: true, description: 'true = working days come from the work calendar (weekend Friday and Saturday by default, `/settings/weekend-days`) and `work_days` is derived.' }
         work_days: { type: array, uniqueItems: true, minItems: 1, maxItems: 7, items: { type: integer, minimum: 0, maximum: 6 }, default: [0, 1, 2, 3, 4], description: '0 = Sunday. Derived from the calendar when `work_days_follow_calendar`; otherwise this list is used.' }
         thresholds: { $ref: '#/components/schemas/NotificationThresholds' }
@@ -37297,6 +37298,15 @@ components:
         version: { type: integer }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
+    NotificationQuietHours:
+      type: object
+      nullable: true
+      additionalProperties: false
+      required: [from, to]
+      description: '0.15.4071 (migration 4071, SET-PROP-11): the organization default quiet hours, in `timezone`; may cross midnight. null (the default) = off. A person with no do-not-disturb schedule of their own follows this window: e-mail written in quiet time is not sent and push waits; the bell always receives. A change is a protected change (System Admin with a step-up), like the digest hour.'
+      properties:
+        from: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '22:00' }
+        to: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '07:00' }
     NotificationPolicyInput:
       type: object
       additionalProperties: false
@@ -37307,6 +37317,7 @@ components:
         enabled: { type: boolean }
         timezone: { type: string }
         digest_hour: { type: integer, minimum: 0, maximum: 23 }
+        quiet: { $ref: '#/components/schemas/NotificationQuietHours' }
         work_days_follow_calendar: { type: boolean }
         work_days: { type: array, uniqueItems: true, minItems: 1, maxItems: 7, items: { type: integer, minimum: 0, maximum: 6 } }
         thresholds: { $ref: '#/components/schemas/NotificationThresholds' }

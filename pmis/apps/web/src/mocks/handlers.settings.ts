@@ -457,7 +457,7 @@ const summary = () => {
 };
 const changed = (holiday: Holiday) => HttpResponse.json({ holiday, affected_open_tasks: 12, recalculation_job_id: null });
 
-const POLICY_KEYS = ['reason', 'enabled', 'timezone', 'digest_hour', 'work_days_follow_calendar', 'work_days', 'thresholds', 'columns', 'matrix'];
+const POLICY_KEYS = ['reason', 'enabled', 'timezone', 'digest_hour', 'quiet', 'work_days_follow_calendar', 'work_days', 'thresholds', 'columns', 'matrix'];
 const TH: Record<string, [number, number]> = { approval_remind_hours: [4, 168], approval_escalate_days: [1, 30], sla_warning_days_before_max: [0, 30], rate_cap_per_hour: [5, 500], retention_days: [30, 730] };
 
 /** Pure validation of a notification policy body (also unit-tested). */
@@ -466,6 +466,15 @@ export function validatePolicy(b: NotificationPolicyInput & Record<string, unkno
   for (const k of Object.keys(b)) if (!POLICY_KEYS.includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
   if (!tzOk(b.timezone ?? '')) errs.push({ path: '/timezone', code: 'invalid_timezone' });
   if (!int(b.digest_hour, 0, 23)) errs.push({ path: '/digest_hour', code: 'out_of_range' });
+  const q = b.quiet as { from?: string; to?: string } | null | undefined;
+  if (q !== undefined && q !== null) {
+    const tm = (x: unknown) => typeof x === 'string' && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(x);
+    if (typeof q !== 'object') errs.push({ path: '/quiet', code: 'invalid' });
+    else { for (const k of Object.keys(q)) if (k !== 'from' && k !== 'to') errs.push({ path: `/quiet/${k}`, code: 'unknown_key' });
+      if (!tm(q.from)) errs.push({ path: '/quiet/from', code: 'invalid' });
+      if (!tm(q.to)) errs.push({ path: '/quiet/to', code: 'invalid' });
+      if (tm(q.from) && q.from === q.to) errs.push({ path: '/quiet', code: 'invalid' }); }
+  }
   const t = (b.thresholds ?? {}) as Record<string, number>;
   for (const k of Object.keys(t)) if (!TH[k]) errs.push({ path: `/thresholds/${k}`, code: 'unknown_key' });
   for (const [k, [lo, hi]] of Object.entries(TH)) if (!int(t[k], lo, hi)) errs.push({ path: `/thresholds/${k}`, code: t[k] === undefined ? 'required' : 'out_of_range' });
@@ -2664,7 +2673,8 @@ export const settingsHandlers = [
     const errs = validatePolicy(b); if (errs.length) return fields(...errs);
     // Security and system rows and the rate cap are System-Admin-only (no delegate) and need step-up.
     const sensitive = JSON.stringify(b.matrix.filter((m) => ['security', 'system'].includes(CATALOGUE.find((c) => c.code === m.type_code)!.category))) !== JSON.stringify(cur.matrix.filter((m) => ['security', 'system'].includes(CATALOGUE.find((c) => c.code === m.type_code)!.category)).map(({ mandatory: _m, ...x }) => (void _m, x)))
-      || b.thresholds.rate_cap_per_hour !== cur.thresholds.rate_cap_per_hour;
+      || b.thresholds.rate_cap_per_hour !== cur.thresholds.rate_cap_per_hour
+      || JSON.stringify(b.quiet ?? null) !== JSON.stringify((cur as { quiet?: unknown }).quiet ?? null);
     if (sensitive) {
       if (C().actingDelegate) return problem(403, 'delegate_forbidden', 'Only a System Admin acting without delegation may change this');
       if (!stepUpValid()) return stepUp();
