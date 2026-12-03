@@ -101,7 +101,7 @@ export function SiteTaskGantt({ siteId, canCritical, today }: { siteId: string; 
               );
             })}
           </ul>
-          <svg className="pointer-events-none absolute inset-y-0 end-0 start-[10.5rem]" style={{ width: 'calc(100% - 10.5rem)', height: rows.length * ROW }} dir="ltr" aria-hidden="true">
+          <svg className="pointer-events-none absolute inset-y-0 end-0 start-[10.5rem]" style={{ width: 'calc(100% - 10.5rem)', height: rows.length * ROW, direction: 'ltr' }} aria-hidden="true">
             {edges.map((e) => {
               const a = cp.tasks[e.from]!, b = cp.tasks[e.to]!;
               const conflict = bad.has(`${e.from}>${e.to}`);
