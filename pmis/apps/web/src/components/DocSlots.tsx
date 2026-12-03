@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { LoadingSkeleton } from './States';
+import { FormDialog } from './FormDialog';
 import { RequiredMark } from './RequiredMark';
 import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
@@ -241,6 +242,9 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
           <Dialog.Title className="text-lg font-bold">{t('docs.suggest_title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('docs.suggest_help')}</Dialog.Description>
           {loading || !rows ? <LoadingSkeleton rows={3} testid="suggest-loading" /> : (
+    <FormDialog open onClose={onClose} title={t('docs.suggest_title')} description={t('docs.suggest_help')} testid="suggest-dialog" withReason={false} wide
+      submitTestid="suggest-confirm" submitLabel={t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })} disabled={loading || !rows || !rows.some((r) => r.slotId)} onSubmit={() => rows && onUpload(rows.filter((r) => r.slotId))}>
+      {loading || !rows ? <p>{t('common.loading')}</p> : (
             <ul className="space-y-2">
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">
@@ -254,13 +258,7 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
               ))}
             </ul>
           )}
-          <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-accent" data-testid="suggest-confirm" disabled={loading || !rows || !rows.some((r) => r.slotId)} onClick={() => rows && onUpload(rows.filter((r) => r.slotId))}>{t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })}</button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </FormDialog>
   );
 }
 
