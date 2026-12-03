@@ -476,6 +476,7 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.4088 (2026-12-03): task trigger rules - a task completed or overdue opens work (TRG-PROP-3; migration 4088, mirror `db/sql/4088_task_trigger_rules.sql`; spec `docs/plans/specs/task-trigger-rules.md`). Additive. A System Admin manages the rules in Settings (`GET`, `POST /settings/task-trigger-rules`; `PUT /settings/task-trigger-rules/{rule_id}`; off by default, a reason and an audit row on every change) and can run a dry run (`POST /settings/task-trigger-rules/{rule_id}/preview`, writes nothing). When a task is completed or becomes overdue, an enabled rule sends an in-app notice (the ball-in-court holder or the System Admins) or opens a draft in a register through the existing new-draft door with the task's mapped fields; the draft is never submitted or approved by the system. One fire per rule and task ever (the `task_trigger_events` idempotency key), a daily cap per rule, an audit row on every fire, and a `task_trigger_needs_review` audit row instead of a failure when a target register is gone. The overdue sweep is a pausable daily job step. No grant, role, permission or record approval.
 
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
@@ -24704,6 +24705,79 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/task-trigger-rules:
+    get:
+      tags: [settings]
+      operationId: getTaskTriggerRules
+      summary: The task trigger rules, the task definitions and the registers with their fields (0.15.4088)
+      description: 0.15.4088 (migration 4088). System Admin. A task completed or overdue opens work - a notice or a register draft.
+      responses:
+        '200':
+          description: The rules and the pick lists.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskTriggerRulesResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createTaskTriggerRule
+      summary: Declare a task trigger rule (0.15.4088)
+      description: 0.15.4088 (migration 4088). System Admin, with a reason. Off unless `enabled` is true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskTriggerRuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/task-trigger-rules/{rule_id}:
+    put:
+      tags: [settings]
+      operationId: updateTaskTriggerRule
+      summary: Change or switch a task trigger rule (0.15.4088)
+      description: 0.15.4088 (migration 4088). System Admin, with a reason. The event and action of a rule never change.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskTriggerRuleInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/task-trigger-rules/{rule_id}/preview:
+    post:
+      tags: [settings]
+      operationId: previewTaskTriggerRule
+      summary: Dry run of a task trigger rule (0.15.4088)
+      description: 0.15.4088 (migration 4088). System Admin. The tasks that would fire now (at most 200 shown, the total counted). Writes nothing.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The tasks a run would fire for.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TaskTriggerRulePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /me/link-proposals:
     get:
       tags: [settings]
@@ -37996,6 +38070,92 @@ components:
               target_code: {type: [string, 'null']}
               before: {type: [string, 'null']}
               after: {type: [string, 'null']}
+    TaskTriggerRulesResponse:
+      type: object
+      required: [task_defs, registers, from_fields, rules]
+      properties:
+        task_defs:
+          type: array
+          items: {type: object, required: [id, code, name_en], properties: {id: {type: string, format: uuid}, code: {type: string}, name_en: {type: string}, name_ar: {type: string, nullable: true}}}
+        registers:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, fields]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: string, nullable: true}
+              fields:
+                type: array
+                items: {type: object, required: [code, field_type], properties: {code: {type: string}, field_type: {type: string}}}
+        from_fields:
+          type: array
+          items: {type: string, enum: [task_def_title, due_date, actual_date]}
+        rules:
+          type: array
+          items:
+            type: object
+            required: [id, event_kind, action_kind, record_type, map, audience, message, daily_cap, enabled, rev, fired]
+            properties:
+              id: {type: string, format: uuid}
+              event_kind: {type: string, enum: [task_completed, task_overdue]}
+              action_kind: {type: string, enum: [notify, open_draft]}
+              task_def_id: {type: string, format: uuid, nullable: true}
+              task_def: {type: string, nullable: true}
+              target_register: {type: string, nullable: true}
+              record_type: {type: string}
+              map:
+                type: array
+                items: {$ref: '#/components/schemas/TaskTriggerRuleMapEntry'}
+              audience: {type: string, enum: [ball_in_court, system_admin]}
+              message: {type: string}
+              daily_cap: {type: integer}
+              enabled: {type: boolean}
+              rev: {type: integer}
+              fired: {type: integer}
+    TaskTriggerRuleMapEntry:
+      type: object
+      required: [from, to]
+      properties:
+        from: {type: string, enum: [task_def_title, due_date, actual_date]}
+        to: {type: string}
+    TaskTriggerRuleInput:
+      type: object
+      required: [event_kind, action_kind, reason]
+      properties:
+        event_kind: {type: string, enum: [task_completed, task_overdue]}
+        action_kind: {type: string, enum: [notify, open_draft]}
+        task_def_id: {type: string, format: uuid, nullable: true}
+        target_register: {type: string, nullable: true}
+        record_type: {type: string}
+        map:
+          type: array
+          items: {$ref: '#/components/schemas/TaskTriggerRuleMapEntry'}
+        audience: {type: string, enum: [ball_in_court, system_admin]}
+        message: {type: string}
+        daily_cap: {type: integer, minimum: 1, maximum: 500}
+        enabled: {type: boolean}
+        reason: {type: string}
+    TaskTriggerRulePreview:
+      type: object
+      required: [dry_run, total, items, note]
+      properties:
+        dry_run: {type: boolean, enum: [true]}
+        total: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              task_id: {type: string, format: uuid}
+              task_def: {type: string, nullable: true}
+              site_id: {type: string, format: uuid}
+              due_date: {type: string, nullable: true}
+              approved_date: {type: string, nullable: true}
+              state: {type: string}
+              already_fired: {type: boolean}
+        note: {type: string}
     LinkProposal:
       type: object
       required: [id, status, target_register, target_record, target_field, after, created_at]

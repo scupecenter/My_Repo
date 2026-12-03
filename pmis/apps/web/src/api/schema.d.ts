@@ -29177,6 +29177,75 @@ export interface components {
                 after?: string | null;
             }[];
         };
+        TaskTriggerRulesResponse: {
+            task_defs: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+            }[];
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar?: string | null;
+                fields: components["schemas"]["LinkTriggerField"][];
+            }[];
+            from_fields: string[];
+            rules: {
+                /** Format: uuid */
+                id: string;
+                event_kind: string;
+                action_kind: string;
+                /** Format: uuid */
+                task_def_id?: string | null;
+                task_def?: string | null;
+                target_register?: string | null;
+                record_type: string;
+                map: components["schemas"]["TaskTriggerRuleMapEntry"][];
+                audience: string;
+                message: string;
+                daily_cap: number;
+                enabled: boolean;
+                rev: number;
+                fired: number;
+            }[];
+        };
+        TaskTriggerRuleMapEntry: {
+            from: string;
+            to: string;
+        };
+        TaskTriggerRuleInput: {
+            event_kind: string;
+            action_kind: string;
+            /** Format: uuid */
+            task_def_id?: string | null;
+            target_register?: string | null;
+            record_type?: string;
+            map?: components["schemas"]["TaskTriggerRuleMapEntry"][];
+            audience?: string;
+            message?: string;
+            daily_cap?: number;
+            enabled?: boolean;
+            reason: string;
+        };
+        TaskTriggerRulePreview: {
+            /** @enum {boolean} */
+            dry_run: true;
+            total: number;
+            items: {
+                /** Format: uuid */
+                task_id?: string;
+                task_def?: string | null;
+                /** Format: uuid */
+                site_id?: string;
+                due_date?: string | null;
+                approved_date?: string | null;
+                state?: string;
+                already_fired?: boolean;
+            }[];
+            note: string;
+        };
         LinkProposal: {
             /** Format: uuid */
             id: string;

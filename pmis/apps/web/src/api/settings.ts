@@ -797,3 +797,17 @@ export const useSetReminderDays = () => {
     onSettled: () => refresh(qc, 'calendar-reminder-days'),
   });
 }; 
+
+// ------------------------------------------------------- task trigger rules (0.15.4088, migration 4088): a task completed or overdue opens work
+export type TaskTriggerRulesData = import('./schema').components['schemas']['TaskTriggerRulesResponse'];
+export type TaskTriggerRuleInput = import('./schema').components['schemas']['TaskTriggerRuleInput'];
+export type TaskTriggerRulePreview = import('./schema').components['schemas']['TaskTriggerRulePreview'];
+export const useTaskTriggerRules = () => useQuery({ queryKey: ['taskTriggerRules'], queryFn: () => api.get<TaskTriggerRulesData>('/settings/task-trigger-rules') });
+export const useSaveTaskTriggerRule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { id: string | null; body: TaskTriggerRuleInput }>({
+    mutationFn: ({ id, body }) => (id ? api.put(`/settings/task-trigger-rules/${id}`, { body }) : api.post('/settings/task-trigger-rules', { body })),
+    onSettled: () => refresh(qc, 'taskTriggerRules'),
+  });
+};
+export const usePreviewTaskTriggerRule = () => useMutation<TaskTriggerRulePreview, ApiError, string>({ mutationFn: (id) => api.post(`/settings/task-trigger-rules/${id}/preview`, { body: {} }) });
