@@ -31,6 +31,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { MaterialsFlowTab } from './WarehouseFlow';
+import { Button } from '@/components/ui';
 
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
@@ -494,7 +495,7 @@ function GateLog() {
     <div className="space-y-3" data-testid="wh-gate">
       <div className="flex items-center gap-2">
         <p className="text-sm text-mute">{t('wh.gate_note')}</p>
-        <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
+        <Button className="ms-auto" priority="accent" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</Button>
       </div>
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
         <table className="w-full text-sm" data-testid="wh-gate-table">

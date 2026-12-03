@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getNote, NOTE_MAX, setNote } from '@/lib/cardNotes';
 import { cardToCsv, saveText } from '@/lib/dashPrint';
+import { Button } from '@/components/ui';
 
 const CARD = 'section[data-testid^="dash-"], div.card[data-testid^="dash-"], section.card[data-testid]';
 const PRINT_ATTR = 'data-print-card';
@@ -96,7 +97,7 @@ export function CardToolsHost({ userId, filterText, csv = false }: { userId: str
           </label>
           <p className="text-xs text-mute">{t('dash.card_tools.note_hint', { max: NOTE_MAX })}</p>
           <div className="flex gap-1">
-            <button type="button" className="btn btn-accent px-2 py-1 text-xs" data-testid="card-note-save" onClick={save}>{t('common.save')}</button>
+            <Button className="px-2 py-1 text-xs" priority="accent" data-testid="card-note-save" onClick={save}>{t('common.save')}</Button>
             <button type="button" className="btn px-2 py-1 text-xs" onClick={() => setEditing(false)}>{t('common.cancel')}</button>
           </div>
         </div>

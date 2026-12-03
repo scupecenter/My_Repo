@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { savePref } from '@/lib/localPref';
+import { Button } from '@/components/ui';
 
 const STEPS = ['dashboard', 'sites', 'mywork', 'search', 'shortcuts'] as const;
 export const tourKey = (userId: string): string => `tour.done.${userId}`;
@@ -30,7 +31,7 @@ export function QuickTour({ userId }: { userId: string }) {
             <button className="btn" data-testid="tour-skip" onClick={close}>{t('tour.skip')}</button>
             <span className="ms-auto" />
             {i > 0 && <button className="btn" data-testid="tour-back" onClick={() => setI(i - 1)}>{t('tour.back')}</button>}
-            <button className="btn btn-accent" data-testid="tour-next" onClick={() => (last ? close() : setI(i + 1))}>{last ? t('tour.done') : t('tour.next')}</button>
+            <Button priority="accent" data-testid="tour-next" onClick={() => (last ? close() : setI(i + 1))}>{last ? t('tour.done') : t('tour.next')}</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

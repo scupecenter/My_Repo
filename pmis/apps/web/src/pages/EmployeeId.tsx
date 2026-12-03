@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '@/api/client';
+import { Button } from '@/components/ui';
 
 export function EmployeeId() {
   const { t } = useTranslation();
@@ -29,7 +30,7 @@ export function EmployeeId() {
         <label htmlFor="eid" className="block text-sm font-semibold">{t('employeeId.label')}</label>
         <input id="eid" data-testid="employee-id-input" className="input mono" dir="ltr" inputMode="numeric" maxLength={4} value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} />
         {err && <p role="alert" data-testid="employee-id-error" className="text-lateInk">{err}</p>}
-        <button className="btn btn-accent w-full" data-testid="employee-id-submit">{t('employeeId.submit')}</button>
+        <Button type="submit" className="w-full" priority="accent" data-testid="employee-id-submit">{t('employeeId.submit')}</Button>
       </form>
     </div>
   );
