@@ -18,7 +18,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
 const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored'];
@@ -69,7 +69,7 @@ export function ReconciliationPage() {
             <div className="flex flex-wrap items-end gap-2">
               <div>
                 <label htmlFor="mi-file" className="text-sm font-semibold">{t('mi.file')}</label>
-                <input id="mi-file" type="file" accept=".xlsx" data-testid="mi-file" className="input mt-1" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null); }} />
+                <PlainFile onFile={(f) => { setFile(f); setError(null); }} extra={{ id: "mi-file", accept: ".xlsx", testid: "mi-file", className: "input mt-1" }} />
               </div>
               <button className="btn btn-primary" data-testid="mi-upload" disabled={!file || upload.isPending} onClick={send}><FileUp size={16} />{t('mi.upload')}</button>
             </div>

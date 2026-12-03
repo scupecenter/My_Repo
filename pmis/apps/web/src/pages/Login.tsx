@@ -80,7 +80,7 @@ export function Login() {
         {notice && <p role="status" className="flex items-start gap-2 rounded-md bg-accentSoft p-3 text-sm text-accentText" data-testid="login-notice"><Info size={16} className="mt-0.5 shrink-0" aria-hidden />{notice}</p>}
         <div>
           <label className="block text-sm font-semibold" htmlFor="identifier">{t('login.label')}</label>
-          <input id="identifier" data-testid="login-identifier" className="input mt-1 w-full" dir="ltr" autoComplete="username" autoFocus placeholder={t('login.placeholder')} value={id} onChange={(e) => setId(e.target.value)} />
+          <PlainInput type="text" code="login-identifier" value={id} onChange={(nv) => setId(nv)} extra={{ id: "identifier", testid: "login-identifier", className: "input mt-1 w-full", dir: "ltr", autoComplete: "username", autoFocus: true, placeholder: t('login.placeholder') }} />
         </div>
         <PasswordField id="password" label={t('login.password')} testid="login-password" autoComplete="current-password" value={pw} onChange={setPw} />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

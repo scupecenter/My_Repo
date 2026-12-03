@@ -1,8 +1,8 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 5, Pages). Remaining: 257 files, 1094 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 5, Pages). Remaining: 255 files, 1089 raw controls.
 
-Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
@@ -129,23 +129,22 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/studio/Studio.tsx`: 1
 - `pages/settings/studio/StudioClosing.tsx`: 1
 
-### Pages (42 files, 95 controls)
+### Pages (40 files, 90 controls)
 
 - `pages/Register.tsx`: 10
 - `pages/Warehouse.tsx`: 10
 - `pages/Profile.tsx`: 6
 - `pages/Dashboard.tsx`: 4
-- `pages/Reconciliation.tsx`: 4
 - `pages/StatusUpdates.tsx`: 4
-- `pages/Field.tsx`: 3
+- `pages/Reconciliation.tsx`: 3
 - `pages/Templates.tsx`: 3
 - `pages/WarehouseLogistics.tsx`: 3
 - `pages/library/Forms.tsx`: 3
 - `pages/logs/SystemLog.tsx`: 3
 - `pages/AsBuiltItems.tsx`: 2
 - `pages/CompaniesOnboarding.tsx`: 2
+- `pages/Field.tsx`: 2
 - `pages/InviteAccept.tsx`: 2
-- `pages/Matrix.tsx`: 2
 - `pages/NewSite.tsx`: 2
 - `pages/SecurityLog.tsx`: 2
 - `pages/Sites.tsx`: 2
@@ -159,10 +158,9 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/Capacity.tsx`: 1
 - `pages/ChangePassword.tsx`: 1
 - `pages/Delegation.tsx`: 1
-- `pages/ForgotPassword.tsx`: 1
 - `pages/Inbox.tsx`: 1
 - `pages/IntakeReview.tsx`: 1
-- `pages/Login.tsx`: 1
+- `pages/Matrix.tsx`: 1
 - `pages/MyLabels.tsx`: 1
 - `pages/OnlineNow.tsx`: 1
 - `pages/Profiles.tsx`: 1
