@@ -40,8 +40,14 @@ describe('job engine (3060)', () => {
     await db.query('BEGIN');
     await beginAs(db, userId);
     await refuse(`SELECT admin_save_job_engine(true, 'switch it on for a trial', NULL)`);
-    await refuse(`UPDATE settings SET value = '{"enabled": true, "rev": 9}'::jsonb WHERE key = 'jobs.engine'`);
+    // a direct write is refused for the application role (the guard 0072 lets only the definer path and the migration role write the key);
+    // the test connection is a member of the migration role, so the write is tried as the application role, as the other guarded-key tests do
+    await refuse(`SET LOCAL ROLE pmis_app; UPDATE settings SET value = '{"enabled": true, "rev": 9}'::jsonb WHERE key = 'jobs.engine'`);
+    await refuse(`SET LOCAL ROLE pmis_app; DELETE FROM settings WHERE key = 'jobs.engine'`);
     await db.query('ROLLBACK');
+
+    const trg = await db.query(`SELECT tgname FROM pg_trigger WHERE tgrelid = 'settings'::regclass AND tgname LIKE 'b_settings_jobs_engine%' ORDER BY tgname`);
+    expect(trg.rows.map((r) => r.tgname)).toEqual(['b_settings_jobs_engine', 'b_settings_jobs_engine_delete', 'b_settings_jobs_engine_update']);
 
     await db.query('BEGIN');
     await beginAs(db, adminId);
