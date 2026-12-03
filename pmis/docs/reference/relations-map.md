@@ -340,3 +340,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 
 **Reset and self-service caps (Settings > Security > Limits, migration 4007).** No table. Ten entries of `ops_limits_catalogue()` (setting `ops.limits`, `PUT /settings/ops-limits`): `reset.*` read by `password-reset.service.ts`, `self.*_per_minute` read by `auth.service.ts` (password change) and `profile.service.ts` (e-mail, phone, verify, two-factor) through `limit()`.
+
+**Reset link, outbound retry and backup alert limits (Settings > Security > Limits, migration 4010).** No table. Six entries of `ops_limits_catalogue()` (setting `ops.limits`, `PUT /settings/ops-limits`) read through `ops_limit()` by `auth_pwreset_request`, `outbound_claim`, `outbound_mark` and `backup_missing_check`; the reset e-mail text reads the same limit through `limit()`.

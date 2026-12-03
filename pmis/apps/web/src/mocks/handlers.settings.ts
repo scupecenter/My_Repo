@@ -337,6 +337,12 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'self.email_verify_resend_per_minute', group: 'sessions', unit: 'per_minute', default: 3, min: 1, max: 100 },
   { key: 'self.email_verify_per_minute', group: 'sessions', unit: 'per_minute', default: 10, min: 1, max: 100 },
   { key: 'self.two_factor_per_minute', group: 'sessions', unit: 'per_minute', default: 10, min: 1, max: 100 },
+  { key: 'reset.link_minutes', group: 'sessions', unit: 'minutes', default: 30, min: 5, max: 1440 },
+  { key: 'reset.cooldown_minutes', group: 'sessions', unit: 'minutes', default: 2, min: 1, max: 60 },
+  { key: 'outbound.lease_minutes', group: 'rates', unit: 'minutes', default: 2, min: 1, max: 30 },
+  { key: 'outbound.retry_first_minutes', group: 'rates', unit: 'minutes', default: 1, min: 1, max: 60 },
+  { key: 'outbound.retry_later_minutes', group: 'rates', unit: 'minutes', default: 5, min: 1, max: 1440 },
+  { key: 'backup.alert_hours', group: 'rates', unit: 'hours', default: 24, min: 1, max: 168 },
 ];
 const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { stored: {}, version: 1, updated_at: null, updated_by: null };

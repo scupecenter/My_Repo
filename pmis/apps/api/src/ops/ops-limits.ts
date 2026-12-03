@@ -38,6 +38,13 @@ export const OPS_LIMIT_DEFAULTS = {
   'self.email_verify_resend_per_minute': 3,
   'self.email_verify_per_minute': 10,
   'self.two_factor_per_minute': 10,
+  // 4010: reset link, outbound retry and backup alert windows
+  'reset.link_minutes': 30,
+  'reset.cooldown_minutes': 2,
+  'outbound.lease_minutes': 2,
+  'outbound.retry_first_minutes': 1,
+  'outbound.retry_later_minutes': 5,
+  'backup.alert_hours': 24,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;

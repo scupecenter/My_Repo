@@ -134,6 +134,20 @@ describe('reset and self-service caps (migration 4007)', () => {
   });
 });
 
+describe('reset link, outbound retry and backup alert limits (migration 4010)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['reset.link_minutes', 'reset.cooldown_minutes', 'outbound.lease_minutes', 'outbound.retry_first_minutes', 'outbound.retry_later_minutes', 'backup.alert_hours'].map((k) => byKey[k]?.value)).toEqual([30, 2, 2, 1, 5, 24]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'reset.link_minutes': 1 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'backup.alert_hours': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'reset.link_minutes': 45, 'backup.alert_hours': 48 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
