@@ -37,13 +37,7 @@ export function FinanceReadersPanel() {
         {cur.roles.map((r) => (
           <li key={r.code}>
             <label className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                data-testid={`dsettings-finance-role-${r.code}`}
-                checked={v.roles.includes(r.code)}
-                disabled={ro}
-                onChange={() => toggle(r.code)}
-              />
+              <PlainInput type="yes_no" code="field" value={(v.roles.includes(r.code)) ? 'true' : ''} onChange={() => toggle(r.code)} disabled={ro} extra={{ testid: `dsettings-finance-role-${r.code}` }} />
               {i18n.language === "ar" && r.name_ar ? r.name_ar : r.name_en}
             </label>
           </li>

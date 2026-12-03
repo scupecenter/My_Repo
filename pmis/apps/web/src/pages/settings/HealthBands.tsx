@@ -5,6 +5,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** The edge values of the health index bands. A band edge is a whole number; green is above amber, red is everything below amber. */
 export function bandsInvalid(green: number, amber: number): boolean {
@@ -60,27 +61,11 @@ export function HealthBands() {
       <div className="flex flex-wrap items-end gap-4">
         <label className="block text-sm">
           {t("healthBands.green")}
-          <input
-            type="number"
-            min={1}
-            max={100}
-            className="input mt-1 w-28"
-            data-testid="health-bands-green"
-            value={cur.green}
-            onChange={(e) => setDraft({ ...cur, green: e.target.value })}
-          />
+          <PlainInput type="number" code="health-bands-green" value={String((cur.green) ?? '')} onChange={(nv) => setDraft({ ...cur, green: nv })} extra={{ min: 1, max: 100, className: "input mt-1 w-28", testid: "health-bands-green" }} />
         </label>
         <label className="block text-sm">
           {t("healthBands.amber")}
-          <input
-            type="number"
-            min={0}
-            max={99}
-            className="input mt-1 w-28"
-            data-testid="health-bands-amber"
-            value={cur.amber}
-            onChange={(e) => setDraft({ ...cur, amber: e.target.value })}
-          />
+          <PlainInput type="number" code="health-bands-amber" value={String((cur.amber) ?? '')} onChange={(nv) => setDraft({ ...cur, amber: nv })} extra={{ min: 0, max: 99, className: "input mt-1 w-28", testid: "health-bands-amber" }} />
         </label>
         <p className="text-sm text-mute" data-testid="health-bands-red">
           {t("healthBands.red", { amber: Number.isFinite(a) ? a : "" })}

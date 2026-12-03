@@ -1,12 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 2, Settings screens B). Remaining: 261 files, 1093 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 2, Settings screens B). Remaining: 248 files, 1041 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (119 files, 580 controls)
+### Settings screens (106 files, 528 controls)
 
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
@@ -17,11 +17,9 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/studio/StudioAddColumn.tsx`: 12
 - `pages/settings/studio/StudioForms.tsx`: 12
 - `pages/settings/ExportSchedules.tsx`: 11
-- `pages/settings/LoginScreenSettings.tsx`: 11
 - `pages/settings/SlaRules.tsx`: 11
 - `pages/settings/wf/Conditions.tsx`: 11
 - `pages/settings/Calendar.tsx`: 9
-- `pages/settings/InterfaceSettings.tsx`: 9
 - `pages/settings/SlaRuleAdmin.tsx`: 9
 - `pages/settings/WeightSets.tsx`: 9
 - `pages/settings/CompanyDocumentTypes.tsx`: 8
@@ -46,15 +44,11 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/studio/StudioColumns.tsx`: 6
 - `pages/settings/studio/StudioReview.tsx`: 6
 - `pages/settings/ContractorRules.tsx`: 5
-- `pages/settings/GuestAccess.tsx`: 5
-- `pages/settings/Imports.tsx`: 5
 - `pages/settings/TeamScopeMatch.tsx`: 5
 - `pages/settings/DisplaySettings.tsx`: 4
 - `pages/settings/FieldPwaSettings.tsx`: 4
-- `pages/settings/FinanceHubSettings.tsx`: 4
-- `pages/settings/GoalsSettings.tsx`: 4
-- `pages/settings/LinkTriggers.tsx`: 4
-- `pages/settings/MatrixSimulate.tsx`: 4
+- `pages/settings/InterfaceSettings.tsx`: 4
+- `pages/settings/LoginScreenSettings.tsx`: 4
 - `pages/settings/RegisterLinksPanel.tsx`: 4
 - `pages/settings/Rules.tsx`: 4
 - `pages/settings/StructurePolicyCard.tsx`: 4
@@ -67,12 +61,11 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/DataHubSettings.tsx`: 3
 - `pages/settings/DocumentMarksSettings.tsx`: 3
 - `pages/settings/FormTemplates.tsx`: 3
-- `pages/settings/Identity.tsx`: 3
+- `pages/settings/GoalsSettings.tsx`: 3
 - `pages/settings/LinkFills.tsx`: 3
-- `pages/settings/MapSettings.tsx`: 3
+- `pages/settings/LinkTriggers.tsx`: 3
+- `pages/settings/MatrixSimulate.tsx`: 3
 - `pages/settings/MeasureRuleEditor.tsx`: 3
-- `pages/settings/MotionSettings.tsx`: 3
-- `pages/settings/OpenRecordSettings.tsx`: 3
 - `pages/settings/ProgressRag.tsx`: 3
 - `pages/settings/RecycleBin.tsx`: 3
 - `pages/settings/SiteMerge.tsx`: 3
@@ -87,16 +80,11 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/DashNumberFormatSettings.tsx`: 2
 - `pages/settings/DashPrintSettings.tsx`: 2
 - `pages/settings/DuplicateRows.tsx`: 2
-- `pages/settings/FinanceBudgets.tsx`: 2
 - `pages/settings/GecolOrderWarnings.tsx`: 2
-- `pages/settings/HealthBands.tsx`: 2
+- `pages/settings/Identity.tsx`: 2
 - `pages/settings/IssueTaskMap.tsx`: 2
-- `pages/settings/LoginPage.tsx`: 2
 - `pages/settings/MailPolicy.tsx`: 2
 - `pages/settings/MatrixCoverage.tsx`: 2
-- `pages/settings/MediaSettings.tsx`: 2
-- `pages/settings/NewDeviceCode.tsx`: 2
-- `pages/settings/NumberSequences.tsx`: 2
 - `pages/settings/RegisterRulesPanel.tsx`: 2
 - `pages/settings/Retention.tsx`: 2
 - `pages/settings/SecurityLocks.tsx`: 2
@@ -106,15 +94,14 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/AccessReview.tsx`: 1
 - `pages/settings/ConfigChanges.tsx`: 1
 - `pages/settings/CurveSource.tsx`: 1
-- `pages/settings/FinanceReadersPanel.tsx`: 1
+- `pages/settings/FinanceBudgets.tsx`: 1
 - `pages/settings/ForecastMethod.tsx`: 1
 - `pages/settings/ForecastWindow.tsx`: 1
+- `pages/settings/GuestAccess.tsx`: 1
 - `pages/settings/HomeScreenCard.tsx`: 1
+- `pages/settings/Imports.tsx`: 1
 - `pages/settings/ItemColumns.tsx`: 1
-- `pages/settings/KanbanWip.tsx`: 1
-- `pages/settings/MediaGeoSettings.tsx`: 1
-- `pages/settings/Notifications.tsx`: 1
-- `pages/settings/OpsLimits.tsx`: 1
+- `pages/settings/NumberSequences.tsx`: 1
 - `pages/settings/PartyTypeMap.tsx`: 1
 - `pages/settings/Passkeys.tsx`: 1
 - `pages/settings/RegisterStatePanel.tsx`: 1

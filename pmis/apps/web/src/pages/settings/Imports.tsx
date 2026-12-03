@@ -47,7 +47,7 @@ function UploadPolicy() {
       <fieldset className="space-y-2" disabled={!cur.can_edit}>
         {cur.policies.map((p) => (
           <label key={p} className="flex items-start gap-2 text-sm">
-            <input type="radio" name="upload-policy" className="mt-1" data-testid={`upload-policy-${p}`} checked={pick === p} onChange={() => setDraft(p)} />
+            <PlainInput type="radio" code="field" value={(pick === p) ? 'true' : ''} onChange={() => setDraft(p)} extra={{ name: "upload-policy", className: "mt-1", testid: `upload-policy-${p}` }} />
             <span><span className="font-semibold">{t(`importsSettings.policy_${p}`)}</span><br /><span className="text-mute">{t(`importsSettings.policy_${p}_hint`)}</span></span>
           </label>
         ))}
@@ -88,8 +88,7 @@ function MatchSettings() {
   const dirty = draft !== null && !invalid && (a !== cur.auto || r !== cur.review || g !== cur.gap);
   const field = (key: 'auto' | 'review' | 'gap', min: number, max: number) => (
     <label className="text-sm" key={key}>{t(`importsSettings.match_${key}`)}
-      <input className="input mt-1 block w-24" type="number" inputMode="numeric" min={min} max={max} step={1} dir="ltr" data-testid={`match-${key}`} value={v[key]} disabled={!cur.can_edit}
-        onChange={(e) => setDraft({ ...v, [key]: e.target.value })} />
+      <PlainInput type="number" code="field" value={String((v[key]) ?? '')} onChange={(nv) => setDraft({ ...v, [key]: nv })} disabled={!cur.can_edit} extra={{ className: "input mt-1 block w-24", inputMode: "numeric", min: min, max: max, step: 1, dir: "ltr", testid: `match-${key}` }} />
     </label>
   );
   const list = names.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 50);
@@ -159,8 +158,7 @@ function ImportsThreshold() {
       <div>
         <label htmlFor="imports-async-rows" className="text-sm font-semibold">{t('importsSettings.field')}</label>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <input id="imports-async-rows" className="input w-28" type="number" inputMode="numeric" min={MIN} max={MAX} step={1} dir="ltr" data-testid="imports-async-rows"
-            value={text} disabled={!cur.can_edit} aria-invalid={invalid} aria-describedby="imports-async-rows-hint" onChange={(e) => setDraft(e.target.value)} />
+          <PlainInput type="number" code="imports-async-rows" value={String((text) ?? '')} onChange={(nv) => setDraft(nv)} disabled={!cur.can_edit} extra={{ id: "imports-async-rows", className: "input w-28", inputMode: "numeric", min: MIN, max: MAX, step: 1, dir: "ltr", testid: "imports-async-rows", 'aria-invalid': invalid, 'aria-describedby': "imports-async-rows-hint" }} />
           <span className="text-sm text-mute">{t('importsSettings.rows')}</span>
         </div>
         <p id="imports-async-rows-hint" className="mt-1 text-xs text-mute" data-testid="imports-async-rows-hint">{t('importsSettings.hint', { min: MIN, max: MAX, def: cur.default_async_rows })}</p>
@@ -211,8 +209,7 @@ export function TemplateNoticeCard() {
       <div>
         <label htmlFor="tplnotice-days" className="text-sm font-semibold">{t('tplNoticeSettings.days')}</label>
         <div className="mt-1 flex items-center gap-2">
-          <input id="tplnotice-days" className="input w-24" type="number" min={cur.min} max={cur.max} step={1} dir="ltr" data-testid="tplnotice-days" value={text} disabled={!cur.can_edit || !enabled}
-            aria-invalid={invalid} onChange={(e) => setDays(e.target.value)} />
+          <PlainInput type="number" code="tplnotice-days" value={String((text) ?? '')} onChange={(nv) => setDays(nv)} disabled={!cur.can_edit || !enabled} extra={{ id: "tplnotice-days", className: "input w-24", min: cur.min, max: cur.max, step: 1, dir: "ltr", testid: "tplnotice-days", 'aria-invalid': invalid }} />
           <span className="text-sm text-mute">{t('tplNoticeSettings.unit')}</span>
         </div>
         <p className="mt-1 text-xs text-mute">{t('tplNoticeSettings.hint', { min: cur.min, max: cur.max, def: cur.default_days })}</p>

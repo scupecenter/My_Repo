@@ -49,7 +49,7 @@ export function Notifications() {
         <p className="text-xs text-mute">{t('np.enabled_note')}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm font-semibold">{t('np.timezone')}<PlainInput type="text" code="np-timezone" value={d.timezone} onChange={(nv) => set({ timezone: nv })} extra={{ className: "input mt-1 font-normal", dir: "ltr", testid: "np-timezone" }} /><FieldErr errs={errs} path="/timezone" /></label>
-          <label className="text-sm font-semibold">{t('np.digest_hour')}<input type="number" min={0} max={23} className="input mt-1 font-normal" data-testid="np-digest" value={d.digest_hour} onChange={(e) => set({ digest_hour: e.target.value === '' ? '' : Number(e.target.value) })} /><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
+          <label className="text-sm font-semibold">{t('np.digest_hour')}<PlainInput type="number" code="np-digest" value={String((d.digest_hour) ?? '')} onChange={(nv) => set({ digest_hour: nv === '' ? '' : Number(nv) })} extra={{ min: 0, max: 23, className: "input mt-1 font-normal", testid: "np-digest" }} /><span className="text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 23 })}</span><FieldErr errs={errs} path="/digest_hour" /></label>
         </div>
         <fieldset><legend className="text-sm font-semibold">{t('np.work_days')}</legend>
           <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="np-follow" value={(d.follow) ? 'true' : ''} onChange={(nv) => set({ follow: (nv === 'true') })} extra={{ testid: "np-follow" }} />{t('np.follow_calendar')}</label>

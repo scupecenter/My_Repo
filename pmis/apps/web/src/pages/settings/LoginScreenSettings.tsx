@@ -51,11 +51,11 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('loginPage.layout')}>
           {(['split', 'single'] as const).map((l) => (
             <label key={l} className={`chip cursor-pointer border ${v.layout === l ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-layout-${l}`}>
-              <input type="radio" name="lp-layout" className="sr-only" checked={v.layout === l} disabled={ro} onChange={() => patch({ layout: l })} />{t(`loginPage.layout_${l}`)}
+              <PlainInput type="radio" code="field" value={(v.layout === l) ? 'true' : ''} onChange={() => patch({ layout: l })} disabled={ro} extra={{ name: "lp-layout", className: "sr-only" }} />{t(`loginPage.layout_${l}`)}
             </label>))}
           {v.layout === 'split' && (['start', 'end'] as const).map((s) => (
             <label key={s} className={`chip cursor-pointer border ${v.panel_side === s ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-side-${s}`}>
-              <input type="radio" name="lp-side" className="sr-only" checked={v.panel_side === s} disabled={ro} onChange={() => patch({ panel_side: s })} />{t(`loginPage.side_${s}`)}
+              <PlainInput type="radio" code="field" value={(v.panel_side === s) ? 'true' : ''} onChange={() => patch({ panel_side: s })} disabled={ro} extra={{ name: "lp-side", className: "sr-only" }} />{t(`loginPage.side_${s}`)}
             </label>))}
         </div>
       </fieldset>
@@ -81,7 +81,7 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('loginPage.bg')}>
           {(['graphic', 'images'] as const).map((m) => (
             <label key={m} className={`chip cursor-pointer border ${v.bg_mode === m ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-bgmode-${m}`}>
-              <input type="radio" name="lp-bgmode" className="sr-only" checked={v.bg_mode === m} disabled={ro} onChange={() => patch({ bg_mode: m })} />{t(`loginPage.bgmode_${m}`)}
+              <PlainInput type="radio" code="field" value={(v.bg_mode === m) ? 'true' : ''} onChange={() => patch({ bg_mode: m })} disabled={ro} extra={{ name: "lp-bgmode", className: "sr-only" }} />{t(`loginPage.bgmode_${m}`)}
             </label>))}
         </div>
         {v.bg_mode === 'images' && (
@@ -93,15 +93,15 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
                   {(['fade', 'slide', 'zoom'] as const).map((x) => <option key={x} value={x}>{t(`loginPage.transition_${x}`)}</option>)}
                 </select></label>
               <label className="block text-sm font-semibold">{t('loginPage.bg_interval')}
-                <input type="number" min={3} max={60} className="input mt-1 w-full" data-testid="lp-bg-interval" disabled={ro} value={v.bg_interval_s} onChange={(e) => patch({ bg_interval_s: Number(e.target.value) })} /></label>
+                <PlainInput type="number" code="lp-bg-interval" value={String((v.bg_interval_s) ?? '')} onChange={(nv) => patch({ bg_interval_s: Number(nv) })} disabled={ro} extra={{ min: 3, max: 60, className: "input mt-1 w-full", testid: "lp-bg-interval" }} /></label>
               <label className="block text-sm font-semibold">{t('loginPage.overlay_opacity')}
-                <input type="number" min={0} max={80} className="input mt-1 w-full" data-testid="lp-overlay-opacity" disabled={ro} value={v.overlay_opacity} onChange={(e) => patch({ overlay_opacity: Number(e.target.value) })} /></label>
+                <PlainInput type="number" code="lp-overlay-opacity" value={String((v.overlay_opacity) ?? '')} onChange={(nv) => patch({ overlay_opacity: Number(nv) })} disabled={ro} extra={{ min: 0, max: 80, className: "input mt-1 w-full", testid: "lp-overlay-opacity" }} /></label>
             </div>
             <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('loginPage.overlay_color')}>
               <span className="text-sm font-semibold">{t('loginPage.overlay_color')}</span>
               {COLORS.map((c) => (
                 <label key={c} className={`chip cursor-pointer gap-1 border ${v.overlay_color === c ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-overlay-${c}`}>
-                  <input type="radio" name="lp-overlay" className="sr-only" checked={v.overlay_color === c} disabled={ro} onChange={() => patch({ overlay_color: c })} />
+                  <PlainInput type="radio" code="field" value={(v.overlay_color === c) ? 'true' : ''} onChange={() => patch({ overlay_color: c })} disabled={ro} extra={{ name: "lp-overlay", className: "sr-only" }} />
                   <span className="inline-block h-3 w-3 rounded-full border border-line" style={{ background: OVERLAY_COLORS[c] }} aria-hidden />{t(`loginPage.color_${c}`)}
                 </label>))}
             </div>
@@ -182,7 +182,7 @@ export function LoginPreviewDialog({ draft, cur, onClose }: { draft: LoginPagePu
     <div className="flex gap-1" role="radiogroup" aria-label={name}>
       {opts.map((o) => (
         <label key={o} className={`chip cursor-pointer border ${val === o ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-prev-${name}-${o}`}>
-          <input type="radio" name={`lp-prev-${name}`} className="sr-only" checked={val === o} onChange={() => set(o)} />{label(o)}
+          <PlainInput type="radio" code="field" value={(val === o) ? 'true' : ''} onChange={() => set(o)} extra={{ name: `lp-prev-${name}`, className: "sr-only" }} />{label(o)}
         </label>))}
     </div>);
   return (

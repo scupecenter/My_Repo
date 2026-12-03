@@ -75,8 +75,7 @@ export function Identity() {
                 className={`card flex cursor-pointer flex-col gap-2 p-3 ${on ? 'ring-2 ring-accent' : ''} ${ro ? 'cursor-default' : ''}`}>
                 <BrandPreview brand={b} />
                 <span className="flex items-center gap-2">
-                  <input type="radio" name="identity-default" value={b} checked={on} disabled={ro} data-testid={`identity-default-${b}`}
-                    onChange={() => setDraft({ ...v, brand: b })} />
+                  <PlainInput type="radio" code="field" value={(on) ? 'true' : ''} onChange={() => setDraft({ ...v, brand: b })} disabled={ro} extra={{ name: "identity-default", testid: `identity-default-${b}` }} />
                   <span className="font-semibold">{t(`brand.${b}`)}</span>
                   {b === cur.default_brand && <span className="chip bg-accentSoft text-accentText" data-testid={`identity-current-${b}`}>{t('identity.in_force')}</span>}
                 </span>

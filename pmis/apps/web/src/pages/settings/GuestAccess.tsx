@@ -61,8 +61,8 @@ export function GuestAccess() {
           <span><span className="font-semibold">{t('guestaccess.enable')}</span><span className="block text-xs text-mute">{t('guestaccess.enable_note')}</span></span>
         </label>
         <div className="flex flex-wrap gap-3 text-sm">
-          <label>{t('guestaccess.max_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="guest-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
-          <label>{t('guestaccess.default_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="guest-default" value={v.def} onChange={(e) => setDraft({ ...v, def: Number(e.target.value) })} /></label>
+          <label>{t('guestaccess.max_days')}<PlainInput type="number" code="guest-max" value={String((v.max) ?? '')} onChange={(nv) => setDraft({ ...v, max: Number(nv) })} extra={{ min: 1, max: 365, className: "input ms-2 w-24", testid: "guest-max" }} /></label>
+          <label>{t('guestaccess.default_days')}<PlainInput type="number" code="guest-default" value={String((v.def) ?? '')} onChange={(nv) => setDraft({ ...v, def: Number(nv) })} extra={{ min: 1, max: 365, className: "input ms-2 w-24", testid: "guest-default" }} /></label>
         </div>
         <button className="btn btn-accent" data-testid="guest-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('guestaccess.save')}</button>
       </div>
@@ -88,7 +88,7 @@ export function GuestAccess() {
           ))}
         </fieldset>
         <div className="flex flex-wrap gap-3 text-sm">
-          <label>{t('guestaccess.days')}<input type="number" min={1} max={cur.max_days} className="input ms-2 w-24" data-testid="guest-days" disabled={!cur.enabled} value={d} onChange={(e) => setDays(Number(e.target.value))} /></label>
+          <label>{t('guestaccess.days')}<PlainInput type="number" code="guest-days" value={String((d) ?? '')} onChange={(nv) => setDays(Number(nv))} disabled={!cur.enabled} extra={{ min: 1, max: cur.max_days, className: "input ms-2 w-24", testid: "guest-days" }} /></label>
           <label>{t('guestaccess.note_field')}<PlainInput type="text" code="guest-note" value={note} onChange={(nv) => setNote(nv)} disabled={!cur.enabled} extra={{ className: "input ms-2 w-64", testid: "guest-note", maxLength: 500 }} /></label>
         </div>
         <button className="btn btn-accent" data-testid="guest-create" disabled={!canCreate} onClick={() => setPending({ kind: 'create' })}>{t('guestaccess.create_btn')}</button>
@@ -139,7 +139,7 @@ export function GuestAccess() {
       {pending?.kind === 'extend' && (
         <FormDialog open onClose={close} testid="guest-dialog" title={t('guestaccess.extend')} busy={extend.isPending} error={err(extend)}
           onSubmit={(reason) => extend.mutate({ user_id: pending.id, expires_at: new Date(Date.now() + extDays * 86_400_000).toISOString(), reason }, { onSuccess: () => { toast(t('settings.audited')); close(); } })}>
-          <label className="text-sm">{t('guestaccess.extend_days')}<input type="number" min={1} max={cur.max_days} className="input ms-2 w-24" data-testid="guest-extend-days" value={extDays} onChange={(e) => setExtDays(Number(e.target.value))} /></label>
+          <label className="text-sm">{t('guestaccess.extend_days')}<PlainInput type="number" code="guest-extend-days" value={String((extDays) ?? '')} onChange={(nv) => setExtDays(Number(nv))} extra={{ min: 1, max: cur.max_days, className: "input ms-2 w-24", testid: "guest-extend-days" }} /></label>
           <p className="text-sm text-mute">{t('guestaccess.confirm_extend', { max: cur.max_days })}</p>
         </FormDialog>
       )}

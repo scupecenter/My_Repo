@@ -57,7 +57,7 @@ export function MapSettings() {
           {ZOOMS.map((z) => (
             <label key={z.key} className="block text-sm">
               <span className="font-semibold">{t(`maps.${z.key}`)}</span>
-              <input type="number" className="input mt-1 w-24" disabled={!can} min={z.min} max={z.max} data-testid={`maps-${z.key}`} value={v[z.key]} onChange={(e) => setF({ ...v, [z.key]: Number(e.target.value) })} />
+              <PlainInput type="number" code="field" value={String((v[z.key]) ?? '')} onChange={(nv) => setF({ ...v, [z.key]: Number(nv) })} disabled={!can} extra={{ className: "input mt-1 w-24", min: z.min, max: z.max, testid: `maps-${z.key}` }} />
               <FieldErr errs={errs} path={`/sections/map/${z.key}`} />
             </label>
           ))}
@@ -65,10 +65,10 @@ export function MapSettings() {
         {zoomBad && <p role="alert" className="text-xs text-lateInk" data-testid="maps-zoom-bad">{t('maps.zoom_bad')}</p>}
         <div className="flex flex-wrap gap-4">
           <label className="block text-sm"><span className="font-semibold">{t('maps.center_lat')}</span>
-            <input type="number" step="0.0001" className="input mt-1 w-32" disabled={!can} min={-85} max={85} data-testid="maps-center-lat" value={v.center_lat} onChange={(e) => setF({ ...v, center_lat: Number(e.target.value) })} />
+            <PlainInput type="number" code="maps-center-lat" value={String((v.center_lat) ?? '')} onChange={(nv) => setF({ ...v, center_lat: Number(nv) })} disabled={!can} extra={{ step: "0.0001", className: "input mt-1 w-32", min: -85, max: 85, testid: "maps-center-lat" }} />
             <FieldErr errs={errs} path="/sections/map/center_lat" /></label>
           <label className="block text-sm"><span className="font-semibold">{t('maps.center_lon')}</span>
-            <input type="number" step="0.0001" className="input mt-1 w-32" disabled={!can} min={-180} max={180} data-testid="maps-center-lon" value={v.center_lon} onChange={(e) => setF({ ...v, center_lon: Number(e.target.value) })} />
+            <PlainInput type="number" code="maps-center-lon" value={String((v.center_lon) ?? '')} onChange={(nv) => setF({ ...v, center_lon: Number(nv) })} disabled={!can} extra={{ step: "0.0001", className: "input mt-1 w-32", min: -180, max: 180, testid: "maps-center-lon" }} />
             <FieldErr errs={errs} path="/sections/map/center_lon" /></label>
         </div>
         <label className="block text-sm">

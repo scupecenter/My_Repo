@@ -72,8 +72,7 @@ export function InterfaceSettings() {
         </div>
         <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="ui-new-enabled" value={(v.new_badge.enabled) ? 'true' : ''} onChange={(nv) => set('new_badge', { enabled: (nv === 'true') })} disabled={!can} extra={{ testid: "ui-new-enabled" }} />{t('ui.new_enabled')}</label>
         <label className="block text-sm font-semibold">{t('ui.new_days')}
-          <input type="number" min={1} max={90} disabled={!can || !v.new_badge.enabled} className="input mt-1 w-28 font-normal" data-testid="ui-new-days" value={v.new_badge.days}
-            onChange={(e) => set('new_badge', { days: e.target.value === '' ? 0 : Number(e.target.value) })} />
+          <PlainInput type="number" code="ui-new-days" value={String((v.new_badge.days) ?? '')} onChange={(nv) => set('new_badge', { days: nv === '' ? 0 : Number(nv) })} disabled={!can || !v.new_badge.enabled} extra={{ min: 1, max: 90, className: "input mt-1 w-28 font-normal", testid: "ui-new-days" }} />
           <span className="block text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 90 })}</span>
           <FieldErr errs={errs} path="/sections/new_badge/days" />
         </label>
@@ -146,8 +145,7 @@ export function InterfaceSettings() {
           </label>
         ))}
         <label className="block text-sm font-semibold" title={t('ui.dd_interval_hint')}>{t('ui.dd_interval')}
-          <input type="number" min={1} max={120} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-dd-interval" value={v.derived_dates?.equipment_interval_months ?? 12}
-            onChange={(e) => set('derived_dates', { equipment_interval_months: Number(e.target.value) })} />
+          <PlainInput type="number" code="ui-dd-interval" value={String(v.derived_dates?.equipment_interval_months ?? 12)} onChange={(nv) => set('derived_dates', { equipment_interval_months: Number(nv) })} disabled={!can} extra={{ min: 1, max: 120, className: "input mt-1 w-28 font-normal", testid: "ui-dd-interval" }} />
           <span className="block text-xs font-normal text-mute">{t('ui.dd_interval_hint')}</span>
           <FieldErr errs={errs} path="/sections/derived_dates/equipment_interval_months" />
         </label>
@@ -160,7 +158,7 @@ export function InterfaceSettings() {
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold"><PlainInput type="yes_no" code="ui-my-day-enabled" value={(v.my_day?.enabled !== false) ? 'true' : ''} onChange={(nv) => set('my_day', { ...v.my_day, enabled: (nv === 'true') })} disabled={!can} extra={{ testid: "ui-my-day-enabled" }} />{t('ui.my_day_enabled')}</label>
         <label className="block text-sm font-semibold">{t('ui.my_day_change_days')}
-          <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
+          <PlainInput type="number" code="ui-my-day-change-days" value={String(v.my_day?.change_days ?? 3)} onChange={(nv) => set('my_day', { ...v.my_day, change_days: Number(nv) })} disabled={!can || v.my_day?.enabled === false} extra={{ min: 1, max: 30, className: "input mt-1 w-28 font-normal", testid: "ui-my-day-change-days" }} />
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
       </section>
@@ -185,13 +183,13 @@ export function InterfaceSettings() {
         <div className="grid gap-3 sm:grid-cols-3">
           {(['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const).map((k) => (
             <label key={k} className="block text-sm font-semibold">{t(`ui.poll_${k}`)}
-              <input type="number" min={5} max={600} className="input mt-1 w-28 font-normal" disabled={!can} data-testid={`ui-poll-${k}`} value={v.polling?.[k] ?? ''} onChange={(e) => set('polling', { ...v.polling, [k]: Number(e.target.value) })} />
+              <PlainInput type="number" code="field" value={String(v.polling?.[k] ?? '')} onChange={(nv) => set('polling', { ...v.polling, [k]: Number(nv) })} disabled={!can} extra={{ min: 5, max: 600, className: "input mt-1 w-28 font-normal", testid: `ui-poll-${k}` }} />
               <FieldErr errs={errs} path={`/sections/polling/${k}`} />
             </label>
           ))}
         </div>
         <label className="block text-sm font-semibold">{t('ui.records_recent_max')}
-          <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-records-recent-max" value={v.records?.recent_max ?? ''} onChange={(e) => set('records', { ...v.records, recent_max: Number(e.target.value) })} />
+          <PlainInput type="number" code="ui-records-recent-max" value={String(v.records?.recent_max ?? '')} onChange={(nv) => set('records', { ...v.records, recent_max: Number(nv) })} disabled={!can} extra={{ min: 1, max: 50, className: "input mt-1 w-28 font-normal", testid: "ui-records-recent-max" }} />
           <FieldErr errs={errs} path="/sections/records/recent_max" />
         </label>
         <fieldset className="border-0 p-0" disabled={!can}>

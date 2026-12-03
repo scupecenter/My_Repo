@@ -130,7 +130,7 @@ export function GoalsSettings() {
                   </select>
                 </td>
                 <td className="px-2 text-end">
-                  <input type="number" min={1} max={100000} className="input w-24" aria-label={t("goals.target")} data-testid={`goal-target-${g.id}`} value={Number.isFinite(g.target) ? g.target : ""} onChange={(e) => change(i, { target: e.target.value === "" ? NaN : Number(e.target.value) })} />
+                  <PlainInput type="number" code="field" value={String((Number.isFinite(g.target) ? g.target : "") ?? '')} onChange={(nv) => change(i, { target: nv === "" ? NaN : Number(nv) })} extra={{ min: 1, max: 100000, className: "input w-24", 'aria-label': t("goals.target"), testid: `goal-target-${g.id}` }} />
                 </td>
                 <td className="px-2 text-center">
                   <PlainInput type="yes_no" code="field" value={(g.active ?? true) ? 'true' : ''} onChange={(nv) => change(i, { active: (nv === 'true') })} extra={{ 'aria-label': t("goals.active"), testid: `goal-active-${g.id}` }} />

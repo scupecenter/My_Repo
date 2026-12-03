@@ -92,7 +92,7 @@ export function LoginPageSettings() {
         <div className="mt-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={t('loginPage.ann_kind')}>
           {(['info', 'maintenance'] as const).map((k) => (
             <label key={k} className={`chip cursor-pointer gap-1 border ${v.announcement_kind === k ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-kind-${k}`}>
-              <input type="radio" name="lp-kind" className="sr-only" checked={v.announcement_kind === k} disabled={ro} onChange={() => patch({ announcement_kind: k })} />
+              <PlainInput type="radio" code="field" value={(v.announcement_kind === k) ? 'true' : ''} onChange={() => patch({ announcement_kind: k })} disabled={ro} extra={{ name: "lp-kind", className: "sr-only" }} />
               {k === 'info' ? <Info size={13} aria-hidden /> : <Wrench size={13} aria-hidden />}{t(`loginPage.kind_${k}`)}
             </label>
           ))}
@@ -127,7 +127,7 @@ export function LoginPageSettings() {
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('loginPage.locale')}>
           {([null, 'en', 'ar'] as const).map((l) => (
             <label key={String(l)} className={`chip cursor-pointer border ${v.default_locale === l ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`} data-testid={`lp-locale-${l ?? 'browser'}`}>
-              <input type="radio" name="lp-locale" className="sr-only" checked={v.default_locale === l} disabled={ro} onChange={() => patch({ default_locale: l })} />
+              <PlainInput type="radio" code="field" value={(v.default_locale === l) ? 'true' : ''} onChange={() => patch({ default_locale: l })} disabled={ro} extra={{ name: "lp-locale", className: "sr-only" }} />
               {t(`loginPage.locale_${l ?? 'browser'}`)}
             </label>
           ))}

@@ -30,7 +30,7 @@ export function MediaGeoSettingsCard() {
     <label className="flex items-start gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(val) ? 'true' : ''} onChange={(nv) => on((nv === 'true'))} disabled={ro} extra={{ className: "mt-1", testid: id }} />
       <span><span className="font-semibold">{label}</span><span className="block text-xs text-mute">{note}</span></span></label>);
   const num = (id: string, label: string, note: string, val: number, on: (n: number) => void, min: number, max: number, step = 1) => (
-    <label className="block text-xs font-semibold text-mute">{label}<input type="number" min={min} max={max} step={step} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /><span className="font-normal">{note}</span></label>);
+    <label className="block text-xs font-semibold text-mute">{label}<PlainInput type="number" code="field" value={String((val) ?? '')} onChange={(nv) => on(Number(nv))} disabled={ro} extra={{ min: min, max: max, step: step, className: "input mt-1 w-full", testid: id }} /><span className="font-normal">{note}</span></label>);
   const done = () => { setDraft(null); setMakes(null); };
   const st = status.data;
   return (

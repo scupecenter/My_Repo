@@ -33,7 +33,7 @@ export function MediaSettingsScreen() {
     <label className="flex items-start gap-2 text-sm"><PlainInput type="yes_no" code="field" value={(val) ? 'true' : ''} onChange={(nv) => on((nv === 'true'))} disabled={ro} extra={{ className: "mt-1", testid: id }} />
       <span><span className="font-semibold">{label}</span><span className="block text-xs text-mute">{note}</span></span></label>);
   const num = (id: string, label: string, val: number, on: (n: number) => void, min: number, max: number) => (
-    <label className="block text-xs font-semibold text-mute">{label}<input type="number" min={min} max={max} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /></label>);
+    <label className="block text-xs font-semibold text-mute">{label}<PlainInput type="number" code="field" value={String((val) ?? '')} onChange={(nv) => on(Number(nv))} disabled={ro} extra={{ min: min, max: max, className: "input mt-1 w-full", testid: id }} /></label>);
   return (
     <section className="card space-y-4 p-4" data-testid="page-media-settings">
       <div><h2 className="font-bold">{t('mediaSet.title')}</h2><p className="text-sm text-mute">{t('mediaSet.note')}</p></div>
@@ -74,7 +74,7 @@ export function MediaSettingsScreen() {
         </div>
         <div className="flex gap-2" role="radiogroup" aria-label={t('mediaSet.th_format')}>{(['webp', 'jpeg'] as const).map((f) => (
           <label key={f} className={`chip cursor-pointer border ${v.thumbnails.format === f ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`}>
-            <input type="radio" name="ms-format" className="sr-only" data-testid={`ms-format-${f}`} checked={v.thumbnails.format === f} disabled={ro} onChange={() => th({ format: f })} />{f}</label>))}</div>
+            <PlainInput type="radio" code="field" value={(v.thumbnails.format === f) ? 'true' : ''} onChange={() => th({ format: f })} disabled={ro} extra={{ name: "ms-format", className: "sr-only", testid: `ms-format-${f}` }} />{f}</label>))}</div>
       </fieldset>
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); setRegs(null); setExcl(null); res(true); }, onError: () => res(false) }))} />}

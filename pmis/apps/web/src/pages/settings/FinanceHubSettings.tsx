@@ -47,18 +47,18 @@ export function FinanceHubSettings() {
         <div><h2 className="font-bold">{t('fhs.thresholds_title')}</h2><p className="text-sm text-mute">{t('fhs.thresholds_note')}</p></div>
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('fhs.settle_warn_days')}</span>
-          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-settle-warn" className="input w-24" value={v.settle_warn_days} onChange={(e) => setNum('settle_warn_days', e.target.value)} />
+          <PlainInput type="number" code="fh-settle-warn" value={String((v.settle_warn_days) ?? '')} onChange={(nv) => setNum('settle_warn_days', nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-settle-warn", className: "input w-24" }} />
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/settle_warn_days" />
         <div className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('fhs.aging_days')}</span>
-          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-aging-0" className="input w-24" value={v.aging_days[0]} onChange={(e) => setAging(0, e.target.value)} />
-          <input type="number" min={1} max={365} disabled={!can} data-testid="fh-aging-1" className="input w-24" value={v.aging_days[1]} onChange={(e) => setAging(1, e.target.value)} />
+          <PlainInput type="number" code="fh-aging-0" value={String((v.aging_days[0]) ?? '')} onChange={(nv) => setAging(0, nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-aging-0", className: "input w-24" }} />
+          <PlainInput type="number" code="fh-aging-1" value={String((v.aging_days[1]) ?? '')} onChange={(nv) => setAging(1, nv)} disabled={!can} extra={{ min: 1, max: 365, testid: "fh-aging-1", className: "input w-24" }} />
         </div>
         <FieldErr errs={errs} path="/sections/finance_hub/aging_days" />
         <label className="flex items-center gap-2 text-sm">
           <span className="min-w-52">{t('fhs.match_tolerance')}</span>
-          <input type="number" min={0} max={100} step="any" disabled={!can} data-testid="fh-tolerance" className="input w-24" value={v.match_tolerance_pct ?? 5} onChange={(e) => setF({ ...v, match_tolerance_pct: Number(e.target.value) })} />
+          <PlainInput type="number" code="fh-tolerance" value={String(v.match_tolerance_pct ?? 5)} onChange={(nv) => setF({ ...v, match_tolerance_pct: Number(nv) })} disabled={!can} extra={{ min: 0, max: 100, step: "any", testid: "fh-tolerance", className: "input w-24" }} />
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
         <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>

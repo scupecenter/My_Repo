@@ -79,7 +79,7 @@ export function NumberSequences() {
               </select>
             </label>
             <label className="text-sm font-semibold">{t('seq.col_next')}
-              <input className="input mt-1" dir="ltr" inputMode="numeric" data-testid="seq-next" aria-invalid={badNext} value={f.next_value} onChange={(e) => setF({ ...f, next_value: e.target.value })} />
+              <PlainInput type="text" code="seq-next" value={f.next_value} onChange={(nv) => setF({ ...f, next_value: nv })} extra={{ className: "input mt-1", dir: "ltr", inputMode: "numeric", testid: "seq-next", 'aria-invalid': badNext }} />
               <span className="mt-1 block text-xs font-normal text-mute">{t('seq.next_help')}</span>
             </label>
             <label className="text-sm font-semibold">{t('seq.region_code')}
