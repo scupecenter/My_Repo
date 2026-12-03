@@ -1033,6 +1033,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   # ------------------------------------------------------------------ auth
   /auth/login:
+    description: 'Not yet served: the Entra OIDC sign-in of ADR 0002; Q625 (0.15.60) notes the M365 sign-in is not on the server yet. Kept for the contract record.'
     get:
       tags: [auth]
       operationId: authLogin
@@ -1064,6 +1065,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/callback:
+    description: 'Not yet served: the Entra OIDC callback of ADR 0002 (Q625). Kept for the contract record.'
     get:
       tags: [auth]
       operationId: authCallback
@@ -1137,6 +1139,7 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/step-up:
+    description: 'Not yet served: the Entra step-up redirect of ADR 0002 (Q625); `POST /auth/local/step-up` is served. Kept for the contract record.'
     get:
       tags: [auth]
       operationId: startStepUp
@@ -1157,6 +1160,7 @@ paths:
             Location: { schema: { type: string, format: uri } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/step-up/callback:
+    description: 'Not yet served (Q625). Kept for the contract record.'
     get:
       tags: [auth]
       operationId: stepUpCallback
@@ -1173,6 +1177,7 @@ paths:
             Location: { schema: { type: string } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/break-glass:
+    description: 'Not yet served; kept for the contract record.'
     post:
       tags: [auth]
       operationId: breakGlassLogin
@@ -8049,6 +8054,7 @@ paths:
 
   # ------------------------------------------------------------------ settings (read)
   /settings:
+    description: 'Not served: the settings are read per key (`GET /settings/...`). Kept for the contract record.'
     get:
       tags: [settings]
       operationId: listSettings
@@ -8856,6 +8862,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /client-errors:
+    description: 'Not yet served (mock-phase entry); kept for the contract record.'
     post:
       tags: [system]
       operationId: reportClientError
@@ -19814,6 +19821,7 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
   /form-templates:
+    description: 'Superseded by the Library form templates since 0.15.712 (migration 0712); kept for the contract record, not served.'
     get:
       tags: [forms]
       operationId: listFormTemplates
@@ -19833,6 +19841,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /form-templates/{form_kind}/versions:
+    description: 'Superseded by the Library form templates since 0.15.712 (migration 0712); kept for the contract record, not served.'
     parameters:
     - {$ref: '#/components/parameters/FormKindPath'}
     post:
@@ -22850,6 +22859,7 @@ paths:
         '204': {description: Done.}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /me/notification-preferences:
+    description: 'Superseded by `/me/notification-prefs` since 0.15.531 (migration 0583); kept for the contract record, not served.'
     get:
       tags: [notifications]
       operationId: getNotificationPreferences
