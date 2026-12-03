@@ -1,4 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
+import { Switch } from '@/components/ui/Switch';
 import { Check, ChevronDown, LayoutGrid } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ export type ViewOption = { id: string; label: string; hint?: string; icon: React
  * The keyboard model is the one the view menu had: Enter or Space opens, the arrows, Home and End move over the view items, Enter picks, Escape
  * closes and the focus returns to the button. Every view item keeps the test id its layout button had.
  */
-export function LayoutPanel({ testid, views, options, table, grouped, cards, formatCols }: {
+export function LayoutPanel({ testid, views, options, table, grouped, cards, ranged, formatCols }: {
   testid: string;
   /** the layouts of the screen (list, wide table, grid, board, timeline, map) */
   views?: { value: string; options: ViewOption[]; onChange: (id: string) => void };
@@ -35,6 +36,8 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, for
   table?: TableApi;
   /** the table has group header rows: the Display section then offers the group summary (count and status bar) */
   grouped?: boolean;
+  /** the screen shows the Site Master grid: the Display section then offers range copy, paste and fill-down */
+  ranged?: boolean;
   /** Decision V6 (0.15.574): the card size of the board view, in the options section while the board is on */
   cards?: { value: CardSize; onChange: (v: CardSize) => void };
   /** the columns a conditional formatting rule can look at; the Formatting section shows only when it is passed */
@@ -120,11 +123,12 @@ export function LayoutPanel({ testid, views, options, table, grouped, cards, for
               {radio('size', ['sm', 'md', 'lg'] as const, table.display.size, (v) => table.setDisplay({ size: v }), (v) => t(`tstd.size_${v}`))}
               {radio('align', ['start', 'center'] as const, table.display.align, (v) => table.setDisplay({ align: v }), (v) => t(`tstd.align_${v}`))}
               {radio('density', DENSITIES, table.display.density, (v) => table.setDensity(v), (v) => t(`table.${v}`))}
-              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-wrap" checked={table.display.wrap} onChange={(e) => table.setDisplay({ wrap: e.target.checked })} />{t('tstd.display_wrap')}</label>
-              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-pin" checked={!table.prefs.unpinned} onChange={(e) => table.setPinned(e.target.checked)} />{t('tstd.display_pin')}</label>
-              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-zebra" checked={table.display.zebra} onChange={(e) => table.setDisplay({ zebra: e.target.checked })} />{t('tstd.display_zebra')}</label>
-              {grouped && <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-groupbar" checked={table.display.groupbar} onChange={(e) => table.setDisplay({ groupbar: e.target.checked })} />{t('tstd.display_groupbar')}</label>}
-              <label className="flex items-center gap-2"><input type="checkbox" data-testid="display-colors" checked={table.display.colors} onChange={(e) => table.setDisplay({ colors: e.target.checked })} />{t('tstd.display_colors')}</label>
+              <div className="flex items-center gap-2"><Switch data-testid="display-wrap" checked={table.display.wrap} onChange={(e) => table.setDisplay({ wrap: e.target.checked })} label={t('tstd.display_wrap')} /></div>
+              <div className="flex items-center gap-2"><Switch data-testid="display-pin" checked={!table.prefs.unpinned} onChange={(e) => table.setPinned(e.target.checked)} label={t('tstd.display_pin')} /></div>
+              <div className="flex items-center gap-2"><Switch data-testid="display-zebra" checked={table.display.zebra} onChange={(e) => table.setDisplay({ zebra: e.target.checked })} label={t('tstd.display_zebra')} /></div>
+              {grouped && <div className="flex items-center gap-2"><Switch data-testid="display-groupbar" checked={table.display.groupbar} onChange={(e) => table.setDisplay({ groupbar: e.target.checked })} label={t('tstd.display_groupbar')} /></div>}
+              {ranged && <div className="flex items-center gap-2"><Switch data-testid="display-rangeedit" checked={table.display.rangeedit} onChange={(e) => table.setDisplay({ rangeedit: e.target.checked })} label={t('tstd.display_rangeedit')} /></div>}
+              <div className="flex items-center gap-2"><Switch data-testid="display-colors" checked={table.display.colors} onChange={(e) => table.setDisplay({ colors: e.target.checked })} label={t('tstd.display_colors')} /></div>
               <div className="flex items-center gap-2 border-t border-line pt-2">
                 <button type="button" className="btn px-2 py-1 text-xs" data-testid="display-reset" onClick={table.resetDisplay}>{t('tstd.display_reset')}</button>
                 {canEditDisplayDefaults(me) && <Link to="/admin/settings/screens/tables" className="ms-auto text-xs text-link" data-testid="display-settings-link">{t('tstd.display_settings')}</Link>}

@@ -1,10 +1,11 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGroups, useProfiles, useRoles } from '@/api/admin';
 import { type UserInvitationAssignment, useCreateInvitation } from '@/api/invitations';
 import { useDepartments } from '@/api/msg';
-import { useRegions } from '@/api/sites';
+import { regionChoice, useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
 import { LEVELS, TEAMS } from '@/components/AssignDialog';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -86,7 +87,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
             </div>
             <label className="block text-sm font-semibold">{t('assign.profile')}
               <select className="input mt-1 font-normal" data-testid={`invite-profile-${i}`} value={r.profile} onChange={(e) => upd(i, { profile: e.target.value })}><option value="">{t('assign.role_default')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name_en}</option>)}</select></label>
-            <ScopePicker id={`invite-regions-${i}`} label={t('assign.regions')} options={(regions.data ?? []).map((x): [number, string] => [x.id, (ar && x.name_ar) || x.name_en])} value={r.reg} onChange={(v) => upd(i, { reg: v })} />
+            <ScopePicker id={`invite-regions-${i}`} label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={r.reg} onChange={(v) => upd(i, { reg: v })} />
             <ScopePicker id={`invite-modules-${i}`} label={t('assign.modules')} options={modules} value={r.mods} onChange={(v) => upd(i, { mods: v })} />
             <div className="text-end"><button type="button" className="btn" data-testid={`invite-remove-role-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={14} />{t('invite.remove_role')}</button></div>
           </div>
@@ -103,7 +104,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
           {(groups.data ?? []).map((g) => <label key={g.id} className="flex items-center gap-1"><input type="checkbox" data-testid={`invite-group-${g.id}`} checked={gids.includes(g.id)} onChange={(e) => setGids(e.target.checked ? [...gids, g.id] : gids.filter((x) => x !== g.id))} />{g.name}</label>)}
         </div></fieldset>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="invite-two-factor" checked={tf} onChange={(e) => setTf(e.target.checked)} />{t('invite.two_factor')}</label>
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="invite-two-factor" checked={tf} onChange={(e) => setTf(e.target.checked)} label={t('invite.two_factor')} /></div>
       {tf && <p className="text-xs text-mute">{t('invite.two_factor_hint')}</p>}
     </FormDialog>
   );

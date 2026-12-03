@@ -104,11 +104,12 @@ describe('messages', () => {
     const { unmount } = messagesAt();
     await u.click(await screen.findByTestId('messages-new'));
     const dlg = await screen.findByTestId('new-message');
-    await waitFor(() => expect(within(dlg).getByTestId('new-message-opt-1001')).toBeInTheDocument()); // my manager
-    expect(within(dlg).getByTestId('new-message-opt-1103')).toBeInTheDocument(); // my report
-    expect(within(dlg).queryByTestId('new-message-opt-1204')).toBeNull(); // not my contact
+    await u.click(await within(dlg).findByTestId('new-message-to'));
+    await waitFor(() => expect(screen.getByTestId('new-message-opt-1001')).toBeInTheDocument()); // my manager
+    expect(screen.getByTestId('new-message-opt-1103')).toBeInTheDocument(); // my report
+    expect(screen.queryByTestId('new-message-opt-1204')).toBeNull(); // not my contact
     expect(screen.getByTestId('new-message-submit')).toBeDisabled();
-    await u.selectOptions(within(dlg).getByTestId('new-message-to'), uid('1001'));
+    await u.click(screen.getByTestId('new-message-opt-1001'));
     await u.type(within(dlg).getByTestId('new-message-subject'), 'Leave plan');
     await u.type(within(dlg).getByTestId('new-message-body'), 'I will be away on Sunday.');
     await u.click(screen.getByTestId('new-message-submit'));
