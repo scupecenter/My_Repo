@@ -27,6 +27,12 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 4016: the remaining list caps (site gate events, online sessions, master-import staff rows, list-values export, import error report)
+  'scenario.gate_events_max': 500,
+  'logs.sessions_max': 500,
+  'master_import.staff_rows_max': 2000,
+  'templates.list_values_max': 5000,
+  'import.error_rows_max': 5000,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;

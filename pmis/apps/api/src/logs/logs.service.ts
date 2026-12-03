@@ -435,7 +435,7 @@ export class LogsService {
              s.auth_method::text AS auth_method, host(s.ip) AS ip, s.user_agent, s.two_factor,
              s.last_activity_at > now() - make_interval(mins => ${fileLimit('presence_minutes')}::int) AS online
       FROM user_sessions s JOIN users u ON u.id = s.user_id
-      WHERE ${Prisma.join(conds, ' AND ')} ORDER BY s.last_activity_at DESC, s.id LIMIT 500`);
+      WHERE ${Prisma.join(conds, ' AND ')} ORDER BY s.last_activity_at DESC, s.id LIMIT ${limit('logs.sessions_max')}`);
   }
 
   /** GET /sessions/active (Users and Roles, Online now tab). */
