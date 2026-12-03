@@ -97,8 +97,8 @@ export function SiteLocksShortcut({ onClose }: { onClose: () => void }) {
         <select className="input mt-1 font-normal" data-testid="wfe-sitelocks-stream" value={stream} onChange={(e) => { setStream(e.target.value); setGo(false); }}>
           <option value="">{t('wfe.sitelocks.all')}</option>{streams.map((s) => <option key={s.code} value={s.code}>{ar && s.name_ar ? s.name_ar : s.name_en}</option>)}</select></label>
       <fieldset className="text-sm"><legend className="font-semibold">{t('wfe.sitelocks.action')}</legend>
-        <label className="me-4"><input type="radio" name="wfe-sl" checked={!locked} onChange={() => setLocked(false)} data-testid="wfe-sitelocks-open" /> {t('locks.open')}</label>
-        <label><input type="radio" name="wfe-sl" checked={locked} onChange={() => setLocked(true)} data-testid="wfe-sitelocks-lock" /> {t('locks.lock')}</label></fieldset>
+        <label className="me-4"><PlainInput type="radio" code="wfe-sitelocks-open" value={(!locked) ? 'true' : ''} onChange={() => setLocked(false)} extra={{ name: "wfe-sl", testid: "wfe-sitelocks-open" }} /> {t('locks.open')}</label>
+        <label><PlainInput type="radio" code="wfe-sitelocks-lock" value={(locked) ? 'true' : ''} onChange={() => setLocked(true)} extra={{ name: "wfe-sl", testid: "wfe-sitelocks-lock" }} /> {t('locks.lock')}</label></fieldset>
     </FormDialog>
   );
 }

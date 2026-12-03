@@ -140,14 +140,14 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
         <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-add-closing" value={(closes && c.can.struct) ? 'true' : ''} onChange={(nv) => setCloses((nv === 'true'))} disabled={!c.can.struct} extra={{ className: "h-5 w-5", testid: "studio-add-closing", title: !c.can.struct ? c.can.why ?? undefined : undefined }} />{t('studio.closes_milestone')}</label>
         <fieldset className="space-y-2" data-testid="studio-add-sla-choice">
           <legend className="text-sm font-semibold">{t('studio.sla_choice')}</legend>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-set" checked={slaChoice === 'set'} onChange={() => setSlaChoice('set')} />{t('studio.sla_choice_set')}</label>
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="sla-choice" className="h-5 w-5" data-testid="studio-add-sla-none" checked={slaChoice === 'none'} onChange={() => setSlaChoice('none')} />{t('studio.sla_choice_none')}</label>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="radio" code="studio-add-sla-set" value={(slaChoice === 'set') ? 'true' : ''} onChange={() => setSlaChoice('set')} extra={{ name: "sla-choice", className: "h-5 w-5", testid: "studio-add-sla-set" }} />{t('studio.sla_choice_set')}</label>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="radio" code="studio-add-sla-none" value={(slaChoice === 'none') ? 'true' : ''} onChange={() => setSlaChoice('none')} extra={{ name: "sla-choice", className: "h-5 w-5", testid: "studio-add-sla-none" }} />{t('studio.sla_choice_none')}</label>
           {slaChoice === '' && <p className="text-xs text-mute" data-testid="studio-add-sla-required">{t('studio.sla_choice_required')}</p>}
         </fieldset>
         {slaChoice === 'set' && (
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className={lbl}>{t('wfe.sla_section.min')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-sla-min" value={mn} onChange={(e) => setMn(e.target.value)} /></label>
-            <label className={lbl}>{t('wfe.sla_section.max')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-sla-max" value={mx} onChange={(e) => setMx(e.target.value)} /></label>
+            <label className={lbl}>{t('wfe.sla_section.min')}<PlainInput type="number" code="studio-add-sla-min" value={String((mn) ?? '')} onChange={(nv) => setMn(nv)} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-add-sla-min" }} /></label>
+            <label className={lbl}>{t('wfe.sla_section.max')}<PlainInput type="number" code="studio-add-sla-max" value={String((mx) ?? '')} onChange={(nv) => setMx(nv)} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-add-sla-max" }} /></label>
             <label className={lbl}>{t('wfe.sla_section.start')}<select className={field} data-testid="studio-add-sla-from" value={from} onChange={(e) => setFrom(e.target.value)}><option value="PRED">{t('wfe.sla_section.start_pred')}</option><option value="OPEN">{t('wfe.sla_section.start_open')}</option></select></label>
           </div>
         )}
@@ -164,7 +164,7 @@ function AddTask({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
         <Link className="inline-flex min-h-11 items-center text-sm text-link underline" to="/admin/matrix" data-testid="studio-add-matrix-link">{t('studio.open_matrix')}</Link>
         <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-add-weight-on" value={(wOn) ? 'true' : ''} onChange={(nv) => setWOn((nv === 'true'))} extra={{ className: "h-5 w-5", testid: "studio-add-weight-on" }} />{t('wfe.sla_section.counts')}</label>
         {wOn && <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.sla_section.weight_value')}<input type="number" min={0} max={100} step={0.001} className={field} dir="ltr" data-testid="studio-add-weight" value={wVal} onChange={(e) => setWVal(e.target.value)} /></label>
+          <label className={lbl}>{t('wfe.sla_section.weight_value')}<PlainInput type="number" code="studio-add-weight" value={String((wVal) ?? '')} onChange={(nv) => setWVal(nv)} extra={{ min: 0, max: 100, step: 0.001, className: field, dir: "ltr", testid: "studio-add-weight" }} /></label>
           <label className={lbl}>{t('wfe.sla_section.weight_group')}<PlainInput type="text" code="studio-add-weight-group" value={wGroup} onChange={(nv) => setWGroup(nv.toUpperCase())} extra={{ className: field, dir: "ltr", testid: "studio-add-weight-group" }} /></label>
         </div>}
       </Step>
@@ -223,8 +223,8 @@ function AddGate({ c, milestone, onClose, onAdded }: { c: Ctx; milestone?: strin
       <Step n={2} title={t('studio.step_what')} testid="studio-step-what">
         <NameFields code={code} setCode={setCode} en={en} setEn={setEn} ar={ar} setAr={setAr} prefix="studio-add-gate" />
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.sla_min')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-gate-sla-min" value={mn} onChange={(e) => setMn(e.target.value)} /></label>
-          <label className={lbl}>{t('wfe.sla_max')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-add-gate-sla-max" value={mx} onChange={(e) => setMx(e.target.value)} /></label>
+          <label className={lbl}>{t('wfe.sla_min')}<PlainInput type="number" code="studio-add-gate-sla-min" value={String((mn) ?? '')} onChange={(nv) => setMn(nv)} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-add-gate-sla-min" }} /></label>
+          <label className={lbl}>{t('wfe.sla_max')}<PlainInput type="number" code="studio-add-gate-sla-max" value={String((mx) ?? '')} onChange={(nv) => setMx(nv)} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-add-gate-sla-max" }} /></label>
         </div>
         <ConditionsEditor value={conds} onChange={setConds} prefix="studio-add-gate-cond" tasks={c.placements} milestones={c.milestones} permits={[]} quickAdd />
       </Step>

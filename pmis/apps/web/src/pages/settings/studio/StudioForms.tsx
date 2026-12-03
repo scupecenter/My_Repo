@@ -214,8 +214,8 @@ export function GateForm({ c, code }: { c: Ctx; code: string }) {
       <StudioCard title={t('studio.general')} testid="studio-card-gate">
         <Names en={en} ar={ar} setEn={setEn} setAr={setAr} dis={dis} prefix="studio-gate" />
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.sla_min')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-gate-sla-min" disabled={dis} value={mn} onChange={(e) => setMn(e.target.value)} /></label>
-          <label className={lbl}>{t('wfe.sla_max')}<input type="number" min={0} className={field} dir="ltr" data-testid="studio-gate-sla-max" disabled={dis} value={mx} onChange={(e) => setMx(e.target.value)} /></label>
+          <label className={lbl}>{t('wfe.sla_min')}<PlainInput type="number" code="studio-gate-sla-min" value={String((mn) ?? '')} onChange={(nv) => setMn(nv)} disabled={dis} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-gate-sla-min" }} /></label>
+          <label className={lbl}>{t('wfe.sla_max')}<PlainInput type="number" code="studio-gate-sla-max" value={String((mx) ?? '')} onChange={(nv) => setMx(nv)} disabled={dis} extra={{ min: 0, className: field, dir: "ltr", testid: "studio-gate-sla-max" }} /></label>
         </div>
         <MasterLine col={masterCol(g)} testid="studio-gate-master" />
       </StudioCard>

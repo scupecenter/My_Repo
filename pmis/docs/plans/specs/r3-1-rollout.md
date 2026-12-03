@@ -1,12 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 4, Settings subfolders (studio, wf and others)). Remaining: 259 files, 1146 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 4, Settings subfolders). Remaining: 258 files, 1124 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (117 files, 633 controls)
+### Settings screens (116 files, 611 controls)
 
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
@@ -16,7 +16,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/Lists.tsx`: 16
 - `pages/settings/CapacitySettings.tsx`: 14
 - `pages/settings/LoginPage.tsx`: 13
-- `pages/settings/studio/StudioAdd.tsx`: 13
 - `pages/settings/ExportSchedules.tsx`: 11
 - `pages/settings/SlaRules.tsx`: 11
 - `pages/settings/GuestAccess.tsx`: 10
@@ -30,9 +29,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/Notifications.tsx`: 8
 - `pages/settings/PmSchedulesSettings.tsx`: 8
 - `pages/settings/TaskSourceRules.tsx`: 8
-- `pages/settings/studio/StudioAddColumn.tsx`: 8
-- `pages/settings/wf/Conditions.tsx`: 8
-- `pages/settings/wf/SlaWeightSection.tsx`: 8
 - `pages/settings/ApiTokens.tsx`: 7
 - `pages/settings/CompanyOnboardingItems.tsx`: 7
 - `pages/settings/DashboardSettings.tsx`: 7
@@ -43,6 +39,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/MeasureRuleEditor.tsx`: 7
 - `pages/settings/OutboundSettings.tsx`: 7
 - `pages/settings/ScopeFlags.tsx`: 7
+- `pages/settings/wf/Conditions.tsx`: 7
 - `pages/settings/CustomRegisters.tsx`: 6
 - `pages/settings/CustomWidgets.tsx`: 6
 - `pages/settings/DataQuality.tsx`: 6
@@ -52,7 +49,8 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/RegisterColumns.tsx`: 6
 - `pages/settings/StaffVisibility.tsx`: 6
 - `pages/settings/SupportAccess.tsx`: 6
-- `pages/settings/studio/StudioForms.tsx`: 6
+- `pages/settings/studio/StudioAdd.tsx`: 6
+- `pages/settings/studio/StudioAddColumn.tsx`: 6
 - `pages/settings/ContractorRules.tsx`: 5
 - `pages/settings/ItemColumns.tsx`: 5
 - `pages/settings/LinkTriggers.tsx`: 5
@@ -68,7 +66,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/RegisterLinksPanel.tsx`: 4
 - `pages/settings/Rules.tsx`: 4
 - `pages/settings/StructurePolicyCard.tsx`: 4
-- `pages/settings/wf/Forms.tsx`: 4
+- `pages/settings/studio/StudioForms.tsx`: 4
 - `pages/settings/AccessExplanation.tsx`: 3
 - `pages/settings/AlertSettings.tsx`: 3
 - `pages/settings/ArchiveSettings.tsx`: 3
@@ -88,7 +86,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/WarrantyDefaultMonths.tsx`: 3
 - `pages/settings/WorkflowStructure.tsx`: 3
 - `pages/settings/studio/StudioLists.tsx`: 3
-- `pages/settings/studio/StudioReview.tsx`: 3
 - `pages/settings/CommentThreadsSettings.tsx`: 2
 - `pages/settings/DashCompareAllSettings.tsx`: 2
 - `pages/settings/DashDefaultFilterSettings.tsx`: 2
@@ -106,6 +103,9 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/SlaTasksPanel.tsx`: 2
 - `pages/settings/TabActivities.tsx`: 2
 - `pages/settings/studio/StudioColumns.tsx`: 2
+- `pages/settings/studio/StudioReview.tsx`: 2
+- `pages/settings/wf/Forms.tsx`: 2
+- `pages/settings/wf/SlaWeightSection.tsx`: 2
 - `pages/settings/AccessReview.tsx`: 1
 - `pages/settings/ConfigChanges.tsx`: 1
 - `pages/settings/CurveSource.tsx`: 1
@@ -124,7 +124,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/SnapshotSchedule.tsx`: 1
 - `pages/settings/StructureByTemplate.tsx`: 1
 - `pages/settings/ViewLog.tsx`: 1
-- `pages/settings/studio/StudioClosing.tsx`: 1
 
 ### Pages (47 files, 191 controls)
 

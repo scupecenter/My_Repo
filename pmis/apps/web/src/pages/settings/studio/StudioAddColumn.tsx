@@ -78,7 +78,7 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
             <select className={field} data-testid="studio-add-col-after" value={afterOrd} onChange={(e) => { setAfterPick(Number(e.target.value)); setBandPick(null); setGroupPick(null); }}>
               {items.filter((x) => x.is_active).map((x) => <option key={x.ord} value={x.ord}>{x.letter} {x.header}</option>)}</select></label>
           <label className={lbl}>{t('studio.columns.band')}
-            <input className={field} list="studio-col-bands" data-testid="studio-add-col-band" value={band} onChange={(e) => { setBandPick(e.target.value); setGroupPick(''); }} />
+            <PlainInput type="text" code="studio-add-col-band" value={band} onChange={(nv) => { setBandPick(nv); setGroupPick(''); }} extra={{ className: field, list: "studio-col-bands", testid: "studio-add-col-band" }} />
             <datalist id="studio-col-bands">{bands.filter((b) => b.name).map((b) => <option key={b.name} value={b.name ?? ''} />)}</datalist></label>
           <label className={lbl}>{t('studio.columns.group')}
             <PlainInput type="text" code="studio-add-col-group" value={group} onChange={(nv) => setGroupPick(nv)} extra={{ className: field, list: "studio-col-groups", testid: "studio-add-col-group", placeholder: t('studio.columns.group_none') }} />
@@ -105,7 +105,7 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
 
       <StudioCard title={`3. ${t('studio.columns.step_source')}`} testid="studio-step-col-source">
         <div role="radiogroup" aria-label={t('studio.columns.step_source')} className="flex flex-wrap gap-4">
-          {(['task', 'field'] as const).map((k) => <label key={k} className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="studio-col-src" className="h-5 w-5" data-testid={`studio-add-col-src-${k}`} checked={src === k} onChange={() => setSrc(k)} />{t(`studio.columns.src_${k}`)}</label>)}
+          {(['task', 'field'] as const).map((k) => <label key={k} className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="radio" code="field" value={(src === k) ? 'true' : ''} onChange={() => setSrc(k)} extra={{ name: "studio-col-src", className: "h-5 w-5", testid: `studio-add-col-src-${k}` }} />{t(`studio.columns.src_${k}`)}</label>)}
         </div>
         {src === 'task' ? (
           <div className="grid gap-3 sm:grid-cols-2">

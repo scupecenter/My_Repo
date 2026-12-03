@@ -83,8 +83,7 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
             <>
               <DateRefInput value={c.ref} onChange={(ref) => set(i, { ref })} tasks={tasks} prefix={`${prefix}-${i}`} />
               <label className="flex items-center gap-1 text-xs">{t('wfe.cond.offset')}
-                <input type="number" min={-365} max={365} step={1} className="input w-20" dir="ltr" data-testid={`${prefix}-offset-${i}`} value={c.offset_wd ?? 0}
-                  onChange={(e) => set(i, { offset_wd: Math.max(-365, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} /></label>
+                <PlainInput type="number" code="field" value={String(c.offset_wd ?? 0)} onChange={(nv) => set(i, { offset_wd: Math.max(-365, Math.min(365, Math.trunc(Number(nv) || 0))) })} extra={{ min: -365, max: 365, step: 1, className: "input w-20", dir: "ltr", testid: `${prefix}-offset-${i}` }} /></label>
             </>
           )}
           {c.type !== 'stop_work_blocks' && <label className="flex items-center gap-1 text-xs"><PlainInput type="yes_no" code="field" value={(c.accept_na ?? false) ? 'true' : ''} onChange={(nv) => set(i, { accept_na: (nv === 'true') })} />{t('wfe.accept_na')}</label>}
