@@ -89,6 +89,8 @@ export class SettingsScreensService {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
     return this.one(Prisma.sql`SELECT admin_save_plan_rules(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ expiry radar (migration 0760)
   /** GET /settings/expiry-radar (System Admin or a delegate of admin.settings: the radar's lead times and the date fields that can be chosen) */
   expiryRadar(): Promise<{ version: number }> {
