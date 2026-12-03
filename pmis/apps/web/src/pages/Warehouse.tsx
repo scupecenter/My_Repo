@@ -14,10 +14,9 @@ import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
+import { useOrderLines, useWarehouseOrders } from '@/api/p4c';
 import { useWarehouseLots } from '@/api/settings';
 import { useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
-import { useOrderLines, useWarehouseOrders } from '@/api/p4c';
-import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
@@ -424,9 +423,6 @@ function ValuationSwitch({ enabled, version }: { enabled: boolean; version: numb
 type RLine = { item_id: string; qty: string; unit_cost: string; serials: string; lot_no: string; lot_expiry: string };
 const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '', lot_no: '', lot_expiry: '' };
 function ReceiptLineFields({ line, items, costOn, lotsOn, onChange, idx }: { line: RLine; items: StockLevel[]; costOn: boolean; lotsOn: boolean; onChange: (p: Partial<RLine>) => void; idx: number }) {
-type RLine = { item_id: string; qty: string; unit_cost: string; serials: string };
-const NEW_LINE: RLine = { item_id: '', qty: '', unit_cost: '', serials: '' };
-function ReceiptLineFields({ line, items, costOn, onChange, idx }: { line: RLine; items: StockLevel[]; costOn: boolean; onChange: (p: Partial<RLine>) => void; idx: number }) {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-1 gap-2 rounded border border-line p-2 sm:grid-cols-4" data-testid={`wh-rc-line-${idx}`}>
@@ -452,19 +448,11 @@ function ReceiptLineFields({ line, items, costOn, onChange, idx }: { line: RLine
 /** Receive stock (1497): a packing list (PL) or opening balance (OPEN) through the existing POST /warehouse/movements, with an optional unit cost per line while the valuation is on. */
 function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const lotsOn = useWarehouseLots().data?.enabled === true;
   const toast = useToast();
   const save = useReceive();
   const [type, setType] = useState<'pl' | 'open'>('pl');
   const [docNo, setDocNo] = useState('');
-  const [lines, setLines] = useState<RLine[]>([{ ...NEW_LINE }]);
-  const [err, setErr] = useState<string | null>(null);
-  const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && (l.unit_cost === '' || Number(l.unit_cost) >= 0) && (!lotsOn || l.lot_expiry === '' || l.lot_no.trim() !== ''));
-  const submit = () => save.mutate({
-    record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}),
-    lines: lines.map((l) => {
-      const sers = l.serials.split('\n').map((x) => x.trim()).filter(Boolean);
-      return { item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(sers.length ? { serials: sers } : {}), ...(lotsOn && l.lot_no.trim() ? { lots: [{ lot_no: l.lot_no.trim(), expiry_date: l.lot_expiry || null, qty: Number(l.qty) }] } : {}) };
+  const lotsOn = useWarehouseLots().data?.enabled === true;
   const [orderId, setOrderId] = useState('');
   const [lines, setLines] = useState<RLine[]>([{ ...NEW_LINE }]);
   const [err, setErr] = useState<string | null>(null);
@@ -490,12 +478,12 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
       return ol && ol.unit_cost != null ? { ...l, unit_cost: String(ol.unit_cost) } : l;
     }));
   }
-  const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && (l.unit_cost === '' || Number(l.unit_cost) >= 0));
+  const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && (l.unit_cost === '' || Number(l.unit_cost) >= 0) && (!lotsOn || l.lot_expiry === '' || l.lot_no.trim() !== ''));
   const submit = () => save.mutate({
     record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}), ...(orderId ? { procurement_order_id: orderId } : {}),
     lines: lines.map((l) => {
       const sers = l.serials.split('\n').map((x) => x.trim()).filter(Boolean);
-      return { item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(sers.length ? { serials: sers } : {}) };
+      return { item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(sers.length ? { serials: sers } : {}), ...(lotsOn && l.lot_no.trim() ? { lots: [{ lot_no: l.lot_no.trim(), expiry_date: l.lot_expiry || null, qty: Number(l.qty) }] } : {}) };
     }),
   }, {
     onSuccess: (m) => { toast(t('wh.rc_done', { doc_no: m.doc_no ?? '' }), 'ok'); onClose(); },
@@ -510,17 +498,17 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
         <label className="block text-sm font-semibold">{t('wh.doc_no')}
           <input className="input mt-1 font-normal" data-testid="wh-rc-docno" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
       </div>
-      {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} lotsOn={lotsOn} onChange={(p) => setLines(lines.map((x, j) => (j === i ? { ...x, ...p } : x)))} />)}
       <label className="block text-sm font-semibold">{t('wh.rc_order')}
         <select className="input mt-1 font-normal" data-testid="wh-rc-order" value={orderId} onChange={(e) => setOrderId(e.target.value)}>
           <option value="">{t('wh.rc_order_none')}</option>
           {(orders.data ?? []).map((o) => <option key={o.entity_id} value={o.entity_id}>{o.po_wo_no ?? o.pr_no ?? o.entity_id}{o.external_party ? ` — ${o.external_party.name}` : ''}</option>)}
         </select></label>
-      {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} onChange={(p) => patchLine(i, p)} />)}
+      {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} lotsOn={lotsOn} onChange={(p) => patchLine(i, p)} />)}
       <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
     </FormDialog>
   );
 }
+
 
 function Stock() {
   const { t, i18n } = useTranslation();
