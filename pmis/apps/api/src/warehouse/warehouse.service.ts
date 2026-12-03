@@ -675,7 +675,10 @@ export class WarehouseService {
       WHERE s.is_active AND t.state IN ('open', 'entry', 'in_review', 'in_approval') AND t.planned_date IS NOT NULL
         AND t.planned_date BETWEEN cal_today() AND cal_today() + ${days}::int
         ${regs === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regs}::int[])`}
-      ORDER BY 1 LIMIT 500`);
+      ORDER BY 1 LIMIT 501`);
+    // 501 asked, 500 used: the extra row only tells that the plan has more sites than the answer covers
+    const truncated = sites.length > 500;
+    if (truncated) sites.length = 500;
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
     // one round trip for all sites (it was one query per site, up to 500), in the order of the site list
@@ -692,7 +695,7 @@ export class WarehouseService {
       byGroup.set(key, g);
     }
     const items = [...byGroup.values()].sort((a, b) => a.need_unit.localeCompare(b.need_unit) || a.need_group.localeCompare(b.need_group));
-    return { days, planned_sites: sites.length, items };
+    return { days, planned_sites: sites.length, truncated, items };
   }
 
   async listMovements(

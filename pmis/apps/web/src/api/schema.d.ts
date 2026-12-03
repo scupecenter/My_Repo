@@ -17989,6 +17989,8 @@ export interface components {
         WarehouseDemand: {
             days: number;
             planned_sites: number;
+            /** @description true when the plan has more than 500 sites with open planned tasks in the window; the answer covers the first 500 (by site id). */
+            truncated?: boolean;
             items: components["schemas"]["WarehouseDemandGroup"][];
         };
         /** @description 0.15.68 (W8 item 6). The counts of the toolbar, from the server, never from the loaded rows. `total`: every row the caller may see on this screen (region scope B3 and row security; a stream or a view keeps its own rows). `filtered`: the rows that match the filters and the search (the rows paging walks through and Export writes). */

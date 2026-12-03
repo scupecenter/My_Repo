@@ -3241,7 +3241,9 @@
     "none": "No column is locked."
   },
   "wh": {
-    "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
+    "more_rows": "Showing {{shown}} rows. There are more.",
+    "load_more": "Load more",
+    "demand_truncated": "The plan has more than 500 sites with open planned tasks in this window. The need below covers the first 500 sites.",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
     "gate_note": "Every time a posted delivery or return note passes the gate of its site, it is logged here.",
