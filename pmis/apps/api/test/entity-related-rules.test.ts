@@ -46,7 +46,7 @@ describe('entity related: groups', () => {
 
 describe('entity related: kinds and ids', () => {
   it('has the three new kinds', () => {
-    expect(ENTITY_KINDS).toEqual(expect.arrayContaining(['user', 'cluster', 'region']));
+    expect(ENTITY_KINDS).toEqual(expect.arrayContaining(['user', 'cluster', 'region', 'contract']));
   });
   it('a region id is a small number, the others are uuids', () => {
     expect(validEntityId('region', '3')).toBe(true);
