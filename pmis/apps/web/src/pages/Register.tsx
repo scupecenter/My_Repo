@@ -1000,7 +1000,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         }
         more={
             <MoreMenu
-              settings={key === 'gecol' ? 'register_gecol' : key === 'issues' ? 'register_issues' : key === 'contractors' ? 'register_contractors' : 'register'}
+              settings={key === 'gecol' ? 'register_gecol' : key === 'issues' ? 'register_issues' : key === 'contractors' ? 'register_contractors' : key === 'permits_hse' ? 'register_permits_hse' : 'register'}
               items={[
                 ...(key === "as_built"
                   ? [
