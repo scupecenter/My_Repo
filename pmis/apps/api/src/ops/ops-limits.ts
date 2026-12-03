@@ -27,6 +27,8 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 4009: the largest page of the document archive list
+  'library.page_max': 200,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
