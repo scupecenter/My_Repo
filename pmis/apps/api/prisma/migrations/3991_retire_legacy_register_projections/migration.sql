@@ -591,7 +591,238 @@ CREATE OR REPLACE VIEW v_purchase_requests WITH (security_invoker = true) AS
       NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom
     FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) p WHERE p.site_id = h.site_id AND p.scope = 'HLC');
 
--- PENDING (next commits on this branch, before the PR opens):
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 3c. The permit helper chain without the permit_records composite type (the type vanishes with the table): scalar-parameter
+-- redefinitions of permit_na_ok / permit_valid_on / permit_start (bodies unchanged otherwise), their two live callers repointed
+-- to the approved permits_hse register records (gate_eval latest 0127, register_save_warnings latest 1626), then the old
+-- composite-signature helpers and the orphaned permit_default_expiry trigger function dropped. has_expiry keeps the typed
+-- table's behaviour: the record's value, else the permit type's default (the 0016 trigger/backfill rule).
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.permit_na_ok(p_status text, p_na_reason text, p_na_approved_by text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT lower(coalesce(p_status, '')) = 'n/a' AND btrim(coalesce(p_na_reason, '')) <> '' AND btrim(coalesce(p_na_approved_by, '')) <> ''
+$$;
+
+-- Valid on a date (Q62, D36): approved, valid from on or before the date, and, when the permit expires, valid to on or after it.
+-- No expiry (has_expiry = false) means permanent. has_expiry NULL (unknown type) counts as expiring if a valid-to exists, else not valid.
+CREATE OR REPLACE FUNCTION public.permit_valid_on(p_status text, p_valid_from date, p_valid_to date, p_has_expiry boolean, p_on date) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT lower(coalesce(p_status, '')) = 'approved' AND p_valid_from IS NOT NULL AND p_valid_from <= p_on
+     AND CASE WHEN p_has_expiry IS FALSE THEN true
+              ELSE p_valid_to IS NOT NULL AND p_valid_to >= p_on END
+$$;
+
+-- The date from which an approved permit counts for a gate. A PTW counts from its valid-from date, or from the lift date of an
+-- active stop work (Q78: the HSE check results of a PTW are information only). NULL = it does not count.
+CREATE OR REPLACE FUNCTION public.permit_start(p_status text, p_valid_from date, p_permit_type text, p_stop_work boolean, p_stop_lifted_date date) RETURNS date
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF lower(coalesce(p_status, '')) <> 'approved' OR p_valid_from IS NULL THEN RETURN NULL; END IF;
+  IF NOT public.permit_is_ptw(p_permit_type) THEN RETURN p_valid_from; END IF;
+  IF p_stop_work THEN
+    IF p_stop_lifted_date IS NULL THEN RETURN NULL; END IF;
+    RETURN greatest(p_valid_from, p_stop_lifted_date);
+  END IF;
+  RETURN p_valid_from;
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.permit_na_ok(text, text, text) TO pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.permit_valid_on(text, date, date, boolean, date) TO pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.permit_start(text, date, text, boolean, date) TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.permit_na_ok(text, text, text) TO pmis_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.permit_valid_on(text, date, date, boolean, date) TO pmis_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.permit_start(text, date, text, boolean, date) TO pmis_app';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION gate_eval(p_site uuid, p_gate text, OUT status text, OUT gate_date date, OUT base_date date, OUT shifted boolean, OUT reasons jsonb)
+RETURNS record LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
+DECLARE
+  s public.sites%ROWTYPE; g public.phase_gate_rules%ROWTYPE; m record; cond jsonb; g0 date; d date; nd date; i integer; rs jsonb; blocked boolean;
+  ptype text; best date; b date; w record; k integer;
+BEGIN
+  reasons := '[]'::jsonb; shifted := false;
+  SELECT * INTO s FROM public.sites WHERE id = p_site;
+  IF NOT FOUND THEN status := 'na'; RETURN; END IF;
+  SELECT * INTO g FROM public.phase_gate_rules WHERE workflow_id = s.workflow_version_id AND link_code = p_gate AND is_active;
+  IF NOT FOUND THEN status := 'na'; RETURN; END IF;
+  SELECT * INTO m FROM public.ms_resolve(p_site, g.from_code);
+  IF m.state = 'na' THEN status := 'na'; RETURN; END IF;
+  IF m.state = 'pending' THEN
+    status := 'pending';
+    reasons := jsonb_build_array(jsonb_build_object('kind', 'predecessor_not_approved', 'ref_code', coalesce(m.stage_code, g.from_code),
+      'message', 'The milestone ' || coalesce(m.stage_code, g.from_code) || ' has no date yet.', 'count', NULL));
+    RETURN;
+  END IF;
+  g0 := m.ms_date; base_date := g0; d := g0;
+  FOR i IN 1..20 LOOP
+    nd := g0; blocked := false; rs := '[]'::jsonb;
+    FOR cond IN SELECT * FROM jsonb_array_elements(coalesce(g.conditions, '[]'::jsonb)) LOOP
+      ptype := cond ->> 'ref';
+      IF cond ->> 'type' = 'permit' THEN
+        IF coalesce((cond ->> 'accept_na')::boolean, true)
+           AND EXISTS (SELECT 1 FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status,
+        NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to,
+        coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM public.permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry,
+        r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by,
+        coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date,
+        r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr WHERE pr.site_id = p_site AND pr.permit_type = ptype AND public.permit_na_ok(pr.status, pr.na_reason, pr.na_approved_by)) THEN
+          CONTINUE;
+        END IF;
+        SELECT min(public.permit_start(pr.status, pr.valid_from, pr.permit_type, pr.stop_work, pr.stop_lifted_date)) INTO best FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status,
+        NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to,
+        coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM public.permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry,
+        r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by,
+        coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date,
+        r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr
+        WHERE pr.site_id = p_site AND pr.permit_type = ptype
+          AND public.permit_start(pr.status, pr.valid_from, pr.permit_type, pr.stop_work, pr.stop_lifted_date) IS NOT NULL
+          AND public.permit_valid_on(pr.status, pr.valid_from, pr.valid_to, pr.has_expiry,
+            greatest(d, public.permit_start(pr.status, pr.valid_from, pr.permit_type, pr.stop_work, pr.stop_lifted_date)));
+        IF best IS NULL THEN
+          blocked := true;
+          rs := rs || jsonb_build_array(jsonb_build_object('kind', 'condition_not_met', 'ref_code', ptype,
+            'message', ptype || ' must be approved and valid on the gate date.', 'count', NULL));
+        ELSE
+          nd := greatest(nd, best);
+        END IF;
+      ELSIF cond ->> 'type' = 'stop_work_blocks' THEN
+        IF EXISTS (SELECT 1 FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status,
+        NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to,
+        coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM public.permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry,
+        r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by,
+        coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date,
+        r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) pr WHERE pr.site_id = p_site AND pr.permit_type = ptype AND pr.stop_work AND pr.stop_lifted_date IS NULL) THEN
+          blocked := true;
+          rs := rs || jsonb_build_array(jsonb_build_object('kind', 'stop_work', 'ref_code', ptype, 'message', 'Stop work is active on ' || ptype || '.', 'count', NULL));
+        END IF;
+      ELSIF cond ->> 'type' = 'milestone' THEN
+        SELECT * INTO m FROM public.ms_resolve(p_site, ptype);
+        IF m.state = 'approved' THEN nd := greatest(nd, m.ms_date);
+        ELSIF m.state = 'pending' THEN
+          blocked := true;
+          rs := rs || jsonb_build_array(jsonb_build_object('kind', 'predecessor_not_approved', 'ref_code', ptype, 'message', 'The milestone ' || ptype || ' has no date yet.', 'count', NULL));
+        END IF;
+      ELSIF cond ->> 'type' = 'task' THEN
+        b := public.sla_task_date(p_site, ptype);
+        IF b IS NULL THEN
+          blocked := true;
+          rs := rs || jsonb_build_array(jsonb_build_object('kind', 'predecessor_not_approved', 'ref_code', ptype, 'message', 'Task ' || ptype || ' is not approved yet.', 'count', NULL));
+        ELSE nd := greatest(nd, b); END IF;
+      ELSIF cond ->> 'type' = 'date_field' THEN
+        -- 0096: a date of the site (a task date, a site date or a date custom field) plus an offset in working days; a date that is not set yet holds the gate.
+        IF coalesce((cond ->> 'accept_na')::boolean, false) AND public.wfe_gate_date_na(p_site, ptype) THEN CONTINUE; END IF;
+        b := public.wfe_gate_date_value(p_site, ptype);
+        IF b IS NULL THEN
+          blocked := true;
+          rs := rs || jsonb_build_array(jsonb_build_object('kind', 'condition_not_met', 'ref_code', ptype, 'message', 'The date ' || ptype || ' is not set yet.', 'count', NULL));
+        ELSE
+          nd := greatest(nd, public.cal_add_workdays(b, coalesce((cond ->> 'offset_wd')::integer, 0)));
+        END IF;
+      ELSE
+        blocked := true;
+        rs := rs || jsonb_build_array(jsonb_build_object('kind', 'condition_not_met', 'ref_code', ptype, 'message', 'The condition type ' || coalesce(cond ->> 'type', '?') || ' is not supported.', 'count', NULL));
+      END IF;
+    END LOOP;
+    EXIT WHEN nd = d;
+    d := nd;
+  END LOOP;
+  reasons := rs;
+  -- 0127: a gate a historical load approved directly has moved past (an admin override of kind historical_gate_open, revertible) is open whatever its
+  -- conditions say; the date is the one its other conditions give (the milestone before it at least); a Change Control suspension below still applies
+  -- a stop work in force is never lifted by the historical override (security review of 0127): only the other conditions are
+  IF blocked AND EXISTS (SELECT 1 FROM public.site_gate_state x WHERE x.site_id = p_site AND x.gate_code = p_gate AND x.historical_open_override IS NOT NULL)
+     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(reasons, '[]'::jsonb)) z WHERE z ->> 'kind' = 'stop_work') THEN
+    blocked := false; reasons := '[]'::jsonb;
+  END IF;
+  IF blocked THEN status := 'blocked'; RETURN; END IF;
+
+  -- Change Control (rules.md section 2.3, Q180): the effective-date windows [suspended_from, resumed_on).
+  FOR k IN 1..20 LOOP
+    SELECT * INTO w FROM public.cc_suspension_windows(p_site, d) x
+    WHERE x.suspended_from <= d AND (x.resumed_on IS NULL OR d < x.resumed_on)
+    ORDER BY x.suspended_from DESC LIMIT 1;
+    EXIT WHEN NOT FOUND;
+    IF w.resumed_on IS NULL THEN
+      status := 'blocked';
+      reasons := reasons || jsonb_build_array(jsonb_build_object('kind', 'suspension', 'ref_code', NULL, 'message', 'The site is suspended since ' || w.suspended_from::text || ' and has no approved resumption.', 'count', NULL));
+      RETURN;
+    END IF;
+    d := w.resumed_on; shifted := true;
+  END LOOP;
+  gate_date := d;
+  status := 'open';
+END $$;
+
+CREATE OR REPLACE FUNCTION register_save_warnings(p_register text, p_site uuid, p_data jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+  out jsonb := '[]'::jsonb; team uuid; party uuid; scope text; d date; p jsonb; pt record; today date := public.cal_today(); regs int[];
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  p_data := coalesce(p_data, '{}'::jsonb);
+  scope := nullif(btrim(coalesce(p_data ->> 'scope', '')), '');
+  regs := public.app_actor_region_filter('permits_hse', 'view');   -- NULL = every region; the permit warning never shows a site the caller cannot see
+  IF p_register = 'procurement' THEN
+    IF coalesce(p_data ->> 'team_id', '') ~* '^[0-9a-f-]{36}$' THEN team := (p_data ->> 'team_id')::uuid; END IF;
+    p := public.team_scope_problem(scope, team);
+    IF p IS NOT NULL THEN
+      out := out || jsonb_build_array(jsonb_build_object('kind', 'team_scope', 'message', p ->> 'message', 'scope', p -> 'scope', 'specialization', p -> 'specialization'));
+    END IF;
+    IF team IS NOT NULL THEN SELECT t.party_id INTO party FROM public.external_teams t WHERE t.id = team; END IF;
+    IF party IS NULL AND coalesce(p_data ->> 'external_party_id', '') ~* '^[0-9a-f-]{36}$' THEN party := (p_data ->> 'external_party_id')::uuid; END IF;
+    IF party IS NOT NULL AND scope IS NOT NULL THEN
+      d := coalesce(CASE WHEN coalesce(p_data ->> 'po_wo_date', '') ~ '^\d{4}-\d{2}-\d{2}$' THEN (p_data ->> 'po_wo_date')::date END,
+                    CASE WHEN coalesce(p_data ->> 'pr_date', '') ~ '^\d{4}-\d{2}-\d{2}$' THEN (p_data ->> 'pr_date')::date END, today);
+      IF public.party_contract_for(party, scope, d) IS NULL THEN
+        out := out || jsonb_build_array(jsonb_build_object('kind', 'no_contract', 'scope', scope, 'on', d,
+          'message', 'No active contract of this company covers the scope ' || scope || ' on ' || d::text || '.'));
+      END IF;
+    END IF;
+  END IF;
+  IF p_site IS NOT NULL AND p_register IN ('procurement', 'dismantle') THEN
+    FOR pt IN SELECT r.permit_type, max(r.valid_to) AS last_to
+                FROM (
+      SELECT DISTINCT ON (r.entity_id) r.id, r.site_id, r.region_id, r.id AS register_record_id, r.version_no AS record_version,
+        r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status,
+        NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to,
+        coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM public.permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry,
+        r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by,
+        coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date,
+        r.data ->> 'remark' AS remark, r.custom
+      FROM public.register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version DESC) r
+               WHERE r.site_id = p_site AND (regs IS NULL OR r.region_id = ANY(regs)) AND lower(coalesce(r.status, '')) = 'approved' AND r.has_expiry IS TRUE AND r.valid_to IS NOT NULL
+               GROUP BY r.permit_type
+              HAVING NOT bool_or(public.permit_valid_on(r.status, r.valid_from, r.valid_to, r.has_expiry, today)) AND max(r.valid_to) < today
+               ORDER BY r.permit_type LOOP
+      out := out || jsonb_build_array(jsonb_build_object('kind', 'permit_expired', 'permit_type', pt.permit_type, 'on', pt.last_to,
+        'message', 'The ' || pt.permit_type || ' permit of this site ended on ' || pt.last_to::text || ' and no other one is valid today.'));
+    END LOOP;
+  END IF;
+  RETURN jsonb_build_object('warnings', out);
+END $$;
+
+-- the old composite-signature helpers and the orphaned default-expiry trigger go with the table they typed
+DROP FUNCTION public.permit_na_ok(public.permit_records);
+DROP FUNCTION public.permit_valid_on(public.permit_records, date);
+DROP FUNCTION public.permit_start(public.permit_records);
+DROP TRIGGER permit_records_default_expiry ON public.permit_records;
+DROP FUNCTION public.permit_default_expiry();
+
+-- PENDING (next commits on this branch, before the PR opens): [3b/3c DONE: views + permit chain]
 --   4. site_merge_tables() loses the ten retired tables; data_reset_plan()/data_reset_core() lose the eleven (anchor-checked in-place patch).
 --   5. DROP TABLE meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records,
 --      permit_records, quality_inspections, readiness_handover, as_built_records; prisma models removed; API readers repointed; tests re-seeded.
