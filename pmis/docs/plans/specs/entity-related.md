@@ -25,6 +25,7 @@ Grouped counts in lists and the other items of the program.
 ## Batch 2 (L-A1): the panel in the remaining places
 
 Status: built in this batch's PR (the two APPLY placements; the skips need nothing).
+Status: built (2026-12-02). The two APPLY placements below are in the code; the SKIP rows stay skipped.
 
 Agreed 2026-11-29: the Related records panel everywhere the six kinds appear, not only where batch 1 placed it. Same endpoint (`GET /entities/{kind}/{id}/related`), same `EntityRelated` component, same security behaviour (a group the caller may not read is left out whole, counts included). Read only; no migration, no contract change.
 
@@ -45,4 +46,4 @@ None new: the placements ride the existing per-screen settings of their page (Se
 
 ### Tests
 
-`EntityRelated.test.tsx` gains the two new placements (Library Archive row dialog, Approvals detail inline), and the Archive and Approvals specs assert the button/panel renders and reads only on demand.
+`relatedPlacements.test.tsx` covers the two new placements: the Library Archive row button reads nothing until opened and then lists the document groups; the Approvals detail shows the task panel and hides it when nothing is linked. `EntityRelated.test.tsx` is unchanged.
