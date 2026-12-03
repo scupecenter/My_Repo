@@ -39,9 +39,13 @@ export function Dlp() {
       </section>
       <section className="card overflow-x-auto p-4" tabIndex={0} aria-label={t('rules.versions')}>
         <h2 className="mb-2 font-bold">{t('rules.versions')}</h2>
-        <table className="w-full text-sm"><thead className="text-mute"><tr><th className="p-2 text-start">{t('rules.col_version')}</th><th className="p-2 text-start">CW</th><th className="p-2 text-start">TE</th><th className="p-2 text-start">{t('rules.effective_from')}</th><th className="p-2 text-start">{t('common.reason')}</th></tr></thead>
-          <tbody data-testid="dlp-versions">{(q.data?.history ?? []).map((h) => (
-            <tr key={h.version} className="border-t border-line" data-testid={`dlp-version-${h.version}`}><td className="p-2">v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</td><td className="p-2">{h.cw_months}</td><td className="p-2">{h.te_months}</td><td className="mono p-2 text-xs">{h.effective_from}</td><td className="p-2 text-mute">{h.reason}</td></tr>))}</tbody></table>
+        {!!q.data?.history.length && <StandardTable screen="settings-rules-history" testid="dlp-versions" cols={([
+          { id: 'version', label: t('rules.col_version'), w: 140, cell: (h) => <>v{h.version}{h.version === cur?.version && <span className="chip ms-2 bg-doneBg text-doneInk">{t('rules.current')}</span>}</>, text: (h) => `v${h.version}` },
+          { id: 'cw', label: 'CW', w: 70, cell: (h) => <>{h.cw_months}</>, text: (h) => String(h.cw_months) },
+          { id: 'te', label: 'TE', w: 70, cell: (h) => <>{h.te_months}</>, text: (h) => String(h.te_months) },
+          { id: 'from', label: t('rules.effective_from'), w: 140, cell: (h) => <span className="mono text-xs">{h.effective_from}</span>, text: (h) => h.effective_from },
+          { id: 'reason', label: t('common.reason'), w: 260, cell: (h) => <span className="text-mute">{h.reason}</span>, text: (h) => h.reason ?? '' },
+        ] as StdCol<NonNullable<typeof q.data>['history'][number]>[])} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`} exportName="rules-history" noun="records" />}
         {!q.data && <QueryFallback queries={[q]} testid="dlp-loading" />}
         {q.data && !q.data.history.length && <EmptyState testid="dlp-empty" title={t('rules.versions_empty')} hint={t('rules.versions_empty_hint')} action={<button type="button" className="btn" data-testid="dlp-empty-publish" onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>} />}
       </section>

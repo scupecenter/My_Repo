@@ -10,6 +10,7 @@ import {
 } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { useToast } from "@/components/Toast";
 
 type Dlg =
@@ -127,29 +128,12 @@ export function OutboundSettings() {
 
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.log")}</legend>
-        <table className="w-full text-xs" data-testid="outbound-log">
-          <thead>
-            <tr className="text-start">
-              <th className="text-start">{t("outbound.log_when")}</th>
-              <th className="text-start">{t("outbound.log_dest")}</th>
-              <th className="text-start">{t("outbound.log_event")}</th>
-              <th className="text-start">{t("outbound.log_status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(dq.data?.items ?? []).map((r) => (
-              <tr key={r.id}>
-                <td className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</td>
-                <td>{r.destination}</td>
-                <td>{t(`outbound.event_${r.event}`, { defaultValue: r.event })}</td>
-                <td>
-                  {t(`outbound.status_${r.status}`)}
-                  {r.last_error ? ` (${r.last_error})` : ""}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable screen="settings-outbound-log" testid="outbound-log" cols={([
+          { id: 'when', label: t("outbound.log_when"), w: 160, cell: (r) => <span className="mono" dir="ltr">{r.created_at.slice(0, 16).replace("T", " ")}</span>, text: (r) => r.created_at.slice(0, 16).replace("T", " ") },
+          { id: 'dest', label: t("outbound.log_dest"), w: 200, cell: (r) => <>{r.destination}</>, text: (r) => r.destination },
+          { id: 'event', label: t("outbound.log_event"), w: 160, cell: (r) => <>{t(`outbound.event_${r.event}`, { defaultValue: r.event })}</>, text: (r) => r.event },
+          { id: 'status', label: t("outbound.log_status"), w: 200, cell: (r) => <>{t(`outbound.status_${r.status}`)}{r.last_error ? ` (${r.last_error})` : ""}</>, text: (r) => t(`outbound.status_${r.status}`) },
+        ] as StdCol<NonNullable<ReturnType<typeof useOutboundDeliveries>['data']>['items'][number]>[])} rows={dq.data?.items ?? []} rowId={(r) => r.id} loading={!dq.data} exportName="outbound-deliveries" noun="records" />
       </fieldset>
 
       {dlg?.t === "enabled" && (
