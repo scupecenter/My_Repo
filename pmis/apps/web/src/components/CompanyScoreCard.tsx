@@ -31,7 +31,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
       </div>
       <DataTable
         headClass="text-mute"
-        rows={[...FACTORS, ...s.factors.filter((l) => !(FACTORS as readonly string[]).includes(l.factor)).map((l) => l.factor)]}
+        rows={[...FACTORS as readonly string[], ...s.factors.filter((l) => !(FACTORS as readonly string[]).includes(l.factor)).map((l) => l.factor)]}
         rowKey={(f) => f}
         rowClass="border-t border-line"
         rowTestId={(f) => `factor-${f}`}
@@ -39,7 +39,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
           { id: 'factor', head: t('companyScore.factor'), cell: (f) => {
             if ((FACTORS as readonly string[]).includes(f)) return t(`companyScore.f_${f}`);
             const l = s.factors.find((x) => x.factor === f);
-            return <>{(l && (i18n.language === 'ar' ? l.label_ar : l.label_en)) ?? f} <span className="chip bg-card2">{t('companyScore.custom_badge')}</span>}</>;
+            return <>{(i18n.language === 'ar' ? l?.label_ar : l?.label_en) ?? f} <span className="chip bg-card2">{t('companyScore.custom_badge')}</span></>;
           } },
           { id: 'value', head: t('companyScore.value'), cell: (f) => {
             const l = s.factors.find((x) => x.factor === f);
@@ -72,7 +72,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
 }
 
 export function CompanyScoreCard({ partyId }: { partyId: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const q = useCompanyScore(partyId);
   if (q.error instanceof ApiError && q.error.status === 403) return null;
   return (

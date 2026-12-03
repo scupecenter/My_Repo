@@ -2716,15 +2716,16 @@ export function Dashboard() {
                           ) },
                           { ...NUMP, id: "sites", head: t("dash.regions.sites"), cell: (r) => <>{num(r.sites_total)}{cmpChip(`dash-region-${r.region_id}-sites-change`, r.sites_total, prevRegion(r.region_id)?.sites_total)}</> },
                           ...STATUSES.slice(0, 4).map((s) => ({ ...NUMP, id: s, head: t(`status.${s}`), cell: (r: (typeof d.regions.items)[number]) => (
-                            <>{num(r.by_overall_status?.[s] ?? 0)}<MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} />{cmpChip(`dash-region-${r.region_id}-${s}-change`, r.by_overall_status?.[s] ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.by_overall_status?.[s] ?? 0) : null)}</>
+                            <>{num(r.by_overall_status?.[s] ?? 0)}{cmpChip(`dash-region-${r.region_id}-${s}-change`, r.by_overall_status?.[s] ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.by_overall_status?.[s] ?? 0) : null)}<MiniShare part={r.by_overall_status?.[s] ?? 0} total={r.sites_total} /></>
                           ) })),
-                          { ...NUMP, id: "late", head: t("dash.regions.late"), cell: (r) => <>{num(r.late ?? 0)}<MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" />{cmpChip(`dash-region-${r.region_id}-late-change`, r.late ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.late ?? 0) : null, "", false)}</> },
+                          { ...NUMP, id: "late", head: t("dash.regions.late"), cell: (r) => <>{num(r.late ?? 0)}{cmpChip(`dash-region-${r.region_id}-late-change`, r.late ?? 0, prevRegion(r.region_id) ? (prevRegion(r.region_id)?.late ?? 0) : null, "", false)}<MiniShare part={r.late ?? 0} total={r.sites_total} tone="bg-late" /></> },
                           { id: "progress", head: t("dash.regions.progress"), th: "px-2 text-start", td: "min-w-32 px-2", cell: (r) => (
                             <div className="flex items-center gap-2">
                               <div className="flex-1">
                                 <Bar value={r.progress_pct} />
                               </div>
-                              <span className="tnum">{pct(r.progress_pct)}</span>{cmpChip(`dash-region-${r.region_id}-progress-change`, r.progress_pct, prevRegion(r.region_id)?.progress_pct, " pt", true)}
+                              <span className="tnum">{pct(r.progress_pct)}</span>
+                              {cmpChip(`dash-region-${r.region_id}-progress-change`, r.progress_pct, prevRegion(r.region_id)?.progress_pct, " pt", true)}
                               <Sparkline points={sparks.data?.regions.find((x) => x.region_id === Number(r.region_id))?.points} testid={`dash-spark-region-${r.region_id}`} width={56} />
                             </div>
                           ) },
