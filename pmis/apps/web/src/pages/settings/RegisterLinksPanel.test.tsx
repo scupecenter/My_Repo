@@ -32,10 +32,19 @@ describe('register link catalogue (0713)', () => {
     expect(res).toHaveTextContent('2');
   });
 
+  it('checks every link in one pass (admin only)', async () => {
+    await signIn('pm');
+    page();
+    await userEvent.click(await screen.findByTestId('links-check-all'));
+    const res = await screen.findByTestId('link-check-result-warehouse-procurement_order_id');
+    expect(res).toHaveTextContent('12');
+  });
+
   it('is read only for a user who is not an admin', async () => {
     await signIn('engineer');
     page();
     expect(await screen.findByTestId('link-enabled-warehouse-procurement_order_id')).toBeDisabled();
     expect(screen.queryByTestId('links-add')).toBeNull();
+    expect(screen.queryByTestId('links-check-all')).toBeNull();
   });
 });

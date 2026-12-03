@@ -19,3 +19,6 @@ Enforce on a register link checks the value when a record is saved; records alre
 
 ## Rollout
 Grants: EXECUTE on the two functions to pmis_definer; the check also to pmis_app (convention). Rollback: revert; the patched door is restored by re-running 0713's function.
+
+## Added: check all links in one pass
+A "Check all links" button on Settings > Register links (System Admin, same `can_edit` gate as the switches) calls `GET /settings/register-links/check` once per link and shows each result in the Existing data column. Read only, no new endpoint, table or key. A link whose check fails keeps its previous result.
