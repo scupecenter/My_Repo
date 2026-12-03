@@ -2306,6 +2306,7 @@ export const settingsHandlers = [
           if (!['enabled', 'default_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (k === 'enabled' && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
           else if (k === 'default_days' && !(Number.isInteger(o[k]) && (o[k] as number) >= 1 && (o[k] as number) <= 365)) errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'calendar_feed') {
         for (const k of Object.keys(o)) {
           if (!['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
