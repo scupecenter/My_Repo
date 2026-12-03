@@ -71,3 +71,34 @@
 | [company-status-history.md](company-status-history.md) | Company status line |
 | [calendar-drag-reschedule.md](calendar-drag-reschedule.md) | Drag to reschedule on the calendars |
 | [site-tasks-range-edit.md](site-tasks-range-edit.md) | Spreadsheet editing on the Site Tasks grid |
+| [shell-and-menus.md](shell-and-menus.md) | Navigation menu, saved views and Site Hub |
+| [finance-hub.md](finance-hub.md) | Finance Hub |
+| [warehouse.md](warehouse.md) | Warehouse |
+| [field-mode-offline-queue.md](field-mode-offline-queue.md) | Field mode offline queue |
+| [dashboard-views.md](dashboard-views.md) | Dashboard views and display |
+| [security-options.md](security-options.md) | Security options |
+| [server-preferences.md](server-preferences.md) | Your preferences follow you to any device |
+| [tables-and-lists.md](tables-and-lists.md) | Tables and lists |
+| [alerts-and-notices.md](alerts-and-notices.md) | Alerts and notices settings |
+| [gantt-timeline-plan.md](gantt-timeline-plan.md) | Gantt, timeline and the daily plan |
+| [library-and-documents.md](library-and-documents.md) | Library and documents |
+| [link-extras.md](link-extras.md) | Record links, more |
+| [imports.md](imports.md) | Imports |
+| [registers.md](registers.md) | Registers |
+| [copy-site-repeatable-tasks.md](copy-site-repeatable-tasks.md) | Copy to sites and repeatable tasks |
+| [site-cancellation.md](site-cancellation.md) | Site cancellation |
+| [time-tracking.md](time-tracking.md) | Time tracking |
+| [search-and-comments.md](search-and-comments.md) | Search and comments |
+| [calendar-feed-and-sync.md](calendar-feed-and-sync.md) | Calendar feed and sync |
+| [company-page.md](company-page.md) | One page per company |
+| [due-reminders-and-follow.md](due-reminders-and-follow.md) | Due date reminders and following items |
+| [live-updates.md](live-updates.md) | Live updates in lists and records |
+| [money-format.md](money-format.md) | One money format on screen (LYD) |
+| [personal-labels-more.md](personal-labels-more.md) | Personal labels on snags, companies and warehouse items |
+| [public-report-link.md](public-report-link.md) | Report Center: expiring read only public link |
+| [recently-removed.md](recently-removed.md) | Recently removed index in the recycle bin |
+| [record-checklists.md](record-checklists.md) | Checklists inside records, with progress |
+| [recurring-records-due-notice.md](recurring-records-due-notice.md) | Recurring records: automatic due notice |
+| [register-counters.md](register-counters.md) | New since your last visit: register counters |
+| [sla-clocks-warnings.md](sla-clocks-warnings.md) | SLA clocks per register, warnings and escalation |
+| [status-update-teams.md](status-update-teams.md) | Status update teams as a Settings list |
