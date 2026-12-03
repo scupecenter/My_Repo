@@ -1,4 +1,5 @@
 import { AccessRequestsPanel } from '@/components/AccessRequestsPanel';
+import { Switch } from '@/components/ui/Switch';
 import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { UnopenableModulesNote } from '@/components/UnopenableModulesNote';
 import { Copy, Plus } from 'lucide-react';
@@ -63,7 +64,7 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
         <label className="block text-sm font-semibold">{t('profiles.name_ar')}<input className="input mt-1 font-normal" data-testid="profile-name-ar" dir="rtl" value={ar} onChange={(e) => setAr(e.target.value)} /></label>
       </div>
       <label className="block text-sm font-semibold">{t('profiles.description')}<textarea className="input mt-1 font-normal" data-testid="profile-desc" value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="profile-active" checked={active} onChange={(e) => setActive(e.target.checked)} />{t('profiles.active')}</label>
+      <div className="flex items-center gap-2 text-sm"><Switch data-testid="profile-active" checked={active} onChange={(e) => setActive(e.target.checked)} label={t('profiles.active')} /></div>
       {!!profile?.field_rules?.length && <p className="text-sm text-mute" data-testid="profile-field-rules">{t('profiles.field_rules', { count: profile.field_rules.length })}</p>}
       {profile && <p className="text-sm text-mute" data-testid="profile-used-by">{t('profiles.used_by', { count: usedBy.length })} {usedBy.length > 0 && <Link className="text-accentText underline" to="/admin/roles" data-testid="profile-used-by-link">{t('profiles.used_by_open')}</Link>}</p>}
       <div className="flex flex-wrap items-end gap-2" data-testid="profile-grid-tools">
@@ -80,7 +81,7 @@ function ProfileForm({ profile, from, onClose }: { profile?: PermissionProfile; 
           <p className="font-semibold">{t('profiles.preview_applies', { count: affected })}</p>
           {diffNow.added.length > 0 && <p className="mt-1"><b>{t('profiles.preview_added')}</b> {describeGrants(diffNow.added, gridRows, (a) => t(`profiles.action.${a}`)).join('; ')}</p>}
           {diffNow.removed.length > 0 && <p className="mt-1"><b>{t('profiles.preview_removed')}</b> {describeGrants(diffNow.removed, gridRows, (a) => t(`profiles.action.${a}`)).join('; ')}</p>}
-          <label className="mt-2 flex items-center gap-2"><input type="checkbox" data-testid="profile-preview-seen" checked={seen} onChange={(e) => setSeen(e.target.checked)} />{t('profiles.preview_seen')}</label>
+          <div className="mt-2 flex items-center gap-2"><Switch data-testid="profile-preview-seen" checked={seen} onChange={(e) => setSeen(e.target.checked)} label={t('profiles.preview_seen')} /></div>
         </div>
       )}
       <div className="card max-h-72 overflow-auto" data-testid="profile-grid" role="region" aria-label={t('profiles.grants')}>
@@ -118,7 +119,7 @@ export function Profiles() {
       <UnopenableModulesNote />
       <div className="mb-4 flex items-center gap-3">
         <div className="me-auto"><h2 className="text-lg font-bold">{t('profiles.title')}</h2><p className="text-mute">{t('profiles.subtitle')}</p></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="profiles-inactive" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('profiles.include_inactive')}</label>
+        <div className="flex items-center gap-2 text-sm"><Switch data-testid="profiles-inactive" checked={all} onChange={(e) => setAll(e.target.checked)} label={t('profiles.include_inactive')} /></div>
         <button className="btn btn-accent" data-testid="profile-new" onClick={() => setDlg('new')}><Plus size={16} />{t('profiles.new')}</button>
       </div>
       <div className="card overflow-x-auto"><table className="w-full text-sm">

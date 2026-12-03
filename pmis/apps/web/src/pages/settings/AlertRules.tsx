@@ -268,8 +268,7 @@ export function AlertRules() {
               <label className="text-sm font-semibold" title={t('alertRules.snag_field_hint')}>{t('alertRules.snag_field')}
                 <input className="input mt-1 w-40 font-normal" dir="ltr" data-testid="ar-snag-field" value={v.snag_field} onChange={(e) => setF({ ...v, snag_field: e.target.value })} /></label>
               <div className="basis-full" data-testid="ar-auto-snag-box">
-                <label className="flex items-center gap-2 text-sm font-semibold" title={t('alertRules.auto_snag_hint')}>
-                  <input type="checkbox" data-testid="ar-auto-snag" checked={v.auto_snag} onChange={(e) => setF({ ...v, auto_snag: e.target.checked })} />{t('alertRules.auto_snag')}</label>
+                <div className="flex items-center gap-2 text-sm font-semibold" title={t('alertRules.auto_snag_hint')}><Switch data-testid="ar-auto-snag" checked={v.auto_snag} onChange={(e) => setF({ ...v, auto_snag: e.target.checked })} label={t('alertRules.auto_snag')} /></div>
                 {v.auto_snag && (
                   <div className="mt-2 flex flex-wrap gap-3">
                     <label className="text-sm font-semibold">{t('alertRules.auto_snag_type')}

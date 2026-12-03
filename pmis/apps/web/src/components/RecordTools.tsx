@@ -52,7 +52,7 @@ export function ExportMenu({ testid, view, csv, sitePack, extra }: { testid: str
         <Download size={16} />{t('export.open')}
       </button>
       {open && (
-        <div role="menu" data-testid={`${testid}-menu`} className="card absolute end-0 z-40 mt-1 flex min-w-56 flex-col gap-1 p-2" onClick={() => setOpen(false)}>
+        <div role="menu" data-testid={`${testid}-menu`} className="card absolute end-0 z-40 mt-1 flex min-w-56 flex-col gap-1 p-2 pop" onClick={() => setOpen(false)}>
           {options}
         </div>
       )}

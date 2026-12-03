@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
@@ -30,7 +31,7 @@ function UserField({ id, value, onChange, disabled }: { id: string; value: Perso
     <div className="relative">
       <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} value={q} disabled={disabled} onChange={(e) => setQ(e.target.value)} />
       {q.trim().length >= 2 && (
-        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
+        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm pop">
           {(res.data ?? []).map((u) => <li key={u.id}><button type="button" className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: u.id, display_name: u.display_name, employee_id: u.employee_id }); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>)}
           {res.isSuccess && !res.data.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
         </ul>
@@ -52,10 +53,7 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       return <input type="number" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
     case 'yes_no':
       return (
-        <label className="flex items-center gap-2">
-          <input type="checkbox" role="switch" checked={value === true} onChange={(e) => onChange(e.target.checked)} {...common} />
-          <span className="text-sm">{value === true ? t('common.yes') : t('common.no')}</span>
-        </label>
+        <div className="flex items-center gap-2"><Switch checked={value === true} onChange={(e) => onChange(e.target.checked)} {...common} label={<><span className="text-sm">{value === true ? t('common.yes') : t('common.no')}</span></>} /></div>
       );
     case 'list':
     case 'external_party':
@@ -150,7 +148,7 @@ export function SiteCodeField({ id, value, onChange, multi, naOption, selfCode, 
           <input id={id} data-testid={id} className="input mt-1" aria-invalid={invalid || undefined} placeholder={t('registers.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
           {naOption && !multi && <button type="button" className="btn mt-1 px-2 py-0.5 text-xs" data-testid={`${id}-na`} onClick={() => onChange('N/A')}>N/A</button>}
           {q.trim().length >= 2 && (
-            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm" data-testid={`${id}-results`}>
+            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm pop" data-testid={`${id}-results`}>
               {(res.data?.items ?? []).filter((s) => s.site_code !== selfCode && !codes.includes(s.site_code)).map((s) => (
                 <li key={s.id}><button type="button" data-testid={`${id}-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { set(multi ? [...codes, s.site_code] : [s.site_code]); setQ(''); }}><b className="mono">{s.site_code}</b> <span className="text-mute">{s.name}</span></button></li>
               ))}
@@ -177,7 +175,7 @@ export function SitePicker({ value, onChange, disabled, invalid }: { value: { id
     <div className="relative">
       <input data-testid="reg-site-search" id="reg-site" className="input" aria-invalid={invalid || undefined} aria-describedby={invalid ? 'reg-site-error' : undefined} placeholder={t('registers.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
       {q.trim().length >= 2 && (
-        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm" data-testid="reg-site-results">
+        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm pop" data-testid="reg-site-results">
           {(res.data?.items ?? []).map((s) => <li key={s.id}><button type="button" data-testid={`reg-site-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { onChange({ id: s.id, code: s.site_code, region_id: s.region_id }); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>)}
           {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
         </ul>
