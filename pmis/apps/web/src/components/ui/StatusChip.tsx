@@ -1,4 +1,5 @@
 import type { HTMLAttributes } from 'react';
+import { Link } from 'react-router-dom';
 
 /** DS-4 stage 1: the one status chip. It wraps the existing `.chip` classes and the status colour tokens: the six workflow tones
  *  (wait, lock, late, open, done, plain) and the five palette tones used outside the workflow statuses
@@ -19,6 +20,10 @@ const TONE: Record<StatusTone, string> = {
   danger: 'bg-dangerSoft text-dangerText',
 };
 
-export function StatusChip({ tone = 'plain', className = '', ...rest }: HTMLAttributes<HTMLSpanElement> & { tone?: StatusTone }) {
-  return <span data-tone={tone} className={['chip', TONE[tone], className].filter(Boolean).join(' ')} {...rest} />;
+export function StatusChip({ tone = 'plain', className = '', to, href, ...rest }: HTMLAttributes<HTMLElement> & { tone?: StatusTone; to?: string; href?: string }) {
+  const cls = ['chip', TONE[tone], className].filter(Boolean).join(' ');
+  /* Link variant: the same chip look on a router link or an anchor, no behaviour change. */
+  if (to !== undefined) return <Link to={to} data-tone={tone} className={cls} {...(rest as Record<string, unknown>)} />;
+  if (href !== undefined) return <a href={href} data-tone={tone} className={cls} {...(rest as Record<string, unknown>)} />;
+  return <span data-tone={tone} className={cls} {...rest} />;
 }

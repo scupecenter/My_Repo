@@ -2,13 +2,14 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
 
 /** DS-4 stage 1: the one button. It wraps the existing `.btn` classes, so a converted screen looks exactly as before. Two sizes, and a priority:
- *  `primary` (the one main action of a toolbar or dialog), `secondary` (the default), `danger`, `ghost`.
+ *  `primary` (the one main action of a toolbar or dialog), `accent` (the accent-coloured save/apply action that predates `primary`, kept so converted screens look the same), `secondary` (the default), `danger`, `ghost`.
  *  Pass `to` for a router link or `href` for a plain anchor: the same look on a navigation element, no behaviour change. */
-export type ButtonPriority = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonPriority = 'primary' | 'accent' | 'secondary' | 'danger' | 'ghost';
 export type ButtonSize = 'md' | 'sm';
 
 const PRIORITY: Record<ButtonPriority, string> = {
   primary: 'btn btn-primary',
+  accent: 'btn btn-accent',
   secondary: 'btn',
   danger: 'btn btn-danger',
   ghost: 'btn btn-ghost',
