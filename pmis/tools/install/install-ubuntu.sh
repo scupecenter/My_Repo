@@ -8,8 +8,7 @@
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
 #   - optional: ClamAV virus scan of uploads, and a nightly encrypted backup of the stored files (install-clamav.sh, install-file-backup.sh)
-#   - the web app (apps/web) served by nginx over HTTPS. Sign-in and users talk to the API; the other screens still
-#     use sample data (MSW) until their API is built.
+#   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; GSDN_DEMO=1 builds a demo on purpose)
 #
 # Every value (address, ports, database name, passwords) is asked here, on the server, and nothing secret is written to
 # the repository. Answers are kept in /etc/gsdn-pmis/install.conf, so running it again (after git pull) only needs Enter.
@@ -453,9 +452,18 @@ else
   echo "Role pmis_app created."
 fi
 
+DB_EXISTED=1
 if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 ]]; then
   sudo -u postgres createdb -p "$DB_PORT" "$DB_NAME"
   echo "Database $DB_NAME created."
+  DB_EXISTED=0
+fi
+
+# P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (GSDN_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
+if (( DB_EXISTED )) && [[ ${GSDN_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
+  say "Saving the database before the update"
+  PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set GSDN_SKIP_PRE_UPDATE_BACKUP=1."
+  echo "   Saved: $PRE_UPDATE_DUMP (go back with: sudo bash pmis/tools/install/rollback.sh --with-db)"
 fi
 
 say "Applying migrations"
@@ -748,9 +756,20 @@ if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; ba
 say "Building the web app"
 cd "$WEB_DIR"
 npm ci --no-audit --no-fund
-# Sign-in and users go to the real API; the other screens keep sample data until their API exists (ADR 0012).
-VITE_USE_MOCKS=true VITE_REAL_API=auth-users VITE_API_BASE_URL=/api/v1 npm run build
+# Real API only: every screen talks to /api/v1 and no sample data or mock worker is in the build. A demo build (sample data for the screens whose
+# API is not wired, sign-in and users real) is made only on purpose: GSDN_DEMO=1 on the command line.
+if [[ ${GSDN_DEMO-} == 1 ]]; then
+  warn "GSDN_DEMO=1: building the demo web app (sample data on most screens). Do not use it for production."
+  VITE_USE_MOCKS=true VITE_REAL_API=auth-users VITE_API_BASE_URL=/api/v1 npm run build
+else
+  VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run build
+  # The worker file is copied from public/ into every build; nothing registers it in a real build, so it is removed. A mock bundle would be a mistake: stop.
+  rm -f dist/mockServiceWorker.js
+  if grep -rlE 'setupWorker|mockServiceWorker' dist >/dev/null 2>&1; then die "The web build contains the mock worker. It was not installed."; fi
+fi
 install -d "$WEB_ROOT"
+# previous web app kept next to the new one for rollback.sh
+rm -rf "$WEB_ROOT.old"; cp -a "$WEB_ROOT" "$WEB_ROOT.old"
 rm -rf "${WEB_ROOT:?}"/*
 cp -a dist/. "$WEB_ROOT/"
 cd - >/dev/null
@@ -793,9 +812,9 @@ esac
 
 # ---------------------------------------------------------------- nginx
 say "Configuring nginx"
-# SEC-3: Content-Security-Policy. report-only (default) sends the policy as a report: nothing is blocked, and browsers send violations to the API, which logs them.
-# enforce blocks what the policy does not allow. off sends nothing. Choose with CSP_MODE=enforce (or off) on the command line; the choice is kept in install.conf.
-CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-report-only}}
+# SEC-3: Content-Security-Policy. enforce (default on a fresh server) blocks what the policy does not allow. report-only only logs violations to the API.
+# off sends nothing. Choose with CSP_MODE=report-only (or off) on the command line; the choice is kept in install.conf, so an upgrade keeps the mode the server already had.
+CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
 case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
 CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
@@ -866,7 +885,41 @@ server {
   add_header Strict-Transport-Security "max-age=31536000" always;
   $CSP_DIRECTIVE
 
+  # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
+  # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
+  location /api/v1/auth/ {
+    limit_req zone=gsdn_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
+  }
+  location /api/v1/email-in {
+    limit_req zone=gsdn_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 25m;
+  }
+  location /api/v1/public/ {
+    limit_req zone=gsdn_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 25m;
+  }
   location /api/ {
+    limit_req zone=gsdn_api burst=60 nodelay;
+    limit_conn gsdn_conn 50;
     proxy_pass http://127.0.0.1:$API_PORT;
     proxy_http_version 1.1;
     proxy_set_header Host \$host;
@@ -924,6 +977,14 @@ server {
   }
   location / { try_files \$uri /index.html; }
 }
+EOF
+# S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
+# The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that
+# also covers a flooded address before the API spends work on it.
+cat > /etc/nginx/conf.d/gsdn-pmis-limits.conf <<EOF
+limit_req_zone \$binary_remote_addr zone=gsdn_api:10m rate=30r/s;
+limit_req_zone \$binary_remote_addr zone=gsdn_auth:10m rate=10r/m;
+limit_conn_zone \$binary_remote_addr zone=gsdn_conn:10m;
 EOF
 ln -sf "$SITE" /etc/nginx/sites-enabled/gsdn-pmis
 rm -f /etc/nginx/sites-enabled/default
@@ -1010,6 +1071,20 @@ Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MI
 Settings:        $CONF_DIR/pmis.env (secrets; readable by root and the API service only)
 Upgrade later:   git pull, then run this script again and press Enter at each question
 Security:        $( [[ ${HARDENING:-on} != off ]] && echo "automatic security updates on, fail2ban watches SSH" || echo "host hardening skipped (HARDENING=off)" )
+EOF
+cat <<EOF
+
+Keep an offline copy (paper or a USB stick in a safe, NOT on this server). Without it a lost disk means lost
+data and every user signs up for two-factor again. The values are in $CONF_DIR/pmis.env and stay on the server:
+  - DB_PASSWORD         the database password
+  - FILE_ENC_KEY        encrypts the uploaded documents (keep FILE_ENC_KEY_ID and FILE_ENC_OLD_KEYS with it)
+  - LOG_HMAC_KEY        masks identifiers in the security log
+  - TOTP_ENC_KEY        encrypts the two-factor secrets
+  - PMIS_CONTEXT_KEY    signs each database session
+When install-db-backup.sh ran, also copy the backup cipher keys in /etc/pgbackrest/conf.d/secret.conf; a backup
+cannot be read without them.
+Check the permissions of these files at any time:  sudo bash tools/install/check-secrets.sh
+Rotate the keys as docs/ops/key-rotation.md describes.
 EOF
 # S-4: password sign-in over SSH is the most common way into a server like this. The installer does not change sshd (a wrong
 # edit locks everyone out); it prints the recommendation instead.
