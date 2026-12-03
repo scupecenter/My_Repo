@@ -7,7 +7,7 @@ import type { LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, Tra
 } from './types';
 
 import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess } from './types';
-import type { DuplicateRowsSettings, FieldUndoSettings } from './types';
+import type { FieldUndoSettings } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
