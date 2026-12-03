@@ -338,3 +338,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Site ID list caps (Settings > Security > Limits, migration 4006).** No table. `search.max_site_ids` and `lists.max_site_ids` are entries of `ops_limits_catalogue()` (setting `ops.limits`, `PUT /settings/ops-limits`). Read in the API by `parseSiteSearch`, the documents grid, the site list filter and the template site list through `limit()`.

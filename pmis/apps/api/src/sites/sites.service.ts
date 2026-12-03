@@ -13,6 +13,7 @@ import { parseSiteSearch, pastedSearchResult, siteScope, siteSearchCond } from '
 import { DbService } from '../db/db.service';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { HAS_COORDINATES } from '../dashboard/site-map.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 import { RegistersService } from '../registers/registers.service';
 import { TaskSummaryDto, TaskViewService, taskSelect } from '../workflow/task-view.service';
 import { OverrideJson, overrideDtos } from '../workflow/override-dto';
@@ -416,7 +417,8 @@ export class SitesService {
     if (regionIds.length > 0) where.push(Prisma.sql`s.region_id = ANY(${regionIds}::int[])`);
     // 0.15.17 (F4): a pasted list of Site IDs (commas, spaces or new lines), at most 500; the match ignores case
     const siteCodes = (oneParam(q, 'site_codes') ?? '').split(/[\s,]+/).map((c) => c.trim().toUpperCase()).filter(Boolean);
-    if (siteCodes.length > 500) throw problems.validation([{ path: '/site_codes', code: 'invalid', message: 'At most 500 Site IDs.' }]);
+    const maxCodes = opsLimit('lists.max_site_ids');
+    if (siteCodes.length > maxCodes) throw problems.validation([{ path: '/site_codes', code: 'invalid', message: `At most ${maxCodes} Site IDs.` }]);
     if (siteCodes.length > 0) where.push(Prisma.sql`upper(s.site_code) = ANY(${siteCodes}::text[])`);
     const byText = siteSearchCond(search);
     if (byText) where.push(byText);

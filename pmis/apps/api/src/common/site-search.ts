@@ -1,9 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { likePattern } from './cursor';
+import { limit } from '../ops/ops-limits';
 import { problems } from './problem';
 
-/** W8 item 5 (contract 0.15.68): at most this many codes in one pasted list. */
-export const MAX_PASTED_CODES = 1000;
+/** W8 item 5 (contract 0.15.68): at most this many codes in one pasted list. The number is the limit search.max_site_ids (default 1000, migration 4006). */
 
 /**
  * The search text of a site list (`q`), read the same way on every site-data list (GET /sites, GET /site-master/{menu}/rows, the register records,
@@ -20,7 +20,8 @@ export function parseSiteSearch(raw: string | undefined, path = '/q'): SiteSearc
   const tokens = text.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
   if (tokens.length < 2) return { kind: 'contains', text: tokens[0] ?? text };
   const codes = [...new Set(tokens.map((x) => x.toUpperCase()))];
-  if (codes.length > MAX_PASTED_CODES) throw problems.validation([{ path, code: 'too_many_codes', message: `At most ${MAX_PASTED_CODES} Site IDs in one search.` }]);
+  const maxCodes = limit('search.max_site_ids');
+  if (codes.length > maxCodes) throw problems.validation([{ path, code: 'too_many_codes', message: `At most ${maxCodes} Site IDs in one search.` }]);
   if (codes.some((c) => c.length > 100)) throw problems.validation([{ path, code: 'invalid', message: 'A Site ID is at most 100 characters.' }]);
   return { kind: 'list', codes };
 }
