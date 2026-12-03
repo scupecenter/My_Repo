@@ -110,6 +110,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/matrix'],
   ['get', '/matrix/coverage'],
   ['get', '/matrix/simulate'],
+  ['get', '/matrix/levels'],
   // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
   ['put', '/recycle-bin/retention'],
@@ -139,6 +140,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/import-batches/limits'],
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
+  ['get', '/finance-hub/controls'],
   ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
   // Contract 0.15.673 (migration 0673): budget and cost tracking
   ['get', '/finance-hub/budget'],
@@ -171,6 +173,9 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
+  ['get', '/import-intake'],
+  ['post', '/import-intake/stage'],
+  ['post', '/import-intake/decide'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
   ['get', '/notifications'],
   ['post', '/notifications/read-all'],
@@ -199,6 +204,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/time-in-state'],
   ['get', '/sites/:siteId/stage-times'],
   ['get', '/reports/stage-times'],
+  ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
@@ -255,6 +261,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/company-score'],
   ['get', '/settings/company-score/custom-factors'],
   ['put', '/settings/company-score/custom-factors'],
+  ['post', '/reports/company-score/freeze'],
+  ['get', '/reports/company-score/history'],
+  ['get', '/companies/:id/score/history'],
   ['get', '/reports/company-score'],
   ['get', '/companies/:id/score'],
   ['post', '/companies/:id/score/adjustment'],
@@ -273,6 +282,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],
   ['get', '/settings/alert-rules/runs'],
+  ['get', '/settings/alert-rules/:id/dry-run'],
+  ['get', '/settings/alert-rules/:id/log'],
   ['post', '/settings/alert-rules'],
   ['put', '/settings/alert-rules/:id'],
   // Contract 0.15.488 (0629): link triggers propose, never write.
@@ -305,6 +316,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/notification-prefs/decisions'],
   ['get', '/admin/notification-personal'],
   ['put', '/admin/notification-personal'],
+  ['get', '/admin/notification-escalation'],
+  ['put', '/admin/notification-escalation'],
   ['get', '/admin/web-push'],
   ['patch', '/me/preferences'],
   ['post', '/me/password'],
@@ -387,12 +400,15 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.12.1: work package P7 (apps/api: warehouse; migration 0053). The TE dispatch of the sites (D6), the region WL vendors (D58), the owner data still
   // missing (Q107) and the numbering service (Q106).
   ['get', '/warehouse/dispatch-status'],
+  ['get', '/warehouse/materials-flow'],
   ['get', '/warehouse/dispatch-status/:id'],
   ['get', '/warehouse/region-vendors'],
   ['put', '/warehouse/region-vendors/:id'],
   ['get', '/warehouse/reorder-limits'],
   ['put', '/warehouse/reorder-limits/:id'],
   ['get', '/warehouse/rma'],
+  ['get', '/warehouse/rma/suppliers'],
+  ['get', '/warehouse/rma/prefill'],
   ['post', '/warehouse/rma'],
   ['post', '/warehouse/rma/:id/status'],
   ['get', '/warehouse/config-gaps'],
@@ -546,6 +562,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/login-page/background/:slot'],
   ['put', '/settings/login-page/background/:slot'],
   ['patch', '/settings/login-page/background/:slot'],
+  // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
+  ['get', '/settings/capacity-plan'],
+  ['put', '/settings/capacity-plan'],
+  ['get', '/capacity/plan'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
   // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
   ['get', '/photo-slots/daily-plan'],
@@ -576,9 +596,23 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard-target-policy'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
+  ['get', '/settings/access-explanation'],
+  ['get', '/settings/access-review'],
+  ['get', '/settings/view-log-settings'],
+  ['put', '/settings/view-log-settings'],
+  ['get', '/settings/view-log'],
+  ['get', '/settings/security-pages-access'],
+  ['get', '/settings/security-role-access'],
+  ['put', '/settings/security-role-access'],
   // Contract 0.15.193 (migration 0293; apps/api: security): the download lock categories (Settings, Security, Lock keys).
   ['get', '/settings/download-locks'],
   ['put', '/settings/download-locks'],
+  // Contract 0.15.731 (migration 0890; apps/api: security): personal API tokens (Settings, Security, API tokens).
+  ['get', '/settings/api-tokens'],
+  ['put', '/settings/api-tokens'],
+  ['get', '/me/api-tokens'],
+  ['post', '/me/api-tokens'],
+  ['post', '/me/api-tokens/:id/revoke'],
   // Contract 0.15.191 (migration 0291; apps/api: security): support access (Settings, Security, Support access).
   ['get', '/settings/support-access'],
   ['put', '/settings/support-access'],
@@ -648,7 +682,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/site-linked/:site_id'],
   ['get', '/registers/links/orphans'],
   ['get', '/registers/:key/links'],
+  ['get', '/registers/:key/link-suggest/:field'],
   ['get', '/registers/:key/link-options/:field'],
+  ['get', '/registers/:key/save-warnings'],
   ['get', '/registers/invoices/order-options'],
   ['get', '/registers/invoices/supplier-options'],
   ['get', '/settings/register-rules'],
@@ -675,6 +711,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/fields/:code/impact'],
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
+  ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
@@ -786,6 +823,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/outbound/deliveries'],
   ['get', '/settings/dashboard/forecast-window'],
   ['put', '/settings/dashboard/forecast-window'],
+  ['get', '/settings/warranty-default-months'],
+  ['put', '/settings/warranty-default-months'],
+  ['get', '/warranty-dlp/default-months'],
   ['get', '/settings/dashboard/curve-source'],
   ['put', '/settings/dashboard/curve-source'],
   ['get', '/dashboard/progress-curve'],
@@ -793,6 +833,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  ['get', '/dashboard/flow'],
+  ['get', '/settings/dashboard/flow'],
+  ['put', '/settings/dashboard/flow'],
   ['get', '/settings/change-log'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],
@@ -803,6 +846,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
+  ['get', '/dashboard/on-air-board'],
   ['get', '/dashboard/ops'],
   // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.
   ['get', '/settings/dashboard/custom-widgets'],
@@ -889,6 +933,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ui-features'],
   ['get', '/settings/idle-task-alert'],
   ['put', '/settings/idle-task-alert'],
+  ['get', '/settings/expiry-radar'],
+  ['put', '/settings/expiry-radar'],
   ['get', '/settings/notification-policy/catalogue'],
   ['get', '/settings/notification-policy'],
   ['put', '/settings/notification-policy'],
