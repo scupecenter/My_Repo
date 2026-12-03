@@ -31,6 +31,9 @@ export function PendingDecisions() {
           </button>
         ))}
       </div>
+      {(q.data?.unavailable ?? []).map((k) => (
+        <p key={k} className="text-lateInk" role="alert" data-testid={`requests-unavailable-${k}`}>{(KINDS.includes(k) ? t(`requests.kind_${k}`) : k) + ': ' + t('requests.source_unavailable')}</p>
+      ))}
       {q.isLoading && <p className="text-mute" role="status">{t('common.loading')}</p>}
       {q.isError && <p className="text-lateInk" role="alert">{t('requests.load_failed')}</p>}
       {q.data && q.data.items.length === 0 && <p className="text-mute" data-testid="requests-empty">{t('requests.empty')}</p>}

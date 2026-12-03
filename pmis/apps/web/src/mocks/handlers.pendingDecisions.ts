@@ -19,6 +19,6 @@ export const pendingDecisionsHandlers = [
     const items = admin ? ROWS.filter((r) => kinds.length === 0 || kinds.includes(r.kind)) : [];
     const counts: Record<string, number> = {};
     for (const i of items) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
-    return HttpResponse.json({ items, counts });
+    return HttpResponse.json({ items, counts, unavailable: admin && kinds.includes('data_reset') ? ['data_reset'] : [] });
   }),
 ];
