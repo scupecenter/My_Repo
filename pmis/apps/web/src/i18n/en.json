@@ -3741,7 +3741,8 @@
     "ref_document": "Document",
     "ref_snag": "Snag",
     "ref_issue": "Issue",
-    "ref_risk": "Risk"
+    "ref_risk": "Risk",
+    "ref_record": "Register record"
   },
   "inbox": {
     "title": "Inbox",

@@ -14,7 +14,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 CREATE TABLE public.comment_record_refs (
   comment_id uuid NOT NULL REFERENCES public.comments (id) ON DELETE CASCADE ON UPDATE CASCADE,
-  kind       text NOT NULL CHECK (kind IN ('site', 'task', 'document', 'snag', 'issue', 'risk')),
+  kind       text NOT NULL CHECK (kind IN ('site', 'task', 'document', 'snag', 'issue', 'risk', 'record')),
   entity_id  uuid NOT NULL,
   site_id    uuid,
   region_id  integer,
@@ -55,6 +55,10 @@ BEGIN
     RETURN QUERY SELECT i.title, i.site_id, i.region_id, false, 'sites'::text FROM public.issues i WHERE i.id = p_id;
   ELSIF p_kind = 'risk' THEN
     RETURN QUERY SELECT left(r.statement, 60), NULL::uuid, r.region_id, r.is_global, public.reg_module('risks') FROM public.risks r WHERE r.id = p_id;
+  ELSIF p_kind = 'record' THEN
+    -- a register record (its logical id): the version in force, else the latest; read through the register's own module
+    RETURN QUERY SELECT coalesce(public.register_link_label(r, ARRAY['code', 'name']), left(r.entity_id::text, 8)), r.site_id, r.region_id, r.is_global, public.reg_module(r.register_key)
+      FROM public.register_records r WHERE r.entity_id = p_id ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1;
   END IF;
 END $$;
 
@@ -89,7 +93,7 @@ BEGIN
     EXCEPTION WHEN invalid_text_representation THEN
       CONTINUE;
     END;
-    CONTINUE WHEN k IS NULL OR k NOT IN ('site', 'task', 'document', 'snag', 'issue', 'risk');
+    CONTINUE WHEN k IS NULL OR k NOT IN ('site', 'task', 'document', 'snag', 'issue', 'risk', 'record');
     SELECT * INTO t FROM public.comment_ref_target(k, i);
     CONTINUE WHEN NOT FOUND;
     CONTINUE WHEN NOT public.comment_ref_can_read(actor, t.module, t.region_id, t.is_global);
@@ -101,7 +105,7 @@ BEGIN
       IF cmod IS NOT NULL AND public.x_user_can_read(w.user_id, cmod, c.region_id) AND public.comment_ref_can_read(w.user_id, t.module, t.region_id, t.is_global) THEN
         INSERT INTO public.notifications (user_id, channel, kind, title, body, link, region_id)
         VALUES (w.user_id, 'in_app', 'record_referenced', 'A followed item was named in a comment', t.label || ' (' || k || ')',
-                CASE WHEN t.site_id IS NOT NULL THEN '/sites/' || t.site_id::text ELSE '/risks' END || '#comment-' || p_comment::text, t.region_id);
+                CASE WHEN k = 'record' THEN '/registers/' || (SELECT rr.register_key FROM public.register_records rr WHERE rr.entity_id = i ORDER BY rr.is_current DESC, rr.version_no DESC LIMIT 1) || '/records/' || i::text WHEN t.site_id IS NOT NULL THEN '/sites/' || t.site_id::text ELSE '/risks' END || '#comment-' || p_comment::text, t.region_id);
       END IF;
     END LOOP;
   END LOOP;

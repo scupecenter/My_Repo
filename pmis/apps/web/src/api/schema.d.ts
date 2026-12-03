@@ -22817,13 +22817,13 @@ export interface components {
         /** @description 0.15.3954 (LNK-2). Records the comment names. 422 `validation_failed` while the setting `comment_refs` is off. `#site:CODE` tokens in the body are resolved like `@1234`, and are plain text while the setting is off. A target the author cannot read is dropped silently. Only the author names records. */
         CommentRefsInput: {
             /** @enum {string} */
-            kind: "site" | "task" | "document" | "snag" | "issue" | "risk";
+            kind: "site" | "task" | "document" | "snag" | "issue" | "risk" | "record";
             /** Format: uuid */
             id: string;
         }[];
         CommentRecordRef: {
             /** @enum {string} */
-            kind: "site" | "task" | "document" | "snag" | "issue" | "risk";
+            kind: "site" | "task" | "document" | "snag" | "issue" | "risk" | "record";
             /** Format: uuid */
             id: string;
             label: string;
@@ -23943,7 +23943,7 @@ export interface components {
             label_en: string;
             label_ar?: string | null;
             /** @enum {string} */
-            type: "text" | "number" | "date" | "yes_no" | "user" | "list" | "task" | "issue" | "risk";
+            type: "text" | "number" | "date" | "yes_no" | "user" | "list" | "task" | "issue" | "risk" | "record";
             required?: boolean;
             list?: components["schemas"]["ListRef"];
             options?: {

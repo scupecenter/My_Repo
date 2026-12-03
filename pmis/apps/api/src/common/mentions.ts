@@ -18,9 +18,9 @@ export async function resolveMentions(tx: Tx, body: string, ids: string[] | unde
 }
 
 /** LNK-2 (migration 3954): a record named in a comment. */
-export type RecordRefKind = 'site' | 'task' | 'document' | 'snag' | 'issue' | 'risk';
+export type RecordRefKind = 'site' | 'task' | 'document' | 'snag' | 'issue' | 'risk' | 'record';
 export interface RecordRef { kind: RecordRefKind; id: string }
-export const RECORD_REF_KINDS: readonly RecordRefKind[] = ['site', 'task', 'document', 'snag', 'issue', 'risk'];
+export const RECORD_REF_KINDS: readonly RecordRefKind[] = ['site', 'task', 'document', 'snag', 'issue', 'risk', 'record'];
 
 /**
  * The records a comment names: the `mention_refs` the client sent, plus `#site:CODE` tokens in the text (a site code, like the `@1234` employee token).

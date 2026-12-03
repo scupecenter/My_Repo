@@ -3757,7 +3757,8 @@
     "ref_document": "مستند",
     "ref_snag": "ملاحظة",
     "ref_issue": "مشكلة",
-    "ref_risk": "خطر"
+    "ref_risk": "خطر",
+    "ref_record": "سجل"
   },
   "inbox": {
     "title": "صندوق الوارد",

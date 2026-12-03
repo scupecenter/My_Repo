@@ -53,4 +53,20 @@ describe('names records in a comment', () => {
     expect(thread.status).toBe(200);
     expect(thread.body.items.some((x: { refs?: unknown[] }) => (x.refs ?? []).length === 3)).toBe(true);
   });
+
+  it('names a register record by its logical id: stored with its label, dropped when the register is outside the reader\'s regions', async () => {
+    const site = await makeSite(db, REGION);
+    const task = await makeTask(db, site, 'A1', 'open');
+    const path = `/tasks/${task}/comments`;
+    expect((await putUiFeatures(admin, { sections: { comment_refs: { enabled: true } }, reason: 'Turn on records in comments' })).status).toBe(200);
+    const key = (await db.query(`SELECT register_key FROM register_definitions ORDER BY register_key LIMIT 1`)).rows[0].register_key as string;
+    const rec = await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, data) VALUES (gen_random_uuid(), $1, $2, $3, 'entry', true, '{"code":"LNK2-REC"}'::jsonb) RETURNING entity_id::text AS id`,
+      [key, site.id, REGION]);
+    const id = rec.rows[0].id as string;
+    const c = await admin.api.call('post', path, { body: 'See the record', mention_refs: [{ kind: 'record', id }, { kind: 'record', id: '00000000-0000-4000-8000-000000000000' }] });
+    expect(c.status).toBe(201);
+    expect(c.body.refs.map((r: { kind: string; label: string }) => `${r.kind}:${r.label}`)).toEqual(['record:LNK2-REC']);
+    expect((await refsOf(c.body.id)).map((r) => r.kind)).toEqual(['record']);
+  });
 });

@@ -31781,13 +31781,13 @@ components:
         required: [kind, id]
         additionalProperties: false
         properties:
-          kind: { type: string, enum: [site, task, document, snag, issue, risk] }
+          kind: { type: string, enum: [site, task, document, snag, issue, risk, record] }
           id: { type: string, format: uuid }
     CommentRecordRef:
       type: object
       required: [kind, id, label]
       properties:
-        kind: { type: string, enum: [site, task, document, snag, issue, risk] }
+        kind: { type: string, enum: [site, task, document, snag, issue, risk, record] }
         id: { type: string, format: uuid }
         label: { type: string }
         site_id: { type: [string, 'null'], format: uuid }
@@ -32856,7 +32856,7 @@ components:
         code: { type: string }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        type: { type: string, enum: [text, number, date, yes_no, user, list, task, issue, risk] }
+        type: { type: string, enum: [text, number, date, yes_no, user, list, task, issue, risk, record] }
         required: { type: boolean }
         list: { $ref: '#/components/schemas/ListRef' }
         options:
