@@ -334,3 +334,6 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+
+**SQL mirrors of migrations (no migration).** Every folder of `apps/api/prisma/migrations` has a byte-mirror in `db/sql` (the file a server applies instead of the migration); `mirror-files.test.ts` checks presence for all and byte-identity for `422_section_ar.sql` (added for migration 0422). New mirrors follow the #1975 naming rule (same number and name as the folder; `tools/install/check-mirror-names.sh` gates added files in CI). Legacy N-1 names and four drifted names (107, 545, 1092, 1093) stay as they are.
