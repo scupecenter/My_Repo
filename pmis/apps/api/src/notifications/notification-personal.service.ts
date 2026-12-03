@@ -126,17 +126,23 @@ export class NotificationPersonalService {
 
   quietSummary(_auth: AuthContext): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
-    const { steps, reason } = parse(escSchema, raw);
-    return this.run<Json>(Prisma.sql`SELECT notif_escalation_set(${JSON.stringify(steps)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
-    return this.run<Json>(Prisma.sql`SELECT notif_escalation_get() AS r`);
     return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_get() AS r`);
   }
 
+  escalation(_auth: AuthContext): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    return this.run<Json>(Prisma.sql`SELECT notif_escalation_get() AS r`);
+  }
+
   saveEscalation(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+    void _auth; // the request context already carries the caller; kept for a uniform service signature
+    const { steps, reason } = parse(escSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT notif_escalation_set(${JSON.stringify(steps)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+  }
+
   saveQuietSummary(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     const { reason, ...cfg } = parse(quietSchema, raw);
     return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
-  escalation(_auth: AuthContext): Promise<Json> {
   }
 }
