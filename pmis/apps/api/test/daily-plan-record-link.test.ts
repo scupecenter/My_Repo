@@ -155,4 +155,56 @@ describe('the record link of a Daily Plan row (LNK-16)', () => {
     const groups: J[] = Array.isArray(rel.body) ? rel.body : (rel.body.groups ?? rel.body.related ?? []);
     expect(groups.find((x) => x.register_key === 'daily_plan')).toBeUndefined();
   });
+
+  it('the Related panel never leaks a plan row outside its region (read side, global record)', async () => {
+    // a global Procurement record: visible in every region, so the region filter of dp_record_links is the only guard
+    const g1 = (await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, current_level, is_global, data)
+       VALUES (gen_random_uuid(), 1, 'procurement', NULL, NULL, 'entry', true, 1, true, $1::jsonb) RETURNING entity_id`,
+      [JSON.stringify({ scope: 'CW', delivery: 'Outsourced', po_wo_no: `PO-${PREFIX}-G1` })],
+    )).rows[0].entity_id as string;
+    const r5 = await actor(app, db, { level: 'entry', regions: [5], grants: [['procurement', 'view']] });
+
+    const on = await putUiFeatures(admin, { sections: { daily_plan_links: { enabled: true } }, reason: 'Switch the links on' });
+    expect(on.status).toBe(200);
+    const set = await putLink(l1, s1.id, { register_key: 'procurement', record_id: g1 }, await ver(l1));
+    expect(set.status, JSON.stringify(set.body)).toBe(200);
+
+    // the region-6 caller sees the plan row on the record's Related panel
+    const rel6 = await l1.api.call('get', `/registers/procurement/${g1}/related`);
+    const g6: J[] = Array.isArray(rel6.body) ? rel6.body : (rel6.body.groups ?? rel6.body.related ?? []);
+    expect(g6.find((x) => x.register_key === 'daily_plan'), JSON.stringify(rel6.body)).toBeTruthy();
+
+    // the region-5 caller reads the same global record but must not see the region-6 plan row
+    const rel5 = await r5.api.call('get', `/registers/procurement/${g1}/related`);
+    expect(rel5.status, JSON.stringify(rel5.body)).toBe(200);
+    const g5: J[] = Array.isArray(rel5.body) ? rel5.body : (rel5.body.groups ?? rel5.body.related ?? []);
+    expect(g5.find((x) => x.register_key === 'daily_plan')).toBeUndefined();
+
+    const clear = await putLink(l1, s1.id, { register_key: null, record_id: null }, await ver(l1));
+    expect(clear.status).toBe(200);
+    await putUiFeatures(admin, { sections: { daily_plan_links: { enabled: false } }, reason: 'Switch the links off' });
+  });
+});
+
+describe('the 4681 patch anchors against the live definition (fails loud on drift)', () => {
+  it('record_related carries the daily-plan block at the 0325 tail and keeps the items variable it assigns', async () => {
+    const d = await db.query(`SELECT pg_get_functiondef('public.record_related(text,uuid)'::regprocedure) AS def`);
+    const def = d.rows[0].def as string;
+    // the anchor was the end of the 0325 link loop (`END LOOP;` then `RETURN out;`); 4681 inserted its block between them.
+    // A wrong anchor or a later migration moving the tail would have raised in the DO block; these lines prove the insert landed whole:
+    expect(def).toContain('IF public.dp_link_on() THEN');
+    expect(def).toContain('items := public.dp_record_links(p_register, p_entity);');
+    expect(def).toContain("'register_key', 'daily_plan'");
+    // the variable the patch assigns: declared by 0325 (items jsonb), never removed by 0380/0407/0409 (they extend only the link list)
+    expect(def).toMatch(/items jsonb/);
+    // and the patched function still returns the accumulator: the tail survives after the inserted block
+    expect(def).toMatch(/END IF;\s*\n\s*RETURN out;/);
+  });
+
+  it('dp_row_json carries the link field at the reason/remark anchor', async () => {
+    const d = await db.query(`SELECT pg_get_functiondef('public.dp_row_json(integer, date, uuid, public.daily_plan_rows)'::regprocedure) AS def`);
+    const def = d.rows[0].def as string;
+    expect(def).toContain("'reason', p_row.reason, 'remark', p_row.remark, 'link', public.dp_row_link_json(p_row),");
+  });
 });
