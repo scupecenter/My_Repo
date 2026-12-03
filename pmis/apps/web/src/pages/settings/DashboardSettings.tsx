@@ -43,6 +43,7 @@ function fromSettings(s: Settings) {
     rows,
     opsStale: s.ops_stale_days ?? 30,
     dueSoon: s.invoice_due_soon_days ?? 7,
+    expiring: s.permit_expiring_days ?? 14,
   };
 }
 
@@ -57,6 +58,7 @@ function toInput(d: ReturnType<typeof fromSettings>): DashboardSettingsInput {
     },
     ops_stale_days: d.opsStale,
     invoice_due_soon_days: d.dueSoon,
+    permit_expiring_days: d.expiring,
   };
 }
 
@@ -111,7 +113,7 @@ export function DashboardSettings() {
       ...cur,
       targets: { ...cur.targets, [key]: value === "" ? null : Number(value) },
     });
-  const setOpsDays = (key: "opsStale" | "dueSoon", value: string) =>
+  const setOpsDays = (key: "opsStale" | "dueSoon" | "expiring", value: string) =>
     setDraft({ ...cur, [key]: value === "" ? NaN : Number(value) });
   const invalid =
     s.catalogue.kpis.some((k) => {
@@ -125,7 +127,10 @@ export function DashboardSettings() {
     cur.opsStale > 365 ||
     !Number.isInteger(cur.dueSoon) ||
     cur.dueSoon < 0 ||
-    cur.dueSoon > 365;
+    cur.dueSoon > 365 ||
+    !Number.isInteger(cur.expiring) ||
+    cur.expiring < 0 ||
+    cur.expiring > 365;
 
   return (
     <>
@@ -213,6 +218,19 @@ export function DashboardSettings() {
             data-testid="dsettings-invoice-due-soon-days"
             value={Number.isFinite(cur.dueSoon) ? cur.dueSoon : ""}
             onChange={(e) => setOpsDays("dueSoon", e.target.value)}
+          />
+        </label>
+        <label className="block text-sm">
+          {t("dashSettings.permit_expiring_days")}
+          <input
+            type="number"
+            min={0}
+            max={365}
+            step={1}
+            className="input mt-1 w-32"
+            data-testid="dsettings-permit-expiring-days"
+            value={Number.isFinite(cur.expiring) ? cur.expiring : ""}
+            onChange={(e) => setOpsDays("expiring", e.target.value)}
           />
         </label>
       </fieldset>

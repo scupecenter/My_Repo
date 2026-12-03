@@ -9,6 +9,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
+    - 0.15.2802 (2026-12-04): the permits-card expiring window is the dashboard setting `permit_expiring_days` (migration 2802, mirror `db/sql/2802_dash_permit_expiring_days.sql`; whole, 0 to 365, default 14 as before; an approved permit whose validity ends within this many days counts as expiring). Joins `DashboardSettingsInput` and `DashboardSettings`; optional on a save, absent keeps the stored value. No new path, table, permission key or role.
     - 0.15.2775 (2026-12-04): the L4 ops-card thresholds are dashboard settings (migration 2775, mirror `db/sql/2775_dash_ops_thresholds.sql`): `ops_stale_days` (whole, 1 to 365, default 30 as before; when an open risk or issue counts as stale) and `invoice_due_soon_days` (whole, 0 to 365, default 7 as before; when an open invoice counts as due soon). Both join `DashboardSettingsInput` and `DashboardSettings`; optional on a save, absent keeps the stored value (as `stale_idle_days`). No new path, table, permission key or role.
     - 0.15.2774 (2026-12-03): the blank validated rows of a generated register template are the Ops limit `template.blank_rows` (migration 2774, mirror `db/sql/2774_template_blank_rows.sql`; rows, default 300 as before, min 50, max 5000). No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
     - 0.15.2801 (2026-12-03): the download lifetime of a finished export is the Ops limit `export.download_days` (migration 2801, mirror `db/sql/2801_export_download_days.sql`; days, default 7 as before, min 1, max 30), edited in Settings > Security > Limits. `doc_job_update` reads `ops_limit('export.download_days')` instead of a hard-coded 7 days. No path, schema, table, permission key or role change; the `OpsLimitKey` enum gains the key.
@@ -35808,6 +35809,11 @@ components:
           minimum: 0
           maximum: 365
           description: '0.15.2775 (migration 2775): an open invoice due within this many days counts as due soon on the L4 ops card (default 7). Optional on a save; absent keeps the stored value.'
+        permit_expiring_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+          description: '0.15.2802 (migration 2802): an approved, dated permit whose validity ends within this many days counts as expiring on the permits card (default 14). Optional on a save; absent keeps the stored value.'
     OutboundOverview:
       description: '0.15.475. The outbound switch and the destinations. `locked` is true while the disable_export lock is on.'
       type: object
@@ -36267,7 +36273,7 @@ components:
       allOf:
       - $ref: '#/components/schemas/DashboardSettingsInput'
       - type: object
-        required: [version, catalogue, stale_idle_days, ops_stale_days, invoice_due_soon_days]
+        required: [version, catalogue, stale_idle_days, ops_stale_days, invoice_due_soon_days, permit_expiring_days]
         properties:
           version: { type: integer, minimum: 0 }
           updated_at: { type: [string, 'null'], format: date-time }

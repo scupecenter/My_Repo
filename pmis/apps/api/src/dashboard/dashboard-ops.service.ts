@@ -161,7 +161,7 @@ export class DashboardOpsService {
       ? await this.materialsSection(whScope, p.region_id ?? null, adv)
       : null;
     const permits = permitsOk
-      ? await this.permitsSection(permitScope, p.region_id ?? null, phaseFilter)
+      ? await this.permitsSection(permitScope, p.region_id ?? null, phaseFilter, opsTh!.expiring)
       : null;
     const gecol = gecolOk
       ? await this.gecolSection(gecolScope, p.region_id ?? null, phaseFilter)
@@ -177,8 +177,9 @@ export class DashboardOpsService {
     const approvals = approvalsOk
       ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
       : null;
-    // 0.15.2775 (migration 2775): the L4 thresholds are dashboard settings (ops_stale_days, invoice_due_soon_days)
-    const opsTh = invoicesOk || risksOk || issuesOk ? await this.opsThresholds() : null;
+    // 0.15.2775 (migration 2775): the L4 thresholds are dashboard settings (ops_stale_days, invoice_due_soon_days);
+    // 0.15.2802 (migration 2802): the permits expiring window joins them (permit_expiring_days)
+    const opsTh = invoicesOk || risksOk || issuesOk || permitsOk ? await this.opsThresholds() : null;
     const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null, opsTh!.soon) : null;
     const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null) : null;
     const stale = risksOk || issuesOk
@@ -439,13 +440,14 @@ export class DashboardOpsService {
    * The permits and HSE position (0.15.200, item 3): status mix, validity pressure and open stop-work over the
    * permit records of active, not cancelled sites, plus the safety-check gaps of the open PTWs (status Applied or
    * Approved). A check counts as covered only when it is Done or N/A (ptwCheckGaps). "Expiring" means an approved,
-   * dated permit whose validity ends within the next 14 calendar days; "expired" means that date has passed.
+   * dated permit whose validity ends within the next permit_expiring_days calendar days (dashboard setting, default 14; 0.15.2802); "expired" means that date has passed.
    * The incident side of item 3 lands with the Incidents register (#263); this section is the permits side.
    */
   private async permitsSection(
     scope: number[] | null,
     region: number | null,
     phase: string[] | null = null,
+    expiringDays: number = 14,
   ): Promise<{
     total: number;
     by_status: { status: string; count: number }[];
@@ -472,7 +474,7 @@ export class DashboardOpsService {
       SELECT count(*)::int AS total,
              count(*) FILTER (WHERE p.status = 'Applied')::int AS waiting,
              count(*) FILTER (WHERE p.status = 'Approved' AND p.has_expiry
-                              AND p.valid_to >= CURRENT_DATE AND p.valid_to <= CURRENT_DATE + 14)::int AS expiring_14,
+                              AND p.valid_to >= CURRENT_DATE AND p.valid_to <= CURRENT_DATE + ${expiringDays}::int)::int AS expiring_14,
              count(*) FILTER (WHERE p.status = 'Approved' AND p.has_expiry
                               AND p.valid_to < CURRENT_DATE)::int AS expired,
              count(*) FILTER (WHERE p.stop_work AND p.stop_lifted_date IS NULL)::int AS stop_work_active
@@ -638,10 +640,11 @@ export class DashboardOpsService {
 
   /** L4 (0.15.563): the open invoices (approved, current, not Paid or Cancelled) of the regions in scope; due dates and invoice dates are read only when they are real dates. */
   /** The L4 thresholds in force (dashboard settings ops_stale_days and invoice_due_soon_days, defaults of 2775). */
-  private async opsThresholds(): Promise<{ stale: number; soon: number }> {
-    const r = await this.db.tx.$queryRaw<{ s: string | null; d: string | null }[]>(Prisma.sql`
-      SELECT dashboard_settings_json() ->> 'ops_stale_days' AS s, dashboard_settings_json() ->> 'invoice_due_soon_days' AS d`);
-    return { stale: Number(r[0]?.s ?? 30) || 30, soon: Number(r[0]?.d ?? 7) };
+  private async opsThresholds(): Promise<{ stale: number; soon: number; expiring: number }> {
+    const r = await this.db.tx.$queryRaw<{ s: string | null; d: string | null; e: string | null }[]>(Prisma.sql`
+      SELECT dashboard_settings_json() ->> 'ops_stale_days' AS s, dashboard_settings_json() ->> 'invoice_due_soon_days' AS d,
+             dashboard_settings_json() ->> 'permit_expiring_days' AS e`);
+    return { stale: Number(r[0]?.s ?? 30) || 30, soon: Number(r[0]?.d ?? 7), expiring: Number(r[0]?.e ?? 14) };
   }
 
   private async invoicesSection(scope: number[] | null, region: number | null, dueSoonDays: number) {
