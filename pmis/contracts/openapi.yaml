@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4116 (2026-12-04): REG-PROP-8, on-approval chains (migration 4116): a Settings rule opens ONE prefilled DRAFT (entry, never approved) in another register when a record gets its final approval. New `GET`/`PUT /settings/chain-rules` (`getChainRules`/`setChainRules`; reason, If-Match, audited). Rules ship inactive; one draft per source record and rule; a failing rule never blocks the approval (the failure is audited). New tables register_chain_rules (config) and register_chain_log (evidence, cascades with the record); no grant or role change.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -8105,6 +8106,51 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/LinkFills'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/chain-rules:
+    get:
+      tags: [settings]
+      operationId: getChainRules
+      summary: The on-approval chain rules of the registers, with the registers and the fields to pick from
+      description: 0.15.4116 (migration 4116, REG-PROP-8). Needs the Settings screen (`admin.settings` view). The ETag is the version of the whole set.
+      responses:
+        '200':
+          description: The rules.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChainRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setChainRules
+      summary: Save on-approval chain rules (reason, If-Match, audited)
+      description: |
+        0.15.4116. System Admin, or a delegation of `admin.settings` edit for all regions. A rule is added or changed, hidden with `is_active` false, never deleted. A rule says
+        "when a record of this register gets its final approval, open one prefilled draft (entry, never an approved record) in that register". One draft per source record and
+        rule (register_chain_log is the idempotency key and the evidence); a failing rule never blocks the approval (`register_chain_error` audit). Seeded empty; new rules are
+        inactive until switched on. Field errors: `unknown_register`, `unknown_type`, `unknown_field`, `type_mismatch`, `duplicate`, `invalid`.
+      x-db-path: admin_save_register_chain_rules
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChainRulesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChainRules'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -25745,6 +25791,53 @@ components:
               link_field: {type: string}
               target_field: {type: string}
               source_field: {type: string}
+              sort_order: {type: integer}
+              is_active: {type: boolean}
+    ChainRules:
+      type: object
+      required: [rows, registers, version, can_edit]
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            required: [register_key, target_register, prefill, sort_order, is_active]
+            properties:
+              register_key: {type: string}
+              target_register: {type: string}
+              record_type: {type: [string, 'null']}
+              prefill: {type: object, additionalProperties: {type: string}}
+              sort_order: {type: integer}
+              is_active: {type: boolean}
+        registers:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, record_types, fields]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              record_types: {type: array, items: {type: string}}
+              fields: {type: array, items: {$ref: '#/components/schemas/LinkFillField'}}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    ChainRulesInput:
+      type: object
+      required: [rows, reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        rows:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            required: [register_key, target_register]
+            properties:
+              register_key: {type: string}
+              target_register: {type: string}
+              record_type: {type: [string, 'null']}
+              prefill: {type: object, additionalProperties: {type: string}}
               sort_order: {type: integer}
               is_active: {type: boolean}
     StartChecklist:
