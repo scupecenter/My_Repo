@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4119 (2026-12-04): TRG-PROP-1 (triggers review gap C.1, decision E.1): the state watch of the link triggers (migration 4119, mirror `db/sql/4119_link_trigger_state_watch.sql`). Additive, off per trigger. `link_triggers.watch_state` (default false): when on, the daily run also proposes once per source record when the current version of a linked target is voided, and tells the entry holders of the target row. Proposals gain `kind` (`value` or `target_state`; a state proposal is dismissed, never applied). `LinkTriggerInput` and the trigger rows gain `watch_state`, `LinkProposal` gains `kind`; `link_trigger_save` takes the eighth parameter `p_watch_state`. Propose and notify only; nothing is written to a record. No grant, role or permission change.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -38240,6 +38241,7 @@ components:
         source_field: {type: string}
         target_field: {type: string}
         enabled: {type: boolean}
+        watch_state: {type: boolean, description: '0.15.4119 (TRG-PROP-1): also watch the state of the linked records; a voided target proposes and notifies (kind target_state), off by default.'}
         reason: {type: string, minLength: 3, maxLength: 1000}
     LinkTriggerField:
       type: object
@@ -38275,6 +38277,7 @@ components:
               source_field: {type: string}
               target_field: {type: string}
               enabled: {type: boolean}
+              watch_state: {type: boolean}
               rev: {type: integer}
               open_proposals: {type: integer}
     LinkTriggerPreview:
@@ -38300,6 +38303,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         status: {type: string, enum: [open, applied, dismissed]}
+        kind: {type: string, enum: [value, target_state], description: '0.15.4119: a value proposal, or a state notice (a voided target; dismiss-only).'}
         target_register: {type: string}
         target_record: {type: string, format: uuid}
         target_version: {type: integer}

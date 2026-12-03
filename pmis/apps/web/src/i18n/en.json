@@ -10632,6 +10632,8 @@
     "open": "{{n}} open proposals",
     "enabled": "On",
     "enabled_help": "A change asks for a reason and is written to the audit log.",
+    "watch_state": "Watch target state",
+    "watch_state_help": "Also propose and notify when the current version of a linked record is voided or cancelled (off by default)",
     "dry_run": "Dry run",
     "dry_total": "A run would propose {{n}} updates now.",
     "dry_note": "A dry run writes nothing.",

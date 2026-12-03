@@ -29322,6 +29322,7 @@ export interface components {
             source_field: string;
             target_field: string;
             enabled?: boolean;
+            watch_state?: boolean;
             reason: string;
         };
         LinkTriggerField: {
@@ -29345,6 +29346,7 @@ export interface components {
                 source_field: string;
                 target_field: string;
                 enabled: boolean;
+              watch_state: boolean;
                 rev: number;
                 open_proposals: number;
             }[];
@@ -29366,6 +29368,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "open" | "applied" | "dismissed";
+            kind?: "value" | "target_state";
             target_register: string;
             /** Format: uuid */
             target_record: string;
