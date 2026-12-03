@@ -2541,15 +2541,17 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    if (LINK_TRIGGERS.some((x) => x.action_kind === 'open_draft' && x.register_key === b.register_key && x.field_code === b.field_code)) return fields({ path: '/field_code', code: 'duplicate' });
+    const ak = b.action_kind === 'notice' || b.action_kind === 'require_upload' ? b.action_kind : 'open_draft';
+    if (ak === 'notice' && ((Array.isArray(b.map) && b.map.length > 0) || b.record_type)) return fields({ path: '/params', code: 'invalid' });
+    if (LINK_TRIGGERS.some((x) => (ak === 'notice' ? x.action_kind === 'notice' : x.action_kind === 'open_draft' || x.action_kind === 'require_upload') && x.register_key === b.register_key && x.field_code === b.field_code)) return fields({ path: '/field_code', code: 'duplicate' });
     const id = `00000000-0000-4000-8000-00000000c${String(LINK_TRIGGERS.length + 1).padStart(3, '0')}`;
-    LINK_TRIGGERS.push({ id, register_key: String(b.register_key), field_code: String(b.field_code), source_field: null, target_field: null, enabled: b.enabled === true, rev: 1, action_kind: 'open_draft', event_kind: b.event_kind === 'target_state_changed' ? 'target_state_changed' : 'approved', params: { to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 } });
+    LINK_TRIGGERS.push({ id, register_key: String(b.register_key), field_code: String(b.field_code), source_field: null, target_field: null, enabled: b.enabled === true, rev: 1, action_kind: ak, event_kind: b.event_kind === 'target_state_changed' ? 'target_state_changed' : 'approved', params: { to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 } });
     return HttpResponse.json({ id });
   }),
   http.put(`${B}/settings/link-triggers/rules/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
-    const x = LINK_TRIGGERS.find((t) => t.id === String(params.id) && t.action_kind === 'open_draft');
+    const x = LINK_TRIGGERS.find((t) => t.id === String(params.id) && (t.action_kind === 'open_draft' || t.action_kind === 'notice' || t.action_kind === 'require_upload'));
     if (!x) return problem(404, 'not_found', 'Not found');
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     x.event_kind = b.event_kind === 'target_state_changed' ? 'target_state_changed' : 'approved'; x.params = { to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 }; x.enabled = b.enabled === undefined ? x.enabled : b.enabled === true; x.rev += 1;
@@ -2558,7 +2560,7 @@ export const settingsHandlers = [
   http.put(`${B}/settings/link-triggers/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
-    const x = LINK_TRIGGERS.find((t) => t.id === String(params.id) && t.action_kind !== 'open_draft');
+    const x = LINK_TRIGGERS.find((t) => t.id === String(params.id) && t.action_kind !== 'open_draft' && t.action_kind !== 'notice' && t.action_kind !== 'require_upload');
     if (!x) return problem(404, 'not_found', 'Not found');
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.target_field !== x.target_field) return fields({ path: '/target_field', code: 'immutable' });
@@ -2569,7 +2571,8 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     const rule = LINK_TRIGGERS.find((t) => t.id === String(params.id));
     if (!rule) return problem(404, 'not_found', 'Not found');
-    if (rule.action_kind === 'open_draft') return HttpResponse.json({ dry_run: true, kind: 'open_draft', draft_register: rule.register_key, origin_register: 'procurement', daily_cap: 50, drafts_today: 0, total: 1, items: [{ source_code: 'PO-001', already_opened: false, draft_data: { [rule.field_code]: '00000000-0000-4000-8000-00000000a001' } }] });
+    if (rule.action_kind === 'notice') return HttpResponse.json({ dry_run: true, kind: 'notice', draft_register: rule.register_key, origin_register: 'procurement', daily_cap: 50, drafts_today: 0, total: 1, items: [{ source_code: 'PO-001', already_opened: false, draft_data: null }] });
+    if (rule.action_kind === 'open_draft' || rule.action_kind === 'require_upload') return HttpResponse.json({ dry_run: true, kind: rule.action_kind, draft_register: rule.register_key, origin_register: 'procurement', daily_cap: 50, drafts_today: 0, total: 1, items: [{ source_code: 'PO-001', already_opened: false, draft_data: { [rule.field_code]: '00000000-0000-4000-8000-00000000a001' } }] });
     return HttpResponse.json({ dry_run: true, total: 1, items: [{ source_code: 'INV-001', target_register: 'procurement', target_code: 'PO-001', before: '2031-01-01', after: '2031-02-01' }] });
   }),
   http.get(`${B}/me/link-proposals`, ({ request }) => {

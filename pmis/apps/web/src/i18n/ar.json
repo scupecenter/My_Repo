@@ -10664,7 +10664,17 @@
     "state_entry": "أُعيد للتصحيح",
     "state_in_review": "قيد المراجعة",
     "state_in_approval": "قيد الاعتماد",
-    "state_voided": "ملغى"
+    "state_voided": "ملغى",
+    "rule_action": "الإجراء",
+    "action_open_draft": "فتح مسودة",
+    "action_notice": "إشعار فقط",
+    "action_require_upload": "فتح مسودة تتطلب مرفقًا",
+    "needs_upload": "تتطلب مرفقًا قبل الإرسال",
+    "notice_kind": "عند الاعتماد في {{from}}: إشعار مُدخلي {{to}}",
+    "notice_kind_state": "عند انتقال سجل في {{from}} إلى {{state}}: إشعار مُدخلي {{to}}",
+    "notice_count": "اليوم {{today}} / الحد {{cap}}",
+    "noticed": "تم الإشعار",
+    "would_notify": "سيُشعَر"
   },
   "linkProposals": {
     "title": "التحديثات المقترحة",

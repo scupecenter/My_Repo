@@ -171,3 +171,70 @@ describe('link rule on the event "linked record moves to a state" (migration 390
   });
 });
 
+
+describe('link rule actions notice and require_upload (migration 3907, REG-NEW-TRIG-CHAIN)', () => {
+  it('a notice rule tells the entry holders and opens no draft; a require_upload draft is submitted only with an uploaded file', async () => {
+    const pick = (await db.query(`SELECT k.register_key, k.field_code, k.target_register FROM register_links k
+        JOIN register_definitions d ON d.register_key = k.register_key JOIN register_definitions s ON s.register_key = k.target_register
+       WHERE k.is_active AND k.register_key <> k.target_register ORDER BY k.sort_order, k.register_key, k.field_code LIMIT 1`)).rows[0] as { register_key: string; field_code: string; target_register: string } | undefined;
+    expect(pick, 'a declared link between two registers').toBeTruthy();
+    const k = pick!;
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
+    const site = await makeSite(db, REGION, { prefix: 'LNU' });
+    // the admin is the entry holder of the register that holds the link (the notice goes to the entry holders)
+    await db.query('DELETE FROM matrix_cells WHERE register_key = $1 AND level = 1 AND region_id = $2', [k.register_key, REGION]);
+    const cell = await db.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ($1, 1, 'any_one', $2, false, now()) RETURNING id`, [k.register_key, REGION]);
+    await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user', $2)`, [cell.rows[0].id, adminId]);
+    const approve = async (code: string) => {
+      const r = (await db.query(
+        `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+         VALUES (gen_random_uuid(), $1, $2, $3, false, false, 'entry', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+        [k.target_register, site.id, REGION, adminId, JSON.stringify({ code })])).rows[0];
+      await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE id = $1`, [r.id]);
+      return r as { id: string; entity_id: string };
+    };
+    const drafts = async (entity: string) => (await db.query(`SELECT id, entity_id, state FROM register_records WHERE register_key = $1 AND data ->> $2 = $3`, [k.register_key, k.field_code, entity])).rows;
+    const notices = async () => (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE kind = 'link_rule' AND user_id = $1`, [adminId])).rows[0].n as number;
+
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"action_kind":"notice","map":[{"from":"x","to":"y"}]}'::jsonb, false, 'A notice rule with a map') AS j`, [k.register_key, k.field_code]), /./);
+    const nid = (await db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"action_kind":"notice"}'::jsonb, true, 'Add the notice rule') AS j`, [k.register_key, k.field_code])).rows[0].j.id as string;
+    const nrow = async () => ((await db.query('SELECT link_triggers_json() AS j')).rows[0].j.triggers as J[]).find((x) => x.id === nid)!;
+    expect(await nrow()).toMatchObject({ enabled: true, action_kind: 'notice', source_field: null, target_field: null });
+    await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"action_kind":"open_draft"}'::jsonb, false, 'Change the kind') AS j`, [nid]), /./);          // the kind never changes
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"action_kind":"notice"}'::jsonb, false, 'A second notice rule') AS j`, [k.register_key, k.field_code]), /./);  // one notice rule per link
+
+    const before = await notices();
+    const a = await approve('LNU-A');
+    expect(await drafts(a.entity_id)).toHaveLength(0);              // a notice opens no draft
+    expect(await notices()).toBe(before + 1);                       // the entry holder was told
+    expect((await nrow()).notices_today).toBe(1);
+    await db.query('SELECT link_rule_open_drafts($1::uuid) AS n', [a.id]);
+    expect(await notices()).toBe(before + 1);                       // once per rule and record
+    const dry = (await db.query('SELECT link_trigger_preview($1::uuid) AS j', [nid])).rows[0].j as J;
+    expect(dry).toMatchObject({ dry_run: true, kind: 'notice' });
+    expect((dry.items as J[]).every((x) => x.draft_data === null)).toBe(true);
+    const props = (await db.query(`SELECT link_trigger_proposals_json('all') AS j`)).rows[0].j as J[];
+    expect(props.some((x) => x.after === 'notice')).toBe(false);    // the journal rows of a rule stay off the proposals list
+
+    const rid = (await db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{"action_kind":"require_upload"}'::jsonb, true, 'Add the upload rule') AS j`, [k.register_key, k.field_code])).rows[0].j.id as string;
+    await fails(() => db.query(`SELECT link_rule_save(NULL::uuid, $1, $2, '{}'::jsonb, false, 'A draft rule on the same link') AS j`, [k.register_key, k.field_code]), /./);   // one draft rule per link across both kinds
+    const b = await approve('LNU-B');
+    const opened = await drafts(b.entity_id);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({ state: 'entry' });
+    expect((await nrow()).notices_today).toBe(2);                   // the notice rule fired again on the second approval
+
+    await fails(() => db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [opened[0].id]), /upload_required/);   // no file yet: the submit is refused
+    expect((await db.query(`SELECT state FROM register_records WHERE id = $1`, [opened[0].id])).rows[0].state).toBe('entry');
+    const dt = await db.query(`INSERT INTO document_types (code, name_en, updated_at) VALUES ('LNUUP', 'Upload', now()) RETURNING id`);
+    const slot = await db.query(`INSERT INTO document_slots (site_id, region_id, doc_type_id, status, register_entity_id) VALUES ($1, $2, $3, 'uploaded', $4) RETURNING id`,
+      [site.id, REGION, dt.rows[0].id, opened[0].entity_id]);
+    await db.query(`INSERT INTO document_files (slot_id, file_group_id, original_name, stored_name, storage_key, mime_type, size_bytes, sha256, uploaded_by)
+      VALUES ($1, gen_random_uuid(), 'u.pdf', 'u.pdf', 'lnu/u.pdf', 'application/pdf', 10, 'x', $2)`, [slot.rows[0].id, adminId]);
+    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [opened[0].id]);                                  // with a file the submit goes through
+    expect((await db.query(`SELECT state FROM register_records WHERE id = $1`, [opened[0].id])).rows[0].state).toBe('in_review');
+    await db.query('ROLLBACK');
+  });
+});

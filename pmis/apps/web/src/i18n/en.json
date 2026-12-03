@@ -10572,7 +10572,17 @@
     "state_entry": "returned for correction",
     "state_in_review": "in review",
     "state_in_approval": "in approval",
-    "state_voided": "voided"
+    "state_voided": "voided",
+    "rule_action": "Action",
+    "action_open_draft": "Open a draft",
+    "action_notice": "Notice only",
+    "action_require_upload": "Open a draft that needs an upload",
+    "needs_upload": "needs an upload before submit",
+    "notice_kind": "on approval in {{from}}: tell the entry holders of {{to}}",
+    "notice_kind_state": "when a record of {{from}} moves to {{state}}: tell the entry holders of {{to}}",
+    "notice_count": "today {{today}} / cap {{cap}}",
+    "noticed": "already told",
+    "would_notify": "would tell"
   },
   "linkProposals": {
     "title": "Proposed updates",

@@ -27,6 +27,7 @@ const saveSchema = z.object({
 const ruleSchema = z.object({
   register_key: z.string().max(80),
   field_code: fieldCode,
+  action_kind: z.enum(['open_draft', 'notice', 'require_upload']).optional(),
   event_kind: z.enum(['approved', 'target_state_changed']).optional(),
   to_state: z.enum(['entry', 'in_review', 'in_approval', 'voided']).nullable().optional(),
   record_type: z.string().trim().min(1).max(80).nullable().optional(),
@@ -64,7 +65,7 @@ export class LinkTriggersService {
     await this.requireAdmin();
     if (id !== null && !uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(ruleSchema, raw);
-    const params = JSON.stringify({ event_kind: b.event_kind ?? 'approved', to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 });
+    const params = JSON.stringify({ action_kind: b.action_kind ?? 'open_draft', event_kind: b.event_kind ?? 'approved', to_state: b.to_state ?? null, record_type: b.record_type ?? null, map: b.map ?? [], daily_cap: b.daily_cap ?? 50 });
     return (await this.db.tx.$queryRaw<{ j: { id: string } }[]>(Prisma.sql`
       SELECT link_rule_save(${id}::uuid, ${b.register_key}::text, ${b.field_code}::text, ${params}::jsonb, ${b.enabled ?? null}::boolean, ${b.reason}::text) AS j`))[0]!.j;
   }

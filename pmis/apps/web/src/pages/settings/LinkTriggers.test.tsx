@@ -65,6 +65,29 @@ describe('Link triggers (0.15.488)', () => {
     expect(screen.queryByTestId('lr-state')).toBeNull();
   }, 30_000);
 
+  it('adds a notice-only rule and a draft rule that needs an upload (3907)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });
+    await screen.findByTestId('link-triggers');
+    await u.selectOptions(await screen.findByTestId('lr-link'), 'invoices.procurement_record_id');
+    await u.selectOptions(screen.getByTestId('lr-action'), 'notice');
+    expect(screen.queryByTestId('lr-from')).toBeNull();      // a notice rule has no map
+    await u.type(screen.getByTestId('lr-reason'), 'tell the invoice team');
+    expect(screen.getByTestId('lr-add')).toBeEnabled();
+    await u.click(screen.getByTestId('lr-add'));
+    const row = (await screen.findByTestId(/^lt-notice-/)).closest('li') as HTMLElement;
+    expect((row.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(false);
+    await u.click(row.querySelector('[data-testid^="lt-preview-"]') as HTMLElement);
+    expect(await screen.findByTestId(/^lt-preview-result-/)).toHaveTextContent('PO-001');
+    await u.selectOptions(screen.getByTestId('lr-action'), 'require_upload');
+    expect(screen.getByTestId('lr-from')).toBeInTheDocument();
+    await u.clear(screen.getByTestId('lr-reason'));
+    await u.type(screen.getByTestId('lr-reason'), 'the draft needs the signed file');
+    await u.click(screen.getByTestId('lr-add'));
+    expect(await screen.findByTestId(/^lt-draft-/)).toHaveTextContent(en.linkTriggers.needs_upload);
+  }, 30_000);
+
   it('lists the open proposals and closes one by dismissing it', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -78,7 +101,7 @@ describe('Link triggers (0.15.488)', () => {
   }, 30_000);
 
   it('has English and Arabic wording', () => {
-    for (const k of ['title', 'intro', 'empty', 'dry_run', 'add', 'rule_title', 'rule_help', 'draft_kind', 'dry_draft', 'draft_kind_state', 'state_voided']) {
+    for (const k of ['title', 'intro', 'empty', 'dry_run', 'add', 'rule_title', 'rule_help', 'draft_kind', 'dry_draft', 'draft_kind_state', 'state_voided', 'rule_action', 'action_notice', 'action_require_upload', 'needs_upload', 'notice_kind', 'notice_count']) {
       expect((en.linkTriggers as Record<string, string>)[k]).toBeTruthy();
       expect((ar.linkTriggers as Record<string, string>)[k]).toBeTruthy();
     }

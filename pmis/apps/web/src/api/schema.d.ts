@@ -29097,6 +29097,12 @@ export interface components {
             /** @description The declared link of register_key; the draft opens when a record of the register it points to is approved. */
             field_code: string;
             /**
+             * @description What the rule does: open a draft (3905), only tell the entry holders (3907, no record_type or map), or open a draft that needs an uploaded file before it can be submitted (3907).
+             * @default open_draft
+             * @enum {string}
+             */
+            action_kind: "open_draft" | "notice" | "require_upload";
+            /**
              * @description When the draft opens: the linked record is approved, or moves to to_state.
              * @default approved
              * @enum {string}
@@ -29152,13 +29158,13 @@ export interface components {
                 rev: number;
                 open_proposals: number;
                 /**
-                 * @description propose_change (0629) or open_draft (3905).
+                 * @description propose_change (0629), open_draft (3905), notice or require_upload (3907).
                  * @enum {string}
                  */
-                action_kind: "propose_change" | "open_draft";
+                action_kind: "propose_change" | "open_draft" | "notice" | "require_upload";
                 /** @enum {string} */
                 event_kind?: "approved" | "target_state_changed";
-                /** @description open_draft: record_type, map, daily_cap. */
+                /** @description open_draft and require_upload: record_type, map, daily_cap. notice: daily_cap only. Both events: to_state. */
                 params?: {
                     [key: string]: unknown;
                 };
@@ -29166,6 +29172,8 @@ export interface components {
                 source_register?: string;
                 drafts_today?: number;
                 drafts_total?: number;
+                /** @description 3907: notices sent by this rule today (notice rules). */
+                notices_today?: number;
             }[];
         };
         LinkTriggerPreview: {
@@ -29173,10 +29181,10 @@ export interface components {
             dry_run: true;
             total: number;
             /**
-             * @description Present for an open_draft rule.
+             * @description Present for a link rule (3905/3907).
              * @enum {string}
              */
-            kind?: "open_draft";
+            kind?: "open_draft" | "notice" | "require_upload";
             draft_register?: string;
             origin_register?: string;
             daily_cap?: number;
