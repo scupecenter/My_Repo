@@ -26,7 +26,8 @@ describe('RejectDialog notice (void warning)', () => {
   it('shows the notice only when one is given', async () => {
     renderApp(<RejectDialog open title="Void" notice="2 records link here" onClose={() => undefined} onSend={() => undefined} />);
     expect(await screen.findByTestId('reject-notice')).toHaveTextContent('2 records link here');
-import { RelatedRecords } from './RelatedRecords';
+  });
+});
 
 const item = (n: number) => ({ entity_id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, record_id: `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`, state: 'approved', title: `PO-${n}` });
 
