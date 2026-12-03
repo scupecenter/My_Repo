@@ -182,6 +182,8 @@ END $$;
 
 GRANT SELECT, INSERT, UPDATE ON public.assignment_rules TO pmis_definer;
 GRANT SELECT ON public.task_instances, public.task_definitions, public.register_records, public.users, public.regions TO pmis_definer;
+-- the plan's counts run as data_reset_core (owner pmis_reset_owner): it must read every table the plan keeps (0152)
+GRANT SELECT ON public.assignment_rules TO pmis_reset_owner;
 DO $$
 DECLARE f text;
 BEGIN
