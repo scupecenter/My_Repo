@@ -32,6 +32,33 @@ describe('Warehouse serial lookup and valuation', () => {
     expect(await screen.findByTestId('wh-rc-cost-0')).toBeInTheDocument();
   });
 
+  it('sums the stock value per currency, never mixed, and names the item currency in the receive form', async () => {
+    // 0.15.2783: the demo valuation costs ANT-900 in USD (40 x 250) and CBL-FEED in the base LYD (1200 x 1.5); RRU-3 has no costed receipt.
+    await signIn('pm');
+    show();
+    const u = userEvent.setup();
+    await screen.findByTestId('wh-stock-table');
+    if (!screen.queryByTestId('wh-stock-total-value')) {
+      // the mock keeps the valuation setting across the tests of this file; turn it on only when it is off
+      await u.click(await screen.findByTestId('wh-val-toggle'));
+      const dlg = await screen.findByTestId('wh-val');
+      await u.type(within(dlg).getByRole('textbox'), 'Finance wants the stock value');
+      await u.click(within(dlg).getByRole('button', { name: 'Save' }));
+    }
+    const chip = await screen.findByTestId('wh-stock-total-value');
+    await waitFor(() => expect(chip).toHaveTextContent('10,000'));
+    expect(chip).toHaveTextContent('1,800');
+    expect(chip).not.toHaveTextContent('11,800');
+    expect(await screen.findByTestId('wh-stock-ANT-900-stock_value')).toHaveTextContent('10,000');
+    expect(await screen.findByTestId('wh-stock-CBL-FEED-stock_value')).toHaveTextContent('1,800');
+    expect(await screen.findByTestId('wh-stock-RRU-3-stock_value')).toHaveTextContent('—');
+    await u.click(screen.getByTestId('wh-rc-open'));
+    const cost = await screen.findByTestId('wh-rc-cost-0');
+    expect(cost).toHaveAttribute('placeholder', expect.stringContaining('LYD'));
+    await u.selectOptions(screen.getByTestId('wh-rc-item-0'), 'b0000000-0000-4000-8000-000000000001'); // ANT-900 (warehouseData id('b', 1))
+    expect(cost).toHaveAttribute('placeholder', expect.stringContaining('USD'));
+  });
+
   it('finds a serial and shows its state, history and Tools & Equipment record', async () => {
     await signIn('pm');
     show();

@@ -474,6 +474,7 @@ info:
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.1497 (2026-12-01): warehouse valuation and serial lookup (migration 1497, mirror `db/sql/1497_warehouse_valuation.sql`; spec `docs/plans/specs/warehouse-serial-valuation.md`). Additive and off by default. `StockMovementLine` gains an optional `unit_cost` (receipt lines PL and OPEN only; 422 `valuation_off` or `not_a_receipt` otherwise). New `GET` and `PUT /warehouse/valuation` (the setting `warehouse.valuation`, System Admin to change, reason, If-Match, audited). With the setting on, `GET /warehouse/stock` items carry `avg_unit_cost` and `stock_value` and the answer a `valuation` object, and `GET /dashboard/warehouse-stock` totals and groups carry `stock_value`. New `GET /warehouse/serials/{serial}`: status, per-serial history and the Tools & Equipment record with the same Serial No. No new table, role or permission.
     - 0.15.2782 (2026-12-03): settings review item 19, stage 2c, an optional unit cost and its currency on the warehouse item (migration 2782, mirror `db/sql/2782_warehouse_item_cost.sql`). Additive. `unit_cost` (0 to 1e12) and `cost_currency` (an active listed currency; null = base) join the item fields; the writer, history and restore carry them. Nothing is converted. No table, key, permission or role.
+    - 0.15.2783 (2026-12-03): the warehouse stock value sums per currency, never mixed (settings review item 19 stage 2c, migration 2782). `GET /warehouse/stock`: the `valuation` object carries `by_currency` (a list of {currency, total_value}, null when off, with a site filter, or when nothing is costed) instead of `total_value`, and each item gains `value_currency` (its `cost_currency`, the org base when unset; the receipt-line costs of 0.15.1497 read in it). `GET /dashboard/warehouse-stock`: totals and groups carry `stock_value_by_currency` instead of `stock_value`. No new path, key, permission or role.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
@@ -21356,11 +21357,11 @@ paths:
                       items: {$ref: '#/components/schemas/StockLevel'}
                     valuation:
                       type: object
-                      required: [enabled, total_value]
-                      description: '0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed.'
+                      required: [enabled, by_currency]
+                      description: '0.15.1497. `enabled` is the setting `warehouse.valuation`. 0.15.2783: `by_currency` is the value of the whole central stock summed per currency, never mixed (costed items only); null when off, with a site filter, or when nothing is costed.'
                       properties:
                         enabled: { type: boolean }
-                        total_value: { type: [number, 'null'] }
+                        by_currency: { type: [array, 'null'], items: { $ref: '#/components/schemas/CurrencyTotal' } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -35699,6 +35700,13 @@ components:
           version: { type: integer, minimum: 0 }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    CurrencyTotal:
+      type: object
+      required: [currency, total_value]
+      description: '0.15.2783. A money amount in one currency; money of different currencies is never added together.'
+      properties:
+        currency: { type: string, description: 'A currency code of Settings > Currencies; the org base when the item has no cost_currency.' }
+        total_value: { type: number }
     DashboardWarehouseStockTotals:
       type: object
       required: [received, issued, returned, on_hand, reserved, available]
@@ -35709,7 +35717,7 @@ components:
         on_hand: { type: number }
         reserved: { type: number }
         available: { type: number }
-        stock_value: { type: [number, 'null'], description: '0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed.' }
+        stock_value_by_currency: { type: [array, 'null'], items: { $ref: '#/components/schemas/CurrencyTotal' }, description: '0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only, summed per currency, never mixed (0.15.2783); null when none is costed.' }
     DashboardWarehouseStock:
       type: object
       required: [from, to, totals, groups]
@@ -36601,6 +36609,7 @@ components:
         quarantine_pending: { type: number, description: '0.13.1 (Q270): the quantity held by pending quarantine exits; it can no longer be taken by another exit. Always 0 for a site.' }
         avg_unit_cost: { type: [number, 'null'], description: '0.15.1497. Only with `warehouse.valuation` on and no site filter: the weighted average unit cost of the posted costed receipt lines; null when none is costed.' }
         stock_value: { type: [number, 'null'], description: '0.15.1497. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero).' }
+        value_currency: { type: string, description: '0.15.2783. Same condition: the currency of `avg_unit_cost` and `stock_value` — the item `cost_currency`, the org base currency when unset.' }
     DispatchNeedStatus:
       type: string
       enum: [complete, short, pending_configuration, not_applicable]

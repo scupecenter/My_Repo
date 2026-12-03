@@ -26683,6 +26683,12 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        /** @description 0.15.2783. A money amount in one currency; money of different currencies is never added together. */
+        CurrencyTotal: {
+            /** @description A currency code of Settings > Currencies; the org base when the item has no cost_currency. */
+            currency: string;
+            total_value: number;
+        };
         DashboardWarehouseStockTotals: {
             received: number;
             issued: number;
@@ -26690,8 +26696,8 @@ export interface components {
             on_hand: number;
             reserved: number;
             available: number;
-            /** @description 0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only; null when none is costed. */
-            stock_value?: number | null;
+            /** @description 0.15.1497. Only with `warehouse.valuation` on: average unit cost times on hand, costed items only, summed per currency, never mixed (0.15.2783); null when none is costed. */
+            stock_value_by_currency?: components["schemas"]["CurrencyTotal"][] | null;
         };
         DashboardWarehouseStock: {
             /** Format: date */
@@ -27546,6 +27552,8 @@ export interface components {
             avg_unit_cost?: number | null;
             /** @description 0.15.1497. Same condition: `on_hand` times `avg_unit_cost`; null when the item has no costed receipt (it is not counted as zero). */
             stock_value?: number | null;
+            /** @description 0.15.2783. Same condition: the currency of `avg_unit_cost` and `stock_value` — the item `cost_currency`, the org base currency when unset. */
+            value_currency?: string;
         };
         /**
          * @description D6: GSDN Workspace status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.
@@ -55810,10 +55818,10 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PageEnvelope"] & {
                         items?: components["schemas"]["StockLevel"][];
-                        /** @description 0.15.1497. `enabled` is the setting `warehouse.valuation`; `total_value` the value of the whole central stock (costed items only), null when off, with a site filter, or when nothing is costed. */
+                        /** @description 0.15.1497. `enabled` is the setting `warehouse.valuation`. 0.15.2783: `by_currency` is the value of the whole central stock summed per currency, never mixed (costed items only); null when off, with a site filter, or when nothing is costed. */
                         valuation?: {
                             enabled: boolean;
-                            total_value: number | null;
+                            by_currency: components["schemas"]["CurrencyTotal"][] | null;
                         };
                     };
                 };

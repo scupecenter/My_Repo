@@ -7,6 +7,7 @@ import { customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
+import { valuationOn } from './handlers.warehouse';
 
 const B = API_BASE;
 
@@ -263,7 +264,10 @@ export const dashboardHandlers = [
     });
     const groups = [mk('Antennas', 6, false, 120, 80, 6, 340, 20), mk('Cables', 12, true, 4000, 2500, 120, 9200, 300), mk('Power', 9, false, 60, 45, 3, 150, 10)];
     const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
-    return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
+    // 1497 + 0.15.2783: with the warehouse valuation on, the stock value per currency (never mixed); the demo is in the base currency.
+    const val = valuationOn();
+    const gval = val ? groups.map((x) => ({ ...x, stock_value_by_currency: [{ currency: 'LYD', total_value: x.on_hand * 2 }] })) : groups;
+    return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available'), ...(val ? { stock_value_by_currency: [{ currency: 'LYD', total_value: sum('on_hand') * 2 }] } : {}) }, groups: gval });
   }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
   // 0.15.594: a custom metric widget, a fixed demo value; the real value is read from the register by the API

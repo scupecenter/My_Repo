@@ -19,6 +19,8 @@ const RMAS: { id: string; rma_no: string; item_id: string; item_code: string; it
 
 /** 1497: the valuation setting of the mock (off by default). */
 const VAL = { enabled: false, v: 1 };
+/** Whether the mock warehouse valuation is on (the dashboard stock card reads it too). */
+export const valuationOn = () => VAL.enabled;
 const VENDORS = new Map<number, { v: string | null; n: number }>();
 const admin = () => viewer()?.key === 'pm';
 const has = (q: string, ...s: (string | null | undefined)[]) => !q || s.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -207,7 +209,19 @@ export const warehouseHandlers = [
   http.get(`${B}/warehouse/stock`, ({ request }) => {
     const g = guard(); if (g) return g;
     const q = new URL(request.url).searchParams.get('q') ?? '';
-    return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
+    const site = new URL(request.url).searchParams.get('site_id');
+    const rows = W().stock.filter((s) => has(q, s.item_code, s.item_name));
+    if (!VAL.enabled || site) return page(rows);
+    // 1497 + 0.15.2783: the demo valuation — ANT-900 costed in USD, CBL-FEED in the base currency; RRU-3 has no costed receipt. Currencies are never mixed.
+    const COSTS: Record<string, { avg: number; cur: string }> = { 'ANT-900': { avg: 250, cur: 'USD' }, 'CBL-FEED': { avg: 1.5, cur: 'LYD' } };
+    const items = rows.map((s) => {
+      const c = COSTS[s.item_code];
+      return { ...s, avg_unit_cost: c?.avg ?? null, stock_value: c ? s.on_hand * c.avg : null, value_currency: c?.cur ?? 'LYD' };
+    });
+    const byCur = new Map<string, number>();
+    for (const s of items) if (s.stock_value != null) byCur.set(s.value_currency, (byCur.get(s.value_currency) ?? 0) + s.stock_value);
+    const by_currency = [...byCur.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([currency, total_value]) => ({ currency, total_value }));
+    return HttpResponse.json({ items, valuation: { enabled: true, by_currency: by_currency.length ? by_currency : null }, page: { limit: 50, next_cursor: null, total: items.length } });
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
   http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({

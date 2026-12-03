@@ -21,3 +21,10 @@ Source: the consolidated proposals of Dec 1 2026 (items 8 and 9). Scope: Warehou
 
 ## Not run
 No database was available where this was built: the migration, the API and `test/warehouse-valuation.test.ts` were not run. The web test (`warehouseValuation.test.tsx`) and the dashboard stock test pass.
+
+## Stock value per currency (contract 0.15.2783; uses migration 2782, settings review item 19 stage 2c)
+
+- A receipt line's unit cost (above) reads in the item's `cost_currency` (migration 2782); the org base currency when the item has none. The cost is still entered on the receipt line; the item's own `unit_cost` is the catalog cost shown on the item list. The two never write each other: the receipt line records what was actually paid on that receipt, the item field what the item generally costs.
+- `GET /warehouse/stock`: with the valuation on and no site filter, each item carries `value_currency` (the resolved currency of its `avg_unit_cost` and `stock_value`), and the `valuation` object carries `by_currency` (a list of {currency, total_value}; null when off, with a site filter, or when nothing is costed). Currencies are summed per currency, never mixed.
+- `GET /dashboard/warehouse-stock`: totals and each group carry `stock_value_by_currency` in the same shape instead of a single `stock_value`.
+- On screen: the Stock tab total chip lists one amount per currency; the value and average-cost columns name the item's currency; the cost field of the receive form names the selected item's currency (the base until an item is picked).

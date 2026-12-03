@@ -5,6 +5,7 @@ import { useDashboardWarehouseStock } from "@/api/dashboard";
 import { useRegions } from "@/api/sites";
 import { ApiError } from "@/api/client";
 import { tripoliToday } from "@/lib/today";
+import { fmtMoney } from "@/lib/money";
 import { Card, num } from "./dashboardBits";
 
 const PERIODS = [7, 30, 90] as const;
@@ -55,9 +56,9 @@ export function WarehouseStockCard() {
                 {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(q.data.totals[k])}</b>
               </span>
             ))}
-            {q.data.totals.stock_value !== undefined && (
+            {q.data.totals.stock_value_by_currency !== undefined && (
               <span className="chip border border-line" title={t("dash.stock.hint_stock_value")} data-testid="dash-stock-total-stock_value">
-                {t("dash.stock.col_stock_value")} <b className="ms-1 tnum">{q.data.totals.stock_value === null ? "—" : num(q.data.totals.stock_value)}</b>
+                {t("dash.stock.col_stock_value")} <b className="ms-1 tnum">{q.data.totals.stock_value_by_currency == null ? "—" : q.data.totals.stock_value_by_currency.map((c) => fmtMoney(c.total_value, i18n.language, c.currency)).join(" · ")}</b>
               </span>
             )}
           </div>
@@ -69,7 +70,7 @@ export function WarehouseStockCard() {
                   {(["received", "issued", "returned", "on_hand", "available"] as const).map((k) => (
                     <th key={k} className="px-2 text-end font-medium" title={t(`dash.stock.hint_${k}`)}>{t(`dash.stock.col_${k}`)}</th>
                   ))}
-                  {q.data.totals.stock_value !== undefined && <th className="px-2 text-end font-medium" title={t("dash.stock.hint_stock_value")}>{t("dash.stock.col_stock_value")}</th>}
+                  {q.data.totals.stock_value_by_currency !== undefined && <th className="px-2 text-end font-medium" title={t("dash.stock.hint_stock_value")}>{t("dash.stock.col_stock_value")}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -85,11 +86,11 @@ export function WarehouseStockCard() {
                       <td className="px-2 text-end tnum">{num(g.returned)}</td>
                       <td className="px-2 text-end tnum">{num(g.on_hand)}</td>
                       <td className="px-2 text-end tnum">{num(g.available)}</td>
-                      {q.data.totals.stock_value !== undefined && <td className="px-2 text-end tnum" data-testid={`dash-stock-value-${i}`}>{g.stock_value === null || g.stock_value === undefined ? "—" : num(g.stock_value)}</td>}
+                      {q.data.totals.stock_value_by_currency !== undefined && <td className="px-2 text-end tnum" data-testid={`dash-stock-value-${i}`}>{g.stock_value_by_currency == null ? "—" : g.stock_value_by_currency.map((c) => fmtMoney(c.total_value, i18n.language, c.currency)).join(" · ")}</td>}
                     </tr>
                     {open === g.group && (
                       <tr data-testid={`dash-stock-regions-${i}`}>
-                        <td colSpan={q.data.totals.stock_value !== undefined ? 7 : 6} className="pb-2 ps-4 text-xs text-mute">
+                        <td colSpan={q.data.totals.stock_value_by_currency !== undefined ? 7 : 6} className="pb-2 ps-4 text-xs text-mute">
                           {g.by_region.length === 0
                             ? t("dash.stock.no_regions")
                             : g.by_region.map((r) => `${regionName(r.region_id)}: ${t("dash.stock.col_issued")} ${num(r.issued)}, ${t("dash.stock.col_returned")} ${num(r.returned)}`).join(" · ")}

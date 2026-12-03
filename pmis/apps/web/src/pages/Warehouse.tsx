@@ -442,7 +442,7 @@ function ReceiptLineFields({ line, items, costOn, onChange, idx }: { line: RLine
         {items.map((i) => <option key={i.item_id} value={i.item_id}>{i.item_code} {i.item_name}</option>)}
       </select>
       <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} data-testid={`wh-rc-qty-${idx}`} value={line.qty} onChange={(e) => onChange({ qty: e.target.value })} />
-      {costOn && <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} title={t('wh.unit_cost_hint')} placeholder={t('wh.unit_cost')} data-testid={`wh-rc-cost-${idx}`} value={line.unit_cost} onChange={(e) => onChange({ unit_cost: e.target.value })} />}
+      {costOn && <input className="input" type="number" min="0" step="any" aria-label={t('wh.unit_cost')} title={t('wh.unit_cost_hint')} placeholder={`${t('wh.unit_cost')} (${items.find((i) => i.item_id === line.item_id)?.value_currency ?? baseCurrency()})`} data-testid={`wh-rc-cost-${idx}`} value={line.unit_cost} onChange={(e) => onChange({ unit_cost: e.target.value })} />}
       <textarea className="input min-h-10" dir="ltr" aria-label={t('wh.qx_serials')} placeholder={t('wh.qx_serials')} data-testid={`wh-rc-serials-${idx}`} value={line.serials} onChange={(e) => onChange({ serials: e.target.value })} />
     </div>
   );
@@ -494,7 +494,7 @@ function Stock() {
   const val = useValuation().data;
   const on = !!val?.enabled;
   const items = list.data?.items ?? [];
-  const money = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString(i18n.language, { maximumFractionDigits: 2 }));
+  const money = (n: number | null | undefined, currency?: string) => (n === null || n === undefined ? '—' : currency ? fmtMoney(n, i18n.language, currency) : n.toLocaleString(i18n.language, { maximumFractionDigits: 2 }));
   const cols = ['on_hand', 'reserved', 'pending_issue', 'pending_return', 'available', 'quarantine'] as const;
   const stdCols: StdCol<StockLevel>[] = [
     { id: 'code', label: t('wh.code'), w: 260, pinned: true, text: (s) => `${s.item_code} ${s.item_name}`, cell: (s) => <><b className="mono">{s.item_code}</b> {s.item_name}</> },
@@ -505,8 +505,8 @@ function Stock() {
         {c === 'quarantine' && (s.quarantine_pending ?? 0) > 0 && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-stock-${s.item_code}-qx-pending`}>{t('wh.qx_pending_n', { count: s.quarantine_pending })}</span>}
       </span> })),
     ...(on ? [
-      { id: 'avg_unit_cost', label: t('wh.avg_unit_cost'), w: 130, text: (s: StockLevel) => String(s.avg_unit_cost ?? ''), cell: (s: StockLevel) => <span data-testid={`wh-stock-${s.item_code}-avg_unit_cost`} title={t('wh.avg_unit_cost_hint')}>{money(s.avg_unit_cost)}</span> },
-      { id: 'stock_value', label: t('wh.stock_value'), w: 130, text: (s: StockLevel) => String(s.stock_value ?? ''), cell: (s: StockLevel) => <span data-testid={`wh-stock-${s.item_code}-stock_value`} title={t('wh.stock_value_hint')}>{money(s.stock_value)}</span> },
+      { id: 'avg_unit_cost', label: t('wh.avg_unit_cost'), w: 130, text: (s: StockLevel) => (s.avg_unit_cost == null ? '' : `${s.avg_unit_cost} ${s.value_currency ?? ''}`), cell: (s: StockLevel) => <span data-testid={`wh-stock-${s.item_code}-avg_unit_cost`} title={t('wh.avg_unit_cost_hint')}>{money(s.avg_unit_cost, s.value_currency)}</span> },
+      { id: 'stock_value', label: t('wh.stock_value'), w: 130, text: (s: StockLevel) => (s.stock_value == null ? '' : `${s.stock_value} ${s.value_currency ?? ''}`), cell: (s: StockLevel) => <span data-testid={`wh-stock-${s.item_code}-stock_value`} title={t('wh.stock_value_hint')}>{money(s.stock_value, s.value_currency)}</span> },
     ] satisfies StdCol<StockLevel>[] : []),
     { id: 'actions', label: '', w: 150, action: true, multi: true, text: () => '', cell: (s) => canExit && (s.quarantine ?? 0) - (s.quarantine_pending ?? 0) > 0 ? <button className="btn" data-testid={`wh-qx-open-${s.item_code}`} onClick={() => setExit(s)}>{t('wh.qx_action')}</button> : null },
   ];
@@ -514,7 +514,7 @@ function Stock() {
     <div data-testid="wh-stock">
       <SerialPanel />
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        {on && <span className="chip border border-line" data-testid="wh-stock-total-value" title={t('wh.stock_value_hint')}>{t('wh.stock_value_total')} <b className="ms-1 tnum">{money(list.data?.valuation?.total_value)}</b></span>}
+        {on && <span className="chip border border-line" data-testid="wh-stock-total-value" title={t('wh.stock_value_hint')}>{t('wh.stock_value_total')} <b className="ms-1 tnum">{list.data?.valuation?.by_currency == null ? '—' : list.data.valuation.by_currency.map((c) => fmtMoney(c.total_value, i18n.language, c.currency)).join(' · ')}</b></span>}
         {val?.can_edit && <ValuationSwitch enabled={on} version={val.version} />}
         {canExit && <button className="btn" data-testid="wh-rc-open" onClick={() => setReceiving(true)}><Plus size={14} />{t('wh.rc_open')}</button>}
       </div>

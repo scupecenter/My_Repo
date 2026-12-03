@@ -18,7 +18,7 @@ import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { TaskViewService } from "../workflow/task-view.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
-import { averageCosts, stockValueTotals, valuationState, type ValuationState } from "./valuation";
+import { averageCosts, stockValueTotals, valuationState, type CurrencyTotal, type ValuationState } from "./valuation";
 
 const reason = z.string().trim().min(3).max(1000);
 // Q107 (migration 0053): a need rule is confirmed only when the owner gave its quantity; otherwise it is pending configuration and never counts.
@@ -541,7 +541,7 @@ export class WarehouseService {
     q: Query,
   ): Promise<{
     items: unknown[];
-    valuation: { enabled: boolean; total_value: number | null };
+    valuation: { enabled: boolean; by_currency: CurrencyTotal[] | null };
     page: { limit: number; next_cursor: string | null };
   }> {
     const regs = await this.access.requireRegions("warehouse", "view");
@@ -587,16 +587,18 @@ export class WarehouseService {
         available: number;
         quarantine: number;
         quarantine_pending: number;
+        value_currency: string;
       }[]
     >(Prisma.sql`
       SELECT s.item_id::text AS item_id, i.item_code, i.name AS item_name, i.unit AS uom, s.on_hand::float8 AS on_hand, s.reserved::float8 AS reserved,
+        coalesce(nullif(i.cost_currency, ''), currencies_json()->>'base') AS value_currency,
         s.pending_issue::float8 AS pending_issue, s.pending_return::float8 AS pending_return, s.available::float8 AS available, s.quarantine::float8 AS quarantine,
         s.quarantine_pending::float8 AS quarantine_pending
       FROM wh_stock_levels(${item ?? null}::uuid, ${site ?? null}::uuid) s JOIN warehouse_items i ON i.id = s.item_id
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY i.item_code COLLATE "C" LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    // 1497: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
+    // 1497: with the valuation on, each item carries its average unit cost and its stock value in the item currency (null when no costed receipt); the central stock has a total per currency (2782, never mixed)
     const val = await valuationState(this.db);
     const costs = val.enabled && !site ? await averageCosts(this.db, page.map((r) => r.item_id)) : new Map<string, number>();
     const totals = val.enabled && !site ? await stockValueTotals(this.db) : null;
@@ -604,9 +606,9 @@ export class WarehouseService {
       items: page.map((r) => ({
         ...r,
         site_id: site ?? null,
-        ...(val.enabled && !site ? { avg_unit_cost: costs.get(r.item_id) ?? null, stock_value: costs.has(r.item_id) ? r.on_hand * costs.get(r.item_id)! : null } : {}),
+        ...(val.enabled && !site ? { avg_unit_cost: costs.get(r.item_id) ?? null, stock_value: costs.has(r.item_id) ? r.on_hand * costs.get(r.item_id)! : null, value_currency: r.value_currency } : {}),
       })),
-      valuation: { enabled: val.enabled, total_value: totals ? totals.total : null },
+      valuation: { enabled: val.enabled, by_currency: totals ? totals.byCurrency : null },
       page: {
         limit,
         next_cursor:
