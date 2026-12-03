@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 import { Actor, plainAdmin } from "./wf-helpers";
 
-/** Migration 2450 (N-128): the Asset QR labels module switch (default off) and the two scan lookups that only answer while it is on. */
+/** Migration 2451 (N-128): the Asset QR labels module switch (default off) and the two scan lookups that only answer while it is on. */
 const U = randomBytes(3).toString("hex").toUpperCase();
 let app: NestExpressApplication;
 let db: PgClient;
@@ -27,7 +27,7 @@ const setModule = async (enabled: boolean, reason: string) => {
   return admin.api.call("put", "/settings/asset-labels-module", { enabled, reason }, { "If-Match": `"${(cur.body as { version: number }).version}"` });
 };
 
-describe("asset QR labels module (2450)", () => {
+describe("asset QR labels module (2451)", () => {
   it("is off by default and the lookups answer 404 while it is off", async () => {
     await db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb WHERE key = 'asset_labels.module'`);
     const g = await admin.api.call("get", "/settings/asset-labels-module");

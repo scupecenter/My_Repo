@@ -203,7 +203,7 @@
   body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none !important; }
   body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
 }
-/* N-128 (2450): the asset QR label sheet / grid prints alone when its dialog is open */
+/* N-128 (2451): the asset QR label sheet / grid prints alone when its dialog is open */
 @media print {
   body:has([data-asset-labels]) #root, body:has([data-asset-labels]) [data-qr-overlay] { display: none !important; }
   body:has([data-asset-labels]) [data-testid='asset-qr-dialog'], body:has([data-asset-labels]) [data-testid='asset-labels-dialog'] { position: static !important; width: auto !important; max-height: none !important; border: 0 !important; box-shadow: none !important; background: #fff !important; display: block !important; }

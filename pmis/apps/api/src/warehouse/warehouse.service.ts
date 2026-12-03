@@ -247,7 +247,7 @@ const ITEM_SELECT = Prisma.sql`
     coalesce(i.custom, '{}'::jsonb) AS custom, wh_item_deletable(i.id) AS deletable
   FROM warehouse_items i`;
 
-/** N-128 (2450): one serial unit with its item and where it is now. */
+/** N-128 (2451): one serial unit with its item and where it is now. */
 interface SerialRow {
   serial_no: string;
   status: string;
@@ -534,7 +534,7 @@ export class WarehouseService {
   }
 
   // ------------------------------------------------------------------ stock
-  /** N-128 (migration 2450): the Asset QR labels reads exist only while the module is ON in Settings; while OFF they are not found. */
+  /** N-128 (migration 2451): the Asset QR labels reads exist only while the module is ON in Settings; while OFF they are not found. */
   private async requireAssetLabelsOn(): Promise<void> {
     const rows = await this.db.tx.$queryRaw<{ en: boolean | null }[]>(
       Prisma.sql`SELECT (value ->> 'enabled')::boolean AS en FROM settings WHERE key = 'asset_labels.module'`,
@@ -546,7 +546,7 @@ export class WarehouseService {
   }
 
   /**
-   * N-128 (2450): GET /warehouse/asset-lookup?code= — what one scanned code is: an active item code or a serial number.
+   * N-128 (2451): GET /warehouse/asset-lookup?code= — what one scanned code is: an active item code or a serial number.
    * A pasted label address resolves too (its ?code= or /warehouse/scan/<code> segment is taken).
    */
   async assetLookup(
@@ -585,7 +585,7 @@ export class WarehouseService {
     throw problems.notFound("No item or serial carries this code.");
   }
 
-  /** N-128 (2450): GET /warehouse/serials — the serial list a counting round works against (the expected units). */
+  /** N-128 (2451): GET /warehouse/serials — the serial list a counting round works against (the expected units). */
   async serials(auth: AuthContext, q: Query): Promise<{ items: SerialRow[] }> {
     const regs = await this.access.requireRegions("warehouse", "view");
     await this.requireAssetLabelsOn();
