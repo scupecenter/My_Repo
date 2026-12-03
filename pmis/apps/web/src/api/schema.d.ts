@@ -17994,6 +17994,7 @@ export interface components {
         /** @description 0.15.2680 (N-134): the What-if schedule simulation (Settings > Screens > Interface). Off by default; while off the screen is hidden and /what-if/* answers 404. */
         UiWhatIf: {
             enabled?: boolean;
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
