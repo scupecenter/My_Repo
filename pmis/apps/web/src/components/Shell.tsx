@@ -1,5 +1,5 @@
 import { useExtra } from '@/lib/uiExtras';
-import * as Popover from '@radix-ui/react-popover';
+import { Menu as DropMenu } from '@/components/ui';
 import { AutoHints } from './AutoHints';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
@@ -276,26 +276,23 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <QuickCreate me={me.data} allowed={allowed} />
           <NotificationBell count={pending} />
-          <Popover.Root>
-            <Popover.Trigger asChild>
+          <DropMenu panelClass="card z-50 w-56 p-2" itemClass="btn w-full justify-start" testid="user-menu"
+            trigger={(
               <button className="flex items-center gap-2 rounded-full border border-line px-2 py-1 text-sm" data-testid="topbar-user" title={t('top.account')}>
                 <Avatar name={me.data?.user.display_name} size="sm" />
                 {me.data?.user.display_name}
               </button>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className="card z-50 w-56 p-2">
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-appearance" onClick={() => nav('/profile#pf-brand')}><Palette size={14} />{t('top.appearance')}</button></Popover.Close>
-                {session.data?.auth_method === 'local'
-                  ? <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
-                  : <p className="p-2 text-sm text-mute">{t('top.no_password')}</p>}
-                <Popover.Close asChild><button className="btn mt-1 w-full justify-start border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
+            )}
+            items={[
+              { id: 'profile', testid: 'user-menu-profile', icon: <UserRound size={14} />, label: t('top.my_profile'), onSelect: () => nav('/profile') },
+              { id: 'whats-new', testid: 'user-menu-whats-new', icon: <Sparkles size={14} />, label: <>{t('top.whats_new')}<WhatsNewDot /></>, onSelect: () => nav('/whats-new') },
+              { id: 'guide', testid: 'user-menu-guide', icon: <BookOpen size={14} />, label: t('top.guide'), onSelect: () => nav('/guide') },
+              { id: 'appearance', testid: 'user-menu-appearance', icon: <Palette size={14} />, label: t('top.appearance'), onSelect: () => nav('/profile#pf-brand') },
+              session.data?.auth_method === 'local'
+                ? { id: 'change-password', testid: 'user-menu-change-password', icon: <Lock size={14} />, label: t('top.change_password'), onSelect: () => nav('/change-password') }
+                : { id: 'no-password', text: t('top.no_password') },
+              { id: 'signout', testid: 'user-menu-signout', icon: <LogOut size={14} aria-hidden />, label: t('top.sign_out'), className: 'mt-1 border-t border-line', onSelect: () => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); } },
+            ]} />
         </header>
         {HYBRID && <div role="status" data-testid="hybrid-banner" className="border-b border-line bg-waitBg px-4 py-1 text-xs text-waitInk">{t('hybrid.banner')}</div>}
         <RouteAnnouncer />
@@ -330,16 +327,9 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
     return <button className="btn" data-testid="topbar-quick-create" data-direct={only.key} aria-label={only.label} title={only.label} onClick={() => nav(only.to)}><Plus size={16} /></button>;
   }
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className="card z-50 w-56 p-2">
-          {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn w-full justify-start" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <DropMenu panelClass="card z-50 w-56 p-2" itemClass="btn w-full justify-start" testid="quick-create-menu"
+      trigger={<button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>}
+      items={items.map((i) => ({ id: i.key, testid: `qc-${i.key}`, icon: <Plus size={14} />, label: i.label, onSelect: () => nav(i.to) }))} />
   );
 }
 

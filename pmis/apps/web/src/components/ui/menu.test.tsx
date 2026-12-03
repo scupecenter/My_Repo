@@ -82,3 +82,18 @@ describe('Tooltip (DS-4 stage 3)', () => {
     expect(screen.getByText('Plain')).toBeInTheDocument();
   });
 });
+
+describe('Menu text line and description', () => {
+  it('shows a text line that the arrow keys skip, and points a disabled entry at it', async () => {
+    const u = userEvent.setup();
+    render(<Menu trigger={<button>open</button>} testid="m" items={[
+      { id: 'a', label: 'A', testid: 'i-a' },
+      { id: 'b', label: 'B', testid: 'i-b', disabled: true, describedBy: 'why' },
+      { id: 'why', text: 'B is off', testid: 'i-why' },
+    ]} />);
+    await u.click(screen.getByText('open'));
+    expect(await screen.findByTestId('i-why')).toHaveTextContent('B is off');
+    expect(screen.getByTestId('i-b')).toHaveAttribute('aria-describedby', 'why');
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+  });
+});
