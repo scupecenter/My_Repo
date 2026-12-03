@@ -9666,7 +9666,13 @@
     "resume_drop": "Discard",
     "kind_step": "Type",
     "dates_step": "Dates",
-    "note_step": "Note and save"
+    "note_step": "Note and save",
+    "snag_what_step": "Type and severity",
+    "snag_detail_step": "Title and details",
+    "delay_when_step": "Dates and party",
+    "delay_why_step": "Reason and evidence",
+    "status_where_step": "Scope and place",
+    "status_how_step": "Health and summary"
   },
   "tabbar": {
     "label": "Main screens",
@@ -10318,7 +10324,7 @@
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
     "stepper_title": "Entry in steps",
-    "stepper_note": "Long entry forms one step at a time (the Absence request, New site, and a new record of any register), with a draft you can resume on the device. The same fields and the same save; nothing about who may enter what changes.",
+    "stepper_note": "Long entry forms one step at a time (the Absence request, New site, a new record of any register, raising a snag, a delay-period proposal and a new weekly status update), with a draft you can resume on the device. The same fields and the same save; nothing about who may enter what changes.",
     "stepper_enabled": "Show long entry forms in steps",
     "stepper_draft": "Keep a draft on the device and offer to resume it",
     "ff_title": "Phone layout",

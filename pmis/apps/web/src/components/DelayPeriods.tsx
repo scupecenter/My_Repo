@@ -3,8 +3,11 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAddDelayPeriod, useDecideDelayPeriod, useDelayPeriods, useVoidDelayPeriod, type DelayParty, type DelayPeriod } from '@/api/dashboard';
+import { useMe } from '@/api/hooks';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { errText } from './FormDialog';
 import { ErrorState, LoadingSkeleton } from './States';
+import { StepButtons, StepTop, useDraft, useStepFlow } from './Stepper';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 
@@ -57,6 +60,12 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
   const [form, setForm] = useState<{ from_date: string; to_date: string; party: DelayParty | ''; reason: string; evidence: string }>({ from_date: '', to_date: '', party: '', reason: '', evidence: '' });
   const [voiding, setVoiding] = useState<string | null>(null);
   const [voidReason, setVoidReason] = useState('');
+  // UX-5: the proposal form in steps with a draft kept on the device (Settings > Screens > Interface; same fields, same save)
+  const me = useMe(true);
+  const { stepper } = useUiFeatures();
+  const steps = stepper?.enabled === true;
+  const flow = useStepFlow([{ id: 'when', title: t('stepper.delay_when_step') }, { id: 'why', title: t('stepper.delay_why_step') }], steps);
+  const draft = useDraft(`delay-period-${taskId}`, me.data?.user.id ?? '', form, steps && stepper?.save_draft !== false && !!me.data?.user.id);
   if (q.isLoading) return <LoadingSkeleton rows={3} testid="delayp-loading" />;
   if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} message={q.isError ? errText(q.error, t) : undefined} testid="delayp-error" />;
   const d = q.data;
@@ -66,7 +75,7 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
   const submit = () => {
     if (!ok || !form.party) return;
     add.mutate({ from_date: form.from_date, to_date: form.to_date, party: form.party, reason: form.reason.trim(), evidence: form.evidence.trim() || null }, {
-      onSuccess: () => { toast(t('delayp.added')); setForm({ from_date: '', to_date: '', party: '', reason: '', evidence: '' }); },
+      onSuccess: () => { toast(t('delayp.added')); draft.clear(); setForm({ from_date: '', to_date: '', party: '', reason: '', evidence: '' }); },
     });
   };
   const doVoid = (id: string) => voidP.mutate({ id, reason: voidReason.trim() }, {
@@ -123,7 +132,15 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
         </div>
       )}
       {canPropose ? (
-        <form className="mt-3 grid grid-cols-2 gap-2 text-sm" data-testid="delayp-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <form className="mt-3 space-y-2 text-sm" data-testid="delayp-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <StepTop flow={flow} testid="delayp-stepper" />
+          {draft.saved && !form.from_date && !form.to_date && !form.party && !form.reason && (
+            <p className="flex flex-wrap items-center gap-2 rounded-md bg-accentSoft p-2" role="status" data-testid="delayp-draft">{t('stepper.resume')}
+              <button type="button" className="btn px-2 py-1" data-testid="delayp-draft-resume" onClick={() => { const v = draft.saved!; setForm({ from_date: String(v.from_date ?? ''), to_date: String(v.to_date ?? ''), party: d.parties.includes(v.party as DelayParty) ? (v.party as DelayParty) : '', reason: String(v.reason ?? '').slice(0, 1000), evidence: String(v.evidence ?? '').slice(0, 2000) }); }}>{t('stepper.resume_do')}</button>
+              <button type="button" className="btn px-2 py-1" data-testid="delayp-draft-drop" onClick={draft.clear}>{t('stepper.resume_drop')}</button>
+            </p>
+          )}
+          <div hidden={!flow.show('when')}><div className="grid grid-cols-2 gap-2">
           <label>{t('delayp.from')}<DateInput className="input mono" data-testid="delayp-from" value={form.from_date} onChange={(e) => setForm((f) => ({ ...f, from_date: e.target.value }))} required /></label>
           <label>{t('delayp.to')}<DateInput className="input mono" data-testid="delayp-to" min={form.from_date || undefined} value={form.to_date} onChange={(e) => setForm((f) => ({ ...f, to_date: e.target.value }))} required /></label>
           <label className="col-span-2">{t('delayp.party')}
@@ -132,10 +149,14 @@ export function DelayPeriodsPanel({ taskId }: { taskId: string }) {
               {d.parties.map((p) => <option key={p} value={p}>{t(`delayp.parties.${p}`)}</option>)}
             </select>
           </label>
+          </div></div>
+          <div hidden={!flow.show('why')}><div className="grid grid-cols-2 gap-2">
           <label className="col-span-2">{t('delayp.reason')}<input className="input" data-testid="delayp-reason" value={form.reason} minLength={3} maxLength={1000} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))} required /></label>
           <label className="col-span-2">{t('delayp.evidence')}<input className="input" data-testid="delayp-evidence" value={form.evidence} maxLength={2000} onChange={(e) => setForm((f) => ({ ...f, evidence: e.target.value }))} /></label>
-          <div className="col-span-2"><button type="submit" className="btn btn-primary" data-testid="delayp-add" disabled={!ok || add.isPending}><Plus size={16} />{t('delayp.add')}</button></div>
-          {add.isError && <p role="alert" className="col-span-2 text-lateInk" data-testid="delayp-add-error">{errText(add.error, t)}</p>}
+          </div></div>
+          <StepButtons flow={flow} testid="delayp-stepper" />
+          {flow.show('why') && <div><button type="submit" className="btn btn-primary" data-testid="delayp-add" disabled={!ok || add.isPending}><Plus size={16} />{t('delayp.add')}</button></div>}
+          {add.isError && <p role="alert" className="text-lateInk" data-testid="delayp-add-error">{errText(add.error, t)}</p>}
         </form>
       ) : <p className="mt-2 text-sm text-mute" data-testid="delayp-readonly">{t('delayp.readonly')}</p>}
     </section>

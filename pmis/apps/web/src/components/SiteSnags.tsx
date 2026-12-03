@@ -3,6 +3,8 @@ import { EntityRelatedButton } from './EntityRelated';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
+import { useMe } from '@/api/hooks';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { downloadDocument } from '@/api/documents';
 import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto, useSnagSeverities, useSnagTypes, useWithdrawSnagPhoto, type Snag } from '@/api/qc';
 import { taskErrorMessage } from '@/lib/taskErrors';
@@ -10,6 +12,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { DictateButton } from './DictateButton';
 import { FormDialog } from './FormDialog';
 import { RecordVideo } from './RecordVideo';
+import { StepButtons, StepTop, useDraft, useStepFlow } from './Stepper';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
@@ -166,15 +169,31 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const tid = typeId || types.data?.[0]?.id || '';
+  // UX-5: the raise form in steps with a draft kept on the device (Settings > Screens > Interface; same fields, same save)
+  const me = useMe(true);
+  const { stepper } = useUiFeatures();
+  const steps = stepper?.enabled === true;
+  const flow = useStepFlow([{ id: 'what', title: t('stepper.snag_what_step') }, { id: 'detail', title: t('stepper.snag_detail_step') }], steps);
+  const draft = useDraft('snag-raise', me.data?.user.id ?? '', { typeId, scope, severity, title, description }, steps && stepper?.save_draft !== false && !!me.data?.user.id);
   const activeSev = (severities.data?.items ?? []).filter((x) => x.is_active);
   return (
     <form className="card space-y-2 p-3" data-testid="snag-raise-form" onSubmit={(e) => {
       e.preventDefault();
       raise.mutate({ snag_type_id: tid, scope, title: title.trim(), severity, ...(description.trim() ? { description: description.trim() } : {}) }, {
-        onSuccess: () => { toast(t('snags.raised')); onDone(); }, onError: (err) => toast(snagError(t, err), 'err'),
+        onSuccess: () => { toast(t('snags.raised')); draft.clear(); onDone(); }, onError: (err) => toast(snagError(t, err), 'err'),
       });
     }}>
-      <div className="grid gap-2 sm:grid-cols-4">
+      <StepTop flow={flow} testid="snag-raise-stepper" />
+      {draft.saved && !title && !description && !severity && (
+        <p className="flex flex-wrap items-center gap-2 rounded-md bg-accentSoft p-2 text-sm" role="status" data-testid="snag-raise-draft">{t('stepper.resume')}
+          <button type="button" className="btn px-2 py-1" data-testid="snag-raise-draft-resume" onClick={() => {
+            const d = draft.saved!;
+            setTypeId(String(d.typeId ?? '')); setScope(d.scope === 'TE' ? 'TE' : 'CW'); setSeverity(String(d.severity ?? '')); setTitle(String(d.title ?? '').slice(0, 200)); setDescription(String(d.description ?? '').slice(0, 2000));
+          }}>{t('stepper.resume_do')}</button>
+          <button type="button" className="btn px-2 py-1" data-testid="snag-raise-draft-drop" onClick={draft.clear}>{t('stepper.resume_drop')}</button>
+        </p>
+      )}
+      <div hidden={!flow.show('what')}><div className="grid gap-2 sm:grid-cols-4">
         <label className="text-sm">{t('snags.type')}
           <select className="input mt-1" data-testid="snag-raise-type" value={tid} onChange={(e) => setTypeId(e.target.value)}>
             {(types.data ?? []).map((x) => <option key={x.id} value={x.id}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
@@ -191,19 +210,22 @@ function RaiseForm({ siteId, onDone }: { siteId: string; onDone: () => void }) {
             {activeSev.map((x) => <option key={x.code} value={x.code}>{(i18n.language === 'ar' && x.name_ar) || x.name_en}</option>)}
           </select>
         </label>
-        <label className="text-sm">{t('snags.title')}
+      </div></div>
+      <div className="space-y-2" hidden={!flow.show('detail')}>
+        <label className="block text-sm">{t('snags.title')}
           <span className="mt-1 flex items-center gap-1">
             <input className="input flex-1" data-testid="snag-raise-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
             <DictateButton testid="snag-raise-dictate" onText={(said) => setTitle((cur) => (cur.trim() ? `${cur.trim()} ${said}` : said).slice(0, 200))} />
           </span>
         </label>
-      </div>
       <label className="block text-sm">{t('snags.description')}
         <textarea className="input mt-1 min-h-14" data-testid="snag-raise-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />
       </label>
+      </div>
+      <StepButtons flow={flow} testid="snag-raise-stepper" />
       <div className="flex justify-end gap-2">
         <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-primary" data-testid="snag-raise-send" disabled={raise.isPending || title.trim().length < 3 || !tid || !severity}>{t('snags.raise')}</button>
+        {flow.show('detail') && <button type="submit" className="btn btn-primary" data-testid="snag-raise-send" disabled={raise.isPending || title.trim().length < 3 || !tid || !severity}>{t('snags.raise')}</button>}
       </div>
     </form>
   );
