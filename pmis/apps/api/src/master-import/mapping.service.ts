@@ -65,16 +65,6 @@ const decideBody = z
   })
   .strict();
 
-const headerAliasBody = z
-  .object({
-    register: z.string().trim().min(1).max(60),
-    template_header: z.string().trim().min(1).max(200),
-    alias: z.string().trim().min(1).max(120),
-    is_active: z.boolean().default(true),
-    reason: z.string().max(500),
-  })
-  .strict();
-
 const ALIAS_KINDS = ['region', 'role', 'site', 'contractor', 'user'] as const;
 
 const aliasBody = z

@@ -803,8 +803,11 @@ export type ImportsMerge = import('./schema').components['schemas']['ImportsMerg
 export type SiteMergeLog = import('./schema').components['schemas']['SiteMergeLog'];
 export const useImportsMerge = () => useQuery({ queryKey: ['imports-merge'], queryFn: () => api.get<ImportsMerge>('/settings/imports/merge') });
 export const useSetImportsMerge = () => {
+  const qc = useQueryClient();
   return useMutation<ImportsMerge, ApiError, { version: number; templates_owner: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/imports/merge', { version, body }), onSettled: () => refresh(qc, 'imports-merge'),
+  });
+};
 /** 0.15.3996 (DI-7): the rules of the file inbox (imports.inbox). */
 export type ImportsInbox = import('./schema').components['schemas']['ImportsInbox'];
 export type ImportsInboxRule = import('./schema').components['schemas']['ImportsInboxRule'];
