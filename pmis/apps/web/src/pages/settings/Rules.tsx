@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useDlp, useIdle, usePublishDlp, useSetIdle } from '@/api/settings';
 import { FreezeCard } from '@/components/FreezePanel';
@@ -48,6 +49,8 @@ export function Dlp() {
             { id: 'ef', head: t('rules.effective_from'), td: 'mono text-xs', cell: (h) => h.effective_from },
             { id: 'r', head: t('common.reason'), td: 'text-mute', cell: (h) => h.reason },
           ]} />
+        {!q.data && <QueryFallback queries={[q]} testid="dlp-loading" />}
+        {q.data && !q.data.history.length && <EmptyState testid="dlp-empty" title={t('rules.versions_empty')} hint={t('rules.versions_empty_hint')} action={<button type="button" className="btn" data-testid="dlp-empty-publish" onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>} />}
       </section>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dlp-dialog" title={t('rules.publish_version')} busy={pub.isPending} error={pub.isError && !Object.keys(errs).length ? errText(pub.error, t) : null}
