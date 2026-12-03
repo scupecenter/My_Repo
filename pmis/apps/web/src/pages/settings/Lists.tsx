@@ -199,7 +199,6 @@ export function Lists() {
               {t("lists.regions_note")}
             </p>
           )}
-          {cur.code !== "Regions" && (
           <DataTable
             testid="lists-values"
             headClass="text-mute"
@@ -213,7 +212,6 @@ export function Lists() {
               onDragEnd: () => setDrag(null),
             })}
             emptyRow={!cur.values.length ? (
-          )}
               <tr>
                 <td colSpan={8} className="p-2 text-mute">
                   {t("lists.no_values")}
