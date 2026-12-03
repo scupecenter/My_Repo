@@ -1,4 +1,5 @@
 import { Plus, Trash2, X } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExpiryRadar, useSaveExpiryRadar, type ExpiryRadarInput } from '@/api/expiryRadar';
@@ -59,7 +60,7 @@ export function ExpiryRadar() {
           <p className="text-sm text-mute">{t('radar.note')}</p>
         </div>
         {q.data.updated_by && q.data.updated_at && <p className="text-xs text-mute" data-testid="radar-last-changed">{t('radar.last_changed', { name: q.data.updated_by.display_name, when: fmtDateTime(q.data.updated_at, i18n.language) })}</p>}
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="radar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('radar.enabled')}</label>
+        <div className="flex items-center gap-2 text-sm"><Switch data-testid="radar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} label={t('radar.enabled')} /></div>
         <FieldErr errs={errs} path="/enabled" />
         {v.rows.length === 0 && <p className="text-sm text-mute" data-testid="radar-empty">{t('radar.empty')}</p>}
         <ul className="space-y-3">
@@ -73,9 +74,7 @@ export function ExpiryRadar() {
                     {fieldsOf(r.register_key).map((x) => <option key={x.code} value={x.code}>{(ar && x.label_ar) || x.label_en}</option>)}
                   </select>
                 </label>
-                <label className="flex items-center gap-2 text-sm" title={t('radar.on_hint')}>
-                  <input type="checkbox" data-testid={`radar-on-${id(r, i)}`} checked={r.enabled ?? true} onChange={(e) => setRow(i, { enabled: e.target.checked })} />{t('radar.on')}
-                </label>
+                <div className="flex items-center gap-2 text-sm" title={t('radar.on_hint')}><Switch data-testid={`radar-on-${id(r, i)}`} checked={r.enabled ?? true} onChange={(e) => setRow(i, { enabled: e.target.checked })} label={t('radar.on')} /></div>
                 <label className="flex items-center gap-2 text-sm">{t('radar.recipients')}
                   <select className="input" data-testid={`radar-recipients-${id(r, i)}`} title={t('radar.recipients_hint')} value={r.recipients ?? 'matrix'} onChange={(e) => setRow(i, { recipients: e.target.value as 'matrix' | 'responsible' | 'both' })}>
                     <option value="matrix">{t('radar.rec_matrix')}</option>

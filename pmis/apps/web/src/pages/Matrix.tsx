@@ -1,4 +1,5 @@
 import { FormDialog } from '@/components/FormDialog';
+import { Switch } from '@/components/ui/Switch';
 import * as Popover from '@radix-ui/react-popover';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -70,9 +71,7 @@ function Cell({ row, level, cell, onChange, onBoth, refused }: { row: Row; level
         {t('matrixMore.rule')}: {t(`matrixMore.rule_${base.rule}`)}{base.assignees.length > 0 && holderKind(base) === 'mixed' ? ` · ${t('matrixMore.kind_mixed')}` : ''}
       </div>
       {(group || base.rule === 'all_members') && (
-        <label className="mt-1 flex items-center gap-1 text-xs text-mute">
-          <input type="checkbox" data-testid={`matrix-all-${row.code}-${level}`} checked={base.rule === 'all_members'} onChange={(e) => set({ rule: e.target.checked ? 'all_members' : 'any_one' })} />{t('matrix.all_members')}
-        </label>
+        <div className="mt-1 flex items-center gap-1 text-xs text-mute"><Switch data-testid={`matrix-all-${row.code}-${level}`} checked={base.rule === 'all_members'} onChange={(e) => set({ rule: e.target.checked ? 'all_members' : 'any_one' })} label={t('matrix.all_members')} /></div>
       )}
     </td>
   );

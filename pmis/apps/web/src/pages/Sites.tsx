@@ -1,4 +1,5 @@
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
+import { Switch } from '@/components/ui/Switch';
 import { errText } from '@/components/FormDialog';
 import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
@@ -363,10 +364,7 @@ export function Sites() {
         extra={<>
           <PastedChip search={pasted} />
           {real && (
-            <label className="flex items-center gap-2 text-sm" title={t('sites.na_hint')}>
-              <input type="checkbox" data-testid="sites-show-na" checked={showNa} onChange={(e) => setShowNa(e.target.checked)} />
-              <span data-testid="sites-show-na-label">{t('sites.show_na', { count: naItems.length })}</span>
-            </label>
+            <div className="flex items-center gap-2 text-sm" title={t('sites.na_hint')}><Switch data-testid="sites-show-na" checked={showNa} onChange={(e) => setShowNa(e.target.checked)} label={<><span data-testid="sites-show-na-label">{t('sites.show_na', { count: naItems.length })}</span></>} /></div>
           )}
         </>}
         count={<span className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
@@ -52,10 +53,7 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       return <input type="number" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
     case 'yes_no':
       return (
-        <label className="flex items-center gap-2">
-          <input type="checkbox" role="switch" checked={value === true} onChange={(e) => onChange(e.target.checked)} {...common} />
-          <span className="text-sm">{value === true ? t('common.yes') : t('common.no')}</span>
-        </label>
+        <div className="flex items-center gap-2"><Switch checked={value === true} onChange={(e) => onChange(e.target.checked)} {...common} label={<><span className="text-sm">{value === true ? t('common.yes') : t('common.no')}</span></>} /></div>
       );
     case 'list':
     case 'external_party':
