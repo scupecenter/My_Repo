@@ -11172,6 +11172,12 @@
     "hint_dashboard_health_approved_factors": "رموز العوامل D و I و P و B و S و F مفصولة بفواصل. العامل غير المذكور يحمل وسم «مسودة» في لوحة المعلومات. الافتراضي {{def}}.",
     "key_warehouse_central_name": "اسم المخزن في نماذج CW",
     "hint_warehouse_central_name": "يُطبع على إشعاري التسليم والإرجاع لـ CW. حتى {{max_len}} حرفاً. الافتراضي {{def}}.",
+    "group_dash": "نوافذ لوحة العمليات",
+    "group_dash_note": "رقمان كانا ثابتين في الشيفرة. القيم القديمة هي الافتراضية.",
+    "key_dashboard_ops_stale_days": "خطر أو مشكلة راكدة بعد (أيام)",
+    "hint_dashboard_ops_stale_days": "من {{min}} إلى {{max}}. الخطر أو المشكلة المفتوحة التي لم تتغير هذه الأيام تُعدّ راكدة. الافتراضي {{def}}.",
+    "key_dashboard_ops_due_soon_days": "فواتير مستحقة قريباً خلال (أيام)",
+    "hint_dashboard_ops_due_soon_days": "من {{min}} إلى {{max}}. الفاتورة المفتوحة المستحقة خلال هذه الأيام تُعدّ مستحقة قريباً. الافتراضي {{def}}.",
     "invalid": "قيمة خارج حدودها."
   },
   "fileLimits": {

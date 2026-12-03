@@ -11080,6 +11080,12 @@
     "hint_dashboard_health_approved_factors": "Factor codes D, I, P, B, S, F separated by commas. Factors not listed carry a draft label on the dashboard. Default {{def}}.",
     "key_warehouse_central_name": "Warehouse name on the CW forms",
     "hint_warehouse_central_name": "Printed on the CW delivery and return notes. Up to {{max_len}} characters. Default {{def}}.",
+    "group_dash": "Operations dashboard windows",
+    "group_dash_note": "Two numbers that sat in the code. The old values are the defaults.",
+    "key_dashboard_ops_stale_days": "Stale risks and issues after (days)",
+    "hint_dashboard_ops_stale_days": "From {{min}} to {{max}}. An open risk or issue not changed for this many days counts as stale. Default {{def}}.",
+    "key_dashboard_ops_due_soon_days": "Invoices due soon within (days)",
+    "hint_dashboard_ops_due_soon_days": "From {{min}} to {{max}}. An open invoice due within this many days counts as due soon. Default {{def}}.",
     "invalid": "A value is outside its limits."
   },
   "fileLimits": {

@@ -15,6 +15,14 @@ describe("L4 dashboard rules", () => {
     expect(r.overdue_aging.oldest_days).toBe(40);
     expect(r.age_aging.total).toBe(5);
   });
+  it("the windows come from the settings (2792) and default to 7 and 30 days", () => {
+    const inv = [{ days_to_due: 10, age_days: 1 }, { days_to_due: 30, age_days: 1 }];
+    expect(invoicesSummary(inv).due_soon).toBe(0);
+    expect(invoicesSummary(inv, 14).due_soon).toBe(1);
+    const rows = [{ register_key: "risks", days_idle: 40 }, { register_key: "issues", days_idle: 20 }];
+    expect(staleSummary(rows)).toMatchObject({ stale_days: 30, risks: { open: 1, stale: 1 }, issues: { open: 1, stale: 0 } });
+    expect(staleSummary(rows, 15)).toMatchObject({ stale_days: 15, issues: { open: 1, stale: 1 } });
+  });
   it("warehouse: only entry, review and approval, in flow order", () => {
     const r = warehousePending([
       { state: "in_review", days: 3 },
