@@ -1,6 +1,6 @@
 # U-25: one availability and calendar read model (step 1)
 
-Source: unification proposal U-25 (unification-opportunities-2026-12-02). Approved by Ahmed; built by the idle-agent assignment.
+Source: unification proposal U-25 (unification-opportunities-2026-12-02).
 
 ## Spec
 `calendar_events(p_from date, p_to date, p_site uuid default null)` returns one row shape for the dated lines of vehicles and people:
