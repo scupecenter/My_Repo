@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4099 (2026-12-03): LNK-S4 opt-in rules (migration 4099, mirror `db/sql/4099_task_block_links.sql`; spec `docs/plans/specs/task-block-links.md`): `GET/POST /settings/task-block-links`, `PUT /settings/task-block-links/{id}`; with an enabled rule `blocked-by` adds the item kind `linked_register_pending`. Off by default.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -24834,6 +24835,62 @@ paths:
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/HomeViewPin'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/task-block-links:
+    get:
+      tags: [settings]
+      operationId: getTaskBlockLinks
+      summary: The opt-in rules that make a register's pending records a reason in blocked-by (0.15.4099)
+      description: 0.15.4099 (migration 4099). System Admin. Off by default; a rule only shapes the answer of the blocked-by read.
+      responses:
+        '200':
+          description: The rules and the registers that take part in a declared link.
+          content:
+            application/json:
+              schema: {type: object, required: [rules, registers], properties: {rules: {type: array, items: {type: object, additionalProperties: true}}, registers: {type: array, items: {type: string}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createTaskBlockLink
+      summary: Add a rule (0.15.4099)
+      description: 0.15.4099 (migration 4099). System Admin, with a reason. Off unless `enabled` is true. At most 100 rules; one per register and task code (422 `duplicate`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [register_key, task_code, reason], properties: {register_key: {type: string}, task_code: {type: string}, enabled: {type: boolean}, reason: {type: string, minLength: 3}}}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/task-block-links/{rule_id}:
+    put:
+      tags: [settings]
+      operationId: updateTaskBlockLink
+      summary: Switch a rule on or off (0.15.4099)
+      description: 0.15.4099 (migration 4099). System Admin, with a reason. Audited.
+      parameters:
+        - {name: rule_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [enabled, reason], properties: {enabled: {type: boolean}, reason: {type: string, minLength: 3}}}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/link-triggers:
     get:
       tags: [settings]
