@@ -18,3 +18,6 @@ No new permission key, role or access widening. The snag tables, routes, screens
 
 ## Step 3 (migration 4826): Matrix cells
 The global cells of the row 'quality' are copied to the row 'snags' (same level, rule and assignees; per-region cells are not copied). The register is still off, so nothing uses them. snag_cells_parity() is the check. Same holders as the existing quality rights: no key, no role, no widening. Not built in this branch and why: the copy of the snags rows into register_records (it needs the snag state, level and voter mapping run against a real database, which this environment cannot do), photo slots, snag_types as record types, approval through the level engine, and the route and screen switch; the register stays switched off until they exist and a parity run is empty.
+
+## Step 4 (migration 4827): data copy
+snag_register_copy / snag_register_uncopy / snag_copy_parity. The migration copies nothing; the admin with the existing 'fields' right runs the copy when decided. Status map: open entry, fix_uploaded in_review, in_review in_approval (level 2), closed approved and current, cancelled voided. Parity is the gate before the register is switched on. Unverified here: the register_records triggers (024) against a copied row; the CI test runs the copy in a rolled-back transaction.
