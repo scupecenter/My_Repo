@@ -1,8 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UNSAFE_NavigationContext } from 'react-router-dom';
 import { useUiFeatures } from '@/api/uiFeatures';
+import { DraftNotice } from '@/components/DraftNotice';
+import { clearDraft, loadDraft, restoreDraft, saveDraft } from '@/lib/formDraft';
 
 /**
  * Decision 11: ONE guard for unsaved input, everywhere data can be edited. A screen (Settings page, inline edit, composer) registers its dirty state
@@ -21,6 +23,8 @@ export interface GuardSource {
   /** The save needs a reason (Settings doors): the leave dialog then asks for it (3 characters at least) and passes it to onSave. */
   needsReason?: boolean;
   label?: string;
+  /** Called when the person leaves for good (Discard, or Save and leave): the local draft of this area (E6) is then done. */
+  onLeave?: () => void;
 }
 
 interface Pending { sources: GuardSource[]; proceed: () => void }
@@ -109,7 +113,7 @@ function LeaveDialog({ pending, onClose }: { pending: Pending | null; onClose: (
   const needReason = !!pending?.sources.some((s) => s.needsReason);
   const shortReason = needReason && reason.trim().length < 3;
   const canSave = !!pending && pending.sources.every((s) => !!s.onSave);
-  const go = () => { const p = pending; onClose(); setFailed(false); setReason(''); p?.proceed(); };
+  const go = () => { const p = pending; onClose(); setFailed(false); setReason(''); p?.sources.forEach((x) => x.onLeave?.()); p?.proceed(); };
   const save = async () => {
     if (!pending) return;
     setBusy(true); setFailed(false);
@@ -167,7 +171,37 @@ export function useAskLeave(s: GuardSource): (proceed: () => void) => void {
 }
 
 /** The same as useUnsavedGuard, as an element: a screen that returns early before its dirty state is known places it in its JSX. */
-export function UnsavedGuard(props: GuardSource): null {
-  useUnsavedGuard(props);
-  return null;
+export function UnsavedGuard({ draft = true, ...props }: GuardSource & { draft?: boolean }): ReactElement | null {
+  const { enabledFor } = useGuardApi();
+  const keep = draft && (props.scope === 'settings' || props.scope === 'composers') && enabledFor(props.scope);
+  const id = `page.${props.scope}.${typeof window === 'undefined' ? '' : window.location.pathname}`;
+  const dirty = typeof props.dirty === 'function' ? props.dirty() : props.dirty;
+  const onLeave = props.onLeave;
+  useUnsavedGuard({ ...props, onLeave: () => { if (keep) clearDraft(id); onLeave?.(); } });
+  return keep ? <PageDraft id={id} dirty={dirty} /> : null;
+}
+
+/**
+ * E6 for the Settings pages and the composers: what was typed in the page (`#main-content`, fields with a test id, name or id) is kept in this
+ * browser while the page is dirty and offered back when the page is opened again. Saving, or Discard in the leave dialog, drops it.
+ */
+function PageDraft({ id, dirty }: { id: string; dirty: boolean }) {
+  const [kept, setKept] = useState<Record<string, string> | null>(() => loadDraft(id));
+  const was = useRef(false);
+  const root = () => document.getElementById('main-content');
+  useEffect(() => {
+    if (dirty) { was.current = true; return undefined; }
+    if (was.current) { was.current = false; clearDraft(id); } // saved (or emptied): the draft is done
+    return undefined;
+  }, [dirty, id]);
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const el = root();
+    if (!el) return undefined;
+    const h = () => saveDraft(id, el);
+    el.addEventListener('input', h);
+    return () => el.removeEventListener('input', h);
+  }, [dirty, id]);
+  if (!kept || dirty) return null;
+  return <DraftNotice testid="page" onRestore={() => { const el = root(); if (el) restoreDraft(el, kept); setKept(null); }} onDiscard={() => { clearDraft(id); setKept(null); }} />;
 }
