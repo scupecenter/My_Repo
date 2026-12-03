@@ -1,3 +1,4 @@
+import { fileLimit } from '../file-limits/file-limits';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -14,7 +15,8 @@ import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 
 type Json = Record<string, unknown>;
-export const COMPANY_FILE_MAX_BYTES = 25 * 1024 * 1024;
+/** The hard ceiling of the upload parser; the limit an admin sets (Settings > Data > Files and exports limits, default 25 MB) is checked in the service. */
+export const COMPANY_FILE_MAX_BYTES = 200 * 1024 * 1024;
 const flag = z.preprocess((v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' ? false : v), z.boolean());
 const text = (n: number) => z.string().trim().max(n);
 const contactBody = z.object({
@@ -120,7 +122,8 @@ export class CompanyRecordsService {
     const payload: Json = { ...b };
     let key: string | null = null;
     if (file) {
-      if (file.buffer.length > COMPANY_FILE_MAX_BYTES) throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than ${COMPANY_FILE_MAX_BYTES / 1024 / 1024} MB.`, extra: { max_size_mb: COMPANY_FILE_MAX_BYTES / 1024 / 1024 } });
+      const maxMb = fileLimit('company_file_max_mb');
+      if (file.buffer.length > Math.min(COMPANY_FILE_MAX_BYTES, maxMb * 1024 * 1024)) throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than ${maxMb} MB.`, extra: { max_size_mb: maxMb } });
       const sn = sniff(file.buffer, file.originalname);
       if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
       key = newObjectKey('docs');
