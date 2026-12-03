@@ -11,6 +11,7 @@ import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
+import { useSettingsPageBar } from './SettingsShell';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -30,6 +31,8 @@ export function MapSettings() {
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ enabled: can, dirty: !!f, saving: save.isPending, saveDisabled: !!f && (!isSafeTileTemplate(f.tile_url) || f.max_zoom < f.min_zoom || (f.route_link_url ?? '') !== '' && (!/^https:\/\/[A-Za-z0-9.-]+(\/[A-Za-z0-9._~%/{}?=&,+:@!-]*)?$/.test(f.route_link_url ?? '') || !(f.route_link_url ?? '').includes('{points}'))), saveTestId: 'maps-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="map-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
@@ -88,12 +91,12 @@ export function MapSettings() {
         </label>
       </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
-      {can ? (
-        <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="maps-save" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="maps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
-        </div>
-      ) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}
+      {can ? (inShell ? null : (
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-accent" data-testid="maps-save" disabled={!f || urlBad || zoomBad || routeBad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <button type="button" className="btn" data-testid="maps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          </div>
+      )) : <p className="text-sm text-mute" data-testid="maps-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="maps-dialog" title={t('maps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, map: v }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
