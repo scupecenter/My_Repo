@@ -11566,10 +11566,21 @@
     "legend": "Solid: completed. Light: in progress. Red: on hold. Grey: not started."
   },
   "myDay": {
+    "mentions": "Unread mentions",
+    "followups": "Followed items that changed",
     "title": "My day",
     "late": "Late",
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
-    "followed": "Followed sites changed ({{count}}d)"
+    "followed": "Followed sites changed ({{count}}d)",
+    "open_all": "Open",
+    "nothing": "Nothing here today.",
+    "more": "and {{count}} more",
+    "approve": "Approve",
+    "review": "Review",
+    "plan": "Today's Daily Plan (my regions)",
+    "page_note": "What needs you on {{date}}. Each block opens its full screen.",
+    "page_off": "The My day page is switched off (Settings > Screens > Interface).",
+    "page_link": "Open the My day page"
 }
 }
