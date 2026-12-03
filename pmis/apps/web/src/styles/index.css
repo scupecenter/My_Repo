@@ -203,6 +203,10 @@
   [data-testid='tabbar'], [data-testid='skip-link'], [data-testid='settings-bar'], [role='status'][aria-live], .no-print { display: none !important; }
   html, body { background: #fff !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .overflow-x-auto, .overflow-auto, .overflow-y-auto { overflow: visible !important; max-height: none !important; }
+  /* a windowed list or grid keeps its rows at fixed offsets inside a box of the list's full height; the scroll box itself must not clip at the screen height */
+  .overflow-auto[style*='height'], .overflow-y-auto[style*='height'] { height: auto !important; }
+  /* a windowed list or grid keeps its rows at fixed offsets inside a box of the list's full height; the scroll box itself must not clip at the screen height */
+  .overflow-auto[style*='height'], .overflow-y-auto[style*='height'] { height: auto !important; }
   main table { width: 100%; }
   main thead { display: table-header-group; }
   main tr, main .card { break-inside: avoid; }

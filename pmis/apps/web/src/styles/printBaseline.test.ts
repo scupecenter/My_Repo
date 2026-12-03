@@ -13,6 +13,9 @@ describe('PRINT-LAYOUTS baseline print rules', () => {
     expect(print).toContain('main thead { display: table-header-group; }');
     expect(print).toMatch(/main tr, main \.card \{ break-inside: avoid; \}/);
   });
+  it('lets a windowed list print at its full height', () => {
+    expect(print).toContain(".overflow-auto[style*='height']");
+  });
   it('prints dark ink on white', () => {
     expect(print).toMatch(/html, body \{ background: #fff !important; color: #000 !important/);
   });

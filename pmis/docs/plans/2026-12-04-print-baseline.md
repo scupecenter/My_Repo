@@ -10,3 +10,8 @@ open `overflow-*` boxes; repeat table headers per page; keep a row or card whole
 The existing sheets keep their own rules (they are more specific).
 
 Tests: `styles/printBaseline.test.ts` (rules present, and the elements they name exist).
+
+## Windowed lists and grids (Site Master list, task grid, register batch)
+These render only the rows on screen, so a print showed one screen of rows. `useVirtual` now listens to beforeprint/afterprint and renders every
+loaded row while the browser prints; the print block lets their scroll box grow to the list's full height. Rows not yet streamed in are not printed
+(the list streams pages on scroll); the print shows what is loaded. Test: components/useVirtual.test.tsx.
