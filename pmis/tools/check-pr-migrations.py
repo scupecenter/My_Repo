@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Pull request check: the migration numbers and contract versions this pull request adds must be free.
   1. Every migration folder added against origin/main has a number higher than the highest one on origin/main.
+     Ratchet: migrations that already existed in an open pull request when the baseline was taken are listed in
+     pmis/tools/pr-migrations-baseline.txt (one folder name per line) and are exempt from rules 1 and 2. The rule applies to new
+     work only: a new or renumbered folder is not in the baseline. Never add a line to the baseline for a new migration.
   2. No other open pull request adds the same migration number (a different folder) or the same contract history version.
 Run in CI on pull requests (needs the full history of the base branch and GH_TOKEN/GITHUB_TOKEN for rule 2).
   check-pr-migrations.py [--base origin/main] [--repo owner/name] [--pr N]
@@ -16,6 +19,11 @@ PR = opt('--pr', os.environ.get('PR_NUMBER'))
 MIG = re.compile(r'^pmis/apps/api/prisma/migrations/(\d{4})_([a-z0-9_]+)/migration\.sql$')
 HIST = re.compile(r'^pmis/contracts/history\.d/[^/]+\.md$')
 
+BASELINE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pr-migrations-baseline.txt')
+BASELINE = set()
+if os.path.exists(BASELINE_FILE):
+    BASELINE = {l.strip() for l in open(BASELINE_FILE, encoding='utf-8') if l.strip() and not l.startswith('#')}
+
 def git(*a):
     return subprocess.run(['git', *a], check=True, capture_output=True, text=True).stdout
 
@@ -24,6 +32,8 @@ mine_mig = {}
 for f in added:
     m = MIG.match(f)
     if m:
+        if f'{m.group(1)}_{m.group(2)}' in BASELINE:
+            continue
         mine_mig[int(m.group(1))] = m.group(2)
 mine_ver = {}
 for f in added:
@@ -70,7 +80,7 @@ else:
             if f['status'] != 'added':
                 continue
             m = MIG.match(f['filename'])
-            if m and int(m.group(1)) in mine_mig and m.group(2) != mine_mig[int(m.group(1))]:
+            if m and f'{m.group(1)}_{m.group(2)}' not in BASELINE and int(m.group(1)) in mine_mig and m.group(2) != mine_mig[int(m.group(1))]:
                 out.append(f'migration number {int(m.group(1)):04d} is also added by open pull request #{pr["number"]} ({m.group(2)})')
             if HIST.match(f['filename']) and mine_ver:
                 try:
@@ -90,4 +100,4 @@ if errors:
     for e in errors:
         print('  -', e)
     sys.exit(1)
-print(f'Pull request migration check passed: {len(mine_mig)} migrations added, highest on {BASE} is {top:04d}.')
+print(f'Pull request migration check passed: {len(mine_mig)} new migrations checked ({len(BASELINE)} baseline folders exempt), highest on {BASE} is {top:04d}.')
