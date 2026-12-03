@@ -149,6 +149,14 @@
 .auth-brand-art .wave{stroke:currentColor;fill:none;opacity:.4}
 .auth-card input,.auth-card textarea{transition:border-color .15s,box-shadow .15s}
 .auth-card input:focus,.auth-card textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accentSoft);outline:none}
+/* DAY1-15 (2026-12-03): the signed-out pages on the current design tokens (styles/tokens.css) — the card floats over the calm backdrop
+   with the design's own radius and shadow scale, the sign-in button carries the base shadow, and the brand panel is a graded accent
+   instead of a flat fill. Render only; authentication, flows, test ids and every admin switch are unchanged. */
+.auth-card{border-radius:var(--radius-7);background:color-mix(in oklab,var(--card) 94%,transparent);box-shadow:var(--shadow-lg);backdrop-filter:blur(10px) saturate(1.1)}
+.auth-badge{border-radius:var(--radius-6);box-shadow:var(--shadow-sm)}
+.auth-card .btn-accent{border-radius:var(--radius-4);box-shadow:var(--shadow-base)}
+.auth-card .btn-accent:not(:disabled):active{transform:translateY(1px);box-shadow:var(--shadow-sm)}
+.auth-panel{background:linear-gradient(165deg,var(--accent) 0%,color-mix(in oklab,var(--accent) 72%,#000) 100%)}
 @media (prefers-reduced-motion:no-preference){
   .auth-shell[data-anim='1'] .glow-a{animation:auth-drift-a 26s ease-in-out infinite alternate}
   .auth-shell[data-anim='1'] .glow-b{animation:auth-drift-b 32s ease-in-out infinite alternate}
