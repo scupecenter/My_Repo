@@ -1,6 +1,6 @@
 # Inbox triage (UX-2)
 
-Migration 0945 (db/sql/945_inbox_triage_options.sql), contract 0.15.945. Additive. No table, no endpoint, no permission change.
+Migration 0945 (db/sql/0945_inbox_triage_options.sql), contract 0.15.945. Additive. No table, no endpoint, no permission change.
 
 - **Checked first**: the Inbox already had read/unread, a snooze menu (tomorrow, next Sunday, in a week, a date), tabs and a priority filter (X1, P6); J/K row navigation and the x/e/Enter row keys exist globally (E10, `lib/rowNav.ts`); Approvals already had select boxes and a bulk bar. My day (#782) is a strip on Home and is unchanged.
 - **New on the Inbox**: Done (the existing mark-as-read), Later (the existing snooze with one preset), group by record or kind (`lib/inboxTriage.ts`), select all and a bulk bar (Done, Later, mark unread, run per notice through the existing endpoints), keys D, L, U on a focused notice.
