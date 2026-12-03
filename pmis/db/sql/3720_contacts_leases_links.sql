@@ -1,7 +1,7 @@
 -- 3720_contacts_leases_links (R3-C, contract 0.15.3720): contacts and leases tied together. Additive; nothing is deleted, no table, no grant, no permission.
 -- Mirror: db/sql/3720_contacts_leases_links.sql (kept byte-identical with prisma/migrations/3720_contacts_leases_links/migration.sql).
--- Stacked on #1247 (site_contacts is the one contacts register, 1095) with #975 (site_leases, 1139) merged in.
---   1. Site Leases > Stakeholder now points at Site Contacts (1095 did this for Permits and Issue Log; 1139 still declared the hidden directory).
+-- Stacked on #1247 (site_contacts is the one contacts register, 1141) with #975 (site_leases, 1143) merged in.
+--   1. Site Leases > Stakeholder now points at Site Contacts (1141 did this for Permits and Issue Log; 1143 still declared the hidden directory).
 --   2. Site Leases gets its rent terms: rent amount (LYD, as Invoices), rent frequency (list RentFrequency, Settings > Dropdown lists) and escalation percent. Optional, in the Lease section.
 --   3. Acquisition gets a lease link (lease_record_id -> site_leases): the lease dates are read from the linked lease in the Related records panel. The Acquisition lease dates stay as they are
 --      (the expiry radar and the feeds read them), nothing is copied or removed.

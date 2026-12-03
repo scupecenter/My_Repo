@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { plainAdmin } from './wf-helpers';
 
-/** FINAL-R4 / migration 1095 (contract 0.15.1095): the duplicate contacts registers are merged into site_contacts. */
+/** FINAL-R4 / migration 1141 (contract 0.15.1095): the duplicate contacts registers are merged into site_contacts. */
 let app: NestExpressApplication;
 let db: PgClient;
 

@@ -209,7 +209,7 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// GR-8 (migration 1139): Site Leases & Landlord Relations.
+// GR-8 (migration 1143): Site Leases & Landlord Relations.
 export const siteLeases: RegisterDefinition = {
   register_key: 'site_leases', name_en: 'Site Leases & Landlord Relations', name_ar: 'عقود إيجار المواقع وعلاقة الملاك', module_key: 'site_leases', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [
@@ -270,7 +270,7 @@ export const warrantyDlp: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// G-9 (migration 1134): Stakeholder Directory.
+// G-9 (migration 1142): Stakeholder Directory.
 export const stakeholderDirectory: RegisterDefinition = {
   register_key: 'stakeholder_directory', name_en: 'Stakeholder Directory', name_ar: 'دليل الجهات', module_key: 'stakeholder_directory', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
@@ -336,7 +336,7 @@ export const invoices: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// Migration 0551 (C6): Site Contacts, the people a site depends on; linked to the acquisition, permit, GECOL and HLC records of the site.
+// Migration 1140 (C6): Site Contacts, the people a site depends on; linked to the acquisition, permit, GECOL and HLC records of the site.
 export const siteContacts: RegisterDefinition = {
   register_key: 'site_contacts', name_en: 'Site Contacts', name_ar: 'جهات اتصال المواقع', module_key: 'site_contacts', site_scoped: true, multiple_per_site: true, approval_levels: 2,
   fields: [

@@ -5,7 +5,7 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { actor } from './wf-helpers';
 
-/** Migration 1139: GR-8, the Site Leases & Landlord Relations register. */
+/** Migration 1143: GR-8, the Site Leases & Landlord Relations register. */
 let app: NestExpressApplication;
 let db: PgClient;
 let t: Team;

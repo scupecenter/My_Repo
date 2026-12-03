@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
-/** Migration 1134: G-9, the Stakeholder Directory register. */
+/** Migration 1142: G-9, the Stakeholder Directory register. */
 let app: NestExpressApplication;
 let db: PgClient;
 

@@ -242,7 +242,7 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 | SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 
 **Project start checklist (0.15.660).** Settings > Data > Project start checklist (`GET /settings/start-checklist`, admin only) lists the standard set-up of a new project with its state read live from the calendar, holidays, SLA rule sets, published weights, mail kinds, alert rules, register links, `finance.budgets` and active users, and a link to each owning screen. Read only: no table, no grant, no write, no audit entry.
-## Site Contacts (C6, migration 0551)
+## Site Contacts (C6, migration 1140)
 One register `site_contacts` (site-scoped, several per site) holds the people a site depends on. Links: `party_id` to a company of the Contractors list (`external_parties`, one company list only; the organization is filled from it), `acquisition_record_id`, `permit_record_id`, `gecol_record_id`, `hlc_record_id` to the site's records (declared in `register_links`, check off by default), `also_site_ids` for other sites it serves. Read scope: the view right of Acquisition (same profiles, same regions). Lists: `ContactRole` in Settings > Dropdown lists; field settings through the register columns settings.
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.
@@ -318,6 +318,6 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
-## Contacts merge (FINAL-R4, migration 1095)
-One contacts register stays: `site_contacts` (0551). `stakeholder_directory` (1134) is hidden; the Stakeholder fields of Permits & HSE and Issue Log point at `site_contacts` (`register_links`, check off).
+## Contacts merge (FINAL-R4, migration 1141)
+One contacts register stays: `site_contacts` (1140). `stakeholder_directory` (1142) is hidden; the Stakeholder fields of Permits & HSE and Issue Log point at `site_contacts` (`register_links`, check off).
 R3-C (3720): the lease Stakeholder field points at `site_contacts`; `acquisition.lease_record_id` links to `site_leases` (dates read from the lease); `acquisition.owner_contact_record_id` and `rf_design.site_owner_contact_record_id` link to `site_contacts` (declared links, check off).
