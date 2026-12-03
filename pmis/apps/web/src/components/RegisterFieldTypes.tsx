@@ -89,6 +89,34 @@ export function MultiSiteInput({ id, value, onChange, ctx, disabled }: { id: str
   );
 }
 
+/** One site (a booking's site): a search over the sites the caller may see; the stored value is the site id. */
+export function SiteInput({ id, value, onChange, ctx, disabled }: { id: string; value: unknown; onChange: (v: string) => void; ctx?: FieldCtx; disabled?: boolean }) {
+  const { t } = useTranslation();
+  const [q, setQ] = useState('');
+  const [code, setCode] = useState<string | null>(null);
+  const res = useQuery({ queryKey: ['site-search', q], enabled: q.trim().length >= 2, queryFn: () => api.get<Page<SiteListItem>>('/sites', { query: { q: q.trim(), limit: 8 } }) });
+  const v = typeof value === 'string' ? value : '';
+  return (
+    <div className="space-y-1">
+      {v !== '' && <Chips testid={id} disabled={disabled} items={[{ id: v, text: code ?? ctx?.refs?.sites?.[v] ?? v }]} onRemove={() => onChange('')} />}
+      {!disabled && (
+        <div className="relative">
+          <input id={id} data-testid={id} className="input" placeholder={t('registers.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          {q.trim().length >= 2 && (
+            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
+              {(res.data?.items ?? []).filter((s) => s.id !== v).map((s) => (
+                <li key={s.id}><button type="button" data-testid={`${id}-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover"
+                  onClick={() => { setCode(s.site_code); onChange(s.id); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>
+              ))}
+              {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** A file field: one of the files uploaded to the record's documents (a typed reference is not an upload, Q111). */
 export function FileFieldInput({ id, value, onChange, ctx, disabled }: { id: string; value: unknown; onChange: (v: string) => void; ctx?: FieldCtx; disabled?: boolean }) {
   const { t } = useTranslation();
@@ -201,6 +229,7 @@ export function showTyped(f: RegisterField, v: unknown, lang: string, t: ReturnT
   switch (f.type) {
     case 'multi_user': return Array.isArray(v) ? v.map((u) => refs?.users?.[u as string]?.display_name ?? String(u)).join(', ') : null;
     case 'multi_site': return Array.isArray(v) ? (v.length ? v.map((s) => refs?.sites?.[s as string] ?? String(s)).join(', ') : t('fieldTypes.project_wide')) : null;
+    case 'site': return typeof v === 'string' ? (refs?.sites?.[v] ?? v) : null;
     case 'multi_list': return Array.isArray(v) ? v.map((x) => { const o = f.options?.find((y) => y.value === x); return o ? label(lang, o) : String(x); }).join(', ') : null;
     case 'warehouse_item': return typeof v === 'string' ? (refs?.warehouse_items?.[v] ? `${refs.warehouse_items[v].item_code} — ${refs.warehouse_items[v].name}` : v) : null;
     case 'file': return typeof v === 'string' ? (refs?.files?.[v] ?? t('fieldTypes.file_missing')) : null;
