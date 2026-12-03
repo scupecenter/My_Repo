@@ -12,4 +12,4 @@ UI: `SiteFields` hides a field whose rule does not hold. Admins see a "Show-if r
 
 Display only: the server never reads the rule for validation, rights, saving or export. Hidden fields are not protected and no value is cleared. No new permission key, role or table.
 
-Not covered: the site master form (`SiteAdminEdit`) edits fixed site columns, not custom fields, so it has no rule store; a rule for it would need its own design.
+Site master form (`SiteAdminEdit`, the admin override editor): it lists the same site custom fields, so it applies the same rule (hidden fields are not drawn; their values are left as they are and never sent). Its fixed identity columns (name, address, region, cluster, scenario) have no rule: they are not custom fields and are always shown.

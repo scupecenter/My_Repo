@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useAdminEditSite, useRevertOverride, type SiteAdminEditBody } from '@/api/adminEdit';
 import { ApiError } from '@/api/client';
 import type { SiteCustomField } from '@/api/qc';
+import { useMe } from '@/api/hooks';
+import { showIfHolds, type ShowIfRule } from '@/lib/showIf';
 import { useRegions } from '@/api/sites';
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
@@ -23,8 +25,11 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
   const regions = useRegions();
   const edit = useAdminEditSite(site.id);
   const revert = useRevertOverride(site.id);
-  const fields = (site.custom_fields ?? []) as SiteCustomField[];
+  const fields = (site.custom_fields ?? []) as (SiteCustomField & { show_if?: ShowIfRule | null })[];
   const values = (site.custom ?? {}) as Record<string, unknown>;
+  const viewerRoles = (useMe(true).data?.assignments ?? []).map((x) => x.role.code);
+  // 4842 (UX-4): the same display-only show-if rule as the site custom-field card. A field the rule hides is not drawn; its value stays as it is and is never sent.
+  const shown = fields.filter((f) => showIfHolds(f.show_if, { data: values, state: 'new', roles: viewerRoles }, f.required));
   const initial = () => ({
     name: site.name ?? '', name_ar: site.name_ar ?? '', address: site.address ?? '', latitude: site.latitude == null ? '' : String(site.latitude), longitude: site.longitude == null ? '' : String(site.longitude),
     region_id: String(site.region_id), cluster_code: site.cluster_code ?? '', scenario: site.delivery_scenario ?? '', reason: '',
@@ -109,7 +114,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
                 {SCENARIOS.map(([k]) => <option key={k} value={k}>{t(`scenario.${k}`)}</option>)}
               </select>
               {errAt('/scenario') && <span className="text-xs text-lateInk" role="alert">{t('siteIdentity.err.invalid')}</span>}</label>
-            {fields.map((f) => (
+            {shown.map((f) => (
               <label className="flex flex-col gap-1" key={f.code}><span className="text-mute">{(i18n.language === 'ar' && f.label_ar) || f.label_en}</span>
                 {f.type === 'bool'
                   ? <select className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })}>
