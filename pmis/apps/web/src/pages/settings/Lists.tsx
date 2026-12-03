@@ -255,6 +255,7 @@ export function Lists() {
             {t("lists.value_type")}:{" "}
             {t(`lists.type_${cur.value_type ?? "text"}`)}
             {cur.multi_select ? ` · ${t("lists.multi_select")}` : ""}
+            {(cur as { kind?: string }).kind === "state" ? ` · ${t("lists.kind_state")}` : ""}
           </p>
           {cur.parent_catalogue && (
             <p className="text-sm text-mute" data-testid="lists-parent-line">
@@ -588,6 +589,7 @@ function ListDialog({
     sort_order: value?.sort_order ?? 0,
     value_type: (list?.value_type ?? "text") as ValueType,
     multi_select: list?.multi_select ?? false,
+    kind: ((list as { kind?: string } | undefined)?.kind ?? "list") as "list" | "state",
     parent_catalogue: list?.parent_catalogue ?? "",
     colour: value?.colour ?? "",
     is_default: value?.is_default ?? false,
@@ -623,6 +625,7 @@ function ListDialog({
     const listFields = {
       value_type: f.value_type as ListCatalogueInput["value_type"],
       multi_select: f.multi_select,
+      kind: f.kind,
       parent_catalogue: parentCat,
     };
     if (dlg.kind === "new-list")
@@ -796,6 +799,20 @@ function ListDialog({
               </select>
             </label>
             {err("/value_type")}
+            <label className="block text-sm font-semibold">
+              {t("lists.kind")}
+              <select
+                className="input mt-1 font-normal"
+                data-testid="lists-in-kind"
+                value={f.kind}
+                onChange={(e) => set("kind")(e.target.value)}
+              >
+                <option value="list">{t("lists.kind_list")}</option>
+                <option value="state">{t("lists.kind_state")}</option>
+              </select>
+            </label>
+            {err("/kind")}
+            <p className="text-xs text-mute">{t("lists.kind_hint")}</p>
             {check("multi_select", t("lists.multi_select_hint"))}
             {err("/multi_select")}
             <label className="block text-sm font-semibold">

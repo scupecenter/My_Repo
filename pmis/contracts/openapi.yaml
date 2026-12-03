@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4098 (2026-12-03): F3 state model (migration 4098, mirror `db/sql/4098_list_kind.sql`; spec `docs/plans/specs/list-kind-state.md`): `kind` (list or state) on the list catalogue, in the list reads and in create and patch. A state list is closed. Default list: no change for existing lists. No new route, role or key.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -33102,6 +33103,7 @@ components:
         allow_other: { type: boolean }
         value_type: { type: string, enum: [text, number, date, person, site, vendor] }
         multi_select: { type: boolean }
+        kind: { type: string, enum: [list, state], description: 'state = the list is a state model (closed; labels EN/AR and a colour per value). Default list.' }
         parent_catalogue: { type: [string, 'null'] }
         dependent_lists: { type: array, items: { type: string } }
         is_active: { type: boolean }
@@ -33129,6 +33131,7 @@ components:
         allow_other: { type: boolean }
         value_type: { type: string, enum: [text, number, date, person, site, vendor] }
         multi_select: { type: boolean }
+        kind: { type: string, enum: [list, state], description: 'state = the list is a state model (closed; labels EN/AR and a colour per value). Default list.' }
         parent_catalogue: { type: [string, 'null'], pattern: '^[A-Z][A-Za-z0-9]{1,40}$' }
         reason: { type: string, minLength: 3 }
     ListCataloguePatch:
@@ -33144,6 +33147,7 @@ components:
         allow_other: { type: boolean }
         value_type: { type: string, enum: [text, number, date, person, site, vendor] }
         multi_select: { type: boolean }
+        kind: { type: string, enum: [list, state], description: 'state = the list is a state model (closed; labels EN/AR and a colour per value). Default list.' }
         parent_catalogue: { type: [string, 'null'], pattern: '^[A-Z][A-Za-z0-9]{1,40}$' }
         is_active: { type: boolean }
         reason: { type: string, minLength: 3 }
