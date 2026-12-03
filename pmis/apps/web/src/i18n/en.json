@@ -3295,7 +3295,7 @@
     "edit": "Edit",
     "delete": "Delete",
     "delete_note": "The item is deleted for good. It has no movements, serials or history, so nothing is lost. The delete is audited with the reason.",
-    "delete_title": "Hide item",
+    "delete_title": "Delete item",
     "deactivate": "Deactivate",
     "new_title": "New item",
     "edit_title": "Edit item",
