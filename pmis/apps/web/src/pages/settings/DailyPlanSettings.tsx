@@ -7,7 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
-import { Field } from '@/components/ui';
+import { Field, OptionRow } from '@/components/ui';
 
 type Tab = 'progress' | 'tomorrow';
 interface Form { progress: DailyPlanColumn[]; tomorrow: DailyPlanColumn[]; scope: 'mine' | 'all'; lock: string; hour: string; discipline: boolean; gateProc: boolean; gateAccess: boolean }
@@ -87,22 +87,13 @@ export function DailyPlanSettings() {
             <option value="">{t('dailyPlanSettings.no_reminder')}</option>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
           </select></Field>
-        <label className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline">
-          <input type="checkbox" checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} />
-          {t('dailyPlanSettings.discipline_view')}
-          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span>
-        </label>
+        <OptionRow className="flex items-center gap-2 text-sm font-semibold" testid="dps-discipline" control={ <input type="checkbox" checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} /> } label={<>{t('dailyPlanSettings.discipline_view')}
+          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span></>} />
         <fieldset className="space-y-1" data-testid="dps-gate">
           <legend className="text-sm font-semibold">{t('dailyPlanSettings.request_gate')}</legend>
           <span className="block text-xs text-mute">{t('dailyPlanSettings.request_gate_hint')}</span>
-          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement">
-            <input type="checkbox" checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} />
-            {t('dailyPlanSettings.gate_procurement')}
-          </label>
-          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-access">
-            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} />
-            {t('dailyPlanSettings.gate_access')}
-          </label>
+          <OptionRow testid="dps-gate-procurement" control={ <input type="checkbox" checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} /> } label={<>{t('dailyPlanSettings.gate_procurement')}</>} />
+          <OptionRow testid="dps-gate-access" control={ <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} /> } label={<>{t('dailyPlanSettings.gate_access')}</>} />
           <FieldErr errs={errs} path="/request_gate" />
         </fieldset>
       </div>

@@ -1,5 +1,6 @@
 import { KeyRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { OptionRow } from '@/components/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiTokenSetting, useApiTokens, useCreateApiToken, useRevokeApiToken, useSetApiTokenSetting } from '@/api/settings';
@@ -50,10 +51,7 @@ export function ApiTokens() {
 
       {cur && v && (
         <div className="space-y-2" data-testid="tokens-setting">
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" data-testid="tokens-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
-            <span><span className="font-semibold">{t('apitokens.enable')}</span><span className="block text-xs text-mute">{t('apitokens.enable_note')}</span></span>
-          </label>
+          <OptionRow className="flex items-start gap-2 text-sm" control={ <input type="checkbox" className="mt-1" data-testid="tokens-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} /> } label={<><span><span className="font-semibold">{t('apitokens.enable')}</span><span className="block text-xs text-mute">{t('apitokens.enable_note')}</span></span></>} />
           <div className="flex flex-wrap gap-3 text-sm">
             <label>{t('apitokens.max_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="tokens-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
             <label>{t('apitokens.max_per_user')}<input type="number" min={1} max={50} className="input ms-2 w-24" data-testid="tokens-per" value={v.per} onChange={(e) => setDraft({ ...v, per: Number(e.target.value) })} /></label>
@@ -89,7 +87,7 @@ export function ApiTokens() {
 
       <div className="space-y-2 border-t border-line pt-4">
         <h3 className="font-semibold">{all ? t('apitokens.all') : t('apitokens.mine')}</h3>
-        {cur && <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tokens-all" checked={all} onChange={(e) => setAll(e.target.checked)} />{t('apitokens.show_all')}</label>}
+        {cur && <OptionRow control={ <input type="checkbox" data-testid="tokens-all" checked={all} onChange={(e) => setAll(e.target.checked)} /> } label={<>{t('apitokens.show_all')}</>} />}
         {list.data.items.length === 0 && <p className="text-sm text-mute" data-testid="tokens-none">{t('apitokens.none')}</p>}
         <ul className="space-y-1 text-sm" data-testid="tokens-list">
           {list.data.items.map((k) => (

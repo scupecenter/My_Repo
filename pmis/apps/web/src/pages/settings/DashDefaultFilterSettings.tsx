@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OptionRow } from '@/components/ui';
 import { useMe } from '@/api/hooks';
 import { DASH_DEFAULT_FILTER_SEED, type UiDashDefaultFilter } from '@/api/dashDefaultFilter';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
@@ -28,14 +29,8 @@ export function DashDefaultFilterSettings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-ddf">
       <div><h2 className="font-bold">{t('ddf.title')}</h2><p className="text-sm text-mute">{t('ddf.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="ddf-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-        {t('ddf.enabled')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="ddf-banner" checked={v.banner} onChange={(e) => setF({ ...v, banner: e.target.checked })} />
-        {t('ddf.banner')}
-      </label>
+      <OptionRow control={ <input type="checkbox" disabled={!can} data-testid="ddf-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} /> } label={<>{t('ddf.enabled')}</>} />
+      <OptionRow control={ <input type="checkbox" disabled={!can} data-testid="ddf-banner" checked={v.banner} onChange={(e) => setF({ ...v, banner: e.target.checked })} /> } label={<>{t('ddf.banner')}</>} />
       <FieldErr errs={errs} path="/sections/dash_default_filter/enabled" />
       {can ? (
         <div className="flex gap-2">

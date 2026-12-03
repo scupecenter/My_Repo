@@ -1,5 +1,6 @@
 import { UserRoundCheck } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { OptionRow } from '@/components/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegions } from '@/api/sites';
@@ -55,10 +56,7 @@ export function GuestAccess() {
       </div>
 
       <div className="space-y-2">
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" data-testid="guest-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
-          <span><span className="font-semibold">{t('guestaccess.enable')}</span><span className="block text-xs text-mute">{t('guestaccess.enable_note')}</span></span>
-        </label>
+        <OptionRow className="flex items-start gap-2 text-sm" control={ <input type="checkbox" className="mt-1" data-testid="guest-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} /> } label={<><span><span className="font-semibold">{t('guestaccess.enable')}</span><span className="block text-xs text-mute">{t('guestaccess.enable_note')}</span></span></>} />
         <div className="flex flex-wrap gap-3 text-sm">
           <label>{t('guestaccess.max_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="guest-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
           <label>{t('guestaccess.default_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="guest-default" value={v.def} onChange={(e) => setDraft({ ...v, def: Number(e.target.value) })} /></label>
