@@ -104,6 +104,11 @@ export interface StreamDto {
 
 export type ViewRefDto = StreamDto;
 
+/** The Dismantle register's parts of a site (0.15.4150): CW and TE, each open or closed. */
+export type DismantleParts = { cw?: 'open' | 'closed'; te?: 'open' | 'closed' };
+/** closed only when every part that exists is closed. */
+const dismantleState = (p: DismantleParts): 'open' | 'closed' => (Object.values(p).every((x) => x === 'closed') ? 'closed' : 'open');
+
 export interface ViewDto extends ViewRefDto {
   stage_codes: string[];
   task_codes: string[];
@@ -160,7 +165,26 @@ const stageNa = (r: StageRow): boolean => (r.has_ms && r.ms_na && !r.ms_done) ||
  * `ss` (one row per site: the current stage, late and waiting counts, next due date), over a CTE `vis` of sites (columns s.id and s.workflow_version_id).
  * Shared by GET /sites and GET /site-master/{menu}/rows (0.15.50), so the two lists mean the same by "stage", "mine" and "late".
  */
-export const siteStageCtes = (stream?: string, view?: string): Prisma.Sql => Prisma.sql`flags AS (
+/** The Dismantle stream (migration 4150): it has no stage, so its `flags` rows are the site's Dismantle parts (cw, te): done = the part is closed. */
+export const DISMANTLE_STREAM = 'DISMANTLE';
+
+/** One row per site and part (cw, te) of the Dismantle register: `closed` = the approved, current version has closed = true (rule b of 0022); a part not yet approved is open. */
+const dismantleParts = Prisma.sql`SELECT DISTINCT ON (r.site_id, r.record_type) r.site_id, r.record_type,
+    (r.is_current AND r.state = 'approved' AND coalesce((r.data ->> 'closed')::boolean, false)) AS closed
+  FROM register_records r WHERE r.register_key = 'dismantle' AND r.state <> 'voided' AND r.site_id IS NOT NULL AND r.record_type IN ('cw', 'te')
+  ORDER BY r.site_id, r.record_type, r.is_current DESC, r.version_no DESC`;
+
+export const siteStageCtes = (stream?: string, view?: string): Prisma.Sql => stream === DISMANTLE_STREAM ? Prisma.sql`flags AS (
+        SELECT s.id AS site_id, 'DISMANTLE'::text AS code, 1 AS seq, 0::bigint AS late, 0::bigint AS waiting, NULL::date AS next_due,
+          d.closed AS is_done, false AS is_na
+        FROM vis AS s JOIN (${dismantleParts}) d ON d.site_id = s.id
+      ), ss AS (
+        SELECT site_id, (array_agg(code ORDER BY seq) FILTER (WHERE NOT is_done AND NOT is_na))[1] AS cur_stage,
+          (array_agg(seq ORDER BY seq) FILTER (WHERE NOT is_done AND NOT is_na))[1] AS cur_seq,
+          sum(late) AS late, sum(waiting) AS waiting, min(next_due) AS next_due,
+          bool_and(is_done OR is_na) AS all_done, bool_or(NOT is_na) AS has_work
+        FROM flags GROUP BY site_id
+      )` : Prisma.sql`flags AS (
         SELECT s.id AS site_id, st.code, st.seq, a.late, a.waiting, a.next_due,
           (a.ms_done OR (NOT a.has_ms AND a.total > 0 AND a.done >= a.total)) AS is_done,
           ((a.has_ms AND a.ms_na AND NOT a.ms_done) OR (NOT a.has_ms AND a.total = 0)) AS is_na
@@ -475,15 +499,16 @@ export class SitesService {
     const workflowIds = [...new Set(page.map((p) => p.workflow_id))];
     const streams = await this.streamsOf(workflowIds);
     const views = await this.viewsOf(workflowIds);
+    const dismantle = await this.dismantleOf(ids);
     return page.map((site) => {
       const all = stages.filter((r) => r.site_id === site.id);
       const mine = inScope.filter((r) => r.site_id === site.id);
       const scope = stream ? mine.filter((r) => r.stream_code === stream) : mine;
-      return this.siteItem(site, all, scope, streams.get(site.workflow_id) ?? [], (views.get(site.workflow_id) ?? []).map((v) => ({ code: v.code, name_en: v.name_en, name_ar: v.name_ar, sort_order: v.sort_order })));
+      return this.siteItem(site, all, scope, streams.get(site.workflow_id) ?? [], (views.get(site.workflow_id) ?? []).map((v) => ({ code: v.code, name_en: v.name_en, name_ar: v.name_ar, sort_order: v.sort_order })), dismantle.get(site.id));
     });
   }
 
-  private siteItem(site: SiteRow, all: StageRow[], scope: StageRow[], streams: StreamDto[], views: ViewRefDto[]): Record<string, unknown> {
+  private siteItem(site: SiteRow, all: StageRow[], scope: StageRow[], streams: StreamDto[], views: ViewRefDto[], dismantle?: DismantleParts): Record<string, unknown> {
     const open = scope.filter((r) => !stageDone(r) && !stageNa(r));
     const current = open[0];
     const doneRows = scope.filter(stageDone);
@@ -509,9 +534,32 @@ export class SitesService {
       late_task_count: scope.reduce((n, r) => n + Number(r.late), 0),
       waiting_approval_count: scope.reduce((n, r) => n + Number(r.waiting), 0),
       rail,
-      streams: streams.map((s) => this.streamStatus(s, all.filter((r) => r.stream_code === s.code))),
+      streams: streams.map((s) => (s.code === DISMANTLE_STREAM ? this.dismantleStatus(s, dismantle) : this.streamStatus(s, all.filter((r) => r.stream_code === s.code)))),
       views,
+      ...(dismantle ? { dismantle: { state: dismantleState(dismantle), parts: dismantle } } : {}),
     };
+  }
+
+  /** The Dismantle parts of the sites (0.15.4150): cw and te, each open or closed, read from the Dismantle register under the caller's own register rights. A site with no record is absent. */
+  private async dismantleOf(siteIds: string[]): Promise<Map<string, DismantleParts>> {
+    const out = new Map<string, DismantleParts>();
+    if (siteIds.length === 0) return out;
+    const rows = await this.db.tx.$queryRaw<{ site_id: string; record_type: 'cw' | 'te'; closed: boolean }[]>(Prisma.sql`
+      SELECT p.site_id::text AS site_id, p.record_type, p.closed FROM (${dismantleParts}) p WHERE p.site_id = ANY(${siteIds}::uuid[])`);
+    for (const r of rows) {
+      const parts = out.get(r.site_id) ?? {};
+      parts[r.record_type] = r.closed ? 'closed' : 'open';
+      out.set(r.site_id, parts);
+    }
+    return out;
+  }
+
+  /** The Dismantle stream has no task: its counts are the parts (total = parts with a record, done = closed parts); no record = N/A, every part closed = done. */
+  private dismantleStatus(s: StreamDto, parts: DismantleParts | undefined): StreamStatusDto {
+    const states = Object.values(parts ?? {});
+    const closed = states.filter((x) => x === 'closed').length;
+    const state: StreamStatusDto['state'] = states.length === 0 ? 'na' : closed === states.length ? 'done' : 'in_progress';
+    return { ...s, state, current_stage: null, done_tasks: closed, total_tasks: states.length, late_count: 0, milestone_date: null };
   }
 
   private streamStatus(s: StreamDto, rows: StageRow[]): StreamStatusDto {
