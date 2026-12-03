@@ -3,7 +3,6 @@
     "skip_to_content": "Skip to main content",
     "page_loaded": "Page loaded"
   },
-  "activity": {"title": "Activity", "filter": "Filter the activity", "kind_all": "All", "kind_comment": "Comments", "kind_step": "Workflow", "kind_change": "Field changes", "empty": "No activity yet."},
   "regTypes": {
     "contractors": {
       "company": "Company",
@@ -2651,14 +2650,6 @@
     "grid": "Grid"
   },
   "registers": {
-    "bulk_set": "Set a field",
-    "bulk_export": "Export selected",
-    "bulk_set_title": "Set a field on {{count}} records",
-    "bulk_set_hint": "The same rules as editing one record: locked records and fields you cannot edit are skipped and listed.",
-    "bulk_set_field": "Field",
-    "bulk_set_pick": "Choose a field",
-    "bulk_set_apply": "Apply to {{count}}",
-    "bulk_exported": "Exported {{count}} rows",
     "duplicate_number": "Another record of this register already has this number ({{count}}). You can still save.",
     "duplicate": "Duplicate",
     "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
