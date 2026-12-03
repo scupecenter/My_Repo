@@ -131,6 +131,37 @@ export class P4cService {
     return { items };
   }
 
+  /** GET /registers/{key}/link-suggest/{field}?site_id=&hint= (L2): up to 3 closest records to propose for an empty link field; the same rights as the picker. */
+  async registerLinkSuggest(auth: AuthContext, key: string, field: string, q: Record<string, unknown>): Promise<{ items: unknown[] }> {
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(field)) throw problems.validation([{ path: '/field', code: 'invalid', message: 'A field code.' }]);
+    const site = oneParam(q, 'site_id');
+    if (site && !uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    const hint = oneParam(q, 'hint');
+    if (hint && hint.length > 100) throw problems.validation([{ path: '/hint', code: 'invalid', message: 'hint is up to 100 characters.' }]);
+    await this.access.requireRegions(key, 'view');
+    const links = await this.registers.call<{ field: string; target_register: string }[]>(auth, Prisma.sql`SELECT register_links_of(${key}::text) AS r`);
+    const link = links.find((l) => l.field === field);
+    if (!link) throw problems.notFound('link');
+    await this.access.requireRegions(link.target_register, 'view');
+    const items = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT register_link_suggest(${key}::text, ${field}::text, ${site ?? null}::uuid, ${hint ?? null}::text) AS r`);
+    return { items };
+  }
+
+  /** GET /registers/{key}/save-warnings?site_id= with the draft as `data` JSON (L7): the conflicts the record would meet later. A warning only, never a block; same view right as the register. */
+  async registerSaveWarnings(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ warnings: unknown[] }> {
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'A register key.' }]);
+    const site = oneParam(q, 'site_id');
+    if (site && !uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
+    const raw = oneParam(q, 'data') ?? '{}';
+    let data: Record<string, unknown>;
+    try { const v: unknown = JSON.parse(raw); if (!v || typeof v !== 'object' || Array.isArray(v) || raw.length > 4000) throw new Error('x'); data = v as Record<string, unknown>; }
+    catch { throw problems.validation([{ path: '/data', code: 'invalid', message: 'data is a JSON object of up to 4000 characters.' }]); }
+    await this.access.requireRegions(key, 'view');
+    const r = await this.registers.call<{ warnings: unknown[] }>(auth, Prisma.sql`SELECT register_save_warnings(${key}::text, ${site ?? null}::uuid, ${JSON.stringify(data)}::jsonb) AS r`);
+    return { warnings: r.warnings ?? [] };
+  }
+
   /** GET /registers/invoices/supplier-options : the active companies of the Contractors list. */
   async invoiceSupplierOptions(auth: AuthContext): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('invoices', 'view');
@@ -163,12 +194,34 @@ export class P4cService {
     return { items };
   }
 
-  /** GET /registers/{register_key}/{entity_id}/related : the records linked to this one (the database applies the view right of each register and region). */
-  async relatedRecords(auth: AuthContext, key: string, entityId: string): Promise<{ groups: unknown[] }> {
+  /**
+   * GET /registers/{register_key}/{entity_id}/related : the records linked to this one (the database applies the view right of each register and region).
+   * LH-2 (0.15.1000): paged with counts. Each group carries `total` (what the caller may read, counted before paging; the database reader returns at most 200
+   * per group, `capped` says so), `offset` and the page of `items`. `limit` (1..100, default 10) is the page size; with `group` (`direction:register_key:field`) only
+   * that group is returned, from `offset`. The visibility filter runs inside the database reader, before any counting or paging: a record the caller may not read
+   * is neither shown nor counted.
+   */
+  async relatedRecords(auth: AuthContext, key: string, entityId: string, q: Record<string, unknown> = {}): Promise<{ groups: unknown[] }> {
     if (!/^[a-z][a-z0-9_]{0,63}$/.test(key)) throw problems.validation([{ path: '/register_key', code: 'invalid', message: 'Not a register key.' }]);
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
+    const num = (name: string, min: number, max: number, dflt: number): number => {
+      const raw = oneParam(q, name);
+      if (raw === undefined || raw === '') return dflt;
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < min || n > max) throw problems.validation([{ path: `/${name}`, code: 'invalid', message: `${name} is a whole number from ${min} to ${max}.` }]);
+      return n;
+    };
+    const limit = num('limit', 1, 100, 10), offset = num('offset', 0, 100000, 0);
+    const group = oneParam(q, 'group');
+    if (group !== undefined && !/^(to|from):[a-z][a-z0-9_]{0,63}:[a-z][a-z0-9_]{0,63}$/.test(group)) throw problems.validation([{ path: '/group', code: 'invalid', message: 'group is direction:register_key:field.' }]);
     await this.access.requireRegions(key, 'view');
-    const groups = await this.registers.call<unknown[]>(auth, Prisma.sql`SELECT record_related(${key}::text, ${entityId}::uuid) AS r`);
+    const all = await this.registers.call<{ direction: string; register_key: string; field: string; items: unknown[] }[]>(auth, Prisma.sql`SELECT record_related(${key}::text, ${entityId}::uuid) AS r`);
+    const groups = all
+      .filter((g) => !group || `${g.direction}:${g.register_key}:${g.field}` === group)
+      .map((g) => {
+        const start = group ? offset : 0;
+        return { ...g, items: g.items.slice(start, start + limit), total: g.items.length, offset: start, capped: g.items.length >= 200 };
+      });
     return { groups };
   }
 
