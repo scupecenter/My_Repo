@@ -6734,6 +6734,9 @@
     "note": "أعداد فقط. لا يُحفظ ولا يتغير شيء حتى تؤكد.",
     "cperf_summary": "{{total}} مقاولين. بهذه القيم: أحمر {{red}}، أصفر {{amber}}، جيد {{ok}}، بيانات غير كافية {{none}}.",
     "cperf_change": "المقاولون الذين يتغير مستواهم: {{changed}}. الآن: أحمر {{red}}، أصفر {{amber}}."
+    ,"gecol_summary": "{{records}} سجل GECOL. تحذير الآن: {{now}}. تحذير مع هذه القيمة: {{after}}.",
+    "gecol_change": "سيبدأ التحذير: {{added}}. سيتوقف التحذير: {{removed}}.",
+    "gecol_sample": "{{before}} ← {{after}} تحذير"
   },
   "changeLog": {
     "title": "سجل التغييرات",

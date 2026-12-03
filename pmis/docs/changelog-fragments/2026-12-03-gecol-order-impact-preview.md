@@ -1,0 +1,1 @@
+- 2026-12-03 (SL-7 rollout, migration 3823, contract 0.15.3823): the confirm step of the GECOL order warnings settings shows how many GECOL records would start or stop warning under the values about to be saved, with examples. Counts only; nothing is saved until the reason is confirmed. Source: `setting-impact.service.ts`, `GecolOrderWarnings.tsx`, `preview_gecol_order_warnings`.
