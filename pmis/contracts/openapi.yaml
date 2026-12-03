@@ -6437,9 +6437,6 @@ paths:
                 name_en: { type: string }
                 name_ar: { type: string }
                 counts_in_project_status: { type: boolean }
-        counts_in_weight: { type: boolean, description: '0.15.4834 (migration 4834). Stored and shown only; no progress calculation reads it.' }
-        weight_value: { type: number, minimum: 0, maximum: 100 }
-        weight_group: { type: [string, 'null'] }
                 custom: { $ref: '#/components/schemas/CustomValues' }
                 reason: { $ref: '#/components/schemas/Reason' }
                 confirm_master_impact: { type: string }
@@ -29180,6 +29177,9 @@ components:
         name_ar: { type: [string, 'null'] }
         formula_kind: { type: string, enum: [master, generic] }
         counts_in_project_status: { type: boolean }
+        counts_in_weight: { type: boolean, description: '0.15.4834 (migration 4834). Stored and shown only; no progress calculation reads it.' }
+        weight_value: { type: number, minimum: 0, maximum: 100 }
+        weight_group: { type: [string, 'null'] }
         is_active: { type: boolean }
         master_export_column: { type: [string, 'null'] }
         custom: { $ref: '#/components/schemas/CustomValues' }
