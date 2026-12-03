@@ -502,7 +502,7 @@ function GateLog() {
       </div>
       <MoreRowsNote more={!!list.hasNextPage} onMore={() => void list.fetchNextPage()} busy={list.isFetchingNextPage} shown={list.data?.items.length ?? 0} testid="wh-gate-more" />
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
-        <table className="w-full text-sm" data-testid="wh-gate-table">
+        <div className="overflow-x-auto" data-testid="wh-gate-table-scroll"><table className="w-full text-sm" data-testid="wh-gate-table">
           <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>
           <tbody>
             {(list.data?.items ?? []).map((g) => (
@@ -517,7 +517,7 @@ function GateLog() {
             ))}
             {(list.data?.items ?? []).length === 0 && <tr><td colSpan={6} className="py-3 text-center text-mute" data-testid="wh-gate-empty">{t('wh.gate_empty')}</td></tr>}
           </tbody>
-        </table>
+        </table></div>
       )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
@@ -558,7 +558,7 @@ function Demand() {
         <>
           {q.data!.truncated && <p role="status" className="rounded border border-line bg-waitBg p-2 text-sm text-waitInk" data-testid="wh-demand-truncated">{t('wh.demand_truncated')}</p>}
           <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
-          <table className="w-full text-sm" data-testid="wh-demand-table">
+          <div className="overflow-x-auto" data-testid="wh-demand-table-scroll"><table className="w-full text-sm" data-testid="wh-demand-table">
             <thead><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
             <tbody>
               {q.data!.items.map((g) => (
@@ -572,7 +572,7 @@ function Demand() {
               ))}
               {q.data!.items.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-mute" data-testid="wh-demand-empty">{t('wh.demand_empty')}</td></tr>}
             </tbody>
-          </table>
+          </table></div>
         </>
       )}
     </div>
