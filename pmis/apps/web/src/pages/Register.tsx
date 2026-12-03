@@ -1201,21 +1201,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {view === "vertical" && (
         <>
           {layout === "wide" && (
-            <div className="mb-2 space-y-2">
+            <div className="mb-2">
               {!batch.on ? (
                 <button type="button" className="btn" data-testid="batch-start" onClick={() => batch.setOn(true)}>{t("batchedit.start")}</button>
-              ) : (
-                <BatchEditBar
-                  draft={batch.draft}
-                  results={batch.results}
-                  busy={batch.busy}
-                  fieldLabel={(c) => { const f = def.fields.find((x) => x.code === c); return f ? fieldLabel(f, i18n.language) : c; }}
-                  valueText={(_c, v) => (v === null || v === undefined ? "" : String(v))}
-                  onSave={() => void batch.saveAll((id) => real.find((x) => x.id === id), (r, data) => save.mutateAsync({ record: r, patch: { data } }), (e) => registerErrorMessage(t, e)).then((out) => { const ok = out.filter((o) => o.status === "saved").length; if (ok) toast(t("batchedit.saved_n", { count: ok })); })}
-                  onDiscard={batch.discard}
-                  onExit={() => batch.setOn(false)}
-                />
-              )}
+              ) : null}
             </div>
           )}
           {layout === "wide" && (
@@ -1253,6 +1242,21 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               filtered={activeFilters > 0}
               onClear={clearAll}
             />
+          )}
+          {layout === "wide" && batch.on && (
+            // sticky at the bottom like the bulk bar, so Save all stays reachable on a long grid; above the mobile tab bar
+            <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mt-2 shadow-lg md:bottom-2" data-testid="batch-bar-sticky">
+                  <BatchEditBar
+                    draft={batch.draft}
+                    results={batch.results}
+                    busy={batch.busy}
+                    fieldLabel={(c) => { const f = def.fields.find((x) => x.code === c); return f ? fieldLabel(f, i18n.language) : c; }}
+                    valueText={(_c, v) => (v === null || v === undefined ? "" : String(v))}
+                    onSave={() => void batch.saveAll((id) => real.find((x) => x.id === id), (r, data) => save.mutateAsync({ record: r, patch: { data } }), (e) => registerErrorMessage(t, e)).then((out) => { const ok = out.filter((o) => o.status === "saved").length; if (ok) toast(t("batchedit.saved_n", { count: ok })); })}
+                    onDiscard={batch.discard}
+                    onExit={() => batch.setOn(false)}
+                  />
+            </div>
           )}
           {layout === "board" && (
             <RegisterBoard
