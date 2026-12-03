@@ -36,3 +36,26 @@ As-built record of rollout PR A (branch `feat/select-chooser-rollout-a`), stacke
 
 - The remaining groups of the rollout (settings rules/studio/workflow, register and grid screens, sites/tasks/warehouse, dashboard/people/library) stay on `Select` for their data-driven lists and land as rollout PRs B to E.
 - Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.
+
+# Slice 3 (rollout PR B): settings rules, studio and workflow screens
+
+As-built record of rollout PR B (branch `feat/select-chooser-rollout-b`), stacked on rollout PR A. Data-driven selects on these screens move to `ChooserSelect`; fixed short lists keep the plain `Select`, unchanged.
+
+- `settings/SlaRules.tsx`: the start-event picker (grouped: tasks, milestones, gates, drawn as Chooser groups) and the override region become `ChooserSelect`. The calendar (a single fixed value), end event and override scenario keep `Select` (fixed lists).
+- `settings/TaskSourceRules.tsx`: the per-row date field and the new-rule register, task, date field and condition field become `ChooserSelect`.
+- `settings/WeightSets.tsx`: the base set for a new draft becomes `ChooserSelect`; the set code keeps `Select` (fixed list).
+- `settings/WorkflowStructure.tsx`: the migration from-version becomes `ChooserSelect`.
+- `settings/studio/StudioAdd.tsx`: milestone, comes-after, comes-before, place-after and gate-after become `ChooserSelect`; the SLA start keeps `Select` (fixed list).
+- `settings/studio/StudioAddColumn.tsx`: after-position, list, task and site-field become `ChooserSelect`; column type and input key keep `Select` (fixed lists).
+- `settings/studio/StudioColumns.tsx`: the list for a list column becomes `ChooserSelect`; the column type keeps `Select` (fixed list).
+- `settings/studio/StudioForms.tsx`: the task's milestone, parallel-task picker, gate-from and gate-to become `ChooserSelect`. The "move to milestone" action now focuses the Chooser input by its test id; the disabled reason tooltip that the native select carried is not kept (the chooser shows its label as the title).
+- `settings/studio/StudioLists.tsx`: the milestone filter becomes `ChooserSelect`; the status filter keeps `Select` (fixed list).
+- `settings/wf/Conditions.tsx`: the date-reference task and the condition reference (task and milestone variants) become `ChooserSelect`; date kind, date field and condition type keep `Select` (fixed lists).
+- `settings/wf/Forms.tsx`: the site-lock region and stream become `ChooserSelect`.
+- `settings/SlaTasksPanel.tsx`, `settings/StaffVisibility.tsx`, `settings/StructurePolicyCard.tsx`: checked and left unchanged - their selects are fixed short lists (StaffVisibility already picks roles and groups through `ChooserSelect`).
+- Tests updated to the Chooser interaction: `pages/phase3b.test.tsx`, `pages/studio.test.tsx`, `pages/studioColumns.test.tsx`, `pages/studioLists.test.tsx`, `settings/TaskSourceRules.test.tsx`.
+
+## Unfinished at this head
+
+- Register and grid screens, sites/tasks/warehouse, and dashboard/people/library stay on `Select` for their data-driven lists and land as rollout PRs C to E.
+- Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.
