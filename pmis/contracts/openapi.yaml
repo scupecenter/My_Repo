@@ -16888,7 +16888,7 @@ paths:
           application/json:
             schema: {type: object, additionalProperties: true}
       responses:
-        '202': {description: Accepted (a draft was opened, or the dry run was logged).}
+        '202': {description: 'Accepted (a draft was opened, or the dry run was logged).'}
         '401': {description: Not accepted.}
         '409': {description: Replay.}
         '422': {description: Not mappable.}

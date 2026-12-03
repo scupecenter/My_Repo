@@ -25,4 +25,4 @@ export const inboundArchiveSchema = z.object({ reason, archived: z.boolean().def
 export const inboundKeySchema = z.object({ reason, expires_at: z.string().datetime().nullable().default(null) }).strict();
 export const inboundRevokeSchema = z.object({ reason }).strict();
 export const inboundRetrySchema = z.object({ reason }).strict();
-export const inboundPreviewSchema = z.object({ body: z.record(z.unknown()) }).strict();
+export const inboundPreviewSchema = z.object({ body: z.record(z.string(), z.unknown()) }).strict();
