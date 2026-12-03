@@ -8811,6 +8811,7 @@
     "over_none": "Not over a drop place.",
     "dropped": "Dropped on {{zone}}.",
     "cancelled": "Move cancelled."
+  },
   "schedules": {
     "title": "Schedules",
     "note": "The hour each nightly job starts, in the organisation time zone. Each starts at the hour used before, so nothing changes until you save. Intervals stay in the code. The on/off switches are in Logs > Job runs.",
@@ -11578,4 +11579,5 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
+}
 }
