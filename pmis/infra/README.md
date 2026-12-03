@@ -4,8 +4,8 @@ The workflow is `.github/workflows/ci.yml` at the repository root. It runs on pu
 
 | Job | Runs | Local reproduction |
 |---|---|---|
-| `api` | Node 22, PostgreSQL 16 service container. Creates role `pmis_app`, then `npm ci`, typecheck, lint, build, test | See "API" below |
-| `web` | Node 22. `npm ci`, typecheck, lint, unit tests, build, Playwright e2e (Chromium) | See "Web" below |
+| `api` | Node 24, PostgreSQL 16 service container. Creates role `pmis_app`, then `npm ci`, typecheck, lint, build, test | See "API" below |
+| `web` | Node 24. `npm ci`, typecheck, lint, unit tests, build, Playwright e2e (Chromium) | See "Web" below |
 | `contract` | `npx @redocly/cli@1 lint contracts/openapi.yaml`, fails on errors only | `cd pmis && npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml` |
 | `installer` | `bash -n` and `shellcheck --severity=error` on the installer, update, ClamAV, file backup, database backup and restore scripts (add every new script here). A further step, `bash tools/checks/check-neutral-docs.sh`, fails when a live doc names the country, the customer project, a former platform or a competitor tool (CHANGELOG, migrations, owner-answer logs and `docs/reference` are the record and are not scanned) | `cd pmis && bash -n tools/install/install-ubuntu.sh tools/install/update.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh tools/install/install-db-backup.sh infra/backup/*.sh && shellcheck --severity=error tools/install/install-ubuntu.sh tools/install/update.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh tools/install/install-db-backup.sh infra/backup/*.sh` |
 | `rls-coverage` | `node tools/check-rls.mjs`: fails when a migration adds a table without row-level security and no entry in `tools/rls-allowlist.txt` | `cd pmis && node tools/check-rls.mjs` |
