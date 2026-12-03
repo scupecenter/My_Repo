@@ -20,7 +20,7 @@ function allowlisted(): Set<string> {
   for (const raw of readFileSync(allowFile, 'utf8').split('\n')) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
-    names.add(line.split(/\s+#/)[0].trim().replace(/^public\./, ''));
+    names.add((line.split(/\s+#/)[0] ?? '').trim().replace(/^public\./, ''));
   }
   return names;
 }
