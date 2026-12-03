@@ -5,7 +5,7 @@
 -- message lands in email_in_drafts as a review draft, never as a register record. A System Admin reviews the drafts in
 -- Settings > Security > Email-in and either discards one or creates the issue through the ordinary new-record form (the
 -- ordinary permission and triage path, 0019/0340) and marks the draft converted. The setting mail.email_in
--- ({enabled, token, allowlist, require_auth_results}) is guarded and changes only through admin_set_email_in.
+-- ({enabled, token_hash, allowlist, require_auth_results}) is guarded and changes only through admin_set_email_in.
 --
 --   1. email_in_drafts: one row per accepted message (from/to/subject/body, the SPF and DKIM results the gateway saw,
 --      status pending/converted/discarded). Direct INSERT/UPDATE/DELETE is blocked; rows change only through
@@ -58,7 +58,7 @@ CREATE TRIGGER email_in_drafts_guard BEFORE INSERT OR UPDATE OR DELETE ON email_
 CREATE TRIGGER email_in_drafts_no_truncate BEFORE TRUNCATE ON email_in_drafts FOR EACH STATEMENT EXECUTE FUNCTION log_block_mutation();
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('mail.email_in', '{"enabled": false, "token": "", "allowlist": [], "require_auth_results": true}'::jsonb,
+VALUES ('mail.email_in', '{"enabled": false, "token_hash": "", "allowlist": [], "require_auth_results": true}'::jsonb,
         'N-064 (0901): the inbound-mail door (enabled, shared token, sender allowlist, SPF/DKIM required). Changed only through admin_set_email_in.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -83,7 +83,7 @@ BEGIN
   WHERE btrim(e) <> '';
   RETURN jsonb_build_object(
     'enabled', coalesce((v ->> 'enabled')::boolean, false),
-    'token', coalesce(v ->> 'token', ''),
+    'token_hash', coalesce(v ->> 'token_hash', ''),
     'allowlist', to_jsonb(list),
     'require_auth_results', coalesce((v ->> 'require_auth_results')::boolean, true));
 END $$;
@@ -98,7 +98,7 @@ BEGIN
   SELECT * INTO s FROM public.settings WHERE key = 'mail.email_in';
   RETURN jsonb_build_object(
     'enabled', cfg -> 'enabled',
-    'has_token', btrim(cfg ->> 'token') <> '',
+    'has_token', btrim(cfg ->> 'token_hash') <> '',
     'allowlist', cfg -> 'allowlist',
     'require_auth_results', cfg -> 'require_auth_results',
     'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
@@ -109,7 +109,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_email_in(p_enabled boolean, p_token text, p_allowlist text[], p_require_auth_results boolean, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; before_cfg jsonb; list text[]; token text;
+DECLARE cur jsonb; before_cfg jsonb; list text[]; token_hash text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT coalesce(public.app_actor_is_system_admin(), false) THEN
@@ -123,27 +123,33 @@ BEGIN
   END IF;
   SELECT coalesce(array_agg(DISTINCT lower(btrim(e)) ORDER BY lower(btrim(e))), ARRAY[]::text[]) INTO list FROM unnest(p_allowlist) e WHERE btrim(e) <> '';
   INSERT INTO settings (key, value, description, updated_at)
-  VALUES ('mail.email_in', '{"enabled": false, "token": "", "allowlist": [], "require_auth_results": true}'::jsonb,
+  VALUES ('mail.email_in', '{"enabled": false, "token_hash": "", "allowlist": [], "require_auth_results": true}'::jsonb,
           'N-064 (0901): the inbound-mail door (enabled, shared token, sender allowlist, SPF/DKIM required). Changed only through admin_set_email_in.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'mail.email_in' FOR UPDATE;
   cur := public.email_in_settings_state();
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
   before_cfg := public.email_in_cfg();
-  -- token: NULL keeps the one in force; a value replaces it; enabling needs at least 16 characters of token
-  token := CASE WHEN p_token IS NULL THEN before_cfg ->> 'token' ELSE btrim(p_token) END;
-  IF coalesce(p_enabled, false) AND length(token) < 16 THEN
+  -- token: NULL keeps the one in force; a value replaces it; an empty value clears it. Only the SHA-256 digest of the token is stored
+  -- (the door only ever compares), so the clear token is never at rest. A new token is at least 16 characters; enabling needs one in force.
+  IF p_token IS NOT NULL AND btrim(p_token) <> '' AND length(btrim(p_token)) < 16 THEN
+    PERFORM public.wfe_err1('/token', 'invalid', 'The shared token needs at least 16 characters.');
+  END IF;
+  token_hash := CASE WHEN p_token IS NULL THEN coalesce(before_cfg ->> 'token_hash', '')
+                     WHEN btrim(p_token) = '' THEN ''
+                     ELSE encode(sha256(convert_to(btrim(p_token), 'UTF8')), 'hex') END;
+  IF coalesce(p_enabled, false) AND token_hash = '' THEN
     PERFORM public.wfe_err1('/token', 'invalid', 'Enabling inbound mail needs a shared token of at least 16 characters.');
   END IF;
-  IF before_cfg = jsonb_build_object('enabled', coalesce(p_enabled, false), 'token', token, 'allowlist', to_jsonb(list), 'require_auth_results', coalesce(p_require_auth_results, true)) THEN
+  IF before_cfg = jsonb_build_object('enabled', coalesce(p_enabled, false), 'token_hash', token_hash, 'allowlist', to_jsonb(list), 'require_auth_results', coalesce(p_require_auth_results, true)) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the inbound-mail setting in force.'));
   END IF;
   UPDATE public.settings
-     SET value = jsonb_build_object('enabled', coalesce(p_enabled, false), 'token', token, 'allowlist', to_jsonb(list), 'require_auth_results', coalesce(p_require_auth_results, true)),
+     SET value = jsonb_build_object('enabled', coalesce(p_enabled, false), 'token_hash', token_hash, 'allowlist', to_jsonb(list), 'require_auth_results', coalesce(p_require_auth_results, true)),
          updated_by = public.app_actor(), updated_at = clock_timestamp()
    WHERE key = 'mail.email_in';
   PERFORM public.log_audit_write('email_in_settings_update', 'setting', 'mail.email_in',
-    before_cfg - 'token', public.email_in_cfg() - 'token', btrim(p_reason));
+    before_cfg - 'token_hash', public.email_in_cfg() - 'token_hash', btrim(p_reason));
   RETURN public.email_in_settings_state();
 END $$;
 
@@ -155,7 +161,7 @@ BEGIN
   IF NOT (cfg ->> 'enabled')::boolean THEN
     PERFORM public.wf_err('email_in_disabled', jsonb_build_object('detail', 'Inbound mail is disabled.'));
   END IF;
-  IF btrim(coalesce(p_token, '')) = '' OR sha256(convert_to(btrim(p_token), 'UTF8')) <> sha256(convert_to(coalesce(cfg ->> 'token', ''), 'UTF8')) THEN
+  IF btrim(coalesce(p_token, '')) = '' OR sha256(convert_to(encode(sha256(convert_to(btrim(p_token), 'UTF8')), 'hex'), 'UTF8')) <> sha256(convert_to(coalesce(cfg ->> 'token_hash', ''), 'UTF8')) THEN
     PERFORM public.wf_err('email_in_unauthorized', jsonb_build_object('detail', 'The token does not match.'));
   END IF;
   IF sender = '' OR NOT EXISTS (

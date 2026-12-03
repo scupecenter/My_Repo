@@ -18,10 +18,11 @@ Inbound mail staged as review drafts. Settings > Security > Email-in (System Adm
 
 ## Setting `mail.email_in`
 
-`{enabled: false, token: "", allowlist: [], require_auth_results: true}` — everything off by default. Changed only through
+`{enabled: false, token_hash: "", allowlist: [], require_auth_results: true}` — everything off by default. Changed only through
 `admin_set_email_in` (System Admin, reason 3+ characters, step-up, If-Match, change-only, audited `email_in_settings_update`).
 The token is write-only: the settings state answers `has_token`, the audit row never contains it, and sending `token: null`
-keeps the token in force. Enabling needs a token of at least 16 characters.
+keeps the token in force, an empty token clears it. Only the SHA-256 digest of the token is stored (`token_hash`), never the clear
+token: the door only compares, so it hashes the presented token and compares the two digests. A new token needs at least 16 characters; enabling needs a token in force.
 
 ## Audit trail
 
