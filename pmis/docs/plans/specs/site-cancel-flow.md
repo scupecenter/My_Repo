@@ -1,6 +1,6 @@
 # Site cancellation flow: approval warning, task marker, same Site ID after cancellation
 
-Scope: SC-1, SC-2, same Site ID after cancellation, and the change-Site-ID door. One build, two migrations: 1503 (SC-1 + SC-2), 1504 (same Site ID + change Site ID). Contract history lines 0.15.1503 / 0.15.1504; line 4 stays.
+Scope: SC-1, SC-2, same Site ID after cancellation, and the change-Site-ID door. One build, two migrations: 1503 (SC-1 + SC-2), 1504 (same Site ID + change Site ID). Contract history: SC-2 ships as line 0.15.1630 (0.15.1503 is taken on main by FINAL-S3); the same-Site-ID part follows with its own line; line 4 stays.
 
 ## What exists today (code check 2026-12-01)
 
