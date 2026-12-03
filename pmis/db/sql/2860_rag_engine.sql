@@ -69,7 +69,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
     {"code":"site_sla_breach_pct","grp":"site","label_en":"Site health: SLA breaches of open tasks","label_ar":"صحة الموقع: تجاوزات SLA للمهام المفتوحة","unit":"pct","min":0,"max":100,"direction":"lower","default_green":5,"default_amber":10},
     {"code":"delay_risk","grp":"site","label_en":"Site delay risk score","label_ar":"درجة خطر التأخير في الموقع","unit":"score","min":1,"max":100,"direction":"lower","default_green":29,"default_amber":59},
     {"code":"milestone_late_days","grp":"milestone","label_en":"Milestone: days past the planned date","label_ar":"المعلم: الأيام بعد التاريخ المخطط","unit":"days","min":0,"max":3650,"direction":"lower","default_green":0,"default_amber":7},
-    {"code":"warehouse_receive_rate","grp":"warehouse","label_en":"Warehouse: receive rate against ordered","label_ar":"المستودع: نسبة الاستلام مقابل المطلوب","unit":"pct","min":0,"max":100,"direction":"higher","default_green":90,"default_amber":75},
+    {"code":"warehouse_receive_rate","grp":"warehouse","label_en":"Warehouse: receipts naming a Procurement order","label_ar":"المستودع: سندات الاستلام المرتبطة بأمر مشتريات","unit":"pct","min":0,"max":100,"direction":"higher","default_green":90,"default_amber":75},
     {"code":"warehouse_stock_shortage_pct","grp":"warehouse","label_en":"Warehouse: items under the reorder point","label_ar":"المستودع: الأصناف تحت نقطة إعادة الطلب","unit":"pct","min":0,"max":100,"direction":"lower","default_green":2,"default_amber":5}
   ]'::jsonb
 $$;
@@ -137,9 +137,10 @@ $$;
 -- The shared partial writer. Every door (the unified screen, the progress figures, the contractor measures, the dashboard KPI
 -- thresholds) funnels here, so the checks, the version rule and the audit shape live once. p_audit NULL skips the audit row for a
 -- door that writes its own (the contractor and the dashboard doors keep their historic audit actions).
-CREATE OR REPLACE FUNCTION rag_thresholds_merge(p_items jsonb, p_reason text, p_version integer DEFAULT NULL, p_audit text DEFAULT 'rag_thresholds_update') RETURNS jsonb
+CREATE OR REPLACE FUNCTION rag_thresholds_merge(p_items jsonb, p_reason text, p_version integer DEFAULT NULL, p_audit text DEFAULT 'rag_thresholds_update', p_api_keys jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; v int; e jsonb; k text; it jsonb; g numeric; a numeric;
+DECLARE cur jsonb; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; v int; e jsonb; k text; it jsonb; g numeric; a numeric; dk text;
+  -- p_api_keys maps a store key back to the caller's own vocabulary, so adapter doors report errors in the keys their client sent.
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -155,26 +156,27 @@ BEGIN
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_items) LOOP
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.rag_catalogue()) c WHERE c ->> 'code' = k) THEN
-      errs := errs || public.reg_err_item('/items/' || left(k, 60), 'unknown_key', 'Not one of the RAG threshold contexts.');
+      errs := errs || public.reg_err_item('/items/' || left(coalesce(p_api_keys ->> k, k), 60), 'unknown_key', 'Not one of the RAG threshold contexts.');
     END IF;
   END LOOP;
   FOR e IN SELECT c FROM jsonb_array_elements(public.rag_catalogue()) c LOOP
     k := e ->> 'code';
+    dk := coalesce(p_api_keys ->> k, k);
     it := p_items -> k;
     IF it IS NULL THEN CONTINUE; END IF;
     IF jsonb_typeof(it) IS DISTINCT FROM 'object' OR jsonb_typeof(it -> 'enabled') IS DISTINCT FROM 'boolean'
        OR jsonb_typeof(it -> 'green') IS DISTINCT FROM 'number' OR jsonb_typeof(it -> 'amber') IS DISTINCT FROM 'number' THEN
-      errs := errs || public.reg_err_item('/items/' || k, 'required', 'enabled (true or false), green and amber (numbers) are required.');
+      errs := errs || public.reg_err_item('/items/' || dk, 'required', 'enabled (true or false), green and amber (numbers) are required.');
       CONTINUE;
     END IF;
     g := (it ->> 'green')::numeric;
     a := (it ->> 'amber')::numeric;
     IF g < (e ->> 'min')::numeric OR g > (e ->> 'max')::numeric OR a < (e ->> 'min')::numeric OR a > (e ->> 'max')::numeric THEN
-      errs := errs || public.reg_err_item('/items/' || k, 'invalid', 'Between ' || (e ->> 'min') || ' and ' || (e ->> 'max') || '.');
+      errs := errs || public.reg_err_item('/items/' || dk, 'invalid', 'Between ' || (e ->> 'min') || ' and ' || (e ->> 'max') || '.');
     ELSIF (e ->> 'direction') = 'higher' AND g < a THEN
-      errs := errs || public.reg_err_item('/items/' || k, 'invalid_order', 'For this figure green must not be below amber.');
+      errs := errs || public.reg_err_item('/items/' || dk, 'invalid_order', 'For this figure green must not be below amber.');
     ELSIF (e ->> 'direction') = 'lower' AND g > a THEN
-      errs := errs || public.reg_err_item('/items/' || k, 'invalid_order', 'For this figure green must not be above amber.');
+      errs := errs || public.reg_err_item('/items/' || dk, 'invalid_order', 'For this figure green must not be above amber.');
     END IF;
   END LOOP;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
@@ -221,7 +223,7 @@ BEGIN
   SELECT s.value INTO cp FROM public.settings s WHERE s.key = 'contractors.performance';
   -- the progress figures keep their saved numbers and on/off flags
   FOR e IN SELECT c FROM jsonb_array_elements(public.progress_rag_catalogue()) c LOOP
-    seed := seed || jsonb_build_object('progress_' || (e ->> 'code'), jsonb_build_object(
+    seed := seed || jsonb_build_object((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END), jsonb_build_object(
       'enabled', coalesce((pr -> (e ->> 'code') ->> 'enabled')::boolean, false),
       'green', coalesce(pr -> (e ->> 'code') -> 'green', e -> 'default_green'),
       'amber', coalesce(pr -> (e ->> 'code') -> 'amber', e -> 'default_amber')));
@@ -269,9 +271,9 @@ BEGIN
            'code', e ->> 'code', 'label_en', e ->> 'label_en', 'label_ar', e ->> 'label_ar', 'unit', e ->> 'unit',
            'min', e -> 'min', 'max', e -> 'max',
            'default_green', e -> 'default_green', 'default_amber', e -> 'default_amber',
-           'enabled', coalesce((store -> ('progress_' || (e ->> 'code')) ->> 'enabled')::boolean, false),
-           'green', coalesce(store -> ('progress_' || (e ->> 'code')) -> 'green', e -> 'default_green'),
-           'amber', coalesce(store -> ('progress_' || (e ->> 'code')) -> 'amber', e -> 'default_amber'))
+           'enabled', coalesce((store -> ((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END)) ->> 'enabled')::boolean, false),
+           'green', coalesce(store -> ((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END)) -> 'green', e -> 'default_green'),
+           'amber', coalesce(store -> ((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END)) -> 'amber', e -> 'default_amber'))
          ORDER BY ord), '[]'::jsonb)
     INTO items FROM jsonb_array_elements(public.progress_rag_catalogue()) WITH ORDINALITY AS t(e, ord);
   RETURN jsonb_build_object(
@@ -284,7 +286,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION admin_save_progress_rag(p_items jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE errs jsonb := '[]'::jsonb; e jsonb; mapped jsonb := '{}'::jsonb;
+DECLARE errs jsonb := '[]'::jsonb; e jsonb; mapped jsonb := '{}'::jsonb; api jsonb := '{}'::jsonb;
 BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'object' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/items', 'required', 'An object with one entry per figure.')));
@@ -293,11 +295,12 @@ BEGIN
     IF NOT (p_items ? (e ->> 'code')) THEN
       errs := errs || public.reg_err_item('/items/' || (e ->> 'code'), 'missing_key', 'Every figure is required.');
     ELSE
-      mapped := mapped || jsonb_build_object('progress_' || (e ->> 'code'), p_items -> (e ->> 'code'));
+      mapped := mapped || jsonb_build_object((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END), p_items -> (e ->> 'code'));
+      api := api || jsonb_build_object((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END), e ->> 'code');
     END IF;
   END LOOP;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  PERFORM public.rag_thresholds_merge(mapped, p_reason, p_version, 'progress_rag_update');
+  PERFORM public.rag_thresholds_merge(mapped, p_reason, p_version, 'progress_rag_update', api);
   RETURN public.progress_rag_json();
 END
 $$;
@@ -496,6 +499,59 @@ BEGIN
   END IF;
 END $$;
 
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- ENG-19 consumer: the milestone lateness of the pipeline (dash_sec_milestones gains avg_overdue_days_open; redefined from
+-- the full 0039 text, its only definition, with the one aggregate and the one output field added)
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION dash_sec_milestones(p_ref date, p_stream text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE out_ jsonb;
+BEGIN
+  WITH wfs AS (
+    SELECT wf AS id FROM _dsite UNION SELECT id FROM (SELECT id FROM public.workflow_definitions WHERE status = 'published' ORDER BY version DESC LIMIT 1) l
+  ), names AS (
+    SELECT DISTINCT ON (sd.code) sd.code, sd.name_en, sd.name_ar, sd.seq, sd.stream_code, sd.counts_in_project_status
+    FROM public.stage_definitions sd JOIN public.workflow_definitions wd ON wd.id = sd.workflow_id
+    WHERE sd.workflow_id IN (SELECT id FROM wfs) AND sd.is_active AND (p_stream IS NULL OR sd.stream_code = p_stream)
+    ORDER BY sd.code, wd.version DESC
+  ), m AS (
+    SELECT m.code, m.state, m.d, m.base, m.var_wd, m.gate_open, m.blocked FROM _dms m JOIN _dsite s ON s.id = m.site_id WHERE NOT s.cancelled
+  ), agg AS (
+    SELECT code,
+      count(*) FILTER (WHERE state <> 'na') AS applicable, count(*) FILTER (WHERE state = 'na') AS na, count(*) FILTER (WHERE state = 'done') AS done,
+      count(*) FILTER (WHERE state = 'open' AND gate_open AND NOT blocked) AS in_work, count(*) FILTER (WHERE state = 'open' AND NOT gate_open) AS waiting,
+      count(*) FILTER (WHERE state = 'open' AND blocked) AS blocked,
+      count(*) FILTER (WHERE state <> 'na' AND base IS NOT NULL AND base <= p_ref) AS plan,
+      count(*) FILTER (WHERE state <> 'na' AND base IS NULL) AS baseline_missing,
+      count(*) FILTER (WHERE state = 'open' AND base < p_ref) AS overdue_open,
+      count(*) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d > base) AS achieved_late,
+      count(*) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d <= base) AS on_time,
+      avg(var_wd) FILTER (WHERE state = 'done' AND base IS NOT NULL) AS avg_variance,
+      avg(var_wd) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d > base) AS avg_delay,
+      -- ENG-19 (2860): the mean calendar days past the planned date of the open sites past it, for the milestone RAG context
+      avg(p_ref - base) FILTER (WHERE state = 'open' AND base < p_ref) AS avg_overdue_days_open
+    FROM m GROUP BY code
+  ), gates AS (
+    SELECT DISTINCT ON (g.to_code) g.to_code AS code, g.link_code, g.name_en, g.name_ar
+    FROM public.phase_gate_rules g JOIN public.workflow_definitions wd ON wd.id = g.workflow_id
+    WHERE g.workflow_id IN (SELECT id FROM wfs) AND g.is_active ORDER BY g.to_code, wd.version DESC
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'code', n.code, 'name_en', n.name_en, 'name_ar', n.name_ar, 'order', n.seq, 'stream_code', n.stream_code, 'counts_in_project_status', n.counts_in_project_status,
+      'sites_total', coalesce(a.applicable, 0), 'completed', coalesce(a.done, 0), 'in_progress', coalesce(a.in_work, 0), 'late', coalesce(a.overdue_open, 0),
+      'not_started', coalesce(a.waiting, 0), 'not_applicable', coalesce(a.na, 0), 'blocked', coalesce(a.blocked, 0),
+      'completed_pct', CASE WHEN coalesce(a.applicable, 0) > 0 THEN round(a.done * 100.0 / a.applicable, 2) ELSE 0 END,
+      'plan', coalesce(a.plan, 0), 'vs_plan', coalesce(a.done, 0) - coalesce(a.plan, 0), 'baseline_missing', coalesce(a.baseline_missing, 0),
+      'overdue_open', coalesce(a.overdue_open, 0), 'achieved_late', coalesce(a.achieved_late, 0), 'on_time', coalesce(a.on_time, 0),
+      'avg_variance_wd', round(a.avg_variance, 2), 'avg_delay_wd', round(a.avg_delay, 2), 'avg_working_days', round(a.avg_variance, 2),
+      'avg_overdue_days_open', round(a.avg_overdue_days_open, 1),
+      'gate', CASE WHEN g.link_code IS NULL THEN NULL ELSE jsonb_build_object('code', g.link_code, 'name_en', g.name_en, 'name_ar', g.name_ar) END
+    ) ORDER BY n.seq), '[]'::jsonb)
+  INTO out_ FROM names n LEFT JOIN agg a ON a.code = n.code LEFT JOIN gates g ON g.code = n.code;
+  RETURN out_;
+END $$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 7. Owners and grants (the 0113 pattern)
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -504,7 +560,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'rag_colour(numeric,numeric,numeric,text)', 'rag_catalogue()', 'rag_thresholds_store()', 'rag_thresholds_json()',
-    'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text)', 'admin_save_rag_thresholds(jsonb,text,integer)',
+    'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text,jsonb)', 'admin_save_rag_thresholds(jsonb,text,integer)',
     'sla_colour(integer,integer,integer)', 'progress_rag_json()', 'admin_save_progress_rag(jsonb,text,integer)',
     'contractor_perf_version()', 'contractor_perf_thresholds_json()', 'admin_set_contractor_perf_thresholds(jsonb,text,integer)',
     'dashboard_settings_json()', 'alert_rules_kpi_run(jsonb,date)'] LOOP
@@ -514,11 +570,78 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY[
       'rag_colour(numeric,numeric,numeric,text)', 'rag_catalogue()', 'rag_thresholds_store()', 'rag_thresholds_json()',
-      'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text)', 'admin_save_rag_thresholds(jsonb,text,integer)',
+      'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text,jsonb)', 'admin_save_rag_thresholds(jsonb,text,integer)',
       'sla_colour(integer,integer,integer)', 'progress_rag_json()', 'admin_save_progress_rag(jsonb,text,integer)',
       'contractor_perf_version()', 'contractor_perf_thresholds_json()', 'admin_set_contractor_perf_thresholds(jsonb,text,integer)',
       'dashboard_settings_json()', 'alert_rules_kpi_run(jsonb,date)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
+END $$;
+
+-- ENG-19 warehouse consumer: wh_stock_summary (only definition 0885; nothing patches it later) gains the figures the
+-- warehouse_receive_rate and warehouse_stock_shortage_pct contexts colour: the share of the period's receipts that name a
+-- Procurement order, and the share of the reorder-limited items that sit at or under their limit. Same output plus the new
+-- keys; the grants and the owner carry over. The API colours the totals (ragColour, src/common/rag.ts); the database stays neutral.
+CREATE OR REPLACE FUNCTION wh_stock_summary(p_from date, p_to date, p_regions integer[]) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE out_ jsonb; d_to date := coalesce(p_to, public.cal_today()); d_from date := coalesce(p_from, public.cal_today() - 29);
+BEGIN
+  IF d_from > d_to THEN
+    PERFORM public.sv_fail('validation_failed', 'The period starts after it ends.', '{"errors":[{"path":"/from","code":"invalid_range"}]}');
+  END IF;
+  WITH fl AS (
+    SELECT i.item_group AS grp, m.kind, m.region_id, li.qty
+    FROM public.wh_movement_lines li JOIN public.wh_movements m ON m.id = li.movement_id AND m.status = 'posted'
+    JOIN public.warehouse_items i ON i.id = li.item_id
+    WHERE m.kind IN ('receipt', 'issue', 'return') AND (m.posted_at AT TIME ZONE 'Africa/Tripoli')::date BETWEEN d_from AND d_to
+      AND (m.kind = 'receipt' OR p_regions IS NULL OR m.region_id = ANY (p_regions))
+  ), rc AS (
+    -- ENG-19 (0.15.2860): the receipts of the period and how many of them name a Procurement order (the document record of
+    -- the movement carries procurement_order_id, 0181/0320). Receipts are central, so p_regions does not limit them (as with received).
+    SELECT count(*)::int AS receipts,
+           count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.register_records rr
+                                          WHERE rr.entity_id = m.entity_id AND rr.is_current
+                                            AND rr.data ->> 'procurement_order_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-'))::int AS ordered_receipts
+    FROM public.wh_movements m
+    WHERE m.kind = 'receipt' AND m.status = 'posted' AND (m.posted_at AT TIME ZONE 'Africa/Tripoli')::date BETWEEN d_from AND d_to
+  ), ul AS (
+    -- The items under their reorder limit (warehouse_reorder_limits, 0413): monitored = the items with a limit, under_reorder = at or under it.
+    SELECT i.item_group AS grp, count(*)::int AS monitored,
+           count(*) FILTER (WHERE s.available <= l.reorder_level)::int AS under_reorder
+    FROM public.warehouse_reorder_limits l
+    JOIN public.warehouse_items i ON i.id = l.item_id
+    JOIN public.wh_stock_levels(NULL, NULL) s ON s.item_id = l.item_id
+    GROUP BY i.item_group
+  ), sl AS (
+    SELECT i.item_group AS grp, count(*) AS items, count(DISTINCT i.unit) FILTER (WHERE i.unit IS NOT NULL) AS units,
+           sum(s.on_hand) AS on_hand, sum(s.reserved) AS reserved, sum(s.available) AS available
+    FROM public.warehouse_items i JOIN public.wh_stock_levels(NULL, NULL) s ON s.item_id = i.id GROUP BY i.item_group
+  ), g AS (
+    SELECT sl.grp, sl.items, sl.units, sl.on_hand, sl.reserved, sl.available,
+      coalesce((SELECT sum(qty) FROM fl WHERE fl.grp = sl.grp AND fl.kind = 'receipt'), 0) AS received,
+      coalesce((SELECT sum(qty) FROM fl WHERE fl.grp = sl.grp AND fl.kind = 'issue'), 0) AS issued,
+      coalesce((SELECT sum(qty) FROM fl WHERE fl.grp = sl.grp AND fl.kind = 'return'), 0) AS returned,
+      coalesce(ul.monitored, 0) AS monitored, coalesce(ul.under_reorder, 0) AS under_reorder
+    FROM sl LEFT JOIN ul ON ul.grp = sl.grp
+  ), r AS (
+    SELECT fl.grp, fl.region_id, sum(fl.qty) FILTER (WHERE fl.kind = 'issue') AS issued, sum(fl.qty) FILTER (WHERE fl.kind = 'return') AS returned
+    FROM fl WHERE fl.kind IN ('issue', 'return') AND fl.region_id IS NOT NULL GROUP BY fl.grp, fl.region_id
+  )
+  SELECT jsonb_build_object('from', d_from, 'to', d_to,
+    'totals', jsonb_build_object('received', coalesce(sum(g.received), 0)::float8, 'issued', coalesce(sum(g.issued), 0)::float8, 'returned', coalesce(sum(g.returned), 0)::float8,
+      'on_hand', coalesce(sum(g.on_hand), 0)::float8, 'reserved', coalesce(sum(g.reserved), 0)::float8, 'available', coalesce(sum(g.available), 0)::float8,
+      'receipts', max(rc.receipts), 'ordered_receipts', max(rc.ordered_receipts),
+      'receive_rate', (CASE WHEN max(rc.receipts) > 0 THEN round(100.0 * max(rc.ordered_receipts) / max(rc.receipts), 1) END)::float8,
+      'monitored', coalesce(sum(g.monitored), 0)::int, 'under_reorder', coalesce(sum(g.under_reorder), 0)::int,
+      'shortage_pct', (CASE WHEN sum(g.monitored) > 0 THEN round(100.0 * sum(g.under_reorder) / sum(g.monitored), 1) END)::float8),
+    'groups', coalesce(jsonb_agg(jsonb_build_object('group', g.grp, 'items', g.items, 'mixed_units', g.units > 1,
+      'received', g.received::float8, 'issued', g.issued::float8, 'returned', g.returned::float8,
+      'on_hand', g.on_hand::float8, 'reserved', g.reserved::float8, 'available', g.available::float8,
+        'monitored', g.monitored, 'under_reorder', g.under_reorder,
+        'shortage_pct', (CASE WHEN g.monitored > 0 THEN round(100.0 * g.under_reorder / g.monitored, 1) END)::float8,
+      'by_region', coalesce((SELECT jsonb_agg(jsonb_build_object('region_id', r.region_id, 'issued', coalesce(r.issued, 0)::float8, 'returned', coalesce(r.returned, 0)::float8)
+                                ORDER BY r.region_id) FROM r WHERE r.grp = g.grp), '[]'::jsonb)) ORDER BY g.grp), '[]'::jsonb))
+  INTO out_ FROM g, rc;
+  RETURN out_;
 END $$;
