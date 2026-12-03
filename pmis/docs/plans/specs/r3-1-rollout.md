@@ -1,6 +1,6 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 245 files, 1081 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 245 files, 1080 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
@@ -179,7 +179,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/logs/ActivityReport.tsx`: 1
 - `pages/logs/JobRuns.tsx`: 1
 
-### Components (78 files, 213 controls)
+### Components (78 files, 212 controls)
 
 - `components/RegisterFieldTypes.tsx`: 11
 - `components/SavedViews.tsx`: 9
@@ -213,7 +213,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/AssignmentPanels.tsx`: 2
 - `components/Comments.tsx`: 2
 - `components/DelayPeriods.tsx`: 2
-- `components/InlineCell.tsx`: 2
 - `components/PhotoField.tsx`: 2
 - `components/PlanBaselines.tsx`: 2
 - `components/RecordTemplateBar.tsx`: 2
@@ -240,6 +239,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/EntityLocks.tsx`: 1
 - `components/FieldTripSection.tsx`: 1
 - `components/FindReplaceDialog.tsx`: 1
+- `components/InlineCell.tsx`: 1
 - `components/InvitationsTab.tsx`: 1
 - `components/LabelPicker.tsx`: 1
 - `components/NotificationPrefsSection.tsx`: 1
