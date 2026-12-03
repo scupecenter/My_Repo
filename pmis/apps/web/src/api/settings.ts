@@ -734,9 +734,11 @@ export const useSaveLinkTrigger = () => {
     onSettled: () => refresh(qc, 'linkTriggers'),
   });
 };
+/** The draft rule body: LinkRuleInput plus the options of 3906 (notice_only) and 4100 (require_upload). */
+export type LinkRuleBody = LinkRuleInput & { notice_only?: boolean | null; require_upload?: string | null };
 export const useSaveLinkRule = () => {
   const qc = useQueryClient();
-  return useMutation<{ id: string }, ApiError, { id: string | null; body: LinkRuleInput }>({
+  return useMutation<{ id: string }, ApiError, { id: string | null; body: LinkRuleBody }>({
     mutationFn: ({ id, body }) => (id ? api.put(`/settings/link-triggers/rules/${id}`, { body }) : api.post('/settings/link-triggers/rules', { body })),
     onSettled: () => refresh(qc, 'linkTriggers'),
   });
