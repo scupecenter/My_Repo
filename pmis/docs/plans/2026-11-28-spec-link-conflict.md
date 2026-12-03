@@ -1,6 +1,6 @@
 # Link conflict alert
 
-Migration 0626 (mirror `db/sql/625_link_conflict_alert.sql`), API 0.15.485. Additive, notifications only.
+Migration 1477 (mirror `db/sql/1477_link_conflict_alert.sql`), API 0.15.1477. Additive, notifications only.
 
 - Rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}. Weekly, per declared register link.
 - `register_link_conflicts()` counts approved current rows whose linked target record is current and still open (state not approved and not voided). Definer function, no grant to the app role.
