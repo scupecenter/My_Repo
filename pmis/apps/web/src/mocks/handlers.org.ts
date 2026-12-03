@@ -63,7 +63,7 @@ const meetingDetail = (m: MockMeetingRow, me: string) => ({
   decisions: m.decisions.map((d) => ({ ...d, created_by: refOf(d.created_by), linked_by: d.linked_by ? refOf(d.linked_by) : null })),
 });
 const myMeeting = (id: string, me: string) => O().meetings.find((m) => m.id === id && (m.created_by === me || m.participants.some((p) => p.user_id === me)));
-const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated ? refOf(O().msgFeaturesUpdated.by) : null });
+const msgFeaturesState = () => ({ ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), version: O().msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().msgFeaturesUpdated?.at ?? null, updated_by: O().msgFeaturesUpdated?.by ? refOf(O().msgFeaturesUpdated.by) : null });
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
@@ -197,7 +197,7 @@ export const orgHandlers = [
   http.post(`${B}/messages/threads`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const me = meId();
-    const b = (await request.json()) as { to_user_id?: string; subject?: string; body?: string };
+    const b = (await request.json()) as { to_user_id?: string; subject?: string; body?: string; attachment_ids?: string[]; links?: MockMsg['links'] };
     if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     if (!b.to_user_id || b.to_user_id === me || !isActive(b.to_user_id)) return bad('/to_user_id', 'invalid');
@@ -219,7 +219,7 @@ export const orgHandlers = [
     const me = meId(), t = thread(params.id as string, me);
     if (!t) return problem(404, 'not_found', 'Thread not found');
     if (t.archived) return problem(422, 'archived', 'The channel is archived');
-    const b = (await request.json()) as { body?: string };
+    const b = (await request.json()) as { body?: string; attachment_ids?: string[]; links?: MockMsg['links'] };
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     const at = now();
     t.replies.push({ id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }); t.read[me] = at; save();
