@@ -69,15 +69,15 @@ describe('Q77: Commissioning Power Safe stays yes/no and gate G6 has no conditio
     const site = await newSite(db);
     const ms5 = await wd(db, -4);
     await makeTask(db, site, 'MS5', 'approved', { actualDate: ms5 });
+    const rd = (await q<{ id: string }>(db,
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, version_no, data, approved_at) VALUES (gen_random_uuid(), 'readiness_handover', $1, $2, 'approved', true, 1, '{}'::jsonb, now()) RETURNING id`, [site.id, site.region]))[0]!.id;
     for (const v of [false, null, true]) {
-      await db.query(
-        `INSERT INTO readiness_handover (site_id, region_id, commissioning_power_safe) VALUES ($1, $2, $3)
-         ON CONFLICT (site_id) DO UPDATE SET commissioning_power_safe = EXCLUDED.commissioning_power_safe`, [site.id, site.region, v]);
+      await db.query(`UPDATE register_records SET data = $2::jsonb WHERE id = $1`, [rd, JSON.stringify(v ? { commissioning_power_safe_date: ms5 } : {})]);
       expect(await gate(site, 'G6')).toMatchObject({ status: 'open', gate_date: ms5 });
     }
-    // the field is still a yes/no
-    const col = await q<{ data_type: string }>(db, `SELECT data_type FROM information_schema.columns WHERE table_name = 'readiness_handover' AND column_name = 'commissioning_power_safe'`);
-    expect(col[0]!.data_type).toBe('boolean');
+    // the yes/no is the presence of the Commissioning Power Safe Date on the approved register record (3991: the typed projection table is retired)
+    const col = await q<{ field_type: string }>(db, `SELECT field_type FROM register_fields WHERE register_key = 'readiness_handover' AND code = 'commissioning_power_safe_date'`);
+    expect(col[0]!.field_type).toBe('date');
   });
 });
 
