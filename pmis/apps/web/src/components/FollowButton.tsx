@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useFollows, useFollowToggle, type FollowTarget } from '@/api/x';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 /**
  * X2: follow a site or a register record. `entityId` is what the follow list carries: the site id, or the record's `entity_id` (shared by all its versions).
@@ -20,8 +21,8 @@ export function FollowButton({ target, entityId }: { target: FollowTarget; entit
     onError: (e) => toast(errText(e, t), 'err'),
   });
   return (
-    <button type="button" className={`btn ${on ? 'bg-accentSoft text-accentText' : ''}`} data-testid={testid} aria-pressed={on} disabled={follows.isLoading || toggle.isPending} title={t('follow.hint')} onClick={go}>
+    <Button className={on ? 'bg-accentSoft text-accentText' : undefined} data-testid={testid} aria-pressed={on} disabled={follows.isLoading || toggle.isPending} title={t('follow.hint')} onClick={go}>
       {on ? <BellRing size={16} aria-hidden /> : <Bell size={16} aria-hidden />}{t(on ? 'follow.following' : 'follow.follow')}
-    </button>
+    </Button>
   );
 }

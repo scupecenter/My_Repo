@@ -80,7 +80,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
         }} />
       <div role="group" aria-label={t('assign.mode')} className="flex gap-2">
         {(['role', 'person'] as const).map((m) => (
-          <button key={m} type="button" data-testid={`assign-mode-${m}`} aria-pressed={mode === m} className={`btn ${mode === m ? 'btn-accent' : ''}`} onClick={() => switchMode(m)}>{t(`assign.by_${m}`)}</button>
+          <Button key={m} data-testid={`assign-mode-${m}`} aria-pressed={mode === m} priority={mode === m ? 'accent' : 'secondary'} onClick={() => switchMode(m)}>{t(`assign.by_${m}`)}</Button>
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
