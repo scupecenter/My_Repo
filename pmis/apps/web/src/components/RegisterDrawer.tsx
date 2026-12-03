@@ -44,7 +44,14 @@ import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
+
+/** Contractor company options for the drawer: the companies plus the record's current party when it is not among them. */
+function contractorOptions(companies: { id: string; name: string; scopes?: string[] }[], party: string, currentName?: string) {
+  const out = companies.map((c) => ({ id: c.id, label: `${c.name}${c.scopes?.length ? ` (${c.scopes.join(', ')})` : ''}` }));
+  if (party && !companies.some((c) => c.id === party) && currentName) out.push({ id: party, label: currentName });
+  return out;
+}
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -124,10 +131,8 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
           {merging && (
             <div>
               <label htmlFor="triage-dup" className="text-sm font-semibold">{t('registers.triage_merge_pick')} *</label>
-              <Select id="triage-dup" data-testid="triage-dup" className="input" value={dup} onChange={(e) => { setDup(e.target.value); setErr(''); }}>
-                <option value="">{t('registers.choose')}</option>
-                {candidates.map((r) => <option key={r.id} value={r.id}>{[r.site_code, r.record_type?.toUpperCase(), `v${r.version_no ?? 1}`].filter(Boolean).join(' · ')}</option>)}
-              </Select>
+              <ChooserSelect testid="triage-dup" label={t('registers.triage_merge_pick')} value={dup} onChange={(v) => { setDup(v); setErr(''); }} placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                options={candidates.map((r) => ({ id: r.id, label: [r.site_code, r.record_type?.toUpperCase(), `v${r.version_no ?? 1}`].filter(Boolean).join(' · ') }))} />
             </div>
           )}
           <div>
@@ -433,10 +438,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               {!def.site_scoped && <h3 id="rs-type" className="font-semibold">{t('registers.record_type')}</h3>}
               <div><label htmlFor="reg-record-type" id={def.site_scoped ? 'rs-type' : undefined} className="text-sm text-mute">{t('registers.record_type')}{typeRequired(key) && <RequiredMark />}</label>
                 {editable && !record
-                  ? <Select id="reg-record-type" data-testid="reg-record-type" className="input" value={rtype} aria-invalid={!!issues.record_type && tried} aria-required={typeRequired(key)}
-                      onChange={(e) => { setRtype(e.target.value); setDirty(true); setServer((x) => { const m = { ...x }; delete m.record_type; return m; }); }}>
-                      <option value="">{t('registers.choose')}</option>{types.map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
-                    </Select>
+                  ? <ChooserSelect testid="reg-record-type" label={t('registers.record_type')} value={rtype}
+                      onChange={(v) => { setRtype(v); setDirty(true); setServer((x) => { const m = { ...x }; delete m.record_type; return m; }); }}
+                      placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                      options={types.map((x) => ({ id: x, label: typeLabel(x) }))} />
                   : <div className="font-semibold" data-testid="reg-view-record_type">{rtype ? typeLabel(rtype) : '—'}</div>}
                 {issues.record_type && tried && <p role="alert" data-testid="reg-error-record_type" className="text-sm text-lateInk">{t('registers.type_required')}</p>}
               </div>
@@ -490,11 +495,8 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               <h3 id="rs-contractor" className="font-semibold">{t('registers.contractor')}</h3>
               {editable && rk === 'procurement' ? (
                 <div><label htmlFor="reg-contractor" className="text-sm text-mute">{t('registers.contractor_company')}</label>
-                  <Select id="reg-contractor" data-testid="reg-contractor" className="input" value={party} onChange={(e) => { setParty(e.target.value); setDirty(true); }}>
-                    <option value="">{t('registers.choose')}</option>
-                    {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.scopes?.length ? ` (${c.scopes.join(', ')})` : ''}</option>)}
-                    {party && !(companies.data ?? []).some((c) => c.id === party) && record?.external_party && <option value={party}>{record.external_party.name}</option>}
-                  </Select>
+                  <ChooserSelect testid="reg-contractor" label={t('registers.contractor_company')} value={party} onChange={(v) => { setParty(v); setDirty(true); }} placeholder={t('registers.choose')} noneLabel={t('registers.choose')}
+                    options={contractorOptions(companies.data ?? [], party, record?.external_party?.name)} />
                   <p className="text-xs text-mute">{t('registers.contractor_hint')}</p>
                 </div>
               ) : <div className="font-semibold" data-testid="reg-view-contractor">{(rk === 'procurement' ? record?.external_party?.name : record?.procurement_contractor?.name) ?? '—'}</div>}
