@@ -1,6 +1,6 @@
 # Dashboard last updated and refresh (DB items 5 and 7)
 
-At the top of the dashboard (header, before the settings link): "Updated <date and time>" (Africa/Tripoli, screen language), a refresh button and the auto refresh choice.
+At the top of the dashboard (header, before the settings link): "Updated <date and time>" (the site time zone, screen language), a refresh button and the auto refresh choice.
 
 - Auto refresh is ON by default, every 5 minutes. Choices: off, 1, 5, 15 minutes (a personal choice of this browser, key `dash.refreshMin`; it also goes into the one Dashboard settings page, DB item 16). Never faster than 30 seconds, whatever is stored.
 - Pauses while the tab is hidden; when the tab is shown again and a period has passed it refreshes once.
