@@ -10,6 +10,7 @@ import { PersonTag } from '@/components/PersonTag';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter } from '@/api/views';
 import { useToast } from '@/components/Toast';
+import { QueryFallback } from '@/components/States';
 
 /** By-role view of assignments (`GET /assignments`): pick a role, assign many people at once, or end many rows at once. */
 export function Assignments() {
@@ -65,6 +66,7 @@ export function Assignments() {
               <td className="p-2"><span className={`chip ${a.is_active_now ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{a.is_active_now ? t('assign.status_active') : t('assign.status_ended')}</span></td>
             </tr>
           ))}
+          {!list.data && <tr><td colSpan={8} className="p-2"><QueryFallback queries={[list]} testid="assignments-loading" /></td></tr>}
           {list.isSuccess && !rows.length && <tr><td colSpan={8} className="p-6 text-center text-mute" data-testid="assignments-empty">{t('assign.empty')}</td></tr>}
         </tbody>
       </table></div>

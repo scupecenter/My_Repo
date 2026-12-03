@@ -21,6 +21,7 @@ import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByT
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { QueryFallback } from '@/components/States';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -160,6 +161,7 @@ export function Approvals() {
                 <span className={`chip ${i.level_kind === 'approve' ? 'bg-waitBg text-waitInk' : 'bg-openBg text-openInk'}`}>{t(`approvals.level_${i.level_kind}`)}</span>
               </li>
             ))}
+            {!list.data && <li className="p-2"><QueryFallback queries={[list]} testid="approvals-loading" /></li>}
             {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
           </ul>
         </section>

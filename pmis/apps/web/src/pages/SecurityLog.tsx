@@ -16,6 +16,7 @@ import { hasGrant, isAdmin } from '@/lib/perm';
 import { DateInput } from '@/components/DateInput';
 
 import { ExportMenu } from '@/components/RecordTools';
+import { QueryFallback } from '@/components/States';
 
 export const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
 /** The server may send a parsed `device`; otherwise the raw user agent is shown as the tooltip text. */
@@ -90,6 +91,7 @@ export function SecurityLog() {
                 <td className="mono p-2 text-xs" dir="ltr">{e.session_id ? e.session_id.slice(0, 8) : '—'}</td>
                 <td className="mono p-2 text-xs" dir="ltr">{e.request_id}</td>
               </tr>))}
+            {!q.data && <tr><td colSpan={10} className="p-2"><QueryFallback queries={[q]} testid="seclog-loading" /></td></tr>}
             {q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
           </tbody>
         </table>

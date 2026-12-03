@@ -5,6 +5,7 @@ import { useLabelLinks, useLabels } from '@/api/labels';
 import { useTask } from '@/api/hooks';
 import { useSite } from '@/api/sites';
 import { LabelChip } from '@/components/LabelPicker';
+import { QueryFallback } from '@/components/States';
 
 const MAX = 50;
 
@@ -44,6 +45,7 @@ export function MyLabels() {
           {(labels.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
       </label>
+      {!labels.data && <QueryFallback queries={[labels]} testid="labels-loading" />}
       {labels.isSuccess && !labels.data.length && <p className="text-mute" data-testid="labels-empty">{t('labels.none')}</p>}
       {shown.map((l) => {
         const s = (sites.data ?? []).filter((x) => x.label_ids.includes(l.id));
