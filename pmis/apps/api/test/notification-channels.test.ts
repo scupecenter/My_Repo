@@ -333,6 +333,24 @@ describe("send to the recipient (contract 0.15.1008)", () => {
       await close();
     }
   });
+
+  it("a person whose phone is not a valid international number gets nothing, and a valid one written with spaces, dashes or a leading 00 is normalised", async () => {
+    await open();
+    try {
+      for (const bad of ["", "abc", "12345", "+0123456789", "+1234567890123456", "+1 555 12", "05551234567x"]) {
+        const u = await makeUser(db, { status: "active" });
+        await db.query(`UPDATE users SET phone = $2 WHERE id = $1`, [u.id, bad]);
+        expect((await db.query(`SELECT outbound_user_number($1::uuid) AS n`, [u.id])).rows[0].n).toBeNull();
+        expect(await rows(await notify(u.id, `Invalid ${bad}`))).toHaveLength(0);
+      }
+      const ok = await makeUser(db, { status: "active" });
+      await db.query(`UPDATE users SET phone = '00 (218) 91-234.5678' WHERE id = $1`, [ok.id]);
+      expect((await db.query(`SELECT outbound_user_number($1::uuid) AS n`, [ok.id])).rows[0].n).toBe("+218912345678");
+      expect(await rows(await notify(ok.id, "Valid number"))).toHaveLength(1);
+    } finally {
+      await close();
+    }
+  });
 });
 
 describe("quiet-time summary and channel digest (contract 0.15.1011)", () => {
