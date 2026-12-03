@@ -311,3 +311,4 @@ export type StageTimesReport = S['StageTimesReport'];
 export type Whiteboard = S['Whiteboard'];
 export type WhiteboardNote = S['WhiteboardNote'];
 export type WhiteboardSettings = S['WhiteboardSettings'];
+export type SiteCompare = S['SiteCompare'];
