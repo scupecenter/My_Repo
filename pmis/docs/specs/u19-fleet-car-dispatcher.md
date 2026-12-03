@@ -1,6 +1,6 @@
 # U-19: Fleet and car_dispatcher overlap (check result)
 
-Source: unification proposal U-19 (unification-opportunities-2026-12-02), marked "Check first". Approved by Ahmed; built by the idle-agent assignment. Read on main, 2026-12-03.
+Source: unification proposal U-19 (unification-opportunities-2026-12-02), marked "Check first". Read on main, 2026-12-03.
 
 ## Question
 Is `vehicle_reservations` only an old store that can fold into `car_dispatcher` records, or does it serve availability?
