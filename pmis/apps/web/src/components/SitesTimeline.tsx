@@ -1,13 +1,14 @@
 import { CalendarRange } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSiteMasterRows, useSiteMasterSections } from '@/api/siteMaster';
+import { useChartTones } from '@/lib/chartTones';
 import { buildTimeline, posPct } from '@/lib/timeline';
 import { fmtDate } from '@/lib/time';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 
-const TONES = ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'];
 const MAX_COLS = 8;
 const DEFAULT_COLS = 4;
 
@@ -18,6 +19,7 @@ const DEFAULT_COLS = 4;
  */
 export function SitesTimeline({ query }: { query: Record<string, string | undefined> }) {
   const { t, i18n } = useTranslation();
+  const tones = useChartTones();
   const ar = i18n.language === 'ar';
   const [sp, setSp] = useSearchParams();
   const sections = useSiteMasterSections();
@@ -53,11 +55,8 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
           const on = chosen.includes(c.ord);
           const i = chosen.indexOf(c.ord);
           return (
-            <label key={c.ord} className="inline-flex items-center gap-1.5 text-xs">
-              <input type="checkbox" checked={on} disabled={!on && chosen.length >= MAX_COLS} onChange={() => toggle(c.ord)} data-testid={`timeline-col-${c.ord}`} className="accent-[var(--accent)]" />
-              {on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: TONES[i % TONES.length] }} />}
-              {(ar && c.name_ar) || c.header}
-            </label>
+            <div key={c.ord} className="inline-flex items-center gap-1.5 text-xs"><Switch checked={on} disabled={!on && chosen.length >= MAX_COLS} onChange={() => toggle(c.ord)} data-testid={`timeline-col-${c.ord}`} label={<>{on && <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} />}
+              {(ar && c.name_ar) || c.header}</>} /></div>
           );
         })}
         {!dateCols.length && <span className="text-sm text-mute">{t('timeline.no_columns')}</span>}
@@ -79,7 +78,7 @@ export function SitesTimeline({ query }: { query: Record<string, string | undefi
                     <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded bg-line" style={{ left: `${posPct(model, r.from)}%`, width: `${Math.max(posPct(model, r.to) - posPct(model, r.from), 0.4)}%` }} />
                     {r.points.map((p) => (
                       <span key={p.key} role="img" aria-label={`${name(Number(p.key))}: ${fmtDate(p.iso, i18n.language)}`} title={`${name(Number(p.key))}: ${fmtDate(p.iso, i18n.language)}`}
-                        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: TONES[chosen.indexOf(Number(p.key)) % TONES.length] }} />
+                        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ left: `${posPct(model, p.day)}%`, background: tones[chosen.indexOf(Number(p.key)) % tones.length] }} />
                     ))}
                   </div>
                 </li>
