@@ -20981,9 +20981,7 @@ export interface components {
         };
         MessageContacts: {
             manager: components["schemas"]["UserRef"] | null;
-            reports: [
-                components["schemas"]["UserRef"]
-            ];
+            reports: components["schemas"]["UserRef"][];
             can_message_anyone: boolean;
             /** @description 0.15.2100: open messaging is on (D1) - pick any registered user with `GET /users/picker`. */
             open: boolean;
@@ -21092,8 +21090,8 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
-            version?: number;
-            can_edit?: boolean;
+            version: number;
+            can_edit: boolean;
         };
         /** @description 0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
         ChannelFeatures: {
@@ -30032,11 +30030,8 @@ export interface components {
             scope: "region" | "team";
             /** @description Required for a region update; optional for a team update (omitted = all regions). */
             region_id?: number;
-            /**
-             * @description Required for a team update.
-             * @enum {string}
-             */
-            team?: "cw" | "te";
+            /** @description Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists). */
+            team?: string;
             health: components["schemas"]["StatusHealth"];
             summary: string;
         };
@@ -58258,7 +58253,7 @@ export interface operations {
             query?: {
                 scope?: "region" | "team";
                 region_id?: number;
-                team?: "cw" | "te";
+                team?: string;
                 week_start?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
