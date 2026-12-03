@@ -1,4 +1,4 @@
-import { api } from '@/api/client';
+import { api, ApiError } from '@/api/client';
 import { registerFieldSender, type Sender } from '@/lib/fieldSync';
 import type { FieldAction } from '@/lib/fieldOutbox';
 import type { RegisterDefinition, RegisterField } from '@/api/types';
@@ -34,12 +34,18 @@ export const entryPayloadOf = (a: Pick<FieldAction, 'payload'>): FieldEntryPaylo
   const p = a.payload as Partial<FieldEntryPayload> | undefined;
   return p && p.registerKey && p.data ? { siteId: p.siteId ?? '', registerKey: p.registerKey, recordId: p.recordId, baseVersion: p.baseVersion, data: p.data } : null;
 };
-/** Sends one queued entry through the normal register record endpoints (they check the rights again); the action id is the Idempotency-Key. Errors go to the shared mapping of the outbox (a 412 becomes record_changed). */
+/** Sends one queued entry through the normal register record endpoints (they check the rights again); the action id is the Idempotency-Key. A 412 (the record changed since it was read) needs attention as record_changed; other errors go to the shared mapping of the outbox. */
 export const sendFieldEntry: Sender = async (a) => {
   const p = entryPayloadOf(a);
   if (!p) return { kind: 'skip', note: 'no entry' };
-  if (p.recordId) await api.patch(`/registers/${p.registerKey}/records/${p.recordId}`, { version: p.baseVersion ?? 0, body: { data: p.data }, idempotencyKey: a.id });
-  else await api.post(`/registers/${p.registerKey}/records`, { body: { ...(p.siteId ? { site_id: p.siteId } : {}), data: p.data }, idempotencyKey: a.id });
+  try {
+    if (p.recordId) await api.patch(`/registers/${p.registerKey}/records/${p.recordId}`, { version: p.baseVersion ?? 0, body: { data: p.data }, idempotencyKey: a.id });
+    else await api.post(`/registers/${p.registerKey}/records`, { body: { ...(p.siteId ? { site_id: p.siteId } : {}), data: p.data }, idempotencyKey: a.id });
+  } catch (e) {
+    // a change made on a record that someone else changed since it was read: the person sees it and decides, nothing is overwritten
+    if (e instanceof ApiError && e.status === 412) return { kind: 'refused', reason: 'record_changed', message: e.problem.detail ?? e.problem.title ?? '' };
+    throw e;
+  }
   return { kind: 'ok' };
 };
 /** Registers the sender of the register entry kind with the Field outbox (called where the Field screen loads). */

@@ -111,8 +111,6 @@ export const apiSender: Sender = async (a) => {
   } catch (e) {
     if (e instanceof ApiError) {
       if (e.status === 401) return { kind: 'auth' };
-      // a change made on a record that someone else changed since it was read: the person sees it and decides, nothing is overwritten
-      if (e.status === 412 && a.kind === 'register_entry') return { kind: 'refused', reason: 'record_changed', message: e.problem.detail ?? e.problem.title ?? '' };
       if (REFUSED.has(e.status)) return { kind: 'refused', reason: String(e.problem.code ?? e.status), message: e.problem.detail ?? e.problem.title ?? '' };
       return { kind: 'retry' };
     }
