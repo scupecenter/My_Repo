@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { useMe } from "@/api/hooks";
 import { hasGrant, isAdmin } from "@/lib/perm";
-import { StatusChip } from "@/components/ui";
+import { Button, StatusChip } from "@/components/ui";
 import { Bar, Card, pct } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
 
@@ -73,9 +73,9 @@ function ShortageDraftLink({ r }: { r: { site_id: string; site_code: string; ite
   const remark = t("dash.ops.draft_remark", { item: `${r.item_code} ${r.item_name}`, missing: r.missing, required: r.required, dispatched: r.dispatched });
   const q = new URLSearchParams({ record: "new", from: "shortage", site: r.site_id, site_code: r.site_code, remark });
   return (
-    <Link className="btn text-xs" to={`/registers/procurement?${q.toString()}`} data-testid={`dash-ops-draft-${r.site_code}-${r.item_code}`}>
+    <Button className="text-xs" to={`/registers/procurement?${q.toString()}`} data-testid={`dash-ops-draft-${r.site_code}-${r.item_code}`}>
       {t("dash.ops.draft_pr")}
-    </Link>
+    </Button>
   );
 }
 
