@@ -26949,7 +26949,9 @@ components:
       properties:
         enabled: { type: boolean }
     UiFieldFirst:
+      type: object
       description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
+      properties:
         tab_bar: { type: boolean, description: A bottom tab bar on phones. }
         pull_refresh: { type: boolean, description: Pull down to refresh. }
         one_hand: { type: boolean, description: The + shortcuts in the middle of the bar. }
