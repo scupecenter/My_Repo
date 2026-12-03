@@ -166,6 +166,8 @@ import { GecolOrderWarningsController } from './settings/gecol-order-warnings.co
 import { GecolOrderWarningsService } from './settings/gecol-order-warnings.service';
 import { ImportsSettingsController } from './settings/imports-settings.controller';
 import { FeatureFlagsController } from './settings/feature-flags.controller';
+import { SettingsGapController } from './settings/settings-gap.controller';
+import { SettingsGapService } from './settings/settings-gap.service';
 import { FeatureFlagsService } from './settings/feature-flags.service';
 import { TemplateNoticeSettingsController } from './settings/template-notice-settings.controller';
 import { TemplateNoticeSettingsService } from './settings/template-notice-settings.service';
@@ -381,6 +383,7 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       SecurityPagesController, // 0.15.893 (own line: N-050 security settings role access)
       TemplateNoticeSettingsController,
       FeatureFlagsController,
+      SettingsGapController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
@@ -441,6 +444,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
       FeatureFlagsService,
+      SettingsGapService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox

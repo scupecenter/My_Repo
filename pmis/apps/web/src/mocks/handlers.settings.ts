@@ -592,6 +592,35 @@ const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
+
+// Other settings (migration 3990): the ten non-security seeded settings at their seed values; the PUTs above mutate this.
+interface GapState {
+  approval_digest: { enabled: boolean; stale_days: number; registers: Record<string, unknown>; version: number };
+  gate_lock_exempt_tasks: string[];
+  milestone_ge_gate: string[];
+  health_approved_factors: string[];
+  manual_items_roles: string[];
+  drafts_retention_days: number;
+  form_blank_rows: { DN: number; RN: number; PAC: number };
+  master_order_status_derived: { open: string; completed: string; completion_field: string | null };
+  trip_settings: { red_after_days: number; escalate_en: string; escalate_ar: string; version: number };
+  om_team_assigned: boolean;
+}
+const gapSeed = (): GapState => ({
+  approval_digest: { enabled: true, stale_days: 3, registers: {}, version: 0 },
+  gate_lock_exempt_tasks: ['C1', 'C2', 'C3', 'C4'],
+  milestone_ge_gate: ['MS3', 'MS5', 'MS6', 'MS7', 'MS8', 'MS9', 'MS10'],
+  health_approved_factors: ['D', 'I'],
+  manual_items_roles: ['PM'],
+  drafts_retention_days: 30,
+  form_blank_rows: { DN: 3, RN: 3, PAC: 3 },
+  master_order_status_derived: { open: 'Active', completed: 'Completed', completion_field: null },
+  trip_settings: { red_after_days: 0, escalate_en: 'Field trip {kind} at {site}: still missing, {holder} holds it, {days} day(s) late.', escalate_ar: 'طلب {kind} في {site}', version: 0 },
+  om_team_assigned: false,
+});
+let gapStateValue = gapSeed();
+const gapState = () => gapStateValue;
+export const resetGapState = () => { gapStateValue = gapSeed(); };
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
@@ -1050,6 +1079,114 @@ export const settingsHandlers = [
     const enabled = b.enabled as boolean; // validated above
     mem.over.set(key, enabled); mem.version += 1;
     return HttpResponse.json({ key, source: 'ui_feature', area: 'ui', enabled, updated_at: new Date().toISOString(), editable: true, version: mem.version }, tag(mem.version));
+  }),
+  // ------------------------------------------------------------------ other settings (settings editable-values audit, migration 3990): the ten non-security seeded settings, same check order as the API
+  http.get(`${B}/settings/gap-settings`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(gapState(), tag(gapState().approval_digest.version + gapState().trip_settings.version));
+  }),
+  http.put(`${B}/settings/gap-settings/approval-digest`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const b = await body<{ enabled?: unknown; stale_days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs = [
+      ...(typeof b.enabled === 'boolean' ? [] : [{ path: '/enabled', code: 'invalid' }]),
+      ...(Number.isInteger(b.stale_days) && (b.stale_days as number) >= 1 && (b.stale_days as number) <= 90 ? [] : [{ path: '/stale_days', code: 'out_of_range' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['enabled', 'stale_days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const p = ver(request, gapState().approval_digest.version); if (p) return p;
+    const st = gapState();
+    st.approval_digest = { ...st.approval_digest, enabled: b.enabled as boolean, stale_days: b.stale_days as number, version: st.approval_digest.version + 1 };
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+  }),
+  ...(['gate-lock-exempt-tasks', 'milestone-ge-gate', 'health-approved-factors', 'manual-items-roles'] as const).map((slug) =>
+    http.put(`${B}/settings/gap-settings/${slug}`, async ({ request }) => {
+      const g = needAdmin(); if (g) return g;
+      const b = await body<{ items?: unknown; reason?: string } & Record<string, unknown>>(request);
+      const errs = [
+        ...(Array.isArray(b.items) && (b.items as unknown[]).every((x) => typeof x === 'string' && (x as string).trim() !== '') ? [] : [{ path: '/items', code: 'invalid' }]),
+        ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+        ...Object.keys(b).filter((k) => !['items', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+      ];
+      if (errs.length) return fields(...errs);
+      const st = gapState();
+      const field = { 'gate-lock-exempt-tasks': 'gate_lock_exempt_tasks', 'milestone-ge-gate': 'milestone_ge_gate', 'health-approved-factors': 'health_approved_factors', 'manual-items-roles': 'manual_items_roles' }[slug];
+      (st as unknown as Record<string, unknown>)[field] = b.items;
+      return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+    })),
+  http.put(`${B}/settings/gap-settings/drafts-retention`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs = [
+      ...(Number.isInteger(b.days) && (b.days as number) >= 1 && (b.days as number) <= 365 ? [] : [{ path: '/days', code: 'out_of_range' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const st = gapState();
+    st.drafts_retention_days = b.days as number;
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+  }),
+  http.put(`${B}/settings/gap-settings/form-blank-rows`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ form?: unknown; rows?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs = [
+      ...(['DN', 'RN', 'PAC'].includes(b.form as string) ? [] : [{ path: '/form', code: 'invalid' }]),
+      ...(Number.isInteger(b.rows) && (b.rows as number) >= 0 && (b.rows as number) <= 20 ? [] : [{ path: '/rows', code: 'out_of_range' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['form', 'rows', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const st = gapState();
+    st.form_blank_rows = { ...st.form_blank_rows, [b.form as 'DN' | 'RN' | 'PAC']: b.rows as number };
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+  }),
+  http.put(`${B}/settings/gap-settings/master-order-status`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ open?: unknown; completed?: unknown; completion_field?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs = [
+      ...(typeof b.open === 'string' && (b.open as string).trim() !== '' ? [] : [{ path: '/open', code: 'required' }]),
+      ...(typeof b.completed === 'string' && (b.completed as string).trim() !== '' ? [] : [{ path: '/completed', code: 'required' }]),
+      ...(b.completion_field === null || typeof b.completion_field === 'string' ? [] : [{ path: '/completion_field', code: 'invalid' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['open', 'completed', 'completion_field', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const st = gapState();
+    st.master_order_status_derived = { open: (b.open as string).trim(), completed: (b.completed as string).trim(), completion_field: (b.completion_field as string | null) ?? null };
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+  }),
+  http.put(`${B}/settings/gap-settings/trip-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const b = await body<{ red_after_days?: unknown; escalate_en?: unknown; escalate_ar?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs = [
+      ...(Number.isInteger(b.red_after_days) && (b.red_after_days as number) >= 0 && (b.red_after_days as number) <= 365 ? [] : [{ path: '/red_after_days', code: 'out_of_range' }]),
+      ...(typeof b.escalate_en === 'string' && (b.escalate_en as string).trim() !== '' ? [] : [{ path: '/escalate_en', code: 'required' }]),
+      ...(typeof b.escalate_ar === 'string' && (b.escalate_ar as string).trim() !== '' ? [] : [{ path: '/escalate_ar', code: 'required' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['red_after_days', 'escalate_en', 'escalate_ar', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const p = ver(request, gapState().trip_settings.version); if (p) return p;
+    const st = gapState();
+    st.trip_settings = { red_after_days: b.red_after_days as number, escalate_en: (b.escalate_en as string).trim(), escalate_ar: (b.escalate_ar as string).trim(), version: st.trip_settings.version + 1 };
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+  }),
+  http.put(`${B}/settings/gap-settings/om-team-assigned`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ assigned?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs = [
+      ...(typeof b.assigned === 'boolean' ? [] : [{ path: '/assigned', code: 'required' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['assigned', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const st = gapState();
+    st.om_team_assigned = b.assigned as boolean;
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),

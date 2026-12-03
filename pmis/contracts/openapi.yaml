@@ -16490,6 +16490,246 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/gap-settings:
+    get:
+      tags: [settings]
+      operationId: getGapSettings
+      summary: The other settings of the editable-values audit (read)
+      description: |
+        Settings editable-values audit (migration 3990). The ten non-security seeded settings that had no editor before: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
+        `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate`, `dashboard.health_approved_factors`, `dashboard.manual_items.roles`, `drafts.retention_days`, `forms.blank_rows.DN/RN/PAC`,
+        `imports.master_order_status_derived`, `trip.settings` and `views.om_team_assigned`. System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
+      responses:
+        '200':
+          description: The values.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GapSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/gap-settings/approval-digest:
+    put:
+      tags: [settings]
+      operationId: setGapApprovalDigest
+      summary: Edit the approval digest switch and stale_days
+      description: |
+        Edits `approvals.digest` through the audited door `admin_set_approval_digest` (`admin.settings` edit for all regions, a reason of 3 characters or more, If-Match with the digest version; 428 missing, 412 stale).
+        Only `enabled` and `stale_days` (1 to 90) change; the per-register `registers` map is kept. Audit row `settings_gap_update`.
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, stale_days, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                stale_days: {type: integer, minimum: 1, maximum: 90}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200':
+          description: All the gap settings after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GapSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/gap-settings/gate-lock-exempt-tasks:
+    put:
+      tags: [settings]
+      operationId: setGapGateLockExemptTasks
+      summary: Edit the task codes a closed gate does not lock
+      description: |
+        Edits `calc.gate_lock_exempt_tasks` through the audited door `admin_set_gate_lock_exempt_tasks` (`admin.settings` edit for all regions, a reason). `items` is a list of task codes; a code that ends in `*` is a prefix. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapStringListBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/milestone-ge-gate:
+    put:
+      tags: [settings]
+      operationId: setGapMilestoneGeGate
+      summary: Edit the milestones that stay uncalculated before their gate
+      description: |
+        Edits `calc.milestone_ge_gate` through the audited door `admin_set_milestone_ge_gate` (`admin.settings` edit for all regions, a reason). `items` is a list of milestone codes. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapStringListBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/health-approved-factors:
+    put:
+      tags: [settings]
+      operationId: setGapHealthApprovedFactors
+      summary: Edit the approved health index factors
+      description: |
+        Edits `dashboard.health_approved_factors` through the audited door `admin_set_health_approved_factors` (`admin.settings` edit for all regions, a reason). `items` is a list of factor codes; the other factors show a draft label. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapStringListBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/manual-items-roles:
+    put:
+      tags: [settings]
+      operationId: setGapManualItemsRoles
+      summary: Edit the roles that enter manual Project Status percentages
+      description: |
+        Edits `dashboard.manual_items.roles` through the audited door `admin_set_manual_items_roles` (`admin.settings` edit for all regions, a reason). `items` is a list of role codes. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapStringListBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/drafts-retention:
+    put:
+      tags: [settings]
+      operationId: setGapDraftsRetention
+      summary: Edit how long a saved draft is kept
+      description: |
+        Edits `drafts.retention_days` through the audited door `admin_set_drafts_retention` (`admin.settings` edit for all regions, a reason). `days` is 1 to 365. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapDaysBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/form-blank-rows:
+    put:
+      tags: [settings]
+      operationId: setGapFormBlankRows
+      summary: Edit the blank rows a CW form prints
+      description: |
+        Edits one of `forms.blank_rows.DN`, `forms.blank_rows.RN`, `forms.blank_rows.PAC` through the audited door `admin_set_form_blank_rows` (`admin.settings` edit for all regions, a reason). `rows` is 0 to 20. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [form, rows, reason]
+              additionalProperties: false
+              properties:
+                form: {type: string, enum: [DN, RN, PAC]}
+                rows: {type: integer, minimum: 0, maximum: 20}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/master-order-status:
+    put:
+      tags: [settings]
+      operationId: setGapMasterOrderStatus
+      summary: Edit the derived Order Status of the Master import
+      description: |
+        Edits `imports.master_order_status_derived` through the audited door `admin_set_master_order_status` (`admin.settings` edit for all regions, a reason). `open` and `completed` are status texts;
+        `completion_field` is the PR-PO field that means completion (null = never completed). Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [open, completed, completion_field, reason]
+              additionalProperties: false
+              properties:
+                open: {type: string, minLength: 1}
+                completed: {type: string, minLength: 1}
+                completion_field: {type: [string, 'null']}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/trip-settings:
+    put:
+      tags: [settings]
+      operationId: setGapTripSettings
+      summary: Edit the field trip red threshold and escalation text
+      description: |
+        Edits `trip.settings` through the audited door `admin_set_trip_settings` (`admin.settings` edit for all regions, a reason of 3 characters or more, If-Match with the trip settings version; 428 missing, 412 stale).
+        `red_after_days` is 0 to 365; the escalation message is a text in English and in Arabic. Audit row `settings_gap_update`.
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [red_after_days, escalate_en, escalate_ar, reason]
+              additionalProperties: false
+              properties:
+                red_after_days: {type: integer, minimum: 0, maximum: 365}
+                escalate_en: {type: string, minLength: 1}
+                escalate_ar: {type: string, minLength: 1}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/gap-settings/om-team-assigned:
+    put:
+      tags: [settings]
+      operationId: setGapOmTeamAssigned
+      summary: Edit whether the O&M team is assigned
+      description: |
+        Edits `views.om_team_assigned` through the audited door `admin_set_om_team_assigned` (`admin.settings` edit for all regions, a reason). true moves the CW FAC and TE FAC rows to the O&M view. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assigned, reason]
+              additionalProperties: false
+              properties:
+                assigned: {type: boolean}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/warranty-default-months:
     get:
       tags: [settings]
@@ -36179,6 +36419,60 @@ components:
         total: {type: integer, minimum: 0}
         on: {type: integer, minimum: 0}
         off: {type: integer, minimum: 0}
+    GapSettings:
+      type: object
+      required: [approval_digest, gate_lock_exempt_tasks, milestone_ge_gate, health_approved_factors, manual_items_roles, drafts_retention_days, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned]
+      properties:
+        approval_digest:
+          type: object
+          required: [enabled, stale_days, registers, version]
+          properties:
+            enabled: {type: boolean}
+            stale_days: {type: integer, minimum: 1, maximum: 90}
+            registers: {type: object, additionalProperties: true}
+            version: {type: integer, minimum: 0}
+        gate_lock_exempt_tasks: {type: array, items: {type: string}}
+        milestone_ge_gate: {type: array, items: {type: string}}
+        health_approved_factors: {type: array, items: {type: string}}
+        manual_items_roles: {type: array, items: {type: string}}
+        drafts_retention_days: {type: integer, minimum: 1, maximum: 365}
+        form_blank_rows:
+          type: object
+          required: [DN, RN, PAC]
+          properties:
+            DN: {type: integer, minimum: 0, maximum: 20}
+            RN: {type: integer, minimum: 0, maximum: 20}
+            PAC: {type: integer, minimum: 0, maximum: 20}
+        master_order_status_derived:
+          type: object
+          required: [open, completed, completion_field]
+          properties:
+            open: {type: string}
+            completed: {type: string}
+            completion_field: {type: [string, 'null']}
+        trip_settings:
+          type: object
+          required: [red_after_days, escalate_en, escalate_ar, version]
+          properties:
+            red_after_days: {type: integer, minimum: 0, maximum: 365}
+            escalate_en: {type: string}
+            escalate_ar: {type: string}
+            version: {type: integer, minimum: 0}
+        om_team_assigned: {type: boolean}
+    GapStringListBody:
+      type: object
+      required: [items, reason]
+      additionalProperties: false
+      properties:
+        items: {type: array, items: {type: string, minLength: 1}}
+        reason: {type: string, minLength: 3}
+    GapDaysBody:
+      type: object
+      required: [days, reason]
+      additionalProperties: false
+      properties:
+        days: {type: integer, minimum: 1, maximum: 365}
+        reason: {type: string, minLength: 3}
     ForecastWindow:
       description: '0.15.431. The setting dashboard.forecast_window_weeks (default 4).'
       allOf:

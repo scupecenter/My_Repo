@@ -10656,6 +10656,231 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/gap-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The other settings of the editable-values audit (read)
+         * @description Settings editable-values audit (migration 3990). The ten non-security seeded settings that had no editor before: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
+         *     `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate`, `dashboard.health_approved_factors`, `dashboard.manual_items.roles`, `drafts.retention_days`, `forms.blank_rows.DN/RN/PAC`,
+         *     `imports.master_order_status_derived`, `trip.settings` and `views.om_team_assigned`. System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
+         */
+        get: operations["getGapSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/approval-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the approval digest switch and stale_days
+         * @description Edits `approvals.digest` through the audited door `admin_set_approval_digest` (`admin.settings` edit for all regions, a reason of 3 characters or more, If-Match with the digest version; 428 missing, 412 stale).
+         *     Only `enabled` and `stale_days` (1 to 90) change; the per-register `registers` map is kept. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapApprovalDigest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/gate-lock-exempt-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the task codes a closed gate does not lock
+         * @description Edits `calc.gate_lock_exempt_tasks` through the audited door `admin_set_gate_lock_exempt_tasks` (`admin.settings` edit for all regions, a reason). `items` is a list of task codes; a code that ends in `*` is a prefix. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapGateLockExemptTasks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/milestone-ge-gate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the milestones that stay uncalculated before their gate
+         * @description Edits `calc.milestone_ge_gate` through the audited door `admin_set_milestone_ge_gate` (`admin.settings` edit for all regions, a reason). `items` is a list of milestone codes. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapMilestoneGeGate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/health-approved-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the approved health index factors
+         * @description Edits `dashboard.health_approved_factors` through the audited door `admin_set_health_approved_factors` (`admin.settings` edit for all regions, a reason). `items` is a list of factor codes; the other factors show a draft label. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapHealthApprovedFactors"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/manual-items-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the roles that enter manual Project Status percentages
+         * @description Edits `dashboard.manual_items.roles` through the audited door `admin_set_manual_items_roles` (`admin.settings` edit for all regions, a reason). `items` is a list of role codes. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapManualItemsRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/drafts-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit how long a saved draft is kept
+         * @description Edits `drafts.retention_days` through the audited door `admin_set_drafts_retention` (`admin.settings` edit for all regions, a reason). `days` is 1 to 365. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapDraftsRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/form-blank-rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the blank rows a CW form prints
+         * @description Edits one of `forms.blank_rows.DN`, `forms.blank_rows.RN`, `forms.blank_rows.PAC` through the audited door `admin_set_form_blank_rows` (`admin.settings` edit for all regions, a reason). `rows` is 0 to 20. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapFormBlankRows"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/master-order-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the derived Order Status of the Master import
+         * @description Edits `imports.master_order_status_derived` through the audited door `admin_set_master_order_status` (`admin.settings` edit for all regions, a reason). `open` and `completed` are status texts;
+         *     `completion_field` is the PR-PO field that means completion (null = never completed). Audit row `settings_gap_update`.
+         */
+        put: operations["setGapMasterOrderStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/trip-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the field trip red threshold and escalation text
+         * @description Edits `trip.settings` through the audited door `admin_set_trip_settings` (`admin.settings` edit for all regions, a reason of 3 characters or more, If-Match with the trip settings version; 428 missing, 412 stale).
+         *     `red_after_days` is 0 to 365; the escalation message is a text in English and in Arabic. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapTripSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/om-team-assigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit whether the O&M team is assigned
+         * @description Edits `views.om_team_assigned` through the audited door `admin_set_om_team_assigned` (`admin.settings` edit for all regions, a reason). true moves the CW FAC and TE FAC rows to the O&M view. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapOmTeamAssigned"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/warranty-default-months": {
         parameters: {
             query?: never;
@@ -27016,6 +27241,46 @@ export interface components {
             total: number;
             on: number;
             off: number;
+        };
+        GapSettings: {
+            approval_digest: {
+                enabled: boolean;
+                stale_days: number;
+                registers: {
+                    [key: string]: unknown;
+                };
+                version: number;
+            };
+            gate_lock_exempt_tasks: string[];
+            milestone_ge_gate: string[];
+            health_approved_factors: string[];
+            manual_items_roles: string[];
+            drafts_retention_days: number;
+            form_blank_rows: {
+                DN: number;
+                RN: number;
+                PAC: number;
+            };
+            master_order_status_derived: {
+                open: string;
+                completed: string;
+                completion_field: string | null;
+            };
+            trip_settings: {
+                red_after_days: number;
+                escalate_en: string;
+                escalate_ar: string;
+                version: number;
+            };
+            om_team_assigned: boolean;
+        };
+        GapStringListBody: {
+            items: string[];
+            reason: string;
+        };
+        GapDaysBody: {
+            days: number;
+            reason: string;
         };
         /** @description 0.15.431. The setting dashboard.forecast_window_weeks (default 4). */
         ForecastWindow: components["schemas"]["ForecastWindowInput"] & {
@@ -50113,6 +50378,331 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getGapSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setGapApprovalDigest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    stale_days: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setGapGateLockExemptTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapStringListBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapMilestoneGeGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapStringListBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapHealthApprovedFactors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapStringListBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapManualItemsRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapStringListBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapDraftsRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapDaysBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapFormBlankRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    form: "DN" | "RN" | "PAC";
+                    rows: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapMasterOrderStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    open: string;
+                    completed: string;
+                    completion_field: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapTripSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    red_after_days: number;
+                    escalate_en: string;
+                    escalate_ar: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setGapOmTeamAssigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    assigned: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getWarrantyDefaultMonths: {

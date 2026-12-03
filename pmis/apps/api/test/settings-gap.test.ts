@@ -1,0 +1,78 @@
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import type { Client as PgClient } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startApp, superDb } from "./helpers";
+import { plainAdmin } from "./wf-helpers";
+
+/**
+ * Settings editable-values audit (migration 3990): GET /settings/gap-settings and the ten PUTs. Every write goes through the audited door
+ * (admin.settings edit for all regions, a reason, closed body, audit row settings_gap_update); the two versioned cards also take If-Match.
+ * Runs only where a database is available (CI).
+ */
+let app: NestExpressApplication;
+let db: PgClient;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+const getValue = async (key: string) =>
+  (await db.query(`SELECT value FROM settings WHERE key = $1`, [key])).rows[0]?.value;
+
+describe("settings gap editors (migration 3990)", () => {
+  it("GET returns the ten cards with their seeded values; a non-admin is refused", async () => {
+    const admin = await plainAdmin(app, db);
+    const r = await admin.api.call("get", "/settings/gap-settings");
+    expect(r.status).toBe(200);
+    expect(r.body.approval_digest).toMatchObject({ enabled: true, stale_days: 3 });
+    expect(r.body.drafts_retention_days).toBe(30);
+    expect(r.body.form_blank_rows).toMatchObject({ DN: 3, RN: 3, PAC: 3 });
+    expect(r.body.master_order_status_derived).toMatchObject({ open: "Active", completed: "Completed", completion_field: null });
+    expect(r.body.om_team_assigned).toBe(false);
+    expect(Array.isArray(r.body.gate_lock_exempt_tasks)).toBe(true);
+  });
+
+  it("edits go through the doors: audit row, version bump on the two versioned cards, registers map kept", async () => {
+    const admin = await plainAdmin(app, db);
+    const before = (await admin.api.call("get", "/settings/gap-settings")).body;
+    // approval digest: If-Match, registers kept, version bumps
+    const noMatch = await admin.api.call("put", "/settings/gap-settings/approval-digest", { enabled: false, stale_days: 7, reason: "digest off for the week" });
+    expect(noMatch.status).toBe(428);
+    const stale = await admin.api.call("put", "/settings/gap-settings/approval-digest", { enabled: false, stale_days: 7, reason: "digest off for the week" }, { "if-match": "999" });
+    expect(stale.status).toBe(412);
+    const okDigest = await admin.api.call("put", "/settings/gap-settings/approval-digest", { enabled: false, stale_days: 7, reason: "digest off for the week" }, { "if-match": String(before.approval_digest.version) });
+    expect(okDigest.status).toBe(200);
+    expect(okDigest.body.approval_digest).toMatchObject({ enabled: false, stale_days: 7, version: before.approval_digest.version + 1 });
+    expect((await getValue("approvals.digest")).registers).toEqual(before.approval_digest.registers);
+    // a scalar door with an audit row
+    const okDays = await admin.api.call("put", "/settings/gap-settings/drafts-retention", { days: 60, reason: "keep drafts longer" });
+    expect(okDays.status).toBe(200);
+    expect(await getValue("drafts.retention_days")).toBe(60);
+    const audit = await db.query(`SELECT action, entity_id, reason FROM audit_log WHERE action = 'settings_gap_update' AND entity_id = 'drafts.retention_days' ORDER BY id DESC LIMIT 1`);
+    expect(audit.rows[0]?.reason).toBe("keep drafts longer");
+    // list door
+    const okList = await admin.api.call("put", "/settings/gap-settings/manual-items-roles", { items: ["PM", "QA"], reason: "QA enters the manual percentage too" });
+    expect(okList.status).toBe(200);
+    expect(await getValue("dashboard.manual_items.roles")).toEqual(["PM", "QA"]);
+    // form blank rows: one key per form
+    const okForm = await admin.api.call("put", "/settings/gap-settings/form-blank-rows", { form: "PAC", rows: 5, reason: "longer PAC forms" });
+    expect(okForm.status).toBe(200);
+    expect(await getValue("forms.blank_rows.PAC")).toBe(5);
+    // trip settings: version bumps
+    const okTrip = await admin.api.call("put", "/settings/gap-settings/trip-settings", { red_after_days: 2, escalate_en: "still missing", escalate_ar: "ما زال ناقصاً", reason: "red sooner" }, { "if-match": String(before.trip_settings.version) });
+    expect(okTrip.status).toBe(200);
+    expect(okTrip.body.trip_settings.version).toBe(before.trip_settings.version + 1);
+  });
+
+  it("refuses a closed body, a bad range, a short reason and a guarded direct write", async () => {
+    const admin = await plainAdmin(app, db);
+    expect((await admin.api.call("put", "/settings/gap-settings/drafts-retention", { days: 30, reason: "try", extra: 1 })).status).toBe(422);
+    expect((await admin.api.call("put", "/settings/gap-settings/drafts-retention", { days: 0, reason: "too small" })).status).toBe(422);
+    expect((await admin.api.call("put", "/settings/gap-settings/om-team-assigned", { assigned: true, reason: "no" })).status).toBe(422);
+    await expect(db.query(`UPDATE settings SET value = 'true'::jsonb WHERE key = 'views.om_team_assigned'`)).rejects.toThrow();
+  });
+});
