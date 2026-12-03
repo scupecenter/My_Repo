@@ -39,7 +39,7 @@ type Filter = 'all' | 'on' | 'off';
 
 /**
  * Settings > Data > Feature flags (settings review item 25). Every switch the settings table holds and whether it is on. An interface feature (`ui.features.*`) can be switched here with a reason by a
- * person who holds `admin.feature_flags` edit (System Admin, or a delegation naming it); every other flag is read only and links to the Settings screen that owns it. System administrators only.
+ * person who holds `admin.feature_flags` edit together with `admin.settings` edit (System Admin, or a delegation naming both); every other flag is read only and links to the Settings screen that owns it. System administrators only.
  */
 export function FeatureFlags() {
   const { t, i18n } = useTranslation();
@@ -49,7 +49,9 @@ export function FeatureFlags() {
   const toast = useToast();
   const set = useSetFeatureFlag();
   const [target, setTarget] = useState<FeatureFlagItem | null>(null);
-  const canSwitch = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'edit' && (g.module_key as string) === 'admin.feature_flags');
+  const holds = (k: string) => !!me.data?.effective.grants.some((g) => (g.action as string) === 'edit' && (g.module_key as string) === k);
+  // The write's door also needs admin.settings edit, so the switch shows only when both keys are held: no dead switch.
+  const canSwitch = isAdmin(me.data) || (holds('admin.feature_flags') && holds('admin.settings'));
   const [filter, setFilter] = useState<Filter>('all');
   const [text, setText] = useState('');
   const name = (f: FeatureFlagItem) => t(flagNameKey(f.key), { defaultValue: f.key });

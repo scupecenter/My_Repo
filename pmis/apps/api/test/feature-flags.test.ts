@@ -136,6 +136,27 @@ describe("feature flag switch (settings review item 25): PUT /settings/feature-f
     expect((await putFlag(admin, NB_KEY, { enabled: before, reason: "Back" })).status).toBe(200);
   });
 
+  it("an empty section, a malformed ETag and a non-object body are refused; If-Match * takes the current version; a user with no keys is refused", async () => {
+    const admin = await plainAdmin(app, db);
+    const before = await nbState(admin);
+    const tag = String((await admin.api.call("get", "/settings/feature-flags")).headers.etag);
+    const empty = await putRaw(admin, "ui.features.", { enabled: true, reason: "Try" }, tag);
+    expect(empty.status).toBe(422);
+    expect((empty.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`)).toContain("/key:not_editable");
+    expect((await putRaw(admin, NB_KEY, { enabled: true, reason: "Try" }, '"abc"')).status).toBe(412);
+    expect((await putRaw(admin, NB_KEY, [1, 2], tag)).status).toBe(422);
+    // `*` means any current version: the write goes through
+    const star = await putRaw(admin, NB_KEY, { enabled: !before, reason: "Star takes any version" }, "*");
+    expect(star.status).toBe(200);
+    expect(star.body.enabled).toBe(!before);
+    // no delegation at all: refused before any precondition work
+    const u = await makeUser(db);
+    const plainApi = await loggedIn(app, u);
+    expect((await plainApi.call("put", `/settings/feature-flags/${NB_KEY}`, { enabled: true, reason: "Try" }, { "If-Match": "*" })).status).toBe(403);
+
+    expect((await putFlag(admin, NB_KEY, { enabled: before, reason: "Back" })).status).toBe(200);
+  });
+
   it("If-Match is required and a stale one is refused; the body is closed with field errors", async () => {
     const admin = await plainAdmin(app, db);
     const before = await nbState(admin);

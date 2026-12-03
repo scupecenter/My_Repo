@@ -120,6 +120,13 @@ const fields = (...errors: { path: string; code: string }[]) => problem(422, 'va
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const flagMemState: { over: Map<string, boolean>; version: number } = { over: new Map(), version: 1 };
 const flagMem = () => flagMemState;
+/** The flags the mock list holds (settings review item 25). A `ui_feature` row is the switchable kind; a `setting` row is never edited on that screen. */
+const FLAG_SWITCHES: [string, 'setting' | 'ui_feature', boolean][] = [
+  ['calendar.official_confirmed', 'setting', false], ['comments.threads', 'setting', true], ['dashboard.finance_readers', 'setting', false], ['expiry.radar', 'setting', true],
+  ['export.unattended', 'setting', false], ['gecol.order_warnings', 'setting', false], ['security.api_tokens', 'setting', false], ['security.guest_access', 'setting', false],
+  ['security.new_device_code', 'setting', false], ['security.passkeys', 'setting', false], ['security.support_access', 'setting', false], ['tasks.idle_alert', 'setting', true],
+  ['templates.change_notice', 'setting', true], ['ui.features.map', 'ui_feature', true], ['ui.features.new_badge', 'ui_feature', true], ['ui.features.unsaved_guard', 'ui_feature', true],
+];
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
@@ -1016,31 +1023,33 @@ export const settingsHandlers = [
     const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
   }),
-  // ------------------------------------------------------------------ feature flags (settings review item 25, read only): the switches the settings table holds, at their seed value
+  // ------------------------------------------------------------------ feature flags (settings review item 25): the switches the settings table holds, at their seed value; ui.features sections switch here
   http.get(`${B}/settings/feature-flags`, () => {
     const g = needAdmin(); if (g) return g;
     const mem = flagMem();
-    const sw: [string, 'setting' | 'ui_feature', boolean][] = [
-      ['calendar.official_confirmed', 'setting', false], ['comments.threads', 'setting', true], ['dashboard.finance_readers', 'setting', false], ['expiry.radar', 'setting', true],
-      ['export.unattended', 'setting', false], ['gecol.order_warnings', 'setting', false], ['security.api_tokens', 'setting', false], ['security.guest_access', 'setting', false],
-      ['security.new_device_code', 'setting', false], ['security.passkeys', 'setting', false], ['security.support_access', 'setting', false], ['tasks.idle_alert', 'setting', true],
-      ['templates.change_notice', 'setting', true], ['ui.features.map', 'ui_feature', true], ['ui.features.new_badge', 'ui_feature', true], ['ui.features.unsaved_guard', 'ui_feature', true],
-    ];
-    const items = sw.map(([key, source, enabled]) => ({ key, source, area: source === 'ui_feature' ? 'ui' : key.split('.')[0]!, enabled: mem.over.has(key) ? mem.over.get(key)! : enabled, updated_at: null as string | null, editable: source === 'ui_feature' }));
+    const items = FLAG_SWITCHES.map(([key, source, enabled]) => ({ key, source, area: source === 'ui_feature' ? 'ui' : key.split('.')[0]!, enabled: mem.over.has(key) ? mem.over.get(key)! : enabled, updated_at: null as string | null, editable: source === 'ui_feature' }));
     const on = items.filter((i) => i.enabled).length;
     return HttpResponse.json({ items, total: items.length, on, off: items.length - on, version: mem.version }, tag(mem.version));
   }),
+  // Same order as the API: If-Match presence, closed body, key, existence, then the version.
   http.put(`${B}/settings/feature-flags/:key`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const mem = flagMem();
-    const p = ver(request, mem.version); if (p) return p;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
     const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
     const key = decodeURIComponent(String(params.key));
-    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'invalid' });
-    const re = reasonErr(b.reason); if (re) return re;
-    if (!key.startsWith('ui.features.')) return fields({ path: '/key', code: 'not_editable' });
-    mem.over.set(key, b.enabled); mem.version += 1;
-    return HttpResponse.json({ key, source: 'ui_feature', area: 'ui', enabled: b.enabled, updated_at: new Date().toISOString(), editable: true, version: mem.version }, tag(mem.version));
+    const errs = [
+      ...(typeof b.enabled === 'boolean' ? [] : [{ path: '/enabled', code: 'invalid' }]),
+      ...(typeof b.reason === 'string' ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => k !== 'enabled' && k !== 'reason').map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    if (!key.startsWith('ui.features.') || key === 'ui.features.') return fields({ path: '/key', code: 'not_editable' });
+    if (!FLAG_SWITCHES.some(([k, src]) => src === 'ui_feature' && k === key)) return problem(404, 'not_found', 'This flag does not exist.');
+    const p = ver(request, mem.version); if (p) return p;
+    const enabled = b.enabled as boolean; // validated above
+    mem.over.set(key, enabled); mem.version += 1;
+    return HttpResponse.json({ key, source: 'ui_feature', area: 'ui', enabled, updated_at: new Date().toISOString(), editable: true, version: mem.version }, tag(mem.version));
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),

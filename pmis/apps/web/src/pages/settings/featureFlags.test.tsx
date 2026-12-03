@@ -2,7 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { api, ApiError } from '@/api/client';
+import { http, HttpResponse } from 'msw';
+import { api, ApiError, API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
+import { meBody } from '@/mocks/db';
 import { renderApp, signIn } from '@/test/utils';
 import { flagNameKey } from './FeatureFlags';
 import { SettingsRoutes } from './Settings';
@@ -34,7 +37,7 @@ describe('feature flags list', () => {
     expect(screen.getByTestId('flags-empty')).toBeInTheDocument();
   }, 30_000);
 
-  it('has no checkbox or switch control and counts add up', async () => {
+  it('uses plain buttons (no ARIA checkbox or switch role) and counts add up', async () => {
     await signIn('pm');
     open();
     await screen.findByTestId('flags-table');
@@ -60,7 +63,27 @@ describe('feature flags list', () => {
     await u.type(screen.getByTestId('flag-dialog-reason'), 'Pilot is over');
     await u.click(screen.getByTestId('flag-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('flag-state-ui.features.map')).toHaveTextContent('Off'));
-    expect(await errCode(api.put('/settings/feature-flags/security.passkeys', { version: 1, body: { enabled: true, reason: 'try' } }))).toBe('412:precondition_failed');
+    // a settings row is refused before the version is even checked (not_editable), an unknown section is 404, the body is closed
+    const v = (await api.get<{ version: number }>('/settings/feature-flags')).version;
+    expect(await errCode(api.put('/settings/feature-flags/security.passkeys', { version: v, body: { enabled: true, reason: 'try' } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/feature-flags/ui.features.no_such', { version: v, body: { enabled: true, reason: 'try' } }))).toBe('404:not_found');
+    expect(await errCode(api.put('/settings/feature-flags/ui.features.map', { version: v, body: { enabled: true, reason: 'try', extra: 1 } }))).toBe('422:validation_failed');
+  }, 30_000);
+
+  it('shows the switch only when admin.settings edit is held together with the flag key (no dead switch)', async () => {
+    await signIn('pm');
+    const asDelegate = (grants: { module_key: string; action: string }[]) =>
+      server.use(http.get(`${API_BASE}/me`, () => { const m = meBody(); return HttpResponse.json({ ...m, is_system_admin: false, effective: { ...m.effective, grants } }); }));
+    // the flag key without the settings edit: the write would fail, so no switch shows
+    asDelegate([{ module_key: 'admin.settings', action: 'view' }, { module_key: 'admin.feature_flags', action: 'edit' }]);
+    const first = open();
+    await screen.findByTestId('flags-table');
+    expect(screen.queryByTestId('flag-switch-ui.features.map')).toBeNull();
+    first.unmount();
+    // both keys: the switch shows
+    asDelegate([{ module_key: 'admin.settings', action: 'edit' }, { module_key: 'admin.feature_flags', action: 'edit' }]);
+    open();
+    expect(await screen.findByTestId('flag-switch-ui.features.map')).toBeInTheDocument();
   }, 30_000);
 
   it('is refused to a person who is not an administrator', async () => {
