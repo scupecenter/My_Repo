@@ -21073,7 +21073,7 @@ export interface components {
          * @enum {string}
          */
         StaffField: "email" | "phone";
-        /** @description Migration 2782. The home region as `Region N` (N is the region id) or `All`. An old name (Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha) or a region code is still accepted on input and stored as `Region N`. */
+        /** @description Migration 2805. The home region as `Region N` (N is the region id) or `All`. An old name (Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha) or a region code is still accepted on input and stored as `Region N`. */
         StaffRegion: string;
         StaffMemberFields: {
             name_en?: string;

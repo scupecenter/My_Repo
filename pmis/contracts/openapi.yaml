@@ -30133,7 +30133,7 @@ components:
       description: Personal-data fields that follow visibility settings.
     StaffRegion:
       type: string
-      description: Migration 2782. The home region as `Region N` (N is the region id) or `All`. An old name (Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha) or a region code is still accepted on input and stored as `Region N`.
+      description: Migration 2805. The home region as `Region N` (N is the region id) or `All`. An old name (Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha) or a region code is still accepted on input and stored as `Region N`.
       pattern: '^(All|Region [0-9]{1,2})$'
     StaffMemberFields:
       type: object

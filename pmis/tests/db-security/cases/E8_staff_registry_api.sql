@@ -158,7 +158,7 @@ SELECT CASE
 -- @end
 
 -- @case SR-15
--- @title Generic regions (migration 2782): the old names and codes normalise to Region N, All stays, an unknown value is refused, the table accepts only the generic form, and the helper is not open to PUBLIC
+-- @title Generic regions (migration 2805): the old names and codes normalise to Region N, All stays, an unknown value is refused, the table accepts only the generic form, and the helper is not open to PUBLIC
 -- @category staff-registry
 -- @expect output ok
 SELECT CASE

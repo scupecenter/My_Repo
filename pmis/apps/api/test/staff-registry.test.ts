@@ -307,7 +307,7 @@ describe('PATCH /staff-registry/{employee_id}', () => {
     expect(still.rows[0]).toEqual({ version: 1, position: 'Site Engineer (CW)' });
   });
 
-  it('generic regions (migration 2782): an old name or code is stored as Region N, All stays, and only the generic form is stored', async () => {
+  it('generic regions (migration 2805): an old name or code is stored as Region N, All stays, and only the generic form is stored', async () => {
     const row = (await db.query<{ employee_id: string }>(`SELECT employee_id FROM staff_registry WHERE region = 'Region 1' ORDER BY employee_id LIMIT 1`)).rows[0];
     expect(row).toBeTruthy();
     const norm = async (v: string) => (await db.query<{ n: string | null }>(`SELECT public.staff_region_normalise($1) AS n`, [v])).rows[0]!.n;

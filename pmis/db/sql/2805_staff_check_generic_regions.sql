@@ -1,5 +1,5 @@
--- 2782_staff_check_generic_regions: the staff registry home region and the fleet home-region list carry generic region names (split from m113, PR 2365 exclusion).
--- Mirror: db/sql/2782_staff_check_generic_regions.sql (kept byte-identical).
+-- 2805_staff_check_generic_regions: the staff registry home region and the fleet home-region list carry generic region names (split from m113, PR 2365 exclusion).
+-- Mirror: db/sql/2805_staff_check_generic_regions.sql (kept byte-identical).
 --
 -- Before: staff_registry.region was one of 'Tripoli','Middle','WM','Zawia','Benghazi','GM','Sebha','All' (a hard-coded CHECK and the same list in the writer people_save_staff).
 -- After:  the stored value is 'Region N' (N is the region id, as the display names of migration 0948) or 'All'. The writer accepts the new value, 'All', and the old names
@@ -31,12 +31,12 @@ DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN G
 
 -- 2. The stored values: the old value is kept in region_legacy, then the row is moved to the generic name (only rows that still hold an old name).
 ALTER TABLE staff_registry ADD COLUMN IF NOT EXISTS region_legacy text;
-COMMENT ON COLUMN staff_registry.region_legacy IS '2782: the home region this row held before the generic names (rollback note in the migration header); never read by the app.';
+COMMENT ON COLUMN staff_registry.region_legacy IS '2805: the home region this row held before the generic names (rollback note in the migration header); never read by the app.';
 ALTER TABLE staff_registry DROP CONSTRAINT IF EXISTS staff_registry_region_check;
 UPDATE staff_registry s SET region_legacy = s.region, region = public.staff_region_normalise(s.region)
  WHERE s.region <> 'All' AND s.region !~ '^Region [0-9]{1,2}$' AND public.staff_region_normalise(s.region) IS NOT NULL;
 ALTER TABLE staff_registry ADD CONSTRAINT staff_registry_region_check CHECK (region = 'All' OR region ~ '^Region [0-9]{1,2}$');
-COMMENT ON COLUMN staff_registry.region IS '2782: the home region as "Region N" (the region id) or All, for display only; it never limits who sees the row (assignments do, B3). 0142 stored the old names.';
+COMMENT ON COLUMN staff_registry.region IS '2805: the home region as "Region N" (the region id) or All, for display only; it never limits who sees the row (assignments do, B3). 0142 stored the old names.';
 
 -- 3. The writer reads the value through the normaliser (stored text patched in place; idempotent).
 DO $$

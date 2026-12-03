@@ -1,6 +1,6 @@
 # Staff check generic regions (split from m113, PR 2365)
 
-Date: 2026-12-03. Migration 2782 (`db/sql/2782_staff_check_generic_regions.sql` and `apps/api/prisma/migrations/2782_staff_check_generic_regions`, byte-identical).
+Date: 2026-12-03. Migration 2805 (`db/sql/2805_staff_check_generic_regions.sql` and `apps/api/prisma/migrations/2805_staff_check_generic_regions`, byte-identical).
 
 ## Why
 PR 2365 (m113) made the region names in tests, mocks and seeds generic (migration 0948 names: Region 1 to Region 7). It left out the stored data that still carries the old names: the staff registry home region (a hard-coded CHECK and the same list in the writer) and the fleet home-region list. This is that part.
