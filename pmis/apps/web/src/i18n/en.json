@@ -482,9 +482,12 @@
     "lessons_learned": "Lessons Learned",
     "invoices": "Invoices",
     "deliverables": "Deliverables",
+    "site_contacts": "Site Contacts",
     "tools_equipment": "Tools & Equipment",
+    "site_leases": "Site Leases & Landlord Relations",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
+    "stakeholder_directory": "Stakeholder Directory",
     "incidents": "Incidents & Security"
   },
   "toast": {
@@ -2616,6 +2619,7 @@
     "payment": "Payment",
     "deliverable": "Deliverable",
     "links_section": "Links",
+    "contact_section": "Contact",
     "amount_section": "Amount",
     "incident": "Incident",
     "people_damage": "People and damage",

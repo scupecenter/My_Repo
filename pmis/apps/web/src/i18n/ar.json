@@ -482,9 +482,12 @@
     "lessons_learned": "الدروس المستفادة",
     "invoices": "الفواتير",
     "deliverables": "المخرجات",
+    "site_contacts": "جهات اتصال المواقع",
     "tools_equipment": "الأدوات والمعدات",
+    "site_leases": "عقود إيجار المواقع وعلاقة الملاك",
     "contract_boq": "كميات العقد (BOQ)",
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
+    "stakeholder_directory": "دليل الجهات",
     "incidents": "الحوادث والأمن"
   },
   "toast": {
@@ -2620,6 +2623,7 @@
     "payment": "الدفع",
     "deliverable": "المخرج",
     "links_section": "الروابط",
+    "contact_section": "جهة الاتصال",
     "amount_section": "المبلغ",
     "incident": "الحادث",
     "people_damage": "الأشخاص والأضرار",
