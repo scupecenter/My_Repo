@@ -1,5 +1,5 @@
 -- 1624_settings_defaults (contract 0.15.1624): a read-only reader that says which settings differ from what the system shipped with.
--- Mirror: apps/api/prisma/migrations/1624_settings_defaults/migration.sql (kept byte-identical).
+-- Mirror: db/sql/1624_settings_defaults.sql (kept byte-identical).
 --
 -- No new table and no new write. Every save of a setting already writes an audit row (entity type setting, entity id = the setting key) with the value before and
 -- after. The value before the FIRST saved change is the value the system shipped with (the seed row), and the value after the LAST saved change is what is set now.
