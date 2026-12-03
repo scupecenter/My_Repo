@@ -137,7 +137,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
         {!edit && <details data-testid="col-code-details" className="text-sm"><summary className="cursor-pointer text-mute">{t('regcols.code_generated', { code: finalCode || '-' })}</summary>
           <label className="font-semibold" htmlFor="col-code">{t('regcols.code')}</label>
 
-          <input id="col-code" data-testid="col-code" dir="ltr" className="input mono mt-1" value={finalCode} onChange={(e) => { setCodeTouched(true); setCode(e.target.value.toLowerCase()); }} aria-invalid={codeTaken} />
+          <PlainInput type="text" code="col-code" value={finalCode} onChange={(nv) => { setCodeTouched(true); setCode(nv.toLowerCase()); }} extra={{ id: "col-code", testid: "col-code", dir: "ltr", className: "input mono mt-1", 'aria-invalid': codeTaken }} />
           <p className="mt-1 text-mute">{t('regcols.code_hint')}</p></details>}
         {edit && <p data-testid="col-code-fixed" className="text-sm"><span className="font-semibold">{t('regcols.code')}: </span><span dir="ltr" className="mono">{column!.code}</span> <span className="text-mute">{t('regcols.code_fixed')}</span></p>}
         <div><label className="text-sm font-semibold" htmlFor="col-type">{t('regcols.type')}</label>
@@ -146,7 +146,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
           </select></div>
         {canLink && (
           <div className="sm:col-span-2" data-testid="col-link-box">
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="col-link-on" checked={linkOn} disabled={type !== 'text'} onChange={(e) => { setLinkOn(e.target.checked); if (!e.target.checked) setLinkTo(''); }} />{t('regcols.link_on')}</label>
+            <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="col-link-on" value={(linkOn) ? 'true' : ''} onChange={(nv) => { setLinkOn((nv === 'true')); if (!(nv === 'true')) setLinkTo(''); }} disabled={type !== 'text'} extra={{ testid: "col-link-on" }} />{t('regcols.link_on')}</label>
             {linkOn && (
               <select className="input mt-1" data-testid="col-link-to" aria-label={t('regcols.link_target')} value={linkTo} onChange={(e) => setLinkTo(e.target.value)}>
                 <option value="">{t('regcols.link_target')}</option>
@@ -168,8 +168,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
         <fieldset className="space-y-2 rounded border border-line p-3" data-testid="col-list-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.list_legend')}</legend>
           <div className="flex gap-4 text-sm">
-            <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-existing" checked={!newList} onChange={() => setNewList(false)} />{t('regcols.list_existing')}</label>
-            <label className="flex items-center gap-1"><input type="radio" name="col-list-mode" data-testid="col-list-new" checked={newList} onChange={() => setNewList(true)} />{t('regcols.list_new')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="radio" code="col-list-existing" value={(!newList) ? 'true' : ''} onChange={() => setNewList(false)} extra={{ name: "col-list-mode", testid: "col-list-existing" }} />{t('regcols.list_existing')}</label>
+            <label className="flex items-center gap-1"><PlainInput type="radio" code="col-list-new" value={(newList) ? 'true' : ''} onChange={() => setNewList(true)} extra={{ name: "col-list-mode", testid: "col-list-new" }} />{t('regcols.list_new')}</label>
           </div>
           {!newList
             ? <select className="input" aria-label={t('regcols.list_existing')} data-testid="col-list-pick" value={catalogue} onChange={(e) => setCatalogue(e.target.value)}>
@@ -216,8 +216,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
         <fieldset className="grid gap-2 rounded border border-line p-3 sm:grid-cols-4" data-testid="col-autonum-box">
           <legend className="px-1 text-sm font-semibold">{t('regcols.autonum')}</legend>
           <label className="text-sm">{t('regcols.autonum_prefix')}<PlainInput type="text" code="col-autonum-prefix" value={an.prefix} onChange={(nv) => setAn({ ...an, prefix: nv })} extra={{ className: "input mt-1 mono", dir: "ltr", maxLength: 12, testid: "col-autonum-prefix" }} /></label>
-          <label className="text-sm">{t('regcols.autonum_pad')}<input className="input mt-1" type="number" min={1} max={10} data-testid="col-autonum-pad" value={an.pad} onChange={(e) => setAn({ ...an, pad: Number(e.target.value) })} /></label>
-          <label className="text-sm">{t('regcols.autonum_start')}<input className="input mt-1" type="number" min={1} data-testid="col-autonum-start" value={an.start} onChange={(e) => setAn({ ...an, start: Number(e.target.value) })} /></label>
+          <label className="text-sm">{t('regcols.autonum_pad')}<PlainInput type="number" code="col-autonum-pad" value={String((an.pad) ?? '')} onChange={(nv) => setAn({ ...an, pad: Number(nv) })} extra={{ className: "input mt-1", min: 1, max: 10, testid: "col-autonum-pad" }} /></label>
+          <label className="text-sm">{t('regcols.autonum_start')}<PlainInput type="number" code="col-autonum-start" value={String((an.start) ?? '')} onChange={(nv) => setAn({ ...an, start: Number(nv) })} extra={{ className: "input mt-1", min: 1, testid: "col-autonum-start" }} /></label>
           <label className="flex items-center gap-2 pt-6 text-sm"><PlainInput type="yes_no" code="col-autonum-yearly" value={(an.yearly) ? 'true' : ''} onChange={(nv) => setAn({ ...an, yearly: (nv === 'true') })} extra={{ testid: "col-autonum-yearly" }} />{t('regcols.autonum_yearly')}</label>
           <p className="text-xs text-mute sm:col-span-4" data-testid="col-autonum-preview">{t('regcols.autonum_preview', { example: `${an.prefix}${an.yearly ? `${new Date().getFullYear()}-` : ''}${String(an.start).padStart(an.pad, '0')}` })}</p>
         </fieldset>
@@ -227,7 +227,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
       <fieldset className="rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t('regcols.visibility')}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          {(['in_list', 'in_filter', 'in_template', 'in_export'] as const).map((k) => <label key={k} className="flex items-center gap-1"><input type="checkbox" data-testid={`col-${k}`} checked={vis[k]} onChange={() => flip(k)} />{t(`regcols.${k}`)}</label>)}
+          {(['in_list', 'in_filter', 'in_template', 'in_export'] as const).map((k) => <label key={k} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(vis[k]) ? 'true' : ''} onChange={() => flip(k)} extra={{ testid: `col-${k}` }} />{t(`regcols.${k}`)}</label>)}
         </div>
       </fieldset>
 

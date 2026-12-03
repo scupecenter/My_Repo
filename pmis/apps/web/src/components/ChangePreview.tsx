@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next';
 import { setChangePreviewHandler } from '@/api/client';
 import { showValue, type Change } from '@/lib/changeDiff';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const PREVIEW_KEY = 'pmis.settingsPreview';
 /** Personal, per browser: on unless switched off in Settings. */
@@ -58,7 +59,7 @@ export function ChangePreviewSwitch() {
   const [on, setOn] = useState(previewOn());
   return (
     <label className="flex items-center gap-2 text-sm" title={t('changePreview.switch_hint')}>
-      <input type="checkbox" data-testid="change-preview-switch" checked={on} onChange={(e) => { localStorage.setItem(PREVIEW_KEY, e.target.checked ? 'on' : 'off'); setOn(e.target.checked); }} />
+      <PlainInput type="yes_no" code="change-preview-switch" value={(on) ? 'true' : ''} onChange={(nv) => { localStorage.setItem(PREVIEW_KEY, (nv === 'true') ? 'on' : 'off'); setOn((nv === 'true')); }} extra={{ testid: "change-preview-switch" }} />
       {t('changePreview.switch')}
     </label>
   );

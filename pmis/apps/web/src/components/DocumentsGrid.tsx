@@ -83,7 +83,7 @@ export function DocumentsGrid() {
         <div className="mt-2 flex flex-wrap gap-3">
           {columns.map((c) => (
             <label key={c.doc_code} className="flex items-center gap-1">
-              <input type="checkbox" data-testid={`docs-grid-col-${c.doc_code}`} checked={chosen.length === 0 || chosen.includes(c.doc_code)} onChange={() => toggleCol(c.doc_code)} />
+              <PlainInput type="yes_no" code="field" value={(chosen.length === 0 || chosen.includes(c.doc_code)) ? 'true' : ''} onChange={() => toggleCol(c.doc_code)} extra={{ testid: `docs-grid-col-${c.doc_code}` }} />
               {name(c)}
             </label>
           ))}

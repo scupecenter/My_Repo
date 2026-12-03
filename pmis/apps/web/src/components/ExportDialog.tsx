@@ -47,8 +47,8 @@ export function ExportDialog({ open, onClose }: { open: boolean; onClose: () => 
           <Dialog.Title className="text-lg font-bold">{t('export.title')}</Dialog.Title>
           <Dialog.Description className="text-sm text-mute">{t('export.body')}</Dialog.Description>
           <div role="radiogroup" aria-label={t('export.title')} className="flex flex-col gap-1 text-sm">
-            <label className="flex items-center gap-2"><input type="radio" name="export-kind" data-testid="export-kind-whole" checked={kind === 'whole'} onChange={() => setKind('whole')} />{t('export.whole')}</label>
-            <label className="flex items-center gap-2"><input type="radio" name="export-kind" data-testid="export-kind-parts" checked={kind === 'parts'} onChange={() => setKind('parts')} />{t('export.parts')}</label>
+            <label className="flex items-center gap-2"><PlainInput type="radio" code="export-kind-whole" value={(kind === 'whole') ? 'true' : ''} onChange={() => setKind('whole')} extra={{ name: "export-kind", testid: "export-kind-whole" }} />{t('export.whole')}</label>
+            <label className="flex items-center gap-2"><PlainInput type="radio" code="export-kind-parts" value={(kind === 'parts') ? 'true' : ''} onChange={() => setKind('parts')} extra={{ name: "export-kind", testid: "export-kind-parts" }} />{t('export.parts')}</label>
           </div>
           {kind === 'parts' && (
             <div className="card grid max-h-48 grid-cols-2 gap-x-3 gap-y-1 overflow-y-auto p-2 text-sm" data-testid="export-parts">

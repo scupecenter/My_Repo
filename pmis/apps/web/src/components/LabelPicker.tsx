@@ -58,8 +58,7 @@ export function LabelPicker({ kind, refId, context }: { kind: LabelKind; refId: 
             {!labels.data.length && <li className="text-xs text-mute">{t('labels.none')}</li>}
           </ul>
           <div className="flex items-center gap-1 border-t border-line pt-2">
-            <input className="input min-w-0 flex-1 py-1 text-xs" maxLength={40} value={name} placeholder={t('labels.new_name')} aria-label={t('labels.new_name')} data-testid="label-new-name"
-              onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+            <PlainInput type="text" code="label-new-name" value={name} onChange={(nv) => setName(nv)} extra={{ className: "input min-w-0 flex-1 py-1 text-xs", maxLength: 40, placeholder: t('labels.new_name'), 'aria-label': t('labels.new_name'), testid: "label-new-name", onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } } }} />
             <select className="input w-auto py-1 text-xs" value={colour} aria-label={t('labels.colour')} data-testid="label-new-colour" onChange={(e) => setColour(e.target.value as LabelColour)}>
               {LABEL_COLOURS.map((c) => <option key={c} value={c}>{t(`labels.c_${c}`)}</option>)}
             </select>

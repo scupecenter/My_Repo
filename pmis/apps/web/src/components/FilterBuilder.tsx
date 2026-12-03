@@ -119,7 +119,7 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
     );
   }
   if (op === 'in_last_days' || op === 'in_next_days') {
-    return <input type="number" min={0} max={3650} className="input w-24" aria-label={t('filterBuilder.days_label')} data-testid={`${id}-value`} value={Number(c.value ?? 0)} onChange={(e) => onChange(Number(e.target.value))} />;
+    return <PlainInput type="number" code="field" value={String(Number(c.value ?? 0))} onChange={(nv) => onChange(Number(nv))} extra={{ min: 0, max: 3650, className: "input w-24", 'aria-label': t('filterBuilder.days_label'), testid: `${id}-value` }} />;
   }
   if (f.type === 'date') {
     const one = (v: FilterValue | undefined, set: (x: FilterValue) => void, sub: string) => {
@@ -132,8 +132,7 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
             <option value="rel">{t('filterBuilder.relative_date')}</option>
           </select>
           {rel
-            ? <input type="number" min={-3650} max={3650} className="input w-20" aria-label={t('filterBuilder.offset_label')} data-testid={`${id}-${sub}-offset`}
-                value={(v as { offset?: number }).offset ?? 0} onChange={(e) => set({ rel: 'today', offset: Number(e.target.value) })} />
+            ? <PlainInput type="number" code="field" value={String((v as { offset?: number }).offset ?? 0)} onChange={(nv) => set({ rel: 'today', offset: Number(nv) })} extra={{ min: -3650, max: 3650, className: "input w-20", 'aria-label': t('filterBuilder.offset_label'), testid: `${id}-${sub}-offset` }} />
             : <DateInput className="input w-40" aria-label={aria} data-testid={`${id}-${sub}`} value={typeof v === 'string' ? v : ''} onChange={(e) => set(e.target.value)} />}
         </span>
       );

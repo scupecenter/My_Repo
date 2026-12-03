@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const tone = (v: number | null) => (v === null ? 'bg-card2 text-mute' : v >= 75 ? 'bg-card2' : 'bg-lateBg text-lateInk');
 
@@ -63,7 +64,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
           error={set.isError ? errText(set.error instanceof ApiError ? set.error : null, t) : null}
           onSubmit={(reason) => set.mutate({ id: s.party_id, points: n, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
           <label className="block text-sm font-semibold">{t('companyScore.points', { max: b })}
-            <input type="number" min={-b} max={b} className="input mt-1" data-testid="score-points" value={points} onChange={(e) => setPoints(e.target.value)} /></label>
+            <PlainInput type="number" code="score-points" value={String((points) ?? '')} onChange={(nv) => setPoints(nv)} extra={{ min: -b, max: b, className: "input mt-1", testid: "score-points" }} /></label>
         </FormDialog>
       )}
     </div>

@@ -29,7 +29,7 @@ export function IdentityDialog({ user, isSelf, onClose }: { user: UserDetail; is
       <label className="block text-sm font-semibold">{t('userIdentity.name')}
         <PlainInput type="text" code="identity-name" value={name} onChange={(nv) => setName(nv)} extra={{ className: "input mt-1 font-normal", testid: "identity-name", maxLength: 200 }} /></label>
       <label className="block text-sm font-semibold">{t('userIdentity.employee_id')}
-        <input className="input mono mt-1 font-normal" data-testid="identity-emp" inputMode="numeric" maxLength={4} value={emp} disabled={isSelf} onChange={(e) => setEmp(e.target.value.replace(/\D/g, ''))} dir="ltr" /></label>
+        <PlainInput type="text" code="identity-emp" value={emp} onChange={(nv) => setEmp(nv.replace(/\D/g, ''))} disabled={isSelf} extra={{ className: "input mono mt-1 font-normal", testid: "identity-emp", inputMode: "numeric", maxLength: 4, dir: "ltr" }} /></label>
       <p className="text-xs text-mute" data-testid="identity-note">{isSelf ? t('userIdentity.self_note') : t('userIdentity.note')}</p>
     </FormDialog>
   );

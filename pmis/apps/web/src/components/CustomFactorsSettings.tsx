@@ -70,7 +70,7 @@ export function CustomFactorsSettings() {
             <label className="text-sm font-semibold">{t('companyScore.custom_code')}
               <PlainInput type="text" code="cfactor-code" value={edit.f.code} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, code: nv } })} disabled={edit.i !== null} extra={{ className: "input mt-1 font-normal", testid: "cfactor-code" }} /></label>
             <label className="text-sm font-semibold">{t('companyScore.weight')}
-              <input type="number" min={1} max={50} className="input mt-1 font-normal" data-testid="cfactor-weight" value={edit.f.weight} onChange={(e) => setEdit({ ...edit, f: { ...edit.f, weight: Number(e.target.value) } })} /></label>
+              <PlainInput type="number" code="cfactor-weight" value={String((edit.f.weight) ?? '')} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, weight: Number(nv) } })} extra={{ min: 1, max: 50, className: "input mt-1 font-normal", testid: "cfactor-weight" }} /></label>
             <label className="text-sm font-semibold">{t('companyScore.custom_label_en')}
               <PlainInput type="text" code="cfactor-en" value={edit.f.label_en} onChange={(nv) => setEdit({ ...edit, f: { ...edit.f, label_en: nv } })} extra={{ className: "input mt-1 font-normal", testid: "cfactor-en" }} /></label>
             <label className="text-sm font-semibold">{t('companyScore.custom_label_ar')}

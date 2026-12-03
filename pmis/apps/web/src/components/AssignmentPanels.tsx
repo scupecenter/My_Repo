@@ -114,7 +114,7 @@ export function TopUp({ record, onDone }: { record: RegisterRecord; onDone: (id:
   return (
     <ChildAction label={t('fleet.top_up')} testid="reg-topup" busy={m.isPending || (!amount && !to)} error={m.isError ? registerErrorMessage(t, m.error) : null}
       onGo={() => m.mutate({ ...(amount ? { requested_amount: Number(amount) } : {}), ...(to ? { period_to: to } : {}), version: record.version }, { onSuccess: (r) => { toast(t('fleet.topped_up')); onDone(r.id); } })}>
-      <label className="text-sm text-mute">{t('fleet.top_up_amount')}<input type="number" min={0} className="input mono" data-testid="reg-topup-amount" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+      <label className="text-sm text-mute">{t('fleet.top_up_amount')}<PlainInput type="number" code="reg-topup-amount" value={String((amount) ?? '')} onChange={(nv) => setAmount(nv)} extra={{ min: 0, className: "input mono", testid: "reg-topup-amount" }} /></label>
       <label className="text-sm text-mute">{t('fleet.period_to')}<DateInput className="input mono" data-testid="reg-topup-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
     </ChildAction>
   );
