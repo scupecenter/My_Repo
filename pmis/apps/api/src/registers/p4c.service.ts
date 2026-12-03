@@ -180,7 +180,7 @@ export class P4cService {
     return { items };
   }
 
-  /** GET /registers/procurement/{entity_id}/lines (1630): the lines of an approved, active order (item, quantity, unit cost). */
+  /** GET /registers/procurement/{entity_id}/lines (1663): the lines of an approved, active order (item, quantity, unit cost). */
   async orderLines(auth: AuthContext, entityId: string): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('procurement', 'view');
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
@@ -188,7 +188,7 @@ export class P4cService {
     return { items };
   }
 
-  /** PUT /registers/procurement/{entity_id}/lines (1630): replace the line set of an approved, active order (the Procurement edit right); a reason is required. */
+  /** PUT /registers/procurement/{entity_id}/lines (1663): replace the line set of an approved, active order (the Procurement edit right); a reason is required. */
   async saveOrderLines(auth: AuthContext, entityId: string, raw: unknown): Promise<{ items: unknown[] }> {
     await this.access.requireRegions('procurement', 'edit');
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);

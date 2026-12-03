@@ -343,7 +343,7 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
   );
 }
 
-/** 1630: the lines of a Procurement order (qty and unit cost per item). A Procurement edit holder replaces the set (reason, audited). */
+/** 1663: the lines of a Procurement order (qty and unit cost per item). A Procurement edit holder replaces the set (reason, audited). */
 export function OrderLines({ record }: { record: RegisterRecord }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();

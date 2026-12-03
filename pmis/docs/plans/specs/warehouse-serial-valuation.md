@@ -16,7 +16,7 @@ Source: the consolidated proposals of Dec 1 2026 (items 8 and 9). Scope: Warehou
 - `wh_create_movement` stores the cost. Its stored text is patched in place by a marker-guarded replace, so later patches stay.
 - Value: weighted average unit cost of the posted costed receipt lines of an item times the stock on hand (`wh_stock_levels`). An item with no costed receipt has no value (a dash, never zero). Shown in the Stock tab (columns and a total) and in the dashboard stock card (a chip and a column).
 - Unit cost is typed on the receipt line in the new Stock tab "Receive stock" dialog (PL or OPEN, through `POST /warehouse/movements`, normal review and approval). The line component is built to take more per-line fields.
-- Closed gap: the repository had no purchase order line model. `order_lines` (migration 1630, spec `procurement-order-lines.md`) now stores the lines, and the Receive dialog prefills the cost from the line that names the same item, optional and off when absent (RULE-59).
+- Closed gap: the repository had no purchase order line model. `order_lines` (migration 1663, spec `procurement-order-lines.md`) now stores the lines, and the Receive dialog prefills the cost from the line that names the same item, optional and off when absent (RULE-59).
 - RLS and grants: no new table. The new column sits on `wh_movement_lines`, which keeps its row security and has no write right for `pmis_app`.
 
 ## Not run

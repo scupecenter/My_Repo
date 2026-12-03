@@ -167,7 +167,7 @@ export const useRegisterSaveWarnings = (key: string, siteId: string | null | und
 
 export type OrderLine = S['OrderLine'];
 
-/** GET /registers/procurement/{id}/lines: the lines (qty, unit cost) of an approved order (1630). */
+/** GET /registers/procurement/{id}/lines: the lines (qty, unit cost) of an approved order (1663). */
 export const useOrderLines = (entityId: string | null | undefined, enabled = true) =>
   useQuery({
     queryKey: ['order-lines', entityId], enabled: enabled && !!entityId,

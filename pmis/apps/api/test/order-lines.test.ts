@@ -7,7 +7,7 @@ import { G, PROC, approveFlex, createRec, team } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 1630 (RULE-59, contract 0.15.1630): the lines of a Procurement order (quantity and unit cost per item), the source of the receive prefill.
+ * Migration 1663 (RULE-59, contract 0.15.1663): the lines of a Procurement order (quantity and unit cost per item), the source of the receive prefill.
  * GET / PUT /registers/procurement/{entity_id}/lines. Region 8, register-cell lock 770103.
  */
 let app: NestExpressApplication;
@@ -48,7 +48,7 @@ async function makeItem(tag: string): Promise<string> {
   return res.body.id as string;
 }
 
-describe('Procurement order lines (1630)', () => {
+describe('Procurement order lines (1663)', () => {
   it('saves and lists the lines; a kept row bumps its version; the save is validated and audited', async () => {
     const { proc, entityId } = await approvedOrder();
     const item = await makeItem('A');

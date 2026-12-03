@@ -9,7 +9,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
-/** 1630 (RULE-59): the Receive dialog names an approved order and starts a receipt line with the order's unit cost (editable);
+/** 1663 (RULE-59): the Receive dialog names an approved order and starts a receipt line with the order's unit cost (editable);
  * the order lines are listed and replaced through GET / PUT /registers/procurement/{id}/lines. */
 const ORDER = 'a0000000-0000-4000-8000-000000000001'; // PR-2026-014 (approved, active)
 const ANT = 'b0000000-0000-4000-8000-000000000001'; // ANT-900
