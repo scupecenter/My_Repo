@@ -305,3 +305,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-12-03 (U-24, migration 4812): one event writer. `log_event` (streams audit and gate into audit_log through log_audit_write, others refused) and `log_streams`. No table, no key, chain unchanged. Spec docs/plans/specs/u24-log-event.md.
 - 2026-12-03 (U-24 reader, migration 4818, contract 0.15.4818): view `log_gate_stream`, the two gate histories in the audit row shape (security invoker, read only). The reader route unions it in its own change.
+- 2026-12-03 (U-24 reader step 2, migration 4823, contract 0.15.4823): `GET /audit-log/gate-events` and `/export`, the gate stream with the Audit Log reader and export right and scope (`log_gate_read`, `log_gate_count`). No key. Gate writers stay as they are.

@@ -34,6 +34,8 @@ export const PRESENCE_MINUTES = 5;
 /** Rows per log export file (owner answer Q170): a larger export is refused with 422 `too_many_rows`, never cut. */
 const SEVERITIES = ['info', 'low', 'medium', 'high', 'critical'] as const;
 
+type GateRow = { at: Date; at_text: string; action: string; entity_type: string; entity_id: string; site_id: string | null; region_id: number | null; module_key: string; actor_id: string | null; detail: Record<string, unknown> | null };
+
 type UserRef = { id: string; display_name: string; employee_id: string | null } | null;
 
 const csvCell = (v: unknown): string => {
@@ -249,6 +251,44 @@ export class LogsService {
     // N-092 (0899): a served audit-log page is an 'audit' who-viewed row when that type is on.
     await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('audit'::text, 'list'::text, NULL::uuid, NULL::int)`);
     return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
+  }
+
+  // ------------------------------------------------------------------ gate stream (U-24, migration 4823)
+  private gateFilters(q: Query): Record<string, unknown> {
+    const f = filters(q, ['from', 'to', 'site_id', 'region_id', 'entity_type', 'action', 'q']);
+    if (f.entity_type !== undefined && f.entity_type !== 'site_gate' && f.entity_type !== 'wh_gate') throw fieldError('/entity_type', 'entity_type is site_gate or wh_gate.');
+    return f;
+  }
+
+  /** The gate histories (site gates and warehouse gate passes) as audit-shaped rows, for the people who read the Audit Log, by the same scope. */
+  async gateList(q: Query) {
+    const limit = parseLimit(q.limit);
+    const c = decodeCursor(oneParam(q, 'cursor'), 2);
+    if (c && !TS_RE.test(String(c[0]))) throw problems.badRequest('The cursor is not valid.');
+    const f = { ...this.gateFilters(q), ...(c ? { cursor_at: String(c[0]), cursor_id: String(c[1]) } : {}) };
+    const rows = await this.db.tx.$queryRaw<GateRow[]>(Prisma.sql`SELECT g.*, log_ts_text(g.at) AS at_text FROM log_gate_read(${JSON.stringify(f)}::jsonb, ${limit + 1}::int) g`);
+    const items = rows.map((r) => ({ stream: 'gate', at: r.at_text, action: r.action, entity_type: r.entity_type, entity_id: r.entity_id, site_id: r.site_id, region_id: r.region_id,
+      module_key: r.module_key, actor_id: r.actor_id, detail: r.detail ?? null, cursor_ts: r.at_text }));
+    return this.page(items, limit, (l) => [l.cursor_ts, l.entity_id]);
+  }
+
+  /** One CSV of the gate stream for the filters (same export right as the Audit Log, same row cap: above it the export is refused with the count, never cut). */
+  async gateExport(auth: AuthContext, q: Query) {
+    await this.requireExport(auth, 'audit_export');
+    const f = this.gateFilters(q);
+    const total = Number((await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`SELECT log_gate_count(${JSON.stringify(f)}::jsonb) AS n`))[0]?.n ?? 0);
+    if (total > this.exportMaxRows) {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('audit_log.export_refused', 'gate_stream', NULL, NULL, ${JSON.stringify({ filters: f, matching_rows: total, max_rows: this.exportMaxRows })}::jsonb, NULL)`);
+      throw new ProblemException(422, 'too_many_rows', { detail: `${total} rows match, more than ${this.exportMaxRows} per file. Narrow the filters.`, extra: { row_count: total, max_rows: this.exportMaxRows },
+        errors: [{ path: '/from', code: 'too_many_rows', message: 'Choose a shorter period or more filters.' }], commit: true });
+    }
+    const rows = await this.db.tx.$queryRaw<GateRow[]>(Prisma.sql`SELECT g.*, log_ts_text(g.at) AS at_text FROM log_gate_read(${JSON.stringify({ ...f, no_audit: true })}::jsonb, ${this.exportMaxRows}::int) g`);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('audit_log.export_done', 'gate_stream', NULL, NULL, ${JSON.stringify({ filters: f, rows: rows.length })}::jsonb, NULL)`);
+    const header = ['at', 'action', 'entity_type', 'entity_id', 'site_id', 'region_id', 'module_key', 'actor_id', 'detail'];
+    const lines = rows.map((r) => [r.at_text, r.action, r.entity_type, r.entity_id, r.site_id, r.region_id, r.module_key, r.actor_id, r.detail]);
+    const csv = '\ufeff' + [header, ...lines].map((l) => l.map(csvCell).join(',')).join('\r\n') + '\r\n';
+    const name = `GSDN_GateStream_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
+    return { file: new StreamableFile(Buffer.from(csv, 'utf8'), { type: 'text/csv; charset=utf-8', disposition: attachmentHeader(name) }), headers: {} as Record<string, string> };
   }
 
   // ------------------------------------------------------------------ field changes
