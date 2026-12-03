@@ -24,7 +24,6 @@ export class WarehouseBinsController {
     return this.svc.saveStoreBin(itemId, storeId, body);
   }
 
-  }
 
   @Get("settings/warehouse-bins")
   setting() {
