@@ -18,6 +18,10 @@ import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
+import { WhInboundSettingsCard } from './WhInboundSettings';
+import { WhAsnSettingsCard } from './WhAsnSettings';
+import { WhInspectionSettingsCard } from './WhInspectionSettings';
+import { WhPackingSettingsCard } from './WhPackingSettings';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
 
 type Dlg =
@@ -53,6 +57,7 @@ function RegisterColumnsTabs({ register }: { register: string }) {
         </button>
       </div>
       {tab === 'structure' ? <StructureChangesTab register={register} /> : <RegisterColumnsOf />}
+      {register === 'warehouse' && tab === 'columns' && <><WhInboundSettingsCard /><WhPackingSettingsCard /><WhInspectionSettingsCard /><WhAsnSettingsCard /></>}
     </div>
   );
 }

@@ -654,7 +654,86 @@ const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scope
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+/** Warehouse inbound chain P1 (contract 0.15.3240): the setting warehouse.inbound (on by default) and an empty completeness report. */
+let whiState = { version: 0, enabled: true, required: ['shipment_no', 'invoice_no', 'bol_awb_no'] as string[] };
+const whiView = () => ({ ...whiState, fields: ['shipment_no', 'invoice_no', 'bol_awb_no', 'ship_date'], updated_at: null, updated_by: null, can_edit: isAdmin() });
+
+/** Warehouse inbound chain P2 (contract 0.15.3250): the setting warehouse.packing (on by default) and an empty shipment list. */
+let whpState = { version: 0, enabled: true, retro_serials: true, pallet_types: ['Wooden', 'Plastic', 'Metal', 'Carton'] as string[] };
+const whpView = () => ({ ...whpState, updated_at: null, updated_by: null, can_edit: isAdmin() });
+
+let whInspState = { version: 1, enabled: false, inspect_retro: false, reject_reasons: ['Damaged', 'Wrong item'] };
+const whInspView = () => ({ enabled: whInspState.enabled, inspect_retro: whInspState.inspect_retro, reject_reasons: whInspState.reject_reasons, version: whInspState.version, can_edit: true, updated_at: null, updated_by: null });
+let whaState = { version: 1, enabled: false, tolerance_pct: 0 };
+const whaView = () => ({ ...whaState, can_edit: true, updated_at: null, updated_by: null });
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ warehouse ASN (contract 0.15.3450)
+  http.get(`${B}/warehouse/inbound/asn-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whaView(), tag(whaState.version)); }),
+  http.put(`${B}/warehouse/inbound/asn-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whaState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; tolerance_pct?: number; reason?: string };
+    if (typeof b.enabled !== 'boolean' || typeof b.tolerance_pct !== 'number' || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    whaState = { version: whaState.version + 1, enabled: b.enabled, tolerance_pct: b.tolerance_pct };
+    return HttpResponse.json(whaView(), tag(whaState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/asn`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [] }); }),
+  http.get(`${B}/warehouse/inbound/asn-variance`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [], variances: 0 }); }),
+  // ------------------------------------------------------------------ warehouse receipt inspection (contract 0.15.3430)
+  http.get(`${B}/warehouse/inbound/inspection-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whInspView(), tag(whInspState.version)); }),
+  http.put(`${B}/warehouse/inbound/inspection-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whInspState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; inspect_retro?: boolean; reject_reasons?: string[]; reason?: string };
+    if (typeof b.enabled !== 'boolean' || typeof b.inspect_retro !== 'boolean' || !Array.isArray(b.reject_reasons) || (b.reason ?? '').trim().length < 3) return fields({ path: '/enabled', code: 'invalid' });
+    whInspState = { version: whInspState.version + 1, enabled: b.enabled, inspect_retro: b.inspect_retro, reject_reasons: b.reject_reasons };
+    return HttpResponse.json(whInspView(), tag(whInspState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/inspections`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: whInspState.enabled, items: [] }); }),
+  // ------------------------------------------------------------------ warehouse packs and pallets (contract 0.15.3250)
+  http.get(`${B}/warehouse/inbound/packing-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whpView(), tag(whpState.version)); }),
+  http.put(`${B}/warehouse/inbound/packing-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whpState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; retro_serials?: boolean; pallet_types?: string[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (typeof b.retro_serials !== 'boolean') errs.push({ path: '/retro_serials', code: 'invalid' });
+    if (!Array.isArray(b.pallet_types)) errs.push({ path: '/pallet_types', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    whpState = { version: whpState.version + 1, enabled: b.enabled!, retro_serials: b.retro_serials!, pallet_types: b.pallet_types! };
+    return HttpResponse.json(whpView(), tag(whpState.version));
+  }),
+  http.get(`${B}/warehouse/item-lookup`, ({ request }) => { const g = guard(); if (g) return g; const c = new URL(request.url).searchParams.get('code') ?? ''; return c === 'UNKNOWN' ? HttpResponse.json({ type: 'about:blank', title: 'Not found', status: 404 }, { status: 404 }) : HttpResponse.json({ item_id: '00000000-0000-4000-8000-000000000001', item_code: c, via: 'code' }); }),
+  http.post(`${B}/warehouse/movements`, async ({ request }) => { const g = guard(); if (g) return g; const b = (await request.json()) as { doc_no?: string }; return HttpResponse.json({ id: '00000000-0000-4000-8000-0000000000aa', doc_no: b.doc_no ?? 'PL-WH-0001', kind: 'receipt', status: 'pending', lines: [] }, { status: 201 }); }),
+  http.post(`${B}/warehouse/inbound/import`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { dry_run?: boolean; rows: { doc_no?: string }[] };
+    const key = b.rows[0]?.doc_no ?? 'ship:|';
+    return HttpResponse.json({ dry_run: !!b.dry_run, created: b.dry_run ? 0 : 1, failed: 0, ok: b.dry_run ? 1 : 0, groups: [{ key, doc_no: b.rows[0]?.doc_no ?? null, rows: b.rows.length, status: b.dry_run ? 'ok' : 'created', errors: [] }] });
+  }),
+  http.get(`${B}/warehouse/items/:id/variants`, () => { const g = guard(); if (g) return g; return HttpResponse.json([]); }),
+  http.get(`${B}/warehouse/inbound/shipments`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  // ------------------------------------------------------------------ warehouse inbound shipment data (contract 0.15.3240)
+  http.get(`${B}/warehouse/inbound/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whiView(), tag(whiState.version)); }),
+  http.put(`${B}/warehouse/inbound/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, whiState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; required?: string[]; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (!Array.isArray(b.required)) errs.push({ path: '/required', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    whiState = { version: whiState.version + 1, enabled: b.enabled!, required: b.required! };
+    return HttpResponse.json(whiView(), tag(whiState.version));
+  }),
+  http.get(`${B}/warehouse/inbound/report`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: whiState.enabled, required: whiState.required, total: 0, incomplete: 0, items: [] }); }),
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

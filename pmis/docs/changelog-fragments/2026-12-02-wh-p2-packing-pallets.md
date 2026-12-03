@@ -1,0 +1,1 @@
+WH-P2: Packs and pallets on receipt lines, serial box number from the pack, item variants as aliases of one primary code, retro serials, and the shipment view with parent and part totals. Optional, ON by default. Migration 3250, contract 0.15.3250. New tables warehouse_item_variants and wh_line_packs.

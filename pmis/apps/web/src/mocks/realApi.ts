@@ -412,6 +412,30 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/warehouse/rma'],
   ['post', '/warehouse/rma/:id/status'],
   ['get', '/warehouse/config-gaps'],
+  // Contract 0.15.3240 (migration 3240; apps/api: warehouse-inbound): the inbound shipment setting and the completeness report.
+  ['get', '/warehouse/inbound/settings'],
+  ['put', '/warehouse/inbound/settings'],
+  ['get', '/warehouse/inbound/report'],
+  // Contract 0.15.3250 (migration 3250): packs and pallets setting, shipments, item variants.
+  ['get', '/warehouse/inbound/inspection-settings'],
+  ['put', '/warehouse/inbound/inspection-settings'],
+  ['get', '/warehouse/inbound/inspections'],
+  ['post', '/warehouse/inbound/inspections/:line_id'],
+  ['get', '/warehouse/inbound/asn-settings'],
+  ['put', '/warehouse/inbound/asn-settings'],
+  ['get', '/warehouse/inbound/asn'],
+  ['put', '/warehouse/inbound/asn/:shipment_no'],
+  ['get', '/warehouse/inbound/asn-variance'],
+  ['get', '/warehouse/inbound/packing-settings'],
+  ['put', '/warehouse/inbound/packing-settings'],
+  ['get', '/warehouse/inbound/shipments'],
+  ['get', '/warehouse/inbound/shipments/:entity_id'],
+  ['get', '/warehouse/inbound/packing-problems'],
+  ['get', '/warehouse/items/:id/variants'],
+  ['put', '/warehouse/items/:id/variants'],
+  ['get', '/warehouse/item-lookup'],
+  // Contract 0.15.3380: the bulk retro import of receipts.
+  ['post', '/warehouse/inbound/import'],
   // Contract 0.13.1 (follow-up B, Q270, migration 0067): the quarantine exit documents.
   ['post', '/warehouse/quarantine-exits'],
   // FR-8 (migration 1097): the scheduler registry (Logs > Job runs) and the settings registry.
