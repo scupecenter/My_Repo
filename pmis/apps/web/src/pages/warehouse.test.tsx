@@ -150,6 +150,20 @@ describe('Warehouse movements and stock', () => {
     expect(within(screen.getByTestId('wh-mv-DN-2026-0099')).getByRole('link')).toHaveAttribute('href', expect.stringContaining('/registers/warehouse?record='));
   });
 
+  it('FINAL-H4: the Flow tab lists BOQ, received, issued, returned and installed per item and marks the differences', async () => {
+    await signIn('pm');
+    show('/warehouse', 'en');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-flow'));
+    expect(await screen.findByTestId('wh-flow-table')).toBeInTheDocument();
+    expect(screen.getByTestId('wh-flow-count')).toHaveTextContent('1/2');
+    expect(within(screen.getByTestId('wh-flow-table')).getByText('Ordered')).toBeInTheDocument();
+    const row = screen.getByTestId('wh-flow-CBL-01');
+    expect(row).toHaveTextContent('1,200');
+    expect(row.getAttribute('title')).toContain('received more than the BOQ');
+    expect(screen.getByTestId('wh-flow-ODF-02').getAttribute('title')).toBeNull();
+  });
+
   it('shows the stock balance', async () => {
     await signIn('pm');
     show('/warehouse', 'ar');
