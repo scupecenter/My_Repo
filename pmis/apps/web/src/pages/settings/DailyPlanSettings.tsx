@@ -60,7 +60,9 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
 export function DailyPlanSettings() {
   const { t } = useTranslation();
   const q = useDailyPlanSettings();
-  if (!q.data) return <p className="text-mute" data-testid="dps-loading">{q.isError ? errText(q.error, t) : t('common.loading')}</p>;
+  if (!q.data) return q.isError
+    ? <p role="alert" className="text-mute" data-testid="dps-loading">{errText(q.error, t)}</p>
+    : <p className="text-mute" data-testid="dps-loading">{t('common.loading')}</p>;
   return <DailyPlanForm data={q.data} />;
 }
 
