@@ -31,7 +31,7 @@ async function loadDraft(db: PgClient): Promise<void> {
   for (const r of draftRows()) {
     await db.query(
       `INSERT INTO staff_registry (employee_id, name_en, name_ar, email, phone, position, team, main_role, region, status, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, lower($7), nullif($8, ''), $9, $10, nullif($11, '')) ON CONFLICT DO NOTHING`,
+       VALUES ($1, $2, $3, $4, $5, $6, lower($7), nullif($8, ''), coalesce(public.staff_region_normalise($9), $9), $10, nullif($11, '')) ON CONFLICT DO NOTHING`,
       [r.employee_id, r.name_en, r.name_ar, r.email, r.phone, r.position, r.team, r.main_role, r.region, r.status, r.notes],
     );
   }
@@ -109,7 +109,7 @@ describe('GET /staff-registry/{employee_id}: the hover card', () => {
     expect(r.status).toBe(200);
     expect(etag(r)).toBe('"1"');
     expect(r.body).toEqual({
-      employee_id: row.id, name_en: `Test Staff ${row.id}`, name_ar: 'موظف تجريبي', position: 'Site Engineer (CW)', team: 'cw', region: 'Tripoli',
+      employee_id: row.id, name_en: `Test Staff ${row.id}`, name_ar: 'موظف تجريبي', position: 'Site Engineer (CW)', team: 'cw', region: 'Region 1',
       status: 'active', email: row.email, phone: row.phone, hidden_fields: [], version: 1,
     });
     expect((await new Api(app).raw('get', `/staff-registry/${row.id}`)).status).toBe(401);
@@ -129,7 +129,7 @@ describe('GET /staff-registry/{employee_id}: the hover card', () => {
     expect(draftRows()).toHaveLength(25);
     const seeded = await db.query(`SELECT count(*)::int AS n FROM staff_registry WHERE employee_id < '2000' AND email LIKE '%@example.com'`);
     expect(seeded.rows[0].n).toBe(25);
-    expect((await card(plain, '1104')).body).toMatchObject({ name_en: 'Demo User 04', status: 'inactive', team: 'none', region: 'Benghazi' });
+    expect((await card(plain, '1104')).body).toMatchObject({ name_en: 'Demo User 04', status: 'inactive', team: 'none', region: 'Region 5' });
     expect((await card(plain, '1203')).body).toMatchObject({ team: 'cw', name_ar: 'مستخدم تجريبي 05' });
   });
 });
@@ -249,19 +249,19 @@ describe('PATCH /staff-registry/{employee_id}', () => {
   it('edits a row with a reason, the step-up and If-Match; audited with before and after; never in the System Log', async () => {
     const row = await freeRow(db);
     const newPhone = `+218 92 ${String(randomInt(0, 1000)).padStart(3, '0')} ${String(randomInt(0, 10000)).padStart(4, '0')}`;
-    const r = await patch(allDelegate, row.id, { name_en: 'Renamed Staff', phone: newPhone, team: 'both', region: 'Sebha', notes: 'moved', reason: REASON }, '"1"');
+    const r = await patch(allDelegate, row.id, { name_en: 'Renamed Staff', phone: newPhone, team: 'both', region: 'Sebha', notes: 'moved', reason: REASON }, '"1"'); // an old name is accepted and stored generic
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ name_en: 'Renamed Staff', phone: newPhone, team: 'both', region: 'Sebha', notes: 'moved', version: 2, updated_by: { id: allDelegate.user.id } });
+    expect(r.body).toMatchObject({ name_en: 'Renamed Staff', phone: newPhone, team: 'both', region: 'Region 7', notes: 'moved', version: 2, updated_by: { id: allDelegate.user.id } });
     const a = await db.query(`SELECT before, after, reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'staff_registry.updated' AND entity_id = $1`, [row.id]);
     expect(a.rows).toHaveLength(1);
     expect(a.rows[0]).toMatchObject({ reason: REASON, actor_id: allDelegate.user.id });
-    expect(a.rows[0].before).toMatchObject({ phone: row.phone, name_en: `Test Staff ${row.id}`, region: 'Tripoli' });
-    expect(a.rows[0].after).toMatchObject({ phone: newPhone, name_en: 'Renamed Staff', region: 'Sebha' });
+    expect(a.rows[0].before).toMatchObject({ phone: row.phone, name_en: `Test Staff ${row.id}`, region: 'Region 1' });
+    expect(a.rows[0].after).toMatchObject({ phone: newPhone, name_en: 'Renamed Staff', region: 'Region 7' });
     const sys = await db.query(`SELECT count(*)::int AS n FROM system_log WHERE message LIKE $1 OR context::text LIKE $1 OR message LIKE $2 OR context::text LIKE $2`,
       [`%${newPhone}%`, `%${row.email}%`]);
     expect(sys.rows[0].n).toBe(0);
     // nothing changes: same version, no audit row
-    const same = await patch(admin, row.id, { region: 'Sebha', reason: REASON }, '"2"');
+    const same = await patch(admin, row.id, { region: 'Region 7', reason: REASON }, '"2"');
     expect(same.status).toBe(200);
     expect(same.body.version).toBe(2);
   });
@@ -287,6 +287,7 @@ describe('PATCH /staff-registry/{employee_id}', () => {
       [{ email: 'not-an-email', reason: REASON }, '/email'],
       [{ team: 'CW', reason: REASON }, '/team'],
       [{ region: 'Misrata', reason: REASON }, '/region'],
+      [{ region: 'Region 99', reason: REASON }, '/region'],
       [{ hidden_fields: ['position'], reason: REASON }, '/hidden_fields/0'],
       [{ name_ar: 'x', reason: REASON }, '/name_ar'],
     ];
@@ -304,6 +305,22 @@ describe('PATCH /staff-registry/{employee_id}', () => {
     expect(JSON.stringify(dupEmail.body)).not.toContain(other.email);
     const still = await db.query('SELECT version, position FROM staff_registry WHERE employee_id = $1', [row.id]);
     expect(still.rows[0]).toEqual({ version: 1, position: 'Site Engineer (CW)' });
+  });
+
+  it('generic regions (migration 2782): an old name or code is stored as Region N, All stays, and only the generic form is stored', async () => {
+    const row = (await db.query<{ employee_id: string }>(`SELECT employee_id FROM staff_registry WHERE region = 'Region 1' ORDER BY employee_id LIMIT 1`)).rows[0];
+    expect(row).toBeTruthy();
+    const norm = async (v: string) => (await db.query<{ n: string | null }>(`SELECT public.staff_region_normalise($1) AS n`, [v])).rows[0]!.n;
+    expect(await norm('Tripoli')).toBe('Region 1');
+    expect(await norm('TRIPOLI')).toBe('Region 1');
+    expect(await norm('wm')).toBe('Region 3');
+    expect(await norm('Region 4')).toBe('Region 4');
+    expect(await norm('All')).toBe('All');
+    expect(await norm('Region 99')).toBeNull();
+    expect(await norm('Misrata')).toBeNull();
+    // nothing in the table is left on an old name, and the table refuses one
+    expect((await db.query(`SELECT 1 FROM staff_registry WHERE region NOT IN ('All') AND region !~ '^Region [0-9]{1,2}$'`)).rowCount).toBe(0);
+    await expect(db.query(`UPDATE staff_registry SET region = 'Tripoli' WHERE employee_id = $1`, [row!.employee_id])).rejects.toThrow();
   });
 
   it('links the row to the account that holds the same employee ID', async () => {

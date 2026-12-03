@@ -156,3 +156,20 @@ SELECT CASE
   WHEN (SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.staff_registry'::regclass AND tgname IN ('staff_registry_no_delete', 'staff_registry_no_truncate')) <> 2 THEN 'no-delete triggers'
   ELSE 'ok' END;
 -- @end
+
+-- @case SR-15
+-- @title Generic regions (migration 2782): the old names and codes normalise to Region N, All stays, an unknown value is refused, the table accepts only the generic form, and the helper is not open to PUBLIC
+-- @category staff-registry
+-- @expect output ok
+SELECT CASE
+  WHEN public.staff_region_normalise('Tripoli') IS DISTINCT FROM 'Region 1' THEN 'tripoli'
+  WHEN public.staff_region_normalise('ZAWIA') IS DISTINCT FROM 'Region 4' THEN 'zawia code'
+  WHEN public.staff_region_normalise('All') IS DISTINCT FROM 'All' THEN 'all'
+  WHEN public.staff_region_normalise('Region 2') IS DISTINCT FROM 'Region 2' THEN 'generic stays'
+  WHEN public.staff_region_normalise('Region 99') IS NOT NULL THEN 'unknown region id'
+  WHEN public.staff_region_normalise('Misrata') IS NOT NULL THEN 'unknown name'
+  WHEN EXISTS (SELECT 1 FROM staff_registry WHERE region <> 'All' AND region !~ '^Region [0-9]{1,2}$') THEN 'an old name is stored'
+  WHEN has_function_privilege('public', 'public.staff_region_normalise(text)', 'EXECUTE') THEN 'PUBLIC'
+  WHEN NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'staff_registry_region_check' AND pg_get_constraintdef(oid) LIKE '%Region [0-9]%') THEN 'check'
+  ELSE 'ok' END;
+-- @end
