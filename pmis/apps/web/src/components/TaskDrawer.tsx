@@ -29,6 +29,7 @@ import { ChangeDiff } from './logs/ChangeDiff';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
+import { LabelPicker } from './LabelPicker';
 
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
@@ -135,6 +136,7 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
         <div {...panelProps('data', tab)} className="space-y-4">
         {/* item 17 widened: the same soft "… is editing" notice as the register record editor, on the task record */}
         {edit && <EditingNotice kind="task" id={task.id} editing={edit} testid="task-editing-notice" />}
+        <div data-testid="drawer-labels"><LabelPicker kind="task" refId={task.id} /></div>
         <section aria-label={t('grid.ball')}>
           <div className="mb-1 text-sm text-mute">{t('grid.ball')}</div>
           <Holders holders={task.ball_in_court?.holders ?? []} />
