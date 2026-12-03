@@ -184,7 +184,8 @@ export class RegistersController {
 
   @Post(':key/records/:id/comments')
   @HttpCode(201)
-  addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown) {
-    return this.registers.addComment(auth, key, id, body);
+  addComment(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Body() body: unknown, @Headers('idempotency-key') idemKey: string | undefined) {
+    // 1406 (idempotency audit): a queued note replayed after a lost answer is stored once.
+    return this.idem.run(auth.user.id, `addRecordComment:${key}:${id}`, idemKey, body ?? null, () => this.registers.addComment(auth, key, id, body));
   }
 }
