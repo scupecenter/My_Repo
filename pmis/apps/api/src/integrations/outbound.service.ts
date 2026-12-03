@@ -8,6 +8,8 @@ import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
 import { parseIfMatch } from "../common/etag";
 import { problems } from "../common/problem";
+import { LoopHandle, startLoop } from "../common/loop";
+import { limit } from "../ops/ops-limits";
 import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
@@ -15,7 +17,6 @@ import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
 
-const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
 
 /** True for an address a webhook must never reach: loopback, private, link-local, unspecified, multicast, carrier-grade NAT, unique-local. */
@@ -76,7 +77,7 @@ interface OverviewJson {
 @Injectable()
 export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("outbound");
-  private timer: NodeJS.Timeout | undefined;
+  private timer: LoopHandle | undefined;
   private busy: Promise<unknown> | null = null;
 
   constructor(
@@ -88,12 +89,11 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.processQueue(), EVERY_MS);
-    this.timer.unref();
+    this.timer = startLoop(() => limit('jobs.outbound_seconds') * 1000, () => void this.processQueue());
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
+    this.timer?.stop();
     this.timer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
   }
