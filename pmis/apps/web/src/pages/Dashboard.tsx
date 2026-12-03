@@ -1,4 +1,5 @@
 import { CardToolsHost } from "@/components/CardTools";
+import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
@@ -74,6 +75,7 @@ import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
+import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
@@ -1591,6 +1593,12 @@ export function Dashboard() {
                   <PinnedViewsCard />
                 </>
               ),
+              pinned_cards: (
+                <>
+                  {/* pin proposal item 6: the caller's pinned dashboard cards, ordered and unpinned here */}
+                  <PinnedCardsCard />
+                </>
+              ),
               ops_scurve: (
                 <>
                   {/* owner approval 2026-11-26, item 2: planned vs actual of the saved weekly snapshots, weekly velocity and the 100% forecast */}
@@ -1857,6 +1865,7 @@ export function Dashboard() {
                         </div>
                       </div>
                     </section>
+                    <OnAirBoardCard />
                     {mileKpi("MS4", "rfi")}
                     {d.headline.on_air ? (
                       <Kpi
@@ -2939,6 +2948,13 @@ export function Dashboard() {
               labelOf: Object.fromEntries((dashSettings.data?.catalogue.cards ?? []).map((c) => [c.code, (i18n.language === "ar" && c.label_ar) || c.label_en])),
               onSpan: (code, n) => setWidthDraft({ ...(widthDraft ?? myLayouts.data?.[tab]?.widths ?? {}), [code]: n }),
             },
+            (code) =>
+              code === "pinned_cards" ? null : (
+                <CardPinToggle
+                  code={code}
+                  label={((i18n.language === "ar" && dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_ar) || dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_en) ?? code}
+                />
+              )
           )}
           </div>
         </>
@@ -3027,6 +3043,7 @@ function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
   frame: { widths: Record<string, number> | undefined; editing: boolean; labelOf: Record<string, string>; onSpan: (code: string, span: number) => void },
+  pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = layout?.half ?? [];
@@ -3038,6 +3055,7 @@ function orderBlocks(
   const cards = codes.map((code) => {
     const frameEl = (
       <CardFrame key={code} code={code} label={frame.labelOf[code] ?? code} span={spanFor(code)} editing={frame.editing} onSpan={(n) => frame.onSpan(code, n)}>
+        {pinFor?.(code)}
         {blocks[code]}
       </CardFrame>
     );

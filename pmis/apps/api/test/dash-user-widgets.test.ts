@@ -121,8 +121,8 @@ describe("per-user dashboard widgets (contract 0.15.585)", () => {
     const ap = await a.api.call("post", `/me/dashboard-templates/${made.body.id}/apply`);
     expect(ap.status).toBe(200);
     expect(ap.body.tabs.pmo).toEqual({ order: ["sla"], half: [], sections: {}, hidden: ["regions"], widths: {}, version: 1 });
-    expect(ap.body.tabs.te).toEqual({ order: [], half: [], sections: {}, hidden: ["counters"], version: 1 });
-    expect(ap.body.tabs.cw).toEqual({ order: ["headline"], half: [], sections: {}, hidden: [], version: 1 });
+    expect(ap.body.tabs.te).toEqual({ order: [], half: [], sections: {}, hidden: ["counters"], widths: {}, version: 1 });
+    expect(ap.body.tabs.cw).toEqual({ order: ["headline"], half: [], sections: {}, hidden: [], widths: {}, version: 1 });
     expect((await a.api.call("post", `/me/dashboard-templates/${made.body.id}/apply`)).body.tabs.pmo.version).toBe(2);
 
     // a card the catalogue no longer has is dropped when an old template is applied
