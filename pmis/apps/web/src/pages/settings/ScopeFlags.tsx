@@ -5,6 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { fieldErrors } from '@/lib/fields';
 
 /**
@@ -13,18 +14,25 @@ import { fieldErrors } from '@/lib/fields';
  * Scenario rules at once. A flag is hidden, never deleted.
  */
 export function ScopeFlags() {
+  const q = useScopeFlags();
+  if (!q.data) return <section className="card p-4" data-testid="page-scope-flags"><QueryFallback queries={[q]} testid="sf-loading" /></section>;
+  return <ScopeFlagsForm data={q.data} />;
+}
+
+function ScopeFlagsForm({ data }: { data: NonNullable<ReturnType<typeof useScopeFlags>['data']> }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const q = useScopeFlags(), save = useSaveScopeFlags();
+  const save = useSaveScopeFlags();
   const [rows, setRows] = useState<ScopeFlag[] | null>(null);
   const [open, setOpen] = useState(false);
   const [n, setN] = useState({ code: '', label_en: '', label_ar: '', cols: [] as string[] });
-  if (!q.data) return <section className="card p-4" data-testid="page-scope-flags"><QueryFallback queries={[q]} testid="sf-loading" /></section>;
-  const list = rows ?? q.data.flags;
-  const can = q.data.can_edit;
+  const list = rows ?? data.flags;
+  const can = data.can_edit;
   const errs = fieldErrors(save.error);
   const set = (code: string, p: Partial<ScopeFlag>) => setRows(list.map((x) => (x.code === code ? { ...x, ...p } : x)));
-  const body = (reason: string) => ({ version: q.data.version, body: { reason, flags: list } });
+  const body = (reason: string) => ({ version: data.version, body: { reason, flags: list } });
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: can, dirty: !!rows, saving: save.isPending, saveTestId: 'sf-save', onSave: () => setOpen(true), onDiscard: () => setRows(null) });
   const addable = /^[a-z][a-z0-9_]{1,40}$/.test(n.code) && n.label_en.trim() !== '' && n.cols.length > 0 && !list.some((x) => x.code === n.code);
   return (
     <section className="card space-y-3 p-4" data-testid="page-scope-flags">
@@ -54,7 +62,7 @@ export function ScopeFlags() {
           <input className="input" dir="rtl" placeholder="التسمية" disabled={!can} data-testid="sf-new-ar" value={n.label_ar} onChange={(e) => setN({ ...n, label_ar: e.target.value })} />
         </div>
         <div className="flex flex-wrap gap-3">
-          {q.data.site_columns.map((c) => (
+          {data.site_columns.map((c) => (
             <label key={c} className="flex items-center gap-1 text-sm">
               <input type="checkbox" disabled={!can} data-testid={`sf-new-col-${c}`} checked={n.cols.includes(c)}
                 onChange={(e) => setN({ ...n, cols: e.target.checked ? [...n.cols, c] : n.cols.filter((x) => x !== c) })} />{t(`scopeFlags.cols.${c}`, { defaultValue: c })}
@@ -66,8 +74,8 @@ export function ScopeFlags() {
           {t('scopeFlags.add')}</button>
       </fieldset>
       {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
-      <p className="mono text-xs text-mute" data-testid="sf-version">{t('scopeMatch.version', { version: q.data.version })}</p>
-      <button className="btn btn-accent" data-testid="sf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <p className="mono text-xs text-mute" data-testid="sf-version">{t('scopeMatch.version', { version: data.version })}</p>
+      {(inShell && can) ? null : <button className="btn btn-accent" data-testid="sf-save" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="sf-dialog" title={t('scopeFlags.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
