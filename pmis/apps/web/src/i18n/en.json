@@ -1171,7 +1171,8 @@
   "picker": {
     "search": "Search by name or ID (2+ characters)",
     "results": "Search results",
-    "none": "No match"
+    "none": "No match",
+    "error": "Search failed. Try again"
   },
   "userStatus": {
     "active": "Active",
