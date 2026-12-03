@@ -16,6 +16,7 @@ import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
 export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
@@ -106,12 +107,12 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
 
       <StudioCard title={t('studio.general')} testid="studio-card-general">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid="studio-name-en" disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></label>
-          <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid="studio-name-ar" disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+          <label className={lbl}>{t('wfe.name_en')}<PlainInput type="text" code="studio-name-en" value={en} onChange={(nv) => setEn(nv)} disabled={dis} extra={{ className: field, dir: "ltr", testid: "studio-name-en" }} /></label>
+          <label className={lbl}>{t('wfe.name_ar')}<PlainInput type="text" code="studio-name-ar" value={ar} onChange={(nv) => setAr(nv)} disabled={dis} extra={{ className: field, dir: "rtl", testid: "studio-name-ar" }} /></label>
           <label className={lbl}>{t('studio.milestone')}
             <select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
               {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
-          <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
+          <label className="flex min-h-11 items-center gap-2 self-end text-sm"><PlainInput type="yes_no" code="studio-counts" value={(counts) ? 'true' : ''} onChange={(nv) => setCounts((nv === 'true'))} disabled={dis} extra={{ className: "h-5 w-5", testid: "studio-counts" }} />{t('studio.counts_toward')}</label>
           <ClosingToggle c={c} task={task} />
         </div>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-general-save" disabled={dis || !dirty || !en.trim()} title={dis ? why ?? undefined : undefined}
@@ -175,8 +176,8 @@ function Names({ en, ar, setEn, setAr, dis, prefix }: { en: string; ar: string; 
   const { t } = useTranslation();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid={`${prefix}-name-en`} disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></label>
-      <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid={`${prefix}-name-ar`} disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+      <label className={lbl}>{t('wfe.name_en')}<PlainInput type="text" code="field" value={en} onChange={(nv) => setEn(nv)} disabled={dis} extra={{ className: field, dir: "ltr", testid: `${prefix}-name-en` }} /></label>
+      <label className={lbl}>{t('wfe.name_ar')}<PlainInput type="text" code="field" value={ar} onChange={(nv) => setAr(nv)} disabled={dis} extra={{ className: field, dir: "rtl", testid: `${prefix}-name-ar` }} /></label>
     </div>
   );
 }
@@ -258,7 +259,7 @@ export function MilestoneForm({ c, code }: { c: Ctx; code: string }) {
       <StudioCard title={t('studio.general')} testid="studio-card-ms">
         <Names en={en} ar={ar} setEn={setEn} setAr={setAr} dis={dis} prefix="studio-ms" />
         <MasterLine col={masterCol(m)} testid="studio-ms-master" />
-        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-ms-cps" disabled={dis} checked={cps} onChange={(e) => setCps(e.target.checked)} />{t('studio.counts_in_status')}</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-ms-cps" value={(cps) ? 'true' : ''} onChange={(nv) => setCps((nv === 'true'))} disabled={dis} extra={{ className: "h-5 w-5", testid: "studio-ms-cps" }} />{t('studio.counts_in_status')}</label>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-ms-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('wfe.rename')}: ${code}`, run: (reason, cb) => c.W.msLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), counts_in_project_status: cps, reason }, cb) })}>{t('common.save')}</button></div>
       </StudioCard>

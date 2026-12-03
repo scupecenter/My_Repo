@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { GateCondition } from '@/api/workflowEditor';
 import { dateRefString, parseDateRef, SITE_DATES, TASK_DATES, type M, type P } from './model';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TYPES = ['task', 'milestone', 'permit', 'date_field', 'stop_work_blocks'] as const;
 
@@ -30,7 +31,7 @@ function DateRefInput({ value, onChange, tasks, prefix }: { value: string | unde
           {SITE_DATES.map((f) => <option key={f} value={f}>{t(`wfe.cond.f_${f}`)}</option>)}
         </select>
       )}
-      {d.kind === 'custom' && <input className={`${sel} w-32`} dir="ltr" aria-label={t('wfe.cond.custom_code')} placeholder="field_code" data-testid={`${prefix}-dcustom`} value={d.code} onChange={(e) => onChange(dateRefString({ kind: 'custom', code: e.target.value.toLowerCase() }))} />}
+      {d.kind === 'custom' && <PlainInput type="text" code="field" value={d.code} onChange={(nv) => onChange(dateRefString({ kind: 'custom', code: nv.toLowerCase() }))} extra={{ className: `${sel} w-32`, dir: "ltr", 'aria-label': t('wfe.cond.custom_code'), placeholder: "field_code", testid: `${prefix}-dcustom` }} />}
     </span>
   );
 }
@@ -74,7 +75,7 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
           )}
           {(c.type === 'permit' || c.type === 'stop_work_blocks') && (
             <>
-              <input className="input w-40" dir="ltr" list={`${prefix}-permits`} aria-label={t('wfe.condition_ref')} data-testid={`${prefix}-cref-${i}`} value={c.ref ?? ''} onChange={(e) => set(i, { ref: e.target.value })} />
+              <PlainInput type="text" code="field" value={c.ref ?? ''} onChange={(nv) => set(i, { ref: nv })} extra={{ className: "input w-40", dir: "ltr", list: `${prefix}-permits`, 'aria-label': t('wfe.condition_ref'), testid: `${prefix}-cref-${i}` }} />
               <datalist id={`${prefix}-permits`}>{permits.map((x) => <option key={x} value={x} />)}</datalist>
             </>
           )}
@@ -86,7 +87,7 @@ export function ConditionsEditor({ value, onChange, prefix, tasks, milestones, p
                   onChange={(e) => set(i, { offset_wd: Math.max(-365, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} /></label>
             </>
           )}
-          {c.type !== 'stop_work_blocks' && <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={c.accept_na ?? false} onChange={(e) => set(i, { accept_na: e.target.checked })} />{t('wfe.accept_na')}</label>}
+          {c.type !== 'stop_work_blocks' && <label className="flex items-center gap-1 text-xs"><PlainInput type="yes_no" code="field" value={(c.accept_na ?? false) ? 'true' : ''} onChange={(nv) => set(i, { accept_na: (nv === 'true') })} />{t('wfe.accept_na')}</label>}
           <button type="button" className={`btn ${quickAdd ? 'min-h-11 min-w-11' : ''}`} aria-label={t('common.remove')} onClick={() => onChange(value.filter((_, k) => k !== i))}><Trash2 size={14} aria-hidden /></button>
         </div>
       ))}

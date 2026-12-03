@@ -10,6 +10,7 @@ import { useErr } from '../wf/useErr';
 import { impactCounts, pendingChanges, type Change, type Struct } from './studioModel';
 import { StudioCard } from './StudioForms';
 import type { Ctx } from './studioCtx';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type OpenSites = 'new_only' | 'migrate_all' | 'later';
 const structOf = (v: WorkflowVersion | undefined): Struct | null => (v ? { milestones: v.milestones as Struct['milestones'], gates: v.gates as Struct['gates'], placements: v.placements as Struct['placements'] } : null);
@@ -130,9 +131,9 @@ export function StudioReview({ c, parent, parentSw, draftSw, frozen, onBack, onP
       </StudioCard>
 
       <StudioCard title={t('studio.confirm_title')} testid="studio-review-confirm">
-        <label className="block text-sm font-semibold">{t('common.reason')}<textarea className="input mt-1 min-h-16 font-normal" data-testid="studio-publish-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-        <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: ltr(`v${c.v.version}`) })}<input className="input mt-1 min-h-11 font-normal" dir="ltr" data-testid="studio-publish-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
-        {phrase && <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: ltr(phrase) })}<input className="input mt-1 min-h-11 font-normal" dir="ltr" data-testid="studio-publish-master" value={master} onChange={(e) => setMaster(e.target.value)} /></label>}
+        <label className="block text-sm font-semibold">{t('common.reason')}<PlainInput type="longtext" code="studio-publish-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input mt-1 min-h-16 font-normal", testid: "studio-publish-reason" }} /></label>
+        <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: ltr(`v${c.v.version}`) })}<PlainInput type="text" code="studio-publish-confirm" value={typed} onChange={(nv) => setTyped(nv)} extra={{ className: "input mt-1 min-h-11 font-normal", dir: "ltr", testid: "studio-publish-confirm" }} /></label>
+        {phrase && <label className="block text-sm font-semibold">{t('wfe.type_to_confirm', { text: ltr(phrase) })}<PlainInput type="text" code="studio-publish-master" value={master} onChange={(nv) => setMaster(nv)} extra={{ className: "input mt-1 min-h-11 font-normal", dir: "ltr", testid: "studio-publish-master" }} /></label>}
         <p className="text-xs text-mute" data-testid="studio-stepup-note">{t('studio.stepup_note')}</p>
         {error && <p role="alert" className="text-sm text-lateInk" data-testid="studio-publish-error">{error}</p>}
       </StudioCard>

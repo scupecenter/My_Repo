@@ -9,6 +9,7 @@ import { MenuPicker } from './StudioColumns';
 import { StudioCard } from './StudioForms';
 import type { StudioSel } from './studioModel';
 import { nextColumnLetter } from './studioModel';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -80,7 +81,7 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
             <input className={field} list="studio-col-bands" data-testid="studio-add-col-band" value={band} onChange={(e) => { setBandPick(e.target.value); setGroupPick(''); }} />
             <datalist id="studio-col-bands">{bands.filter((b) => b.name).map((b) => <option key={b.name} value={b.name ?? ''} />)}</datalist></label>
           <label className={lbl}>{t('studio.columns.group')}
-            <input className={field} list="studio-col-groups" data-testid="studio-add-col-group" value={group} placeholder={t('studio.columns.group_none')} onChange={(e) => setGroupPick(e.target.value)} />
+            <PlainInput type="text" code="studio-add-col-group" value={group} onChange={(nv) => setGroupPick(nv)} extra={{ className: field, list: "studio-col-groups", testid: "studio-add-col-group", placeholder: t('studio.columns.group_none') }} />
             <datalist id="studio-col-groups">{groupsOfBand.map((g) => <option key={g} value={g} />)}</datalist></label>
         </div>
         <p className="text-xs text-mute">{t('studio.columns.place_hint')}</p>
@@ -89,8 +90,8 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
 
       <StudioCard title={`2. ${t('studio.columns.step_what')}`} testid="studio-step-col-what">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid="studio-add-col-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
-          <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid="studio-add-col-ar" value={arName} onChange={(e) => setArName(e.target.value)} /></label>
+          <label className={lbl}>{t('wfe.name_en')}<PlainInput type="text" code="studio-add-col-en" value={en} onChange={(nv) => setEn(nv)} extra={{ className: field, dir: "ltr", testid: "studio-add-col-en" }} /></label>
+          <label className={lbl}>{t('wfe.name_ar')}<PlainInput type="text" code="studio-add-col-ar" value={arName} onChange={(nv) => setArName(nv)} extra={{ className: field, dir: "rtl", testid: "studio-add-col-ar" }} /></label>
           <label className={lbl}>{t('studio.columns.type')}
             <select className={field} data-testid="studio-add-col-type" value={type} onChange={(e) => setType(e.target.value as ColumnType)}>{COLUMN_TYPES.map((x) => <option key={x} value={x}>{t(`studio.columns.type_${x}`)}</option>)}</select></label>
           {type === 'list' && (
@@ -115,7 +116,7 @@ export function AddColumn({ c, presetTask, onClose, onAdded }: { c: Ctx; presetT
                 <option value="">{t('studio.columns.key_new')}</option>
                 {TASK_INPUT_KEYS.map((k) => <option key={k} value={k}>{t(`studio.columns.key_${k}`)}</option>)}
                 <option value="__custom">{t('studio.columns.key_custom')}</option></select></label>
-            {key === '__custom' && <label className={lbl}>{t('studio.columns.custom_key')}<input className={field} dir="ltr" data-testid="studio-add-col-custom" value={custom} aria-invalid={!keyOk} onChange={(e) => setCustom(e.target.value.toLowerCase())} /></label>}
+            {key === '__custom' && <label className={lbl}>{t('studio.columns.custom_key')}<PlainInput type="text" code="studio-add-col-custom" value={custom} onChange={(nv) => setCustom(nv.toLowerCase())} extra={{ className: field, dir: "ltr", testid: "studio-add-col-custom", 'aria-invalid': !keyOk }} /></label>}
           </div>
         ) : fields.length === 0 ? <p className="text-sm text-mute" data-testid="studio-add-col-nofields">{t('studio.columns.no_fields')}</p> : (
           <label className={lbl}>{t('studio.columns.site_field')}

@@ -6,6 +6,7 @@ import { useToast } from '@/components/Toast';
 import { useErr } from '../wf/useErr';
 import type { G, M, P } from '../wf/model';
 import type { Ctx } from './studioCtx';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export type ListKind = 'tasks' | 'milestones' | 'gates';
 type Edit = { name_en?: string; name_ar?: string; sla_min?: number; sla_max?: number; weight?: number };
@@ -177,7 +178,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
         <label className="text-sm"><span className="sr-only">{t('studioLists.status')}</span>
           <select className="input min-h-10 w-auto" data-testid="studio-filter-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
             <option value="active">{t('studioLists.st_active')}</option><option value="inactive">{t('studioLists.st_inactive')}</option><option value="all">{t('studioLists.st_all')}</option></select></label>
-        {c.isDraft && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" data-testid="studio-filter-edited" checked={onlyEdited} onChange={(e) => setOnlyEdited(e.target.checked)} />{t('studioLists.only_edited')}</label>}
+        {c.isDraft && <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="studio-filter-edited" value={(onlyEdited) ? 'true' : ''} onChange={(nv) => setOnlyEdited((nv === 'true'))} extra={{ className: "h-4 w-4", testid: "studio-filter-edited" }} />{t('studioLists.only_edited')}</label>}
       </div>
 
       {n > 0 && (

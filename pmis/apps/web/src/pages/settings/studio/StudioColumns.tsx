@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
 import { StudioCard } from './StudioForms';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -150,8 +151,8 @@ function RenameDialog({ c, col, onClose }: { c: ColCtx; col: ColumnAdmin; onClos
   return (
     <FormDialog open onClose={onClose} testid="studio-col-rename-dialog" title={t('studio.columns.rename_title', { col: col.letter })} busy={c.W.colUpdate.isPending} error={error} disabled={!en.trim() || !dirty}
       onSubmit={(reason) => { setError(null); c.W.colUpdate.mutate({ ord: col.ord, version: col.version, body: { name_en: en.trim(), name_ar: ar.trim() || null, reason } }, { onSuccess: () => { toast(t('wfe.saved')); onClose(); }, onError: (e) => setError(err(e)) }); }}>
-      <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid="studio-col-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
-      <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid="studio-col-name-ar" value={ar} onChange={(e) => setAr(e.target.value)} /></label>
+      <label className={lbl}>{t('wfe.name_en')}<PlainInput type="text" code="studio-col-name-en" value={en} onChange={(nv) => setEn(nv)} extra={{ className: field, dir: "ltr", testid: "studio-col-name-en" }} /></label>
+      <label className={lbl}>{t('wfe.name_ar')}<PlainInput type="text" code="studio-col-name-ar" value={ar} onChange={(nv) => setAr(nv)} extra={{ className: field, dir: "rtl", testid: "studio-col-name-ar" }} /></label>
     </FormDialog>
   );
 }
@@ -180,7 +181,7 @@ export function MenuPicker({ value, onChange, prefix }: { value: MenuKey[]; onCh
       <legend className="sr-only">{t('studio.columns.menus')}</legend>
       {SITE_MASTER_MOVABLE_MENUS.map((m) => (
         <label key={m} className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" className="h-5 w-5" data-testid={`${prefix}-${m}`} checked={value.includes(m)} onChange={(e) => onChange(e.target.checked ? [...value, m] : value.filter((x) => x !== m))} />{t(`studio.columns.menu_${m}`)}
+          <PlainInput type="yes_no" code="field" value={(value.includes(m)) ? 'true' : ''} onChange={(nv) => onChange((nv === 'true') ? [...value, m] : value.filter((x) => x !== m))} extra={{ className: "h-5 w-5", testid: `${prefix}-${m}` }} />{t(`studio.columns.menu_${m}`)}
         </label>
       ))}
     </fieldset>
@@ -237,7 +238,7 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
           {bad > 0 && <>
             <p className="text-mute">{t('studio.columns.preview_note')}</p>
             <ul className="list-disc ps-5" data-testid="studio-col-preview-samples">{p.samples.slice(0, 5).map((s) => <li key={`${s.site_code}-${s.value}`} dir="ltr">{t('studio.columns.sample', { site: s.site_code, value: s.value })}</li>)}</ul>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="h-5 w-5" data-testid="studio-col-accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} />{t('studio.columns.accept')}</label>
+            <label className="flex min-h-11 items-center gap-2"><PlainInput type="yes_no" code="studio-col-accept" value={(accept) ? 'true' : ''} onChange={(nv) => setAccept((nv === 'true'))} extra={{ className: "h-5 w-5", testid: "studio-col-accept" }} />{t('studio.columns.accept')}</label>
           </>}
         </div>
       )}
