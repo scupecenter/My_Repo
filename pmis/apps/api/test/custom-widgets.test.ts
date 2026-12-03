@@ -48,6 +48,18 @@ describe("custom metric widgets (contract 0.15.594)", () => {
     const cat = await admin.api.call("get", "/settings/dashboard");
     expect((cat.body.catalogue.cards as { code: string; label_en: string }[]).find((c) => c.code === "custom_1")?.label_en).toBe("Open orders");
 
+    // LNK-22 (0.15.4092): the value carries the drilldown - the register list filtered by the widget's own filter, each state row narrowed
+    const val = await admin.api.call("get", "/dashboard/custom-widgets/custom_1");
+    expect(val.status).toBe(200);
+    expect(val.body.href).toBe("/registers/procurement");
+    for (const x of val.body.by_state as { state: string; href: string }[]) expect(x.href).toBe(`/registers/procurement?state=${x.state}`);
+    const filtered = { ...item, code: "custom_2", filter: { op: "and", items: [{ field: "f:order_status", operator: "is", value: "Open" }] } };
+    expect((await admin.api.call("put", "/settings/dashboard/custom-widgets", { items: [item, filtered], reason: "A filtered widget" })).status).toBe(200);
+    const val2 = await admin.api.call("get", "/dashboard/custom-widgets/custom_2");
+    expect(val2.status, JSON.stringify(val2.body)).toBe(200);
+    expect(val2.body.href).toBe(`/registers/procurement?adv=${encodeURIComponent(JSON.stringify(filtered.filter))}`);
+    for (const x of val2.body.by_state as { state: string; href: string }[]) expect(x.href).toBe(`${val2.body.href}&state=${x.state}`);
+
     const v = await admin.api.call("get", "/dashboard/custom-widgets/custom_1");
     expect(v.status).toBe(200);
     expect(v.body).toMatchObject({ code: "custom_1", measure: "count", unit: "count", available: true });
