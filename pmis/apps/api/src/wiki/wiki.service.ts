@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
+import { AccessService } from '../access/access.service';
 import { StepUpService } from '../auth/step-up.service';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
@@ -51,7 +52,7 @@ type Raw = Omit<WikiPageDto, 'sites'> & { site_ids: string[] };
  */
 @Injectable()
 export class WikiService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
 
   private async run<T>(sql: Prisma.Sql): Promise<T> {
     try {
@@ -66,7 +67,11 @@ export class WikiService {
 
   private async visibleSites(ids: string[]): Promise<WikiSiteRef[]> {
     if (ids.length === 0) return [];
-    return this.db.tx.$queryRaw<WikiSiteRef[]>(Prisma.sql`SELECT id, site_code, name FROM sites WHERE id = ANY(${ids}::uuid[]) ORDER BY site_code`);
+    // region security: only the sites in the caller's Sites view regions (null = all regions)
+    const regions = await this.access.regions('sites', 'view');
+    if (regions !== null && regions.length === 0) return [];
+    const scope = regions === null ? Prisma.empty : Prisma.sql`AND region_id = ANY(${regions}::int[])`;
+    return this.db.tx.$queryRaw<WikiSiteRef[]>(Prisma.sql`SELECT id, site_code, name FROM sites WHERE id = ANY(${ids}::uuid[]) ${scope} ORDER BY site_code`);
   }
 
   private async shape(rows: Raw[]): Promise<WikiPageDto[]> {

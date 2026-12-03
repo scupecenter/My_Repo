@@ -14,6 +14,7 @@ let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
 let writer: Actor;
+let limitedWriter: Actor;
 let reader: Actor;
 let site5: string;
 let site6: string;
@@ -24,7 +25,8 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-  writer = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('documents', 'edit')], regions: [5], modules: null });
+  writer = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('documents', 'edit')], regions: null, modules: null });
+  limitedWriter = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('documents', 'edit')], regions: [5], modules: null });
   reader = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   site5 = (await makeSite(db, 5)).id;
   site6 = (await makeSite(db, 6)).id;
@@ -85,20 +87,25 @@ describe('Pages (0834)', () => {
     expect(kept[0]?.n).toBe('1');
   });
 
-  it('links only to sites the caller can see, returns only visible links, and keeps the others on a save', async () => {
-    expect((await writer.api.call('post', '/wiki-pages', { title: 'Region 6 rule', site_ids: [site6] })).status).toBe(404);
-    const made = await admin.api.call('post', '/wiki-pages', { title: 'Two sites', body: 'rule', site_ids: [site5, site6] });
+  it('a region-limited holder of documents.edit cannot write or hide pages (403); an all-regions holder can', async () => {
+    expect((await limitedWriter.api.call('post', '/wiki-pages', { title: 'Limited', site_ids: [site5] })).status).toBe(403);
+    const made = await writer.api.call('post', '/wiki-pages', { title: 'All regions', site_ids: [site5] });
     expect(made.status).toBe(201);
     const id = (made.body as { id: string }).id;
-    const seen = await writer.api.call('get', `/wiki-pages/${id}`);
-    expect((seen.body as { sites: { id: string }[] }).sites.map((s) => s.id)).toEqual([site5]);
-    const saved = await writer.api.call('put', `/wiki-pages/${id}`, { title: 'Two sites', body: 'rule v2', site_ids: [site5], version: 1 });
-    expect(saved.status).toBe(200);
+    expect((await limitedWriter.api.call('post', `/wiki-pages/${id}/hide`)).status).toBe(403);
+  });
+
+  it('links only to sites the caller can see, and returns only the visible links to a region-limited reader', async () => {
+    const made = await writer.api.call('post', '/wiki-pages', { title: 'Two sites', body: 'rule', site_ids: [site5, site6] });
+    expect(made.status).toBe(201);
+    const id = (made.body as { id: string }).id;
     const links = await q<{ site_id: string }>(db, `SELECT site_id FROM wiki_page_sites WHERE page_id = $1`, [id]);
     expect(links.map((l) => l.site_id).sort()).toEqual([site5, site6].sort());
-    const bySite = await writer.api.call('get', `/wiki-pages?site_id=${site5}`);
+    const seen = await reader.api.call('get', `/wiki-pages/${id}`);
+    expect((seen.body as { sites: { id: string }[] }).sites.map((s) => s.id)).toEqual([site5]);
+    const bySite = await reader.api.call('get', `/wiki-pages?site_id=${site5}`);
     expect((bySite.body as { items: { id: string }[] }).items.map((p) => p.id)).toContain(id);
-    const search = await reader.api.call('get', '/wiki-pages?q=rule%20v2');
+    const search = await reader.api.call('get', '/wiki-pages?q=rule');
     expect((search.body as { items: { id: string }[] }).items.map((p) => p.id)).toContain(id);
   });
 
