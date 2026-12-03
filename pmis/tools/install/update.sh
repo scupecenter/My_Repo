@@ -60,4 +60,5 @@ repair_storage_owner() {
 repair_storage_owner
 
 # The installer may have changed in this pull: run the new copy.
+# install-ubuntu.sh runs health-gate.sh after the API restarts and fails when the installation is not healthy.
 exec bash "$REPO/pmis/tools/install/install-ubuntu.sh" --update
