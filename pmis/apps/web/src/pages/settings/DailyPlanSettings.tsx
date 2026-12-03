@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -97,22 +98,13 @@ export function DailyPlanSettings() {
           <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.reminder_hint')}</span>
           <FieldErr errs={errs} path="/reminder_hour" />
         </label>
-        <label className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline">
-          <input type="checkbox" checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} />
-          {t('dailyPlanSettings.discipline_view')}
-          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span>
-        </label>
+        <div className="flex items-center gap-2 text-sm font-semibold" data-testid="dps-discipline"><Switch checked={f.discipline} onChange={(e) => setForm({ ...f, discipline: e.target.checked })} label={<>{t('dailyPlanSettings.discipline_view')}
+          <span className="text-xs font-normal text-mute">{t('dailyPlanSettings.discipline_view_hint')}</span></>} /></div>
         <fieldset className="space-y-1" data-testid="dps-gate">
           <legend className="text-sm font-semibold">{t('dailyPlanSettings.request_gate')}</legend>
           <span className="block text-xs text-mute">{t('dailyPlanSettings.request_gate_hint')}</span>
-          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement">
-            <input type="checkbox" checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} />
-            {t('dailyPlanSettings.gate_procurement')}
-          </label>
-          <label className="flex items-center gap-2 text-sm" data-testid="dps-gate-access">
-            <input type="checkbox" checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} />
-            {t('dailyPlanSettings.gate_access')}
-          </label>
+          <div className="flex items-center gap-2 text-sm" data-testid="dps-gate-procurement"><Switch checked={f.gateProc} onChange={(e) => setForm({ ...f, gateProc: e.target.checked })} label={t('dailyPlanSettings.gate_procurement')} /></div>
+          <div className="flex items-center gap-2 text-sm" data-testid="dps-gate-access"><Switch checked={f.gateAccess} onChange={(e) => setForm({ ...f, gateAccess: e.target.checked })} label={t('dailyPlanSettings.gate_access')} /></div>
           <FieldErr errs={errs} path="/request_gate" />
         </fieldset>
       </div>

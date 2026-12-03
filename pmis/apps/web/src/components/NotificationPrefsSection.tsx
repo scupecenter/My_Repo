@@ -1,4 +1,5 @@
 import { BellOff } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -92,7 +93,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
       <fieldset className="space-y-2 rounded-md border border-line p-3" disabled={off || !p.org.allow_dnd} data-testid="npp-dnd">
         <legend className="px-1 text-sm font-semibold">{t('npp.dnd')}</legend>
         <p className="text-xs text-mute">{p.org.allow_dnd ? t('npp.dnd_note') : t('npp.dnd_locked')}</p>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="npp-dnd-enabled" checked={draft.dnd.enabled} onChange={(e) => setDnd({ enabled: e.target.checked })} />{t('npp.dnd_on')}</label>
+        <div className="flex items-center gap-2 text-sm"><Switch data-testid="npp-dnd-enabled" checked={draft.dnd.enabled} onChange={(e) => setDnd({ enabled: e.target.checked })} label={t('npp.dnd_on')} /></div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm">{t('npp.from')}<input type="time" className="input mt-1 block" data-testid="npp-dnd-start" value={draft.dnd.start} onChange={(e) => setDnd({ start: e.target.value })} /></label>
           <label className="text-sm">{t('npp.to')}<input type="time" className="input mt-1 block" data-testid="npp-dnd-end" value={draft.dnd.end} onChange={(e) => setDnd({ end: e.target.value })} /></label>

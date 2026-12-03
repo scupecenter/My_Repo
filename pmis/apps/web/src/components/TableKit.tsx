@@ -1,4 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
+import { Switch } from '@/components/ui/Switch';
 import {
   ArrowLeft,
   ArrowRight,
@@ -489,16 +490,12 @@ export function ColumnMenu({
                 px = api.prefs.width[d.id] ?? d.w;
               return (
                 <li key={d.id} className="flex items-center gap-1">
-                  <label className="flex flex-1 items-center gap-2 truncate">
-                    <input
-                      type="checkbox"
+                  <div className="flex flex-1 items-center gap-2 truncate"><Switch
+                     
                       checked={shown}
                       disabled={d.pinned}
                       data-testid={`col-toggle-${d.id}`}
-                      onChange={() => api.toggle(d.id)}
-                    />
-                    {label(d.id)}
-                  </label>
+                      onChange={() => api.toggle(d.id)} label={label(d.id)} /></div>
                   {!d.pinned && (
                     <>
                       <button

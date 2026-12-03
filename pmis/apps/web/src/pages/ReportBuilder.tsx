@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, CalendarClock, Download, Plus, Save } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -137,7 +138,7 @@ export function ReportBuilderPage() {
               <select className="input" value={cad} onChange={(e) => setCad(e.target.value as ExportScheduleInput['cadence'])} aria-label={t('reports.cadence')} data-testid="reports-cadence">
                 <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
               </select>
-              <label className="flex items-center gap-1"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} data-testid="reports-mail" />{t('reports.mail_me')}</label>
+              <div className="flex items-center gap-1"><Switch checked={mail} onChange={(e) => setMail(e.target.checked)} data-testid="reports-mail" label={t('reports.mail_me')} /></div>
               <button type="button" className="btn" disabled={!ready || sched.isPending} onClick={schedule} data-testid="reports-schedule"><CalendarClock size={16} aria-hidden /> {t('reports.schedule')}</button>
             </span>
           </div>

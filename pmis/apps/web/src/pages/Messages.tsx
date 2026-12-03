@@ -1,4 +1,5 @@
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -152,7 +153,7 @@ export function Messages() {
         <div className={`${threadId ? 'hidden md:block' : ''} border-e border-line`}>
           <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
             <SavedViews<Record<string, unknown>> screen="messages" value={{ unread: unreadOnly }} empty={{ unread: false }} onApply={(v) => setUnreadOnly(v.unread === true)} />
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="messages-unread-only" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />{t('messages.unread_only')}</label>
+            <div className="flex items-center gap-2 text-sm"><Switch data-testid="messages-unread-only" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} label={t('messages.unread_only')} /></div>
             <span className="ms-auto text-xs text-mute" data-testid="messages-unread-total">{t('messages.unread_count', { count: list.data?.unread_total ?? 0 })}</span>
           </div>
           <ul data-testid="thread-list" aria-label={t('nav.messages')}>
