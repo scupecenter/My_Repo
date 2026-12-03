@@ -2,24 +2,49 @@ import { Link } from 'react-router-dom';
 import { StateChip } from '@/components/StateChip';
 import { kindOfState } from '@/lib/stateKinds';
 import { useTranslation } from 'react-i18next';
-import { useRelatedRecords } from '@/api/p4c';
+import { relatedPage, useRelatedRecords } from '@/api/p4c';
+import { useRegisterLinkCatalogue } from '@/api/registerLinks';
+import { useState } from 'react';
+import type { components } from '@/api/schema';
+
+type Group = components['schemas']['RelatedRecordGroup'];
+type Item = Group['items'][number];
 
 /** 0324: the records this record names and the records that name it, read from the link fields (one reader on the server, nothing stored).
  *  Shown only when there is something to show; a group the caller may not read is not sent. */
-export function RelatedRecords({ registerKey, entityId }: { registerKey: string; entityId: string }) {
+export function RelatedRecords({ registerKey, entityId, siteId, siteCode }: { registerKey: string; entityId: string; siteId?: string | null; siteCode?: string | null }) {
   const { t } = useTranslation();
   const q = useRelatedRecords(registerKey, entityId);
   const groups = q.data ?? [];
-  if (q.isError || groups.length === 0) return null;
+  // L6: every active declared link that points at this register can start a new record of the other register with the link already filled
+  const incoming = (useRegisterLinkCatalogue().data?.links ?? []).filter((l) => l.to_register === registerKey && l.enabled !== false);
+  // LH-2: the pages loaded with "Show more", by group
+  const [more, setMore] = useState<Record<string, Item[]>>({});
+  const [busy, setBusy] = useState('');
+  if (q.isError || (groups.length === 0 && incoming.length === 0)) return null;
+  const newUrl = (from: string, field: string) => {
+    const p = new URLSearchParams({ record: 'new', link_field: field, link_to: entityId });
+    if (siteId) { p.set('link_site', siteId); if (siteCode) p.set('link_site_code', siteCode); }
+    p.set('link_label', `${t(`related.register.${registerKey}`, { defaultValue: registerKey })}${siteCode ? ` (${siteCode})` : ''}`);
+    return `/registers/${from}?${p.toString()}`;
+  };
+  const load = async (g: Group, gk: string) => {
+    setBusy(gk);
+    try { const next = await relatedPage(registerKey, entityId, gk, g.items.length + (more[gk]?.length ?? 0)); setMore((m) => ({ ...m, [gk]: [...(m[gk] ?? []), ...next] })); } finally { setBusy(''); }
+  };
   return (
     <section aria-labelledby="rs-related" data-testid="reg-section-related" className="space-y-2">
       <h3 id="rs-related" className="font-semibold">{t('related.title')}</h3>
       <ul className="space-y-2 text-sm">
-        {groups.map((g) => (
-          <li key={`${g.direction}-${g.register_key}-${g.field}`} data-testid={`reg-related-${g.direction}-${g.register_key}`}>
-            <div className="text-mute">{t(`related.${g.direction}`)} {t(`related.register.${g.register_key}`, { defaultValue: g.register_key })}</div>
+        {groups.map((g) => {
+          const gk = `${g.direction}:${g.register_key}:${g.field}`;
+          const items = [...g.items, ...(more[gk] ?? [])];
+          const left = g.total - items.length;
+          return (
+          <li key={gk} data-testid={`reg-related-${g.direction}-${g.register_key}`}>
+            <div className="text-mute">{t(`related.${g.direction}`)} {t(`related.register.${g.register_key}`, { defaultValue: g.register_key })} <span className="chip bg-card2 text-mute" data-testid={`reg-related-count-${g.direction}-${g.register_key}`}>{g.capped ? `${g.total}+` : g.total}</span></div>
             <ul className="ms-3 space-y-1">
-              {g.items.map((i) => (
+              {items.map((i) => (
                 <li key={i.record_id} className="flex flex-wrap gap-x-3">
                   <Link className="mono underline" to={`/registers/${g.register_key}?record=${i.record_id}`}>{i.title}</Link>
                   <StateChip kind={kindOfState(i.state)} label={t(`regState.${i.state}`, { defaultValue: i.state })} />
@@ -27,9 +52,20 @@ export function RelatedRecords({ registerKey, entityId }: { registerKey: string;
                 </li>
               ))}
             </ul>
+            {left > 0 && <button type="button" className="btn ms-3 mt-1 min-h-8 text-xs" disabled={busy === gk} data-testid={`reg-related-more-${g.direction}-${g.register_key}`} onClick={() => void load(g, gk)}>{t('related.show_more', { count: left })}</button>}
           </li>
-        ))}
+          );
+        })}
       </ul>
+      {incoming.length > 0 && (
+        <div className="flex flex-wrap gap-2" data-testid="reg-related-new">
+          {incoming.map((l) => (
+            <Link key={`${l.from_register}-${l.field}`} className="btn" to={newUrl(l.from_register, l.field)} data-testid={`reg-related-new-${l.from_register}-${l.field}`}>
+              {t('related.new_linked', { register: t(`related.register.${l.from_register}`, { defaultValue: l.from_register }) })}
+            </Link>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
