@@ -6779,7 +6779,12 @@
   "siteComplexity": {
     "title": "Site-complexity weighting",
     "note": "The cross-site progress figures weigh each site by a coefficient derived from the work that applies to it (a heavier site counts more, a lighter one less). On by default. Off pins every coefficient to 1, exactly the previous behaviour. Own save, reason and audit row; a change applies from the next read of the dashboard and stored snapshots are not rewritten.",
-    "enabled": "Weigh the cross-site figures by site complexity"
+    "enabled": "Weigh the cross-site figures by site complexity",
+    "boundsNote": "A site's coefficient never goes below the lowest or above the highest value here, so one very light or very heavy site cannot swing the figures. Defaults 0.25 and 4. Left unchanged, the figures are exactly as before.",
+    "min": "Lowest coefficient (0.05 to 1)",
+    "max": "Highest coefficient (1 to 20)",
+    "minRange": "Enter a number from 0.05 to 1.",
+    "maxRange": "Enter a number from 1 to 20."
   },
   "healthBands": {
     "title": "Health index bands",

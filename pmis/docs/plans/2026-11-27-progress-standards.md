@@ -27,6 +27,7 @@ Status: in progress. One PR, one branch `feat/progress-standards`, contract labe
 ## Out of scope
 
 - Site-complexity weighting factor: approved by the owner 2026-11-28 (derived/automatic only) and built on branch `feat/site-complexity-weighting` (migration 0593), so no longer out of scope of the engine.
+- DAY1-16b: the clamp [0.25, 4] of the coefficient is now the setting `dashboard.site_complexity_clamp` (migration 4683, contract 0.15.4683), editable next to the switch in Settings > Dashboard; defaults unchanged.
 - Settings gap 1 from the review: built 2026-12-03 (migration 4682, contract 0.15.4682) — Settings > Dashboard gains the switch for `dashboard.site_complexity_weighting` (default on, reason, If-Match, audited).
 - Old-version sites: frozen on workflow v1 everywhere above.
 

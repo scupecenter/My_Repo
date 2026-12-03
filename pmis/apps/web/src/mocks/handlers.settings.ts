@@ -555,7 +555,7 @@ const snapView = () => ({ ...snapState });
 let tabState = { version: 0, cw: ['A2', 'A4'], te: ['A5', 'A6', 'A7'], updated_at: null as string | null, updated_by: null as null };
 const tabView = () => ({ ...tabState });
 /** The site-complexity weighting switch (contract 0.15.4682): on until saved off. */
-let scState = { version: 0, enabled: true, updated_at: null as string | null, updated_by: null as null };
+let scState = { version: 0, enabled: true, min_coefficient: 0.25, max_coefficient: 4, updated_at: null as string | null, updated_by: null as null };
 const scView = () => ({ ...scState });
 /** The colours of the progress figures (contract 0.15.432): nothing enabled until saved, the suggested numbers shown. */
 const RAG_CAT = [
@@ -855,12 +855,14 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, scState.version); if (p) return p;
-    const b = (await request.json()) as { enabled?: boolean; reason?: string };
+    const b = (await request.json()) as { enabled?: boolean; min_coefficient?: number; max_coefficient?: number; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (b.min_coefficient !== undefined && !(b.min_coefficient >= 0.05 && b.min_coefficient <= 1)) errs.push({ path: '/min_coefficient', code: 'out_of_range' });
+    if (b.max_coefficient !== undefined && !(b.max_coefficient >= 1 && b.max_coefficient <= 20)) errs.push({ path: '/max_coefficient', code: 'out_of_range' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    scState = { ...scState, version: scState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
+    scState = { ...scState, version: scState.version + 1, enabled: b.enabled!, min_coefficient: b.min_coefficient ?? scState.min_coefficient, max_coefficient: b.max_coefficient ?? scState.max_coefficient, updated_at: new Date().toISOString() };
     return HttpResponse.json(scView(), tag(scState.version));
   }),
   // ------------------------------------------------------------------ progress figure colours (contract 0.15.432, settings review gap 5)

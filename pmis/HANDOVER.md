@@ -294,3 +294,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 
 - 2026-12-03 (DAY1-16, migration 4682, contract 0.15.4682): Settings > Dashboard gains the switch for the site-complexity weighting (dashboard.site_complexity_weighting exists since 0593, default on; off pins every derived site coefficient to 1, exactly the previous behaviour) - writable from the UI, no longer SQL only. Migration 4682 (mirror byte-identical).
+
+- 2026-12-04 (DAY1-16b, migration 4683, contract 0.15.4683): the lowest and highest a derived site-complexity coefficient can be (0.25 and 4 since 0593, written inside dash_build_items and dash_build_items_snap) are now the setting dashboard.site_complexity_clamp, editable beside the switch in Settings > Dashboard (own save, reason, If-Match, audit row dash_site_complexity_weighting_update). Defaults unchanged, so nothing moves until a save. The two build functions are patched to read dash_complexity_min() and dash_complexity_max(). Rules 0.05 to 1 and 1 to 20. The derivation (applicable weight over the project average) is untouched. Stacked on #2128 (4682).
