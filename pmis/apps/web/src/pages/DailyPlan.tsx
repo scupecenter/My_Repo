@@ -11,7 +11,7 @@ import { useContractorCompanies } from '@/api/registers';
 import type { UserPickerItem } from '@/api/types';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
-import { HistoryDialog } from '@/components/HistoryDialog';
+import { HistoryPanel } from '@/components/RecordTools';
 import { usePlanHistory, usePlanTriage, usePlanTriageOps } from '@/api/history';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { MoreMenu, PageHeader } from '@/components/PageHeader';
@@ -269,7 +269,7 @@ export function DailyPlan() {
         onAdd={(region, code) => { const p = planOf(region); if (p) ops.add.mutate({ date: shownDate, region, version: p.version, site_code: code }, { onSuccess: () => { setAdding(false); toast(t('dailyPlan.added')); } }); }} />}
       {creating && <CreatePlanDialog plans={plans.filter((p) => p.can_edit)} name={regionName} onClose={() => setCreating(false)}
         onAdd={(region, code, version) => ops.add.mutateAsync({ date: shownDate, region, version, site_code: code })} />}
-      {hist && <HistoryDialog testid="daily-plan-history-dialog" title={t('history.title_plan', { region: regionName(hist), date: shownDate })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)} />}
+      {hist && <HistoryPanel testid="daily-plan-history-dialog" title={t('history.title_plan', { region: regionName(hist), date: shownDate })} entries={histQ.data} loading={histQ.isLoading} onClose={() => setHist(null)} />}
       {locking && (
         <FormDialog open withReason={false} onClose={() => setLocking(null)} testid="daily-plan-lock-dialog" title={t('dailyPlan.lock_title', { region: regionName(locking), date: shownDate })}
           submitLabel={t('dailyPlan.lock')} busy={ops.lock.isPending} error={ops.lock.isError ? errText(ops.lock.error, t) : null}
@@ -456,6 +456,7 @@ function CreatePlanDialog({ plans, name, onClose, onAdd }: {
             <span className="font-semibold">{x.site_code}</span>
             <span className="text-mute">{x.site_name}</span>
             <span className="ms-auto flex gap-1">
+              {(['procurement', 'access'] as const).filter((b) => x.blockers?.[b]).map((b) => <span key={b} className="chip bg-amber-100 text-amber-800" title={t(`trip.blocked.${b}`)} data-testid={`daily-plan-create-blocked-${x.site_code}-${b}`}>{t(`trip.blocked_short.${b}`)}</span>)}
               {x.why.map((w) => <span key={w} className="chip">{t(`dailyPlan.why_${w}`)}{w === 'open_problem' && x.open_problems > 0 ? ` (${x.open_problems})` : ''}</span>)}
             </span>
           </label>
