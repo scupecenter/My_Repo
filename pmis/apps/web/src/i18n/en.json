@@ -1769,7 +1769,7 @@
     "section_data_health": "System health",
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
-    "section_data_transfer": "Export / import"
+    "section_data_transfer": "Export / import",
     "section_data_schedules": "Schedules",
     "section_data_file-limits": "Files and exports limits"
   },
@@ -11598,4 +11598,6 @@
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
+}
+
 }
