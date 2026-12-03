@@ -56,3 +56,28 @@ describe('snags data copy (4827)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('snag types as record types and photo slots (4838)', () => {
+  it('sync lists the active types, the copy carries the type code, parity is empty, slots follow the type, and a user without the fields admin right is refused', async () => {
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [adminId]);
+    const active = (await db.query(`SELECT count(*)::int AS n FROM snag_types WHERE is_active AND code <> 'snag'`)).rows[0].n as number;
+    expect((await db.query(`SELECT snag_register_sync_types() AS n`)).rows[0].n).toBe(active);
+    expect((await db.query(`SELECT snag_register_sync_types() AS n`)).rows[0].n).toBe(active);
+    const rt = (await db.query(`SELECT record_types FROM register_definitions WHERE register_key = 'snags'`)).rows[0].record_types as string[];
+    expect(rt).toContain('snag');
+    expect(rt.length).toBe(active + 1);
+    await db.query(`SELECT snag_register_copy()`);
+    expect((await db.query(`SELECT * FROM snag_type_parity()`)).rows).toEqual([]);
+    expect((await db.query(`SELECT * FROM snag_copy_parity()`)).rows).toEqual([]);
+    const slots = (await db.query(`SELECT count(DISTINCT type_code)::int AS n FROM snag_register_photo_slots`)).rows[0].n as number;
+    expect(slots).toBe((await db.query(`SELECT count(*)::int AS n FROM snag_types WHERE is_active`)).rows[0].n);
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+    await expect(db.query(`SELECT snag_register_sync_types()`)).rejects.toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});

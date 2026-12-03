@@ -3,3 +3,6 @@
 2. Register row, fields, matrix cells, grants.
 3. Data copy with parity test, then photos and types.
 4. Level engine approval; switch routes and screens; retire old tables.
+
+## Step 5: snag types as record types, photo slots (migration 4838)
+Functions and a view only; test in `u17-snags-register.test.ts` (DB, CI). Next: photo files into the documents system, then level-engine approval, then the route and screen switch.
