@@ -8,6 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2860 (2026-12-02): ENG-19, one RAG engine and one thresholds store (migration 2860, mirror `db/sql/2860_rag_engine.sql`). Additive. New `GET /settings/rag-thresholds` (`getRagThresholds`, any signed-in user) and `PUT /settings/rag-thresholds` (`setRagThresholds`, `admin.settings` edit for all regions, reason, If-Match, audited as `rag_thresholds_update` with before and after): the new setting `rag.thresholds` holds every red/amber/green threshold context — the 10 dashboard KPIs, the 3 progress figures, the 4 contractor performance measures, the risk matrix and the new site-health, milestone and warehouse contexts, all off by default with the agreed numbers as suggestions. One vocabulary: the contractor performance level `ok` is now `green` and `insufficient` is now `none` (`PerfLevel`, the scorecard `by_level` and the compare rows). The five existing implementations compute through the one engine with their current values as the defaults; the KPI thresholds of `GET /settings/dashboard` and the KPI alert rules read the same store. A context colours only while `enabled` is true, so nothing changes on deploy. No table, no grant, no permission change.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.2003 (2026-12-02): N-133, the portfolio rollup foundation (migration 2640, mirror `db/sql/2640_portfolio_rollup.sql`; spec `docs/plans/specs/portfolio-rollup.md`). Additive and read only. New reference table `projects` (same kind as `regions`: no row-level security, read by the application role, rows managed by migration), a nullable `sites.project_id` (ON DELETE RESTRICT), one seeded project `program` that takes every existing site, and the setting `dashboard.portfolio` (on/off, default off). New `GET /portfolio/rollup` (`getPortfolioRollup`, `dashboard.view`): per project and per project x region the same weighted figures as the dashboard (progress, planned, SPI, plan coverage), site counts, and the best and worst site of each project, for the caller's dashboard regions; `rag` is coloured from the saved `dashboard.progress_rag` SPI thresholds and is null until an admin saves them (to be read from the unified RAG engine ENG-19 once it exists). New `GET`/`PUT /settings/dashboard/portfolio` (`getPortfolio`, `setPortfolio`; read `dashboard.view`, write `admin.settings` edit for all regions, reason, If-Match, audited `portfolio_update`). The screen and the dashboard hub tile stay hidden until the setting is on; nothing changes on deploy. No permission, role or grant change; the new table, column, grants and functions are listed in the pull request for the owner.
@@ -38,6 +39,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.2860 (2026-12-02): ENG-19, one RAG engine and one thresholds store (migration 2860, mirror `db/sql/2860_rag_engine.sql`). Additive. New `GET /settings/rag-thresholds` (`getRagThresholds`, any signed-in user) and `PUT /settings/rag-thresholds` (`setRagThresholds`, `admin.settings` edit for all regions, reason, If-Match, audited as `rag_thresholds_update` with before and after): the new setting `rag.thresholds` holds every red/amber/green threshold context — the 10 dashboard KPIs, the 3 progress figures, the 4 contractor performance measures, the risk matrix and the new site-health, milestone and warehouse contexts, all off by default with the agreed numbers as suggestions. One vocabulary: the contractor performance level `ok` is now `green` and `insufficient` is now `none` (`PerfLevel`, the scorecard `by_level` and the compare rows). The five existing implementations compute through the one engine with their current values as the defaults; the KPI thresholds of `GET /settings/dashboard` and the KPI alert rules read the same store. A context colours only while `enabled` is true, so nothing changes on deploy. No table, no grant, no permission change.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.2860 (2026-12-02): ENG-19, one RAG engine and one thresholds store (migration 2860, mirror `db/sql/2860_rag_engine.sql`). Additive. New `GET /settings/rag-thresholds` (`getRagThresholds`, any signed-in user) and `PUT /settings/rag-thresholds` (`setRagThresholds`, `admin.settings` edit for all regions, reason, If-Match, audited as `rag_thresholds_update` with before and after): the new setting `rag.thresholds` holds every red/amber/green threshold context — the 10 dashboard KPIs, the 3 progress figures, the 4 contractor performance measures, the risk matrix and the new site-health, milestone and warehouse contexts, all off by default with the agreed numbers as suggestions. One vocabulary: the contractor performance level `ok` is now `green` and `insufficient` is now `none` (`PerfLevel`, the scorecard `by_level` and the compare rows). The five existing implementations compute through the one engine with their current values as the defaults; the KPI thresholds of `GET /settings/dashboard` and the KPI alert rules read the same store. A context colours only while `enabled` is true, so nothing changes on deploy. No table, no grant, no permission change.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
@@ -31884,7 +31886,7 @@ components:
         at: { type: string, format: date-time }
     UiFinanceHub:
       type: object
-      description: '0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.'
+      description: '0.15.361. The Finance hub: which widgets of the page show, after how many days a disbursed, unsettled advance warns, and the day bounds (2 to 6, ascending) of the open-invoice aging bands.'
       additionalProperties: false
       required: [widgets, settle_warn_days, aging_days]
       properties:
@@ -31900,7 +31902,7 @@ components:
             outstanding: { type: boolean }
             controls: { type: boolean, description: '0.15.1065 (GR-7): the finance controls card.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
-        aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
+        aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
     FinanceControls:
@@ -31975,7 +31977,6 @@ components:
                     oldest_days: { type: [integer, 'null'] }
                     open_balance: { type: [number, 'null'] }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
-        aging_days: { type: array, minItems: 2, maxItems: 2, items: { type: integer, minimum: 1, maximum: 365 } }
     FinanceHubOutstandingRow:
       type: object
       required: [custodian_user_id, custodian_name, site_id, site_code, site_name, site_name_ar, open_count, open_amount]
@@ -32015,12 +32016,14 @@ components:
             open_count: { type: integer, minimum: 0, description: 'Latest invoices whose state is not Paid or Cancelled.' }
             by_state: { type: object, additionalProperties: { type: integer, minimum: 0 }, description: 'Open invoices per state (Received, UnderReview, Approved, Disputed); a state with none is listed with 0.' }
             aging:
-              type: object
-              required: [first, second, third]
-              properties:
-                first: { type: integer, minimum: 0, description: 'Received up to aging_days[0] days ago.' }
-                second: { type: integer, minimum: 0, description: 'Received aging_days[0]+1 to aging_days[1] days ago.' }
-                third: { type: integer, minimum: 0, description: 'Received more than aging_days[1] days ago.' }
+              type: array
+              description: 'One entry per band of finance_hub.aging_days, oldest last: upto is the band bound in days (null for the last, open band).'
+              items:
+                type: object
+                required: [upto, count]
+                properties:
+                  upto: { type: [integer, 'null'], minimum: 1 }
+                  count: { type: integer, minimum: 0 }
             overdue_count: { type: integer, minimum: 0, description: 'Due date past, not Paid or Cancelled.' }
     DataHubSummary:
       type: object
@@ -36004,6 +36007,14 @@ components:
         on_hand: { type: number }
         reserved: { type: number }
         available: { type: number }
+        receipts: { type: integer, description: '0.15.2860. Posted receipt movements of the period (totals only).' }
+        ordered_receipts: { type: integer, description: '0.15.2860. Of them the ones whose document names a Procurement order (totals only).' }
+        receive_rate: { type: [number, 'null'], description: '0.15.2860. 100 x ordered_receipts / receipts (totals only; null when the period has no receipt).' }
+        receive_rate_rag: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.2860. The colour of the warehouse_receive_rate context (totals only; null while off).' }
+        monitored: { type: integer, description: '0.15.2860. Items with a reorder limit.' }
+        under_reorder: { type: integer, description: '0.15.2860. Of them the ones at or under their limit.' }
+        shortage_pct: { type: [number, 'null'], description: '0.15.2860. 100 x under_reorder / monitored (null when no item has a limit).' }
+        shortage_pct_rag: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.2860. The colour of the warehouse_stock_shortage_pct context (totals only; null while off).' }
     DashboardWarehouseStock:
       type: object
       required: [from, to, totals, groups]
@@ -38382,8 +38393,9 @@ components:
             properties:
               id: { type: string, minLength: 1, maxLength: 40 }
               col: { type: string, minLength: 1, maxLength: 100, description: 'A column id of the screen (`f:<code>` for a register field).' }
-              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead] }
+              op: { type: string, enum: [gt, gte, lt, lte, eq, ne, contains, empty, notempty, days_past, days_ahead, rag] }
               value: { oneOf: [{ type: string, maxLength: 120 }, { type: number }], description: 'Absent for `empty` and `notempty`; the number of days for `days_past` and `days_ahead`.' }
+              ctx: { type: string, minLength: 1, maxLength: 60, description: '0.15.2860. For `rag` only: the RAG threshold context whose green/amber edges colour the cell (the engine decides the tone while the context is on).' }
               tone: { type: string, enum: [red, amber, green, blue, grey] }
               scope: { type: string, enum: [cell, row] }
     SavedViewSort:
@@ -39149,6 +39161,9 @@ components:
         not_applicable: { type: integer }
         completed_pct: { type: number }
         avg_working_days: { type: [number, 'null'] }
+        avg_overdue_days_open: { type: [number, 'null'], description: 'ENG-19 (0.15.2860): the mean calendar days the open sites of the milestone run past their planned date (null when none does).' }
+        late_days: { type: number, description: 'ENG-19 (0.15.2860): the value the milestone_late_days context colours with — the worse of avg_overdue_days_open and the mean working-days delay of the sites done late, one decimal.' }
+        rag: { type: [string, 'null'], enum: [green, amber, red, null], description: 'ENG-19 (0.15.2860): the colour of late_days under the milestone_late_days context of Settings > RAG thresholds; null while the context is off, so nothing changes on deploy.' }
     MilestonePipeline:
       type: object
       required: [meta, nodes]
@@ -39168,6 +39183,7 @@ components:
         no_holder: { type: integer, description: 'Tasks with no eligible holder.' }
         progress_pct: { type: number }
         health_score: { type: [number, 'null'] }
+        site_health: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.2860. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).' }
         by_milestone: { type: object, additionalProperties: { type: integer }, description: 'Sites that reached each milestone, by code.' }
     KpiByRegion:
       type: object
@@ -40054,6 +40070,7 @@ components:
             cancelled: {type: integer}
         progress_pct: {type: number}
         forecast_date: {type: [string, 'null'], format: date, description: '0.15.269 (migration 0545): the forecast completion date of the region from its remaining work and recent rate; null when it cannot be forecast.'}
+        site_health: {type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.2860. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).'}
         health_score: {type: [number, 'null']}
         by_milestone: {type: object, additionalProperties: {type: integer}, description: 'Sites that reached each milestone, by code.'}
     DashboardExtras:

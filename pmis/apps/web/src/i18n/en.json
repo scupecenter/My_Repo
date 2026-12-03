@@ -137,9 +137,14 @@
     "widget_templates": "Templates",
     "widget_outstanding": "Outstanding advances (money in the field)",
     "thresholds_title": "Thresholds",
-    "thresholds_note": "When a disbursed, unsettled advance warns, and the two aging bounds of the open-invoice buckets.",
+    "thresholds_note": "When a disbursed, unsettled advance warns, and the day bounds of the open-invoice aging bands.",
     "settle_warn_days": "Advance warning after (days)",
-    "aging_days": "Invoice aging bounds (days)"
+    "aging_days": "Invoice aging bounds (days, 2 to 6)",
+    "aging_band": "Aging bound {{n}} (days)",
+    "aging_band_hint": "Open invoices received up to this many days ago fall in this band. Bounds must go up.",
+    "aging_drop": "Remove this bound",
+    "aging_add": "Add a bound",
+    "aging_add_hint": "Add one more aging band (up to 6 bounds)"
   },
   "trip": {
     "title": "Vehicle / advance",
@@ -4264,6 +4269,8 @@
       "blocked": "{{n}} blocked",
       "overdue": "{{n}} overdue",
       "blocked_unknown": "blocked: historically unavailable",
+      "rag": "Late {{days}} d",
+      "rag_title": "Average days past the planned date (Settings > RAG thresholds)",
       "variant": "Pipeline style",
       "variant_A": "A: rings",
       "variant_B": "B: flat track",
@@ -4309,6 +4316,10 @@
       "hint_returned": "Posted return notes from sites in the period.",
       "hint_on_hand": "The central stock today, the same figure as Warehouse > Stock.",
       "hint_available": "On hand minus what pending issues have reserved.",
+      "col_receive_rate": "Ordered receipts",
+      "hint_receive_rate": "The share of the period's receipts that name a Procurement order (Settings > RAG thresholds)",
+      "col_shortage_pct": "Under reorder",
+      "hint_shortage_pct": "The share of the items with a reorder limit that sit at or under it (Settings > RAG thresholds)",
       "mixed": "mixed units",
       "mixed_hint": "This group holds items with different units, so its quantities add numbers in different units.",
       "no_regions": "No site issues or returns in this period.",
@@ -4748,6 +4759,8 @@
       "velocity": "Velocity",
       "per_week": "%/week",
       "forecast": "100% forecast",
+      "site_health": "Sites",
+      "site_health_hint": "The worst site health of the region (Settings > RAG thresholds)",
       "empty": "No saved snapshots yet: the curve appears after the first weekly snapshot.",
       "chart_label": "Progress curve: {{list}}",
       "basis": "{{n}} saved weekly snapshots, values frozen at their dates."
@@ -8726,6 +8739,11 @@
     "op_notempty": "is not empty",
     "op_days_past": "is more than {{value}} days past",
     "op_days_ahead": "is due within {{value}} days",
+    "op_rag": "coloured by {{value}}",
+    "context": "Threshold context",
+    "context_pick": "Pick a context",
+    "context_off": "off",
+    "tone_rag": "Automatic",
     "rule_hint": "Rule: {{rule}}"
   },
   "chartv": {
