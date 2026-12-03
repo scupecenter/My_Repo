@@ -1,6 +1,6 @@
 # Workspace: Handover to the implementation developer
 
-> **Registers widening by config (2026-12-03, migration 2780, contract 0.15.2780):** the list width of a register column is set in Settings > Registers > Columns (80 to 600 px, empty = 150). It is the starting width; a width dragged on a screen still wins. Stacked on the spec PR #1838. No table, permission key or role.
+> **Registers widening by config (2026-12-03, migration 2786, contract 0.15.2786):** the list width of a register column is set in Settings > Registers > Columns (80 to 600 px, empty = 150). It is the starting width; a width dragged on a screen still wins. Stacked on the spec PR #1838. No table, permission key or role.
 
 > **ملخص بالعربي (الحالة في 2026-11-28):** النظام مبني على `main` حتى الهجرة 0780 (308 مجلد هجرة) والعقد 0.15.155 على السطر 4 من `contracts/openapi.yaml` (أعلى رقم في قائمة الإصدارات 0.15.780)؛ كل ما بُني مسجل في `CHANGELOG.md` (الأحدث في الأعلى) وهو المصدر الأول للحالة. قاعدة الموافقات مستويان فقط: L1 إدخال البيانات وL2 المراجع والمعتمد (قرار المالك 2026-11-01؛ الهجرات 0032 و0035 و0050 و0054؛ العقد 0.6.1). لا يُنشر شيء على الإنتاج إلا بإذن المالك.
 

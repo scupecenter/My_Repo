@@ -81,7 +81,7 @@ export function useSetColumnPrefill(key: string) {
   });
 }
 
-/** 2780: the starting list width of a column in pixels (null = the default). A width dragged on a screen still wins. */
+/** 2786: the starting list width of a column in pixels (null = the default). A width dragged on a screen still wins. */
 export function useSetColumnWidth(key: string) {
   const settle = useSettle(key);
   return useMutation<{ code: string; version: number; list_width: number | null }, ApiError, { code: string; version?: number; width: number | null; reason: string }>({

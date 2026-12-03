@@ -1,12 +1,12 @@
--- 2780_register_column_width (registers widening by config, R9-BUILD-1838): the list width of a register column is a setting.
--- Mirror: apps/api/prisma/migrations/2780_register_column_width/migration.sql (kept identical to db/sql/2780_register_column_width.sql).
+-- 2786_register_column_width (registers widening by config, R9-BUILD-1838): the list width of a register column is a setting.
+-- Mirror: apps/api/prisma/migrations/2786_register_column_width/migration.sql (kept identical to db/sql/2786_register_column_width.sql).
 --
 --   Additive. register_fields gets list_width (integer pixels 80 to 600, NULL = the screen default of 150). The register list uses it as the starting width of the
 --   column; a width a person dragged on their own screen still wins (their local column preference). Nothing about the records changes.
 --   admin_reg_field_width_set(register, code, width, reason, version) is the one door (System Admin or a delegate of fields.edit, as admin_reg_field_prefill_set).
 --   Audited as register_field_width with the before and after of the column. No new table, permission key, role or grant widening.
 ALTER TABLE register_fields ADD COLUMN IF NOT EXISTS list_width integer CHECK (list_width IS NULL OR list_width BETWEEN 80 AND 600);
-COMMENT ON COLUMN register_fields.list_width IS '2780: starting width in pixels of the column in the register list (NULL = 150); a width dragged on a screen still wins.';
+COMMENT ON COLUMN register_fields.list_width IS '2786: starting width in pixels of the column in the register list (NULL = 150); a width dragged on a screen still wins.';
 
 CREATE OR REPLACE FUNCTION rcol_json(f public.register_fields) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$

@@ -648,7 +648,7 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
   });
 });
 
-describe('list width of a column (2780, registers widening by config)', () => {
+describe('list width of a column (2786, registers widening by config)', () => {
   const width = (code: string, w: number | null, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/width`, { width: w, reason: REASON }, headers);
   it('sets, serves to the register list, is admin only, range checked and audited', async () => {
     expect((await add({ code: 'c_wid_text', label_en: 'Width text', field_type: 'text' })).status).toBe(201);

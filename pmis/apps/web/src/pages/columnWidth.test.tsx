@@ -7,7 +7,7 @@ import { resetRegisterColumns } from '@/mocks/handlers.registerColumns';
 import { renderApp, signIn } from '@/test/utils';
 import { RegisterColumns } from './settings/RegisterColumns';
 
-/** 2780 (registers widening by config): the list width of a column is a setting, 80 to 600 pixels, with a reason. */
+/** 2786 (registers widening by config): the list width of a column is a setting, 80 to 600 pixels, with a reason. */
 beforeEach(() => resetRegisterColumns());
 const open = () => renderApp(<Routes><Route path="/admin/settings/registers/columns" element={<RegisterColumns />} /></Routes>, { route: '/admin/settings/registers/columns?register=gecol' });
 

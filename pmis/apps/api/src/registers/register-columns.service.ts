@@ -157,7 +157,7 @@ export class RegisterColumnsService {
     return this.door(Prisma.sql`SELECT admin_reg_field_prefill_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
-  /** 2780: the starting list width of a column in pixels (null = the default 150). A width dragged on a screen still wins; no record changes. */
+  /** 2786: the starting list width of a column in pixels (null = the default 150). A width dragged on a screen still wins; no record changes. */
   async setWidth(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(widthBody, raw);
     await this.access.requireAdmin('fields', 'edit');

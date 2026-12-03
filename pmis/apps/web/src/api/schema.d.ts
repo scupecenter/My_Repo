@@ -11201,8 +11201,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set the starting list width of a register column (2780)
-         * @description 0.15.2780. System Admin or a delegate of `fields.edit` (403 otherwise). `width` is whole pixels from 80 to 600 (422 otherwise), or null for the default of 150. The register list uses it as the starting width; a width a person dragged on their own screen still wins. No record changes. Audited as `register_field_width`.
+         * Set the starting list width of a register column (2786)
+         * @description 0.15.2786. System Admin or a delegate of `fields.edit` (403 otherwise). `width` is whole pixels from 80 to 600 (422 otherwise), or null for the default of 150. The register list uses it as the starting width; a width a person dragged on their own screen still wins. No record changes. Audited as `register_field_width`.
          */
         put: operations["setRegisterFieldWidth"];
         post?: never;
@@ -23890,7 +23890,7 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
-            /** @description 0.15.2780. Starting width in pixels of the column in the register list (absent = 150). A width dragged on a screen still wins. */
+            /** @description 0.15.2786. Starting width in pixels of the column in the register list (absent = 150). A width dragged on a screen still wins. */
             list_width?: number;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
@@ -24031,7 +24031,7 @@ export interface components {
             default_value?: unknown;
             /** @description 0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server. */
             prefill_from_last?: boolean;
-            /** @description 0.15.2780. Starting width in pixels of the column in the register list (absent = 150). A width dragged on a screen still wins. */
+            /** @description 0.15.2786. Starting width in pixels of the column in the register list (absent = 150). A width dragged on a screen still wins. */
             list_width?: number;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
