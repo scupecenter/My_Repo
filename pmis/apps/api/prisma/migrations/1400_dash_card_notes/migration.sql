@@ -3,7 +3,7 @@
 --   1. dash_card_notes (user_id, card, note, noted_at). Row level security: the caller reads only their own rows (the 0716 pattern); writes go through the functions below.
 --   2. dash_my_card_notes(): {card: {text, at}} for the caller.
 --   3. dash_my_card_note_save(card, text): one note, 1 to 500 characters (an empty text removes it). The card code is checked against the dashboard card catalogue
---      like a layout is (dash_user_layout_check). The note is the caller's own; no grant, role, permission, visibility or audit change.
+--      like a layout is (dash_user_layout_check). The note is the caller's own; no role, permission, visibility or audit change. Grants: see the end of this file (new table, definer-only functions, SELECT and EXECUTE to pmis_app, SELECT and UPDATE to pmis_reset_owner).
 --   4. dash_my_card_notes_import(notes jsonb): the one-time, idempotent move of the browser notes. A note already on the server is never overwritten (the server copy wins);
 --      unknown cards and bad entries are skipped and counted. Safe to call again and from several devices.
 -- Data reset (0152): a personal display preference, KEEP, like dash_user_layouts.
