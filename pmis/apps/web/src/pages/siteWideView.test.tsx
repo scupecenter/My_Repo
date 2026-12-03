@@ -85,7 +85,7 @@ describe('Site Master wide table', () => {
     renderApp(<App />, { route: '/sites?section=te&layout=wide&region_id=1&scenario=expansion&overall_status=in_progress&q=abc' });
     await screen.findByTestId('sites-wide-table');
     // the unified filter (+ Filter) on the menu's screen, with the URL filters as chips
-    expect(await screen.findByTestId('unified-filter')).toHaveAttribute('data-screen', 'site360-te');
+    expect(await screen.findByTestId('unified-filter')).toHaveAttribute('data-screen', 'site-master-te');
     for (const k of ['q', 'region_id', 'scenario', 'overall_status']) expect(screen.getByTestId(`filter-chip-x-${k}`)).toBeTruthy();
     await waitFor(() => expect(urls.length).toBeGreaterThan(0));
     const p = urls[0]!.searchParams;
