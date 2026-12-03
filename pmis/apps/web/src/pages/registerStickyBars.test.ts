@@ -8,9 +8,10 @@ describe('register sticky bars', () => {
   it('batch bar is sticky and offset above the tab bar on mobile', () => {
     const s = src('./Register.tsx');
     expect(s).toContain('data-testid="batch-bar-sticky"');
-    expect(s).toMatch(/sticky bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\][^"]*md:bottom-2/);
+    expect(s).toMatch(/bar-above-tabbar sticky bottom-2/);
   });
   it('bulk bar uses the same offset', () => {
-    expect(src('../components/TableKit.tsx')).toMatch(/sticky bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\][^"]*md:bottom-2/);
+    expect(src('../components/TableKit.tsx')).toMatch(/bar-above-tabbar sticky bottom-2/);
+    expect(src('../styles/index.css')).toContain(':root[data-tabbar] .bar-above-tabbar');
   });
 });

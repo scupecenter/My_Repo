@@ -1245,7 +1245,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           )}
           {layout === "wide" && batch.on && (
             // sticky at the bottom like the bulk bar, so Save all stays reachable on a long grid; above the mobile tab bar
-            <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mt-2 shadow-lg md:bottom-2" data-testid="batch-bar-sticky">
+            <div className="bar-above-tabbar sticky bottom-2 z-30 mt-2 shadow-lg" data-testid="batch-bar-sticky">
                   <BatchEditBar
                     draft={batch.draft}
                     results={batch.results}

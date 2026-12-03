@@ -236,4 +236,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
   .reg-cards .reg-card > div:first-child { flex: 0 0 auto; }
   .reg-cards .reg-card > [data-col="rowno"] { display: none; }
   .reg-cards .reg-card > [data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--mute, #6b7280); }
+/* Sticky bottom bars (register bulk and batch bars) clear the mobile tab bar only when that bar is on */
+@media (max-width: 767px) {
+  :root[data-tabbar] .bar-above-tabbar { bottom: calc(4rem + env(safe-area-inset-bottom)); }
 }
