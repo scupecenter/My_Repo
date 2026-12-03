@@ -55,7 +55,7 @@ export function NumberSequences() {
       <h2 className="font-bold">{t('seq.title')}</h2>
       <p className="text-sm text-mute">{t('seq.note')}</p>
       <StandardTable<NumberSequence> screen="number-sequences" testid="seq" cols={cols} rows={q.data} rowId={(s) => s.key} rowTestId={(s) => `seq-row-${s.key}`}
-        empty={t('tstd.empty')} exportName="number-sequences" noun="items" />
+        empty={t('seq.empty')} exportName="number-sequences" noun="items" />
       {row && f && (
         <InlinePanel testid="seq-panel" title={t('seq.edit_title', { key: row.key })} onClose={close} busy={save.isPending} disabled={Object.keys(patch).length === 0 || badNext || f.pattern.trim() === ''}
           error={save.isError ? registerErrorMessage(t, save.error) : null}
