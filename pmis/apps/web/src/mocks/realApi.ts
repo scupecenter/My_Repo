@@ -556,6 +556,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  ['get', '/settings/warehouse-limits'],
+  ['put', '/settings/warehouse-limits'],
   ['get', '/settings/schedules'],
   ['put', '/settings/schedules'],
   ['post', '/settings/schedules/run-now'],

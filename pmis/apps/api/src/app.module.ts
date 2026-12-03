@@ -188,7 +188,9 @@ import { UiAssetsController, UiIdentityController, UiPublicController } from './
 import { TrainingModeController } from './ops/training-mode.controller';
 import { TrainingModeService } from './ops/training-mode.service';
 import { FileLimitsController } from './file-limits/file-limits.controller';
+import { WarehouseLimitsController } from './warehouse-limits/warehouse-limits.controller';
 import { FileLimitsService } from './file-limits/file-limits.service';
+import { WarehouseLimitsService } from './warehouse-limits/warehouse-limits.service';
 import { OpsLimitsController } from './ops/ops-limits.controller';
 import { OpsLimitsService } from './ops/ops-limits.service';
 import { SecurityLocksController } from './security/security-locks.controller';
@@ -347,6 +349,7 @@ export function appModuleFor(config: AppConfig) {
       CustomWidgetsController, // 0.15.594 (own line)
       CustomRegistersController,
       FileLimitsController, // 0.15.2771 (own line)
+      WarehouseLimitsController, // 0.15.2774 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
@@ -434,6 +437,7 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
+      WarehouseLimitsService, // 0.15.2774 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,

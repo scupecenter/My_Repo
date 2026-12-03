@@ -70,6 +70,8 @@ const scoreOf = () => {
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
 const flEnv = [{ key: 'PMIS_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'PMIS_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
+const WL_RANGES = { list_cap: { default: 500, min: 50, max: 5000 }, flow_cap: { default: 300, min: 50, max: 2000 } };
+let wlState = { list_cap: 500, flow_cap: 300, version: 0, updated_at: null as string | null, updated_by: null };
 
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
 const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
@@ -1873,6 +1875,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+  }),
+  // ------------------------------------------------------------------ warehouse limits (contract 0.15.2774)
+  http.get(`${B}/settings/warehouse-limits`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ...wlState, ranges: WL_RANGES }, tag(wlState.version)); }),
+  http.put(`${B}/settings/warehouse-limits`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, wlState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    for (const [k, r] of Object.entries(WL_RANGES)) { const v = b[k]; if (!Number.isInteger(v) || (v as number) < r.min || (v as number) > r.max) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
+    wlState = { ...wlState, list_cap: b.list_cap as number, flow_cap: b.flow_cap as number, version: wlState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...wlState, ranges: WL_RANGES }, tag(wlState.version));
   }),
   // ------------------------------------------------------------------ schedules (contract 0.15.2772)
   http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(scState.version)); }),

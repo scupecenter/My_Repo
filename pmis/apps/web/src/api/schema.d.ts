@@ -9289,6 +9289,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/warehouse-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The warehouse limits (0.15.2774)
+         * @description 0.15.2774. The setting `warehouse.limits`: `list_cap` (50 to 5000, default 500), the row cap of the supplier returns, the supplier picker and the plan demand
+         *     sites, and `flow_cap` (50 to 2000, default 300), the row cap of the materials flow. `ranges` repeats the default and range of each key. `version` is 0 until the
+         *     first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getWarehouseLimits"];
+        /**
+         * Save the warehouse limits (reason, If-Match, audited)
+         * @description 0.15.2774. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422
+         *     `validation_failed`, code `invalid` or `unknown_key`) name the path. One audit row `warehouse_limits_update` with before and after values and the reason. A saved
+         *     value applies within 30 seconds.
+         */
+        put: operations["setWarehouseLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ops-limits": {
         parameters: {
             query?: never;
@@ -25970,6 +25998,22 @@ export interface components {
             value: number;
             /** @enum {string} */
             source: "env" | "default";
+        };
+        WarehouseLimitsInput: {
+            /** @description 0.15.2774. The row cap of the warehouse lists (supplier returns, supplier picker, plan demand sites). */
+            list_cap: number;
+            /** @description 0.15.2774. The row cap of the materials flow. */
+            flow_cap: number;
+        };
+        WarehouseLimits: components["schemas"]["WarehouseLimitsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+            ranges: {
+                list_cap: components["schemas"]["FileLimitRange"];
+                flow_cap: components["schemas"]["FileLimitRange"];
+            };
         };
         FileLimits: components["schemas"]["FileLimitsInput"] & {
             version: number;
@@ -47828,6 +47872,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getWarehouseLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setWarehouseLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["WarehouseLimitsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseLimits"];
                 };
             };
             401: components["responses"]["Unauthorized"];

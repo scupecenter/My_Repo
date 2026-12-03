@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { warehouseLimit } from "../warehouse-limits/warehouse-limits";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
@@ -239,24 +240,26 @@ export class WarehouseConfigService {
       throw problems.validation([
         { path: "/status", code: "invalid", message: "sent, replaced, credited, rejected or closed." },
       ]);
+    const listCap = warehouseLimit('list_cap');
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
       SELECT r.id::text AS id, r.rma_no, r.item_id::text AS item_id, i.item_code, i.name AS item_name, r.qty::float8 AS qty, r.supplier, r.supplier_party_id::text AS supplier_party_id, r.status, r.reason,
         r.movement_id::text AS movement_id, r.sent_on::text AS sent_on, r.resolved_on::text AS resolved_on, r.resolution_note, r.version, r.created_at
       FROM wh_rma r JOIN warehouse_items i ON i.id = r.item_id
       ${status ? Prisma.sql`WHERE r.status = ${status}` : Prisma.empty}
-      ORDER BY r.created_at DESC, r.rma_no DESC LIMIT 501`);
-    const truncated = rows.length > 500;
-    return { items: truncated ? rows.slice(0, 500) : rows, truncated };
+      ORDER BY r.created_at DESC, r.rma_no DESC LIMIT ${listCap + 1}`);
+    const truncated = rows.length > listCap;
+    return { items: truncated ? rows.slice(0, listCap) : rows, truncated };
   }
 
   /** 1517 (WH-11): the active supplier parties for the picker of the RMA form. */
   async rmaSuppliers(auth: AuthContext): Promise<{ items: { id: string; name: string }[]; truncated: boolean }> {
     await this.access.requireModuleView(auth, "warehouse");
+    const listCap = warehouseLimit('list_cap');
     const rows = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(
-      Prisma.sql`SELECT id::text AS id, name FROM external_parties WHERE type = 'supplier' AND is_active ORDER BY name LIMIT 501`,
+      Prisma.sql`SELECT id::text AS id, name FROM external_parties WHERE type = 'supplier' AND is_active ORDER BY name LIMIT ${listCap + 1}`,
     );
-    const truncated = rows.length > 500;
-    return { items: truncated ? rows.slice(0, 500) : rows, truncated };
+    const truncated = rows.length > listCap;
+    return { items: truncated ? rows.slice(0, listCap) : rows, truncated };
   }
 
   /**

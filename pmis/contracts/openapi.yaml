@@ -11,6 +11,7 @@ info:
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.2773 (2026-12-04): truncation flags on the capped warehouse lists. Additive, no migration. `GET /warehouse/rma` and `GET /warehouse/rma/suppliers` answer a `truncated` flag, true when the data has more than the 500 rows returned; the cap itself is unchanged. A full cap no longer reads as a complete list. `GET /warehouse/demand` flags `truncated` when more than 500 sites fall in the window; the aggregates then cover the first 500 (before, the extra sites were silently left out of the totals). No path, permission or role change.
+    - 0.15.2774 (2026-12-04): the warehouse list caps become a setting (migration 2773, mirror `db/sql/2773_warehouse_limits.sql`). Additive. The setting `warehouse.limits` (`list_cap` 50 to 5000, default 500: the supplier returns, the supplier picker and the plan demand sites; `flow_cap` 50 to 2000, default 300: the materials flow rows) with `GET` and `PUT /settings/warehouse-limits` (`admin.settings`, reason, If-Match, audit `warehouse_limits_update`). Each default is the number the code used before, so nothing changes until a value is saved. A capped list keeps answering `truncated` (0.15.2773) when the data has more than the cap. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -14519,6 +14520,57 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/warehouse-limits:
+    get:
+      tags: [settings]
+      operationId: getWarehouseLimits
+      summary: The warehouse limits (0.15.2774)
+      description: |
+        0.15.2774. The setting `warehouse.limits`: `list_cap` (50 to 5000, default 500), the row cap of the supplier returns, the supplier picker and the plan demand
+        sites, and `flow_cap` (50 to 2000, default 300), the row cap of the materials flow. `ranges` repeats the default and range of each key. `version` is 0 until the
+        first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setWarehouseLimits
+      summary: Save the warehouse limits (reason, If-Match, audited)
+      description: |
+        0.15.2774. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Both numbers are sent. Field errors (422
+        `validation_failed`, code `invalid` or `unknown_key`) name the path. One audit row `warehouse_limits_update` with before and after values and the reason. A saved
+        value applies within 30 seconds.
+      x-db-path: admin_save_warehouse_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/WarehouseLimitsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarehouseLimits'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -34937,6 +34989,28 @@ components:
         key: {type: string}
         value: {type: integer}
         source: {type: string, enum: [env, default]}
+    WarehouseLimitsInput:
+      type: object
+      required: [list_cap, flow_cap]
+      additionalProperties: false
+      properties:
+        list_cap: {type: integer, minimum: 50, maximum: 5000, description: '0.15.2774. The row cap of the warehouse lists (supplier returns, supplier picker, plan demand sites).'}
+        flow_cap: {type: integer, minimum: 50, maximum: 2000, description: '0.15.2774. The row cap of the materials flow.'}
+    WarehouseLimits:
+      allOf:
+      - {$ref: '#/components/schemas/WarehouseLimitsInput'}
+      - type: object
+        required: [version, updated_at, updated_by, ranges]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+          ranges:
+            type: object
+            required: [list_cap, flow_cap]
+            properties:
+              list_cap: {$ref: '#/components/schemas/FileLimitRange'}
+              flow_cap: {$ref: '#/components/schemas/FileLimitRange'}
     FileLimits:
       allOf:
       - {$ref: '#/components/schemas/FileLimitsInput'}

@@ -11071,7 +11071,7 @@
     "env_other": "Other",
     "src_env": "from the environment",
     "src_default": "built-in default"
-  },
+  }, "warehouseLimits": {"title": "Warehouse limits", "note": "Two row caps that used to sit in the code. Each starts at the value used before, so nothing changes until you save. A capped list says when more rows exist. Security limits stay in Settings > Security > Limits.", "list_cap": "Warehouse lists, most rows", "list_cap_hint": "{{min}} to {{max}} (default {{def}}). The supplier returns, the supplier picker and the plan demand sites stop at this many rows.", "flow_cap": "Materials flow, most rows", "flow_cap_hint": "{{min}} to {{max}} (default {{def}}). The Flow tab of the Warehouse screen stops at this many rows.", "invalid": "A value outside its range cannot be saved."},
   "oplimits": {
     "title": "Operational limits",
     "note": "The numbers the system keeps for itself: how long a sign-in lasts, how recent a password check must be, and how many rows one request or file may carry. Every value starts at the number the system always used, so nothing changes until you change one. Each change asks for your password again, needs a reason and is written to the audit log.",
