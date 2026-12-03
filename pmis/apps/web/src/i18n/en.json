@@ -3293,7 +3293,7 @@
     "show_inactive": "Show inactive",
     "new_item": "New item",
     "edit": "Edit",
-    "delete": "Hide",
+    "delete": "Delete",
     "delete_note": "The item is deleted for good. It has no movements, serials or history, so nothing is lost. The delete is audited with the reason.",
     "delete_title": "Hide item",
     "deactivate": "Deactivate",
