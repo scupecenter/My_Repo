@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { InlineCell } from '@/components/InlineCell';
 import { type ItemColumn, useItemColumns, useSaveItemColumn } from '@/api/warehouseColumns';
+import { Button } from '@/components/ui';
 import { useAsk } from './studio/studioCtx';
 
 const TYPES = ['text', 'number', 'date', 'bool'] as const;
@@ -51,12 +52,12 @@ export function ItemColumns() {
                   <td className="p-2">{t(`itemcols.type_${c.data_type}`)}</td>
                   <td className="p-2">{t(c.is_active ? 'regcols.active' : 'regcols.inactive')}</td>
                   <td className="p-2 text-end whitespace-nowrap">
-                    <button className="btn" disabled={i === 0} aria-label={t('itemcols.up')} data-testid={`item-col-up-${c.code}`}
-                      onClick={() => run(c, { sort_order: Math.max(0, cols[i - 1]!.sort_order - 1) }, t('itemcols.move'))}>↑</button>{' '}
-                    <button className="btn" disabled={i === cols.length - 1} aria-label={t('itemcols.down')} data-testid={`item-col-down-${c.code}`}
-                      onClick={() => run(c, { sort_order: cols[i + 1]!.sort_order + 1 }, t('itemcols.move'))}>↓</button>{' '}
-                    <button className="btn" data-testid={`item-col-toggle-${c.code}`}
-                      onClick={() => run(c, { is_active: !c.is_active }, t(c.is_active ? 'itemcols.hide' : 'itemcols.show'))}>{t(c.is_active ? 'itemcols.hide' : 'itemcols.show')}</button>
+                    <Button disabled={i === 0} aria-label={t('itemcols.up')} data-testid={`item-col-up-${c.code}`}
+                      onClick={() => run(c, { sort_order: Math.max(0, cols[i - 1]!.sort_order - 1) }, t('itemcols.move'))}>↑</Button>{' '}
+                    <Button disabled={i === cols.length - 1} aria-label={t('itemcols.down')} data-testid={`item-col-down-${c.code}`}
+                      onClick={() => run(c, { sort_order: cols[i + 1]!.sort_order + 1 }, t('itemcols.move'))}>↓</Button>{' '}
+                    <Button data-testid={`item-col-toggle-${c.code}`}
+                      onClick={() => run(c, { is_active: !c.is_active }, t(c.is_active ? 'itemcols.hide' : 'itemcols.show'))}>{t(c.is_active ? 'itemcols.hide' : 'itemcols.show')}</Button>
                   </td>
                 </tr>
               ))}
@@ -74,8 +75,8 @@ export function ItemColumns() {
           <select className="input w-auto" aria-label={t('itemcols.type')} data-testid="item-col-f-type" value={f.data_type} onChange={(e) => setF({ ...f, data_type: e.target.value as typeof f.data_type })}>
             {TYPES.map((x) => <option key={x} value={x}>{t(`itemcols.type_${x}`)}</option>)}
           </select>
-          <button className="btn btn-primary" disabled={!ok} data-testid="item-col-add-go"
-            onClick={() => run(undefined, { code: f.code, label_en: f.label_en.trim(), label_ar: f.label_ar.trim() || null, data_type: f.data_type }, t('itemcols.add'))}>{t('itemcols.add')}</button>
+          <Button priority="primary" disabled={!ok} data-testid="item-col-add-go"
+            onClick={() => run(undefined, { code: f.code, label_en: f.label_en.trim(), label_ar: f.label_ar.trim() || null, data_type: f.data_type }, t('itemcols.add'))}>{t('itemcols.add')}</Button>
         </fieldset>
       )}
       {node}
