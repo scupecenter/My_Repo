@@ -120,6 +120,21 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('Dashboard filter and picker option caps (migration 4015)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['dashboard.phase_sets_max', 'dashboard.filter_phases_max', 'dashboard.filter_clusters_max', 'dashboard.delay_parties_max'].map((k) => byKey[k]?.value)).toEqual([100, 200, 500, 500]);
+    expect(limit('dashboard.phase_sets_max')).toBe(100);
+    expect(limit('dashboard.delay_parties_max')).toBe(500);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'dashboard.filter_clusters_max': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'dashboard.phase_sets_max': 150, 'dashboard.filter_phases_max': 300, 'dashboard.filter_clusters_max': 600, 'dashboard.delay_parties_max': 700 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();
