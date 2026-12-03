@@ -39,7 +39,7 @@ export function RegisterStatePanel() {
       <h2 className="font-bold">{t('regstate.title')}</h2>
       <p className="text-sm text-mute">{t('regstate.note')}</p>
       {(q.isLoading || q.isError) && <QueryFallback queries={[q]} />}
-      {q.isError && <p className="text-danger">{t('errors.generic')}</p>}
+      {q.isError && <p role="alert" className="text-danger">{t('errors.generic')}</p>}
       {!q.data && <QueryFallback queries={[q]} testid="regstate-loading" />}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
