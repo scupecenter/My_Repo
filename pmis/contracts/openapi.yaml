@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4834 (2026-11-27): the weight of a milestone, stored and shown in the workflow editor (D53; migration 4834, mirror `db/sql/4834_milestone_weight.sql`). Additive. (1) `PUT /workflow/versions/{version}/milestones/{milestone_code}/weight` (weights.edit, step-up, If-Match, draft only, audited). (2) `WorkflowMilestone` gains `counts_in_weight`, `weight_value`, `weight_group` (all milestones default to false, 0 and null). The value is not read by any progress calculation.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -6436,6 +6437,9 @@ paths:
                 name_en: { type: string }
                 name_ar: { type: string }
                 counts_in_project_status: { type: boolean }
+        counts_in_weight: { type: boolean, description: '0.15.4834 (migration 4834). Stored and shown only; no progress calculation reads it.' }
+        weight_value: { type: number, minimum: 0, maximum: 100 }
+        weight_group: { type: [string, 'null'] }
                 custom: { $ref: '#/components/schemas/CustomValues' }
                 reason: { $ref: '#/components/schemas/Reason' }
                 confirm_master_impact: { type: string }
@@ -6831,6 +6835,39 @@ paths:
                 reason: { type: string, minLength: 3 }
       responses:
         '200': { description: 'The version and the weight totals' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /workflow/versions/{version}/milestones/{milestone_code}/weight:
+    put:
+      operationId: putMilestoneWeight
+      tags: [workflow]
+      summary: Counts in project weight, weight value and weight group of a milestone (draft)
+      description: Migration 4834 (admin_wf_milestone_weight). Needs weights.edit, a step-up and If-Match. A draft only (a published version answers 409 `invalid_transition`). The value is stored and shown; no progress calculation reads it.
+      x-db-path: admin_wf_milestone_weight (app_actor_is_admin('weights', 'edit'))
+      parameters:
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: milestone_code, in: path, required: true, schema: { type: string } }
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [counts_in_weight, reason]
+              properties:
+                counts_in_weight: { type: boolean }
+                weight_value: { type: number, minimum: 0, maximum: 100 }
+                weight_group: { type: [string, "null"], maxLength: 20, pattern: '^[A-Z0-9_-]{1,20}$' }
+                reason: { type: string, minLength: 3 }
+      responses:
+        '200': { description: 'The version' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }

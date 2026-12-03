@@ -147,6 +147,10 @@ export const useSetWeight = (v: number, etag: number) =>
 export type EstimateInput = { est_man_days?: number | null; planned_duration_days?: number | null; reason: string };
 export const useSetEstimate = (v: number, etag: number) =>
   useWrite<EstimateInput & { code: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/tasks/${code}/estimate`, { body, version: e }));
+/** Migration 4834: the weight of a milestone (draft only; stored and shown, no progress calculation reads it). */
+export const useSetMilestoneWeight = (v: number, etag: number) =>
+  useWrite<WeightInput & { code: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/milestones/${code}/weight`, { body, version: e }));
+
 export type WeightTotal = { group: string; total: number; tasks: number; ok: boolean };
 /** Live totals of the weight groups of a version (warns in the draft; publishing is refused while a group is not 100). */
 export const useWeightTotals = (v: number | null) =>
