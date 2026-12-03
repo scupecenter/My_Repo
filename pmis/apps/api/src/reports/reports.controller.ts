@@ -69,6 +69,7 @@ export class ReportsController {
   }
 
   @Post('reports/:key/run')
+  @HttpCode(200)
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.run(auth, key, body);
   }
@@ -76,6 +77,7 @@ export class ReportsController {
   /** The report as an A4 PDF made by the PDF engine (Chromium on the server). A file out of the system, so the admin export lock applies. */
   @ExportAction()
   @Post('reports/:key/pdf')
+  @HttpCode(200)
   async pdfOf(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
     await this.svc.requireFormat('pdf');
     const run = await this.svc.run(auth, key, body);
