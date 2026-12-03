@@ -338,3 +338,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Lockout limits (Settings > Security > Limits, migration 4005).** No table. `lockout.failures`, `lockout.minutes`, `signin.pending_minutes`, `totp.enrol_minutes` are entries of `ops_limits_catalogue()` (setting `ops.limits`, edited by `PUT /settings/ops-limits`). Read by `auth_local_result`, `auth_totp_note_failure`, `auth_pending_create`, `auth_passkey_challenge_create`, `auth_totp_begin_enrol`, `auth_totp_self_pending_secret`, `auth_totp_self_confirm_enrol` through `ops_limit()`.
