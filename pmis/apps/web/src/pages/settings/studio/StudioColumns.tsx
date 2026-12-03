@@ -12,6 +12,7 @@ import { colCb, useColErr } from './colErr';
 import type { ColCtx, Ctx } from './studioCtx';
 import { StudioCard } from './StudioForms';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
@@ -223,9 +224,9 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
               {COLUMN_TYPE_LIST.map((x) => <option key={x} value={x}>{t(`studio.columns.type_${x}`)}</option>)}</Select></label>
         )}
         {type === 'list' && (
-          <label className={lbl}>{t('studio.columns.new_list')}
-            <Select className={field} data-testid="studio-col-list-select" value={list} onChange={(e) => { setList(e.target.value); reset(); }}>
-              <option value="">{t('studio.columns.pick_list')}</option>{lists.map((l) => <option key={l.code} value={l.code}>{nm(l)} ({l.code})</option>)}</Select></label>
+          <span className={lbl}>{t('studio.columns.new_list')}
+            <ChooserSelect testid="studio-col-list-select" label={t('studio.columns.new_list')} value={list} onChange={(v) => { setList(v); reset(); }} placeholder={t('studio.columns.pick_list')} noneLabel={t('studio.columns.pick_list')}
+              options={lists.map((l) => ({ id: l.code, label: `${nm(l)} (${l.code})` }))} /></span>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">

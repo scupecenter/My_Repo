@@ -27,6 +27,12 @@ async function open({ lift = false } = {}) {
 }
 const expand = (u: U, ms: string) => u.click(screen.getByTestId(`studio-ms-toggle-${ms}`));
 
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 describe('Workflow Studio', () => {
   beforeEach(() => resetWorkflowEditorMock());
 
@@ -112,9 +118,9 @@ describe('Workflow Studio', () => {
     await expand(u, 'MS1');
     await u.click(await waitForEnabled('studio-add-task-MS1'));
     expect(await screen.findByTestId('studio-add-task')).toBeInTheDocument();
-    expect(screen.getByTestId('studio-add-stage')).toHaveValue('MS1');
-    await u.selectOptions(screen.getByTestId('studio-add-after'), 'A1');
-    await u.selectOptions(screen.getByTestId('studio-add-before'), 'A2');
+    expect((screen.getByTestId('studio-add-stage') as HTMLInputElement).value).toContain('MS1');
+    await pickChooser(u, 'studio-add-after', 'A1');
+    await pickChooser(u, 'studio-add-before', 'A2');
     await u.click(screen.getByTestId('studio-add-rewire'));
     expect(await screen.findByTestId('studio-add-rewire-A2')).toHaveTextContent('A1 → ? → A2');
     await u.type(screen.getByTestId('studio-add-code'), 'NEW1');
