@@ -10,6 +10,7 @@ info:
 
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
+    - 0.15.3121 (2026-12-02): ENG-27, one shared comment engine (migrations 3120 and 3121, mirrors `db/sql/3120_comment_engine_switch.sql` and `db/sql/3121_comment_engine.sql`). Additive, no contract change to the comment routes. The interface features setting gains the section `comment_engine` (`enabled`, default false). The two routes that write a comment (`POST /tasks/{task_id}/comments`, `POST /registers/{register_key}/records/{record_id}/comments`) now call one database door `comment_post` that also does the reply/field attach. While the switch is off it runs the two legacy doors unchanged; on, one shared body does the same steps with the same checks, errors, notifications and audit actions (`task_comment`, `register_record_comment`). No new table; no permission is widened.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
     - **Auth**: session cookie `pmis_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
@@ -26941,10 +26942,14 @@ components:
         equipment_next_due: { type: boolean }
         equipment_interval_months: { type: integer, minimum: 1, maximum: 120 }
         template_tokens: { type: boolean }
-    UiFieldFirst:
+    UiCommentEngine:
       type: object
-      description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
+      description: '0.15.3121 (ENG-27): the shared comment engine (Settings > Screens > Interface). Off by default; off, the two legacy comment doors run unchanged.'
+      additionalProperties: false
       properties:
+        enabled: { type: boolean }
+    UiFieldFirst:
+      description: '0.15.946 (UX-5): the phone layout (Settings > Screens > Interface).'
         tab_bar: { type: boolean, description: A bottom tab bar on phones. }
         pull_refresh: { type: boolean, description: Pull down to refresh. }
         one_hand: { type: boolean, description: The + shortcuts in the middle of the bar. }
@@ -31820,6 +31825,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
+        comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -31846,6 +31852,7 @@ components:
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
+        comment_engine: { $ref: '#/components/schemas/UiCommentEngine' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
