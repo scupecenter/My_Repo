@@ -4,7 +4,7 @@ import type { Client as PgClient } from 'pg';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { Api, startApp, superDb } from './helpers';
+import { Api, lockSharedMasterTemplate, startApp, superDb } from './helpers';
 import { day } from './tpl-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 import { G } from './reg-helpers';
@@ -19,9 +19,10 @@ let db: PgClient;
 const R = 6;
 
 beforeAll(async () => {
-  app = await startApp();
   db = await superDb();
-});
+  await lockSharedMasterTemplate(db); // SUP-64: never run beside custom-registers.test (its template changes bump TPL-MASTER)
+  app = await startApp();
+}, 900_000);
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '"enforce"'::jsonb WHERE key = 'imports.upload_policy'`);
   await db.end();

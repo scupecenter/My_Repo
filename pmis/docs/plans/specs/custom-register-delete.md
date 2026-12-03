@@ -2,7 +2,7 @@
 
 Status: built (draft PR). Contract: no change (no endpoint, no screen). Migration: 2030.
 
-A custom register could be hidden but never deleted (migration 0592: hide, never delete). Whatever creates one leaves the definition, its columns, its template and its records behind. In the shared test database the leftover register of custom-registers.test bumps TPL-MASTER on every enable and races the upload tests; their guard is one retry on outdated_version (PR #1526, unchanged by this change).
+A custom register could be hidden but never deleted (migration 0592: hide, never delete). Whatever creates one leaves the definition, its columns, its template and its records behind. In the shared test database the leftover register of custom-registers.test bumps TPL-MASTER on every enable and races the upload tests; their guard is one retry on outdated_version (PR #1526). The two files also run one after the other now (see Test change), so the race has no window left.
 
 ## What the migration adds
 
@@ -20,7 +20,9 @@ Grants: nothing is deleted from the roles, the module grants or the delegations.
 
 ## Test change
 
-custom-registers.test.ts removes the registers it makes in afterAll, through the door. #1526's retry-once guard in upload-policy.test.ts stays as it is.
+- custom-registers.test.ts removes the registers it makes in afterAll, through the door.
+- Root cause of the race: both files share one test database, and a custom register enable bumps TPL-MASTER while upload-policy.test builds and applies a Master file. Both files now take one Postgres session advisory lock (`lockSharedMasterTemplate` in test/helpers.ts) before they start their app, and hold it until their connection closes, so they run one after the other. The lock is test-only: no migration, no grant, no setting.
+- #1526's retry-once guard in upload-policy.test.ts stays as a second line of defence.
 
 ## Connections
 
