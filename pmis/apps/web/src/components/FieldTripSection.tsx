@@ -1,3 +1,4 @@
+import { Select } from '@/components/Select';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -96,10 +97,10 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
           <div className="flex flex-wrap items-center gap-2">
             <DateInput value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('trip.from')} />
             <DateInput value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('trip.to')} />
-            <select className="input w-auto" data-testid="trip-reason" aria-label={t('trip.reason')} value={why} onChange={(e) => setWhy(e.target.value as TripReason)}>
+            <Select className="input w-auto" data-testid="trip-reason" aria-label={t('trip.reason')} value={why} onChange={(e) => setWhy(e.target.value as TripReason)}>
               <option value="">{t('trip.reason_pick')}</option>
               {REASONS.map((r) => <option key={r} value={r}>{t(`trip.reason_${r}`)}</option>)}
-            </select>
+            </Select>
           </div>
           <input className="input" data-testid="trip-note" aria-label={t('trip.note')} placeholder={t('trip.note')} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">

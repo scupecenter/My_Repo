@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui/ChooserSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFinanceBudgets, useSetFinanceBudgets } from '@/api/financeHub';
@@ -54,11 +55,11 @@ export function FinanceBudgets() {
         <div className="flex flex-wrap items-end gap-4">
           <div className="text-sm font-semibold">{t('fbudget.add_site')}
             <div className="mt-1 font-normal"><SitePicker value={site} onChange={(s) => { if (s) { add({ scope: 'site', ref: s.id, planned: 0, label: s.code }); } setSite(null); }} /></div></div>
-          <label className="text-sm font-semibold">{t('fbudget.add_party')}
-            <select className="input mt-1 font-normal" data-testid="fb-add-party" value={party} onChange={(e) => { const c = companies.data?.find((x) => x.id === e.target.value); if (c) add({ scope: 'party', ref: c.id, planned: 0, label: c.name }); setParty(''); }}>
-              <option value="">{t('registers.choose')}</option>
-              {(companies.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select></label>
+          <div className="text-sm font-semibold">
+            <ChooserSelect testid="fb-add-party" label={t('fbudget.add_party')} value={party} placeholder={t('registers.choose')}
+              options={(companies.data ?? []).map((c) => ({ id: c.id, label: c.name }))}
+              onChange={(v) => { const c = companies.data?.find((x) => x.id === v); if (c) add({ scope: 'party', ref: c.id, planned: 0, label: c.name }); setParty(''); }} />
+          </div>
         </div>
       )}
       {!ro && <button className="btn btn-accent" data-testid="fb-save" disabled={bad || !lines} onClick={() => setOpen(true)}>{t('common.save')}</button>}

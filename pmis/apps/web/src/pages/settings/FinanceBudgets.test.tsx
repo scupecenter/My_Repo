@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
@@ -10,10 +10,11 @@ describe('Settings, Finance hub: budgets', () => {
     await signIn('pm');
     renderApp(<FinanceBudgets />, { route: '/' });
     expect(await screen.findByTestId('fb-empty')).toBeInTheDocument();
-    const sel = screen.getByTestId('fb-add-party') as HTMLSelectElement;
-    await waitFor(() => expect(sel.options.length).toBeGreaterThan(1));
-    await u.selectOptions(sel, sel.options[1]!.value);
-    const input = await screen.findByTestId(`fb-planned-party-${sel.options[1]!.value}`);
+    await u.click(screen.getByTestId('fb-add-party'));
+    const opt = (await screen.findAllByRole('option'))[0]!;
+    const pid = opt.getAttribute('data-testid')!.replace('fb-add-party-opt-', '');
+    await u.click(opt);
+    const input = await screen.findByTestId(`fb-planned-party-${pid}`);
     await u.clear(input);
     await u.type(input, '5000');
     expect(input).toHaveValue(5000);
