@@ -73,8 +73,6 @@ export class FinanceHubService {
   /** The finance_hub section of ui.features, with the seed as the fallback of each value. */
   private async settings(): Promise<{ settle_warn_days: number; aging_days: [number, number]; cost_budget: Record<string, number> }> {
     const rows = await this.db.tx.$queryRaw<{ s: { settle_warn_days?: number; aging_days?: number[]; cost_budget?: Record<string, number> } | null }[]>(
-  private async settings(): Promise<{ settle_warn_days: number; aging_days: number[] }> {
-    const rows = await this.db.tx.$queryRaw<{ s: { settle_warn_days?: number; aging_days?: number[] } | null }[]>(
       Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`);
     const s = rows[0]?.s ?? null;
     const raw = Array.isArray(s?.aging_days) ? s.aging_days.map(Number) : [];
