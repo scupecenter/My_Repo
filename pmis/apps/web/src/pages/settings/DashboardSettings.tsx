@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Square } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -14,11 +14,19 @@ import {
 import { usePartialCredit, useSetPartialCredit } from "@/api/partialCredit";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
-import { moveRow, tabRows, toLayout, type CardRow } from "../dashboardLayout";
+import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
+import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { ProgressRag } from "./ProgressRag";
+import { SettingsChangeLog } from "./SettingsChangeLog";
+import { CurveSource } from "./CurveSource";
+import { ForecastMethod } from "./ForecastMethod";
+import { ForecastWindow } from "./ForecastWindow";
 import { SnapshotSchedule } from "./SnapshotSchedule";
+import { TabActivities } from "./TabActivities";
 import { HealthBands } from "./HealthBands";
+import { CustomWidgets } from "./CustomWidgets";
+import { ShareLinksCard } from '@/components/DashboardShare';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -58,6 +66,7 @@ export function DashboardSettings() {
     null,
   );
   const [open, setOpen] = useState(false);
+  const [addCustom, setAddCustom] = useState(false);
   const label = (x: { label_en: string; label_ar: string }) =>
     (i18n.language === "ar" && x.label_ar) || x.label_en;
 
@@ -154,8 +163,13 @@ export function DashboardSettings() {
       )}
 
       <SnapshotSchedule />
+      <TabActivities />
       <ProgressRag />
+      <CurveSource />
+      <ForecastMethod />
+      <ForecastWindow />
       <HealthBands />
+      <SettingsChangeLog scope="dashboard" />
 
       <fieldset
         className="space-y-2 rounded-md border border-line p-3"
@@ -292,13 +306,65 @@ export function DashboardSettings() {
                   >
                     <ArrowDown size={14} />
                   </button>
+                  {/* DB-R: the default width, left/right arrows of a half card and the heading above it, for everyone who has no layout of their own */}
+                  {r.half && (
+                    <>
+                      <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-left-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, -1))}>
+                        <ArrowLeft size={14} className="rtl:hidden" />
+                        <ArrowRight size={14} className="hidden rtl:block" />
+                      </button>
+                      <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-right-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, 1))}>
+                        <ArrowRight size={14} className="rtl:hidden" />
+                        <ArrowLeft size={14} className="hidden rtl:block" />
+                      </button>
+                    </>
+                  )}
+                  <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-width-${tab}-${r.code}`} onClick={() => setTab(tab, toggleWidth(rows, r.code))}>
+                    {r.half ? <Columns2 size={14} /> : <Square size={14} />}
+                  </button>
+                  <input
+                    type="text"
+                    className="input w-40"
+                    maxLength={60}
+                    value={r.section ?? ""}
+                    placeholder={t("dashWidgets.section_placeholder")}
+                    title={t("dashWidgets.section_hint")}
+                    aria-label={t("dashWidgets.section", { name: label(cardsOf[r.code]!) })}
+                    data-testid={`dsettings-section-${tab}-${r.code}`}
+                    onChange={(e) => setTab(tab, setSection(rows, r.code, e.target.value))}
+                  />
                 </li>
               ))}
             </ol>
+            {/* Add widget: a card of the catalogue that this tab hides, or a new custom metric (contract 0.15.594) */}
+            <label className="flex flex-wrap items-center gap-2 text-sm" title={t("dashSettings.add_widget_hint")}>
+              {t("dashSettings.add_widget")}
+              <select
+                className="input w-auto"
+                data-testid={`dsettings-add-${tab}`}
+                value=""
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "__custom") setAddCustom(true);
+                  else if (v) {
+                    const row = rows.find((x) => x.code === v)!;
+                    setTab(tab, [...rows.filter((x) => x.shown), { ...row, shown: true }, ...rows.filter((x) => !x.shown && x.code !== v)]);
+                  }
+                }}
+              >
+                <option value="">{t("dashSettings.add_widget_pick")}</option>
+                {rows.filter((x) => !x.shown).map((x) => (
+                  <option key={x.code} value={x.code}>{label(cardsOf[x.code]!)}</option>
+                ))}
+                <option value="__custom">{t("customWidgets.new")}</option>
+              </select>
+            </label>
           </fieldset>
         );
       })}
+      <CustomWidgets addOpen={addCustom} onAddClose={() => setAddCustom(false)} />
 
+      <FinanceReadersPanel />
       {invalid && (
         <p
           role="alert"
@@ -341,6 +407,7 @@ export function DashboardSettings() {
       )}
     </section>
     <PartialCreditCard />
+      <ShareLinksCard />
     </>
   );
 }
