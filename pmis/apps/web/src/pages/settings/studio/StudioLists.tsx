@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Check, Diamond, Pencil, RotateCcw, Save, X } from 'lucide-react';
+import { Tabs } from '@/components/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStudioBatch, type StudioBatch } from '@/api/workflowEditor';
@@ -162,12 +163,8 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
 
   return (
     <section className="card space-y-3 rounded-xl p-3 sm:p-4" data-testid="studio-lists" aria-label={t('studioLists.title')}>
-      <div role="tablist" aria-label={t('studioLists.title')} className="flex flex-wrap gap-1 border-b border-line">
-        {tabs.map((k) => (
-          <button key={k} role="tab" type="button" aria-selected={kind === k} data-testid={`studio-view-${k}`} onClick={() => { onKind(k); setSort({ key: 'order', dir: 1 }); }}
-            className={`min-h-11 px-4 text-sm ${kind === k ? 'border-b-2 border-accent font-semibold' : 'text-mute hover:text-ink'}`}>{t(`studioLists.tab_${k}`)} <span className="text-xs text-mute" dir="ltr">{total[k]}</span></button>
-        ))}
-      </div>
+      <Tabs label={t('studioLists.title')} value={kind} onChange={(k) => { onKind(k); setSort({ key: 'order', dir: 1 }); }}
+        tabs={tabs.map((k) => ({ key: k, label: <>{t(`studioLists.tab_${k}`)} <span className="text-xs text-mute" dir="ltr">{total[k]}</span></>, testid: `studio-view-${k}` }))} />
       <div className="flex flex-wrap items-center gap-2">
         {kind !== 'milestones' && (
           <label className="text-sm"><span className="sr-only">{t('studio.milestone')}</span>
