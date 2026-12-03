@@ -10,4 +10,6 @@ No new permission key, role or widening. No change to any lock check.
 
 Step 2 (migration 4819): register record locks mirrored into `entity_locks` (kind `register_record`, copy plus a trigger, `lock_parity()` empty), with no change to any check or door; `ent_lock_set` is not opened to the kind.
 
-Not in this step (what remains): re-pointing `reg_lock_check`, the transition dispatcher and the site sequencing check at `ent_lock_check` once parity has held, register column locks and the site workflow setting as kinds, a column-lock door by kind; one lock screen over `locks_open`.
+Step 3 (migration 4824): `reg_lock_check` (the one check behind every register write and transition) and the register list flag read `entity_locks` for the record lock; the migration refuses to run when the mirror is not in parity. Same rows, same answer.
+
+Not in this step (what remains): the column locks and the site sequencing check, register column locks and the site workflow setting as kinds, a column-lock door by kind; one lock screen over `locks_open`.

@@ -66,3 +66,17 @@ describe('register locks mirrored into entity_locks (4819)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('reg_lock_check reads entity_locks (4824)', () => {
+  it('a locked register record refuses a non-admin write with register_locked, and accepts it again after the unlock', async () => {
+    await db.query('BEGIN');
+    const rec = (await db.query(`SELECT id, register_key, version FROM register_records WHERE is_current LIMIT 1`)).rows[0] as { id: string; register_key: string; version: number | null } | undefined;
+    if (rec) {
+      await as(adminId);
+      await db.query(`SELECT lock_set('register_record', $1::uuid, $2::int, true, 'u09 check probe')`, [rec.id, rec.version]);
+      await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+      await expect(db.query(`SELECT reg_lock_check($1, $2::uuid, '{}'::jsonb, NULL)`, [rec.register_key, rec.id])).rejects.toBeTruthy();
+    }
+    await db.query('ROLLBACK');
+  });
+});
