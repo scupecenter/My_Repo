@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4097 (2026-12-03): F1 entity registry (migration 4097, mirror `db/sql/4097_entity_kinds.sql`; spec `docs/plans/specs/entity-kinds.md`): table `entity_kinds` (the six entity kinds; registers read live), `entity_ref_valid(kind, id)` and `entity_kinds_json()`. No route, no schema change, no role or key.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
