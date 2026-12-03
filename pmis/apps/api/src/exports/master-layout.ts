@@ -12,7 +12,6 @@ export const PART_KEYS = [
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'contractors',
   'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances',
   'incidents', 'lessons_learned', 'invoices', 'deliverables', 'site_contacts', 'tools_equipment', 'stakeholder_directory', 'site_leases', 'contract_boq', 'warranty_dlp',
-  'incidents', 'lessons_learned', 'invoices', 'deliverables', 'site_contacts', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'stakeholder_directory',
 ] as const;
 export type PartKey = (typeof PART_KEYS)[number];
 
@@ -38,7 +37,6 @@ const DEFAULT_SHEETS: Partial<Record<PartKey, string>> = {
   meetings: 'Meetings', contractors: 'Contractors', dismantle: 'Dismantle', procurement: 'PR-PO', gecol: 'GECOL', hlc: 'HLC', permits_hse: 'Permits & HSE',
   risks: 'Risk Register', as_built: 'As-Built', rf_design: 'RF & Design', acquisition: 'Acquisition',
   car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', site_contacts: 'Site Contacts', tools_equipment: 'Tools & Equipment', stakeholder_directory: 'Stakeholder Directory', site_leases: 'Site Leases & Landlord Relations', contract_boq: 'Contract Quantities (BOQ)', warranty_dlp: 'Warranty / DLP Tracker',
-  car_dispatcher: 'Car Dispatcher', financial_advances: 'Financial Advances', incidents: 'Incidents', lessons_learned: 'Lessons Learned', invoices: 'Invoices', deliverables: 'Deliverables', site_contacts: 'Site Contacts', tools_equipment: 'Tools & Equipment', contract_boq: 'Contract Quantities (BOQ)', warranty_dlp: 'Warranty / DLP Tracker',
 };
 
 export function partSheet(key: PartKey, map: RegisterMap | undefined): string {
