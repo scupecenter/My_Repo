@@ -8,6 +8,7 @@ import { MeDto, MeService } from './me.service';
 import { MySessionsService } from './my-sessions.service';
 import { NotifyAdminsService } from './notify-admins.service';
 import { EmailChangesService, PhoneChangesService, ProfileDto, ProfileService } from './profile.service';
+import { downloadHeaders } from '../documents/naming';
 
 @Controller('me')
 export class MeController {
@@ -58,10 +59,8 @@ export class MeController {
   async feedRead(@Param('file') file: string, @Res({ passthrough: true }) res: Response): Promise<string> {
     const body = file.endsWith('.ics') ? await this.me.feedIcs(file.slice(0, -4)) : null;
     if (body === null) throw problems.notFound('This calendar link is not active.');
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Cache-Control', 'private, no-store');
+    downloadHeaders(res, { contentType: 'text/calendar; charset=utf-8', cacheControl: 'private, no-store' });
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
     return body;
   }
 

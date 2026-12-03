@@ -17,12 +17,17 @@ export const OPS_LIMIT_DEFAULTS = {
   'prefill.max_sites': 5000,
   'export.max_rows': 100_000,
   'idempotency.max_entries': 5000,
+  'idempotency.retention_hours': 24,
   'login.ip_attempts': 10,
   'login.ip_window_seconds': 900,
   'login.ip_base_seconds': 2,
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
   'media.thumbnails_per_minute': 120,
+  // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
+  'rate.export_per_minute': 10,
+  'rate.import_per_minute': 10,
+  'rate.search_per_minute': 60,
   'registers.custom_max': 20,
 } as const;
 
