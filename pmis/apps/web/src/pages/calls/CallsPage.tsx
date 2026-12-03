@@ -41,12 +41,12 @@ export function Calls() {
             <option value="out">{t('voip.direction_out')}</option>
             <option value="in">{t('voip.direction_in')}</option>
           </select>
-          <input className="input" data-testid="call-number" placeholder={t('voip.number')} value={number} onChange={(e) => setNumber(e.target.value)} required />
+          <input className="input" data-testid="call-number" aria-label={t('voip.number')} placeholder={t('voip.number')} value={number} onChange={(e) => setNumber(e.target.value)} required />
           <select className="input" data-testid="call-outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as CallLog['outcome'])}>
             {OUTCOMES.map((o) => <option key={o} value={o}>{t(`voip.outcome_${o}`)}</option>)}
           </select>
-          <input className="input w-28" data-testid="call-duration" inputMode="numeric" placeholder={t('voip.duration')} value={duration} onChange={(e) => setDuration(e.target.value)} />
-          <input className="input flex-1" data-testid="call-note" placeholder={t('voip.note')} value={note} onChange={(e) => setNote(e.target.value)} />
+          <input className="input w-28" data-testid="call-duration" inputMode="numeric" aria-label={t('voip.duration')} placeholder={t('voip.duration')} value={duration} onChange={(e) => setDuration(e.target.value)} />
+          <input className="input flex-1" data-testid="call-note" aria-label={t('voip.note')} placeholder={t('voip.note')} value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btn btn-accent" data-testid="call-add-submit" disabled={add.isPending || number.trim().length < 2}>{t('voip.add')}</button>
           {number.trim().length >= 2 && (
             <a className="btn" data-testid="call-dial" href={callHref(number.trim())}>{t('voip.dial')}</a>
