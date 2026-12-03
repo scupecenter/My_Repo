@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
@@ -15,6 +16,8 @@ vi.mock('@/api/x', () => ({
   useHidePlanFreeze: () => ({ mutate: hide, isPending: false, isError: false, error: null }),
 }));
 
+const renderIt = () => render(<QueryClientProvider client={new QueryClient()}><PlanBaselines region="" /></QueryClientProvider>);
+
 const rep = {
   freeze: { id: 'f1', label: 'Baseline 1', frozen_at: '2026-11-01T00:00:00Z' }, as_of: '2026-11-28',
   totals: { rows: 4, done: 3, done_late: 1, open_overdue: 1, avg_days: 2.5 },
@@ -30,7 +33,7 @@ describe('PlanBaselines (0.15.480)', () => {
   it('a System Admin freezes with a name; the report shows stages, regions and the worst rows', () => {
     list = { items: [{ id: 'f1', label: 'Baseline 1', note: null, site_count: 2, row_count: 4, frozen_at: '2026-11-01T00:00:00Z' }], can_freeze: true };
     report = rep;
-    render(<PlanBaselines region="" />);
+    renderIt();
     expect(screen.getByTestId('planfreeze-stage-MS1').textContent).toContain('Acquired');
     expect(screen.getByTestId('planfreeze-stage-MS1').textContent).toContain('-1.5');
     expect(screen.getByTestId('planfreeze-regions').textContent).toContain('West');
@@ -48,14 +51,14 @@ describe('PlanBaselines (0.15.480)', () => {
   it('a reader sees the report but no freeze or hide controls', () => {
     list = { items: [{ id: 'f1', label: 'Baseline 1', note: null, site_count: 2, row_count: 4, frozen_at: '2026-11-01T00:00:00Z' }], can_freeze: false };
     report = rep;
-    render(<PlanBaselines region="" />);
+    renderIt();
     expect(screen.getByTestId('planfreeze-report')).toBeTruthy();
     expect(screen.queryByTestId('planfreeze-create')).toBeNull();
     expect(screen.queryByTestId('planfreeze-hide')).toBeNull();
   });
   it('says so when nothing is frozen', () => {
     list = { items: [], can_freeze: false };
-    render(<PlanBaselines region="" />);
+    renderIt();
     expect(screen.getByTestId('state-empty')).toBeTruthy();
     expect(screen.queryByTestId('planfreeze-report')).toBeNull();
   });

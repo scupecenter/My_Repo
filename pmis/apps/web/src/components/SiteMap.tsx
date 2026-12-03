@@ -22,6 +22,7 @@ import {
   activeCount, applyFilters, buildMapOption, categories, categoryOf, categoryToken, facet, filterParams, lightOf, LIST_KEYS, marks, readFilters, token,
   type ListKey, type MapFilters, type OuterScope, type SiteMapGroup, type SiteMapItem,
 } from '@/lib/siteMap';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 // 0.15.849 (B-025): the statuses come from the fixed-code list SiteStatus (Settings > Registers > Lists); this row is the fallback until it loads.
 const STATUSES_FALLBACK = ['not_started', 'in_progress', 'on_hold', 'completed', 'cancelled'];
@@ -252,28 +253,18 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
         </div>
       ) : (
         <div className="overflow-auto rounded border border-line" style={{ maxHeight: full ? 'calc(100vh - 220px)' : height }}>
-          <table className="w-full text-sm" data-testid="map-list">
-            <thead><tr className="text-mute"><th className="px-2 py-1 text-start">{t('sites.code')}</th><th className="px-2 text-start">{t('sites.name')}</th><th className="px-2 text-start">{t('sites.region')}</th>
-              <th className="px-2 text-start">{t('siteMap.light_col')}</th><th className="px-2 text-start">{t('siteMap.f.stream')}</th><th className="px-2 text-start">{t('siteMap.f.ms')}</th><th className="px-2"><span className="sr-only">{t('route.add')}</span></th></tr></thead>
-            <tbody>
-              {visible.slice(0, LIST_LIMIT).map((s) => {
-                const l = lightOf(s);
-                return (
-                  <tr key={s.id} className="border-t border-line" data-testid={`map-row-${s.site_code}`} data-light={l} data-pulse={l === 'progress' && !reduced} data-late={s.late}>
-                    <td className="px-2 py-1"><button type="button" className="mono font-semibold text-link hover:underline" data-testid={`map-open-${s.site_code}`} onClick={() => setOpen(s.id)}>{s.site_code}</button></td>
-                    <td className="px-2">{(ar && s.name_ar) || s.name}</td>
-                    <td className="px-2">{regionName(s.region_id)}</td>
-                    <td className="px-2"><span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: token(categoryToken(categoryOf(s, f.by), d?.streams ?? [], d?.milestones ?? [])), outline: s.late ? '2px solid var(--late)' : undefined }} aria-hidden />{t(`siteMap.light.${l}`)}</span></td>
-                    <td className="px-2">{s.stream_code ? streamName(s.stream_code) : '—'}</td>
-                    <td className="px-2">{s.milestone_code ? msName(s.milestone_code) : '—'}</td>
-                    <td className="px-2"><button type="button" className="btn px-1 py-0.5" data-testid={`map-route-add-${s.site_code}`} aria-label={t('route.add_site', { code: s.site_code })} disabled={!s.has_coordinates || route.some((x) => x.id === s.id)} title={s.has_coordinates ? t('route.add') : t('route.no_coords_site')} onClick={() => addStop(s)}><Plus size={12} /></button></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <StandardTable screen="site-map-list" testid="map-list" cols={([
+            { id: 'code', label: t('sites.code'), w: 110, cell: (s) => <button type="button" className="mono font-semibold text-link hover:underline" data-testid={`map-open-${s.site_code}`} onClick={() => setOpen(s.id)}>{s.site_code}</button>, text: (s) => s.site_code },
+            { id: 'name', label: t('sites.name'), w: 220, cell: (s) => <>{(ar && s.name_ar) || s.name}</>, text: (s) => (ar && s.name_ar) || s.name },
+            { id: 'region', label: t('sites.region'), w: 130, cell: (s) => <>{regionName(s.region_id)}</>, text: (s) => regionName(s.region_id) },
+            { id: 'light', label: t('siteMap.light_col'), w: 140, cell: (s) => <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: token(categoryToken(categoryOf(s, f.by), d?.streams ?? [], d?.milestones ?? [])), outline: s.late ? '2px solid var(--late)' : undefined }} aria-hidden />{t(`siteMap.light.${lightOf(s)}`)}</span>, text: (s) => t(`siteMap.light.${lightOf(s)}`) },
+            { id: 'stream', label: t('siteMap.f.stream'), w: 120, cell: (s) => <>{s.stream_code ? streamName(s.stream_code) : '—'}</>, text: (s) => s.stream_code ?? '' },
+            { id: 'milestone', label: t('siteMap.f.ms'), w: 120, cell: (s) => <>{s.milestone_code ? msName(s.milestone_code) : '—'}</>, text: (s) => s.milestone_code ?? '' },
+            { id: 'route', label: '', w: 60, action: true, cell: (s) => <button type="button" className="btn px-1 py-0.5" data-testid={`map-route-add-${s.site_code}`} aria-label={t('route.add_site', { code: s.site_code })} disabled={!s.has_coordinates || route.some((x) => x.id === s.id)} title={s.has_coordinates ? t('route.add') : t('route.no_coords_site')} onClick={() => addStop(s)}><Plus size={12} /></button>, text: () => '' },
+          ] as StdCol<(typeof visible)[number]>[])} rows={visible.slice(0, LIST_LIMIT)} rowId={(s) => s.id} rowTestId={(s) => `map-row-${s.site_code}`}
+            rowAttrs={(s) => { const l = lightOf(s); return { 'data-light': l, 'data-pulse': l === 'progress' && !reduced ? 'true' : 'false', 'data-late': s.late ? 'true' : 'false' }; }}
+            total={visible.length} empty={t('siteMap.empty')} exportName="site-map" noun="sites" />
           {visible.length > LIST_LIMIT && <p className="p-2 text-xs text-mute">{t('siteMap.list_limit', { n: LIST_LIMIT, total: visible.length })}</p>}
-          {visible.length === 0 && <p className="p-3 text-sm text-mute" data-testid="map-list-empty">{t('siteMap.empty')}</p>}
         </div>
       )}
 
