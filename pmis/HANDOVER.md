@@ -304,3 +304,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-12-03 (U-09 first slice, migration 4814, contract 0.15.4814): view `locks_open` (every open lock, security invoker) and door `lock_set` routing to the existing lock doors. No table or data move, no key. Remaining: one table and one check for all kinds.
+- 2026-12-03 (U-09 fold step 1, migration 4819, contract 0.15.4819): register record locks mirrored into entity_locks (kind register_record, trigger, `lock_parity()`); no check or door changed, no key. Remaining: re-point the checks, column locks, site setting.

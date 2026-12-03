@@ -8,4 +8,6 @@ This slice adds, without moving any table or row:
 
 No new permission key, role or widening. No change to any lock check.
 
-Not in this step (what remains): moving register locks and site workflow locks into `entity_locks` as kinds with one table and one check (`ent_lock_check`), which means re-pointing `reg_lock_check`, the transition dispatcher and the site sequencing check, copying open lock rows, and a parity test per kind on the live data; a column-lock door by kind; one lock screen over `locks_open`.
+Step 2 (migration 4819): register record locks mirrored into `entity_locks` (kind `register_record`, copy plus a trigger, `lock_parity()` empty), with no change to any check or door; `ent_lock_set` is not opened to the kind.
+
+Not in this step (what remains): re-pointing `reg_lock_check`, the transition dispatcher and the site sequencing check at `ent_lock_check` once parity has held, register column locks and the site workflow setting as kinds, a column-lock door by kind; one lock screen over `locks_open`.

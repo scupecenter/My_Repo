@@ -44,3 +44,25 @@ describe('locks_open and lock_set (4814)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('register locks mirrored into entity_locks (4819)', () => {
+  it('a register record lock set through lock_set appears in entity_locks, clears with it, and lock_parity stays empty', async () => {
+    await db.query('BEGIN');
+    const rec = (await db.query(`SELECT id, version FROM register_records WHERE is_current LIMIT 1`)).rows[0] as { id: string; version?: number } | undefined;
+    await as(adminId);
+    expect((await db.query(`SELECT * FROM lock_parity()`)).rows).toEqual([]);
+    if (rec) {
+      const ver = (await db.query(`SELECT version FROM register_records WHERE id = $1`, [rec.id])).rows[0]?.version ?? null;
+      await db.query(`SELECT lock_set('register_record', $1::uuid, $2::int, true, 'u09 mirror probe')`, [rec.id, ver]);
+      expect((await db.query(`SELECT count(*)::int AS n FROM entity_locks WHERE target_kind = 'register_record' AND target_id = $1 AND unlocked_at IS NULL`, [rec.id])).rows[0].n).toBe(1);
+      expect((await db.query(`SELECT * FROM lock_parity()`)).rows).toEqual([]);
+    }
+    await db.query('ROLLBACK');
+  });
+  it('the mirror kind cannot be locked through ent_lock_set', async () => {
+    await db.query('BEGIN');
+    await as(adminId);
+    await expect(db.query(`SELECT ent_lock_set('register_record', gen_random_uuid(), true, 'x')`)).rejects.toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});
