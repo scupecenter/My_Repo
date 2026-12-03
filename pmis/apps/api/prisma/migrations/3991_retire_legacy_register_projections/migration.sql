@@ -15,6 +15,8 @@
 --   3. Reader repoint inside SQL: the readiness branch of view site360_master_values reads register_records.
 --   4. Lists in step: site_merge_tables() loses the ten retired tables (issues stays until part 2); data_reset_plan() and data_reset_core() lose the
 --      eleven names (patched in place, anchor-checked, the 1629 pattern).
+--   3f. The F5 same-site snag rule moves to the register layer: reg_validate_catalog_base refuses a Quality record whose data names
+--      a snag of another site (same code and message as the 0882 trigger). Patched in place (the 0169 technique).
 --   5. Drops (eleven): meeting_actions, meetings, rf_design_records, acquisition_candidates, procurement_records, gecol_records, hlc_records,
 --      permit_records, quality_inspections, readiness_handover, as_built_records. The prisma models go with them. No external foreign key references
 --      any of them (audited); issues and risks keep theirs until part 2.
@@ -1210,6 +1212,25 @@ BEGIN
   EXECUTE new_def;
 END $$;
 
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 3f. F5 (relations map): the same-site snag rule at the register layer. 0882 guarded quality_inspections.snag_id with a
+--     trigger; the table drops in section 5, so the rule becomes a catalog validation on the quality register: a record
+--     whose data names a snag of another site is refused with the same code and message (snag_other_site). Like the old
+--     trigger it only bites when the record is saved, so old rows are never touched. Patched in place (0169's technique)
+--     so reg_validate_catalog_base keeps its owner and settings.
+-- ---------------------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE def text; patched text;
+BEGIN
+  def := pg_get_functiondef('public.reg_validate_catalog_base(uuid)'::regprocedure);
+  patched := replace(def,
+    $a$IF r.record_type IS NULL THEN errs := errs || public.reg_err_item('/record_type', 'required', 'The record type (qc, snag, itp, ncr) is required.'); END IF;$a$,
+    $b$IF r.record_type IS NULL THEN errs := errs || public.reg_err_item('/record_type', 'required', 'The record type (qc, snag, itp, ncr) is required.'); END IF;
+    IF d ? 'snag_id' AND EXISTS (SELECT 1 FROM public.snags s WHERE s.id::text = d ->> 'snag_id' AND s.site_id IS DISTINCT FROM r.site_id) THEN errs := errs || public.reg_err_item('/data/snag_id', 'snag_other_site', 'The snag belongs to another site than this inspection.'); END IF;$b$);
+  IF patched = def THEN RAISE EXCEPTION '3991: the record-type rule was not found in reg_validate_catalog_base'; END IF;
+  EXECUTE patched;
+END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. The retired projection tables themselves (children first: meeting_actions before meetings). Every reader was repointed
