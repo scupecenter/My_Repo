@@ -119,7 +119,7 @@ const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forb
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
-type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'text_list'; min?: number; max?: number; min_items?: number; max_items?: number; pattern?: string; default: number | boolean | (number | string)[] };
+type SvItem = { group: string; key: string; kind: 'int' | 'int_list' | 'bool' | 'text_list' | 'text'; min_len?: number; max_len?: number; min?: number; max?: number; min_items?: number; max_items?: number; pattern?: string; default: number | boolean | string | (number | string)[] };
 const SV_CATALOGUE: SvItem[] = [
   { group: 'timing', key: 'invitations.expiry_hours', kind: 'int', min: 1, max: 720, default: 72 },
   { group: 'timing', key: 'drafts.retention_days', kind: 'int', min: 1, max: 365, default: 30 },
@@ -132,6 +132,8 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'calc', key: 'calc.gate_lock_exempt_tasks', kind: 'text_list', pattern: '^[A-Z][A-Z0-9]{0,9}[*]?$', min_items: 0, max_items: 40, default: ['C1', 'C2', 'C3', 'C4', 'D1', 'B14', 'B15', 'D18', 'E2', 'E3'] },
   { group: 'logs', key: 'logs.field_changes.ignore_actions', kind: 'text_list', pattern: '^[%]?[a-z0-9_.]{2,58}[%]?$', min_items: 0, max_items: 100, default: ['%.read', '%download%', '%export%', '%integrity%', 'local_sign_in%', '%_locked'] },
   { group: 'logs', key: 'logs.field_changes.ignore_keys', kind: 'text_list', pattern: '^[*]?[a-z0-9_.]{2,58}[*]?$', min_items: 0, max_items: 100, default: ['version', 'version_no', 'updated_at', 'created_at', 'changed_at', 'etag', 'hash', 'prev_hash', '*_hash', 'via', 'batch_id', 'batch_row_id', 'level_round', 'path_frozen'] },
+  { group: 'misc', key: 'dashboard.health_approved_factors', kind: 'text_list', pattern: '^[DIPBSF]$', min_items: 0, max_items: 6, default: ['D', 'I'] },
+  { group: 'misc', key: 'warehouse.central_name', kind: 'text', min_len: 1, max_len: 80, default: 'Central Warehouse' },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
@@ -1910,7 +1912,7 @@ export const settingsHandlers = [
       if (!it) { errs.push({ path: `/values/${k}`, code: 'unknown_key' }); continue; }
       const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= (it.min ?? 0) && (n as number) <= (it.max ?? 0);
       const re = new RegExp(it.pattern ?? '.*');
-      const good = it.kind === 'int' ? ok(v) : it.kind === 'bool' ? typeof v === 'boolean'
+      const good = it.kind === 'int' ? ok(v) : it.kind === 'text' ? typeof v === 'string' && v.trim().length >= (it.min_len ?? 1) && v.trim().length <= (it.max_len ?? 0) : it.kind === 'bool' ? typeof v === 'boolean'
         : it.kind === 'text_list' ? Array.isArray(v) && v.length <= (it.max_items ?? 0) && v.every((c) => typeof c === 'string' && re.test(c)) && new Set(v).size === v.length
         : Array.isArray(v) && v.length >= (it.min_items ?? 1) && v.length <= (it.max_items ?? 1) && v.every(ok);
       if (!good) errs.push({ path: `/values/${k}`, code: 'invalid' });

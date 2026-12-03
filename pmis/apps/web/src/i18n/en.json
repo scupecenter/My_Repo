@@ -11074,6 +11074,12 @@
     "hint_logs_field_changes_ignore_actions": "Action names, % is any text (for example %export%), separated by commas. Default {{def}}.",
     "key_logs_field_changes_ignore_keys": "Fields never listed as changed",
     "hint_logs_field_changes_ignore_keys": "Field names, a * at the start or end is any text (for example *_hash), separated by commas. Default {{def}}.",
+    "group_misc": "Other",
+    "group_misc_note": "Two more values the system already read.",
+    "key_dashboard_health_approved_factors": "Approved health index factors",
+    "hint_dashboard_health_approved_factors": "Factor codes D, I, P, B, S, F separated by commas. Factors not listed carry a draft label on the dashboard. Default {{def}}.",
+    "key_warehouse_central_name": "Warehouse name on the CW forms",
+    "hint_warehouse_central_name": "Printed on the CW delivery and return notes. Up to {{max_len}} characters. Default {{def}}.",
     "invalid": "A value is outside its limits."
   },
   "fileLimits": {
