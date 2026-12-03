@@ -1,3 +1,4 @@
+import { QueryFallback } from '@/components/States';
 import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ export function DashEmptyStateSettings() {
   // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
   const inShell = useSettingsPageBar({ id: 'des', dirty: f !== null, saveDisabled: false, enabled: can, saveTestId: 'des-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="des-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="des-loading" />;
   const saved = q.data.sections as unknown as { dash_empty_state?: Partial<UiDashEmptyState> };
   const v: UiDashEmptyState = f ?? { ...DASH_EMPTY_STATE_SEED, ...saved.dash_empty_state };
   return (
