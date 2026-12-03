@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DENSITIES, DISPLAY_SEED, type Display } from '@/lib/tablePrefs';
 import { FieldErr } from './Calendar';
+import { useSettingsPageBar } from './SettingsShell';
 
 /**
  * Administration > Settings > Display (W8 item 4, migration 0148): the defaults of the Display menu of every site-data table (text size, alignment of
@@ -18,12 +19,20 @@ import { FieldErr } from './Calendar';
  */
 export function DisplaySettings() {
   const { t } = useTranslation();
+  const q = useTableDisplaySetting();
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="display-settings-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
+  return <DisplaySettingsForm data={q.data} />;
+}
+
+function DisplaySettingsForm({ data }: { data: NonNullable<ReturnType<typeof useTableDisplaySetting>['data']> }) {
+  const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true).data;
-  const q = useTableDisplaySetting(), save = useSaveTableDisplay();
+  const save = useSaveTableDisplay();
   const [f, setF] = useState<Display | null>(null);
   const [open, setOpen] = useState(false);
-  const v: Display = f ?? { ...DISPLAY_SEED, ...q.data?.defaults };
+  const v: Display = f ?? { ...DISPLAY_SEED, ...data.defaults };
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   const radio = <T extends string>(name: string, values: readonly T[], cur: T, set: (x: T) => void, label: (x: T) => string) => (
@@ -35,8 +44,8 @@ export function DisplaySettings() {
       <FieldErr errs={errs} path={`/defaults/${name}`} />
     </fieldset>
   );
-  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="display-settings-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <QueryFallback queries={[q]} />;
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ enabled: can, dirty: !!f, saving: save.isPending, saveTestId: 'display-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-display-settings">
       <div>
@@ -60,17 +69,17 @@ export function DisplaySettings() {
           </div>
         ))}
       </div>
-      {q.data.updated_by && <p className="text-xs text-mute" data-testid="display-updated">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
+      {data.updated_by && <p className="text-xs text-mute" data-testid="display-updated">{t('tstd.settings_updated', { name: data.updated_by.display_name, at: data.updated_at ?? '' })}</p>}
       {can ? (
-        <div className="flex gap-2">
+        inShell ? null : <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="display-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="display-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="display-read-only">{t('tstd.settings_read_only')}</p>}
-      <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ defaults: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ defaults: v, reason, version: data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="display-dialog" title={t('tstd.settings_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ defaults: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+          onSubmit={(reason) => save.mutate({ defaults: v, reason, version: data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
     </section>
   );
