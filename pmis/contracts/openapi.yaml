@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4117 (2026-12-04): TRG-PROP-4, the expiry of a site document (migration 4117, mirror `db/sql/4117_document_slot_expiry.sql`). Additive. (1) A document type that tracks expiry (the `expiry_tracked` flag of the Library) takes the date with the upload: `expiry_date` (YYYY-MM-DD) on `uploadSlotFile` and `uploadRegisterRecordSlotFile`, required when the type tracks one (422 `required` on `/expiry_date`), refused when it does not (`expiry_not_tracked`); the slot keeps the date of its newest upload in `valid_to` (a withdraw that empties the slot clears it). (2) The expiry radar gains the source `document_slots` (field `valid_to`): a live register-owned slot whose date is inside a lead step notices the recipients of `reminder_recipients_checked` of the slot's register and region (the uploader of the newest file is the responsible), once per slot, date and step; task-owned slots are not a source. The Settings doors carry the source like the warehouse one (labels, candidates, save validation); the entry is seeded OFF. (3) The upload dialog shows the date field when the type tracks expiry and the slot shows its date. No new table, endpoint, grant or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -5205,6 +5206,7 @@ paths:
               properties:
                 file: { type: string, contentMediaType: application/octet-stream }
                 replaces_file_group_id: { type: string, format: uuid, description: 'Set to upload a new version of an existing file.' }
+                expiry_date: { type: string, format: date, description: '0.15.4117: the expiry of the document (YYYY-MM-DD). Required when the slot document type tracks expiry, refused otherwise; the slot keeps the date of its newest upload in valid_to.' }
       responses:
         '201':
           description: Stored.
@@ -18108,6 +18110,7 @@ paths:
               properties:
                 file: {type: string, contentMediaType: application/octet-stream}
                 replaces_file_group_id: {type: string, format: uuid}
+                expiry_date: {type: string, format: date, description: '0.15.4117: the expiry of the document (YYYY-MM-DD). Required when the slot document type tracks expiry, refused otherwise; the slot keeps the date of its newest upload in valid_to.'}
       responses:
         '201':
           description: Stored.
