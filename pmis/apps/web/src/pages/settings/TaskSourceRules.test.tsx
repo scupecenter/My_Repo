@@ -7,15 +7,21 @@ import { TaskSourceRules } from './TaskSourceRules';
 
 beforeEach(() => resetRegisterRules());
 
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pick = async (testid: string, id: string) => {
+  await userEvent.click(screen.getByTestId(testid));
+  await userEvent.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 describe('task source rules (0770)', () => {
   it('shows the seeded rules and adds a rule for a status, with a reason', async () => {
     await signIn('pm');
     renderApp(<TaskSourceRules />);
     expect(await screen.findByTestId('tsr-row-procurement-B2')).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-register'), 'procurement');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-task'), 'B3');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-date'), 'po_wo_date');
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-cond'), 'order_status');
+    await pick('tsr-new-register', 'procurement');
+    await pick('tsr-new-task', 'B3');
+    await pick('tsr-new-date', 'po_wo_date');
+    await pick('tsr-new-cond', 'order_status');
     await userEvent.click(within(screen.getByTestId('tsr-new-values')).getByLabelText('Delivered'));
     await userEvent.click(screen.getByTestId('tsr-new-add'));
     expect(screen.getByTestId('tsr-row-procurement-B3').textContent).toMatch(/Delivered/);
