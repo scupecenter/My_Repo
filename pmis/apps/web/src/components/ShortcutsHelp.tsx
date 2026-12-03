@@ -28,7 +28,7 @@ export function ShortcutsHelp() {
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="mo-overlay fixed inset-0 z-50 bg-black/40" />
-        <Dialog.Content className="card fixed start-1/2 top-1/4 z-50 w-[min(92vw,28rem)] -translate-x-1/2 p-4 rtl:translate-x-1/2" data-testid="shortcuts-help" aria-describedby={undefined}>
+        <Dialog.Content className="mo-dialog-x card fixed start-1/2 top-1/4 z-50 w-[min(92vw,28rem)] -translate-x-1/2 p-4 rtl:translate-x-1/2" data-testid="shortcuts-help" aria-describedby={undefined}>
           <Dialog.Title className="mb-2 text-lg font-semibold">{t('shortcuts.title')}</Dialog.Title>
           <ul className="space-y-1 text-sm">
             <li><kbd className="chip">Ctrl K</kbd> {t('shortcuts.palette')}</li>

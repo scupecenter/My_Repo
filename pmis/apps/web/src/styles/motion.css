@@ -53,6 +53,11 @@
 @keyframes mo-tab-in { from { opacity: 0; } to { opacity: 1; } }
 .mo-dialog[data-state='open'] { animation: mo-dialog-in var(--motion-panel) var(--ease-spring) both; }
 .mo-dialog[data-state='closed'] { animation: mo-dialog-out calc(var(--motion-panel) * 0.7) var(--ease-exit) both; }
+/* Dialogs centred with a CSS translate (QuickTour, ShortcutsHelp): the keyframes carry the centring, so the animation never cancels it. --dir-sign mirrors it in RTL (start-1/2 is the right edge there). */
+@keyframes mo-dialog-x-in { from { opacity: 0; transform: translateX(calc(var(--dir-sign, 1) * -50%)) translateY(8px) scale(0.97); } to { opacity: 1; transform: translateX(calc(var(--dir-sign, 1) * -50%)); } }
+@keyframes mo-dialog-x-out { from { opacity: 1; transform: translateX(calc(var(--dir-sign, 1) * -50%)); } to { opacity: 0; transform: translateX(calc(var(--dir-sign, 1) * -50%)) translateY(4px) scale(0.98); } }
+.mo-dialog-x[data-state='open'] { animation: mo-dialog-x-in var(--motion-panel) var(--ease-spring) both; }
+.mo-dialog-x[data-state='closed'] { animation: mo-dialog-x-out calc(var(--motion-panel) * 0.7) var(--ease-exit) both; }
 .mo-overlay[data-state='open'] { animation: motion-fade var(--motion-panel) var(--ease-standard) both; }
 .mo-overlay[data-state='closed'] { animation: motion-fade calc(var(--motion-panel) * 0.7) var(--ease-exit) reverse both; }
 .mo-popover[data-state='open'], .mo-menu[data-state='open'] { animation: mo-popover-in var(--motion-panel) var(--ease-standard) both; transform-origin: var(--radix-popover-content-transform-origin, top); }

@@ -36,10 +36,16 @@ describe('MO-1 motion roles', () => {
       ['components/PeopleAdmin.tsx', ['mo-menu']],
       ['components/SiteMasterGrid.tsx', ['mo-menu']],
       ['pages/Roles.tsx', ['mo-tab-panel']],
+      ['components/QuickTour.tsx', ['mo-overlay', 'mo-dialog-x']],
+      ['components/ShortcutsHelp.tsx', ['mo-overlay', 'mo-dialog-x']],
     ];
     for (const [f, roles] of need) {
       const src = readFileSync(resolve(process.cwd(), 'src', f), 'utf8');
       for (const r of roles) expect(src, `${f} ${r}`).toContain(r);
     }
+  });
+  it('translate-centred dialogs keep their centring through the animation, mirrored in RTL', () => {
+    expect(css).toMatch(/@keyframes mo-dialog-x-in[^}]*translateX\(calc\(var\(--dir-sign, 1\) \* -50%\)\)/);
+    expect(css).toMatch(/@keyframes mo-dialog-x-out[^}]*translateX\(calc\(var\(--dir-sign, 1\) \* -50%\)\)/);
   });
 });
