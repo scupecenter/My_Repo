@@ -10,12 +10,13 @@ export type UiExtra = (typeof UI_EXTRAS)[number];
 
 const subs = new Set<() => void>();
 const key = (k: UiExtra) => `pmis.extra.${k}`;
-export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), true);
+const EXTRA_DEFAULTS: Record<UiExtra, boolean> = { copy_link: true, skip_link: true, peek_keys: true, filter_folders: true, table_options: true, health_chip: false };
+export const getExtra = (k: UiExtra): boolean => loadPref<boolean>(key(k), EXTRA_DEFAULTS[k]);
 export function setExtra(k: UiExtra, on: boolean): void { savePref(key(k), on); subs.forEach((f) => f()); }
 export function useExtra(k: UiExtra): boolean {
   return useSyncExternalStore(
     (cb) => { subs.add(cb); window.addEventListener('storage', cb); return () => { subs.delete(cb); window.removeEventListener('storage', cb); }; },
-    () => getExtra(k), () => true);
+    () => getExtra(k), () => EXTRA_DEFAULTS[k]);
 }
 
 /** Copies text to the clipboard; falls back to a hidden textarea where the clipboard API is missing (older webviews, plain http). */
