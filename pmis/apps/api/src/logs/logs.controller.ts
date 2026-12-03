@@ -6,7 +6,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam } from '../common/query';
-import { attachmentHeader } from '../documents/naming';
+import { downloadHeaders } from '../documents/naming';
 import { IntegrityService } from './integrity.service';
 import { LogsService } from './logs.service';
 
@@ -179,9 +179,8 @@ export class LogsAdminController {
     if (format !== 'json' && format !== 'xlsx') throw problems.validation([{ path: '/format', code: 'invalid', message: 'format is json or xlsx.' }]);
     if (format === 'json') return this.logs.activity(q);
     const f = await this.logs.activityXlsx(auth, q);
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    return new StreamableFile(f.body, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: attachmentHeader(f.filename), length: f.body.length });
+    downloadHeaders(res, { name: f.filename, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    return new StreamableFile(f.body, { length: f.body.length });
   }
 
   // Q171 (0.12.3): the integrity check as a job with progress
