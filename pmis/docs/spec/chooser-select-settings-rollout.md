@@ -59,3 +59,27 @@ As-built record of rollout PR B (branch `feat/select-chooser-rollout-b`), stacke
 
 - Register and grid screens, sites/tasks/warehouse, and dashboard/people/library stay on `Select` for their data-driven lists and land as rollout PRs C to E.
 - Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.
+
+# Slice 4 (rollout PR C): register and grid screens
+
+As-built record of rollout PR C (branch `feat/select-chooser-rollout-c`), stacked on rollout PR B. Data-driven selects on these screens move to `ChooserSelect`; fixed short lists keep the plain `Select`, unchanged.
+
+- `components/ColumnDialog.tsx`: link-to, section, list-pick and the two formula pickers become `ChooserSelect`; column type and formula operator keep `Select` (fixed lists).
+- `pages/Register.tsx`: the column-lock picker and the layout-panel pickers (chart axis/measure, pivot rows/columns/measure, calendar field, board-by) become `ChooserSelect`; chart kind and board lane keep `Select` (fixed lists).
+- `components/RegisterDrawer.tsx`: the triage duplicate picker, record type and contractor become `ChooserSelect` (the contractor options moved to a top-level helper for readability).
+- `components/SavedViews.tsx`: folder, view (drawn as Mine / Shared-with-me Chooser groups) and recent-filters become `ChooserSelect`; the folder and recent hint tooltips are kept through the ChooserSelect `tip` prop.
+- `components/FilterBuilder.tsx`: the condition field (with the not-in-the-list fallback option) and the single-value enum picker become `ChooserSelect`. The MULTI-value enum picker stays a native `Select multiple` (ChooserSelect is single-choice; a multi-value chooser is a separate proposal, scoped exception). Operator, bool and date-kind pickers keep `Select` (fixed lists).
+- `components/BulkSetFieldDialog.tsx`: the field picker becomes `ChooserSelect`.
+- `components/FindReplaceDialog.tsx`: the field picker becomes `ChooserSelect`.
+- `components/FormatRulesEditor.tsx`: the column and the enum value pickers become `ChooserSelect`; operator and scope keep `Select` (fixed lists).
+- `components/RegisterFieldTypes.tsx`: the record-file picker (keeps the missing-file fallback option) and the child-list cell list picker become `ChooserSelect`.
+- `components/RegisterFields.tsx`: the record-field list picker becomes `ChooserSelect`; its validation wiring (`id`, `aria-invalid`, `aria-describedby` for the field error) is kept through new additive passthrough props on `ChooserSelect`/`Chooser` (covered by unit tests in `components/ui/chooserSelect.test.tsx`).
+- `components/TaskRegisterFields.tsx`: the register-field list editor becomes `ChooserSelect`.
+- Scoped exceptions, unchanged: `components/InlineCell.tsx` and `components/WideTable.tsx` list editors keep the native `Select` - their Enter-commits/Escape-cancels and blur-commit semantics ride on native-select keyboard behavior that the Chooser intercepts (its Enter/Escape stop propagation), so a swap would change the edit contract; a chooser for inline grid editing is a separate design question. The FilterBuilder multi-value picker above is the third exception.
+- `components/UnifiedFilter.tsx`: checked and left unchanged - its only select (the relation operator) is a fixed short list.
+- Tests updated to the Chooser interaction: `pages/registers.test.tsx`, `pages/registersRealShapes.test.tsx`, `pages/permitsP11.test.tsx`, `pages/p4c.test.tsx`, `pages/hlcProcurement.test.tsx`, `pages/registerActivityBulk.test.tsx`, `pages/filterBuilder.test.tsx`, `pages/savedViews.test.tsx`, `pages/savedViewsSiteMaster.test.tsx`, `pages/registerLayouts.test.tsx`, `pages/logs/logs.test.tsx`, `pages/w8Display.test.tsx`, `components/RegisterFieldsScan.test.tsx`, `components/findReplaceDialog.test.tsx`, `components/filterBuilderSearch.test.tsx`, `components/ui/chooserSelect.test.tsx`. Chooser option queries at screen level must scope by the option test id (`${testid}-opt-${id}`): native selects that stay on the same page keep their `option` elements in the DOM with role "option".
+
+## Unfinished at this head
+
+- Sites/tasks/warehouse and dashboard/people/library stay on `Select` for their data-driven lists and land as rollout PRs D and E.
+- Everything listed as unfinished in the base branches carries over, including the raw `<select` elements outside the screens above.

@@ -137,7 +137,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>
       <Bookmark size={14} aria-hidden className="text-mute" />
       {foldersOn && foldersOf(items).length > 0 && (
-        <ChooserSelect testid="views-folder" label={t('savedViews.folder')} value={folder} onChange={(v) => { setFolder(v); if (cur && v && folderOf(view) !== v) { setCur(''); apply(undefined); } }} placeholder={t('savedViews.all_folders')} noneLabel={t('savedViews.all_folders')} width="w-auto"
+        <ChooserSelect testid="views-folder" label={t('savedViews.folder')} tip={t('savedViews.folder_hint')} value={folder} onChange={(v) => { setFolder(v); if (cur && v && folderOf(view) !== v) { setCur(''); apply(undefined); } }} placeholder={t('savedViews.all_folders')} noneLabel={t('savedViews.all_folders')} width="w-auto"
           options={foldersOf(items).map((f) => ({ id: f, label: f }))} />
       )}
       <ViewTabs screen={screen} cur={cur} items={foldersOn && folder ? items.filter((v) => folderOf(v) === folder) : items} onPick={(id) => { setCur(id); apply(items.find((x) => x.id === id)); }} />
@@ -145,7 +145,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
         onChange={(v) => { setCur(v); apply(items.find((x) => x.id === v)); }} placeholder={t('savedViews.default')} noneLabel={t('savedViews.default')} width="w-auto"
         options={[...mine.map((v) => ({ id: v.id, label: `${v.name}${v.shared ? ` · ${t('savedViews.shared_mark')}` : ''}`, group: t('savedViews.mine') })), ...shared.map((v) => ({ id: v.id, label: `${v.name} · ${v.owner.display_name}`, group: t('savedViews.shared_with_me') }))]} /></span>
       {foldersOn && recent.length > 0 && (
-        <ChooserSelect testid="views-recent" label={t('savedViews.recent')} value="" onChange={(v) => { const r = recent[Number(v)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }} placeholder={t('savedViews.recent')} noneLabel={t('savedViews.recent')} width="w-auto"
+        <ChooserSelect testid="views-recent" label={t('savedViews.recent')} tip={t('savedViews.recent_hint')} value="" onChange={(v) => { const r = recent[Number(v)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }} placeholder={t('savedViews.recent')} noneLabel={t('savedViews.recent')} width="w-auto"
           options={recent.map((r, i) => ({ id: String(i), label: Object.entries(r as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : String(v)}`).join(' · ').slice(0, 80) || '…' }))} />
       )}
       {view?.stripped_columns ? <span className="chip bg-waitBg text-waitInk" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</span> : null}
