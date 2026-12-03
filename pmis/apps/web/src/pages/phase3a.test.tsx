@@ -1,12 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-/** Pick an option from a ChooserSelect: open it, then click the option (the list portals to document.body). */
-const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, name: string | RegExp) => {
-  await u.click(screen.getByTestId(testid));
-  await u.click(await screen.findByRole('option', { name }));
-};
-
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
