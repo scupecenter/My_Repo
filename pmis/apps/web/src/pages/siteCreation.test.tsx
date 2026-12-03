@@ -103,6 +103,22 @@ describe('New site: the manual way', () => {
     expect(list.items.find((d) => d.site_code === 'NS-HAND-1')).toMatchObject({ status: 'approved', self_approval: false });
   });
 
+  it('DAY1-13: discarding a draft asks first, keeps it until OK, then discards it', async () => {
+    await signIn('engineer');
+    renderApp(<Routed />, { route: '/sites/new' });
+    const u = userEvent.setup();
+    await screen.findByTestId('new-site-form');
+    await fill(u, { site_code: 'NS-GATE-1', region_id: '1', name: 'Gate site', latitude: '32.5', longitude: '13.2', delivery_scenario: 'expansion', scope_tower_erection: 'Yes' });
+    await u.click(screen.getByTestId('ns-save'));
+    const row = await screen.findByTestId('ns-draft-NS-GATE-1');
+    expect(row).toHaveAttribute('data-status', 'entry');
+    await u.click(within(row).getByTestId('ns-discard-NS-GATE-1'));
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument(); // the gate appears
+    expect(screen.getByTestId('ns-draft-NS-GATE-1')).toHaveAttribute('data-status', 'entry'); // the draft is untouched
+    await u.click(screen.getByTestId('confirm-ok'));
+    await waitFor(() => expect(screen.getByTestId('ns-draft-NS-GATE-1')).toHaveAttribute('data-status', 'discarded'));
+  });
+
   it('L2 returns a draft with a note (mandatory), and L1 sees it', async () => {
     await signIn('engineer');
     const first = renderApp(<Routed />, { route: '/sites/new' });

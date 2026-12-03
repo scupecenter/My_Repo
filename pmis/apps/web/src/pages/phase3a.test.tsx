@@ -169,6 +169,22 @@ describe('absence and cover', () => {
     renderApp(<Absence />);
     await waitFor(() => expect(screen.getByTestId('alerts-count-idle')).toHaveTextContent('1'));
   });
+
+  it('DAY1-13: deleting an absence asks first, keeps it until OK, then deletes it', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderApp(<Absence />);
+    const seeded = (await screen.findAllByTestId(/^absence-delete-/)).length; // absences already on the list
+    await type('absence-from', '2026-12-10');
+    await type('absence-to', '2026-12-11');
+    await u.click(screen.getByTestId('absence-submit'));
+    await waitFor(() => expect(screen.queryAllByTestId(/^absence-delete-/)).toHaveLength(seeded + 1));
+    await u.click(screen.getAllByTestId(/^absence-delete-/)[0]!);
+    expect(await screen.findByTestId('confirm')).toBeInTheDocument(); // the gate appears
+    expect(screen.getAllByTestId(/^absence-delete-/)).toHaveLength(seeded + 1); // nothing deleted yet
+    await u.click(screen.getByTestId('confirm-ok'));
+    await waitFor(() => expect(screen.queryAllByTestId(/^absence-delete-/)).toHaveLength(seeded));
+  });
 });
 
 describe('export', () => {
