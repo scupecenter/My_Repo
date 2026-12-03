@@ -8,3 +8,6 @@ The in-memory sliding windows of `RateLimiter` (`apps/api/src/auth/rate-limiter.
 - Failures are recorded outside the request transaction. If the database cannot be read, the route answers a server error (it does not run unlimited).
 - Cleanup: expired rows of a key on its next check; everything older than 24 hours once a minute.
 - Out of scope: the Idempotency-Key store, and every other security setting and permission.
+
+## Access (hardening)
+Row security is on and forced on `rate_limit_events`. The application role (`pmis_app`) has no right on the table. The limiter reaches it only through five definer functions with EXECUTE for `pmis_app`: `rl_hit`, `rl_fail_state`, `rl_fail_add`, `rl_reset`, `rl_sweep` (the pattern of the Idempotency-Key store, 1406). This also satisfies the RLS coverage check without touching `tools/rls-allowlist.txt`. The table is KEEP in the data reset plan (transient state, no site data). `rl_reset` can wipe every window; it was already possible with the earlier plain grant.
