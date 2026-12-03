@@ -94,6 +94,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Training mode banner | `docs/plans/2026-11-29-training-mode.md` | Banner only (confirmed by the owner, 2026-11-29): clear full-width strip, top-bar pill, live-system wording, admin link to the switch; no data, mail or permission change. |
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 | Affected-preview of settings | `docs/plans/2026-11-29-setting-impact-preview.md` | Counts shown before saving the idle-task alert, the board WIP limits and the contractor thresholds; POST /settings/impact-preview (migration 0941, contract 0.15.941) |
+| Affected-preview: health bands and expiry radar | `docs/plans/2026-11-29-setting-impact-preview.md` | Latest health snapshot by saved vs proposed bands; records inside the expiry notice window now vs proposed; same POST /settings/impact-preview (migration 4101, contract 0.15.4101) |
 | Installer health gate (P2) | `tools/install/health-gate.sh`, `apps/api/src/health/health-checks.ts` | /health reports migrations, storage and pdf; the installer records the schema level as gsdn.migration_level and the health gate stops install and update when database, migrations or storage are not ok; no migration, contract 0.15.897 history line only. |
 | Phone layout | `docs/plans/2026-11-29-field-first.md` | Bottom tab bar, pull to refresh, one-hand shortcuts on phones; ui.features section field_first (migration 0946, contract 0.15.946) |
 

@@ -40,6 +40,7 @@ info:
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.941 (2026-11-29): affected-preview before saving a risky setting (migration 0941, mirror `db/sql/941_setting_impact_preview.sql`). Additive, read-only. New `POST /settings/impact-preview` ({key, body}) returns what a proposed value of `tasks.idle_alert` or `kanban.wip_limits` would change; it needs the right of the save of that setting. No table, no setting, no write path.
+    - 0.15.4101 (2026-12-03): SL-7 affected-preview for `dashboard.health_bands` and `expiry.radar` on `POST /settings/impact-preview` (migration 4101, mirror `db/sql/4101_setting_impact_bands_radar.sql`; functions `preview_health_bands`, `preview_expiry_radar`). Additive, read-only; needs the right of the save.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
@@ -16802,6 +16803,8 @@ paths:
                   - {$ref: '#/components/schemas/IdleImpactPreview'}
                   - {$ref: '#/components/schemas/WipImpactPreview'}
                   - {$ref: '#/components/schemas/ContractorImpactPreview'}
+                  - {$ref: '#/components/schemas/HealthBandsImpactPreview'}
+                  - {$ref: '#/components/schemas/ExpiryRadarImpactPreview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -40196,7 +40199,7 @@ components:
       type: object
       required: [key, body]
       properties:
-        key: {type: string, enum: [tasks.idle_alert, kanban.wip_limits, contractors.performance]}
+        key: {type: string, enum: [tasks.idle_alert, kanban.wip_limits, contractors.performance, dashboard.health_bands, expiry.radar]}
         body: {type: object, additionalProperties: true}
     IdleImpactPreview:
       type: object
@@ -40241,6 +40244,47 @@ components:
               limit_after: {type: [integer, 'null']}
               over_now: {type: boolean}
               over_after: {type: boolean}
+    HealthBandsImpactPreview:
+      type: object
+      description: 0.15.4101. The latest weekly snapshot of the health index coloured by the saved and the proposed bands (the live score is not recomputed).
+      required: [key, current, proposed, regions, now, after, changed, samples]
+      properties:
+        key: {type: string, enum: [dashboard.health_bands]}
+        current: {type: object, additionalProperties: true}
+        proposed: {type: object, additionalProperties: true}
+        snapshot_date: {type: string, format: date, nullable: true}
+        global: {type: object, additionalProperties: true, nullable: true}
+        regions: {type: integer}
+        now: {type: object, additionalProperties: {type: integer}}
+        after: {type: object, additionalProperties: {type: integer}}
+        changed: {type: integer}
+        samples:
+          type: array
+          items: {type: object, additionalProperties: true}
+    ExpiryRadarImpactPreview:
+      type: object
+      description: 0.15.4101. Per register and date field, the records inside the notice window today with the saved and the proposed entry.
+      required: [key, enabled_now, enabled_after, now, after, items]
+      properties:
+        key: {type: string, enum: [expiry.radar]}
+        enabled_now: {type: boolean}
+        enabled_after: {type: boolean}
+        now: {type: integer}
+        after: {type: integer}
+        items:
+          type: array
+          items:
+            type: object
+            required: [register_key, field, saved, proposed, now, after, newly, left]
+            properties:
+              register_key: {type: string}
+              field: {type: string}
+              saved: {type: boolean}
+              proposed: {type: boolean}
+              now: {type: integer}
+              after: {type: integer}
+              newly: {type: integer}
+              left: {type: integer}
     ContractorImpactPreview:
       type: object
       required: [key, contractors, now, after, changed, samples]
