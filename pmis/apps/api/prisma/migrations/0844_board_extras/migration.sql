@@ -12,8 +12,8 @@ DECLARE
   def text;
   seed_marker text := '"panel": {';
   seed_add text := '"board": {"collapse_columns": true, "column_totals": false, "quick_add": false, "cover_image": false}, ';
-  list_marker text := '''panel'', ''data_hub''';
-  list_add text := '''panel'', ''data_hub'', ''board''';
+  list_marker text := '''panel'', ''data_hub'', ''map''';
+  list_add text := '''panel'', ''data_hub'', ''map'', ''board''';
   block_marker text := '  s := p_sections -> ''panel'';';
   block_add text := $blk$  s := p_sections -> 'board';
   IF s IS NOT NULL THEN
