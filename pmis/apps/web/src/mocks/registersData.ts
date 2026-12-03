@@ -288,25 +288,6 @@ export const stakeholderDirectory: RegisterDefinition = {
 };
 
 // GR-4 (migration 1137): Warranty / DLP Tracker.
-export const warrantyDlp: RegisterDefinition = {
-  register_key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', name_ar: 'متابعة الضمان وفترة العيوب', module_key: 'warranty_dlp', site_scoped: true, multiple_per_site: true, approval_levels: 2,
-  fields: [
-    F('warranty_kind', 'Kind', 'النوع', 'list', 'Period', { required: true, in_list: true, options: ['SiteDlp', 'Equipment'] }),
-    F('serial_no', 'As-Built Serial', 'الرقم التسلسلي', 'text', 'Period', { in_list: true }),
-    F('start_basis', 'Start Basis', 'أساس البداية', 'list', 'Period', { required: true, in_list: true, options: ['PAC', 'Install', 'OnAir'] }),
-    F('start_date', 'Start (PAC)', 'تاريخ البداية', 'date', 'Period', { required: true, in_list: true }),
-    F('months', 'Months', 'الأشهر', 'number', 'Period', { required: true, in_list: true }),
-    F('end_date', 'End Date', 'تاريخ الانتهاء', 'date', 'Period', { in_list: true }),
-    F('fac_date', 'FAC Date', 'تاريخ FAC', 'date', 'Period'),
-    F('claim_status', 'Claim Status', 'حالة المطالبة', 'list', 'Claim', { in_list: true, options: ['None', 'Raised', 'Accepted', 'Rejected', 'Resolved'] }),
-    F('claim_ref', 'Claim Reference', 'مرجع المطالبة', 'text', 'Claim'),
-    F('claim_date', 'Claim Date', 'تاريخ المطالبة', 'date', 'Claim'),
-    F('contractor_record_id', 'Contractor / Supplier', 'المقاول / المورد', 'text', 'Links', { in_list: true }),
-    F('as_built_record_id', 'As-Built Record', 'سجل كما نُفّذ', 'text', 'Links'),
-    F('snag_record_id', 'Snag / Quality Record', 'سجل العيب', 'text', 'Links'),
-    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
-  ],
-};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
