@@ -28,6 +28,7 @@ import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { DateInput } from '@/components/DateInput';
+import { useVirtualRows } from '@/components/useVirtual';
 import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 
 type Tab = 'items' | 'movements' | 'stock' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'gaps';
@@ -537,6 +538,7 @@ function Demand() {
   const { t } = useTranslation();
   const [days, setDays] = useState(90);
   const q = useWhDemand(days);
+  const demandVr = useVirtualRows(q.data?.items.length ?? 0);   // N-022: a long demand list renders only the rows near the viewport
   return (
     <div className="space-y-3" data-testid="wh-demand">
       <div className="flex flex-wrap items-center gap-2">
@@ -550,10 +552,12 @@ function Demand() {
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
         <>
           <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
+          <div className={demandVr.on ? 'max-h-[70vh] overflow-y-auto' : undefined} onScroll={demandVr.onScroll} data-testid="wh-demand-scroller">
           <table className="w-full text-sm" data-testid="wh-demand-table">
-            <thead><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
+            <thead className={demandVr.on ? 'sticky top-0 z-10 bg-card' : ''}><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
             <tbody>
-              {q.data!.items.map((g) => (
+              {demandVr.padTop > 0 && <tr aria-hidden="true" style={{ height: demandVr.padTop }}><td colSpan={5} className="p-0" /></tr>}
+              {q.data!.items.slice(demandVr.start, demandVr.end).map((g) => (
                 <tr key={`${g.need_unit}|${g.need_group}`} className="border-b border-line" data-testid={`wh-demand-${g.need_group}`}>
                   <td className="py-1">{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</td>
                   <td>{g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group}</td>
@@ -563,8 +567,10 @@ function Demand() {
                 </tr>
               ))}
               {q.data!.items.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-mute" data-testid="wh-demand-empty">{t('wh.demand_empty')}</td></tr>}
+              {demandVr.padBottom > 0 && <tr aria-hidden="true" style={{ height: demandVr.padBottom }}><td colSpan={5} className="p-0" /></tr>}
             </tbody>
           </table>
+          </div>
         </>
       )}
     </div>

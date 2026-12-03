@@ -18,6 +18,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { useVirtualRows } from '@/components/useVirtual';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
 const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored'];
@@ -202,6 +203,7 @@ function RunDetail({ id }: { id: string }) {
   const run = useMasterRun(id);
   const [f, setF] = useState<DiffFilters>({ kind: '', reason: '', resolution: '', site_code: '' });
   const diffs = useMasterDiffs(id, f);
+  const vr = useVirtualRows(diffs.data?.items.length ?? 0);   // N-022: a long diff list renders only the rows near the viewport
   const [applying, setApplying] = useState<false | 'apply' | 'reapply'>(false);
   // 0.15.36 (owner decision 2026-11-17): a file another run already applied may be re-applied with direct approval, by a System Admin while the waiver is open
   const reapplyOffer = useHistoricalOffer(run.data?.status === 'previewed' && !!run.data?.applied_before);
@@ -258,11 +260,12 @@ function RunDetail({ id }: { id: string }) {
         </select>
         <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f.site_code} onChange={(e) => setF({ ...f, site_code: e.target.value })} />
       </div>
-      <div className="card overflow-x-auto">
+      <div className={`card ${vr.on ? 'max-h-[70vh] overflow-auto' : 'overflow-x-auto'}`} onScroll={vr.onScroll} data-testid="mi-diffs-scroller">
         <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
-          <thead className="bg-card2 text-mute"><tr>{['site', 'source', 'column', 'field', 'master', 'pmis', 'kind', 'reason', 'resolution', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`mi.col_${c}`) : ''}</th>)}</tr></thead>
+          <thead className={`bg-card2 text-mute ${vr.on ? 'sticky top-0 z-10' : ''}`}><tr>{['site', 'source', 'column', 'field', 'master', 'pmis', 'kind', 'reason', 'resolution', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`mi.col_${c}`) : ''}</th>)}</tr></thead>
           <tbody>
-            {(diffs.data?.items ?? []).map((d) => (
+            {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={10} className="p-0" /></tr>}
+            {(diffs.data?.items ?? []).slice(vr.start, vr.end).map((d) => (
               <tr key={d.id} className="border-t border-line" data-testid={`mi-diff-${d.id}`} data-kind={d.kind} data-reason={d.reason}>
                 <td className="mono p-2">{d.site_code ?? '—'}</td>
                 <td className="mono p-2 text-mute">{d.source_ref ?? '—'}</td>
@@ -277,6 +280,7 @@ function RunDetail({ id }: { id: string }) {
                 <td className="p-2"><button className="btn px-2 py-1 text-xs" data-testid={`mi-resolve-${d.id}`} onClick={() => setResolving(d)}>{t('mi.resolve')}</button></td>
               </tr>
             ))}
+            {vr.padBottom > 0 && <tr aria-hidden="true" style={{ height: vr.padBottom }}><td colSpan={10} className="p-0" /></tr>}
           </tbody>
         </table>
         {diffs.isLoading && <LoadingSkeleton />}
