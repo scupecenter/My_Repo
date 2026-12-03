@@ -5,6 +5,7 @@ import { useExpiryRadar, useSaveExpiryRadar, type ExpiryRadarInput } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Tip } from '@/components/Tip';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { fmtDateTime } from '@/lib/time';
@@ -20,18 +21,24 @@ const MAX_LEADS = 6;
  * Saved with a reason, If-Match and an audit row. The recipients and whether the notice is also mailed stay where they are (Matrix, Mail kinds).
  */
 export function ExpiryRadar() {
+  const { t } = useTranslation();
+  const q = useExpiryRadar();
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="radar-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  return <ExpiryRadarForm data={q.data} />;
+}
+
+function ExpiryRadarForm({ data }: { data: NonNullable<ReturnType<typeof useExpiryRadar>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useExpiryRadar(), save = useSaveExpiryRadar();
+  const save = useSaveExpiryRadar();
   const [f, setF] = useState<{ enabled: boolean; rows: Row[] } | null>(null);
   const [draft, setDraft] = useState<Record<number, string>>({});
   const [open, setOpen] = useState(false);
   const errs = fieldErrors(save.error);
-  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="radar-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
-  const cands = q.data.candidates;
+  const cands = data.candidates;
   const ar = i18n.language === 'ar';
-  const v = f ?? { enabled: q.data.enabled, rows: q.data.registers.map((r) => ({ register_key: r.register_key, field: r.field, lead_days: [...r.lead_days], enabled: r.enabled ?? true, recipients: r.recipients ?? 'matrix', repeat_days: r.repeat_days ?? 0, overdue_days: r.overdue_days ?? 0 })) };
+  const v = f ?? { enabled: data.enabled, rows: data.registers.map((r) => ({ register_key: r.register_key, field: r.field, lead_days: [...r.lead_days], enabled: r.enabled ?? true, recipients: r.recipients ?? 'matrix', repeat_days: r.repeat_days ?? 0, overdue_days: r.overdue_days ?? 0 })) };
   const regName = (k: string) => { const c = cands.find((x) => x.register_key === k) ?? q.data.registers.find((x) => x.register_key === k); return (ar && c?.name_ar) || c?.name_en || k; };
   const fieldsOf = (k: string) => cands.find((c) => c.register_key === k)?.fields ?? [];
   const fieldName = (k: string, code: string) => { const x = fieldsOf(k).find((y) => y.code === code); return (ar && x?.label_ar) || x?.label_en || code; };
@@ -50,6 +57,8 @@ export function ExpiryRadar() {
   const dup = v.rows.some((r, i) => v.rows.findIndex((x) => x.register_key === r.register_key && x.field === r.field) !== i);
   const dirty = f !== null;
   const invalid = dup || v.rows.some((r) => r.lead_days.length < 1 || !r.field);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty, saving: save.isPending, saveTestId: 'radar-save', onSave: () => setOpen(true), onDiscard: () => { setF(null); setDraft({}); } });
   return (
     <div className="space-y-4" data-testid="page-expiry-radar">
       <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
@@ -133,15 +142,15 @@ export function ExpiryRadar() {
         )}
         {dup && <p role="alert" className="text-sm text-lateInk" data-testid="radar-dup">{t('radar.dup')}</p>}
         <FieldErr errs={errs} path="/registers" />
-        <div className="flex gap-2">
+        {inShell ? null : <div className="flex gap-2">
           <button className="btn btn-accent" data-testid="radar-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>
           {dirty && <button className="btn" data-testid="radar-reset" onClick={() => { setF(null); setDraft({}); }}>{t('radar.undo')}</button>}
-        </div>
+        </div>}
       </section>
       <OtherReminders />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="radar-dialog" title={t('radar.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: q.data.version, enabled: v.enabled, registers: v.rows, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setDraft({}); } })} />
+          onSubmit={(reason) => save.mutate({ version: data.version, enabled: v.enabled, registers: v.rows, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setDraft({}); } })} />
       )}
     </div>
   );
