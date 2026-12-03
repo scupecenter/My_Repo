@@ -327,6 +327,9 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
+  { key: 'views.filter_registers_max', group: 'rows', unit: 'rows', default: 60, min: 1, max: 500 },
+  { key: 'views.filter_issues_max', group: 'rows', unit: 'rows', default: 10, min: 1, max: 100 },
+  { key: 'master_import.diff_rows_max', group: 'rows', unit: 'rows', default: 200000, min: 1000, max: 1000000 },
 ];
 const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { stored: {}, version: 1, updated_at: null, updated_by: null };

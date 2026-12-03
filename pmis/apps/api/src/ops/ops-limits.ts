@@ -27,6 +27,10 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 4020: the last caps of the sweep (filter-catalogue registers, filter validation issues, master-comparison diff export)
+  'views.filter_registers_max': 60,
+  'views.filter_issues_max': 10,
+  'master_import.diff_rows_max': 200000,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
