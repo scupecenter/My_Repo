@@ -682,6 +682,7 @@ export const settingsHandlers = [
     if (RD.max_copies === b.max_copies) return problem(409, 'invalid_transition', 'This value is already set.');
     Object.assign(RD, { max_copies: b.max_copies as number, version: RD.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(recDupView(), tag(RD.version));
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
