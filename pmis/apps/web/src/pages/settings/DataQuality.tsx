@@ -65,8 +65,9 @@ export function DataQualityScreen() {
         <div className="flex flex-wrap items-end gap-3">
           <h2 className="me-auto font-bold">{t('dq.report')}</h2>
           <label className="text-xs font-semibold text-mute">{t('dq.pick_check')}
-            <select className="input mt-1 block" data-testid="dq-check" value={check} onChange={(e) => setCheck(e.target.value)}>
-              <option value="">{t('dq.all_checks')}</option>{DQ_CHECKS.map((k) => <option key={k} value={k}>{t(`dq.check_${k}`)}</option>)}</select></label>
+            <Combobox testid="dq-check" label={t('dq.all_checks')} placeholder={t('dq.all_checks')} emptyText={t('picker.none')} value={check}
+
+                options={[{ id: '', label: t('dq.all_checks') }, ...DQ_CHECKS.map((k) => ({ id: k, label: `${t(`dq.check_${k}`)}` }))]} onChange={(id) => setCheck(id)} /></label>
           <label className="text-xs font-semibold text-mute">{t('dq.pick_region')}
             <Combobox testid="dq-region" label={t('dq.all_regions')} placeholder={t('dq.all_regions')} emptyText={t('picker.none')} value={region}
                 options={[{ id: '', label: t('dq.all_regions') }, ...regs.map((r) => ({ id: String(r.id), label: i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en }))]} onChange={(id) => setRegion(id)} /></label>
