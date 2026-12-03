@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { json } from 'express';
+import { json, raw } from 'express';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
@@ -23,6 +23,8 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.useBodyParser('json', { limit: '100kb' });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
+  // 4086: one file of an inbound push is sent as raw bytes to /inbound/:code/files only (8 MB); every other route keeps JSON only
+  app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
   app.use(requestIdMiddleware);
   app.use(securityHeaders);
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)

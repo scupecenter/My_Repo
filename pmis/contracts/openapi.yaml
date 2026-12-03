@@ -7,6 +7,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4086 (2026-12-03): inbound integrations, attachments (migration 4086, mirror `db/sql/4086_inbound_files.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source's system can send each file of an accepted push to `POST /inbound/{code}/files` (signed, raw bytes, 8 MB); the file is held and an administrator attaches it to a record's document slot (`GET .../sources/{id}/files`, `POST .../files/{id}/attach`, `POST .../files/{id}/discard`) or discards it. Held files not decided in 30 days are removed.
     - 0.15.4085 (2026-12-03): inbound integrations, extensions (migration 4085, mirror `db/sql/4085_inbound_extensions.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source can stage a change to an existing record found by a match field (`POST .../sources/{id}/mode`, `GET .../sources/{id}/proposals`, `POST .../proposals/{id}/decide`); a person applies or declines it. User (by e-mail) and external team (by name) fields can be mapped. Overview items gain mode, match_field and pending_proposals.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -16727,6 +16728,52 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/files:
+    get:
+      tags: [settings]
+      operationId: listInboundFiles
+      summary: "The files held for a source (latest 100, never the bytes)"
+      description: "0.15.4086. `admin.settings` view."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/files/{id}/attach:
+    post:
+      tags: [settings]
+      operationId: attachInboundFile
+      summary: "Attach a held file to a document slot of its record"
+      description: "0.15.4086. `admin.settings` edit. Body is slot_id and reason. Stored through the normal record upload under the caller's own rights (size, format and holder checks apply). Audited `inbound_file_attached`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/files/{id}/discard:
+    post:
+      tags: [settings]
+      operationId: discardInboundFile
+      summary: "Discard a held file"
+      description: "0.15.4086. `admin.settings` edit. Body is reason. Audited `inbound_file_discarded`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/sources/{id}/requests:
     get:
       tags: [settings]
@@ -16773,6 +16820,32 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /inbound/{code}/files:
+    post:
+      tags: [settings]
+      operationId: receiveInboundFile
+      summary: "One file of an accepted inbound push, held for a person to attach (public, signed)"
+      description: |
+        0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-GSDN-Key`, `X-GSDN-Timestamp`, `X-GSDN-Nonce`,
+        `X-GSDN-Request` (the nonce of an accepted push of this source, at most a day old), `X-GSDN-Filename` (URL-encoded), `X-GSDN-Sha256` (hex SHA-256 of the bytes) and
+        `X-GSDN-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
+        401 for any failed check, 404 unknown push, 409 duplicate, 413 size, 422 type, name or hash, 429 limit.
+      security: []
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '202': {description: Held.}
+        '401': {description: Not accepted.}
+        '404': {description: Unknown push.}
+        '409': {description: Duplicate or push too old.}
+        '413': {description: Too large.}
+        '422': {description: Rejected.}
+        '429': {description: Limit.}
   /inbound/{code}:
     post:
       tags: [settings]

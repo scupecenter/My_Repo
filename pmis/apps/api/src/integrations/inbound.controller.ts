@@ -68,6 +68,23 @@ export class InboundAdminController {
     return this.svc.decide(auth, id, body);
   }
 
+  @Get("sources/:id/files")
+  files(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.files(auth, id);
+  }
+
+  @Post("files/:id/attach")
+  @HttpCode(200)
+  attach(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.attachFile(auth, id, body);
+  }
+
+  @Post("files/:id/discard")
+  @HttpCode(200)
+  discard(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.discardFile(auth, id, body);
+  }
+
   @Post("sources/:id/preview")
   @HttpCode(200)
   preview(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
@@ -87,6 +104,16 @@ export class InboundReceiveController {
   @Post(":code")
   async receive(@Param("code") code: string, @Req() req: Request & { rawBody?: Buffer }, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.receive(code, req.ip ?? null, req.headers, req.rawBody);
+    res.status(r.http);
+    res.setHeader("Cache-Control", "no-store");
+    return r.body;
+  }
+
+  /** One file of a push already accepted. The body is the raw bytes; the signature covers the push nonce and the SHA-256 of the bytes (see the spec). */
+  @Public()
+  @Post(":code/files")
+  async receiveFile(@Param("code") code: string, @Req() req: Request & { body?: unknown }, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.receiveFile(code, req.ip ?? null, req.headers, Buffer.isBuffer(req.body) ? req.body : undefined);
     res.status(r.http);
     res.setHeader("Cache-Control", "no-store");
     return r.body;

@@ -21,8 +21,10 @@ Settings > Alerts > Inbound (system administrators): add and edit a source, swit
 - **User and external team fields.** A user is named by e-mail address (one active account), a team by its name (one active team). Anything else is rejected (`unknown_user`, `unknown_team`).
 - **Entry holder notice.** `fa_new_draft` is given the site's region and notifies the entry holders of the register row; a row with nobody notifies nobody and the draft is in the Data Entry list.
 
+- **Attachments (migration 4086).** The JSON body is capped at 100 kb, so each file goes in a second signed request to `POST /inbound/:code/files` (raw bytes, 8 MB, content type `application/octet-stream`). Headers: the usual key, timestamp, nonce and signature, plus `X-GSDN-Request` (the nonce of an accepted push of that source, at most a day old), `X-GSDN-Filename` (URL-encoded), `X-GSDN-Sha256`. The signature is the HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex of the bytes>`. The API checks the signature, the hash, the key, the address allowlist and the content type (`sniff`, by content) before the file is kept. At most 5 files and 20 MB per push and 500 files per source per day. The file is only HELD in `inbound_files`; it is not in the Document Library. An administrator picks a document slot of the record and attaches it through the normal record upload under their own rights (size, format and holder checks apply and can refuse it), or discards it. Held files not decided in 30 days are removed by the retry timer. A source in dry run, a rejected push or an update-mode push has no draft, so it takes no files.
+
 ## Not covered
-- Attachments and files.
+- Nothing from the approved full version is left out. Only `create_draft` and `propose_change` exist as handlings; a push never deletes or approves anything.
 
 ## Tests
-`test/inbound-signing.test.ts` (pure: signature, window, nonce), `test/inbound-extensions.test.ts` (DB: staged change, no match, decline, apply, user mapping), `test/inbound-integrations.test.ts` (DB: validation, off by default, dry run, replay, caps, live draft, log, allowlist, key revoke).
+`test/inbound-signing.test.ts` (pure: signature, window, nonce), `test/inbound-files.test.ts` (DB: held file, limits, discard), `test/inbound-extensions.test.ts` (DB: staged change, no match, decline, apply, user mapping), `test/inbound-integrations.test.ts` (DB: validation, off by default, dry run, replay, caps, live draft, log, allowlist, key revoke).
