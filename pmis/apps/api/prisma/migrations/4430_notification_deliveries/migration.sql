@@ -128,7 +128,7 @@ BEGIN
      WHERE d.user_id = p_user AND d.channel = 'push' AND d.status = 'queued' AND d.created_at <= p_up_to;
   ELSIF NOT EXISTS (SELECT 1 FROM public.push_subscriptions s WHERE s.user_id = p_user AND s.id <> p_sub) THEN
     UPDATE public.notification_deliveries d SET status = 'skipped', next_attempt_at = NULL, last_error = 'No registered browser left', updated_at = clock_timestamp()
-     WHERE d.user_id = p_user AND d.channel = 'push' AND d.status IN ('queued', 'failed');
+     WHERE d.user_id = p_user AND d.channel = 'push' AND d.status = 'queued';
   END IF;
   GET DIAGNOSTICS n = ROW_COUNT;
   RETURN n;
