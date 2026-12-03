@@ -35,7 +35,9 @@ import { useMe } from "@/api/hooks";
 import {
   downloadTemplate,
   useColumnLock,
+  useFieldChangesMany,
   useRecordLock,
+  useUndoField,
   useRecordOp,
   useRegisterDefs,
   useRegisterRecord,
@@ -427,6 +429,26 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   };
   const W = totalWidth(tbl.cols, true);
   const real = items.filter((r) => !r.id.startsWith("tmp-"));
+  // R3-7: per-cell "Undo last change" in the Grid view (one request for the page).
+  const gridChanges = useFieldChangesMany(
+    key,
+    view === "grid" ? real.map((r) => r.id) : [],
+  );
+  const gridUndo = useUndoField(key);
+  const cellUndoable = (cid: string, r: RegisterRecord) => {
+    const fc = inlineField(cid);
+    return (
+      !!fc &&
+      !!r.allowed_actions?.includes("edit") &&
+      (gridChanges.data?.items ?? []).some(
+        (c) =>
+          c.record_id === r.id &&
+          c.field === fc.code &&
+          JSON.stringify(c.new_value ?? null) ===
+            JSON.stringify(r.data[fc.code] ?? null),
+      )
+    );
+  };
   const flip = (id: string) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -1162,6 +1184,19 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           ]}
           cell={cell}
           onOpen={setRecord}
+          undoable={cellUndoable}
+          undoBusy={gridUndo.isPending}
+          onUndo={(cid, r) => {
+            const fc = inlineField(cid);
+            if (!fc) return;
+            gridUndo.mutate(
+              { record: r, code: fc.code },
+              {
+                onSuccess: () => toast(t("fieldUndo.done")),
+                onError: (e) => toast(registerErrorMessage(t, e), "err"),
+              },
+            );
+          }}
           canEdit={(cid, r) => {
             const fc = inlineField(cid);
             return (

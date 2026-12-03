@@ -17987,6 +17987,40 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{register_key}/field-changes:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {name: ids, in: query, required: false, description: 'Comma list of at most 200 record ids (the page of the Grid view). Ids the caller cannot see are left out; an invalid id or more than 200 is 422.', schema: {type: string}}
+    get:
+      tags: [registers]
+      operationId: listRegisterFieldChanges
+      summary: The fields changed inside the undo window, for a page of records
+      description: 0.15.973 (R3-7, migration 0973). The same read as the one-record path, for the Grid view, one row per record and field. Needs the right to see the register; only visible records are read.
+      x-db-path: reg_field_last_changes_many
+      responses:
+        '200':
+          description: The latest change of each field inside the window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [window_minutes, items]
+                properties:
+                  window_minutes: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [record_id, field, at, expires_at]
+                      properties:
+                        record_id: { type: string, format: uuid }
+                        field: { type: string }
+                        old_value: {}
+                        new_value: {}
+                        at: { type: string, format: date-time }
+                        expires_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{register_key}/records/{record_id}/field-changes:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}

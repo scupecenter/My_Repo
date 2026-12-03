@@ -10,7 +10,7 @@ export interface GridColumn { id: string; label: string }
  * sticky header and first column. It reads the same records as the Vertical list, so it adds no store and no request; a click or Enter opens
  * the record drawer like the list does. A cell that canEdit takes an inline editor on click (the save goes through the record update).
  */
-export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, testid = 'register-grid' }: {
+export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, undoable, onUndo, undoBusy, testid = 'register-grid' }: {
   columns: GridColumn[];
   rows: RegisterRecord[];
   cell: (columnId: string, r: RegisterRecord) => ReactNode;
@@ -20,6 +20,10 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   editing?: { id: string; col: string } | null;
   onStartEdit?: (id: string, col: string) => void;
   renderEditor?: (columnId: string, r: RegisterRecord) => ReactNode;
+  /** R3-7: true when the cell holds a change that can still be undone (inside the window and still the current value). */
+  undoable?: (columnId: string, r: RegisterRecord) => boolean;
+  onUndo?: (columnId: string, r: RegisterRecord) => void;
+  undoBusy?: boolean;
   testid?: string;
 }) {
   const { t } = useTranslation();
@@ -49,6 +53,10 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
                     onClick={editable ? (e) => { e.stopPropagation(); onStartEdit?.(r.id, c.id); } : undefined}
                     className={`min-w-0 px-2 py-2 align-middle ${i === 0 ? 'sticky start-0 bg-card' : ''} ${editable ? 'cursor-text' : ''}`}>
                     {on && renderEditor ? renderEditor(c.id, r) : cell(c.id, r)}
+                    {!on && onUndo && undoable?.(c.id, r) && (
+                      <button type="button" className="btn ms-2 px-1 py-0 text-xs" data-testid={`${testid}-undo-${r.id}-${c.id}`} disabled={undoBusy} title={t('fieldUndo.hint')} aria-label={t('fieldUndo.button')}
+                        onClick={(e) => { e.stopPropagation(); onUndo(c.id, r); }} onKeyDown={(e) => e.stopPropagation()}>{'\u21B6'}</button>
+                    )}
                   </td>
                 );
               })}
