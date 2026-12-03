@@ -126,7 +126,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       if (!group || group.items.length === 0) continue;
       sections.push({
         key: type,
-        heading: <>{t(`palette.group.${type}`)}{group.truncated ? ` (${group.total})` : ''}</>,
+        heading: <>{t(`palette.group.${type}`)}{group.truncated ? ` (${group.total})` : ''}{group.fuzzy ? <span className="ms-1 chip bg-waitBg text-waitInk" data-testid={`palette-fuzzy-${type}`}>{t('palette.fuzzy')}</span> : ''}</>,
         options: group.items.map((h) => hitOption(h, type, go)),
       });
     }
