@@ -5704,7 +5704,8 @@
     "apply": "Apply to selected",
     "bulk_done": "Saved {{n}} task rules on the draft.",
     "bulk_failed": "Saved {{n}} of {{total}} before an error:",
-    "no_draft": "Open a draft in Settings > Workflow first. SLA rules are saved on a draft."
+    "no_draft": "Open a draft in Settings > Workflow first. SLA rules are saved on a draft.",
+    "none": "No SLA rules match the filters."
   },
   "sla": {
     "tentative_date": "Tentative date",
