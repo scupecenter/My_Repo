@@ -10,7 +10,7 @@ import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/a
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
-import { DEFAULT_PRODUCT_NAME } from '@/lib/pageTitle';
+import { DEFAULT_PRODUCT_NAME } from '@/lib/useProductName';
 
 /** 0920: the product name of the browser tab title and the app manifest: one organization label, edited with a reason (audited). */
 function ProductNameCard({ canEdit }: { canEdit: boolean }) {

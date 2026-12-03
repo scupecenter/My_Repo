@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api, ApiError } from '@/api/client';
-import { DocumentTitle } from '@/components/DocumentTitle';
+import { PageTitle } from '@/components/PageTitle';
 import { useProductNameText } from '@/lib/useProductName';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
@@ -11,7 +11,7 @@ import { SettingsRoutes } from './settings/Settings';
 /** Migration 0920 (contract 0.15.920): the product name in Settings > Identity, the browser tab title and the manifest. */
 type Name = { name: string; is_default: boolean; version: number };
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const settings = () => renderApp(<><DocumentTitle /><Wordmark /><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></>, { route: '/admin/settings/identity' });
+const settings = () => renderApp(<><PageTitle /><Wordmark /><Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes></>, { route: '/admin/settings/identity' });
 const T = 20_000;
 const Wordmark = () => <b data-testid="wordmark">{useProductNameText()}</b>;
 
