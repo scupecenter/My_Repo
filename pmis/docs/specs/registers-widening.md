@@ -24,3 +24,7 @@ Registers widen through configuration in Settings, not through code: their colum
 
 ## Source
 Brief of 2026-11-27 listed as the "next PRs" of the gallery web PR (#364); draft spec in #484 (closed without merge).
+
+## Numbering (recovered from #484)
+- The registers migration range 0430-0449 belongs to the registers owner; a migration in this work must not use it.
+- The range 0470-0489 is reserved for this work (assigned 2026-11-27 19:09); take the next free number inside it at build time and re-check live before merge, per the migration rule above.

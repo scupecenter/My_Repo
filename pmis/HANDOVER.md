@@ -254,3 +254,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+- 2026-12-04 (docs restore, stacked on #1838, auditor R11-2): closed #484's two numbering lines were not carried by its replacement spec - restored: 0430-0449 belongs to the registers owner; 0470-0489 reserved for this work (assigned 2026-11-27 19:09, re-check live before merge). Docs only.
