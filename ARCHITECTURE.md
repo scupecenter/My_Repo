@@ -117,14 +117,14 @@ Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; 
 
 | Fact | Value on 2026-12-03 | Recount |
 |---|---|---|
-| Prisma migrations | 457 folders, highest `1629` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 455 files, highest `1629` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
-| Prisma models and enums | 143 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 743 and 950 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` |
-| API module folders | 66 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 303 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 345 | `ls pmis/apps/api/test \| grep -c 'test.ts'` |
-| Web test files | 434 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| Prisma migrations | 462 folders, highest `2772` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 460 files, highest `2772` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma models and enums | 144 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
+| API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` |
+| API module folders | 69 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 304 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 349 | `ls pmis/apps/api/test \| grep -c 'test.ts'` |
+| Web test files | 439 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
