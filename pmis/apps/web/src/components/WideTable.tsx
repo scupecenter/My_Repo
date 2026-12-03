@@ -8,6 +8,7 @@ import { displayAttrs } from '@/components/TableStandard';
 import { pin, rowPad } from '@/components/TableKit';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -146,7 +147,7 @@ export function WideTable<R extends WideTableRow>({
               const n = r.rowNo ?? i + 1;
               return (
                 <tr key={r.id} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`hover:bg-hover ${bg}`}>
-                  <td className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></td>
+                  <td className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><PlainInput type="yes_no" code="field" value={(picked.has(k)) ? 'true' : ''} onChange={() => onPick(k)} extra={{ className: "h-4 w-4", 'aria-label': t('table.select_row', { code: r.code }), testid: `wide-select-${k}` }} /><span data-wide-row-no={n}>{n}</span></span></td>
                   <td className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></td>
                   {cols.map((c) => {
                     const x = cell(r, c);

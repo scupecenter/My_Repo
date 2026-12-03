@@ -30,7 +30,7 @@ export function SitePicker({ value, onChange }: { value: SiteHit | null; onChang
   return (
     <div className="relative">
       <label className="block text-sm font-semibold">{t('lib.pick_site')}
-        <input className="input mt-1 w-full" data-testid="lib-site-input" placeholder={t('lib.pick_site_ph')} value={q} onChange={(e) => { setQ(e.target.value); onChange(null); }} />
+        <PlainInput type="text" code="lib-site-input" value={q} onChange={(nv) => { setQ(nv); onChange(null); }} extra={{ className: "input mt-1 w-full", testid: "lib-site-input", placeholder: t('lib.pick_site_ph') }} />
       </label>
       {!!hits.data?.length && !value && (
         <ul className="card absolute z-10 mt-1 max-h-56 w-full overflow-auto p-1 text-sm" role="listbox" data-testid="lib-site-hits">

@@ -412,16 +412,7 @@ function FieldEditor({
         {(mode === "last" || mode === "next") && (
           <label className="flex items-center gap-2 text-sm">
             {t(mode === "last" ? "filters.last_n" : "filters.next_n")}
-            <input
-              type="number"
-              min={0}
-              max={3650}
-              className="input min-h-11 w-24"
-              aria-label={t("filterBuilder.days_label")}
-              data-testid="filter-date-days"
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-            />
+            <PlainInput type="number" code="filter-date-days" value={String((days) ?? '')} onChange={(nv) => setDays(nv)} extra={{ min: 0, max: 3650, className: "input min-h-11 w-24", 'aria-label': t("filterBuilder.days_label"), testid: "filter-date-days" }} />
             {t("filters.days_word")}
           </label>
         )}
@@ -510,17 +501,9 @@ function FieldEditor({
             </button>
           ))}
       </div>
-      <input
-        className="input min-h-11"
-        maxLength={200}
-        aria-label={t("filterBuilder.value")}
-        data-testid="filter-text-value"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
+      <PlainInput type="text" code="filter-text-value" value={text} onChange={(nv) => setText(nv)} extra={{ className: "input min-h-11", maxLength: 200, 'aria-label': t("filterBuilder.value"), testid: "filter-text-value", onKeyDown: (e) => {
           if (e.key === "Enter" && text.trim()) go();
-        }}
-      />
+        } }} />
       <ApplyBar onApply={go} onRemove={remove} disabled={!text.trim()} />
     </div>
   );

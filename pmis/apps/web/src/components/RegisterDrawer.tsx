@@ -44,6 +44,7 @@ import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const STATE_TONE: Record<string, string> = { entry: 'bg-lockBg text-lockInk', in_review: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', voided: 'bg-lateBg text-lateInk' };
 /** 0.15.240: the intake-triage states of a record of a triage-enabled register (Issue Log, Change Control). */
@@ -131,7 +132,7 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
           )}
           <div>
             <label htmlFor="triage-note" className="text-sm font-semibold">{op === 'defer' ? t('registers.triage_note_optional') : t('approvals.note')}</label>
-            <textarea id="triage-note" data-testid="triage-note" className="input min-h-24" value={note} onChange={(e) => { setNote(e.target.value); setErr(''); }} />
+            <PlainInput type="longtext" code="triage-note" value={note} onChange={(nv) => { setNote(nv); setErr(''); }} extra={{ id: "triage-note", testid: "triage-note", className: "input min-h-24" }} />
           </div>
           {err && <p role="alert" data-testid="triage-error" className="text-lateInk">{err === 'note' ? t('approvals.note_required') : t('regErrors.required', { field: t('registers.triage_merge_pick') })}</p>}
           <div className="flex justify-end gap-2">

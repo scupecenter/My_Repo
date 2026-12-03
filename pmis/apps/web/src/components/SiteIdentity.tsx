@@ -72,7 +72,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
   const field = (k: 'name' | 'name_ar' | 'address' | 'latitude' | 'longitude' | 'cluster_code', label: string, extra: { dir?: 'rtl'; inputMode?: 'decimal'; path?: string } = {}) => (
     <label className="flex flex-col gap-1 text-sm" key={k}>
       <span className="text-mute">{label}</span>
-      <input className="input" data-testid={`site-identity-${k}`} value={form![k]} dir={extra.dir} inputMode={extra.inputMode} onChange={(e) => set(k, e.target.value)} aria-invalid={!!err(extra.path ?? k)} />
+      <PlainInput type="text" code="field" value={form![k]} onChange={(nv) => set(k, nv)} extra={{ className: "input", testid: `site-identity-${k}`, dir: extra.dir, inputMode: extra.inputMode, 'aria-invalid': !!err(extra.path ?? k) }} />
       {errText(extra.path ?? k) && <span className="text-xs text-lateInk" role="alert" data-testid={`site-identity-error-${extra.path ?? k}`}>{errText(extra.path ?? k)}</span>}
     </label>
   );

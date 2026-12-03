@@ -486,12 +486,7 @@ export function SiteMasterGrid({
             {items.map((v) => (
               <li key={v === "" ? "(blank)" : v}>
                 <label className="flex items-center gap-1 py-px">
-                  <input
-                    type="checkbox"
-                    checked={allowed === undefined || allowed.includes(v)}
-                    onChange={() => toggleValue(ord, v)}
-                    data-testid={`${testid}-filter-value-${letter}`}
-                  />
+                  <PlainInput type="yes_no" code="field" value={(allowed === undefined || allowed.includes(v)) ? 'true' : ''} onChange={() => toggleValue(ord, v)} extra={{ testid: `${testid}-filter-value-${letter}` }} />
                   <span className="truncate">
                     {v === "" ? t("siteMaster.blanks") : v}
                   </span>

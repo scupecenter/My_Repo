@@ -44,7 +44,7 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
   const stageOptions = stages.filter((n) => n.kind === 'milestone');
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const cols: StdCol<DocumentListItem>[] = [
-    { id: 'pick', label: t('docs.pick'), w: 44, pinned: true, action: true, text: () => '', cell: (r) => <input type="checkbox" aria-label={t('docs.pick_file', { name: r.file.original_name })} data-testid={`doc-pick-${r.file.id}`} checked={picked.has(r.file.id)} onChange={() => toggle(r.file.id)} /> },
+    { id: 'pick', label: t('docs.pick'), w: 44, pinned: true, action: true, text: () => '', cell: (r) => <PlainInput type="yes_no" code="field" value={(picked.has(r.file.id)) ? 'true' : ''} onChange={() => toggle(r.file.id)} extra={{ 'aria-label': t('docs.pick_file', { name: r.file.original_name }), testid: `doc-pick-${r.file.id}` }} /> },
     ...(f.all ? [{ id: 'site', label: t('docs.c_site'), w: 110, text: (r: DocumentListItem) => r.site_code ?? '', cell: (r: DocumentListItem) => <span className="mono">{r.site_code}</span> }] : []),
     { id: 'stage', label: t('docs.c_stage'), w: 90, text: (r) => r.stage_code ?? '', cell: (r) => r.stage_code ?? '' },
     { id: 'task', label: t('docs.c_task'), w: 90, text: (r) => r.task_code ?? '', cell: (r) => <span className="mono">{r.task_code ?? ''}</span> },

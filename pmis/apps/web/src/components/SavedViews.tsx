@@ -172,7 +172,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
       {naming
         ? <>{foldersOn && <PlainInput type="text" code="views-folder-name" value={newFolder} onChange={(nv) => setNewFolder(nv)} extra={{ className: "input w-32", testid: "views-folder-name", 'aria-label': t('savedViews.folder'), placeholder: t('savedViews.folder'), maxLength: 60, list: `views-folders-${screen}` }} />}
           {foldersOn && <datalist id={`views-folders-${screen}`}>{foldersOf(items).map((f) => <option key={f} value={f} />)}</datalist>}
-          <input className="input w-40" data-testid="views-name" aria-label={t('savedViews.name')} placeholder={t('savedViews.name')} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
+          <PlainInput type="text" code="views-name" value={name} onChange={(nv) => setName(nv)} extra={{ className: "input w-40", testid: "views-name", 'aria-label': t('savedViews.name'), placeholder: t('savedViews.name'), maxLength: 120, onKeyDown: (e) => { if (e.key === 'Enter') save(); } }} />
           <button type="button" className="btn btn-accent" data-testid="views-name-ok" disabled={ops.create.isPending} onClick={save}>{t('common.save')}</button></>
         : <button type="button" className="btn" data-testid="views-save" onClick={() => setNaming(true)}>{t('savedViews.save')}</button>}
       {sharing && <ShareDialog view={sharing} scope={q.data?.can_share ?? 'none'} manager={!!q.data?.can_manage} onClose={() => setSharing(null)}
@@ -241,20 +241,20 @@ function ShareDialog({ view, scope, manager, onClose, onSave, busy }: {
       <div><div className="mb-1 text-sm font-semibold">{t('savedViews.people')}</div><PeoplePicker id="views-share-people" value={people} onChange={setPeople} /></div>
       {rolesQ.isSuccess && !!rolesQ.data.length && (
         <fieldset className="max-h-32 overflow-y-auto text-sm" data-testid="views-share-roles"><legend className="font-semibold">{t('savedViews.roles')}</legend>
-          {rolesQ.data.filter((r) => r.is_active).map((r) => <label key={r.id} className="flex items-center gap-2"><input type="checkbox" checked={roles.has(r.id)} onChange={() => setRoles((s) => flip(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
+          {rolesQ.data.filter((r) => r.is_active).map((r) => <label key={r.id} className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(roles.has(r.id)) ? 'true' : ''} onChange={() => setRoles((s) => flip(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
         </fieldset>
       )}
       {regionsQ.isSuccess && !!regionsQ.data.length && (
         <fieldset className="text-sm" data-testid="views-share-regions"><legend className="font-semibold">{t('savedViews.regions')}</legend>
           <p className="text-xs text-mute">{t('savedViews.regions_hint')}</p>
           <div className="flex flex-wrap gap-x-4">
-            {regionsQ.data.map((r) => <label key={r.id} className="flex items-center gap-2"><input type="checkbox" data-testid={`views-share-region-${r.id}`} checked={regions.has(r.id)} onChange={() => setRegions((s) => flipN(s, r.id))} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
+            {regionsQ.data.map((r) => <label key={r.id} className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(regions.has(r.id)) ? 'true' : ''} onChange={() => setRegions((s) => flipN(s, r.id))} extra={{ testid: `views-share-region-${r.id}` }} />{(i18n.language === 'ar' && r.name_ar) || r.name_en}</label>)}
           </div>
         </fieldset>
       )}
       {groupsQ.isSuccess && !!groupsQ.data.length && (
         <fieldset className="max-h-32 overflow-y-auto text-sm" data-testid="views-share-groups"><legend className="font-semibold">{t('savedViews.groups')}</legend>
-          {groupsQ.data.map((g) => <label key={g.id} className="flex items-center gap-2"><input type="checkbox" checked={groups.has(g.id)} onChange={() => setGroups((s) => flip(s, g.id))} />{g.name}</label>)}
+          {groupsQ.data.map((g) => <label key={g.id} className="flex items-center gap-2"><PlainInput type="yes_no" code="field" value={(groups.has(g.id)) ? 'true' : ''} onChange={() => setGroups((s) => flip(s, g.id))} />{g.name}</label>)}
         </fieldset>
       )}
     </FormDialog>

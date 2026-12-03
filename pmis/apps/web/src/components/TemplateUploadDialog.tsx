@@ -13,6 +13,7 @@ import { UploadResult } from './UploadResult';
 import { TemplateVersionNotice } from './TemplateChanges';
 import { Tip } from './Tip';
 import { pct } from './BatchProgress';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** P4: the four stages of an upload, shown above the dialog body (file, check, review, in the flow). */
 function UploadSteps({ step }: { step: 1 | 2 | 3 }) {
@@ -99,7 +100,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                   <legend className="font-semibold">{t('tpl.mode')}</legend>
                   {(['submit', 'draft'] as const).map((m) => (
                     <label key={m} className="flex items-start gap-2">
-                      <input type="radio" name="tpl-mode" value={m} data-testid={`template-upload-mode-${m}`} checked={mode === m} onChange={() => setMode(m)} />
+                      <PlainInput type="radio" code="field" value={(mode === m) ? 'true' : ''} onChange={() => setMode(m)} extra={{ name: "tpl-mode", testid: `template-upload-mode-${m}` }} />
                       <span><span className="font-semibold">{t(`tpl.mode_${m}`)}</span><span className="block text-mute">{t(`tpl.mode_${m}_hint`)}</span></span>
                     </label>
                   ))}
