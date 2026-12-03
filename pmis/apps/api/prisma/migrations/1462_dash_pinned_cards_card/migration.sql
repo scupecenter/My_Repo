@@ -1,5 +1,5 @@
 -- 1462_dash_pinned_cards_card (contract 0.15.1462): pin proposal item 6 of 2026-12-01 — pinned dashboard cards.
--- Mirror: apps/api/prisma/migrations/1462_dash_pinned_cards_card/migration.sql (kept identical).
+-- Mirror: db/sql/1462_dash_pinned_cards_card.sql (kept identical).
 --
 -- Additive. The web gains a star on every dashboard card that pins it into the caller's own nav pins (a card.<code> key in the
 -- profile's sidebar pins, the personal store of the site / view / settings pins — no table, grant, role, permission or audit change),

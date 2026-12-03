@@ -338,3 +338,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Mirror line fix of 1462 (2026-12-03).** The `Mirror:` comment of `apps/api/prisma/migrations/1462_dash_pinned_cards_card/migration.sql` and `db/sql/1462_dash_pinned_cards_card.sql` named the migration file itself; both now name the mirror file and stay byte-identical. Comment-only.
