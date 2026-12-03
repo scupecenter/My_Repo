@@ -13,7 +13,17 @@ import { AuditLog } from './logs/AuditLog';
 import { Sites } from './Sites';
 
 /** P10 (contract 0.12.12, owner answers Q115 and Q117): saved views on the server for every list screen, sharing, and server-side drafts. */
-const options = () => within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent);
+const options = async () => {
+  await userEvent.click(screen.getByTestId('views-select'));
+  const out = (await screen.findAllByTestId(/^views-select-opt-/)).map((o) => o.textContent);
+  await userEvent.keyboard('{Escape}');
+  return out;
+};
+/** Pick a saved view from its ChooserSelect: open it, then click the option. */
+const pickView = async (u: ReturnType<typeof userEvent.setup>, name: string) => {
+  await u.click(screen.getByTestId('views-select'));
+  await u.click(await screen.findByRole('option', { name }));
+};
 
 describe('saved views as tabs', () => {
   it('shows the default view and each saved view as a tab, and arrow keys move between them', async () => {
@@ -45,14 +55,14 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Tripoli lean');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Tripoli lean'));
+    await waitFor(async () => expect(await options()).toContain('Tripoli lean'));
 
     await u.click(await screen.findByTestId('filter-clear-all'));
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('cols-reset'));
     expect(await screen.findByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
     await u.keyboard('{Escape}');
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Tripoli lean' }));
+    await pickView(u, 'Tripoli lean');
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
   });
@@ -87,21 +97,21 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'For all');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('For all'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /For all/ }));
+    await waitFor(async () => expect(await options()).toContain('For all'));
+    await pickView(u, /For all/);
     await u.click(screen.getByTestId('views-share'));
     const dlg = await screen.findByTestId('views-share-dialog');
     await u.click(within(dlg).getByTestId('views-share-everyone'));
     await u.click(within(dlg).getByTestId('views-share-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('views-share-dialog')).toBeNull());
-    await waitFor(() => expect(options()).toContain('For all · shared'));
+    await waitFor(async () => expect(await options()).toContain('For all · shared'));
     first.unmount();
 
     await signIn('reviewer');
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('For all · Demo User 01'));
-    expect(options().some((o) => o?.includes('Only mine'))).toBe(false);
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /For all/ }));
+    await waitFor(async () => expect(await options()).toContain('For all · Demo User 01'));
+    expect((await options()).some((o) => o?.includes('Only mine'))).toBe(false);
+    await pickView(u, /For all/);
     expect(screen.queryByTestId('views-update')).toBeNull();
     expect(screen.queryByTestId('views-delete')).toBeNull();
   });
@@ -114,8 +124,8 @@ describe('saved views on the list screens', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Mine');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Mine'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Mine' }));
+    await waitFor(async () => expect(await options()).toContain('Mine'));
+    await pickView(u, 'Mine');
     expect(screen.queryByTestId('views-share')).toBeNull();
     expect(screen.getByTestId('views-delete')).toBeInTheDocument();
   });
@@ -126,7 +136,7 @@ describe('saved views on the list screens', () => {
     let imported = 0;
     server.events.on('request:start', ({ request }) => { if (request.url.endsWith('/saved-views/import')) imported += 1; });
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('Old local'));
+    await waitFor(async () => expect(await options()).toContain('Old local'));
     expect(localStorage.getItem(legacyKey('audit-log'))).toBeNull();
     expect(imported).toBe(1);
     server.events.removeAllListeners();
@@ -140,8 +150,8 @@ describe('saved views on the list screens', () => {
     })));
     const u = userEvent.setup();
     renderApp(<AuditLog />);
-    await waitFor(() => expect(options()).toContain('Lead view · Demo User 02'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: /Lead view/ }));
+    await waitFor(async () => expect(await options()).toContain('Lead view · Demo User 02'));
+    await pickView(u, /Lead view/);
     expect(screen.getByTestId('views-stripped')).toHaveTextContent('2 hidden columns left out');
     expect(screen.getByTestId('views-owner-left')).toBeInTheDocument();
   });
@@ -150,7 +160,7 @@ describe('saved views on the list screens', () => {
     await signIn('pm');
     renderApp(<AuditLog />, { locale: 'ar' });
     await waitFor(() => expect(screen.getByTestId('views-save')).toHaveTextContent('حفظ العرض'));
-    expect(options()[0]).toBe('العرض الافتراضي');
+    expect((await options())[0]).toBe('العرض الافتراضي');
   });
 });
 

@@ -210,12 +210,14 @@ describe('W2 Procurement (records with a site): the view switcher of Site Master
     await u.click(await screen.findByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'W2 board by region');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent)).toContain('W2 board by region'));
+    await u.click(screen.getByTestId('views-select'));
+    await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain('W2 board by region'));
+    await u.keyboard('{Escape}');
     await pickView(u, 'register', 'list'); // back to the list
     await screen.findByTestId('register-list-card');
     expect(where()).not.toContain('layout=');
-    const opt = within(screen.getByTestId('views-select')).getAllByRole('option').find((o) => o.textContent === 'W2 board by region') as HTMLOptionElement;
-    await u.selectOptions(screen.getByTestId('views-select'), opt.value);
+    await u.click(screen.getByTestId('views-select'));
+    await u.click(screen.getByRole('option', { name: 'W2 board by region' }));
     await screen.findByTestId('register-board');
     expect(where()).toContain('layout=board');
     expect(where()).toContain('board_by=state');

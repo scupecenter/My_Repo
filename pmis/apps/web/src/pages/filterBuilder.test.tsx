@@ -59,10 +59,13 @@ describe('unified filter', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Batches 3 and 4');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getByRole('option', { name: 'Batches 3 and 4' })).toBeInTheDocument());
+    await u.click(screen.getByTestId('views-select'));
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Batches 3 and 4' })).toBeInTheDocument());
+    await u.keyboard('{Escape}');
     await u.click(screen.getByTestId('filter-clear-all'));
     await waitFor(() => expect(screen.queryByTestId('filter-chips')).toBeNull());
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Batches 3 and 4' }));
+    await u.click(screen.getByTestId('views-select'));
+    await u.click(screen.getByRole('option', { name: 'Batches 3 and 4' }));
     expect(await screen.findByTestId('filter-chip-0')).toHaveTextContent('Delivery batch: B3, B4');
   }, 30_000);
 
@@ -239,8 +242,9 @@ describe('saved view sharing', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'By region');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getByRole('option', { name: 'By region' })).toBeInTheDocument());
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'By region' }));
+    await u.click(screen.getByTestId('views-select'));
+    await waitFor(() => expect(screen.getByRole('option', { name: 'By region' })).toBeInTheDocument());
+    await u.click(screen.getByRole('option', { name: 'By region' }));
     await u.click(screen.getByTestId('views-share'));
     const dlg = await screen.findByTestId('views-share-dialog');
     await u.click(await within(dlg).findByTestId('views-share-region-4'));
@@ -248,6 +252,8 @@ describe('saved view sharing', () => {
     await u.click(within(dlg).getByTestId('views-share-dialog-submit'));
     await waitFor(() => expect(bodies.length).toBe(1));
     expect(bodies[0]).toMatchObject({ audience: { region_ids: [1, 4] } });
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getByRole('option', { name: /By region · shared/ })).toBeInTheDocument());
+    await u.click(screen.getByTestId('views-select'));
+    await waitFor(() => expect(screen.getByRole('option', { name: /By region · shared/ })).toBeInTheDocument());
+    await u.keyboard('{Escape}');
   }, 30_000);
 });

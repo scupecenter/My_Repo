@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -18,10 +18,17 @@ vi.mock('@/components/EChart', () => ({
 }));
 
 /** Contract 0.15.49: saved views of the Site Master menus (site360-<menu>) and of the dashboard, and the server-side search of a truncated value list. */
-const options = () =>
-  within(screen.getByTestId('views-select'))
-    .getAllByRole('option')
-    .map((o) => o.textContent);
+const options = async () => {
+  await userEvent.click(screen.getByTestId('views-select'));
+  const out = (await screen.findAllByRole('option')).map((o) => o.textContent);
+  await userEvent.keyboard('{Escape}');
+  return out;
+};
+/** Pick a saved view from its ChooserSelect: open it, then click the option. */
+const pickView = async (u: ReturnType<typeof userEvent.setup>, name: string) => {
+  await u.click(screen.getByTestId('views-select'));
+  await u.click(await screen.findByRole('option', { name }));
+};
 const TREE = {
   op: 'and',
   items: [{ field: 'delivery_batch', operator: 'in', value: ['B3'] }],
@@ -51,7 +58,7 @@ describe('saved views of a Site Master sub-menu', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'CW Tripoli');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('CW Tripoli'));
+    await waitFor(async () => expect(await options()).toContain('CW Tripoli'));
     // the server keeps it under the menu's own screen key, with the layout as a quick parameter
     const mine = await api.get<{ items: SavedView[] }>('/saved-views', {
       query: { screen_key: 'site360-cw' },
@@ -101,11 +108,8 @@ describe('saved views of a Site Master sub-menu', () => {
     const u = userEvent.setup();
     renderApp(<Sites />, { route: '/sites?section=cw' });
     await screen.findByTestId('site-master-list');
-    await waitFor(() => expect(options()).toContain('CW B3 wide'));
-    await u.selectOptions(
-      screen.getByTestId('views-select'),
-      screen.getByRole('option', { name: 'CW B3 wide' }),
-    );
+    await waitFor(async () => expect(await options()).toContain('CW B3 wide'));
+    await pickView(u, 'CW B3 wide');
     // wide = the wide table of the menu (layout=wide), with the same filters
     expect(await screen.findByTestId('sites-wide-table')).toBeInTheDocument();
     expect(
@@ -125,10 +129,7 @@ describe('saved views of a Site Master sub-menu', () => {
       ).toBe(true),
     );
     // another view of the same menu brings the list back and drops the filters
-    await u.selectOptions(
-      screen.getByTestId('views-select'),
-      screen.getByRole('option', { name: 'CW plain' }),
-    );
+    await pickView(u, 'CW plain');
     expect(await screen.findByTestId('site-master-list')).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.queryByTestId('filter-chip-x-region_id')).toBeNull(),
@@ -146,7 +147,7 @@ describe('saved views of a Site Master sub-menu', () => {
       'data-screen',
       'sites',
     );
-    expect(options()).not.toContain('Only for CW');
+    expect(await options()).not.toContain('Only for CW');
   });
 });
 
@@ -177,7 +178,7 @@ describe('saved views of the dashboard', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Benghazi');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Benghazi'));
+    await waitFor(async () => expect(await options()).toContain('Benghazi'));
     const saved = await api.get<{ items: SavedView[] }>('/saved-views', {
       query: { screen_key: 'dashboard' },
     });
@@ -192,10 +193,7 @@ describe('saved views of the dashboard', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('filter-chips')).toBeNull(),
     );
-    await u.selectOptions(
-      screen.getByTestId('views-select'),
-      screen.getByRole('option', { name: 'Benghazi' }),
-    );
+    await pickView(u, 'Benghazi');
     expect(await screen.findByTestId('filter-chip-0')).toHaveTextContent(
       'Region: Benghazi',
     );
