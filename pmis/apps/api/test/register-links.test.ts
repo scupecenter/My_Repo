@@ -238,6 +238,10 @@ describe('remaining register links (migration 0888, L10)', () => {
     const fields = await db.query(
       `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('as_built', 'warehouse_record_id'), ('meetings', 'issue_id'), ('meetings', 'risk_id'), ('meetings', 'change_id'), ('meetings', 'procurement_record_id')) AND required = false AND derived = false`);
     expect(fields.rows[0].c).toBe(5);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('site chain links (migration 1771)', () => {
   it('declares the five links, same site, no check yet, and runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1771_site_chain_links.sql'), 'utf8');
