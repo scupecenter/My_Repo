@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { OptionRow } from '@/components/ui';
 import { useScopeFlags, useSaveScopeFlags, type ScopeFlag } from '@/api/scenario';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -55,10 +56,8 @@ export function ScopeFlags() {
         </div>
         <div className="flex flex-wrap gap-3">
           {q.data.site_columns.map((c) => (
-            <label key={c} className="flex items-center gap-1 text-sm">
-              <input type="checkbox" disabled={!can} data-testid={`sf-new-col-${c}`} checked={n.cols.includes(c)}
-                onChange={(e) => setN({ ...n, cols: e.target.checked ? [...n.cols, c] : n.cols.filter((x) => x !== c) })} />{t(`scopeFlags.cols.${c}`, { defaultValue: c })}
-            </label>
+            <OptionRow key={c} control={<input type="checkbox" disabled={!can} data-testid={`sf-new-col-${c}`} checked={n.cols.includes(c)}
+                onChange={(e) => setN({ ...n, cols: e.target.checked ? [...n.cols, c] : n.cols.filter((x) => x !== c) })} />} label={t(`scopeFlags.cols.${c}`, { defaultValue: c })} />
           ))}
         </div>
         <button className="btn" data-testid="sf-add" disabled={!can || !addable}

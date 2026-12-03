@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStartEvents } from '@/api/settings';
 import { EMPTY_RULE, parseRule, RULE_METHODS, ruleErrors, serializeRule, type Rule, type RuleMethod } from '@/lib/measureRule';
-import { Field, Switch } from '@/components/ui';
+import { Field, OptionRow, Switch } from '@/components/ui';
 
 /**
  * The measure rule of one weight item as fields (Gap 1 of the Settings review): how the dashboard counts the item, which tasks of the workflow in force it
@@ -34,7 +34,7 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
           <input className="input py-1" type="search" aria-label={label('filter')} placeholder={label('filter')} value={filter} onChange={(e) => setFilter(e.target.value)} disabled={disabled} />
           <ul className="max-h-32 overflow-y-auto rounded-md border border-line text-sm" data-testid={`weights-item-tasks-${code}`}>
             {rule.tasks.filter((c) => known && !known.has(c)).map((c) => (
-              <li key={c} className="flex items-center gap-2 px-2 py-1 text-late"><input type="checkbox" checked disabled={disabled} onChange={() => set({ tasks: rule.tasks.filter((x) => x !== c) })} aria-label={`${c}: ${label('unknown_task')}`} /><span className="mono">{c}</span><span>{label('unknown_task')}</span></li>
+              <li key={c} className="px-2 py-1 text-late"><OptionRow control={<input type="checkbox" checked disabled={disabled} onChange={() => set({ tasks: rule.tasks.filter((x) => x !== c) })} />} label={<><span className="mono">{c}</span> <span>{label('unknown_task')}</span></>} /></li>
             ))}
             {tasks.map((x) => (
               <li key={x.code}>
