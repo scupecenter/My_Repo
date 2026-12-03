@@ -338,9 +338,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "type", w: 80, min: 60 },
     ...fieldCols.map((c, i) => ({
       id: `f:${c.code}`,
-      w: 150,
+      // 0.15.3816 (SUP-81): the admin default width of the column (Settings > Registers > Columns); a dragged or saved width still wins.
+      w: c.display_width ?? 150,
       min: 70,
-      max: 320,
+      max: Math.max(320, c.display_width ?? 0),
       off: i >= 4,
     })),
     { id: "state", w: 130, min: 90 },

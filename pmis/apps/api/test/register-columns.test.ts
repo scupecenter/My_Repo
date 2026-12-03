@@ -446,6 +446,37 @@ describe('prefill from the latest record of the site (0776, B3)', () => {
   });
 });
 
+describe('default display width of a column (3816, SUP-81)', () => {
+  const width = (code: string, w: number | null, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/width`, { width: w, reason: REASON }, headers);
+  it('sets, clears, is admin only, guarded by If-Match, bounded 40..1200 and audited; a record is never touched', async () => {
+    expect((await add({ code: 'c_wid_text', label_en: 'Width text', field_type: 'text' })).status).toBe(201);
+    expect((await field('c_wid_text'))?.display_width ?? null).toBeNull();
+    expect((await width('c_wid_text', 240, plain)).status).toBe(403);
+    const ok = await width('c_wid_text', 240);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.display_width).toBe(240);
+    expect((await field('c_wid_text'))?.display_width).toBe(240);
+    const defs = await admin.api.call('get', '/registers');
+    const gecol = (defs.body.items as { register_key: string; fields: { code: string; display_width?: number | null }[] }[]).find((d) => d.register_key === 'gecol');
+    expect(gecol?.fields.find((f) => f.code === 'c_wid_text')?.display_width).toBe(240);
+    // bounds: 40..1200 or null
+    expect((await width('c_wid_text', 10)).status).toBe(422);
+    expect((await width('c_wid_text', 5000)).status).toBe(422);
+    // If-Match guards a stale read
+    expect((await width('c_wid_text', 300, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    // clear: the table default applies again
+    const clear = await width('c_wid_text', null);
+    expect(clear.status).toBe(200);
+    expect((await field('c_wid_text'))?.display_width ?? null).toBeNull();
+    // audited
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_width' AND entity_id = 'gecol:c_wid_text'`);
+    expect(audit[0]!.n).toBeGreaterThanOrEqual(2);
+    // a record saved without the column stays without it: the width is a display setting only
+    const r = await rec({ pr_no: `GW-${Date.now()}`, request_date: '2026-01-05' });
+    expect((r.data as Record<string, unknown>).c_wid_text).toBeUndefined();
+  });
+});
+
 describe('structure by template (0560): the Structure sheet, the proposal, the review and the approval', () => {
   const SP = '/structure-proposals';
   let second: Actor;
