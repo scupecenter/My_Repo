@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Combobox } from './Combobox';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 
@@ -81,12 +82,8 @@ export function DismantleOrderSelect({ siteId, part, value, onChange, editable, 
     <div data-testid="reg-dismantle-order">
       {editable
         ? (
-          <select id="reg-field-procurement_order_id" data-testid="reg-field-procurement_order_id" className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)} disabled={!siteId || !part}>
-            <option value="">{!siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          <Combobox testid="reg-field-procurement_order_id" inputId="reg-field-procurement_order_id" label={!siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders')} placeholder={!siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders')} emptyText={t('picker.none')} invalid={invalid} disabled={!siteId || !part} value={cur}
+            options={[{ id: '', label: !siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders') }, ...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} onChange={(id) => onChange(id || null)} />
         )
         : <div className="font-semibold" data-testid="reg-view-procurement_order_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       {chosen && <p className="text-sm text-mute" data-testid="reg-dismantle-contractor">{t('p4c.contractor_from_order', { name: chosen.external_party?.name ?? t('p4c.no_contractor') })}</p>}
@@ -109,12 +106,8 @@ export function DismantleRnSelect({ siteId, part, value, onChange, editable, inv
     <div data-testid="reg-dismantle-rn">
       {editable
         ? (
-          <select id="reg-field-closing_rn_id" data-testid="reg-field-closing_rn_id" className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)} disabled={!siteId || !part}>
-            <option value="">{!siteId || !part ? t('p4c.order_site_first') : items.length ? t('p4c.rn_none') : t('p4c.rn_no_options')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          <Combobox testid="reg-field-closing_rn_id" inputId="reg-field-closing_rn_id" label={!siteId || !part ? t('p4c.order_site_first') : items.length ? t('p4c.rn_none') : t('p4c.rn_no_options')} placeholder={!siteId || !part ? t('p4c.order_site_first') : items.length ? t('p4c.rn_none') : t('p4c.rn_no_options')} emptyText={t('picker.none')} invalid={invalid} disabled={!siteId || !part} value={cur}
+            options={[{ id: '', label: !siteId || !part ? t('p4c.order_site_first') : items.length ? t('p4c.rn_none') : t('p4c.rn_no_options') }, ...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} onChange={(id) => onChange(id || null)} />
         )
         : <div className="font-semibold" data-testid="reg-view-closing_rn_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       {cur && <p className="text-sm text-mute" data-testid="reg-dismantle-rn-ref">{t('p4c.rn_ref_from_rn')}</p>}
@@ -137,12 +130,8 @@ export function WarehouseOrderSelect({ siteId, value, onChange, editable, invali
     <div data-testid="reg-warehouse-order">
       {editable
         ? (
-          <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.receipt_no_order')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          <Combobox testid={`reg-field-${field}`} inputId={`reg-field-${field}`} label={t('p4c.receipt_no_order')} placeholder={t('p4c.receipt_no_order')} emptyText={t('picker.none')} invalid={invalid} value={cur}
+            options={[{ id: '', label: t('p4c.receipt_no_order') }, ...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} onChange={(id) => onChange(id || null)} />
         )
         : <div className="font-semibold" data-testid={`reg-view-${field}`}>{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.receipt_order_hint')}</p>
@@ -162,11 +151,8 @@ export function AdvanceSelect({ siteId, value, onChange, editable, invalid }: { 
     <div data-testid="reg-advance-select">
       {editable
         ? (
-          <select id="reg-field-advance_id" data-testid="reg-field-advance_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.advance_none')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          <Combobox testid="reg-field-advance_id" inputId="reg-field-advance_id" label={t('p4c.advance_none')} placeholder={t('p4c.advance_none')} emptyText={t('picker.none')} invalid={invalid} value={cur}
+            options={[{ id: '', label: t('p4c.advance_none') }, ...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} onChange={(id) => onChange(id || null)} />
         )
         : <div className="font-semibold" data-testid="reg-view-advance_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.advance_hint')}</p>
@@ -185,11 +171,8 @@ export function SupplierSelect({ value, onChange, editable, invalid }: { value: 
     <div data-testid="reg-supplier-select">
       {editable
         ? (
-          <select id="reg-field-supplier_party_id" data-testid="reg-field-supplier_party_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.supplier_none')}</option>
-            {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          <Combobox testid="reg-field-supplier_party_id" inputId="reg-field-supplier_party_id" label={t('p4c.supplier_none')} placeholder={t('p4c.supplier_none')} emptyText={t('picker.none')} invalid={invalid} value={cur}
+            options={[{ id: '', label: t('p4c.supplier_none') }, ...items.map((i) => ({ id: i.id, label: i.name })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} onChange={(id) => onChange(id || null)} />
         )
         : <div className="font-semibold" data-testid="reg-view-supplier_party_id">{chosen ? chosen.name : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.supplier_hint')}</p>
@@ -236,11 +219,8 @@ export function IssueRiskSelect({ value, onChange, editable, invalid }: { value:
     <div data-testid="reg-issue-risk">
       {editable
         ? (
-          <select id="reg-field-risk_entity_id" data-testid="reg-field-risk_entity_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.issue_no_risk')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          <Combobox testid="reg-field-risk_entity_id" inputId="reg-field-risk_entity_id" label={t('p4c.issue_no_risk')} placeholder={t('p4c.issue_no_risk')} emptyText={t('picker.none')} invalid={invalid} value={cur}
+            options={[{ id: '', label: t('p4c.issue_no_risk') }, ...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} onChange={(id) => onChange(id || null)} />
         )
         : <div className="font-semibold" data-testid="reg-view-risk_entity_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
     </div>
@@ -322,11 +302,8 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
     <div data-testid={`reg-link-select-${field}`}>
       {editable
         ? (
-          <select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.link_none', { target: targetLabel ?? '' })}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{i.label}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </select>
+          <Combobox testid={`reg-field-${field}`} inputId={`reg-field-${field}`} label={t('p4c.link_none', { target: targetLabel ?? '' })} placeholder={t('p4c.link_none', { target: targetLabel ?? '' })} emptyText={t('picker.none')} invalid={invalid} value={cur}
+            options={[{ id: '', label: t('p4c.link_none', { target: targetLabel ?? '' }) }, ...items.map((i) => ({ id: i.entity_id, label: i.label })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} onChange={(id) => onChange(id || null)} />
         )
         : <div className="font-semibold" data-testid={`reg-view-${field}`}>{chosen ? chosen.label : cur ? cur.slice(0, 8) : '—'}</div>}
       {editable && suggestions.length > 0 && (

@@ -47,4 +47,19 @@ describe('Chooser', () => {
     await u.click(screen.getByTestId('ch-create'));
     expect(create).toHaveBeenCalledWith('Zeta');
   });
+
+  it('disabled blocks the input; invalid and inputId reach the input', async () => {
+    const u = userEvent.setup();
+    const pick = vi.fn();
+    const { rerender } = render(<Chooser testid="ch" label="Pick" placeholder="Pick" emptyText="None" options={OPTS} selected={[]} onPick={pick} disabled invalid inputId="field-x" />);
+    const input = screen.getByTestId('ch');
+    expect(input).toBeDisabled();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('id', 'field-x');
+    await u.click(input);
+    expect(screen.queryByTestId('ch-opt-a')).toBeNull();
+    rerender(<Chooser testid="ch" label="Pick" placeholder="Pick" emptyText="None" options={OPTS} selected={[]} onPick={pick} />);
+    expect(screen.getByTestId('ch')).toBeEnabled();
+    expect(screen.getByTestId('ch')).not.toHaveAttribute('aria-invalid');
+  });
 });
