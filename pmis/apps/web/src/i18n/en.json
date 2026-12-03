@@ -6920,6 +6920,7 @@
     "chain_title": "The chain of this order",
     "chain_none": "Nothing is linked to this order yet.",
     "chain_capped": "More records are linked than are shown here.",
+    "chain_capped_limit": "The walk stopped at its read or time limit, so more linked records may exist than are shown here.",
     "receipts_title": "Warehouse receipts against this order",
     "receipts_none": "No receipt names this order yet.",
     "receipts_qty": "{{lines}} line(s), quantity {{qty}}",

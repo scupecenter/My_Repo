@@ -20,12 +20,13 @@ describe('LNK-S3 order chain panel', () => {
         { from: { register_key: 'invoices', entity_id: id(3) }, to: { register_key: 'warehouse', entity_id: id(2) }, field: 'closing_rn_id', direction: 'to' },
       ],
       capped: true,
+      capped_reason: 'time',
     })));
     renderApp(<OrderChain entityId={id(1)} />);
     expect(await screen.findByTestId(`reg-chain-warehouse-${id(2)}`)).toHaveTextContent('RN-7');
     expect(screen.getByTestId(`reg-chain-invoices-${id(3)}`)).toHaveTextContent('INV-9');
     expect(screen.queryByText('PO-1')).toBeNull();
-    expect(screen.getByTestId('reg-chain-capped')).toBeInTheDocument();
+    expect(screen.getByTestId('reg-chain-capped')).toHaveTextContent('read or time limit');
   });
   it('says nothing is linked when only the order is in the chain', async () => {
     await signIn('pm');

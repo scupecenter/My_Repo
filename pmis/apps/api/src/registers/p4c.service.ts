@@ -20,9 +20,11 @@ const legacySchema = z.object({ dry_run: z.boolean(), reason: z.string().trim().
  */
 export const CHAIN_DEPTH = 3;
 export const CHAIN_MAX_NODES = 150;
+export const CHAIN_MAX_READS = 150;   // record_related calls of one walk
+export const CHAIN_MAX_MS = 6000;      // time budget of one walk
 export interface OrderChainNode { register_key: string; entity_id: string; record_id: string; record_type: string | null; state: string; site_id: string | null; title: string; depth: number }
 export interface OrderChainEdge { from: { register_key: string; entity_id: string }; to: { register_key: string; entity_id: string }; field: string; direction: string }
-export interface OrderChain { root: { register_key: string; entity_id: string }; nodes: OrderChainNode[]; edges: OrderChainEdge[]; capped: boolean }
+export interface OrderChain { root: { register_key: string; entity_id: string }; nodes: OrderChainNode[]; edges: OrderChainEdge[]; capped: boolean; capped_reason: 'nodes' | 'reads' | 'time' | null }
 
 @Injectable()
 export class P4cService {
@@ -228,7 +230,7 @@ export class P4cService {
   /**
    * LNK-S3. GET /registers/procurement/{entity_id}/chain : the chain of one order. The linked records of the order, then the records linked to those (up to 3 steps),
    * each record once, with the link between each pair. Built on record_related, so the view right and region of every register apply inside the database: a record
-   * the caller may not read is neither a node nor counted. No table; read only. At most 150 records (`capped` says so).
+   * the caller may not read is neither a node nor counted. No table; read only. At most 150 records, 150 reads and 6 s (`capped` says so, `capped_reason` names the limit).
    */
   async orderChain(auth: AuthContext, entityId: string): Promise<OrderChain> {
     if (!uuidSchema.safeParse(entityId).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
@@ -240,6 +242,10 @@ export class P4cService {
     const edges: OrderChainEdge[] = [];
     const edgeSeen = new Set<string>();
     let capped = false;
+    let reason: 'nodes' | 'reads' | 'time' | null = null;
+    let reads = 1; // the first read above
+    const deadline = Date.now() + CHAIN_MAX_MS;
+    const stop = (r: 'nodes' | 'reads' | 'time'): void => { capped = true; reason ??= r; };
     // the order itself: found as a node only when the caller can read it (record_related returns nothing otherwise)
     const rootRows = await this.registers.call<{ record_id: string; record_type: string | null; state: string; site_id: string | null; title: string | null }[]>(auth, Prisma.sql`
       SELECT r.id::text AS record_id, r.record_type, r.state::text AS state, r.site_id::text AS site_id,
@@ -249,16 +255,22 @@ export class P4cService {
     const root = rootRows[0]!;
     nodes.set(`procurement:${entityId}`, { register_key: 'procurement', entity_id: entityId, record_id: root.record_id, record_type: root.record_type, state: root.state, site_id: root.site_id, title: root.title ?? entityId.slice(0, 8), depth: 0 });
     let frontier: { key: string; id: string }[] = [{ key: 'procurement', id: entityId }];
-    for (let depth = 1; depth <= CHAIN_DEPTH && frontier.length > 0; depth += 1) {
+    walk: for (let depth = 1; depth <= CHAIN_DEPTH && frontier.length > 0; depth += 1) {
       const next: { key: string; id: string }[] = [];
       for (const f of frontier) {
-        const groups = depth === 1 && f.id === entityId ? first : await read(f.key, f.id);
+        const first_ = depth === 1 && f.id === entityId;
+        if (!first_) {
+          if (reads >= CHAIN_MAX_READS) { stop('reads'); break walk; }
+          if (Date.now() > deadline) { stop('time'); break walk; }
+          reads += 1;
+        }
+        const groups = first_ ? first : await read(f.key, f.id);
         for (const g of groups) {
           for (const it of g.items) {
             const nk = `${g.register_key}:${it.entity_id}`;
-            const ek = [`${f.key}:${f.id}`, nk, g.field].sort().join('|');
+            const ek = [`${f.key}:${f.id}`, nk].sort().join('|') + `|${g.field}|${g.direction}`;
             if (!nodes.has(nk)) {
-              if (nodes.size >= CHAIN_MAX_NODES) { capped = true; continue; }
+              if (nodes.size >= CHAIN_MAX_NODES) { stop('nodes'); continue; }
               nodes.set(nk, { register_key: g.register_key, entity_id: it.entity_id, record_id: it.record_id, record_type: it.record_type ?? null, state: it.state ?? '', site_id: it.site_id ?? null, title: it.title ?? it.entity_id.slice(0, 8), depth });
               next.push({ key: g.register_key, id: it.entity_id });
             }
@@ -268,7 +280,7 @@ export class P4cService {
       }
       frontier = next;
     }
-    return { root: { register_key: 'procurement', entity_id: entityId }, nodes: [...nodes.values()], edges, capped };
+    return { root: { register_key: 'procurement', entity_id: entityId }, nodes: [...nodes.values()], edges, capped, capped_reason: reason };
   }
 
   /** POST /registers/hlc/legacy-migration: the preview (dry_run) or the run (reason and step-up). */

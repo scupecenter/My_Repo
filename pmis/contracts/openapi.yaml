@@ -15177,7 +15177,7 @@ paths:
       description: |
         Read only, no table. The records linked to the order, then the records linked to those, up to 3 steps, each record once, with the link between each pair
         (built on the related-records reader, so the view right and the region of every register apply: a record the caller cannot read is not a node).
-        At most 150 records; `capped` is true when more exist. Needs the Procurement view right; an order the caller cannot see answers 404.
+        At most 150 records, 150 record_related reads and 6 seconds; `capped` is true when a limit stopped the walk and `capped_reason` (nodes, reads or time) names it. Needs the Procurement view right; an order the caller cannot see answers 404.
       parameters:
       - {name: entity_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -33297,7 +33297,7 @@ components:
     ProcurementOrderChain:
       type: object
       description: 'LNK-S3. The chain of one Procurement order: the linked records (up to 3 steps), each once, and the links between them.'
-      required: [root, nodes, edges, capped]
+      required: [root, nodes, edges, capped, capped_reason]
       properties:
         root: { type: object, required: [register_key, entity_id], properties: { register_key: { type: string }, entity_id: { type: string, format: uuid } } }
         nodes:
@@ -33324,7 +33324,8 @@ components:
               to: { type: object, required: [register_key, entity_id], properties: { register_key: { type: string }, entity_id: { type: string, format: uuid } } }
               field: { type: string, description: 'The link field.' }
               direction: { type: string, enum: [to, from], description: 'As in the related-records reader, seen from `from`: to = `from` names `to`; from = `to` names `from`.' }
-        capped: { type: boolean, description: 'True when the 150-record limit stopped the walk.' }
+        capped: { type: boolean, description: 'True when a limit stopped the walk: 150 records, 150 reads or 6 seconds.' }
+        capped_reason: { type: [string, 'null'], enum: [nodes, reads, time, null], description: 'Which limit stopped the walk; null when none did.' }
     ProcurementOrderReceipt:
       type: object
       description: '0.15.91. A warehouse receipt (PL or OPEN) against a Procurement order.'

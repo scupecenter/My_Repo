@@ -150,6 +150,7 @@ export const p4cHandlers = [
       nodes: [node(root, 0), ...linked.map((o: MockRecord) => node(o, 1))],
       edges: linked.map((o: MockRecord) => ({ from: { register_key: o.register_key, entity_id: o.entity_id }, to: { register_key: 'procurement', entity_id: params.entity_id }, field: o.data.procurement_order_id === params.entity_id ? 'procurement_order_id' : 'procurement_record_id', direction: 'to' })),
       capped: false,
+      capped_reason: null,
     });
   }),
   http.get(`${B}/registers/procurement/:entity_id/receipts`, ({ params }) => {

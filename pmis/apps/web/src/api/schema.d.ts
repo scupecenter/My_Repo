@@ -24531,6 +24531,8 @@ export interface components {
                 direction: "to" | "from";
             }[];
             capped: boolean;
+            /** @description Which limit stopped the walk; null when none did. */
+            capped_reason: "nodes" | "reads" | "time" | null;
         };
         ProcurementOrderReceipt: {
             /** Format: uuid */

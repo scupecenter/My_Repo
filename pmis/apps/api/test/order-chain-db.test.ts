@@ -35,6 +35,8 @@ describe('GET /registers/procurement/{entity_id}/chain', () => {
     expect(nodeIds).toContain(wh.id);
     expect(res.body.edges.some((e: { field: string }) => e.field === 'procurement_order_id')).toBe(true);
     expect(res.body.capped).toBe(false);
+    expect(res.body.capped_reason).toBeNull();
+    expect(res.body.edges.every((e: { direction: string }) => ['to', 'from'].includes(e.direction))).toBe(true);
 
     const only = await actor(app, db, { level: 'view', grants: G('procurement', 'view'), regions: [R], modules: null });
     const r2 = await only.api.call('get', `/registers/procurement/${order.entity}/chain`);

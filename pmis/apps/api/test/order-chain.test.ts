@@ -18,7 +18,10 @@ describe('order chain route', () => {
   it('the bounds are 3 steps and 150 records, as the contract says', () => {
     const s = read('../src/registers/p4c.service.ts');
     expect(s).toContain('CHAIN_DEPTH = 3');
+    expect(s).toContain('${g.field}|${g.direction}');
     expect(s).toContain('CHAIN_MAX_NODES = 150');
+    expect(s).toContain('CHAIN_MAX_READS = 150');
+    expect(s).toContain('CHAIN_MAX_MS = 6000');
     const y = read('../../../contracts/openapi.yaml');
     expect(y).toContain('/registers/procurement/{entity_id}/chain:');
     expect(y).toContain('At most 150 records');

@@ -247,7 +247,7 @@ export function OrderChain({ entityId }: { entityId: string }) {
             ))}
           </ul>
         )}
-      {q.data.capped && <p className="text-xs text-mute" data-testid="reg-chain-capped">{t('p4c.chain_capped')}</p>}
+      {q.data.capped && <p className="text-xs text-mute" data-testid="reg-chain-capped">{t(q.data.capped_reason === 'nodes' || !q.data.capped_reason ? 'p4c.chain_capped' : 'p4c.chain_capped_limit')}</p>}
     </section>
   );
 }
