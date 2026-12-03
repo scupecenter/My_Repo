@@ -4075,6 +4075,7 @@
       "days": "days",
       "of": "{{matching}} of {{total}} records",
       "by_state": "Records by state",
+      "no_rows": "No matching records.",
       "hint": {
         "count": "Records matching the filter.",
         "share": "Matching records as a percentage of all the records you can see.",
@@ -6849,6 +6850,7 @@
     "chart_none": "Number only",
     "chart_bar": "Bars by state",
     "chart_donut": "Donut by state",
+    "chart_list": "List of the latest records",
     "date_from": "From date",
     "date_to": "To date"
   },
