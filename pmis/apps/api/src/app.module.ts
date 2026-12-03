@@ -125,6 +125,10 @@ import { DashboardTabActivitiesController } from './dashboard/dashboard-tab-acti
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { PortfolioController } from './dashboard/portfolio.controller';
+import { PortfolioService } from './dashboard/portfolio.service';
+import { RagThresholdsController } from './settings/rag-thresholds.controller';
+import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
@@ -361,6 +365,8 @@ TrainingModeController, CapacityController, DashboardController, DashboardShares
       DashboardTabActivitiesController, // 0.15.1220 (own line)
       StageTimesController, // 0.15.482 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      PortfolioController, // 0.15.2003 (N-133, own line)
+      RagThresholdsController, // 0.15.2860 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       ForecastMethodController, // 0.15.474 (own line)
@@ -418,6 +424,8 @@ TrainingModeService, CapacityService, DashboardService, DashboardSharesService, 
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       StageTimesService, // 0.15.482 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      PortfolioService, // 0.15.2003 (N-133, own line)
+      RagThresholdsService, // 0.15.2860 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       ForecastMethodService, // 0.15.474 (own line)

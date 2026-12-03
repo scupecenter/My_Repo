@@ -6,13 +6,13 @@ import { NoAccess } from "./dashboardNoAccess";
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
-type Level = "ok" | "amber" | "red" | "insufficient";
+type Level = "green" | "amber" | "red" | "none";
 
 const TONE: Record<Level, string> = {
-  ok: "bg-card2",
+  green: "bg-card2",
   amber: "bg-lateBg text-lateInk",
   red: "bg-lateBg text-lateInk font-bold",
-  insufficient: "bg-card2 text-mute",
+  none: "bg-card2 text-mute",
 };
 
 const pctText = (p: number | null | undefined) =>
@@ -53,7 +53,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             <span className="chip border border-line" data-testid="dash-scorecard-parties">
               {t("dash.ops.scorecard_parties")} <b className="ms-1 tnum">{s.parties ?? 0}</b>
             </span>
-            {(["ok", "amber", "red", "insufficient"] as Level[]).map((lv) => (
+            {(["green", "amber", "red", "none"] as Level[]).map((lv) => (
               <span
                 key={lv}
                 className={`chip ${TONE[lv]}`}
