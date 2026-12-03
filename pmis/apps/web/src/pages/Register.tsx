@@ -288,6 +288,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   });
   const save = useUpdateRecord(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
+  // a11y (audit of the sticky batch bar): the bar mounts at the end of the list, so entering and leaving batch
+  // mode moves focus deliberately instead of dropping it to the page top when the focused control unmounts.
+  const batchBarRef = useRef<HTMLDivElement>(null);
+  const batchStartRef = useRef<HTMLButtonElement>(null);
+  const batchWasOn = useRef(false);
+  useEffect(() => {
+    if (batch.on && !batchWasOn.current) batchBarRef.current?.focus();
+    if (!batch.on && batchWasOn.current) batchStartRef.current?.focus();
+    batchWasOn.current = batch.on;
+  }, [batch.on]);
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
   const admin = !!me?.is_system_admin;
@@ -1203,7 +1213,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {layout === "wide" && (
             <div className="mb-2">
               {!batch.on ? (
-                <button type="button" className="btn" data-testid="batch-start" onClick={() => batch.setOn(true)}>{t("batchedit.start")}</button>
+                <button type="button" className="btn" data-testid="batch-start" ref={batchStartRef} onClick={() => batch.setOn(true)}>{t("batchedit.start")}</button>
               ) : null}
             </div>
           )}
@@ -1245,7 +1255,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           )}
           {layout === "wide" && batch.on && (
             // sticky at the bottom like the bulk bar, so Save all stays reachable on a long grid; above the mobile tab bar
-            <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mt-2 shadow-lg md:bottom-2" data-testid="batch-bar-sticky">
+            <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mt-2 shadow-lg md:bottom-2" data-testid="batch-bar-sticky" ref={batchBarRef} tabIndex={-1} aria-label={t("batchedit.title")}>
                   <BatchEditBar
                     draft={batch.draft}
                     results={batch.results}
