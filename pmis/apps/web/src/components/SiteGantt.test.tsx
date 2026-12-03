@@ -72,6 +72,7 @@ describe('SiteGantt', () => {
       expect(calls).toEqual([{ stage_code: 'B', new_date: '2026-03-10', reason: 'permit delay' }]);
     } finally { globalThis.fetch = orig; }
   });
+
   it('switches to the network layout: the same stages as boxes, a red arrow where the order is broken (C-092)', async () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-02-20')] } as never;
     render(<SiteGantt site={site} today="2026-02-25" />);
