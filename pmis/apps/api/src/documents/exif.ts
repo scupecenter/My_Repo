@@ -3,6 +3,7 @@
  * no date (the photo is then accepted and flagged "unknown capture date" for the reviewer, CLAUDE.md "QC photo requirements").
  * The EXIF text has no time zone: it is read as written and returned as that wall-clock time in UTC.
  */
+import { orgTimeZone } from '../schedules/job-hours';
 function readTiffDate(b: Buffer, t: number): Date | null {
   if (t < 0 || t + 8 > b.length) return null;
   const little = b.toString('latin1', t, t + 2) === 'II';
@@ -86,9 +87,9 @@ export function readExifDate(data: Buffer): Date | null {
 
 /**
  * EXIF DateTimeOriginal has no time zone: readExifDate gives the camera's wall clock as if it were UTC. Q232 (migration 0056): that wall clock is
- * read in the project's time zone (Africa/Tripoli), so it compares correctly with the raise time of a snag.
+ * read in the organisation time zone (setting calc.timezone, default Africa/Tripoli), so it compares correctly with the raise time of a snag.
  */
-export function exifWallToInstant(wall: Date, timeZone = 'Africa/Tripoli'): Date {
+export function exifWallToInstant(wall: Date, timeZone: string = orgTimeZone()): Date {
   const offsetAt = (at: Date): number => {
     const parts: Record<string, number> = {};
     for (const p of new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(at)) {

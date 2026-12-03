@@ -9262,6 +9262,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/time-zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organisation time zone (0.15.4873)
+         * @description 0.15.4873. The setting `calc.timezone`: an IANA zone name (default `Africa/Tripoli`, repeated in `default`). It is the zone of "today" for SLA ages, the hour of the nightly jobs, day counts and
+         *     date filters. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+         */
+        get: operations["getOrgTimeZone"];
+        /**
+         * Save the organisation time zone (reason, If-Match, audited)
+         * @description 0.15.4873. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `time_zone` must be a zone name the database knows (422 `validation_failed`,
+         *     code `invalid`, path `/time_zone`). One audit row `org_time_zone_update` with before and after values and the reason. Times already stored do not change; only how a day and an hour are read.
+         */
+        put: operations["setOrgTimeZone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/file-limits": {
         parameters: {
             query?: never;
@@ -25951,6 +25977,16 @@ export interface components {
             defaults: components["schemas"]["SchedulesInput"];
             run_now: string[];
             enabled: boolean;
+        };
+        OrgTimeZoneInput: {
+            time_zone: string;
+        };
+        OrgTimeZone: components["schemas"]["OrgTimeZoneInput"] & {
+            default: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
         };
         FileLimitsInput: {
             company_file_max_mb: number;
@@ -47670,6 +47706,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getOrgTimeZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgTimeZone"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setOrgTimeZone: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["OrgTimeZoneInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgTimeZone"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];

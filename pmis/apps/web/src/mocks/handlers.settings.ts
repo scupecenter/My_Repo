@@ -71,6 +71,10 @@ const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, medi
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
 const flEnv = [{ key: 'PMIS_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'PMIS_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
+/** The organisation time zone (contract 0.15.4873): the setting calc.timezone; the default is the zone used before. */
+let tzState = { time_zone: 'Africa/Tripoli', default: 'Africa/Tripoli', version: 0, updated_at: null as string | null, updated_by: null };
+const tzKnown = (z: unknown) => { try { new Intl.DateTimeFormat('en-GB', { timeZone: String(z) }); return typeof z === 'string' && z.length > 0; } catch { return false; } };
+
 /** The schedules (contract 0.15.2772): the setting jobs.hours; the defaults are the former code hours. */
 const SC_DEFAULTS = { daily: 2, storage_purge: 3, malware_rescan: 4, integrity: 3 };
 const SC_RUN = ['daily', 'notification_policy', 'storage_purge', 'malware_rescan', 'integrity'];
@@ -1873,6 +1877,20 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+  }),
+  // ------------------------------------------------------------------ organisation time zone (contract 0.15.4873)
+  http.get(`${B}/settings/time-zone`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(tzState, tag(tzState.version)); }),
+  http.put(`${B}/settings/time-zone`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, tzState.version); if (p) return p;
+    const b = (await request.json()) as { time_zone?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!tzKnown(b.time_zone)) errs.push({ path: '/time_zone', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    tzState = { ...tzState, time_zone: b.time_zone as string, version: tzState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(tzState, tag(tzState.version));
   }),
   // ------------------------------------------------------------------ schedules (contract 0.15.2772)
   http.get(`${B}/settings/schedules`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(scOut(), tag(scState.version)); }),

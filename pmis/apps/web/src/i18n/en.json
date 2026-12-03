@@ -1769,7 +1769,8 @@
     "section_data_changes": "Configuration changes",
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
-    "section_data_file-limits": "Files and exports limits"
+    "section_data_file-limits": "Files and exports limits",
+    "section_data_time-zone": "Time zone"
   },
   "scopeMatch": {
     "title": "Team / scope match (Procurement)",
@@ -11042,6 +11043,15 @@
     "domains": "Internal domains (comma separated)",
     "domains_note": "An address whose domain is not listed is external. With no domain listed every address counts as internal.",
     "confirm_note": "The change is audited and applies to the next mail."
+  },
+  "orgTimeZone": {
+    "title": "Time zone",
+    "note": "The organisation time zone. It sets what \"today\" means for SLA ages and reminders, the hour of the nightly jobs, day counts, and the date filters. It starts at Africa/Tripoli, the zone used before, so nothing changes until you save. Times already stored do not change; only how a day and an hour are read.",
+    "label": "Organisation time zone",
+    "hint": "Default {{def}}. Pick a zone from the list or type its name, for example Africa/Tripoli.",
+    "now": "Now in this zone: {{time}}",
+    "invalid": "That is not a time zone name the system knows.",
+    "save": "Save time zone"
   },
   "fileLimits": {
     "title": "Files and exports limits",

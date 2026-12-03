@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4873 (2026-12-03): SET-PROP-1, the organisation time zone (migration 4873, mirror `db/sql/4873_org_time_zone.sql`). Additive. The existing setting `calc.timezone` (default Africa/Tripoli, the zone used before) gets a screen: `GET` and `PUT /settings/time-zone` (`admin.settings`, reason, If-Match, audit `org_time_zone_update`). Functions `org_time_zone()`, `org_time_zone_json()`, `admin_save_org_time_zone(text,text,integer)`. The day counts, date filters, nightly job timers and photo clock that had the zone written in the code now read it. No table, no key, no role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -14473,6 +14474,55 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/time-zone:
+    get:
+      tags: [settings]
+      operationId: getOrgTimeZone
+      summary: The organisation time zone (0.15.4873)
+      description: |
+        0.15.4873. The setting `calc.timezone`: an IANA zone name (default `Africa/Tripoli`, repeated in `default`). It is the zone of "today" for SLA ages, the hour of the nightly jobs, day counts and
+        date filters. `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgTimeZone'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setOrgTimeZone
+      summary: Save the organisation time zone (reason, If-Match, audited)
+      description: |
+        0.15.4873. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). `time_zone` must be a zone name the database knows (422 `validation_failed`,
+        code `invalid`, path `/time_zone`). One audit row `org_time_zone_update` with before and after values and the reason. Times already stored do not change; only how a day and an hour are read.
+      x-db-path: admin_save_org_time_zone
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/OrgTimeZoneInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgTimeZone'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/file-limits:
     get:
       tags: [settings]
@@ -34910,6 +34960,22 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    OrgTimeZoneInput:
+      type: object
+      required: [time_zone]
+      additionalProperties: false
+      properties:
+        time_zone: {type: string, minLength: 1, maxLength: 64}
+    OrgTimeZone:
+      allOf:
+      - {$ref: '#/components/schemas/OrgTimeZoneInput'}
+      - type: object
+        required: [default, version, updated_at, updated_by]
+        properties:
+          default: {type: string}
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
     FileLimitsInput:
       type: object
       required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]

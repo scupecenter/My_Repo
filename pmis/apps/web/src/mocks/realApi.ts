@@ -559,6 +559,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/schedules'],
   ['put', '/settings/schedules'],
   ['post', '/settings/schedules/run-now'],
+  ['get', '/settings/time-zone'],
+  ['put', '/settings/time-zone'],
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
   ['get', '/settings/login-page/public'],
