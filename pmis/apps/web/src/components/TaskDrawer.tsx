@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useTask } from '@/api/hooks';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { errText } from './FormDialog';
-import { useAddComment, useComments, useDatePatch, useHistory, useTaskOp, type TaskOp } from '@/api/sites';
+import { useAddComment, useComments, useDatePatch, useHistory, useTaskFieldChanges, useTaskOp, useUndoTaskField, type TaskOp } from '@/api/sites';
 import type { TaskDetail, TaskRegisterField } from '@/api/types';
 import { DocSlots } from './DocSlots';
 import { DraftBar, useDraft } from './DraftBar';
@@ -63,7 +63,7 @@ export type DrawerIntent = 'submit' | 'review' | 'approve' | 'reject';
 function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRegisterField[]; intent?: DrawerIntent }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const op = useTaskOp(task.site_id), date = useDatePatch(task.site_id);
+  const op = useTaskOp(task.site_id), date = useDatePatch(task.site_id), changes = useTaskFieldChanges(task.id), undo = useUndoTaskField(task.site_id);
   const [tab, setTab] = useState('data');
   const act = (a: string) => task.allowed_actions.find((x) => x.action === a);
   // F5: a drop on Rejected opens the existing reject dialog (its note is mandatory); a drop on another column focuses its button
@@ -152,6 +152,10 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
                 {f === 'actual_date' && suggestActual && <span className="mt-1 block rounded-md bg-openBg px-2 py-1 text-xs font-semibold text-openInk" data-testid="drawer-actual-default">{t('drawer.actual_default')}</span>}
                 {f === 'actual_date' && msAuto && <span className="block text-xs text-mute" data-testid="drawer-ms-auto-date">{t('drawer.ms_auto_date')}</span>}
               </label>
+              {edit && !(f === 'actual_date' && msAuto) && (changes.data?.items ?? []).some((c) => c.field === f && (c.new_value ?? null) === (task[f] ?? null)) && (
+                <button type="button" className="btn mt-1 px-2 py-1 text-xs" data-testid={`drawer-undo-${id}`} disabled={undo.isPending || dirty.length > 0} title={t('fieldUndo.hint')}
+                  onClick={() => undo.mutate({ task, code: f }, { onSuccess: (d) => { setDraft((x) => ({ ...x, [f]: d[f] ?? '' })); toast(t('fieldUndo.done')); }, onError: fail })}>{t('fieldUndo.button')}</button>
+              )}
               <FieldHistory entityType="task" entityId={task.id} field={f} label={t(label)} />
             </div>
           ))}
