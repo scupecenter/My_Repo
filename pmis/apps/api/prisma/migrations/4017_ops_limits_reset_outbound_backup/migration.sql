@@ -1,8 +1,8 @@
--- 4010_ops_limits_reset_outbound_backup (hardcoded-constants sweep, owner decision 2026-12-04): the password reset link lifetime and cooldown, the outbound
+-- 4017_ops_limits_reset_outbound_backup (hardcoded-constants sweep, owner decision 2026-12-04): the password reset link lifetime and cooldown, the outbound
 -- delivery claim and retry waits, and the missing-backup alert window join the operational limits (Settings > Security > Limits, setting ops.limits).
 -- Defaults are the old numbers, so nothing changes until a System Admin saves a value (admin_set_ops_limits: reason, If-Match, step-up in the API,
 -- min and max per key, audit row ops_limits_update).
--- Mirror: db/sql/4010_ops_limits_reset_outbound_backup.sql (kept identical to prisma/migrations/4010_ops_limits_reset_outbound_backup/migration.sql).
+-- Mirror: db/sql/4017_ops_limits_reset_outbound_backup.sql (kept identical to prisma/migrations/4017_ops_limits_reset_outbound_backup/migration.sql).
 -- Stacked on 4007 (same catalogue, same patch pattern); the catalogue patch is independent of it and idempotent.
 --
 --   reset.link_minutes 30, reset.cooldown_minutes 2   auth_pwreset_request (161)
@@ -54,4 +54,4 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ops_limits_reset_outbound_backup_applied', 'workflow', NULL,
         jsonb_build_object('limits', jsonb_build_array('reset.link_minutes', 'reset.cooldown_minutes', 'outbound.lease_minutes', 'outbound.retry_first_minutes', 'outbound.retry_later_minutes', 'backup.alert_hours'), 'setting', 'ops.limits'),
-        'Hardcoded-constants sweep: reset link, outbound retry and backup alert windows join Settings > Security > Limits (migration 4010).');
+        'Hardcoded-constants sweep: reset link, outbound retry and backup alert windows join Settings > Security > Limits (migration 4017).');

@@ -1,4 +1,4 @@
-# Reset link, outbound retry and backup alert windows as operational limits (migration 4010, contract 0.15.4010)
+# Reset link, outbound retry and backup alert windows as operational limits (migration 4017, contract 0.15.4017)
 
 Owner decision 2026-12-04 (hardcoded-constants sweep). Six numbers join Settings > Security > Limits (`ops.limits`). Defaults are the old values. Stacked on #2630 (migration 4007).
 

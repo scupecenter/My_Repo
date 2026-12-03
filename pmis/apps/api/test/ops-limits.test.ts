@@ -134,7 +134,7 @@ describe('reset and self-service caps (migration 4007)', () => {
   });
 });
 
-describe('reset link, outbound retry and backup alert limits (migration 4010)', () => {
+describe('reset link, outbound retry and backup alert limits (migration 4017)', () => {
   it('are in the catalogue with the old numbers and are range-checked', async () => {
     await reset();
     const r = await read(admin);
