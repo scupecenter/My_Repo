@@ -25,6 +25,7 @@ const itemSchema = z.object({
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
     pack: z.enum(['weekly', ...EXTRA_PACKS]).optional(),
+    pack: z.enum(['weekly', 'expiry']).optional(),
     format: z.enum(['xlsx', 'pdf']).optional(),
   }).strict().default({}),
   enabled: z.boolean().optional(),
@@ -33,6 +34,7 @@ const itemSchema = z.object({
 }).strict();
 
 interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly' | ExtraPackKind; format?: 'xlsx' | 'pdf' }
+interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly' | 'expiry'; format?: 'xlsx' | 'pdf' }
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
