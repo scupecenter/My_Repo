@@ -134,3 +134,31 @@ BEGIN
   END LOOP;
   GRANT SELECT, INSERT, UPDATE, DELETE ON site_weather TO pmis_definer;
 END $$;
+
+-- Data reset coverage (0152): site_weather is only a cache of the forecast of a site, so it goes with the sites part (DELETE).
+-- data_reset_plan() and the delete order of data_reset_core are patched in place (0361/0621 patterns), never redefined. Idempotent.
+DO $$
+DECLARE def text;
+  anchor text := '(''site_snapshots'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''site_weather''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor site_snapshots was not found'; END IF;
+    def := replace(def, anchor, anchor || ', (''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_versions'','; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('site_weather' IN def) = 0 THEN
+        EXECUTE regexp_replace(def, marker, '''site_weather'', ' || marker);
+      END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the baseline_entries entry was not found'; END IF;
+END $$;
