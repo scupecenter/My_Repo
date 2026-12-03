@@ -110,10 +110,6 @@ export const useCapacityPlan = (regionId: string) => useQuery({ queryKey: ['capa
 export const useCapacityPeople = (regionId: string, enabled = true) => useQuery({ queryKey: ['capacity-people', regionId], enabled, queryFn: () => api.get<CapacityPeople>('/capacity/people', { query: { region_id: regionId || undefined } }) });
 export const useSetCapacitySettings = () => {
   const qc = useQueryClient();
-  return useMutation<CapacityPlanSettings, ApiError, { version: number; skills: CapacityPlanSettings['skills']; crews: CapacityPlanSettings['crews']; efforts: CapacityPlanSettings['efforts']; days_per_week: number; utilization_pct: number; horizon_weeks: number; by_person: CapacityPlanSettings['by_person']; people: CapacityPlanSettings['people']; reason: string }>({
-    mutationFn: ({ version, ...body }) => api.put('/settings/capacity-plan', { version, body }), onSettled: () => refresh(qc, 'capacity-settings', 'capacity-plan', 'capacity-people'),
-export const useSetCapacitySettings = () => {
-  const qc = useQueryClient();
   return useMutation<CapacityPlanSettings, ApiError, { version: number; skills: CapacityPlanSettings['skills']; crews: CapacityPlanSettings['crews']; efforts: CapacityPlanSettings['efforts']; days_per_week: number; utilization_pct: number; horizon_weeks: number; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/capacity-plan', { version, body }), onSettled: () => refresh(qc, 'capacity-settings', 'capacity-plan'),
   });
