@@ -17966,6 +17966,7 @@ export interface components {
             sub_item_link_types?: string[];
             /** @description 0.15.1067. The states of a linked record that count as done (default approved, closed, completed, done). */
             done_states?: string[];
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
