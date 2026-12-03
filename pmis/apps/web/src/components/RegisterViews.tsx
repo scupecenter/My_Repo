@@ -398,7 +398,7 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
         <span className="ms-auto text-xs text-mute">{t('regviews.board_read_only')}</span>
       </div>
       {!records.length ? <EmptyState testid="register-gallery-empty" title={t('registers.empty')} /> : (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="register-gallery-grid">
+        <ul className={`grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4${records.length <= 60 ? ' motion-stagger' : ''}`} data-testid="register-gallery-grid">
           {records.map((r) => {
             const tt = titleOf(r);
             return (
