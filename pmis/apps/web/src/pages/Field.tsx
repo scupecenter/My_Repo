@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CloudOff, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { Camera, CloudOff, MessageSquarePlus, PackageOpen, Wrench, Image as ImageIcon, Inbox, ListTodo, Navigation, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -7,7 +7,13 @@ import { useFieldPwaSettings, useFieldWorker, useOnline } from '@/api/fieldPwa';
 import { useMe } from '@/api/hooks';
 import { api } from '@/api/client';
 import type { Snag } from '@/api/qc';
-import type { TaskSummary } from '@/api/types';
+import type { RegisterRecord, TaskSummary, WarehouseItem } from '@/api/types';
+import { FieldEquipment } from '@/components/FieldEquipment';
+import { FieldReceipt } from '@/components/FieldReceipt';
+import { CUSTODY_KIND, registerCustody, type CustodyPayload } from '@/lib/fieldCustody';
+import { RECEIPT_KIND, registerReceipt, type ReceiptLine, type ReceiptPayload } from '@/lib/fieldReceipt';
+import { COMMENT_KIND, registerComment, type CommentPayload } from '@/lib/fieldComment';
+import { SNAG_STATUS_KIND, registerSnagStatus, type SnagStatusPayload } from '@/lib/fieldSnagStatus';
 import { PageHeader } from '@/components/PageHeader';
 import { useToast } from '@/components/Toast';
 import { enqueue, indexedDbStore, labelOf, memoryStore, snapshotFresh, type FieldAction, type FieldStore } from '@/lib/fieldOutbox';
@@ -20,7 +26,7 @@ import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
  * Approving or rejecting a snag is not here: it stays with L2 and is never done offline.
  * Lists are read online and kept on the device (the last read, for the cache hours of the setting); offline the last read shows with its age.
  */
-type FieldTab = 'tasks' | 'snags' | 'queue';
+type FieldTab = 'tasks' | 'snags' | 'equipment' | 'receiving' | 'queue';
 
 type Page<T> = { items: T[] };
 const BUCKETS = ['late', 'do_now', 'waiting'] as const;
@@ -59,6 +65,8 @@ export function Field() {
   const store = useMemo<FieldStore | null>(() => (me ? (typeof indexedDB === 'undefined' ? memoryStore() : indexedDbStore(me.user.id)) : null), [me]);
   const [queue, setQueue] = useState<FieldAction[]>([]);
   const [tab, setTab] = useState<FieldTab>('tasks');
+  const [cmt, setCmt] = useState<{ id: string; text: string } | null>(null);
+  const [snote, setSnote] = useState<Record<string, string>>({});
   // auto-fill: the site last worked on (only its id, kept on this device)
   const siteKey = `gsdn-field-site-${me?.user.id ?? ''}`;
   const [siteChoice, setSiteChoice] = useState<string | null | undefined>(undefined);
@@ -126,7 +134,18 @@ export function Field() {
     const first = nearestFirst(sites, coords.data.data, p)[0];
     if (first && first.km !== null) setSiteId(first.id);
   };
+  // the extra kinds of action the System Admin switched on (Settings > Screens > Field mode); none by default
+  const custodyOn = cfg.enabled && (cfg.queue_kinds ?? []).includes('equipment_custody');
+  useEffect(() => { if (custodyOn) registerCustody(); }, [custodyOn]);
+  const equipment = useKept<RegisterRecord[]>(store, 'equipment', cfg.cache_hours, custodyOn, async () => (await api.get<Page<RegisterRecord>>('/registers/tools_equipment/records', { query: { limit: 200 } })).items.filter((r) => r.state !== 'voided'));
   const snags = useKept<Snag[]>(store, `snags:${siteId ?? ''}`, cfg.cache_hours, cfg.enabled && !!siteId, async () => (await api.get<Page<Snag>>(`/sites/${siteId}/snags`, { query: { limit: 200 } })).items);
+  const receiptOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(RECEIPT_KIND);
+  const commentOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(COMMENT_KIND);
+  useEffect(() => { if (commentOn) registerComment(); }, [commentOn]);
+  const snagStatusOn = cfg.enabled && (cfg.queue_kinds ?? []).includes(SNAG_STATUS_KIND);
+  useEffect(() => { if (snagStatusOn) registerSnagStatus(); }, [snagStatusOn]);
+  useEffect(() => { if (receiptOn) registerReceipt(); }, [receiptOn]);
+  const items = useKept<WarehouseItem[]>(store, 'wh-items', cfg.cache_hours, receiptOn, async () => (await api.get<Page<WarehouseItem>>('/warehouse/items', { query: { limit: 200 } })).items.filter((r) => r.is_active !== false));
 
   async function add(snag: Snag, kind: 'photo' | 'submit', file?: File, inApp = false) {
     if (!store) return;
@@ -134,6 +153,40 @@ export function Field() {
     const r = await enqueue(store, kind === 'photo'
       ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp }
       : { kind: 'snag_submit', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim() }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function custody(rec: RegisterRecord, op: 'check_out' | 'check_in', code: string) {
+    if (!store || !me) return;
+    const d = rec.data as { equipment_no?: string; name?: string };
+    const r = await enqueue(store, { kind: CUSTODY_KIND, groupId: rec.id, label: `${d.equipment_no ?? ''} ${d.name ?? ''}`.trim(), payload: { op, code: code.slice(0, 200), person: { id: me.user.id, display_name: me.user.display_name } } satisfies CustodyPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function receipt(po: string, docNo: string, lines: ReceiptLine[]) {
+    if (!store) return;
+    const r = await enqueue(store, { kind: RECEIPT_KIND, groupId: po, label: po, payload: { po, ...(docNo ? { doc_no: docNo } : {}), lines } satisfies ReceiptPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function comment(task: TaskSummary, text: string) {
+    if (!store || !text.trim()) return;
+    const r = await enqueue(store, { kind: COMMENT_KIND, groupId: task.id, label: `${task.site_code} ${task.name_en ?? ''}`.trim(), payload: { task_id: task.id, body: text.trim() } satisfies CommentPayload }, cfg);
+    if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
+    setCmt(null);
+    await reload();
+    toast(t('field.queued'));
+    if (online) void sync();
+  }
+  async function snagStatus(snag: Snag, note: string) {
+    if (!store) return;
+    const r = await enqueue(store, { kind: SNAG_STATUS_KIND, groupId: snag.id, label: `${snag.site_code} ${snag.title ?? ''}`.trim(), payload: { snag_id: snag.id, ...(note.trim() ? { note: note.trim() } : {}) } satisfies SnagStatusPayload }, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     await reload();
     toast(t('field.queued'));
@@ -156,6 +209,8 @@ export function Field() {
   const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
     { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
+    ...(custodyOn ? [{ key: 'equipment' as FieldTab, label: t('field.tab_equipment'), icon: Wrench, badge: 0 }] : []),
+    ...(receiptOn ? [{ key: 'receiving' as FieldTab, label: t('field.tab_receiving'), icon: PackageOpen, badge: 0 }] : []),
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
   return (
@@ -193,11 +248,23 @@ export function Field() {
                 <Link to={`/sites/${x.site_id}`} className="font-mono text-link">{x.site_code}</Link>
                 <span>{x.name_en}</span><span className="chip bg-card text-ink">{x.state}</span>
                 {x.planned_date && <span className="text-mute">{x.planned_date}</span>}
+                {commentOn && queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length > 0 && <span className="chip bg-waitBg text-waitInk">{t('field.pending', { count: queue.filter((a) => a.kind === COMMENT_KIND && a.groupId === x.id && a.state !== 'done').length })}</span>}
+                {commentOn && <button type="button" className="btn ms-auto" data-testid={`field-cmt-open-${x.id}`} onClick={() => setCmt(cmt?.id === x.id ? null : { id: x.id, text: '' })}><MessageSquarePlus size={14} aria-hidden />{t('field.comment_add')}</button>}
+                {commentOn && cmt?.id === x.id && (
+                  <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); void comment(x, cmt.text); }}>
+                    <input className="input flex-1" data-testid="field-cmt-text" aria-label={t('field.comment_add')} placeholder={t('field.comment_hint')} maxLength={4000} value={cmt.text} onChange={(e) => setCmt({ id: x.id, text: e.target.value })} />
+                    <button type="submit" className="btn btn-accent" data-testid="field-cmt-queue" disabled={!cmt.text.trim()}>{t('field.comment_queue')}</button>
+                  </form>
+                )}
               </li>
             ))}
           </ul>
         ))}
       </section>}
+
+      {tab === 'equipment' && custodyOn && <FieldEquipment records={equipment.data?.data ?? []} meId={me?.user.id} pending={(id) => queue.filter((a) => a.kind === CUSTODY_KIND && a.groupId === id && a.state !== 'done').length} onAct={(r, op, c) => void custody(r, op, c)} />}
+
+      {tab === 'receiving' && receiptOn && <FieldReceipt items={items.data?.data ?? []} pending={(po) => queue.filter((a) => a.kind === RECEIPT_KIND && a.groupId === po && a.state !== 'done').length} onAct={(po, d, ls) => void receipt(po, d, ls)} />}
 
       {tab === 'snags' && <section className="card space-y-3 p-4" data-testid="field-snags">
         <div className="flex flex-wrap items-center gap-2">
@@ -224,6 +291,12 @@ export function Field() {
                   <label className="btn cursor-pointer" data-testid="field-gallery"><ImageIcon size={14} aria-hidden />{t('field.from_gallery')}
                     <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, false); }} /></label>
                   <button type="button" className="btn btn-accent" data-testid="field-submit" onClick={() => void add(s, 'submit')}><Send size={14} aria-hidden />{t('field.submit_fix')}</button>
+                  {snagStatusOn && (
+                    <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void snagStatus(s, snote[s.id] ?? ''); setSnote((m) => ({ ...m, [s.id]: '' })); }}>
+                      <input className="input flex-1" data-testid="field-snote" aria-label={t('field.snote_hint')} placeholder={t('field.snote_hint')} maxLength={2000} value={snote[s.id] ?? ''} onChange={(e) => setSnote((m) => ({ ...m, [s.id]: e.target.value }))} />
+                      <button type="submit" className="btn" data-testid="field-snote-submit">{t('field.snote_submit')}</button>
+                    </form>
+                  )}
                 </div>
               ) : <p className="text-sm text-mute">{t('field.no_rights')}</p>}
             </article>
