@@ -1,4 +1,4 @@
--- 1637_goals_auto_target: the target number of a goal is fully automatic (DAY1-44, approved 2026-11-27 20:28). Contract 0.15.1637.
+-- 1637_goals_auto_target: the target number of a goal is fully automatic (DAY1-44). Contract 0.15.1637.
 -- Mirror: db/sql/1637_goals_auto_target.sql (kept identical to prisma/migrations/1637_goals_auto_target/migration.sql).
 --
 --   A goal used to type its target N by hand. Now the target is the number of sites in the goal's scope (active, not cancelled, in the region of
