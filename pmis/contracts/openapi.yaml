@@ -8,7 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
-    - 0.15.2779 (2026-12-03): settings review item 19, stage 2b, a currency per budget line and per invoice (migration 2779, mirror `db/sql/2779_budget_line_currency.sql`). Additive. A budget line takes an optional `currency`. The budget report counts each invoice in its own currency (new optional invoice column `currency_code`; empty = the Amount column's fixed code) and never mixes them: report lines carry `currency` and `other_currencies`, the report carries `by_currency`, and `totals` is the lines in the budget currency. Invoices and Financial Advances get the optional `currency_code` text column and their money columns take their code from it. No table, key, permission or role.
+    - 0.15.2803 (2026-12-03): settings review item 19, stage 2b, a currency per budget line and per invoice (migration 2803, mirror `db/sql/2803_budget_line_currency.sql`). Additive. A budget line takes an optional `currency`. The budget report counts each invoice in its own currency (new optional invoice column `currency_code`; empty = the Amount column's fixed code) and never mixes them: report lines carry `currency` and `other_currencies`, the report carries `by_currency`, and `totals` is the lines in the budget currency. Invoices and Financial Advances get the optional `currency_code` text column and their money columns take their code from it. No table, key, permission or role.
     - 0.15.2800 (2026-12-03): settings review item 19, stage 2a, a currency per row (migration 2800, mirror `db/sql/2800_register_currency_field.sql`). Additive. A currency column takes an optional `currency_field` option, the code of another text or list column of the register; the column save bodies and the column and field objects carry it. The record validator, the stored amounts and the exports are unchanged (the CSV keeps the raw number). No table, key, permission or role.
     - 0.15.2775 (2026-12-03): settings review item 19, stage 1, the currencies and the base currency (migration 2775, mirror `db/sql/2775_currencies.sql`). Additive. The setting `org.currencies` (list of code, symbol, decimals, active, symbol_after, and the base) with `GET` and `PUT /settings/currencies`. Functions `currencies_json` and `admin_save_currencies`. Display only, nothing is converted. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -31167,7 +31167,7 @@ components:
         ref: { type: string, format: uuid, description: 'The site id (scope site) or the external party id (scope party).' }
         planned: { type: number, minimum: 0, maximum: 1000000000000 }
         note: { type: string, maxLength: 200 }
-        currency: { type: string, pattern: '^[A-Z]{3}$', description: '0.15.2779. The currency of this line; none = the currency of the budget.' }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: '0.15.2803. The currency of this line; none = the currency of the budget.' }
     FinanceBudgets:
       type: object
       required: [currency, lines]
@@ -31191,10 +31191,10 @@ components:
         ref: { type: string, format: uuid }
         label: { type: string }
         note: { type: [string, 'null'] }
-        currency: { type: string, description: '0.15.2779. The currency of the line (its own, else the budget currency). Planned, actual, paid and open are in it.' }
+        currency: { type: string, description: '0.15.2803. The currency of the line (its own, else the budget currency). Planned, actual, paid and open are in it.' }
         other_currencies:
           type: array
-          description: '0.15.2779. Invoices of the same site or contractor in other currencies: listed, never added to the line.'
+          description: '0.15.2803. Invoices of the same site or contractor in other currencies: listed, never added to the line.'
           items: { type: object, required: [currency, actual, invoices], properties: { currency: { type: string }, actual: { type: number }, invoices: { type: integer } } }
         planned: { type: number }
         actual: { type: number }
@@ -31228,7 +31228,7 @@ components:
           - type: 'null'
         by_currency:
           type: array
-          description: '0.15.2779. The totals of each currency of the lines. `totals` stays the lines in the budget currency.'
+          description: '0.15.2803. The totals of each currency of the lines. `totals` stays the lines in the budget currency.'
           items: { type: object, required: [currency, site, party], properties: { currency: { type: string }, site: {$ref: '#/components/schemas/FinanceBudgetTotals'}, party: {$ref: '#/components/schemas/FinanceBudgetTotals'} } }
     ContractorPerformanceThresholds:
       type: object

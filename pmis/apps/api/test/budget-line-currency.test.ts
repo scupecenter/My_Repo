@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, loggedIn, makeAdmin, startApp, superDb, type TestUser } from './helpers';
 import { makeSite } from './wf-helpers';
 
-/** S19 stage 2b (migration 2779): a currency per budget line, and the invoice Currency column. The budget report
+/** S19 stage 2b (migration 2803): a currency per budget line, and the invoice Currency column. The budget report
  *  counts each invoice in its own currency and never mixes them: `totals` stays the lines in the budget currency,
  *  other currencies are only listed under the line. One line per site or contractor and currency. */
 let app: NestExpressApplication;
@@ -31,7 +31,7 @@ const insert = (key: string, siteId: string, state: string, data: Record<string,
    VALUES (gen_random_uuid(), $1, NULL, $2, $3, false, true, $4, 1, 3, 0, $5, $6::jsonb) RETURNING id, entity_id`,
   [key, siteId, REGION, state, adminId, JSON.stringify(data)]);
 
-describe('budget line currency (2779)', () => {
+describe('budget line currency (2803)', () => {
   it('counts each invoice in its own currency and never mixes them into the budget totals', async () => {
     const api = await loggedIn(app, admin);
     const site1 = await makeSite(db, REGION, { prefix: `${PREFIX}1` });
