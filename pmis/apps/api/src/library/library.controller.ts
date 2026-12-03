@@ -6,7 +6,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { attachmentHeader } from '../documents/naming';
+import { downloadHeaders } from '../documents/naming';
 import { ZipService } from '../documents/zip.service';
 import { LibraryMenuService } from './library.service';
 import { FORM_CSP } from './render';
@@ -41,10 +41,8 @@ export class LibraryMenuController {
   @Get('library/generated/:id/download')
   async download(@Param('id') id: string, @Query('purpose') purpose: string | undefined, @Res({ passthrough: true }) res: Response) {
     const r = await this.lib.download(id, purpose);
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Content-Disposition', purpose === 'download' || purpose === undefined ? attachmentHeader(r.download_name) : `inline; filename="${r.download_name.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
+    downloadHeaders(res, { name: r.download_name, contentType: 'text/html; charset=utf-8', inline: !(purpose === 'download' || purpose === undefined) });
     res.setHeader('Content-Security-Policy', FORM_CSP);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     return r.html;

@@ -6,7 +6,8 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { LoginPageDto, LoginPagePublicDto, LoginPageService } from './login-page.service';
-import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
+
+UploadCapInterceptor, '../common/upload-cap.interceptor', '../documents/naming',
 
 /**
  * Contract `settings` (0.15.97, migration 0197): GET and PUT /settings/login-page, the sign-in page settings, and
@@ -61,10 +62,8 @@ export class LoginPageController {
   @Get('background/:slot')
   async background(@Param('slot', ParseIntPipe) slot: number, @Req() req: Request, @Res() res: Response): Promise<void> {
     const a = await this.svc.publicBackground(slot, req.ip ?? null);
-    res.setHeader('Content-Type', a.mime);
     res.setHeader('ETag', etagHeader(a.version));
-    res.setHeader('Cache-Control', 'public, max-age=30');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    downloadHeaders(res, { contentType: a.mime, inline: true, cacheControl: 'public, max-age=30' });
     if (a.mime === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     res.end(a.bytes);
   }
