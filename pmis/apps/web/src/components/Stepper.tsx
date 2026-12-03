@@ -40,6 +40,7 @@ export function Stepper({ steps, submit, testid, goto }: { steps: StepDef[]; sub
   const cur = shown[i];
   const gid = goto?.id, gn = goto?.n;
   const ids = shown.map((x) => x.id).join('|');
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- a jump asked by the screen (`goto`, new `n`) is a one-shot external trigger, not derived state
   useEffect(() => { if (!gid) return; const n = ids.split('|').indexOf(gid); if (n >= 0) setAt(n); }, [gid, gn, ids]);
   if (!cur) return null;
   const last = i === shown.length - 1;
