@@ -169,7 +169,7 @@ export const useCreateGroup = () => {
 };
 export const useAddMembers = (groupId: string) => {
   const qc = useQueryClient();
-  return useMutation<BulkResult, ApiError, { user_ids: string[]; reason: string }>({ mutationFn: (body) => api.post(`/groups/${groupId}/members`, { body }), onSettled: () => refresh(qc, 'group', 'groups') });
+  return useMutation<BulkResult, ApiError, { user_ids: string[]; reason: string }>({ mutationFn: (body) => api.post(`/groups/${groupId}/members`, { body }), onSettled: () => refresh(qc, 'group', 'groups', 'user', 'users') });
 };
 export function useRemoveMember(groupId: string) {
   const qc = useQueryClient();
@@ -182,7 +182,7 @@ export function useRemoveMember(groupId: string) {
       return { rollback: () => qc.setQueryData(k, before) };
     },
     onError: (_e, _v, c) => c?.rollback(),
-    onSettled: () => refresh(qc, 'group', 'groups'),
+    onSettled: () => refresh(qc, 'group', 'groups', 'user', 'users'),
   });
 }
 

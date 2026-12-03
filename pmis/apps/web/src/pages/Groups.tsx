@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAddMembers, useCreateGroup, useGroup, useGroups, useRemoveMember } from '@/api/admin';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { QueryFallback } from '@/components/States';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { IdBadge } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
@@ -29,12 +30,14 @@ export function Groups() {
       </div>
       <div className="grid gap-4 md:grid-cols-[260px_1fr]">
         <ul className="card p-1" data-testid="groups-list">
+          {!groups.data && <li className="p-2"><QueryFallback queries={[groups]} testid="groups-loading" /></li>}
           {(groups.data ?? []).map((x) => (
             <li key={x.id}><button className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-start text-sm ${x.id === sel ? 'bg-sideOn font-semibold' : 'hover:bg-hover'}`} data-testid={`group-${x.id}`} aria-current={x.id === sel} onClick={() => setOpen(x.id)}>
               <span>{x.name}</span><span className="chip bg-card2 text-mute">{x.member_count}</span></button></li>
           ))}
         </ul>
         <section className="card p-4" data-testid="group-detail">
+          {!!sel && !g.data && <QueryFallback queries={[g]} testid="group-detail-loading" />}
           {g.data && (<>
             <div className="mb-2 flex items-center gap-2"><h2 className="me-auto text-lg font-bold" data-testid="group-name">{g.data.name}</h2>
               <button className="btn" data-testid="group-add" onClick={() => setDlg('add')}><Plus size={16} />{t('groups.add_members')}</button></div>
