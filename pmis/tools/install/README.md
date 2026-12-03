@@ -82,6 +82,19 @@ update) and the renewal hook (created, idempotent, foreign hooks left alone). It
 
     bash pmis/tools/install/test-le-existing.sh
 
+## Update safety: copy, rollback, restore drill
+
+When the database already exists, the installer (and so `update.sh`) first runs `pre-update-backup.sh`: a `pg_dump` in `/var/backups/gsdn-pmis/pre-update`
+(newest 3 kept, checked with `pg_restore -l`). If it fails the update stops before any change; `GSDN_SKIP_PRE_UPDATE_BACKUP=1` skips it on purpose.
+The previous API (`/opt/gsdn-pmis/api.old`) and web app (`/var/www/gsdn-pmis.old`) are kept next to the new ones.
+
+    sudo bash pmis/tools/install/rollback.sh             # API and web app back to the previous release
+    sudo bash pmis/tools/install/rollback.sh --with-db   # and the database from the newest pre-update dump (current one renamed, not dropped)
+    sudo bash pmis/tools/install/restore-drill.sh        # restore the newest dump into a scratch database and check it
+
+Without `--with-db` the database keeps the migrations the update applied. Settings, certificates and the document store are never touched.
+`test-rollback.sh` covers the code swap with temporary folders.
+
 CI job "Fresh install" runs the unattended installer on a clean Ubuntu 24.04 runner, then `check-install.sh`, then the installer again with `--update`.
 CI job "Migrations" runs `tools/check-migrations.py`: unique migration numbers, a byte-identical `db/sql` mirror for each migration (the 12 older
 exceptions are listed in `tools/check-migrations.exceptions` and the list only shrinks).
@@ -186,3 +199,7 @@ sudo -u postgres psql pmis -c "UPDATE settings SET value = '[\"task_assigned\", 
 
 The mails need SMTP (above); with `SMTP_HOST` empty they are only logged. The recipient limit per hour (`mail.cap_per_recipient_per_hour`, 30) still applies
 to these kinds, so a person with many waiting items gets the first 30 mails in an hour and the rest stay in-app.
+
+## Map tiles (optional)
+
+`install-map-tiles.sh` builds the road map tiles of the site map on this server from free OpenStreetMap data (zoom 5 to 11, about 100 MB, run once). See `docs/ops/map-tiles.md`.
