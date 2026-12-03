@@ -8,6 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -16469,6 +16470,57 @@ paths:
               schema: {$ref: '#/components/schemas/WarrantyDefaultMonths'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/system-values/{group}:
+    parameters:
+    - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
+    get:
+      tags: [settings]
+      operationId: getSystemValues
+      summary: The system values of one group (0.15.2785)
+      description: |
+        0.15.2785. Every key of the group with its current value, default, limits and whether an admin set it. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown group. `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The group.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemValues'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [settings]
+      operationId: setSystemValues
+      summary: Save system values (reason, If-Match, audited)
+      description: |
+        0.15.2785. System Admin, or a delegation of `admin.settings` edit for all regions. Only the keys sent change. Field errors (422 `validation_failed`): `/values/<key>` with `unknown_key` or `invalid` (outside the limits of the key). One audit row `system_values_update` with the changed keys before and after, and the reason.
+      x-db-path: admin_save_system_values
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SystemValuesInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemValues'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -36060,6 +36112,43 @@ components:
           max: { type: number }
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
+    SystemValuesInput:
+      type: object
+      required: [values]
+      additionalProperties: false
+      properties:
+        values:
+          type: object
+          minProperties: 1
+          maxProperties: 50
+          additionalProperties:
+            oneOf:
+            - {type: number}
+            - {type: boolean}
+            - {type: array, maxItems: 200, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
+    SystemValueItem:
+      type: object
+      required: [key, kind, value, default, is_set]
+      properties:
+        key: {type: string}
+        kind: {type: string, enum: [int, int_list, bool, text_list]}
+        min: {type: integer}
+        max: {type: integer}
+        min_items: {type: integer}
+        max_items: {type: integer}
+        default: {}
+        value: {}
+        is_set: {type: boolean}
+    SystemValues:
+      description: '0.15.2785. The keys of one group of the System values screen.'
+      type: object
+      required: [group, version, items]
+      properties:
+        group: {type: string}
+        version: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/SystemValueItem'}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]
