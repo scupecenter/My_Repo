@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { Download, ShieldCheck, X } from 'lucide-react';
+import { Download, Printer, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -16,6 +16,7 @@ import { decodeFilter, encodeFilter } from '@/api/views';
 import { LogTable } from '@/components/logs/LogTable';
 import { SavedViews } from '@/components/logs/SavedViews';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import { useToast } from '@/components/Toast';
@@ -133,6 +134,7 @@ export function AuditLog() {
   };
   const doExport = () => { setExporting(true); exportAuditLog(f).then(() => toast(t('logs.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExporting(false)); };
   const check = () => { setTooLarge(false); verify.mutate('audit', { onSuccess: setRes, onError: (e) => (isTooLarge(e) ? setTooLarge(true) : toast(errText(e, t), 'err')) }); };
+  const printer = usePrintAction();
   return (
     <div data-testid="page-audit-log">
       <PageHeader title={t('nav.audit')} subtitle={t('logs.audit_subtitle')} settings="audit_log" />
@@ -141,6 +143,7 @@ export function AuditLog() {
         count={<span className="text-sm text-mute" data-testid="audit-count">{t('logs.shown', { count: q.items.length })}</span>}
         tools={<>
           <LayoutPanel testid="audit-log-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`logs.c_${id}`)} />
+          <button type="button" className="btn" data-testid="audit-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('nav.audit'), [f.from, f.to, f.action, f.q].filter(Boolean))}><Printer size={16} aria-hidden />{t('print.button')}</button>
           {admin && <button className="btn" data-testid="audit-integrity" disabled={verify.isPending} onClick={check}><ShieldCheck size={14} />{t('logs.integrity')}</button>}
           {canExport && <button className="btn" data-testid="audit-export" disabled={exporting} onClick={doExport}><Download size={14} />{t('logs.export')}</button>}
         </>} />

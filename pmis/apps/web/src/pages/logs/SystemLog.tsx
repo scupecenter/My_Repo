@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useDownloadGate } from '@/lib/downloadGate';
-import { Copy, Download, X } from 'lucide-react';
+import { Copy, Download, Printer, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -10,6 +10,7 @@ import { Who } from '@/components/logs/bits';
 import { LogTable } from '@/components/logs/LogTable';
 import { SavedViews } from '@/components/logs/SavedViews';
 import { PageHeader, Toolbar } from '@/components/PageHeader';
+import { usePrintAction } from '@/components/PrintAction';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ActiveChips, ColumnMenu, useTablePrefs, type Chip } from '@/components/TableKit';
 import { useToast } from '@/components/Toast';
@@ -183,6 +184,7 @@ export function SystemLog() {
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     toast(t('syslog.exported'));
   };
+  const printer = usePrintAction();
   return (
     <div data-testid="page-system-log">
       <PageHeader title={t('nav.logs.system')} subtitle={t('syslog.subtitle')} />
@@ -191,6 +193,7 @@ export function SystemLog() {
         count={<span className="text-sm text-mute" data-testid="syslog-count">{t('syslog.shown', { count: q.items.length })}</span>}
         tools={<>
           <LayoutPanel testid="system-log-layout" table={tbl} /><ColumnMenu density={false} api={tbl} label={(id) => t(`syslog.c_${id}`)} />
+          <button type="button" className="btn" data-testid="syslog-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('nav.logs.system'), [f.level, f.source, f.from, f.to, f.q].filter(Boolean))}><Printer size={16} aria-hidden />{t('print.button')}</button>
           {canExport && <button className="btn" data-testid="syslog-export" disabled={!q.items.length || gate.exportLocked} title={gate.note(gate.exportLocked)} onClick={doExport}><Download size={14} />{t('syslog.export')}</button>}
         </>} />
       <Filters f={f} set={setF} />

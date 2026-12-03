@@ -1,4 +1,4 @@
-import { ShieldCheck } from 'lucide-react';
+import { Printer, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -15,6 +15,7 @@ import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { DateInput } from '@/components/DateInput';
 
+import { usePrintAction } from '@/components/PrintAction';
 import { ExportMenu } from '@/components/RecordTools';
 
 export const EVENTS: SecurityEvent[] = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mismatch', 'sign_in_failed', 'signed_out', 'session_expired', 'session_revoked_by_admin', 'mfa_exemption_granted', 'mfa_exemption_revoked', 'step_up_passed', 'step_up_failed', 'break_glass_used'];
@@ -52,11 +53,13 @@ export function SecurityLog() {
   const ar = i18n.language === 'ar';
   const run = (log: 'audit' | 'security') => { setBig(null); verify.mutate(log, { onSuccess: (r) => setRes((x) => ({ ...x, [log]: r })), onError: (e) => (isTooLarge(e) ? setBig(log) : toast(errText(e, t), 'err')) }); };
   const doExport = () => { setExporting(true); exportSecurityLog(f).then(() => toast(t('seclog.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExporting(false)); };
+  const printer = usePrintAction();
   return (
     <div data-testid="page-security-log" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.admin.security_log')}</h1><p className="text-mute">{t('seclog.subtitle')}</p></div>
         {admin && (['audit', 'security'] as const).map((l) => <button key={l} className="btn" data-testid={`integrity-${l}`} disabled={verify.isPending} onClick={() => run(l)}><ShieldCheck size={14} />{t('seclog.verify', { log: t(`seclog.log_${l}`) })}</button>)}
+        <button type="button" className="btn" data-testid="seclog-print" disabled={printer.locked} title={printer.locked ? printer.note : t('print.hint')} onClick={() => printer.run(t('nav.admin.security_log'), [f.from, f.to, f.outcome, f.event.join(', ')].filter(Boolean))}><Printer size={16} aria-hidden />{t('print.button')}</button>
         {canExport && <ExportMenu testid="seclog-export-menu" extra={[{ testid: 'seclog-export', label: t('seclog.export'), onSelect: doExport, pending: exporting }]} />}
       </div>
       {big && <IntegrityTooLarge log={big} onClose={() => setBig(null)} />}
