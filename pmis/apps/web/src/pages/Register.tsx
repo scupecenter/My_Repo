@@ -23,7 +23,6 @@ import {
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
   Link,
   Navigate,
   useNavigate,
@@ -32,7 +31,6 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
-import {
   downloadTemplate,
   useColumnLock,
   useRecordLock,
@@ -47,6 +45,8 @@ import {
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, rowRule, TONE_STYLE } from "@/lib/condFormat";
+import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { registerFormatCols } from "@/lib/tableCatalogue";
 import { useRegions } from "@/api/sites";
@@ -64,7 +64,6 @@ import { RegisterGrid } from "@/components/RegisterGrid";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
-import {
   canEditColumns,
   useGridColumnMenu,
 } from "@/components/GridColumnAdmin";
@@ -76,7 +75,6 @@ import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
-import {
   ALL_CAP,
   BY_STATE,
   axisFields,
@@ -107,7 +105,6 @@ import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
-import {
   ActiveChips,
   BulkBar,
   ColumnMenu,
@@ -125,7 +122,6 @@ import {
   useTablePrefs,
 } from "@/components/TableKit";
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
-import {
   EmptyState,
   ErrorState,
   LoadingSkeleton,
@@ -582,6 +578,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       },
     );
   };
+  // N-061: a record dragged to another day of the register calendar: the chosen date field is saved through the normal edit path (If-Match: a stale copy gets the
+  // usual conflict message; locks, field rules and the audit row are the server's); undo for 8 seconds
+  const moveDate = (r: RegisterRecord, date: string) => {
+    if (!calField) return;
+    const code = calField.code;
+    const before = r.data[code];
+    save.mutate(
+      { record: r, patch: { data: { [code]: date } } },
+      {
+        onError: (e) => toast(registerErrorMessage(t, e), "err"),
+        onSuccess: (saved) => savedToast(t("regviews.rescheduled", { date }), saved, code, before),
+      },
+    );
+  };
   // a risk dragged to another cell of the matrix (N-077): probability and impact are saved together through the normal edit path; undo for 8 seconds
   const rateRisk = (r: RegisterRecord, probability: number, impact: number) => {
     const before = { probability: r.data.probability ?? null, impact: r.data.impact ?? null };
@@ -767,44 +777,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </p>
       )}
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
-      <Dialog.Root open={pickOpen} onOpenChange={setPickOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-          <Dialog.Content data-testid="register-column-locks" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
-            <Dialog.Title className="font-bold">{t("registers.column_lock")}</Dialog.Title>
-            <Dialog.Description className="sr-only">{t("registers.column_lock_select")}</Dialog.Description>
-            <select
-              className="input w-full"
-              aria-label={t("registers.column_lock_select")}
-              data-testid="register-column-lock-select"
-              value={colPick}
-              onChange={(e) => setColPick(e.target.value)}
-            >
-              <option value="">{t("registers.column_lock_select")}</option>
-              {def.fields
-                .filter((x) => !x.read_only && !x.locked)
-                .map((x) => (
-                  <option key={x.code} value={x.code}>
-                    {fieldLabel(x, i18n.language)}
-                  </option>
-                ))}
-            </select>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn" onClick={() => setPickOpen(false)}>{t("common.cancel")}</button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={!colPick}
-                data-testid="register-column-lock-continue"
-                onClick={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}
-              >
-                <Lock size={16} aria-hidden />
-                {t("registers.column_lock")}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
+        submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
+        <select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onChange={(e) => setColPick(e.target.value)}>
+          <option value="">{t("registers.column_lock_select")}</option>
+          {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
+        </select>
+      </FormDialog>
       <RejectDialog
         open={colDlg !== null}
         title={
@@ -1315,7 +1294,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               onDrill={(conds) => setParams({ adv: encodeFilter(pivotDrillTree(conds, advTree)), layout: "", view: "" })} />
           )}
           {layout === "calendar" && (
-            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} />
+            <RegisterCalendar def={def} records={real} field={calField} onOpen={setRecord} partial={partial} admin={admin} onMove={calField ? moveDate : undefined} />
           )}
           {layout === "timeline" && (
             <RegisterTimeline def={def} records={real} onOpen={setRecord} partial={partial} />
