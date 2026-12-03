@@ -76,6 +76,7 @@ export function PsDeliverables() {
                   <select
                     className="input w-32"
                     data-testid={`ps-deliv-kind-${i.item_code}`}
+                    aria-label={`${t("psDeliv.kind")} - ${i.item_code}`}
                     value={c.kind ?? ""}
                     onChange={(e) => edit(i.item_code, { kind: e.target.value || null })}
                   >
@@ -91,6 +92,7 @@ export function PsDeliverables() {
                   <select
                     className="input w-40"
                     data-testid={`ps-deliv-mode-${i.item_code}`}
+                    aria-label={`${t("psDeliv.mode")} - ${i.item_code}`}
                     value={c.mode}
                     onChange={(e) => edit(i.item_code, { mode: e.target.value as "auto" | "manual" })}
                   >

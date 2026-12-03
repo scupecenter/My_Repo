@@ -304,3 +304,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (PR #548, draft): F4 follow-up (1, migration 0610, contract 0.15.470): Project Status items read the Deliverables register (auto or manual per item).
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
+- 2026-12-04 (a11y, stacked on #548): the PsDeliverables kind/mode cell selects had no accessible name; added per-row aria-label (label + item code). psDeliverables.test.tsx 2/2, eslint clean.
