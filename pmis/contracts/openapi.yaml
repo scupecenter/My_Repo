@@ -16819,6 +16819,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /time/timer/start:
+    post:
+      tags: [time]
+      operationId: startTimeTimer
+      summary: Start the timer on a task (0.15.1452, ENG-12)
+      description: 0.15.1452. Needs the setting `allow_timer`. One running timer per person; 409 `timer_running`. A manual row for the same task and day keeps its minutes; the elapsed time is added at stop. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id], properties: {task_id: {type: string, format: uuid}, note: {type: string, maxLength: 200}}}}}}
+      responses:
+        '200': {description: The entry id., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /time/timer/stop:
+    post:
+      tags: [time]
+      operationId: stopTimeTimer
+      summary: Stop the running timer (0.15.1452, ENG-12)
+      description: 0.15.1452. The elapsed whole minutes (at least 1, capped at what is left of the daily maximum) are added to the entry. 404 `timer_not_running` with no running timer.
+      responses:
+        '200': {description: Stopped., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /time/team:
     get:
       tags: [time]

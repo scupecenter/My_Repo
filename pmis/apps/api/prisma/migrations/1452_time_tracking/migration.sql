@@ -30,14 +30,19 @@ CREATE TABLE IF NOT EXISTS public.time_entries (
   task_id     uuid NOT NULL REFERENCES public.task_instances (id) ON DELETE CASCADE,
   region_id   integer NOT NULL,
   day         date NOT NULL,
-  minutes     integer NOT NULL CHECK (minutes BETWEEN 1 AND 1440),
+  minutes     integer CHECK (minutes IS NULL OR minutes BETWEEN 1 AND 1440),
   note        text CHECK (note IS NULL OR length(note) <= 200),
   billable    boolean NOT NULL DEFAULT false,
+  started_at  timestamptz,
+  running     boolean NOT NULL DEFAULT false,
   updated_at  timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (person_id, task_id, day)
+  UNIQUE (person_id, task_id, day),
+  CHECK (running OR minutes IS NOT NULL)
 );
 CREATE INDEX IF NOT EXISTS time_entries_person_day ON public.time_entries (person_id, day);
 CREATE INDEX IF NOT EXISTS time_entries_task ON public.time_entries (task_id);
+-- One running timer per person.
+CREATE UNIQUE INDEX IF NOT EXISTS time_entries_one_running ON public.time_entries (person_id) WHERE running;
 
 ALTER TABLE public.timesheet_weeks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.timesheet_weeks FORCE ROW LEVEL SECURITY;
@@ -99,6 +104,44 @@ BEGIN
   INSERT INTO public.time_entries (person_id, task_id, region_id, day, minutes, note, billable)
   VALUES (me, p_task, t.region_id, p_day, p_minutes, nt, (c ->> 'billable_flag')::boolean AND coalesce(p_billable, false))
   ON CONFLICT (person_id, task_id, day) DO UPDATE SET minutes = EXCLUDED.minutes, note = EXCLUDED.note, billable = EXCLUDED.billable, updated_at = now();
+END $$;
+
+-- The timer (setting allow_timer): one running timer per person. Start returns the entry; a manual row for the same task and day keeps its minutes and the elapsed time is added at stop.
+CREATE OR REPLACE FUNCTION public.time_timer_start(p_task uuid, p_note text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE c jsonb := public.time_cfg(); me uuid := public.app_actor(); t public.task_instances%ROWTYPE; regs int[]; ws date; st text; nt text := nullif(btrim(coalesce(p_note, '')), ''); rid uuid;
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (c ->> 'enabled')::boolean OR NOT (c ->> 'allow_timer')::boolean THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT * INTO t FROM public.task_instances WHERE id = p_task;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  regs := public.wf_actor_regions('sites', 'view');
+  IF regs IS NOT NULL AND NOT (t.region_id = ANY (regs)) THEN PERFORM public.wf_err('not_found'); END IF;
+  ws := public.time_week_of(current_date, c ->> 'week_start');
+  SELECT state INTO st FROM public.timesheet_weeks WHERE person_id = me AND week_start = ws;
+  IF st IN ('submitted', 'approved') THEN PERFORM public.wf_err('week_locked'); END IF;
+  IF EXISTS (SELECT 1 FROM public.time_entries WHERE person_id = me AND running) THEN PERFORM public.wf_err('timer_running'); END IF;
+  INSERT INTO public.time_entries (person_id, task_id, region_id, day, minutes, note, billable, started_at, running)
+  VALUES (me, p_task, t.region_id, current_date, NULL, nt, false, now(), true)
+  ON CONFLICT (person_id, task_id, day) DO UPDATE SET running = true, started_at = now(), note = coalesce(EXCLUDED.note, time_entries.note), updated_at = now()
+  RETURNING id INTO rid;
+  RETURN rid;
+END $$;
+
+-- Stop the running timer: the elapsed whole minutes (at least 1, capped at what is left of the daily maximum) are added to the entry.
+CREATE OR REPLACE FUNCTION public.time_timer_stop() RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE c jsonb := public.time_cfg(); me uuid := public.app_actor(); r public.time_entries%ROWTYPE; mins int; cap int; other int;
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (c ->> 'enabled')::boolean THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT * INTO r FROM public.time_entries WHERE person_id = me AND running;
+  IF NOT FOUND THEN PERFORM public.wf_err('timer_not_running'); END IF;
+  mins := greatest(1, ceil(extract(epoch FROM (now() - r.started_at)) / 60)::int);
+  cap := (c ->> 'max_hours_per_day')::int * 60;
+  SELECT coalesce(sum(minutes), 0) INTO other FROM public.time_entries WHERE person_id = me AND day = r.day AND id <> r.id;
+  mins := least(mins, greatest(cap - other - coalesce(r.minutes, 0), 1));
+  UPDATE public.time_entries SET minutes = coalesce(minutes, 0) + mins, running = false, updated_at = now() WHERE id = r.id;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.time_week_submit(p_week_start date) RETURNS void
@@ -190,13 +233,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.time_entries, public.timesheet_we
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['time_team_can_read(integer)', 'time_cfg()', 'time_entry_set(uuid, date, integer, text, boolean)', 'time_week_submit(date)', 'time_week_decide(uuid, date, boolean, text)', 'ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
+  FOREACH f IN ARRAY ARRAY['time_team_can_read(integer)', 'time_cfg()', 'time_entry_set(uuid, date, integer, text, boolean)', 'time_timer_start(uuid, text)', 'time_timer_stop()', 'time_week_submit(date)', 'time_week_decide(uuid, date, boolean, text)', 'ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.time_entry_set(uuid, date, integer, text, boolean), public.time_week_submit(date), public.time_week_decide(uuid, date, boolean, text), public.time_cfg() TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.time_entry_set(uuid, date, integer, text, boolean), public.time_timer_start(uuid, text), public.time_timer_stop(), public.time_week_submit(date), public.time_week_decide(uuid, date, boolean, text), public.time_cfg() TO pmis_app;
     -- time_team_can_read is called by the read policies, which run as the caller, so the app role needs EXECUTE (it only tells the caller about the caller's own grant).
     GRANT EXECUTE ON FUNCTION public.time_team_can_read(integer) TO pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.time_entries, public.timesheet_weeks FROM pmis_app;

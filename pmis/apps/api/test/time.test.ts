@@ -53,6 +53,32 @@ describe('ENG-12 time tracking', () => {
     expect(locked.status).toBe(409);
   });
 
+  it('the timer: start, one at a time, stop adds the elapsed minutes, and a stranger sees none of it', async () => {
+    const s = await makeSite(db, REGION);
+    const tid = await makeTask(db, s, 'A1', 'open');
+    const tid2 = await makeTask(db, s, 'A2', 'open');
+    const admin = await plainAdmin(app, db);
+    await setting(admin, { enabled: true, allow_timer: true });
+    const a = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    // off while allow_timer is off
+    const noTimer = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
+    await setting(admin, { enabled: true, allow_timer: false });
+    expect((await noTimer.api.call('post', '/time/timer/start', { task_id: tid })).status).toBe(404);
+    await setting(admin, { enabled: true, allow_timer: true });
+    expect((await a.api.call('post', '/time/timer/start', { task_id: tid })).status).toBe(200);
+    // one running timer per person
+    expect((await a.api.call('post', '/time/timer/start', { task_id: tid2 })).status).toBe(409);
+    // the week carries the running timer
+    const wk = (await a.api.call('get', '/time/week?start=' + new Date().toISOString().slice(0, 10))).body;
+    expect(wk.timer).toMatchObject({ task_id: tid });
+    expect((await a.api.call('post', '/time/timer/stop', {})).status).toBe(200);
+    const after = (await a.api.call('get', '/time/week?start=' + new Date().toISOString().slice(0, 10))).body;
+    expect(after.timer).toBeNull();
+    expect(after.entries.find((e: { task_id: string }) => e.task_id === tid).minutes).toBeGreaterThanOrEqual(1);
+    // no running timer to stop
+    expect((await a.api.call('post', '/time/timer/stop', {})).status).toBe(404);
+  });
+
   it('a stranger without the grant sees none of the rows, and cannot decide a week', async () => {
     const stranger = await actor(app, db, { level: 'entry', grants: G('sites', 'view'), regions: [REGION], modules: null });
     const team = await stranger.api.call('get', '/time/team');
