@@ -1,6 +1,6 @@
 # Switching on the declared register links (enforce)
 
-Review gap 4 of 2026-12-02, approved by Ahmed (Q1): run the orphan check, then switch a declared link on only where it has no orphan. This is an operational step on the live database; no code, table or key is added by this page.
+Review gap 4 of 2026-12-02: run the orphan check, then switch a declared link on only where it has no orphan. This is an operational step on the live database; no code, table or key is added by this page.
 
 ## Why it is a Settings step and not a migration
 The switch is a configuration change that needs a System Admin, a reason and an audit row (`PUT /settings/register-links`, 0712). `log_audit_write` refuses a call without a signed-in actor, so a migration cannot write that row. The check also depends on the data of each installation.
