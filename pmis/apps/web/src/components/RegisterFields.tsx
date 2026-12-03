@@ -5,7 +5,7 @@ import { api } from '@/api/client';
 import { usePicker } from '@/api/sites';
 import type { Page, RegisterField, SiteListItem } from '@/api/types';
 import { DATE_MAX, DATE_MIN, type FieldIssue } from '@/lib/registerForms';
-import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, SiteInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
+import { ChildListInput, FileFieldInput, MultiSiteInput, MultiUserInput, showTyped, type FieldCtx } from './RegisterFieldTypes';
 import { DateInput } from '@/components/DateInput';
 import { ScanButton } from './ScanButton';
 
@@ -79,8 +79,6 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
       return <MultiUserInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
     case 'multi_site':
       return <MultiSiteInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
-    case 'site':
-      return <SiteInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
     case 'file':
       return <FileFieldInput id={id} value={value} onChange={onChange} ctx={ctx} disabled={ro} />;
     case 'child_list':
