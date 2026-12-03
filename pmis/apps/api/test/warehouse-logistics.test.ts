@@ -66,6 +66,7 @@ describe("Supplier returns (RMA)", () => {
     expect((await admin.api.call("post", `/warehouse/rma/${id}/status`, { status: "credited" })).status).toBe(422);
     const list = await viewer.api.call("get", "/warehouse/rma?status=closed");
     expect(list.body.items.some((x: { id: string }) => x.id === id)).toBe(true);
+    expect(list.body.truncated).toBe(false);
     const stock = await db.query("SELECT count(*)::int AS n FROM wh_movements WHERE created_at > now() - interval '1 minute' AND kind = 'quarantine_exit'");
     expect(stock.rows[0].n).toBe(0);
   });
@@ -84,10 +85,22 @@ describe("Supplier returns (RMA)", () => {
     const list = await viewer.api.call("get", "/warehouse/rma");
     expect(list.body.items.find((x: { id: string }) => x.id === made.body.id).supplier_party_id).toBe(sup.id);
     const picker = await viewer.api.call("get", "/warehouse/rma/suppliers");
+    expect(picker.body.truncated).toBe(false);
     expect(picker.body.items.some((x: { id: string }) => x.id === sup.id)).toBe(true);
     expect(picker.body.items.some((x: { id: string }) => x.id === other.id)).toBe(false);
     const pre = await viewer.api.call("get", `/warehouse/rma/prefill?item_id=${itemId}`);
     expect(pre.status).toBe(200);
     expect(pre.body.supplier_party_id).toBe(sup.id);
+  });
+
+  it("flags truncation when a capped list has more rows (0.15.2773)", async () => {
+    await db.query("INSERT INTO external_parties (name, type) SELECT 'Cap ' || g, 'supplier' FROM generate_series(1, 501) g");
+    const picker = await viewer.api.call("get", "/warehouse/rma/suppliers");
+    expect(picker.status).toBe(200);
+    expect(picker.body.truncated).toBe(true);
+    expect(picker.body.items.length).toBe(500);
+    await db.query("DELETE FROM external_parties WHERE name LIKE 'Cap %'");
+    const after = await viewer.api.call("get", "/warehouse/rma/suppliers");
+    expect(after.body.truncated).toBe(false);
   });
 });

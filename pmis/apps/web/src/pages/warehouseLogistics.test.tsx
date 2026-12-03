@@ -1,7 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { API_BASE } from '@/api/client';
+import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
@@ -42,5 +45,14 @@ describe('Warehouse logistics depth', () => {
     await u.click(screen.getByTestId('wh-rma-RMA-00001-replaced'));
     await u.click(within(await screen.findByTestId('wh-rma-step')).getByRole('button', { name: /save|confirm|submit|ok|حفظ|تأكيد/i }));
     await waitFor(() => expect(screen.getByTestId('wh-rma-RMA-00001-closed')).toBeInTheDocument());
+  });
+
+  it('notes when the RMA list is cut at the server cap (0.15.2773)', async () => {
+    server.use(http.get(`${API_BASE}/warehouse/rma`, () => HttpResponse.json({ items: [], truncated: true })));
+    await signIn('pm');
+    show();
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-rma'));
+    expect(await screen.findByTestId('wh-rma-truncated')).toBeInTheDocument();
   });
 });

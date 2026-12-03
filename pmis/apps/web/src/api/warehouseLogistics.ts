@@ -13,7 +13,7 @@ export function useSaveReorderLimit() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-reorder'] }); },
   });
 }
-export const useRmaList = (status: string) => useQuery({ queryKey: ['wh-rma', status], queryFn: () => api.get<{ items: Rma[] }>('/warehouse/rma', { query: status ? { status } : {} }) });
+export const useRmaList = (status: string) => useQuery({ queryKey: ['wh-rma', status], queryFn: () => api.get<{ items: Rma[]; truncated: boolean }>('/warehouse/rma', { query: status ? { status } : {} }) });
 export function useCreateRma() {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { item_id: string; qty: number; supplier: string; reason: string; supplier_party_id?: string | null; movement_id?: string | null }>({
@@ -31,5 +31,5 @@ export function useSetRmaStatus() {
 
 /** 1517 (WH-11): the supplier parties of the RMA form and the draft taken from the latest returned-to-supplier exit of an item. */
 export type RmaPrefill = { movement: { movement_id: string; qty: number; at: string } | null; supplier: string | null; supplier_party_id: string | null };
-export const useRmaSuppliers = (enabled = true) => useQuery({ queryKey: ['wh-rma-suppliers'], enabled, queryFn: () => api.get<{ items: { id: string; name: string }[] }>('/warehouse/rma/suppliers') });
+export const useRmaSuppliers = (enabled = true) => useQuery({ queryKey: ['wh-rma-suppliers'], enabled, queryFn: () => api.get<{ items: { id: string; name: string }[]; truncated: boolean }>('/warehouse/rma/suppliers') });
 export const fetchRmaPrefill = (itemId: string) => api.get<RmaPrefill>('/warehouse/rma/prefill', { query: { item_id: itemId } });

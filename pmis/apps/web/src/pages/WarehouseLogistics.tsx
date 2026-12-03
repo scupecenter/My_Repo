@@ -92,7 +92,8 @@ export function SupplierReturns() {
   const setS = useSetRmaStatus();
   const [add, setAdd] = useState(false);
   const [f, setF] = useState({ item_id: '', qty: '', supplier: '', party: '', movement: '' });
-  const suppliers = useRmaSuppliers(add).data?.items ?? [];
+  const supQ = useRmaSuppliers(add);
+  const suppliers = supQ.data?.items ?? [];
   // WH-11: choosing the item fills the draft from its latest returned-to-supplier exit (quantity, movement) and its last supplier; only empty fields are filled
   const pickItem = (item_id: string) => {
     setF((x) => ({ ...x, item_id, movement: '' }));
@@ -127,6 +128,7 @@ export function SupplierReturns() {
         </table>
         {list.isSuccess && !list.data?.items.length && <p className="p-6 text-center text-mute" data-testid="wh-rma-empty">{t('wh.rma_empty')}</p>}
         {list.isError && <p role="alert" className="p-6 text-center text-lateInk">{t('errors.generic')}</p>}
+        {!!list.data?.truncated && <p className="p-3 text-center text-sm text-mute" data-testid="wh-rma-truncated">{t('wh.list_truncated')}</p>}
       </div>
       {add && (
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
@@ -142,7 +144,7 @@ export function SupplierReturns() {
               <select className="input mt-1 font-normal" title={t('wh.rma_supplier_party_hint')} data-testid="wh-rma-party" value={f.party}
                 onChange={(e) => { const p = suppliers.find((x) => x.id === e.target.value); setF({ ...f, party: e.target.value, supplier: f.supplier.trim() === '' && p ? p.name : f.supplier }); }}>
                 <option value="" />{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select></label>
+              </select>{supQ.data?.truncated && <span className="mt-1 block text-xs font-normal text-mute" data-testid="wh-rma-suppliers-truncated">{t('wh.list_truncated')}</span>}</label>
           )}
           <label className="block text-sm font-semibold">{t('wh.rma_supplier')}
             <input className="input mt-1 font-normal" maxLength={200} data-testid="wh-rma-supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} /></label>

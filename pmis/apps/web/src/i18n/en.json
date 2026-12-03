@@ -3287,7 +3287,7 @@
     "rl_saved": "Reorder limit saved.",
     "rl_clear": "Remove the limit",
     "rl_clear_reason": "Limit removed",
-    "rma_note": "What the supplier did with items sent back from quarantine. This only tracks the return; the stock leaves quarantine through the \"returned to supplier\" exit.",
+    "list_truncated": "Only the first 500 entries are shown.", "rma_note": "What the supplier did with items sent back from quarantine. This only tracks the return; the stock leaves quarantine through the \"returned to supplier\" exit.",
     "rma_all": "All statuses",
     "rma_new": "New supplier return",
     "rma_no": "RMA no.",
