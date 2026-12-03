@@ -2003,6 +2003,7 @@
     "employee_id": "Employee ID"
   },
   "seclog": {
+    "layout": "Layout", "layout_table": "Table", "layout_split": "List and detail",
     "subtitle": "Sign-in and security events. Unknown identifiers are shown masked, never as typed.",
     "log_audit": "Audit Log",
     "log_security": "Security log",
@@ -11487,5 +11488,6 @@
 },
   "listDetailTasks": {"list": "Tasks", "pane": "Task detail", "open_task": "Open the task", "view_hint": "Your tasks in a list with the chosen task open beside it"},
   "listDetailDocs": {"list": "Documents", "pane": "Document"},
+  "listDetailSec": {"list": "Security log", "pane": "Security log entry"},
   "listDetailReg": {"list": "Records", "pane": "Record"}
 }
