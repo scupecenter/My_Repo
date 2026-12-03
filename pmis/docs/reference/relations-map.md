@@ -246,6 +246,8 @@ WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.re
 ```
 | SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
 
+**SLA re-point (0.15.2793).** No table. The door `admin_repoint_sla` (0005) moves the open tasks of one SLA rule to another version of the same task definition; `POST /settings/sla-rules/repoint` calls it and answers the moved count. Audit row `sla_repoint`, entity the target rule.
+
 **Project start checklist (0.15.660).** Settings > Data > Project start checklist (`GET /settings/start-checklist`, admin only) lists the standard set-up of a new project with its state read live from the calendar, holidays, SLA rule sets, published weights, mail kinds, alert rules, register links, `finance.budgets` and active users, and a link to each owning screen. Read only: no table, no grant, no write, no audit entry.
 **Access guide (N-047).** No new table and no new link. It reads the existing `GET /assignments`, `GET /permission-profiles` and `GET /permissions/catalogue` and explains in words; it grants and saves nothing.
 **Profile edit preview (N-049).** No new table and no new link. It reads `assignment_count` from the existing profile list and only gates the save button of the same editor; the saved body is unchanged.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: GSDN Workspace API
-  version: 0.15.156
+  version: 0.15.2793
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
@@ -116,6 +116,7 @@ info:
     - 0.15.332 (2026-11-27): the generic link declaration (D60, phase 1; migration 0409, mirror `db/sql/408_register_links.sql`). Additive. New table `register_links` (one row per link field), `GET /registers/{key}/links` (`listRegisterLinks`) and `GET /registers/{key}/link-options/{field}` (`listRegisterLinkOptions`); `record_related` also reads the declared links; links flagged `enforce` are checked in entry. Existing links are declared with the check off.
     - 0.15.333 (2026-11-27): the link declaration learns the filters and labels of the hand-coded pickers (D60, phase 2; migration 0410, mirror `db/sql/409_register_links_filters.sql`). Additive, no new path. `GET /registers/{key}/link-options/{field}` applies the link's data filters (for example advances in disbursed or settlement, orders not cancelled) and labels items with the PO / WO No. and the contractor; the web register drawer uses it instead of the hand-coded order and advance pickers. Links stay declared with the check off.
     - 0.15.322 (2026-11-27): the upload policy of the imports, Enforce or Accept incomplete (owner decision D49 part 3, 2026-11-27; migration 0492, mirror `db/sql/491_upload_policy.sql`). Additive; the default is `enforce`, which is today's behaviour. (1) `GET /settings/imports/upload-policy` (every signed-in user) and `PUT /settings/imports/upload-policy` (a System Admin or an all-regions delegate of `settings` edit, a reason, If-Match, audited `imports_upload_policy_update` with before and after): the setting `imports.upload_policy`, `enforce` or `accept_incomplete`. (2) `POST /master-import/runs/{run_id}/apply` reads it. With `accept_incomplete` (and no historical-load option, which opens its sites itself) the sites of the file are opened first through the same door as `POST /sites/workflow-locks`: the unlock right of each region (403 `action_forbidden` otherwise), a step-up (401 `step_up_required`), an audit row per site; the tasks approved on an open site while a lock would have held them are flagged `lock_bypassed` (Admin override). Sites that a `create_sites` apply creates are not in the file yet and keep their locks. No right, role or grant changes. (3) `SiteImportStatus` (`GET /master-import/runs/{run_id}/sites`, `GET /import-batches/{batch_id}/sites`) gains `data_gap_items`: the items of `site_data_gaps` of each site, the per-row missing-data indicator. The third mode (valid rows only) is not part of this change.
+    - 0.15.2793 (2026-12-04): SLA re-point route (door-wiring audit, no migration): `POST /settings/sla-rules/repoint` wires the existing door `admin_repoint_sla` (migration 0005) that moves the open tasks of one rule to another version of the same task definition (`sla_rules` edit with the region ceiling of the door, a reason, audited `sla_repoint`). Additive, no schema change beyond the two new components.
     - 0.15.156 (2026-11-27): Web Push for field engineers (migration 0256; CHANGELOG WebPush). Additive. (1) `GET /me/push` (`getMyPush`): whether push is on for the server (`enabled`, `public_key`) and how many of the caller's browsers are subscribed. (2) `POST /me/push/subscribe` and `POST /me/push/unsubscribe`: own browsers only; subscribe answers 409 while the server has no VAPID keys. (3) `GET /admin/web-push` (`getAdminWebPush`, System Admin): on or off and the counts. The keys come only from the environment (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT); with any missing push is off. The push carries no title or body, only a fixed notice that opens the inbox. The bell and the e-mail are unchanged.
     - 0.15.861 (2026-11-28): executive weekly pack (migration 0861, mirror `db/sql/861_weekly_pack.sql`; dashboard item 7). Additive. `POST /exports/master` takes `pack: weekly` and `format: xlsx|pdf`; a schedule of `/exports/schedules` takes the same two keys in its `spec`, so the pack runs through the existing scheduled export (owner opens Exports, or unattended while the system switch is ON; mail notice as for any schedule). One file: the dashboard workbook plus S-curve (weekly snapshots, last 26), open risks and the warehouse stock summary (received, issued, remaining); the PDF form carries the same figures. Read with the caller's own rights. No new endpoint.
     - 0.15.863 (2026-11-29): the route planner of the site map (N-081; migration 0863, mirror `db/sql/863_map_route_link.sql`). Additive. `UiMap` gains the optional `route_link_url` (empty or an https address with `{points}`; 422 `invalid` at `/sections/map/route_link_url` otherwise). The route itself is browser only: nothing is stored, no new endpoint.
@@ -8353,6 +8354,27 @@ paths:
                     properties:
                       items: { type: array, items: { $ref: '#/components/schemas/SlaRule' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/sla-rules/repoint:
+    post:
+      tags: [settings]
+      operationId: repointSlaRule
+      summary: Move the open tasks of an SLA rule to another version of the same task
+      description: |
+        0.15.2793. The door `admin_repoint_sla` (migration 0005) owns the change and existed without a route until now: every task keeps the rule it opened with unless an admin re-points. Only open tasks move (an approved task keeps its rule); both rules must exist and belong to the same task definition (422 `validation_failed`); the caller needs `sla_rules` edit for every region an affected task lies in (403); a reason is required; the change is audited (`sla_repoint`). Answers the number of moved tasks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SlaRepointBody'}
+      responses:
+        '200':
+          description: The number of moved tasks.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SlaRepointResult'}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /issues/stopped-rows:
     get:
       tags: [registers]
@@ -29724,6 +29746,19 @@ components:
         set_version: { type: integer, minimum: 1, description: 'The SLA rule set version this row belongs to (0.2.6).' }
         end_event: { oneOf: [{ $ref: '#/components/schemas/SlaEndEvent' }, { type: 'null' }], description: '0.12.0. Null = the actual date of the task.' }
         pending_confirmation: { type: boolean, description: '0.12.0 (Q135). Pending SLA Confirmation.' }
+    SlaRepointBody:
+      type: object
+      additionalProperties: false
+      required: [from_rule_id, to_rule_id, reason]
+      properties:
+        from_rule_id: { type: string, format: uuid, description: 'The rule whose open tasks move.' }
+        to_rule_id: { type: string, format: uuid, description: 'Another version of the same task definition.' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    SlaRepointResult:
+      type: object
+      required: [moved]
+      properties:
+        moved: { type: integer, minimum: 0, description: 'How many open tasks moved.' }
     WeightItem:
       type: object
       required: [code, name_en, weight]

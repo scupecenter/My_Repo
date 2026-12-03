@@ -15,7 +15,7 @@ import { guard, page, problem, stepUp } from './handlers';
 import { byId, uid } from './ids';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
-import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
+import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SLA_OLD_RULE_ID, SCENARIOS, slaRepointCounts, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
 
@@ -2000,7 +2000,32 @@ export const settingsHandlers = [
   http.get(`${B}/settings/sla-rules`, () => {
     const g = guard(); if (g) return g;
     const act = C().slaSets.find((x) => x.is_active)!;
-    return page(act.rules.map((r, i) => ({ id: `99100000-0000-4000-8000-0000000000${10 + i}`, ...r, effective_from: act.effective_from!, reason: act.reason, open_task_count: OPEN_TASKS[r.task_code] ?? 0, set_version: act.version })));
+    const rid = (i: number) => `99100000-0000-4000-8000-0000000000${10 + i}`;
+    const rows = act.rules.map((r, i) => ({ id: rid(i), ...r, effective_from: act.effective_from!, reason: act.reason, open_task_count: slaRepointCounts[rid(i)] ?? OPEN_TASKS[r.task_code] ?? 0, set_version: act.version }));
+    // One earlier version of the first task's rule, so the re-point action has a target (0.15.2793).
+    const f = act.rules[0]!;
+    rows.push({ id: SLA_OLD_RULE_ID, ...f, min_working_days: f.min_working_days + 1, effective_from: act.effective_from!, reason: 'earlier version', open_task_count: slaRepointCounts[SLA_OLD_RULE_ID] ?? 0, set_version: act.version });
+    return page(rows);
+  }),
+  http.post(`${B}/settings/sla-rules/repoint`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ from_rule_id?: unknown; to_rule_id?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const act = C().slaSets.find((x) => x.is_active)!;
+    const taskOf = (id: unknown) => id === SLA_OLD_RULE_ID ? act.rules[0]!.task_code
+      : typeof id === 'string' && id.startsWith('99100000-0000-4000-8000-0000000000') ? act.rules[Number(id.slice(-2)) - 10]?.task_code : undefined;
+    const errs = [
+      ...(taskOf(b.from_rule_id) ? [] : [{ path: '/from_rule_id', code: 'invalid' }]),
+      ...(taskOf(b.to_rule_id) && b.to_rule_id !== b.from_rule_id ? [] : [{ path: '/to_rule_id', code: 'invalid' }]),
+      ...(taskOf(b.from_rule_id) && taskOf(b.to_rule_id) && taskOf(b.from_rule_id) !== taskOf(b.to_rule_id) ? [{ path: '/to_rule_id', code: 'invalid' }] : []),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['from_rule_id', 'to_rule_id', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const from = b.from_rule_id as string, to = b.to_rule_id as string;
+    const moved = slaRepointCounts[from] ?? OPEN_TASKS[taskOf(from)!] ?? 0;
+    slaRepointCounts[from] = 0;
+    slaRepointCounts[to] = (slaRepointCounts[to] ?? (to === SLA_OLD_RULE_ID ? 0 : OPEN_TASKS[taskOf(to)!] ?? 0)) + moved;
+    return HttpResponse.json({ moved });
   }),
   http.get(`${B}/workflow/versions`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [{ version: 1, status: 'published', is_current: true, light_revision: 1, parent_version: null, site_count: 150 }] }); }),
   http.get(`${B}/workflow/versions/:v`, ({ params }) => {

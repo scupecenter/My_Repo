@@ -179,7 +179,16 @@ export const START_EVENT_CODES = new Set([...MILESTONES.map((m) => m.code), ...G
 export const CALENDAR_CODES = ['LY'];
 export const SCENARIOS = ['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation'];
 /** Open (not approved) tasks per task code, used by the SLA preview. */
-export const OPEN_TASKS: Record<string, number> = { A2: 14, A4: 9, B3: 11, D1: 7, D5: 5, D14: 6 };
+const OPEN_TASKS_INIT: Record<string, number> = { A2: 14, A4: 9, B3: 11, D1: 7, D5: 5, D14: 6 };
+export const OPEN_TASKS: Record<string, number> = { ...OPEN_TASKS_INIT };
+/** Test reset: the per-rule re-point overrides of the mock and the open-task seed. */
+export const SLA_OLD_RULE_ID = '99100000-0000-4000-8000-000000009999';
+export const slaRepointCounts: Record<string, number> = {};
+export const resetSlaRepoint = () => {
+  for (const k of Object.keys(OPEN_TASKS)) delete OPEN_TASKS[k];
+  Object.assign(OPEN_TASKS, OPEN_TASKS_INIT);
+  for (const k of Object.keys(slaRepointCounts)) delete slaRepointCounts[k];
+};
 
 // ---- SLA rule sets: version 1 (seed, closed) and version 2 (in force). `_rev` is the ETag.
 export type SlaSetRec = SlaRuleSet & { _rev: number };

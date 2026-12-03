@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useWorkflowVersions } from "@/api/workflowEditor";
 import type { WorkflowVersion } from "@/api/types";
-import { errText } from "@/components/FormDialog";
+import { errText, FormDialog } from "@/components/FormDialog";
 import { InlineCell } from "@/components/InlineCell";
 
 /** F14: bulk SLA admin, a section of the Settings > SLA rules tab (owner rule: no setting twice). Lists the SLA rules of the current rule set, filters them, and bulk-edits the selected tasks.
@@ -63,6 +63,33 @@ export function SlaBulkAdmin() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [repointRow, setRepointRow] = useState<RuleRow | null>(null);
+  const [repointTarget, setRepointTarget] = useState("");
+  const [repointBusy, setRepointBusy] = useState(false);
+  const [repointErr, setRepointErr] = useState<string | null>(null);
+  const allRules = useMemo(() => rules.data?.items ?? [], [rules.data]);
+  const repointChoices = useMemo(
+    () => (repointRow ? allRules.filter((x) => x.task_code === repointRow.task_code && x.id !== repointRow.id) : []),
+    [allRules, repointRow],
+  );
+  const doRepoint = async (why: string) => {
+    if (!repointRow) return;
+    if (!repointTarget) { setRepointErr(t("sla_admin.repoint_pick")); return; }
+    setRepointBusy(true);
+    setRepointErr(null);
+    try {
+      const r = await api.post<{ moved: number }>("/settings/sla-rules/repoint", {
+        body: { from_rule_id: repointRow.id, to_rule_id: repointTarget, reason: why },
+      });
+      setMsg(t("sla_admin.repoint_done", { n: r.moved }));
+      setRepointRow(null);
+      await qc.invalidateQueries({ queryKey: ["sla-admin-rules"] });
+    } catch (e) {
+      setRepointErr(errText(e, t));
+    } finally {
+      setRepointBusy(false);
+    }
+  };
 
   const rows = useMemo(
     () =>
@@ -256,6 +283,7 @@ export function SlaBulkAdmin() {
                 "col_escalation",
                 "col_pause",
                 "col_open",
+                "col_repoint",
               ].map((k) => (
                 <th key={k} className="p-2 text-start">
                   {t(`sla_admin.${k}`)}
@@ -289,11 +317,44 @@ export function SlaBulkAdmin() {
                 <td className="p-2">{r.escalation_role ?? "-"}</td>
                 <td className="p-2"><InlineCell kind="select" value={(r.pause_on_client_wait ?? false) ? "yes" : "no"} options={[{ value: "no", label: t("common.no") }, { value: "yes", label: t("common.yes") }]} display={(r.pause_on_client_wait ?? false) ? t("common.yes") : t("common.no")} label={t("sla_admin.col_pause")} testid={`sla-cell-pause-${r.task_code}`} disabled={!draft} onCommit={(v) => saveCell(r, { pause_on_client_wait: v === "yes" })} /></td>
                 <td className="p-2">{r.open_task_count}</td>
+                <td className="p-2">
+                  <button
+                    type="button"
+                    className="btn"
+                    data-testid={`sla-repoint-${r.task_code}`}
+                    disabled={r.open_task_count === 0 || !allRules.some((x) => x.task_code === r.task_code && x.id !== r.id)}
+                    onClick={() => { setRepointRow(r); setRepointTarget(""); setRepointErr(null); }}
+                  >
+                    {t("sla_admin.repoint")}
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {repointRow && (
+        <FormDialog
+          open
+          onClose={() => setRepointRow(null)}
+          testid="sla-repoint-dialog"
+          busy={repointBusy}
+          error={repointErr}
+          title={t("sla_admin.repoint_title", { task: repointRow.task_code })}
+          onSubmit={(why) => void doRepoint(why)}
+        >
+          <p className="text-sm text-mute">{t("sla_admin.repoint_hint", { n: repointRow.open_task_count })}</p>
+          <label className="block text-sm">
+            {t("sla_admin.repoint_target")}
+            <select className="input mt-1" data-testid="sla-repoint-target" value={repointTarget} onChange={(e) => setRepointTarget(e.target.value)}>
+              <option value="">-</option>
+              {repointChoices.map((x) => (
+                <option key={x.id} value={x.id}>{`${x.min_working_days}-${x.max_working_days} ${t(`wfe.sla_section.unit_${x.unit ?? "working"}`)} · ${x.start_event}`}</option>
+              ))}
+            </select>
+          </label>
+        </FormDialog>
+      )}
       <fieldset
         className="space-y-2 rounded border p-2"
         data-testid="sla-admin-bulk"

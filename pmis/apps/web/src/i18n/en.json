@@ -5671,6 +5671,13 @@
     "no_events": "No gate change recorded yet."
   },
   "sla_admin": {
+    "col_repoint": "Re-point",
+    "repoint": "Re-point",
+    "repoint_title": "Re-point the open tasks of {{task}}",
+    "repoint_hint": "{{n}} open tasks run on this rule. An approved task never moves. The change is audited with your reason.",
+    "repoint_target": "Move them to",
+    "repoint_pick": "Pick the rule to move the tasks to.",
+    "repoint_done": "Moved {{n}} open tasks.",
     "inline_reason": "Reason for the changes made in the table (3+ characters)",
     "inline_hint": "Click a number or choice to edit it. Each change saves to the draft; nothing is live until Publish.",
     "inline_need_reason": "Write the reason first (3+ characters).",
