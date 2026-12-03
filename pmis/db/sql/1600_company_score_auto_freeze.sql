@@ -1,5 +1,5 @@
 -- 1600 (spec: docs/plans/specs/k7b-automatic-month-end-company-score-freeze.md, option 1): automatic month-end freeze of the company score (K7b, on top of K7 1181).
--- Mirror: db/sql/1600_company_score_auto_freeze.sql (kept byte-identical). Additive: three functions and one job registry row. No table, grant, RLS policy, role or context change.
+-- Mirror: db/sql/1600_company_score_auto_freeze.sql (kept byte-identical). Additive: three functions and one job registry row, and a re-land of company_score_freeze_write (1181) whose audit row uses the job pattern (0614: no actor, via/job_name) when there is no signed-in actor - the job context has no person. No table, grant, RLS policy, role or context change.
 --   company_score_job_inputs(period)  STABLE, SECURITY DEFINER, read only. Answers only inside the job context (via = job, job_name = company_score_freeze, read from the verified session context by app_ctx_get). Returns the
 --                                     measures the K5 engine reads, per company (and per company and site for the flow), plus the row counts it read. No task, issue or snag rows leave it.
 --   company_score_job_counts()        the same counts read again, for the row-count probe.
@@ -125,3 +125,39 @@ END $$;
 INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
   ('company_score_freeze', 'Company score month-end freeze', 'تجميد درجة الشركات في نهاية الشهر', 'daily')
 ON CONFLICT (code) DO NOTHING;
+
+-- Re-land of company_score_freeze_write (1181, on main): the only change is the audit row. The month-end job runs without a person, and
+-- log_audit_write requires a signed-in actor; with no actor the write now records the same audit row in the job pattern of 0614 (via, job_name,
+-- no actor). Reachable without an actor only through company_score_freeze_job above (job-guarded); the manual door still has an actor and keeps
+-- log_audit_write. Grants are unchanged (CREATE OR REPLACE keeps them; the function is not granted to the app role).
+CREATE OR REPLACE FUNCTION company_score_freeze_write(p_period date, p_rows jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE e jsonb; w int := 0; n int := 0; got int;
+BEGIN
+  IF p_period IS NULL OR p_period <> date_trunc('month', p_period)::date OR p_period > date_trunc('month', CURRENT_DATE)::date OR p_period < DATE '2020-01-01' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/period', 'invalid', 'The first day of a month, not in the future.')));
+  END IF;
+  IF p_rows IS NULL OR jsonb_typeof(p_rows) <> 'array' OR jsonb_array_length(p_rows) > 5000 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/rows', 'invalid', 'A list of at most 5000 rows.')));
+  END IF;
+  FOR e IN SELECT * FROM jsonb_array_elements(p_rows) LOOP
+    n := n + 1;
+    IF coalesce(e ->> 'party_id', '') !~* '^[0-9a-f-]{36}$' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/rows/' || n || '/party_id', 'invalid', 'A company id.')));
+    END IF;
+    INSERT INTO public.company_score_history (party_id, period, total, base, rank, rank_of, factors, adjustment, frozen_by)
+    SELECT (e ->> 'party_id')::uuid, p_period, (e ->> 'total')::int, (e ->> 'base')::int, (e ->> 'rank')::int, (e ->> 'rank_of')::int,
+           coalesce(e -> 'factors', '[]'::jsonb), CASE WHEN jsonb_typeof(e -> 'adjustment') = 'object' THEN e -> 'adjustment' END, public.app_actor()
+     WHERE EXISTS (SELECT 1 FROM public.external_parties x WHERE x.id = (e ->> 'party_id')::uuid)
+    ON CONFLICT (party_id, period) DO NOTHING;
+    GET DIAGNOSTICS got = ROW_COUNT;
+    w := w + got;
+  END LOOP;
+  IF public.app_actor() IS NULL THEN
+    INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, via, job_name)
+    VALUES ('company_score_freeze', 'company_score', to_char(p_period, 'YYYY-MM'), jsonb_build_object('period', p_period, 'written', w, 'skipped', n - w), btrim(p_reason), 'job', 'company_score_freeze');
+  ELSE
+    PERFORM public.log_audit_write('company_score_freeze', 'company_score', to_char(p_period, 'YYYY-MM'), NULL, jsonb_build_object('period', p_period, 'written', w, 'skipped', n - w), btrim(p_reason));
+  END IF;
+  RETURN jsonb_build_object('period', to_char(p_period, 'YYYY-MM'), 'written', w, 'skipped', n - w);
+END $$;
