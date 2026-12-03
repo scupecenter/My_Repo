@@ -17,6 +17,7 @@ function Stat({ label, value, testid, tone }: { label: string; value: ReactNode;
   );
 }
 
+const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 2 }).format(n);
 
 /** Planned against actual cost per site and per contractor (0.15.673): the actual is the Invoices register, the planned is the setting finance.budgets. */
 function BudgetCard() {
@@ -38,10 +39,10 @@ function BudgetCard() {
             {r.lines.map((l) => (
               <tr key={`${l.scope}:${l.ref}`} className="border-t border-line" data-testid={`fh-budget-row-${l.scope}-${l.ref}`}>
                 <td className="p-1"><span className="chip me-1">{t(`fhub.budget_scope_${l.scope}`)}</span>{l.label}</td>
-                <td className="p-1 text-end tnum">{fmtMoney(l.planned, i18n.language, cur)}</td>
-                <td className="p-1 text-end tnum">{fmtMoney(l.actual, i18n.language, cur)}</td>
-                <td className="p-1 text-end tnum">{fmtMoney(l.paid, i18n.language, cur)}</td>
-                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtMoney(l.variance, i18n.language, cur)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.planned, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.actual, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{fmtMoney(l.paid, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtMoney(l.variance, i18n.language)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
               </tr>
             ))}
