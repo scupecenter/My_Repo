@@ -13,7 +13,7 @@ import { siteIndex, siteMeta } from './sites';
 
 const B = API_BASE;
 const R = () => db().reg;
-/** 1630: the order lines of the mock, keyed by the order entity id; a test seeds with seedOrderLines. */
+/** 1663: the order lines of the mock, keyed by the order entity id; a test seeds with seedOrderLines. */
 type MockOrderLine = { id: string; order_id: string; item_id: string; qty: number; unit_cost: number | null; version: number };
 const ORDER_LINES = new Map<string, MockOrderLine[]>();
 export const seedOrderLines = (orderId: string, lines: { item_id: string; qty: number; unit_cost: number | null }[]) =>
@@ -151,7 +151,7 @@ export const p4cHandlers = [
     return HttpResponse.json({ items });
   }),
 
-  // 1630: the lines of a Procurement order (qty and unit cost per item); PUT replaces the set (reason, audited)
+  // 1663: the lines of a Procurement order (qty and unit cost per item); PUT replaces the set (reason, audited)
   http.get(`${B}/registers/procurement/:entity_id/lines`, ({ params }) => {
     const g = guard(); if (g) return g;
     const order = R().records.find((o: MockRecord) => o.entity_id === params.entity_id && o.register_key === 'procurement' && o.state === 'approved' && !/^\s*cancel/i.test(String(o.data.order_status ?? '')));

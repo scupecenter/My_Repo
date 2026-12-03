@@ -9819,14 +9819,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The lines of a Procurement order (0.15.1630)
-         * @description 0.15.1630. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
+         * The lines of a Procurement order (0.15.1663)
+         * @description 0.15.1663. The lines of an approved, active order (item, quantity, unit cost), oldest first. Needs the Procurement module (view); an order the caller
          *     cannot see answers 422 `order_not_active`.
          */
         get: operations["listProcurementOrderLines"];
         /**
-         * Replace the lines of a Procurement order (0.15.1630)
-         * @description 0.15.1630. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
+         * Replace the lines of a Procurement order (0.15.1663)
+         * @description 0.15.1663. Replaces the whole line set of an approved, active order: one line per item, a positive quantity, a zero-or-more unit cost. Kept rows bump
          *     their `version`. Needs the Procurement module (edit); a `reason` is required and the change is audited.
          */
         put: operations["saveProcurementOrderLines"];
@@ -24627,7 +24627,7 @@ export interface components {
             lines: number;
             qty: number;
         };
-        /** @description 0.15.1630. One line of a Procurement order: the item, the quantity and the price of one unit. */
+        /** @description 0.15.1663. One line of a Procurement order: the item, the quantity and the price of one unit. */
         OrderLine: {
             /** Format: uuid */
             id: string;

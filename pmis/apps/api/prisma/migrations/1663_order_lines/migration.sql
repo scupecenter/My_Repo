@@ -1,5 +1,5 @@
--- 1630_order_lines: the lines of a Procurement order (item, quantity, unit cost) and the receive-time pre-fill source.
--- Mirror: db/sql/1630_order_lines.sql (kept identical to prisma/migrations/1630_order_lines/migration.sql).
+-- 1663_order_lines: the lines of a Procurement order (item, quantity, unit cost) and the receive-time pre-fill source.
+-- Mirror: db/sql/1663_order_lines.sql (kept identical to prisma/migrations/1663_order_lines/migration.sql).
 --
 --   A Procurement order is a register record; its lines live here, one row per item: order_lines(order_id, item_id, qty, unit_cost).
 --   order_lines_list(uuid) reads the lines of an approved, active order the caller may see (the Procurement view right and its regions).
