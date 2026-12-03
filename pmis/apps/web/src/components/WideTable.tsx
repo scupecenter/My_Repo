@@ -180,7 +180,7 @@ export function WideTable<R extends WideTableRow>({
                               }
                               return kind === 'date'
                                 ? <DateInput {...common} picker={false} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />
-                                : <input {...common} type={kind} step={kind === 'number' ? 'any' : undefined} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />;
+                                : <PlainInput type={kind === 'number' ? 'number' : 'text'} code={common['data-testid']} value={editing.draft} onChange={(nv) => setEditing({ ...editing, draft: nv, error: null })} disabled={editing.pending} extra={{ autoFocus: true, 'aria-label': c.header, 'aria-invalid': editing.error ? true : undefined, testid: common['data-testid'], 'data-input': kind, step: kind === 'number' ? 'any' : undefined, className: 'input h-7 w-36 px-1 py-0 text-xs', onKeyDown: keys }} />;
                             })()}
                             <button type="button" disabled={editing.pending} className="btn px-2 py-0.5 text-xs" data-testid={`wide-save-${k}-${c.key}`} onClick={() => void save(r, c, x)}>{t('common.save')}</button>
                             <button type="button" disabled={editing.pending} className="btn px-2 py-0.5 text-xs" data-testid={`wide-cancel-${k}-${c.key}`} onClick={() => setEditing(null)}>{t('common.cancel')}</button>

@@ -1,6 +1,6 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 7, Components B and others). Remaining: 242 files, 1098 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 7, Components B and others). Remaining: 242 files, 1095 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
@@ -177,7 +177,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/logs/ActivityReport.tsx`: 1
 - `pages/logs/SystemLog.tsx`: 1
 
-### Components (77 files, 237 controls)
+### Components (77 files, 234 controls)
 
 - `components/ColumnDialog.tsx`: 25
 - `components/FilterBuilder.tsx`: 13
@@ -195,8 +195,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/FindReplaceDialog.tsx`: 5
 - `components/AssignmentPanels.tsx`: 4
 - `components/DocumentsGrid.tsx`: 4
-- `components/UserDialogs.tsx`: 4
-- `components/WideTable.tsx`: 4
 - `components/AccessGuide.tsx`: 3
 - `components/AdminTaskOverride.tsx`: 3
 - `components/CompanyOnboarding.tsx`: 3
@@ -210,6 +208,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/SiteDocuments.tsx`: 3
 - `components/SitesBulkEdit.tsx`: 3
 - `components/TaskGrid.tsx`: 3
+- `components/WideTable.tsx`: 3
 - `components/logs/LogFilters.tsx`: 3
 - `components/AccessRequestsPanel.tsx`: 2
 - `components/BatchReview.tsx`: 2
@@ -225,6 +224,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/TaskRegisterFields.tsx`: 2
 - `components/TwoFactor.tsx`: 2
 - `components/UnifiedFilter.tsx`: 2
+- `components/UserDialogs.tsx`: 2
 - `components/AccessRequestTexts.tsx`: 1
 - `components/AdminApproveDialog.tsx`: 1
 - `components/AnnouncementPopup.tsx`: 1
