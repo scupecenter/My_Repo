@@ -2181,67 +2181,15 @@ export function Dashboard() {
                       testid="dash-streams-chart"
                     />
                     <div className="overflow-x-auto">
-                      <table
-                        className="mt-2 w-full text-sm"
-                        data-testid="dash-streams-table"
-                      >
-                        <thead>
-                          <tr className="text-start text-mute">
-                            <th className="py-1 text-start">
-                              {t("dash.streams.stream")}
-                            </th>
-                            {[
-                              "done",
-                              "in_progress",
-                              "not_due",
-                              "not_started",
-                              "na",
-                              "on_hold",
-                            ].map((k) => (
-                              <th key={k} className="px-2 text-end">
-                                {t(`dash.streams.${k}`)}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {d.streams.items.map((s) => (
-                            <tr
-                              key={s.code}
-                              className="border-t border-line"
-                              data-testid={`dash-stream-${s.code}`}
-                            >
-                              <td className="py-1">
-                                <Link
-                                  className="font-semibold hover:underline"
-                                  to={sites({ stream: s.code })}
-                                >
-                                  {streamName(t, i18n.language, s)}
-                                </Link>
-                              </td>
-                              {(
-                                [
-                                  "done",
-                                  "in_progress",
-                                  "not_due",
-                                  "not_started",
-                                  "na",
-                                  "on_hold",
-                                ] as const
-                              ).map((k) => (
-                                <td
-                                  key={k}
-                                  className="px-2 text-end tnum"
-                                  data-testid={`dash-stream-${s.code}-${k}`}
-                                >
-                                  {s.counts[k] ?? 0}
-                                  {cmpChip(`dash-stream-${s.code}-${k}-change`, s.counts[k] ?? 0, prevStream(s.code) ? (prevStream(s.code)?.counts[k] ?? 0) : null, "", k === "done" ? true : k === "not_started" || k === "on_hold" ? false : undefined)}
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <StandardTable screen="dash-streams-table" testid="dash-streams-table" cols={([
+                          { id: 'stream', label: t("dash.streams.stream"), w: 200, cell: (s) => <Link className="font-semibold hover:underline" to={sites({ stream: s.code })}>{streamName(t, i18n.language, s)}</Link>, text: (s) => streamName(t, i18n.language, s) },
+                          ...(["done", "in_progress", "not_due", "not_started", "na", "on_hold"] as const).map((k) => ({
+                            id: k, label: t(`dash.streams.${k}`), w: 90,
+                            cell: (s: (typeof d.streams.items)[number]) => <span className="tnum" data-testid={`dash-stream-${s.code}-${k}`}>{s.counts[k] ?? 0}{cmpChip(`dash-stream-${s.code}-${k}-change`, s.counts[k] ?? 0, prevStream(s.code) ? (prevStream(s.code)?.counts[k] ?? 0) : null, "", k === "done" ? true : k === "not_started" || k === "on_hold" ? false : undefined)}</span>,
+                            text: (s: (typeof d.streams.items)[number]) => String(s.counts[k] ?? 0),
+                          })),
+                        ] as StdCol<(typeof d.streams.items)[number]>[])} rows={d.streams.items} rowId={(s) => s.code} rowTestId={(s) => `dash-stream-${s.code}`}
+                          exportName="dash-streams" noun="records" />
                     </div>
                     {d.streams.items.some((s) => s.by_region.length > 1) && (
                       <details
