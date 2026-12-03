@@ -1,5 +1,6 @@
 import { Megaphone, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { QueryError } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useGroups, useRoles } from '@/api/admin';
@@ -104,9 +105,11 @@ export function Announcements() {
                 <td className="p-2 text-end text-waitInk" data-testid={`ann-count-${a.id}-pending`}>{a.pending_count}</td>
               </tr>
             ))}
+            {q.isLoading && <tr><td colSpan={7} role="status" className="p-6 text-center text-mute">{t('common.loading')}</td></tr>}
             {q.isSuccess && !items.length && <tr><td colSpan={7} className="p-6 text-center text-mute" data-testid="ann-empty">{t('ann.empty')}</td></tr>}
           </tbody>
         </table>
+        {q.isError && <QueryError error={q.error} onRetry={() => void q.refetch()} />}
       </div>
       {creating && <NewAnnouncementDialog onClose={() => setCreating(false)} />}
     </div>

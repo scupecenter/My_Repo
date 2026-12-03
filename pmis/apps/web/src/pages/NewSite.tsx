@@ -1,5 +1,6 @@
 import { Check, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { QueryError } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -190,7 +191,9 @@ export function NewSite() {
               })}
             </tbody>
           </table>
+          {drafts.isLoading && <p role="status" className="p-4 text-center text-mute">{t('common.loading')}</p>}
           {drafts.isSuccess && !items.length && <p className="p-4 text-center text-mute" data-testid="ns-empty">{t('newSite.empty')}</p>}
+          {drafts.isError && <QueryError error={drafts.error} onRetry={() => void drafts.refetch()} />}
         </div>
       </section>
       <RejectDialog open={!!returning} title={t('newSite.return_title')} onClose={() => setReturning(null)}
