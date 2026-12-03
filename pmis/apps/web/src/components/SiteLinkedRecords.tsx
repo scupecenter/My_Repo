@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useSiteLinked } from '@/api/p4c';
 
+import { LoadingSkeleton } from '@/components/States';
 /**
  * D60 phase 3: the Linked records tab of the Site page. For every register that has records at this site (and that the caller may see): the count, the latest
  * records and, for each, the records it points to through the declared links (table register_links). A register with no declared link is marked, so the gap
@@ -12,7 +13,7 @@ export function SiteLinkedRecords({ siteId }: { siteId: string }) {
   const { t, i18n } = useTranslation();
   const q = useSiteLinked(siteId);
   const denied = q.error instanceof ApiError && q.error.status === 403;
-  if (q.isLoading) return <p className="text-mute" data-testid="site-linked-loading">{t('common.loading')}</p>;
+  if (q.isLoading) return <LoadingSkeleton rows={3} testid="site-linked-loading" />;
   if (denied) return <p className="card p-6 text-mute" data-testid="site-linked-denied">{t('site.linked_denied')}</p>;
   if (q.isError) return <p role="alert" className="text-lateInk" data-testid="site-linked-error">{t('site.linked_failed')}</p>;
   const regs = q.data ?? [];

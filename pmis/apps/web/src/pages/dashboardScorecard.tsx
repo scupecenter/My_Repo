@@ -4,6 +4,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
 
+import { LoadingSkeleton } from '@/components/States';
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
 type Level = "ok" | "amber" | "red" | "insufficient";
@@ -28,9 +29,7 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
   if (!ops)
     return (
-      <p className="text-mute" role="status" data-testid="dash-scorecard-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-scorecard-loading" />
     );
   const s: Scorecard = ops.contractor_scorecard;
   return (

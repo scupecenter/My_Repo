@@ -96,8 +96,7 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  * Before, screens returned "Loading..." whenever data was missing, so a 403 or a 501 left them on "Loading..." for ever.
  */
 export function QueryFallback({ queries, testid = 'state-loading' }: { queries: QueryLike[]; testid?: string }) {
-  const { t } = useTranslation();
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
-  return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
+  return <LoadingSkeleton rows={3} testid={testid} />;
 }
