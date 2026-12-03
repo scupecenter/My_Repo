@@ -4745,7 +4745,12 @@
     "pins": {
       "title": "Pinned views",
       "hint": "Your pinned views; the counter is what you may see there.",
-      "empty": "No pinned views yet. Pin a view from its screen with the pin button."
+      "empty": "No pinned views yet. Pin a view from its screen with the pin button.",
+      "pin_card": "Pin card",
+      "unpin_card": "Unpin card",
+      "cards_title": "Pinned cards",
+      "cards_hint": "Your pinned dashboard cards; order and unpin them here.",
+      "cards_empty": "No pinned cards yet. Pin a card with its star button."
     },
     "region_health": {
       "style": "Style",
@@ -9657,6 +9662,13 @@
     "right_click": "Right-click",
     "row_menu": "Row menu (Shift + right-click keeps the browser menu)"
   },
+  "tabbar": {
+    "label": "Main screens",
+    "more": "More",
+    "pull": "Pull to refresh",
+    "release": "Release to refresh",
+    "refreshing": "Refreshing"
+  },
   "siteSummary": {
     "title": "Site summary",
     "progress": "{{done}} of {{total}} stages done",
@@ -10299,6 +10311,11 @@
     "dd_field_hint": "Worked out from {{from}}",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
+    "ff_title": "Phone layout",
+    "ff_note": "For site teams on a phone. Each switch is off until you turn it on, and only changes the layout on small screens.",
+    "ff_tab_bar": "Bottom tab bar (My Work, Approvals, Inbox, Sites and More)",
+    "ff_pull_refresh": "Pull down to refresh the page",
+    "ff_one_hand": "Put the + shortcuts in the middle of the bar (needs the tab bar)",
     "my_day_change_days": "Followed sites changed within (days)",
     "cf_title": "Calendar feed: more kinds of lines",
     "cf_note": "What else the personal calendar feed (ICS) carries besides planned work and permit expiry. Every kind is off by default and shows only your own rows. Saved with a reason and recorded in the settings history.",
