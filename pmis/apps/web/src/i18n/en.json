@@ -1613,6 +1613,8 @@
     "setup_mail_verified": "Mail sending verified with a test mail",
     "setup_system_health": "System health is OK",
     "setup_project_start": "Project start checklist complete",
+    "setup_security_alerts": "No open security alerts",
+    "setup_log_integrity": "The last log integrity check passed",
     "setup_toggle": "Show the setup checklist and attention marks",
     "setup_toggle_note": "Off by default. Shows what is still open on the Settings tabs. Read only, kept on this device.",
     "mode_show_advanced": "Show advanced tabs",

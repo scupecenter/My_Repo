@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useHealth } from '@/api/health';
-import { useMailStatus } from '@/api/logs';
+import { useIntegrityRuns, useMailStatus, useOpenAlertCount } from '@/api/logs';
 import { useHolidays, useStartChecklist } from '@/api/settings';
 
 /**
@@ -32,6 +32,7 @@ function Loader({ onItems }: { onItems: (items: SetupItem[]) => void }) {
   const health = useHealth(), mail = useMailStatus();
   const hol = useHolidays(new Date().getFullYear());
   const start = useStartChecklist();
+  const alerts = useOpenAlertCount(true), runs = useIntegrityRuns();
   const items: SetupItem[] = [];
   const sum = hol.data?.summary;
   if (sum) {
@@ -41,6 +42,9 @@ function Loader({ onItems }: { onItems: (items: SetupItem[]) => void }) {
   if (mail.data) items.push({ id: 'mail_verified', tab: 'alerts', section: 'mail', state: mail.data.state === 'verified' ? 'done' : mail.data.state === 'failing' ? 'attention' : 'todo' });
   if (health.data) items.push({ id: 'system_health', tab: 'data', section: 'health', state: health.data.status === 'ok' ? 'done' : 'attention' });
   if (start.data && start.data.total > 0) items.push({ id: 'project_start', tab: 'data', section: 'start', state: start.data.done >= start.data.total ? 'done' : 'todo' });
+  if (alerts.data !== undefined) items.push({ id: 'security_alerts', tab: 'security', section: 'alerts', state: alerts.data > 0 ? 'attention' : 'done' });
+  const lastRun = runs.data?.find((r) => r.status !== 'running');
+  if (lastRun) items.push({ id: 'log_integrity', tab: 'security', section: 'viewlog', state: lastRun.status === 'ok' ? 'done' : 'attention' });
   const key = JSON.stringify(items);
   useEffect(() => { onItems(JSON.parse(key) as SetupItem[]); }, [key, onItems]);
   return null;
