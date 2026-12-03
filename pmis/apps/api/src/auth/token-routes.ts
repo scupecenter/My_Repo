@@ -1,0 +1,31 @@
+/**
+ * What a personal API token (migration 0890) may call. Deny by default: a token only reads (GET and HEAD) on the scopes it carries. The token runs as its owner,
+ * so the database still decides what the owner may see; this list only narrows. Exports, downloads, files, people lists, messages and every write stay closed.
+ */
+export const TOKEN_SCOPE_PREFIXES: Record<string, readonly string[]> = {
+  'sites:read': ['/sites', '/site-master', '/site360'],
+  'registers:read': ['/registers', '/custom-registers'],
+  'dashboard:read': ['/dashboard', '/project-status'],
+  'reports:read': ['/reports'],
+  'warehouse:read': ['/warehouse'],
+  'as_built:read': ['/as-built'],
+};
+
+/** Parts of a read prefix that stay closed: file downloads, exports and anything that hands out a file. */
+const READ_DENY = /\/(download|downloads|export|exports|zip|files|documents\/[^/]+\/(download|content))(\/|$)/;
+
+export function tokenMayCall(scopes: readonly string[], method: string, path: string): boolean {
+  if (method !== 'GET' && method !== 'HEAD') return false;
+  if (READ_DENY.test(path)) return false;
+  return scopes.some((s) => (TOKEN_SCOPE_PREFIXES[s] ?? []).some((p) => path === p || path.startsWith(p + '/')));
+}
+
+export const TOKEN_PREFIX = 'pmt_';
+/** A token is pmt_ plus 43 characters of base64url (32 random bytes). */
+export const TOKEN_RE = /^pmt_[A-Za-z0-9_-]{43}$/;
+
+/** The route path without the API prefix and the query string, for tokenMayCall. */
+export function apiPath(originalUrl: string): string {
+  const noQuery = originalUrl.split('?')[0] ?? '';
+  return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/\/+$/, '') || '/';
+}
