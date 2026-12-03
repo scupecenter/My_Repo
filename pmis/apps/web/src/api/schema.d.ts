@@ -22921,6 +22921,9 @@ export interface components {
             field_trip?: boolean;
             vehicle_due?: boolean;
             pm_due?: boolean;
+            contract_end?: boolean;
+            lease_end?: boolean;
+            absence?: boolean;
         };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
