@@ -16745,7 +16745,7 @@ paths:
       tags: [settings]
       operationId: createInboundSource
       summary: Add an inbound source (off and in dry run)
-      description: 0.15.4084. `admin.settings` edit. Audited `inbound_source_save`. Body: code, label, register_key, record_type, site_id, field_map [{from,to}], enabled, dry_run, daily_cap, rate_per_min, ip_allowlist, reason.
+      description: "0.15.4084. `admin.settings` edit. Audited `inbound_source_save`. Body: code, label, register_key, record_type, site_id, field_map [{from,to}], enabled, dry_run, daily_cap, rate_per_min, ip_allowlist, reason."
       requestBody:
         required: true
         content:
@@ -16795,7 +16795,7 @@ paths:
       tags: [settings]
       operationId: addInboundKey
       summary: Create a signing key (the secret is shown once)
-      description: 0.15.4084. `admin.settings` edit. Returns key_id and secret ONCE (never again). At most 3 active keys per source: add the new key, switch the sender, revoke the old one.
+      description: "0.15.4084. `admin.settings` edit. Returns key_id and secret ONCE (never again). At most 3 active keys per source: add the new key, switch the sender, revoke the old one."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -16857,8 +16857,8 @@ paths:
     post:
       tags: [settings]
       operationId: previewInboundSource
-      summary: Test button: map a sample body, write nothing
-      description: 0.15.4084. `admin.settings` view. Body `{body: {...}}`.
+      summary: "Test button: map a sample body, write nothing"
+      description: "0.15.4084. `admin.settings` view. Body `{body: {...}}`."
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
