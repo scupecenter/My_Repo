@@ -71,7 +71,7 @@ export class SchedulesService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** GET /settings/schedules */
-  async get(_auth: AuthContext) {
+  async get() {
     await this.access.requireAdmin('admin.settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: HoursJson }[]>`SELECT job_hours_json() AS j`;
     return this.dto(r[0]!.j);
