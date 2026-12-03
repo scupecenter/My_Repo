@@ -1,6 +1,6 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 246 files, 1083 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 6, Components A). Remaining: 245 files, 1081 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
@@ -179,7 +179,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/logs/ActivityReport.tsx`: 1
 - `pages/logs/JobRuns.tsx`: 1
 
-### Components (79 files, 215 controls)
+### Components (78 files, 213 controls)
 
 - `components/RegisterFieldTypes.tsx`: 11
 - `components/SavedViews.tsx`: 9
@@ -212,7 +212,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/AccessRequestsPanel.tsx`: 2
 - `components/AssignmentPanels.tsx`: 2
 - `components/Comments.tsx`: 2
-- `components/DashboardShare.tsx`: 2
 - `components/DelayPeriods.tsx`: 2
 - `components/InlineCell.tsx`: 2
 - `components/PhotoField.tsx`: 2
@@ -230,13 +229,13 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `components/AuthShell.tsx`: 1
 - `components/BatchReview.tsx`: 1
 - `components/BulkSetFieldDialog.tsx`: 1
-- `components/CalendarFeedSection.tsx`: 1
 - `components/Combobox.tsx`: 1
 - `components/CommandPalette.tsx`: 1
 - `components/CompanyContactsDocuments.tsx`: 1
 - `components/CompanyOnboarding.tsx`: 1
 - `components/CustomFactorsSettings.tsx`: 1
 - `components/DashViewMenu.tsx`: 1
+- `components/DashboardShare.tsx`: 1
 - `components/DocumentsGrid.tsx`: 1
 - `components/EntityLocks.tsx`: 1
 - `components/FieldTripSection.tsx`: 1

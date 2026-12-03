@@ -69,7 +69,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
             ) : (
               <>
                 <div className="flex items-center gap-2">
-                  <input className="input w-full" dir="ltr" readOnly value={made.url} data-testid="dashshare-url" onFocus={(e) => e.target.select()} />
+                  <PlainInput type="text" code="dashshare-url" value={made.url} onChange={() => undefined} extra={{ className: 'input w-full', dir: 'ltr', readOnly: true, testid: 'dashshare-url', onFocus: (e) => e.currentTarget.select() }} />
                   <button
                     className="btn" data-testid="dashshare-copy" aria-label={t('dashshare.copy')}
                     onClick={() => void navigator.clipboard?.writeText(made.url).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); })}
