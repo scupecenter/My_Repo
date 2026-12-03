@@ -14,9 +14,9 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { limit } from '../ops/ops-limits';
 
 const EVERY_MS = 30_000;
-const TIMEOUT_MS = 10_000;
 
 /** True for an address a webhook must never reach: loopback, private, link-local, unspecified, multicast, carrier-grade NAT, unique-local. */
 export function isBlockedAddress(addr: string): boolean {
@@ -211,7 +211,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const res = await fetch(d.url, {
         method: "POST",
         redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(limit('outbound.timeout_seconds') * 1000),
         headers: { "content-type": "application/json", "x-gsdn-timestamp": ts, "x-gsdn-signature": `sha256=${signPayload(secret, ts, body)}` },
         body,
       });

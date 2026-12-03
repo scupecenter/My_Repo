@@ -10,6 +10,7 @@ import { parse } from '../common/zod';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
+import { limit } from '../ops/ops-limits';
 
 /** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
 export const UI_BRANDS = ['current', 'aljeel', 'executive', 'field', 'obsidian', 'sahara'] as const;
@@ -54,7 +55,6 @@ export interface UiPublicIdentityDto {
   favicon: { version: number; mime: UiAssetDto['mime'] } | null;
 }
 export const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
-const PUBLIC_LIMIT_PER_IP = 120;
 const PUBLIC_WINDOW_MS = 60_000;
 
 export const UI_LOGO_MAX_BYTES = 262144;
@@ -142,7 +142,7 @@ export class UiIdentityService {
   }
 
   private hitPublic(ip: string | null): void {
-    const wait = this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT_PER_IP, PUBLIC_WINDOW_MS);
+    const wait = this.limiter.hit(`ui-public:ip:${ip ?? 'unknown'}`, limit('public.per_ip_per_minute'), PUBLIC_WINDOW_MS);
     if (wait) throw problems.rateLimited(wait);
   }
 
