@@ -106,6 +106,23 @@ describe('register links (migration 0409)', () => {
   });
 });
 
+describe('link suggestions (migration 1625)', () => {
+  it('ranks the exact number first, then the same site, and returns at most three', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}S`.toUpperCase() });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO1`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO2`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO3`, order_status: 'Active' });
+    await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-SPO4`, order_status: 'Active' });
+    const j = (await db.query(`SELECT register_link_suggest('invoices', 'procurement_record_id', $1::uuid, $2) AS j`, [site.id, `${PREFIX}-SPO3`])).rows[0].j as { label: string; reason: string }[];
+    expect(j.length).toBeLessThanOrEqual(3);
+    expect(j[0]).toMatchObject({ reason: 'exact' });
+    expect(j[0]?.label).toContain(`${PREFIX}-SPO3`);
+    expect(j.slice(1).every((x) => x.reason === 'same_site' || x.reason === 'recent')).toBe(true);    await db.query('ROLLBACK');
+  });
+});
+
 describe('relations map of a site (migration 0859)', () => {
   it('counts the rows that hold a link and the ones that are broken, per declared link, for one site', async () => {
     await db.query('BEGIN');
@@ -261,6 +278,20 @@ describe('merged links resolve at read time (migration 1001)', () => {
     l = await linksOf(s2.id);
     expect(l).toHaveLength(3);
     for (const x of l) expect(x).toEqual({ field: 'procurement_order_id', state: 'no_access' });
+describe('save warnings (migration 1626, L7)', () => {
+  it('warns about an expired permit of the site for an order, stays quiet for other registers, and writes nothing', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}W`.toUpperCase() });
+    await db.query(
+      `INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry) VALUES ($1, $2, $3, 'Approved', '2020-01-01', '2020-12-31', true)`,
+      [site.id, REGION, `${PREFIX}-PT`]);
+    const before = (await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c;
+    const w = (await db.query(`SELECT register_save_warnings('procurement', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: { kind: string; permit_type?: string }[] };
+    expect(w.warnings.some((x) => x.kind === 'permit_expired' && x.permit_type === `${PREFIX}-PT`)).toBe(true);
+    const other = (await db.query(`SELECT register_save_warnings('invoices', $1::uuid, '{}'::jsonb) AS j`, [site.id])).rows[0].j as { warnings: unknown[] };
+    expect(other.warnings).toEqual([]);
+    expect((await db.query(`SELECT count(*)::int AS c FROM permit_records`)).rows[0].c).toBe(before);
     await db.query('ROLLBACK');
   });
 });
@@ -286,5 +317,14 @@ describe('merge follow in the related panel and the relations map (migration 190
     const m = (await db.query(`SELECT site_relations_map($1::uuid) AS j`, [site.id])).rows[0].j as { edges: { from: string; field: string; rows: number; resolved: number; merged: number; broken: number }[] };
     expect(m.edges.find((e) => e.from === 'issues' && e.field === 'procurement_order_id')).toMatchObject({ rows: 2, resolved: 0, merged: 1, broken: 1 });
     await db.query('ROLLBACK');
+describe('site chain links (migration 1081)', () => {
+  it('declares the five links, same site, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1081_site_chain_links.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links WHERE sort_order BETWEEN 1210 AND 1250 ORDER BY sort_order`);
+    expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['acquisition.permit_id', 'acquisition.rf_design_id', 'rf_design.acquisition_id', 'readiness_handover.as_built_id', 'readiness_handover.snag_record_id']);
+    expect(r.rows.every((x: { same_site: boolean; enforce: boolean }) => x.same_site && !x.enforce)).toBe(true);    await db.query('ROLLBACK');
   });
 });
