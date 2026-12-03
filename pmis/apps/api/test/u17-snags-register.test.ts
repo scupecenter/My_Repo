@@ -22,3 +22,15 @@ describe('snags as a register, first slice (4816)', () => {
     expect((await db.query(`SELECT enabled, is_active, module_key FROM register_definitions WHERE register_key = 'snags'`)).rows).toEqual([{ enabled: false, is_active: false, module_key: 'quality' }]);
   });
 });
+
+describe('snags Matrix cells copied from quality (4826)', () => {
+  it('every global quality cell has a snags twin with the same rule and the same assignees, and no snags cell exists without a quality cell', async () => {
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+    expect((await db.query(`SELECT * FROM snag_cells_parity()`)).rows).toEqual([]);
+    await db.query('ROLLBACK');
+    const extra = await db.query(`SELECT count(*)::int AS n FROM matrix_cells s WHERE s.register_key = 'snags' AND NOT EXISTS (SELECT 1 FROM matrix_cells q WHERE q.register_key = 'quality' AND q.level = s.level AND q.region_id IS NOT DISTINCT FROM s.region_id)`);
+    expect(extra.rows[0].n).toBe(0);
+  });
+});

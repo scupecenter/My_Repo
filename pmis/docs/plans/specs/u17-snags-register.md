@@ -15,3 +15,6 @@ No new permission key, role or access widening. The snag tables, routes, screens
 3. Photos as photo slots (spec-photo-slots), snag_types as record types.
 4. Approval through the level engine in place of snags/{id}/review and approve; `snag_level_voters` mapped to level actors.
 5. Routes and screens switched over; the old tables retired in a later reviewed change.
+
+## Step 3 (migration 4826): Matrix cells
+The global cells of the row 'quality' are copied to the row 'snags' (same level, rule and assignees; per-region cells are not copied). The register is still off, so nothing uses them. snag_cells_parity() is the check. Same holders as the existing quality rights: no key, no role, no widening. Not built in this branch and why: the copy of the snags rows into register_records (it needs the snag state, level and voter mapping run against a real database, which this environment cannot do), photo slots, snag_types as record types, approval through the level engine, and the route and screen switch; the register stays switched off until they exist and a parity run is empty.
