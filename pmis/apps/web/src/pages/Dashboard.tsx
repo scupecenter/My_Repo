@@ -11,8 +11,8 @@ import { ScreenSettingsLink } from "@/components/ScreenSettingsLink";
 import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { streamName } from "@/lib/streams";
-import { effectiveLayout, effectiveSpan, orderedVisible, type TabLayout } from "./dashboardLayout";
-import { CardFrame, DashboardWidgets } from "./dashboardWidgets";
+import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
+import { DashboardWidgets } from "./dashboardWidgets";
 import { CardPinToggle } from "./dashboardCardPins";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { SavedViews } from "@/components/SavedViews";
@@ -29,7 +29,7 @@ import { DASH_VIEW_EMPTY } from "./dashboardShared";
 
 export function Dashboard() {
   const ctx = useDashCtx();
-  const { gate, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, nav, sp, dashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedCodes, widthDraft, setWidthDraft, customizing, setCustomizing, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, pd, dashPrint, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, byCode, ms, regionName, ps, spiTone, gapTone, fc, basis, basisNote, mileKpi, printFilter, errorView, loadingView, nodes, pipeSetting, pipeStyle, q, tab } = ctx;
+  const { gate, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, nav, sp, dashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedCodes, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, pd, dashPrint, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, byCode, ms, regionName, ps, spiTone, gapTone, fc, basis, basisNote, mileKpi, printFilter, errorView, loadingView, nodes, pipeSetting, pipeStyle, q, tab } = ctx;
   if (ctx.loadingView) return ctx.loadingView;
   if (ctx.errorView) return ctx.errorView;
   return (
@@ -401,9 +401,6 @@ export function Dashboard() {
             Object.entries(myLayouts.data ?? {}).map(([k, v]) => [k, v.version]),
           )}
           global={dashSettings.data.tabs}
-          draftWidths={widthDraft}
-          onDraftWidths={setWidthDraft}
-          onOpenChange={setCustomizing}
         />
       )}
       {d && d.headline.sites_total === 0 && (
@@ -425,16 +422,9 @@ export function Dashboard() {
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-6" data-testid="dash-card-grid">
           {orderBlocks(
             effectiveLayout(tab, myLayouts.data, dashSettings.data?.tabs),
             dashboardCards(ctx),
-            {
-              widths: widthDraft ?? myLayouts.data?.[tab]?.widths,
-              editing: customizing,
-              labelOf: Object.fromEntries((dashSettings.data?.catalogue.cards ?? []).map((c) => [c.code, (i18n.language === "ar" && c.label_ar) || c.label_en])),
-              onSpan: (code, n) => setWidthDraft({ ...(widthDraft ?? myLayouts.data?.[tab]?.widths ?? {}), [code]: n }),
-            },
             (code) =>
               code === "pinned_cards" ? null : (
                 <CardPinToggle
@@ -443,55 +433,48 @@ export function Dashboard() {
                 />
               )
           )}
-          </div>
         </>
       )}
     </div>
   );
 }
 
-/** Item 12 (0.15.241): the region health card — the current-week Weekly-status health of every visible region, with the missing-update flag. */
 /** F20: the dashboard blocks of one tab in the order and visibility of the saved settings (a block the layout hides is not rendered). */
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
-  frame: { widths: Record<string, number> | undefined; editing: boolean; labelOf: Record<string, string>; onSpan: (code: string, span: number) => void },
   pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
-  const half = layout?.half ?? [];
+  const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
-  const spanFor = (code: string) => effectiveSpan(frame.widths, half, code);
-  // One width model: a card spans 2, 3, 4 or 6 of the 6 columns; DB-R half-width cards are spans of 3 and a section heading spans the row. Without half cards,
-  // spans or headings the blocks render as before, each in its frame.
-  const grouped = codes.some((c) => half.includes(c) || sections[c]);
-  const cards = codes.map((code) => {
-    const frameEl = (
-      <CardFrame key={code} code={code} label={frame.labelOf[code] ?? code} span={spanFor(code)} editing={frame.editing} onSpan={(n) => frame.onSpan(code, n)}>
-        {blocks[code]}
-      </CardFrame>
-    );
-    const framed = pinFor ? (
-      <div key={code} className="relative">
-        {pinFor(code)}
-        {frameEl}
-      </div>
-    ) : (
-      frameEl
-    );
-    if (!grouped) return framed;
-    return (
-      <Fragment key={code}>
-        {sections[code] && (
-          <h2 className="mt-2 text-lg font-semibold md:col-span-6" data-testid={`dash-section-${code}`}>
-            {sections[code]}
-          </h2>
-        )}
-        <div className="contents" data-testid={`dash-cell-${code}`} data-width={spanFor(code) === 6 ? "full" : "half"}>
-          {framed}
+  // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
+  if (!codes.some((c) => half.has(c) || sections[c]))
+    return codes.map((code) =>
+      pinFor ? (
+        <div key={code} className="relative">
+          {pinFor(code)}
+          {blocks[code]}
         </div>
-      </Fragment>
+      ) : (
+        <Fragment key={code}>{blocks[code]}</Fragment>
+      ),
     );
-  });
-  return grouped ? [<div key="half-grid" className="contents" data-testid="dash-half-grid">{cards}</div>] : cards;
+  return [
+    <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
+      {codes.map((code) => (
+        <Fragment key={code}>
+          {sections[code] && (
+            <h2 className="mt-2 text-lg font-semibold md:col-span-2" data-testid={`dash-section-${code}`}>
+              {sections[code]}
+            </h2>
+          )}
+          <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {pinFor?.(code)}
+            {blocks[code]}
+          </div>
+        </Fragment>
+      ))}
+    </div>,
+  ];
 }

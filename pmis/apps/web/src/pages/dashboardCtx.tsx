@@ -70,8 +70,6 @@ export function useDashCtx() {
   // DB-N: the cards the caller (or the global layout) has listed in the tab's saved order; only those show a no-access line when withheld
   const savedLayout = myLayouts.data?.[tab] ?? dashSettings.data?.tabs?.[tab];
   const savedCodes = new Set<string>(savedLayout?.order ?? []);
-  const [widthDraft, setWidthDraft] = useState<Record<string, number> | null>(null);
-  const [customizing, setCustomizing] = useState(false);
   const rag = useProgressRag().data?.items;
   const q: DashboardQuery = {
     ref_date: sp.get("ref_date") ?? "",
@@ -594,7 +592,7 @@ export function useDashCtx() {
     { label: t("dash.print_compare"), value: cmp ? t(`dash.compare.${cmp}`) : "" },
   ]);
 
-  return { gate, numFmt, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, dashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedLayout, savedCodes, widthDraft, setWidthDraft, customizing, setCustomizing, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, prevDash, pd, dashPrint, dashKb, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, bump, cmpKey, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, paretoTexts, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, loadingView, errorView, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, regionRow, regionLabel, printFilter, loadingView, errorView, nodes, pipeSetting, pipeStyle, q, tab };
+  return { gate, numFmt, t, i18n, ar, emptyCfg, issuesBy, setIssuesBy, toast, nav, sp, setSp, me, dashPrefs, today, userId, tabsAllowed, dashSettings, myLayouts, savedLayout, savedCodes, rag, cmp, barSticky, setBarSticky, advTree, refDate, dash, d, prevDash, pd, dashPrint, dashKb, cmpAll, cmpChip, prevRegion, prevStream, extras, ops, issuesTrend, sparks, snaps, psByPhase, exporting, setExporting, linkCopied, setLinkCopied, format, setFormat, shareOpen, setShareOpen, preview, setPreview, pipeDefault, canExport, setParam, defFilter, bump, cmpKey, selectTab, activeFilters, name, sites, doExport, statusRing, streamBars, slaBars, ownerBars, catPareto, reasonPareto, paretoTexts, catBars, reasonBars, trendBars, delayBars, gauge, delayLabel, loadingView, errorView, byCode, ms, regionName, ps, spiValue, spiTone, gapTone, fc, basis, basisNote, mileKpi, regionRow, regionLabel, printFilter, loadingView, errorView, nodes, pipeSetting, pipeStyle, q, tab };
 }
 
 export type DashCtx = ReturnType<typeof useDashCtx>;

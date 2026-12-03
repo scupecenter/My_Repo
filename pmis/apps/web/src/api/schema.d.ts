@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -28620,21 +28620,6 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
-                /**
-                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
-                 * @enum {string}
-                 */
-                migrations: "ok" | "behind" | "unmanaged" | "unknown";
-                /**
-                 * @description The document store is writable (local disk) or the bucket answers (S3).
-                 * @enum {string}
-                 */
-                storage: "ok" | "failing" | "unknown";
-                /**
-                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
-                 * @enum {string}
-                 */
-                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -29254,10 +29239,6 @@ export interface components {
             sections?: {
                 [key: string]: string;
             };
-            /** @description 0.15.862: columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry is full. */
-            widths: {
-                [key: string]: 2 | 3 | 4 | 6;
-            };
             version: number;
         };
         /** @description 0.15.585: the tabs the caller customised; a tab that is absent follows the global layout. */
@@ -29308,10 +29289,6 @@ export interface components {
             };
             /** @description The version read with the layout; 0 for a tab not customised yet. */
             version: number;
-            /** @description 0.15.862: optional, absent keeps the stored widths. Columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry is full. */
-            widths?: {
-                [key: string]: 2 | 3 | 4 | 6;
-            };
         };
         UserDashboardLayoutSaved: {
             /** @enum {string} */
@@ -29322,19 +29299,11 @@ export interface components {
             sections?: {
                 [key: string]: string;
             };
-            /** @description 0.15.862: columns a card spans on the 6 column grid (2 third, 3 half, 4 two thirds, 6 full). A card without an entry is full. */
-            widths: {
-                [key: string]: 2 | 3 | 4 | 6;
-            };
             version: number;
         };
         UserDashboardTemplateTab: {
             order: string[];
             hidden: string[];
-            /** @description 0.15.862: optional card widths (columns of the 6 column grid). */
-            widths?: {
-                [key: string]: 2 | 3 | 4 | 6;
-            };
         };
         /** @description 0.15.585: the tab layouts of a template; a tab it omits keeps the global layout when applied. */
         UserDashboardTemplateLayouts: {
