@@ -1,5 +1,3 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
@@ -244,7 +242,6 @@ function Layout() {
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
-      <ChangePreviewSwitch />
       <div className="mt-3 flex flex-col gap-4 md:flex-row">
         <aside className="w-full shrink-0 space-y-3 md:w-56" data-testid="settings-aside">
           {!onHome && <SettingsSearch />}
@@ -259,19 +256,6 @@ function Layout() {
           <Fragment key={epoch}><Outlet /></Fragment>
           {!onSecurity && <SettingsSaveBar onDiscard={() => { rec.current?.clear(); setEpoch((n) => n + 1); }} getRecorded={() => rec.current?.list() ?? []} />}
         </div>
-      </div>    </div>
-  );
-}
-
-/** Star or unstar the open section: starred sections are listed on the start page. Personal, kept on the server. */
-function StarSection({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const [stars, toggle] = useSettingsStars();
-  const on = stars.includes(id);
-  return (
-    <button type="button" className="btn mb-3 px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
-      <Star size={12} aria-hidden className={`me-1 inline ${on ? 'fill-current' : ''}`} />{t(on ? 'settings.unstar' : 'settings.star')}
-    </button>
       </div>
     </div>
   );
