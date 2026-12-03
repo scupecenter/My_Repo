@@ -77,6 +77,7 @@ export class FileLimitsService implements OnModuleInit, OnModuleDestroy {
 
   /** GET /settings/file-limits */
   async get(_auth: AuthContext) {
+  async get() {
     await this.access.requireAdmin('admin.settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: LimitsJson }[]>`SELECT file_limits_json() AS j`;
     return this.dto(r[0]!.j);

@@ -11,6 +11,7 @@ import { IntegrityService } from '../logs/integrity.service';
 import { applyJobHours, JOB_HOUR_DEFAULTS, RUN_NOW_CODES, type RunNowCode } from './job-hours';
 import { JOB_LATE_DEFAULTS, type JobLateState } from './job-late';
 import { jobHoursPutSchema, jobLatePutSchema, runNowSchema } from './schedules.schema';
+import { jobHoursPutSchema, runNowSchema } from './schedules.schema';
 
 interface HoursJson {
   daily: number;
@@ -94,6 +95,7 @@ export class SchedulesService implements OnModuleInit, OnModuleDestroy {
 
   /** GET /settings/schedules */
   async get(_auth: AuthContext) {
+  async get() {
     await this.access.requireAdmin('admin.settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: HoursJson }[]>`SELECT job_hours_json() AS j`;
     return this.dto(r[0]!.j);

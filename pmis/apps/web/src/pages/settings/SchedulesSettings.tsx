@@ -4,6 +4,9 @@ import { Link } from "react-router-dom";
 import { useJobRegistry } from "@/api/jobRegistry";
 import { useJobLateAfter, useRunNow, useSchedules, useSetJobLateAfter, useSetSchedules, type JobLateAfterInput, type RunNowCode, type SchedulesInput } from "@/api/schedules";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { useRunNow, useSchedules, useSetSchedules, type RunNowCode, type SchedulesInput } from "@/api/schedules";
+import { errText, FormDialog } from "@/components/FormDialog";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
@@ -33,6 +36,7 @@ export function SchedulesSettings() {
   const [lateOpen, setLateOpen] = useState(false);
   const errs = fieldErrors(save.error);
   const lateErrs = fieldErrors(lateSave.error);
+  const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="schedules-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="schedules-loading" />;
   const s = q.data;
@@ -122,6 +126,7 @@ export function SchedulesSettings() {
           </tbody>
         </table>
       </section>
+      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t("ui.guard_settings")} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="schedules-dialog" title={t("schedules.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } })} />
