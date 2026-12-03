@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegisterDefs } from '@/api/registers';
 import { useAutomationRules, useAutomationBuilder, useSaveAutomationBuilder, useAutomationLog, useLinkTriggers, useSaveAutomationRule, useDeleteAutomationRule, usePreviewAutomationRule, type AutomationRule, type AutomationRuleInput, type AutomationBuilderInput } from '@/api/settings';
-import { useAutomationRules, useAutomationLog, useLinkTriggers, useSaveAutomationRule, useDeleteAutomationRule, usePreviewAutomationRule, type AutomationRule, type AutomationRuleInput } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
@@ -60,9 +59,6 @@ export function AutomationRules() {
   return <section className="space-y-4" data-testid="automation-rules">
     <header><h2 className="text-lg font-semibold">{tr('title')}</h2><p className="text-sm text-mute">{tr('intro')}</p><p className="text-xs text-mute">{tr('hourly')}</p></header>
     {switchPanel}
-  if (!q.data) return <QueryFallback queries={[q]} testid="automation-loading" />;
-  return <section className="space-y-4" data-testid="automation-rules">
-    <header><h2 className="text-lg font-semibold">{tr('title')}</h2><p className="text-sm text-mute">{tr('intro')}</p></header>
     <div className="grid gap-4 xl:grid-cols-[minmax(15rem,1fr)_minmax(0,2fr)]">
       <aside className="space-y-2">
         <button className="btn" type="button" onClick={reset}>{tr('new')}</button>
@@ -96,7 +92,6 @@ export function AutomationRules() {
               <button className="btn" type="button" onClick={() => patch({ when: draft.when.filter((_, n) => n !== i) })}>{tr('remove')}</button>
             </div>)}
             <button className="btn" type="button" disabled={draft.when.length >= builder.data.max_clauses || !draft.register_key} onClick={() => patch({ when: [...draft.when, { field: '', op: 'eq', value: '' }] })}>{tr('addClause')}</button><p className="text-xs text-mute">{tr('valuesHelp')}</p>
-            <button className="btn" type="button" disabled={draft.when.length >= 10 || !draft.register_key} onClick={() => patch({ when: [...draft.when, { field: '', op: 'eq', value: '' }] })}>{tr('addClause')}</button><p className="text-xs text-mute">{tr('valuesHelp')}</p>
           </fieldset>
           <fieldset className="space-y-3"><legend className="font-semibold">{tr('then')}</legend>
             {draft.actions.map((a, i) => { const params = a.params as Record<string, unknown>; const param = (k: string, v: unknown) => action(i, { ...a, params: { ...params, [k]: v } }); return <div key={i} className="space-y-2 rounded border border-line p-3">
