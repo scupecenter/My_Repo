@@ -52,7 +52,7 @@ export class DataQualityService {
     return (await this.db.tx.$queryRaw<{ r: DataQualitySettingsDto }[]>(sql))[0]!.r;
   }
 
-  /** 4082: the settings that point at something that no longer exists (read only, a settings viewer; the rows name the setting and the problem, never data). */
+  /** 4083: the settings that point at something that no longer exists (read only, a settings viewer; the rows name the setting and the problem, never data). */
   async settingsHealth(): Promise<{ rows: { area: string; ref: string; problem: string }[] }> {
     await this.access.requireAdmin('settings', 'view');
     const r = (await this.db.tx.$queryRaw<{ j: { area: string; ref: string; problem: string }[] }[]>(Prisma.sql`SELECT settings_reference_health() AS j`))[0]!.j;

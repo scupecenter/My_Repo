@@ -45,7 +45,7 @@ describe('data quality settings (0476)', () => {
   });
 });
 
-describe('settings reference health (4082)', () => {
+describe('settings reference health (4083)', () => {
   it('returns a list of area, ref and problem only, and writes nothing', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);

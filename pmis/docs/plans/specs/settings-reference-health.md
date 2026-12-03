@@ -1,5 +1,5 @@
 # Settings reference health check (links review gap 8, with 37, 38 and 41)
-Status: built in this PR. Additive and read only. No table, column, trigger, setting or permission key. Migration 4082 adds one STABLE function.
+Status: built in this PR. Additive and read only. No table, column, trigger, setting or permission key. Migration 4083 adds one STABLE function.
 
 ## Why
 Several settings are checked only when saved. Later a field is hidden, a register retired, a role removed, and the setting points at nothing and does nothing, silently. An alert rule aimed at a misspelled module notifies nobody.

@@ -293,4 +293,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 
 - 2026-12-03 (links review gap 1, contract 0.15.4080, no migration): related records for a user, a cluster and a region (`GET /entities/{kind}/{id}/related`, read only, same module and region checks). Spec `docs/plans/specs/related-kinds.md`.
-- 2026-12-03 (links review gap 8, migration 4082, contract 0.15.4081): settings reference health. Read only function and GET /reports/settings-health, button in Settings > Data > Quality. Spec docs/plans/specs/settings-reference-health.md.
+- 2026-12-03 (links review gap 8, migration 4083, contract 0.15.4081): settings reference health. Read only function and GET /reports/settings-health, button in Settings > Data > Quality. Spec docs/plans/specs/settings-reference-health.md.

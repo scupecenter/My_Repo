@@ -1,5 +1,5 @@
--- 4082_settings_reference_health (links review gap 8, with 37, 38 and 41): a read only check of the settings that point at something by name.
--- Mirror: apps/api/prisma/migrations/4082_settings_reference_health/migration.sql (kept identical).
+-- 4083_settings_reference_health (links review gap 8, with 37, 38 and 41): a read only check of the settings that point at something by name.
+-- Mirror: apps/api/prisma/migrations/4083_settings_reference_health/migration.sql (kept identical).
 -- Additive. No table, no column, no trigger, no setting, no permission key. One STABLE function; it writes nothing.
 -- Why: these settings are validated only when they are saved. Later a field is hidden, a register is retired, a role is removed, and the setting points at nothing
 -- and does nothing, silently. The function lists each such reference with the area, what it points at and the problem. It never returns record data.
@@ -95,4 +95,4 @@ $$;
 ALTER FUNCTION public.settings_reference_health() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.settings_reference_health() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.settings_reference_health() TO pmis_definer, pmis_app;
-COMMENT ON FUNCTION public.settings_reference_health() IS '4082: read only list of settings that point at a field, register, module, role, group or user that no longer exists. Writes nothing.';
+COMMENT ON FUNCTION public.settings_reference_health() IS '4083: read only list of settings that point at a field, register, module, role, group or user that no longer exists. Writes nothing.';
