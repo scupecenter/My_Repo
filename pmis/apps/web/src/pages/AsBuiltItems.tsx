@@ -2,7 +2,6 @@ import { Plus } from 'lucide-react';
 import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
 import type { AsBuiltItem } from '@/api/types';
@@ -73,7 +72,7 @@ export function AsBuiltItems() {
           <option value="">{t('asb.all_sections')}</option><option value="cw">{t('asb.cw')}</option><option value="te">{t('asb.te')}</option>
         </select>
         <div className="flex items-center gap-2 text-sm"><Switch data-testid="asb-show-inactive" checked={inactive} onChange={(e) => setInactive(e.target.checked)} label={t('wh.show_inactive')} /></div>
-        <Link className="btn ms-auto" to="/registers/as_built">{t('asb.back')}</Link>
+        <Button className="ms-auto" to="/registers/as_built">{t('asb.back')}</Button>
         {admin && <Button priority="primary" data-testid="asb-new" onClick={() => open({ mode: 'new' })}><Plus size={16} />{t('wh.new_item')}</Button>}
       </div>
       <div className="card overflow-x-auto">
