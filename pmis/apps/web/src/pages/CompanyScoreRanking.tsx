@@ -7,7 +7,6 @@ import { useContractorPerformance } from '@/api/settings';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
 import { CompanyScoreReport } from '@/components/CompanyScoreReport';
 import { bestFirst, scoreTone, tradeSummary, typeSummary } from '@/lib/companyScoreGroups';
-import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
 import { MonthRanking } from '@/components/ScoreHistory';
 
 const VIEW_KEY = 'pmis.companyScoreView';
