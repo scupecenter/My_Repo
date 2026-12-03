@@ -136,6 +136,9 @@ export type FieldForms = S['FieldForms'];
 export type FieldFormKind = S['FieldFormKind'];
 export type FieldFormField = S['FieldFormField'];
 export type FieldFormSubmission = S['FieldFormSubmission'];
+export type CapacityPlanSettings = S['CapacityPlanSettings'];
+export type CapacityPlan = S['CapacityPlan'];
+export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
@@ -309,3 +312,4 @@ export type ApiToken = S['ApiToken'];
 
 export type SiteStageTimes = S['SiteStageTimes'];
 export type StageTimesReport = S['StageTimesReport'];
+export type SiteCompare = S['SiteCompare'];
