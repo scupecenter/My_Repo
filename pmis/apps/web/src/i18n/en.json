@@ -11576,6 +11576,7 @@
     "legend": "Solid: completed. Light: in progress. Red: on hold. Grey: not started."
   },
   "requests": {
+    "source_unavailable": "source unavailable",
     "title": "Requests",
     "back": "Back to Approvals",
     "note": "Requests from every part of the system that wait for your decision, oldest first. You see only the kinds you may decide. Each one is decided on its own screen.",

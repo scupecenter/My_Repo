@@ -18189,9 +18189,12 @@ export interface components {
         /** @description 0.15.4385. Requests waiting for a decision. */
         PendingDecisions: {
             items: components["schemas"]["PendingDecision"][];
+            /** @description True total of open requests per kind (not capped by `limit`). */
             counts: {
                 [key: string]: number;
             };
+            /** @description Kinds whose source failed with an unexpected error (logged); the screen shows "source unavailable" for them. A kind the caller may not read is absent, not listed here. */
+            unavailable: string[];
         };
         PendingDecision: {
             /** @enum {string} */

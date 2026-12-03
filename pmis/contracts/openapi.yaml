@@ -27402,12 +27402,16 @@ components:
     PendingDecisions:
       description: '0.15.4385. Requests waiting for a decision.'
       type: object
-      required: [items, counts]
+      required: [items, counts, unavailable]
       properties:
         items:
           type: array
           items: {$ref: '#/components/schemas/PendingDecision'}
-        counts: {type: object, additionalProperties: {type: integer}}
+        counts: {type: object, additionalProperties: {type: integer}, description: 'True total of open requests per kind (not capped by `limit`).'}
+        unavailable:
+          type: array
+          description: 'Kinds whose source failed with an unexpected error (logged); the screen shows "source unavailable" for them. A kind the caller may not read is absent, not listed here.'
+          items: {type: string}
     PendingDecision:
       type: object
       required: [kind, ref, title, requester_id, requester_name, requested_at, door]
