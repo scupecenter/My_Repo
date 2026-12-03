@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EChart, type Palette } from "@/components/EChart";
 import { useActivityCalendar } from "@/api/dashboard";
+import { Button } from "@/components/ui";
 import { Card, num } from "./dashboardBits";
 
 const KEYS = ["deliveries", "approvals", "issues"] as const;
@@ -34,9 +35,9 @@ export function ActivityCalendarCard() {
         <>
           <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={t("dash.activity.title")}>
             {shown.map((k) => (
-              <button key={k} type="button" aria-pressed={active === k} data-testid={`dash-activity-${k}`} className={`btn ${active === k ? "btn-primary" : ""}`} onClick={() => setKey(k)}>
+              <Button key={k} aria-pressed={active === k} data-testid={`dash-activity-${k}`} priority={active === k ? "primary" : "secondary"} onClick={() => setKey(k)}>
                 {t(`dash.activity.${k}`)}: <span className="tnum">{num(data.totals[k])}</span>
-              </button>
+              </Button>
             ))}
           </div>
           <EChart build={build} height={170} label={t("dash.activity.label")} testid="dash-activity-chart" />
