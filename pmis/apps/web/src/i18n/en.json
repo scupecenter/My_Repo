@@ -1762,6 +1762,7 @@
     "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
     "section_alerts_overview": "Overview",
+    "section_registers_warehouse-lots": "Warehouse lots",
     "section_alerts_policy": "Notification policy",
     "section_alerts_threads": "Comment threads",
     "section_alerts_push": "Web push",
@@ -3388,6 +3389,7 @@
     "locked_doc": "Locked"
   },
   "wh": {
+    "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",
     "tab_gate": "Gate log",
     "tab_demand": "Demand",
     "gate_note": "Every time a posted delivery or return note passes the gate of its site, it is logged here.",
@@ -7884,6 +7886,24 @@
     "failed_parts_one": "{{count}} part was staged before it stopped; it is listed in the batches.",
     "failed_parts_other": "{{count}} parts were staged before it stopped; they are listed in the batches.",
     "done": "The file was checked. Open the batch of each part."
+  },
+  "whlots": {
+    "title": "Warehouse lots",
+    "note": "Lots with an expiry date per lot, and first-expiry-first. Off until you turn it on. While it is off the warehouse screens show nothing about lots. Nothing is deleted, no permission changes. You can turn it off again at any time.",
+    "enabled": "Track lots and expiry per lot",
+    "hint": "On: a receipt line (packing list or opening stock) and a delivery note line can carry lots with their expiry dates. The stock is read per lot, the expiry radar notices lots, and a delivery note is suggested the oldest expiry first.",
+    "enabled_note": "Item totals do not change. Lots are optional on every line: a line without lots works as before.",
+    "never": "Never changed: lots are off.",
+    "readonly": "Only a System Admin can change this option.",
+    "confirm": "Warehouse lots: {{state}}. Your password is asked again and the change is written to the audit log.",
+    "stock_title": "Stock per lot",
+    "stock_hint": "The lots a posted receipt brought, minus the lots delivery notes took. The oldest expiry is listed first.",
+    "stock_note": "Oldest expiry first. Issue from the top of the list first.",
+    "lot": "Lot",
+    "expiry": "Expiry",
+    "no_expiry": "No date",
+    "expired": "Expired",
+    "soon": "Within 30 days"
   },
   "locks": {
     "on": "Locks: on",

@@ -117,7 +117,6 @@ export function SupplierReturns() {
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
   const ok = f.item_id !== '' && Number(f.qty) > 0 && (f.supplier.trim() !== '' || f.party !== '');
 
-  const ok = f.item_id !== '' && Number(f.qty) > 0 && f.supplier.trim() !== '';
   const vendors = useRegionVendors(add);
   const sites = useSites({ q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' }, add);
   // Item 10d: pre-fill the supplier from the region vendor of the stock row's site; with no site match, the single configured vendor fills it. The field stays editable, and a manual edit is never overwritten.

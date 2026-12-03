@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import { db, viewer } from './db';
 import { guard, page, problem } from './handlers';
+import { whLotsEnabled } from './handlers.settings';
 import { uid } from './ids';
 import { SITE_COUNT, siteIndex, siteMeta } from './sites';
 import { dispatchOf } from './warehouseData';
@@ -34,6 +35,15 @@ const itemCols: MockCol[] = [];
 /** 0565: the entity locks of the Warehouse and the Daily Plan (in memory, reset with the module). */
 const ENT_LOCKS: { id: string; kind: string; target_id: string; reason: string; locked_at: string; locked_by: string | null; label: string | null }[] = [];
 const ENT_COLS: { id: string; kind: string; field: string; reason: string; locked_at: string; locked_by: string | null }[] = [];
+
+/** The lots of the first stock item, oldest expiry first (a lot without a date last). */
+const mockLots = () => {
+  const s = W().stock[0];
+  if (!s) return [];
+  const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const row = (lot_no: string, expiry_date: string | null, on_hand: number, reserved: number) => ({ item_id: s.item_id, item_code: s.item_code, item_name: s.item_name, uom: s.uom ?? null, lot_no, expiry_date, on_hand, reserved, available: on_hand - reserved });
+  return [row('L-OLD', day(12), 10, 0), row('L-NEW', day(200), 40, 5), row('L-NODATE', null, 3, 0)];
+};
 
 export const warehouseHandlers = [
   http.get(`${B}/entity-locks`, ({ request }) => {
@@ -164,6 +174,19 @@ export const warehouseHandlers = [
     const g = guard(); if (g) return g;
     const q = new URL(request.url).searchParams.get('q') ?? '';
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
+  }),
+  // Contract 0.15.3822: the stock per lot (oldest expiry first) and the first-expiry-first suggestion. Nothing is listed while the option is off.
+  http.get(`${B}/warehouse/stock/lots`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: whLotsEnabled(), items: whLotsEnabled() ? mockLots() : [] });
+  }),
+  http.get(`${B}/warehouse/lots/suggest`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const qty = Number(new URL(request.url).searchParams.get('qty'));
+    if (!whLotsEnabled()) return HttpResponse.json({ enabled: false, allocations: [], short: qty });
+    let left = qty; const allocations: { lot_no: string; expiry_date: string | null; qty: number }[] = [];
+    for (const l of mockLots()) { if (left <= 0) break; const take = Math.min(left, l.available); if (take > 0) { allocations.push({ lot_no: l.lot_no, expiry_date: l.expiry_date, qty: take }); left -= take; } }
+    return HttpResponse.json({ enabled: true, allocations, short: left });
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
   http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({
@@ -345,10 +368,27 @@ export const warehouseHandlers = [
   }),
   http.post(`${B}/warehouse/movements`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json()) as { record_type?: string; site_id?: string; reason?: string; remark?: string; lines?: { item_id: string; qty: number }[] };
-    const rb = bad(b); if (rb) return rb;
+    const b = (await request.json()) as { record_type?: string; site_id?: string; reason?: string; remark?: string; doc_no?: string; lines?: { item_id: string; qty: number; lots?: { lot_no: string; expiry_date?: string | null; qty: number }[] }[] };
     const isRN = b.record_type === 'te_rn' || b.record_type === 'cw_rn';
-    if (!isRN && b.record_type !== 'te_dn' && b.record_type !== 'cw_dn') return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'invalid' }] });
+    const isNote = isRN || b.record_type === 'te_dn' || b.record_type === 'cw_dn';
+    // Contract 0.15.3822: a receipt (PL or OPEN); a line may carry lots while the lots option is on (422 lots_off otherwise), adding up to at most the line quantity.
+    if (b.record_type === 'pl' || b.record_type === 'open') {
+      if (!admin()) return problem(403, 'forbidden', 'Not allowed');
+      const rlines = b.lines ?? [];
+      if (!rlines.length) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/lines', code: 'required' }] });
+      for (const [i, l] of rlines.entries()) {
+        if (l.lots?.length && !whLotsEnabled()) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/lots`, code: 'lots_off' }] });
+        if ((l.lots ?? []).reduce((a2, x) => a2 + x.qty, 0) > l.qty) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: `/lines/${i}/lots`, code: 'out_of_range' }] });
+      }
+      const rn = W().movements.length + 1;
+      const rmvt = { id: uid(`wh-rc-${rn}`), doc_no: b.doc_no ?? `${(b.record_type ?? 'pl').toUpperCase()}-WH-2026-${String(rn).padStart(4, '0')}`, record_type: b.record_type, kind: 'receipt', status: 'pending', site_id: null, site_code: null, register_record_id: uid(`wh-rc-rec-${rn}`), reserved: false, version: 1, doc_no_locked: false, sequence_key: null, doc_date: '2026-11-04',
+        lines: rlines.map((l) => ({ item_id: l.item_id, item_code: W().stock.find((x) => x.item_id === l.item_id)?.item_code ?? '', qty: l.qty, lots: l.lots ?? [] })), created_by: { id: uid('user-pm'), display_name: 'Demo User 01' }, created_at: new Date().toISOString(), posted_at: null,
+      } as never as (typeof W extends () => infer R ? R : never)['movements'][number];
+      W().movements.push(rmvt);
+      return HttpResponse.json(rmvt, { status: 201 });
+    }
+    if (!isNote) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/record_type', code: 'invalid' }] });
+    const rb = bad(b); if (rb) return rb;
     if (!b.site_id) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/site_id', code: 'required', message: 'A delivery or return note needs a site.' }] });
     const lines = b.lines ?? [];
     if (!lines.length) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/lines', code: 'required' }] });

@@ -602,6 +602,11 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
+  // Contract 0.15.3822 (migration 3822; apps/api: warehouse): the warehouse lots option, the stock per lot and the first-expiry-first suggestion.
+  ['get', '/settings/warehouse-lots'],
+  ['put', '/settings/warehouse-lots'],
+  ['get', '/warehouse/stock/lots'],
+  ['get', '/warehouse/lots/suggest'],
   ['get', '/settings/security-locks'],
   ['put', '/settings/security-locks'],
   ['get', '/settings/access-explanation'],
