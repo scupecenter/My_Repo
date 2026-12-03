@@ -41,6 +41,12 @@ export class RegistersController {
     return this.tag(res, await this.registers.create(auth, key, body));
   }
 
+  /** R3-7: the same for a page of records (`ids`, at most 200), for the Grid view. */
+  @Get(':key/field-changes')
+  fieldChangesMany(@Auth() auth: AuthContext, @Param('key') key: string, @Query('ids') ids: string | undefined) {
+    return this.registers.fieldChangesMany(auth, key, ids);
+  }
+
   /** R3-7: the fields changed inside the undo window, with the value before. */
   @Get(':key/records/:id/field-changes')
   fieldChanges(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string) {

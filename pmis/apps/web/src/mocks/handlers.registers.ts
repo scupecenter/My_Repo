@@ -304,6 +304,13 @@ export const registerHandlers = [
     return HttpResponse.json(toRecord(r), { status: 201, headers: { ETag: `"${r.version}"` } });
   }),
   // R3-7: the last change of each field inside the undo window (the audit log in the real API), and the undo of one field through the normal edit.
+  http.get(`${B}/registers/:key/field-changes`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const ids = new Set((new URL(request.url).searchParams.get('ids') ?? '').split(',').filter(Boolean));
+    const items = [...FIELD_CHANGES.entries()].filter(([k, v]) => ids.has(k.split(':')[0]) && Date.now() - v.at < UNDO_WINDOW_MS && R().records.some((x) => x.id === k.split(':')[0] && x.register_key === params.key))
+      .map(([k, v]) => ({ record_id: k.split(':')[0], field: v.field, old_value: v.old_value, new_value: v.new_value, at: new Date(v.at).toISOString(), expires_at: new Date(v.at + UNDO_WINDOW_MS).toISOString() }));
+    return HttpResponse.json({ window_minutes: UNDO_WINDOW_MS / 60000, items });
+  }),
   http.get(`${B}/registers/:key/records/:id/field-changes`, ({ params }) => {
     const g = guard(); if (g) return g;
     const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);

@@ -29,6 +29,7 @@ function patchLists(qc: QueryClient, key: string, fn: (items: RegisterRecord[]) 
 const settle = (qc: QueryClient, key: string, id?: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records', key] });
   if (id) { void qc.invalidateQueries({ queryKey: ['register-record', key, id] }); void qc.invalidateQueries({ queryKey: ['register-field-changes', key, id] }); }
+  void qc.invalidateQueries({ queryKey: ['register-field-changes', key, 'many'] });
   void qc.invalidateQueries({ queryKey: ['register-defs'] });
   // Q131: the record's document slots move with submit, approval and rejection
   void qc.invalidateQueries({ queryKey: ['record-slots', key] });
@@ -153,6 +154,12 @@ export const useRecordHistory = (key: string, id: string | null) =>
 export type FieldChange = { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string };
 export const useFieldChanges = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-field-changes', key, id], enabled: !!id, retry: false, queryFn: () => api.get<{ window_minutes: number; items: FieldChange[] }>(`/registers/${key}/records/${id}/field-changes`) });
+/** R3-7: the same for the page of records the Grid view shows (one request, at most 200 ids). */
+export type PageFieldChange = FieldChange & { record_id: string };
+export const useFieldChangesMany = (key: string, ids: string[]) => {
+  const list = ids.slice(0, 200).sort();
+  return useQuery({ queryKey: ['register-field-changes', key, 'many', list.join(',')], enabled: list.length > 0, retry: false, queryFn: () => api.get<{ window_minutes: number; items: PageFieldChange[] }>(`/registers/${key}/field-changes?ids=${list.join(',')}`) });
+};
 /** R3-7: put the old value of ONE field back through the normal record edit (If-Match = record version). */
 export function useUndoField(key: string) {
   const qc = useQueryClient();

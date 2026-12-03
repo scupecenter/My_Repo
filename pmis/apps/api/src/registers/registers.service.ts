@@ -939,6 +939,24 @@ export class RegistersService {
   }
 
   /**
+   * R3-7: the same for a page of records at once (the Grid view): `ids` is a comma list of at most 200 record ids; only records the caller may see are read
+   * (same visibility as the list), so an id the caller cannot see is silently left out.
+   */
+  async fieldChangesMany(auth: AuthContext, key: string, idsRaw: string | undefined): Promise<{ window_minutes: number; items: { record_id: string; field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }> {
+    const def = await this.definition(key);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const ids = [...new Set((idsRaw ?? '').split(',').map((x) => x.trim()).filter((x) => x !== ''))];
+    if (ids.length > 200 || ids.some((x) => !uuidSchema.safeParse(x).success)) throw problems.validation([{ path: '/ids', code: 'invalid', message: 'ids is a comma list of at most 200 record ids.' }]);
+    const w = await this.db.tx.$queryRaw<{ m: number }[]>(Prisma.sql`SELECT (reg_field_undo_policy_json() ->> 'window_minutes')::int AS m`);
+    if (ids.length === 0) return { window_minutes: w[0]?.m ?? 30, items: [] };
+    const seen = await this.db.tx.$queryRaw<RecordRow[]>(this.baseSelect(auth, Prisma.sql`r.register_key = ${key} AND ${this.visibility(regs)} AND r.id = ANY(${ids}::uuid[])`));
+    const ok = seen.map((r) => r.id);
+    if (ok.length === 0) return { window_minutes: w[0]?.m ?? 30, items: [] };
+    const r = await this.db.tx.$queryRaw<{ j: { record_id: string; field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }[]>(Prisma.sql`SELECT reg_field_last_changes_many(${ok}::uuid[]) AS j`);
+    return { window_minutes: w[0]?.m ?? 30, items: r[0]?.j ?? [] };
+  }
+
+  /**
    * R3-7: undo the last change of ONE field. The old value comes from the audit log; it is written back through update(), the normal save path (If-Match, edit right, locks, field rules,
    * audit), so the undo is itself audited and can be undone in turn. Refused with 409 `invalid_transition` when there is no change inside the window (none, or older than the window) or when the field was changed again since (nothing is overwritten).
    */

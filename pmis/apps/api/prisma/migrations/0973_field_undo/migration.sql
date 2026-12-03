@@ -1,5 +1,5 @@
 -- 0973 (R3-7 / E7): "Undo last change" for one field of a register record, from the audit log, within a limited time window.
--- Additive: one setting and three functions. No table, column, permission or stored row changes. The undo itself is a normal record edit made by the API (same save path as the
+-- Additive: one setting and four functions. No table, column, permission or stored row changes. The undo itself is a normal record edit made by the API (same save path as the
 -- bulk-edit undo: version check, rights, locks, field rules, audit), so it is itself audited and can be undone in turn within the window.
 -- SETTING. `registers.field_undo` = {"window_minutes": 30}: how long after a change its field can be undone (1 to 1440). Read by every signed-in user, changed in Settings by a System Admin
 -- or a `settings` delegate for all regions, with a reason and If-Match, audited.
@@ -61,6 +61,24 @@ BEGIN
            ORDER BY f.field, f.at DESC, f.id DESC) q), '[]'::jsonb);
 END $$;
 
+-- The same for a page of records (the Grid view of a register list): [{record_id, field, old_value, new_value, at, expires_at}], at most 500 ids, the latest change per record and field inside the window.
+-- The API passes only ids the caller may see (same visibility as the list).
+CREATE OR REPLACE FUNCTION reg_field_last_changes_many(p_records uuid[]) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE w integer;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_records IS NULL OR cardinality(p_records) = 0 THEN RETURN '[]'::jsonb; END IF;
+  IF cardinality(p_records) > 500 THEN RAISE EXCEPTION 'at most 500 records' USING ERRCODE = 'invalid_parameter_value'; END IF;
+  w := (public.reg_field_undo_policy_json() ->> 'window_minutes')::integer;
+  RETURN coalesce((
+    SELECT jsonb_agg(jsonb_build_object('record_id', q.record_id, 'field', q.field, 'old_value', q.old_value, 'new_value', q.new_value, 'at', q.at, 'expires_at', q.at + make_interval(mins => w)) ORDER BY q.record_id, q.field)
+    FROM (SELECT DISTINCT ON (f.record_id, f.field) f.record_id, f.field, f.old_value, f.new_value, f.at
+            FROM public.audit_field_changes f
+           WHERE f.entity_type = 'register_record' AND f.record_id = ANY (SELECT x::text FROM unnest(p_records) x) AND f.at >= clock_timestamp() - make_interval(mins => w)
+           ORDER BY f.record_id, f.field, f.at DESC, f.id DESC) q), '[]'::jsonb);
+END $$;
+
 DROP TRIGGER IF EXISTS b_settings_reg_undo ON settings;
 DROP TRIGGER IF EXISTS b_settings_reg_undo_update ON settings;
 DROP TRIGGER IF EXISTS b_settings_reg_undo_delete ON settings;
@@ -75,7 +93,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['reg_field_undo_policy_json()', 'admin_set_reg_field_undo_policy(integer, text, integer)', 'reg_field_last_changes(uuid)'] LOOP
+  FOREACH f IN ARRAY ARRAY['reg_field_undo_policy_json()', 'admin_set_reg_field_undo_policy(integer, text, integer)', 'reg_field_last_changes(uuid)', 'reg_field_last_changes_many(uuid[])'] LOOP
     EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO pmis_definer';
     EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';
     EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_definer';
