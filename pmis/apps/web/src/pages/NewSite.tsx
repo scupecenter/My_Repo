@@ -1,10 +1,10 @@
-import { Check, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
+import { Check, Copy, FilePlus2, Pencil, Send, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useWorkflowVersions } from '@/api/workflowEditor';
-import { useCreateSiteDraft, useDecideSiteDraft, useDiscardSiteDraft, useRegions, useSiteDrafts, useSubmitSiteDraft, useUpdateSiteDraft } from '@/api/sites';
+import { useSite, useCreateSiteDraft, useDecideSiteDraft, useDiscardSiteDraft, useRegions, useSiteDrafts, useSubmitSiteDraft, useUpdateSiteDraft } from '@/api/sites';
 import type { SiteDraft, SiteDraftInput } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
 import { RejectDialog } from '@/components/RejectDialog';
@@ -40,6 +40,14 @@ const toForm = (d: SiteDraft): Form => {
   return f;
 };
 
+/** R3-9 follow-up: a copy keeps the setup (region, scenario, cluster, type, phase, batch, delivery model, sub-region, scope flags) and leaves identity (code, names, owner site, coordinates, address, survey date) and status (overall status, workflow locks) blank: a fresh draft through the normal create path. */
+const COPY_KEYS = ['region_id', 'delivery_scenario', 'site_scenario', 'cluster_code', 'site_type', 'project_phase', 'delivery_batch', 'cw_delivery_model', 'sub_region', ...FLAGS] as const;
+const copyForm = (src: Form): Form => {
+  const f: Form = { ...EMPTY };
+  for (const k of COPY_KEYS) if (src[k]) f[k] = src[k];
+  return f;
+};
+
 /** The "New site" screen (contract 0.14.0, Q460): the manual entry way. L1 enters a draft and sends it; L2 approves it (a site is created only then) or returns it with a note. */
 export function NewSite() {
   const { t, i18n } = useTranslation();
@@ -48,6 +56,20 @@ export function NewSite() {
   const drafts = useSiteDrafts({});
   const create = useCreateSiteDraft(), update = useUpdateSiteDraft(), submit = useSubmitSiteDraft(), discard = useDiscardSiteDraft(), decide = useDecideSiteDraft();
   const [f, setF] = useState<Form>(EMPTY);
+  const [sp, setSp] = useSearchParams();
+  const from = sp.get('from') ?? '';
+  const src = useSite(from, !!from);
+  const copied = useRef('');
+  useEffect(() => {
+    if (!from || !src.data || copied.current === from) return;
+    copied.current = from;
+    const d = src.data;
+    const flags = d.scope_flags ?? {};
+    const flag = (v: unknown) => (v === 'yes' ? 'Yes' : v === 'na' ? 'No' : '');
+    setF(copyForm({ region_id: String(d.region_id ?? ''), delivery_scenario: d.delivery_scenario ?? '', cluster_code: d.cluster_code ?? '', site_type: d.site_type ?? '', project_phase: d.project_phase ?? '', delivery_batch: d.delivery_batch ?? '', cw_delivery_model: d.cw_delivery_model ?? '', sub_region: d.sub_region ?? '',
+      scope_tower_erection: flag(flags.tower_erection), scope_site_adaption: flag(flags.site_adaption), scope_gecol_power: flag(flags.gecol_power), scope_hlc_fiber: flag(flags.hlc_fiber), scope_te_full: flag(flags.te_full), scope_te_ip_router_only: flag(flags.te_ip_router_only) }));
+    setEditing(null); setErrors({});
+  }, [from, src.data]);
   // D49: the live workflow version's lock mode preselects the Workflow Locks column of a NEW site (Strict stays the default; the person can change it on the form).
   const versions = useWorkflowVersions();
   const modeDefault = ((versions.data?.items ?? []).find((v) => v.is_current) as { lock_mode?: string } | undefined)?.lock_mode === 'open' ? 'Open' : '';
@@ -176,6 +198,7 @@ export function NewSite() {
                     <td className="p-2 text-mute">{d.last_return_note && d.status === 'entry' ? <span data-testid={`ns-draft-note-${d.site_code}`}>{d.last_return_note}</span> : '—'}{!!d.warnings?.length && <div className="text-waitInk">{warnList(d.warnings, `ns-draft-warnings-${d.site_code}`)}</div>}</td>
                     <td className="p-2">
                       <span className="flex flex-wrap gap-1">
+                        <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-duplicate-${d.site_code}`} onClick={() => { setEditing(null); setF(copyForm(toForm(d))); setErrors({}); setSp({}, { replace: true }); }}><Copy size={12} />{t('newSite.duplicate')}</button>
                         {may('edit') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-edit-${d.site_code}`} onClick={() => { setEditing(d); setF(toForm(d)); setErrors({}); }}><Pencil size={12} />{t('newSite.edit')}</button>}
                         {may('submit') && <button className="btn btn-primary px-2 py-0.5 text-xs" data-testid={`ns-submit-${d.site_code}`} disabled={submit.isPending} onClick={() => act(submit, d, t('newSite.sent'))}><Send size={12} />{t('newSite.send')}</button>}
                         {may('discard') && <button className="btn px-2 py-0.5 text-xs" data-testid={`ns-discard-${d.site_code}`} disabled={discard.isPending} onClick={() => act(discard, d, t('newSite.discarded'))}><Trash2 size={12} />{t('newSite.discard')}</button>}
