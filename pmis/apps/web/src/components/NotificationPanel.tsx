@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import * as Popover from '@radix-ui/react-popover';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, GripVertical, Pin, PinOff, PictureInPicture2, X } from 'lucide-react';
+import { ErrorState, LoadingSkeleton } from './States';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { notificationTitle } from '@/lib/notificationTitle';
@@ -104,6 +105,8 @@ export function NotificationBell({ count }: { count: number }) {
   );
   const list = (
     <>
+      {n.isError ? <ErrorState onRetry={() => void n.refetch()} testid="bell-error" />
+        : n.isLoading ? <LoadingSkeleton rows={3} testid="bell-loading" /> : (<>
       {rows.length === 0 && <p className="p-2 text-mute" data-testid="bell-empty">{t('top.no_notifications')}</p>}
       {rows.map((x) => (
         <button key={x.id} data-testid={`bell-item-${x.id}`} onClick={() => go(x)} className={`flex w-full items-center gap-2 rounded-md p-2 text-start text-sm hover:bg-hover ${x.read_at ? 'text-mute' : 'font-semibold'}`}>
@@ -112,6 +115,7 @@ export function NotificationBell({ count }: { count: number }) {
           {isPriority(x.kind, ui.inbox.priority_kinds) && <span className="chip px-1.5 py-0 text-[10px]" data-testid={`bell-priority-${x.id}`}>{t('inbox.tab_priority')}</span>}
         </button>
       ))}
+      </>)}
     </>
   );
   if (!side) {
