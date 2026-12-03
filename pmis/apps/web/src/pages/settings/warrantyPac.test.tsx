@@ -7,7 +7,7 @@ const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) 
 
 describe('warranty start on PAC', () => {
   it('is off by default, with the default tasks, and derives nothing', async () => {
-    await signIn('admin');
+    await signIn('pm');
     const s = await api.get<{ enabled: boolean; lead_days: number; tasks: Record<string, { pac: string; fac: string | null }> }>('/settings/warranty-pac-auto');
     expect(s.enabled).toBe(false);
     expect(s.tasks.SiteDlp?.pac).toBe('B13');
@@ -17,7 +17,7 @@ describe('warranty start on PAC', () => {
   }, 30_000);
 
   it('needs a valid body, the version and a reason to save', async () => {
-    await signIn('admin');
+    await signIn('pm');
     const cur = await api.get<{ version: number }>('/settings/warranty-pac-auto');
     const ok = { enabled: false, lead_days: 45, tasks: { SiteDlp: { pac: 'B13', fac: 'B15' } } };
     expect(await errCode(api.put('/settings/warranty-pac-auto', { version: cur.version, body: { ...ok, reason: 'x' } }))).toMatch(/^422:/);

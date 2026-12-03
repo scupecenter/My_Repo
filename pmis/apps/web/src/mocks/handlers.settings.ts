@@ -583,6 +583,9 @@ const fcView = () => ({ ...fcState });
 /** The default warranty months by contractor and scope (contract 0.15.1366, GR-4): the setting warranty.default_months, empty until the first save. */
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
+/** G-13 (contract 0.15.3610): the setting warranty.pac_auto, off by default; the default tasks are the dashboard ones. */
+type PacTasks = Record<string, { pac: string; fac: string | null }>;
+let pacState = { version: 0, enabled: false, lead_days: 30, tasks: { SiteDlp: { pac: 'B13', fac: 'B15' }, Equipment: { pac: 'D16', fac: 'D18' } } as PacTasks, updated_at: null as string | null, updated_by: null as null };
 /** The health index bands (contract 0.15.435): the setting dashboard.health_bands, default 85 and 70, version 0 until the first save. */
 /** The method of the dashboard forecast (contract 0.15.474): the setting dashboard.forecast_method, default mean, version 0 until the first save. */
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
@@ -1014,6 +1017,32 @@ export const settingsHandlers = [
     const hit = c ? wdmState.rows.find((r) => r.contractor === c && !r.scope) : undefined;
     return HttpResponse.json(hit ? { months: hit.months, source: 'contractor' } : { months: null, source: null });
   }),
+  // ------------------------------------------------------------------ warranty start on PAC (contract 0.15.3610, G-13)
+  http.get(`${B}/settings/warranty-pac-auto`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...pacState, can_edit: isAdmin() }, tag(pacState.version)); }),
+  http.put(`${B}/settings/warranty-pac-auto`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, pacState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; lead_days?: number; tasks?: Record<string, { pac?: string; fac?: string | null }>; reason?: string };
+    const KINDS = new Set(['SiteDlp', 'Equipment']);
+    const TASKS = new Set(['A2', 'A3', 'B3', 'B6', 'B13', 'B15', 'D5', 'D14', 'D16', 'D18']);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (!Number.isInteger(b.lead_days) || b.lead_days! < 0 || b.lead_days! > 999) errs.push({ path: '/lead_days', code: 'invalid' });
+    const entries = Object.entries(b.tasks ?? {});
+    if (entries.length < 1 || entries.length > 10) errs.push({ path: '/tasks', code: 'invalid' });
+    for (const [k, e] of entries) {
+      if (!KINDS.has(k)) { errs.push({ path: `/tasks/${k}`, code: 'unknown_kind' }); continue; }
+      if (!e || typeof e.pac !== 'string' || !TASKS.has(e.pac)) errs.push({ path: `/tasks/${k}/pac`, code: 'unknown_task' });
+      if (e?.fac != null && (typeof e.fac !== 'string' || !TASKS.has(e.fac))) errs.push({ path: `/tasks/${k}/fac`, code: 'unknown_task' });
+    }
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    const tasks: PacTasks = Object.fromEntries(entries.map(([k, e]) => [k, { pac: e.pac!, fac: e.fac ?? null }]));
+    pacState = { ...pacState, version: pacState.version + 1, enabled: b.enabled!, lead_days: b.lead_days!, tasks, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...pacState, can_edit: true }, tag(pacState.version));
+  }),
+  http.get(`${B}/warranty-dlp/pac-counters`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: pacState.enabled, items: [] }); }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
   http.put(`${B}/settings/dashboard/health-bands`, async ({ request }) => {
