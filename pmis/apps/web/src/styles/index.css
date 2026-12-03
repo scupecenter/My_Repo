@@ -223,3 +223,8 @@
 table th,table td{min-width:4.5rem;overflow-wrap:anywhere}
 table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .overflow-x-auto>table,.overflow-auto>table{min-width:100%}
+
+/* Sticky bottom bars (register bulk and batch bars) clear the mobile tab bar only when that bar is on */
+@media (max-width: 767px) {
+  :root[data-tabbar] .bar-above-tabbar { bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}
