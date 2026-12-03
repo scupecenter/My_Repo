@@ -3366,7 +3366,7 @@
     "overview_by": "By",
     "overview_at": "When",
     "overview_none": "No open locks.",
-    "locked_doc": "Locked"
+    "locked_doc": "Locked",
     "setting_turn_off": "Turn off"
   },
   "wh": {
@@ -9994,7 +9994,7 @@
     "critical_finish": "{{count}} open stage(s) set the finish date, {{date}}.",
     "critical_late": "{{days}} day(s) after the baseline finish.",
     "critical_ontime": "{{days}} day(s) ahead of or on the baseline finish.",
-    "critical_driver": "Most delay added by {{name}} ({{days}} day(s))."
+    "critical_driver": "Most delay added by {{name}} ({{days}} day(s)).",
     "critical_driver": "Most delay added by {{name}} ({{days}} day(s)).",
 
     "whatif": "What if",

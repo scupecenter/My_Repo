@@ -3370,7 +3370,7 @@
     "overview_by": "بواسطة",
     "overview_at": "الوقت",
     "overview_none": "لا توجد أقفال مفتوحة.",
-    "locked_doc": "مقفل"
+    "locked_doc": "مقفل",
     "setting_turn_off": "تعطيل"
   },
   "wh": {
@@ -10082,7 +10082,7 @@
     "critical_finish": "{{count}} مرحلة مفتوحة تحدد تاريخ الانتهاء {{date}}.",
     "critical_late": "بعد تاريخ الانتهاء المخطط الأصلي بـ {{days}} يوم.",
     "critical_ontime": "قبل تاريخ الانتهاء المخطط الأصلي أو في موعده، بفارق {{days}} يوم.",
-    "critical_driver": "أكبر تأخير أضافته {{name}} ({{days}} يوم)."
+    "critical_driver": "أكبر تأخير أضافته {{name}} ({{days}} يوم).",
     "critical_driver": "أكبر تأخير أضافته {{name}} ({{days}} يوم).",
 
     "whatif": "ماذا لو",
