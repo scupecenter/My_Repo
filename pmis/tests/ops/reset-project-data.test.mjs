@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Workspace: test of the project data reset (infra/scripts/reset-project-data.sql and .sh, contract docs/ops/data-reset.md).
+// Workspace: test of the project data reset (tools/data-reset/reset-project-data.sql and .sh, contract docs/ops/data-reset.md).
 //
 // Builds a scratch database from every migration and the grants (as apps/api/test/global-setup.ts does), bootstraps the first System Admin,
 // loads synthetic users, configuration, sites, tasks, registers, documents, import batches, notifications and log rows (reset-seed.sql),
@@ -32,9 +32,9 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const pmis = resolve(here, '..', '..');
 const migrationsDir = join(pmis, 'apps', 'api', 'prisma', 'migrations');
-const sqlFile = join(pmis, 'infra', 'scripts', 'reset-project-data.sql');
-const shFile = join(pmis, 'infra', 'scripts', 'reset-project-data.sh');
-const quarFile = join(pmis, 'infra', 'scripts', 'reset-project-data-quarantine.sh');
+const sqlFile = join(pmis, 'tools', 'data-reset', 'reset-project-data.sql');
+const shFile = join(pmis, 'tools', 'data-reset', 'reset-project-data.sh');
+const quarFile = join(pmis, 'tools', 'data-reset', 'reset-project-data-quarantine.sh');
 const signScript = join(pmis, 'tests', 'db-security', 'sign-context.mjs');
 
 const adminUrl = process.env.TEST_PG_ADMIN_URL ?? 'postgresql://postgres:ci-test-pw@127.0.0.1:5432/postgres';
