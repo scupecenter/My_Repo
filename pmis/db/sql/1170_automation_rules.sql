@@ -1,4 +1,5 @@
 -- 1170_automation_rules: the rules of the automation rule builder (FR-10, owner approval 2026-11-29). Mirror: db/sql/1170_automation_rules.sql
+-- 1170_automation_rules: the rules of the automation rule builder (FR-10). Mirror: db/sql/1170_automation_rules.sql
 -- (kept identical to prisma/migrations/1170_automation_rules/migration.sql). Needs 1169 (the three action functions).
 --
 -- A rule is "when X (a register event) only if (clauses) then (actions)". The rules are configuration edited by a System Admin in Settings with a reason; the
