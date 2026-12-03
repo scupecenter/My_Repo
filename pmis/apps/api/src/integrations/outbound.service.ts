@@ -167,7 +167,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** POST /settings/integrations/outbound/deliveries/retry-failed (1146). Every dead delivery goes back to the queue. */
-  async retryFailed(_auth: AuthContext) {
+  async retryFailed() {
     await this.access.requireAdmin("admin.settings", "edit");
     const r = await this.db.tx.$queryRaw<{ n: number }[]>`SELECT outbound_retry(NULL::uuid) AS n`;
     return { retried: Number(r[0]?.n ?? 0) };

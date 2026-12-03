@@ -40,8 +40,8 @@ export class OutboundController {
   }
 
   @Post("deliveries/retry-failed")
-  retryFailed(@Auth() auth: AuthContext) {
-    return this.svc.retryFailed(auth);
+  retryFailed() {
+    return this.svc.retryFailed();
   }
 
   @Post("deliveries/:id/retry")
