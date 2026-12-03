@@ -70,7 +70,7 @@ export function ApiTokens() {
         <fieldset className="text-sm">
           <legend>{t('apitokens.scopes')}</legend>
           {list.data.scopes.map((s) => (
-            <label key={s} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`tokens-scope-${s}`} disabled={!list.data.enabled} checked={scopes.includes(s)} onChange={(e) => toggle(s, e.target.checked)} />{scopeLabel(s)}</label>
+            <OptionRow key={s} className="me-3 !inline-flex" control={<input type="checkbox" data-testid={`tokens-scope-${s}`} disabled={!list.data.enabled} checked={scopes.includes(s)} onChange={(e) => toggle(s, e.target.checked)} />} label={scopeLabel(s)} />
           ))}
         </fieldset>
         <button className="btn btn-accent" data-testid="tokens-create" disabled={!canCreate} onClick={() => setPending({ kind: 'create' })}>{t('apitokens.create_btn')}</button>

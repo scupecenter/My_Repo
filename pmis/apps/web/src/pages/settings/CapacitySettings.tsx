@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { OptionChip } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import { useCapacitySettings, useSetCapacitySettings } from '@/api/settings';
 import { useRegions } from '@/api/sites';
@@ -108,11 +109,9 @@ export function CapacitySettings() {
               </div>
               <div className="flex flex-wrap gap-2" role="group" aria-label={t('capset.crew_skills')}>
                 {v.skills.filter((s) => CODE.test(s.code.trim())).map((s) => (
-                  <label key={s.code} className={`chip cursor-pointer gap-1 border ${c.skills.includes(s.code) ? 'border-accent bg-accentSoft text-accentText' : 'border-line bg-card text-mute'}`}>
-                    <input type="checkbox" className="sr-only" data-testid={`capset-crew-${i}-skill-${s.code}`} disabled={ro} checked={c.skills.includes(s.code)}
-                      onChange={(e) => setCrew(i, { skills: e.target.checked ? [...c.skills, s.code] : c.skills.filter((x) => x !== s.code) })} />
-                    {(ar && s.name_ar) || s.name_en}
-                  </label>
+                  <OptionChip key={s.code} control={<input type="checkbox" data-testid={`capset-crew-${i}-skill-${s.code}`} disabled={ro} checked={c.skills.includes(s.code)}
+                      onChange={(e) => setCrew(i, { skills: e.target.checked ? [...c.skills, s.code] : c.skills.filter((x) => x !== s.code) })} />}
+                    label={(ar && s.name_ar) || s.name_en} />
                 ))}
               </div>
             </div>

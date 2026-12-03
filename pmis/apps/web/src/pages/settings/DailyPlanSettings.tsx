@@ -35,8 +35,7 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
       <ol className="space-y-1">
         {shown.map((c, i) => (
           <li key={c} className="flex items-center gap-2 text-sm" data-testid={`dps-col-${tab}-${c}`}>
-            <input type="checkbox" checked disabled={c === 'site_code'} aria-label={t(`dailyPlan.col.${c}`)} data-testid={`dps-toggle-${tab}-${c}`} onChange={() => set(shown.filter((x) => x !== c))} />
-            <span className="flex-1">{t(`dailyPlan.col.${c}`)}</span>
+            <OptionRow className="flex-1" control={<input type="checkbox" checked disabled={c === 'site_code'} data-testid={`dps-toggle-${tab}-${c}`} onChange={() => set(shown.filter((x) => x !== c))} />} label={t(`dailyPlan.col.${c}`)} />
             <button type="button" className="btn px-1.5 py-0.5" aria-label={t('dailyPlanSettings.move_up', { col: t(`dailyPlan.col.${c}`) })} data-testid={`dps-up-${tab}-${c}`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={12} aria-hidden /></button>
             <button type="button" className="btn px-1.5 py-0.5" aria-label={t('dailyPlanSettings.move_down', { col: t(`dailyPlan.col.${c}`) })} data-testid={`dps-down-${tab}-${c}`} disabled={i === shown.length - 1} onClick={() => move(i, 1)}><ArrowDown size={12} aria-hidden /></button>
           </li>
@@ -46,7 +45,7 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
         <ul className="space-y-1 border-t border-line pt-2">
           {rest.map((c) => (
             <li key={c} className="flex items-center gap-2 text-sm text-mute">
-              <input type="checkbox" checked={false} aria-label={t(`dailyPlan.col.${c}`)} data-testid={`dps-toggle-${tab}-${c}`} onChange={() => set([...shown, c])} />{t(`dailyPlan.col.${c}`)}
+              <OptionRow control={<input type="checkbox" checked={false} data-testid={`dps-toggle-${tab}-${c}`} onChange={() => set([...shown, c])} />} label={t(`dailyPlan.col.${c}`)} />
             </li>
           ))}
         </ul>

@@ -74,9 +74,7 @@ export function ExpiryRadar() {
                     {fieldsOf(r.register_key).map((x) => <option key={x.code} value={x.code}>{(ar && x.label_ar) || x.label_en}</option>)}
                   </select>
                 </label>
-                <label className="flex items-center gap-2 text-sm" title={t('radar.on_hint')}>
-                  <input type="checkbox" data-testid={`radar-on-${id(r, i)}`} checked={r.enabled ?? true} onChange={(e) => setRow(i, { enabled: e.target.checked })} />{t('radar.on')}
-                </label>
+                <OptionRow title={t('radar.on_hint')} control={<input type="checkbox" data-testid={`radar-on-${id(r, i)}`} checked={r.enabled ?? true} onChange={(e) => setRow(i, { enabled: e.target.checked })} />} label={t('radar.on')} />
                 <label className="flex items-center gap-2 text-sm">{t('radar.recipients')}
                   <select className="input" data-testid={`radar-recipients-${id(r, i)}`} title={t('radar.recipients_hint')} value={r.recipients ?? 'matrix'} onChange={(e) => setRow(i, { recipients: e.target.value as 'matrix' | 'responsible' | 'both' })}>
                     <option value="matrix">{t('radar.rec_matrix')}</option>

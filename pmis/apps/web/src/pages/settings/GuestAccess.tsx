@@ -75,15 +75,15 @@ export function GuestAccess() {
         <fieldset className="text-sm">
           <legend>{t('guestaccess.regions')}</legend>
           {(regions.data ?? []).map((r) => (
-            <label key={r.id} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`guest-region-${r.id}`} disabled={!cur.enabled} checked={regs.includes(r.id)}
-              onChange={(e) => setRegs(toggle(regs, r.id, e.target.checked))} />{ar && r.name_ar ? r.name_ar : r.name_en}</label>
+            <OptionRow key={r.id} className="me-3 !inline-flex" control={<input type="checkbox" data-testid={`guest-region-${r.id}`} disabled={!cur.enabled} checked={regs.includes(r.id)}
+              onChange={(e) => setRegs(toggle(regs, r.id, e.target.checked))} />} label={ar && r.name_ar ? r.name_ar : r.name_en} />
           ))}
         </fieldset>
         <fieldset className="text-sm">
           <legend>{t('guestaccess.modules')}</legend>
           {cur.modules.map((m) => (
-            <label key={m} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`guest-module-${m}`} disabled={!cur.enabled} checked={mods.includes(m)}
-              onChange={(e) => setMods(toggle(mods, m, e.target.checked))} />{m}</label>
+            <OptionRow key={m} className="me-3 !inline-flex" control={<input type="checkbox" data-testid={`guest-module-${m}`} disabled={!cur.enabled} checked={mods.includes(m)}
+              onChange={(e) => setMods(toggle(mods, m, e.target.checked))} />} label={m} />
           ))}
         </fieldset>
         <div className="flex flex-wrap gap-3 text-sm">
