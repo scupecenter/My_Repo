@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from './States';
 import { AlertTriangle, CheckCircle2, Circle, Clock, Lock, Minus, MinusCircle, PlayCircle, XCircle } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -95,7 +96,7 @@ export function DocumentsGrid() {
         </div>
       </details>
       {g.isError && <p role="alert" className="text-lateInk" data-testid="docs-grid-error">{g.error instanceof ApiError && g.error.status === 403 ? t('docsGrid.forbidden') : t('docsGrid.error')}</p>}
-      {g.isLoading ? <p className="text-mute">{t('docsGrid.loading')}</p> : (
+      {g.isLoading ? <LoadingSkeleton rows={4} testid="docs-grid-loading" /> : (
         <div className="card overflow-auto" style={{ maxHeight: '70vh' }}>
           <table className="w-full border-collapse text-sm" data-testid="docs-grid-table">
             <thead className="sticky top-0 bg-card">
