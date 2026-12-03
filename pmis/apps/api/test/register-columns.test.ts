@@ -647,3 +647,22 @@ describe('structure by template (0560): the Structure sheet, the proposal, the r
     expect(bad.body.code).toBe('template_rejected');
   });
 });
+
+describe('list width of a column (2780, registers widening by config)', () => {
+  const width = (code: string, w: number | null, who: Actor = admin, headers: Record<string, string> = {}) => who.api.call('put', `${F}/${code}/width`, { width: w, reason: REASON }, headers);
+  it('sets, serves to the register list, is admin only, range checked and audited', async () => {
+    expect((await add({ code: 'c_wid_text', label_en: 'Width text', field_type: 'text' })).status).toBe(201);
+    expect((await width('c_wid_text', 240, plain)).status).toBe(403);
+    expect((await width('c_wid_text', 40)).status).toBe(422);
+    expect((await width('c_wid_text', 900)).status).toBe(422);
+    const ok = await width('c_wid_text', 240);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.list_width).toBe(240);
+    expect((await field('c_wid_text'))?.list_width).toBe(240);
+    expect((await width('c_wid_text', null, admin, { 'If-Match': '"999"' })).status).toBe(412);
+    expect((await width('c_wid_text', null)).status).toBe(200);
+    expect((await field('c_wid_text'))?.list_width ?? null).toBeNull();
+    const audit = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM audit_log WHERE action = 'register_field_width' AND entity_id = 'gecol:c_wid_text'`);
+    expect(audit[0]!.n).toBeGreaterThanOrEqual(2);
+  });
+});

@@ -1,6 +1,6 @@
 # Registers widening by config
 
-Status: spec. Re-written in the terms of current main (it replaces the draft of #484). Docs only, nothing is built by this PR.
+Status: spec, with the first build (migration 2780, below). Re-written in the terms of current main (it replaces the draft of #484). This branch is stacked on the spec PR #1838.
 
 ## Requirement
 Registers widen through configuration in Settings, not through code: their columns, their widths and their fields. A new column or a wider field is a setting an administrator changes, with a reason, and not a migration per register.
@@ -18,8 +18,13 @@ Registers widen through configuration in Settings, not through code: their colum
 - No new dependencies. No CHANGELOG.md edit; the changelog entry goes in a fragment in `docs/changelog-fragments`.
 - Migration numbers are taken at build time: rescan every remote head and use a free number inside the range of the builder.
 
-## Open details
-- Which registers and which fields still need code to widen, and which of them the Columns screen cannot yet change (width and field type).
+## Built (2780)
+- The width of a column in the register list is a setting: `register_fields.list_width` (80 to 600 pixels, empty = 150), edited in Settings > Registers > Columns (column "List width", reason, If-Match, audit `register_field_width`), door `admin_reg_field_width_set` (System Admin or `fields.edit`), route `PUT /registers/{register_key}/fields/{code}/width`, contract 0.15.2780.
+- The list uses it as the starting width; a width a person dragged on their own screen still wins. No record changes. No table, permission key, role or grant widening.
+- Connections: Columns screen (EN/AR), register definition served to the form and list, audit, realApi and localSignIn route list, mocks, tests.
+
+## Open details (still not built)
+- Which registers and which fields still need code to widen. The Columns screen now sets the list width; it still cannot change a field type of an existing column.
 - Where in Settings the remaining widening options sit.
 
 ## Source

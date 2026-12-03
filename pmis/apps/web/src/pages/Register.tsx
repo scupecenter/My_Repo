@@ -338,9 +338,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "type", w: 80, min: 60 },
     ...fieldCols.map((c, i) => ({
       id: `f:${c.code}`,
-      w: 150,
+      w: (c as { list_width?: number }).list_width ?? 150,
       min: 70,
-      max: 320,
+      max: Math.max(320, (c as { list_width?: number }).list_width ?? 0),
       off: i >= 4,
     })),
     { id: "state", w: 130, min: 90 },

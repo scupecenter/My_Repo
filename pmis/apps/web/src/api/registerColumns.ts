@@ -80,3 +80,11 @@ export function useSetColumnPrefill(key: string) {
     mutationFn: ({ code, version, enabled, reason }) => api.put(`/registers/${key}/fields/${code}/prefill-from-last`, { version, body: { enabled, reason } }), onSettled: settle,
   });
 }
+
+/** 2780: the starting list width of a column in pixels (null = the default). A width dragged on a screen still wins. */
+export function useSetColumnWidth(key: string) {
+  const settle = useSettle(key);
+  return useMutation<{ code: string; version: number; list_width: number | null }, ApiError, { code: string; version?: number; width: number | null; reason: string }>({
+    mutationFn: ({ code, version, width, reason }) => api.put(`/registers/${key}/fields/${code}/width`, { version, body: { width, reason } }), onSettled: settle,
+  });
+}

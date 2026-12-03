@@ -3,7 +3,7 @@ import { InlineCell } from '@/components/InlineCell';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useSetColumnWidth, useUpdateColumn } from '@/api/registerColumns';
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
@@ -22,7 +22,7 @@ import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMen
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
-  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn };
+  | { k: 'section'; s?: RegisterSection } | { k: 'section-del'; s: RegisterSection } | { k: 'rename' } | { k: 'default'; c: RegisterColumn } | { k: 'prefill'; c: RegisterColumn } | { k: 'width'; c: RegisterColumn };
 
 /** 0.15.103: the column types that can carry a default value (the database refuses the others). */
 const DEFAULTABLE = ['text', 'long_text', 'email', 'phone', 'link', 'number', 'currency', 'percentage', 'date', 'yes_no', 'list', 'multi_list'];
@@ -123,6 +123,8 @@ function RegisterColumnsOf() {
   const regDefs = useRegisterDefs();
   const setDefault = useSetColumnDefault(key);
   const setPrefill = useSetColumnPrefill(key);
+  const setWidth = useSetColumnWidth(key);
+  const [wval, setWval] = useState('');
   const [dval, setDval] = useState<unknown>('');
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -203,7 +205,7 @@ function RegisterColumnsOf() {
           <table className="w-full text-sm" data-testid="regcols-table">
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
-              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
+              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.list_width')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
             </tr></thead>
             <tbody>
               {fields.map((c, i) => (
@@ -240,6 +242,15 @@ function RegisterColumnsOf() {
                       {c.is_active
                         ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-prefill-edit-${c.code}`} aria-pressed={(c as { prefill_from_last?: boolean }).prefill_from_last === true} aria-label={t('regcols.prefill_edit', { code: c.code })} title={t('regcols.prefill_edit', { code: c.code })}
                             onClick={() => setDlg({ k: 'prefill', c })}><History size={14} /></button>
+                        : null}
+                    </span>
+                  </td>
+                  <td className="p-2" data-testid={`regcols-width-${c.code}`}>
+                    <span className="inline-flex items-center gap-1">
+                      <span className={(c as { list_width?: number }).list_width ? '' : 'text-mute'}>{(c as { list_width?: number }).list_width ?? '—'}</span>
+                      {c.is_active
+                        ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-width-edit-${c.code}`} aria-label={t('regcols.width_edit', { code: c.code })} title={t('regcols.width_edit', { code: c.code })}
+                            onClick={() => { setWval(String((c as { list_width?: number }).list_width ?? '')); setDlg({ k: 'width', c }); }}><Pencil size={14} /></button>
                         : null}
                     </span>
                   </td>
@@ -286,6 +297,14 @@ function RegisterColumnsOf() {
         })()}
       </FormDialog>
 
+      <FormDialog inline open={dlg?.k === 'width'} onClose={close} testid="column-width" title={dlg?.k === 'width' ? t('regcols.width_title', { code: dlg.c.code }) : ''} error={err} busy={setWidth.isPending}
+        submitLabel={t('regcols.width_save')} disabled={wval.trim() !== '' && !(Number.isInteger(Number(wval)) && Number(wval) >= 80 && Number(wval) <= 600)}
+        onSubmit={(reason) => dlg?.k === 'width' && void run(() => setWidth.mutateAsync({ code: dlg.c.code, version: dlg.c.version, width: wval.trim() === '' ? null : Number(wval), reason }), t('regcols.saved'))}>
+        <label className="block text-sm">{t('regcols.list_width')}
+          <input className="input mt-1 w-32" dir="ltr" inputMode="numeric" data-testid="column-width-input" value={wval} onChange={(e) => setWval(e.target.value)} />
+        </label>
+        <p className="text-sm text-mute" data-testid="column-width-note">{t('regcols.width_note')}</p>
+      </FormDialog>
       <FormDialog inline open={dlg?.k === 'prefill'} onClose={close} testid="column-prefill" title={dlg?.k === 'prefill' ? t('regcols.prefill_title', { code: dlg.c.code }) : ''} error={err} busy={setPrefill.isPending}
         submitLabel={dlg?.k === 'prefill' && (dlg.c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_turn_off') : t('regcols.prefill_turn_on')}
         onSubmit={(reason) => dlg?.k === 'prefill' && void run(() => setPrefill.mutateAsync({ code: dlg.c.code, version: dlg.c.version, enabled: !(dlg.c as { prefill_from_last?: boolean }).prefill_from_last, reason }), t('regcols.saved'))}>

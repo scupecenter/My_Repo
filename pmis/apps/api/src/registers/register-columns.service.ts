@@ -49,6 +49,7 @@ const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z
 const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
+const widthBody = z.object({ width: z.number().int().min(80).max(600).nullable(), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
 const sectionCreate = z.object({ name_en: label, name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
@@ -154,6 +155,13 @@ export class RegisterColumnsService {
     const b = parse(prefillBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_prefill_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** 2780: the starting list width of a column in pixels (null = the default 150). A width dragged on a screen still wins; no record changes. */
+  async setWidth(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(widthBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_width_set(${key}::text, ${field}::text, ${b.width}::int, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
   /** Hard delete when no record ever held a value; otherwise the column is deactivated with the reason (the answer says which). */

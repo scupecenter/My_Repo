@@ -6102,7 +6102,12 @@
     "prefill_title": "Prefill {{code}} from the latest record",
     "prefill_note": "On a new record with a chosen site, the form fills this column from the latest record of that site and shows it as prefilled; the person can change it. The server never fills it in by itself (imports and API calls are unchanged).",
     "prefill_turn_on": "Switch on",
-    "prefill_turn_off": "Switch off"
+    "prefill_turn_off": "Switch off",
+    "list_width": "List width",
+    "width_edit": "Set the list width of {{code}}",
+    "width_title": "List width of {{code}}",
+    "width_note": "Pixels from 80 to 600; empty means the default (150). It is the starting width of the column in the register list. A width a person dragged on their own screen still wins. No record changes.",
+    "width_save": "Save width"
   },
   "regions": {
     "sites_count_one": "{{count}} site",
