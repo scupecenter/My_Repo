@@ -481,7 +481,7 @@ function Gaps() {
 
 /** N-101 (0.15.851): the material gate log: one row each time a posted delivery or return note passes the gate of its site. */
 function GateLog() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const list = useGateLog('');
   const posted = useMovements('posted');
   const add = useAddGateLog();
