@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { screen, within } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -21,5 +22,13 @@ describe('Settings grouped left menu (SL-9)', () => {
     expect(within(work).getByTestId('settings-tab-registers')).toHaveAttribute('href', '/admin/settings/registers');
     expect(within(screen.getByTestId('settings-group-security')).getByTestId('settings-tab-security')).toBeInTheDocument();
     expect(within(work).queryByTestId('settings-tab-security')).toBeNull();
+  });
+
+  it('SL-9 rollout: a Settings search result names the group of its tab', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/all' });
+    await u.type(await screen.findByTestId('settings-search-input'), 'sla');
+    expect(await screen.findByTestId('settings-search-group-0')).toHaveTextContent(/\S/);
   });
 });

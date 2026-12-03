@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { WHERE_USED } from "./settingsWhereUsed";
-import { SETTINGS_TABS } from "./Settings";
+import { SETTINGS_TABS, settingsGroupOf } from "./Settings";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
@@ -66,6 +66,7 @@ export function SettingsSearch() {
             <li key={h.to} role="option" aria-selected={i === active}>
               <Link to={h.to} data-testid={`settings-search-hit-${i}`} className={`block rounded px-2 py-1 ${i === active ? "bg-accentSoft text-accentText" : ""}`} onClick={() => setQ("")}>
                 {nameOf(h)}
+                <span className="ms-2 text-xs text-mute" data-testid={`settings-search-group-${i}`}>{t(`settings.group_${settingsGroupOf(h.tab)}`)}</span>
               </Link>
             </li>
           ))}
