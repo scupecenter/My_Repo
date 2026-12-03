@@ -29,6 +29,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'registers/issue-map': { en: 'The issue category suggested when an issue is raised from a task.', ar: 'فئة المشكلة المقترحة عند رفع مشكلة من مهمة.' },
   'registers/recycle': { en: 'Deleted records kept for restore. Read and restore only.', ar: 'السجلات المحذوفة المحفوظة للاسترجاع. قراءة واسترجاع فقط.' },
   'documents/types': { en: 'The document slots of tasks, the document library, the upload checks and the dashboard document figures.', ar: 'خانات مستندات المهام ومكتبة المستندات وفحوص الرفع وأرقام المستندات في لوحة المعلومات.' },
+  'documents/snags': { en: 'The picker of snag types when a snag is raised, the photo checks of a snag, and whether an open snag blocks the acceptance of its stream.', ar: 'قائمة أنواع الملاحظات عند رفع ملاحظة، وفحوص صور الملاحظة، وما إذا كانت الملاحظة المفتوحة تحجب استلام مسارها.' },
   'documents/forms': { en: 'The form templates people fill in on tasks and records.', ar: 'قوالب النماذج التي يملؤها الناس في المهام والسجلات.' },
   'documents/archive': { en: 'What is moved to the archive and when, shown in the document archive.', ar: 'ما يُنقل إلى الأرشيف ومتى، ويظهر في أرشيف المستندات.' },
   'documents/media': { en: 'The photo and file rules (types and sizes) used by uploads.', ar: 'قواعد الصور والملفات (الأنواع والأحجام) المستخدمة في الرفع.' },

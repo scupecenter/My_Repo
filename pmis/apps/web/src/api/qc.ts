@@ -42,6 +42,18 @@ export function useProposeSiteChange(siteId: string) {
 
 // ------------------------------------------------------------------------------------------------- Q132: QC snags and the photos of the fix
 export const useSnagTypes = () => useQuery({ queryKey: ['snag-types'], staleTime: 300_000, queryFn: () => api.get<{ items: SnagType[] }>('/snag-types').then((r) => r.items) });
+
+/** Settings > Documents > Snag types (audit 0.15.4104): the catalogue with the hidden types too. */
+export const useSnagTypesAll = () => useQuery({ queryKey: ['snag-types', 'all'], queryFn: () => api.get<{ items: SnagType[] }>('/snag-types', { query: { include_inactive: 1 } }).then((r) => r.items) });
+
+export type SnagTypeBody = { code?: string; name_en?: string; name_ar?: string | null; photo_rules?: SnagType['photo_rules']; stream?: 'CW' | 'TE' | null; blocking_rule?: 'always' | 'by_severity' | 'never'; blocks_preliminary_acceptance?: boolean; is_active?: boolean; reason: string };
+export const useSaveSnagType = () => {
+  const qc = useQueryClient();
+  return useMutation<SnagType, ApiError, { id?: string; version?: number; body: SnagTypeBody }>({
+    mutationFn: ({ id, version, body }) => (id ? api.patch<SnagType>(`/snag-types/${id}`, { body, version }) : api.post<SnagType>('/snag-types', { body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['snag-types'] }),
+  });
+};
 export const useSiteSnags = (siteId: string) =>
   useQuery({ queryKey: ['site-snags', siteId], queryFn: () => api.get<{ items: Snag[]; open_count?: number }>(`/sites/${siteId}/snags`, { query: { limit: 200 } }) });
 

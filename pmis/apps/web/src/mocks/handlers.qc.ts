@@ -317,7 +317,30 @@ export const qcHandlers = [
   }),
 
   // ---- Q132
-  http.get(`${B}/snag-types`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: TYPES.filter((x) => x.is_active) }); }),
+  http.get(`${B}/snag-types`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const all = new URL(request.url).searchParams.get('include_inactive');
+    return HttpResponse.json({ items: all ? TYPES : TYPES.filter((x) => x.is_active) });
+  }),
+  http.post(`${B}/snag-types`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as Record<string, unknown> & { code?: string; name_en?: string; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    if (TYPES.some((x) => x.code === b.code)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/code', code: 'duplicate' }] });
+    const nt = { id: uid(`snagtype-${String(b.code)}`), code: String(b.code), name_en: String(b.name_en), name_ar: (b.name_ar as string | null) ?? null, photo_rules: (b.photo_rules as never) ?? { min_count: 1 }, stream: (b.stream as 'CW' | 'TE' | null) ?? null, blocking_rule: (b.blocking_rule as never) ?? 'by_severity', blocks_preliminary_acceptance: b.blocks_preliminary_acceptance !== false, is_active: true, version: 1 };
+    TYPES.push(nt);
+    return HttpResponse.json(nt, { status: 201, headers: { ETag: '"1"' } });
+  }),
+  http.patch(`${B}/snag-types/:id`, async ({ request, params }) => {
+    const g = guard(); if (g) return g;
+    const x = TYPES.find((t) => t.id === String(params.id));
+    if (!x) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    for (const k of ['name_en', 'name_ar', 'photo_rules', 'stream', 'blocking_rule', 'blocks_preliminary_acceptance', 'is_active'] as const) if (b[k] !== undefined) (x as never)[k] = b[k];
+    x.version += 1;
+    return HttpResponse.json(x, { headers: { ETag: `"${x.version}"` } });
+  }),
   http.get(`${B}/sites/:id/snags`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (siteIndex(params.id as string) < 0) return problem(404, 'not_found', 'Site not found');
