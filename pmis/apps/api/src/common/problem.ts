@@ -24,7 +24,9 @@ export type ErrorCode =
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
-  | 'archive_required' | 'archive_expired' | 'cooloff_active';
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 0.15.1116: a switch in Settings is off
+  | 'feature_off';
 
 export interface FieldError {
   path: string;
@@ -112,6 +114,7 @@ const TITLES: Record<string, string> = {
   archive_required: 'The archive of this reset is not ready',
   archive_expired: 'The archive is no longer kept',
   cooloff_active: 'The waiting period is not over',
+  feature_off: 'This feature is switched off',
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',

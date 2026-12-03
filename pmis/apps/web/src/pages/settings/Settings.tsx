@@ -98,7 +98,7 @@ import { FinanceBudgets } from './FinanceBudgets';
 import { StartChecklist } from './StartChecklist';
 import { FinanceHubSettings } from './FinanceHubSettings';
 import { InterfaceSettings } from './InterfaceSettings';
-import { ExpiryRadar } from './ExpiryRadar';
+import { AlertRules } from './AlertRules';
 import { AlertsOverview } from './AlertsOverview';
 import { DashNumberFormatSettings } from './DashNumberFormatSettings';
 import { DashEmptyStateSettings } from './DashEmptyStateSettings';

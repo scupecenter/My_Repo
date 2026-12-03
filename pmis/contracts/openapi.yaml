@@ -25446,52 +25446,6 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {description: feature_off or invalid_transition., content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /entities/{kind}/{id}/related:
-    get:
-      tags: [registers]
-      operationId: listEntityRelated
-      summary: The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
-      description: |
-        0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
-        group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
-        `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
-      parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: The groups.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [kind, groups]
-                properties:
-                  kind: { type: string }
-                  groups:
-                    type: array
-                    items:
-                      type: object
-                      required: [group, register_key, count, truncated, items]
-                      properties:
-                        group: { type: string, enum: [register, task, snag, document, warehouse_movement] }
-                        register_key: { type: [string, 'null'] }
-                        count: { type: integer }
-                        truncated: { type: boolean }
-                        items:
-                          type: array
-                          items:
-                            type: object
-                            required: [id, title, state, href]
-                            properties:
-                              id: { type: string }
-                              title: { type: string }
-                              state: { type: [string, 'null'] }
-                              href: { type: [string, 'null'] }
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -27278,6 +27232,7 @@ components:
         - archive_required
         - archive_expired
         - cooloff_active
+        - feature_off
         - storage_not_supported
         - quarantine_unavailable
         - maintenance
