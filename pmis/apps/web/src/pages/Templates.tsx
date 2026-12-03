@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { FileDown, FileSpreadsheet, FileUp } from 'lucide-react';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { Fragment, useState } from 'react';
@@ -117,10 +118,8 @@ export function TemplatesPage() {
             <option value="">{t('tpl.all_statuses')}</option>
             {STATUSES.map((s) => <option key={s} value={s}>{t(`batchStatus.${s}`)}</option>)}
           </Select>
-          <Select className="input w-auto" aria-label={t('tpl.col_register')} data-testid="batches-filter-register" value={register} onChange={(e) => set('register', e.target.value)}>
-            <option value="">{t('tpl.all_registers')}</option>
-            {registers.map((x) => <option key={x.template_id} value={x.register_key ?? ''}>{nameOf(x)}</option>)}
-          </Select>
+          <ChooserSelect testid="batches-filter-register" label={t('tpl.col_register')} value={register} onChange={(v) => set('register', v)} placeholder={t('tpl.col_register')} noneLabel={t('tpl.all_registers')} width="w-auto"
+            options={registers.map((x) => ({ id: x.register_key ?? '', label: nameOf(x) }))} />
           <Select className="input w-auto" aria-label={t('tpl.col_stream')} data-testid="batches-filter-stream" value={stream} onChange={(e) => set('stream', e.target.value)}>
             <option value="">{t('tpl.all_streams')}</option>
             {STREAMS.map((s) => <option key={s} value={s}>{t(`tpl.stream_${s}`)}</option>)}

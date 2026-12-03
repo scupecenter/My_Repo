@@ -469,7 +469,8 @@ describe('X5 workload and the time report', () => {
     await u.click(within(dlg).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByTestId('cover-dialog')).toBeNull());
     // the region filter narrows it, and the time report sits below
-    await u.selectOptions(screen.getByTestId('workload-region'), '1');
+    await u.click(screen.getByTestId('workload-region'));
+    await u.click(await screen.findByTestId('workload-region-opt-1'));
     await waitFor(() => expect(within(screen.getByTestId('workload-table')).getAllByTestId(/^workload-row-/).length).toBeLessThanOrEqual(rows.length));
     expect(await screen.findByTestId('time-table')).toBeInTheDocument();
     await u.click(screen.getByTestId('time-group-team'));

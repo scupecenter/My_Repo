@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -77,7 +78,8 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
           <div key={i} className="card space-y-2 p-3" data-testid={`invite-row-${i}`}>
             <div className="grid gap-2 sm:grid-cols-5">
               <label className="text-sm font-semibold sm:col-span-2">{t('assign.pick_role')}
-                <Select className="input mt-1 font-normal" data-testid={`invite-role-${i}`} value={r.role_id} onChange={(e) => upd(i, { role_id: e.target.value })}><option value="">—</option>{activeRoles.map((x) => <option key={x.id} value={x.id}>{rname(x)}</option>)}</Select></label>
+                <span className="mt-1 block font-normal"><ChooserSelect testid={`invite-role-${i}`} label={t('invite.role')} value={r.role_id} onChange={(v) => upd(i, { role_id: v })} placeholder={t('invite.role')} noneLabel="—" width="w-full"
+                  options={activeRoles.map((x) => ({ id: String(x.id), label: rname(x) }))} /></span></label>
               <label className="text-sm font-semibold">{t('assign.level')}
                 <Select className="input mt-1 font-normal" data-testid={`invite-level-${i}`} value={r.level} onChange={(e) => upd(i, { level: e.target.value as Row['level'] })}>{LEVELS.map((l) => <option key={l} value={l}>{t(`level_name.${l}`)}</option>)}</Select></label>
               <label className="text-sm font-semibold">{t('assign.team')}
@@ -86,7 +88,8 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
                 <DateInput className="input mt-1 font-normal" data-testid={`invite-valid-to-${i}`} value={r.to} onChange={(e) => upd(i, { to: e.target.value })} /></label>
             </div>
             <label className="block text-sm font-semibold">{t('assign.profile')}
-              <Select className="input mt-1 font-normal" data-testid={`invite-profile-${i}`} value={r.profile} onChange={(e) => upd(i, { profile: e.target.value })}><option value="">{t('assign.role_default')}</option>{(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name_en}</option>)}</Select></label>
+              <span className="mt-1 block font-normal"><ChooserSelect testid={`invite-profile-${i}`} label={t('assign.role_default')} value={r.profile} onChange={(v) => upd(i, { profile: v })} placeholder={t('assign.role_default')} noneLabel={t('assign.role_default')} width="w-full"
+                options={(profiles.data ?? []).map((p) => ({ id: String(p.id), label: p.name_en }))} /></span></label>
             <ScopePicker id={`invite-regions-${i}`} label={t('assign.regions')} options={(regions.data ?? []).map((x): [number, string] => [x.id, (ar && x.name_ar) || x.name_en])} value={r.reg} onChange={(v) => upd(i, { reg: v })} />
             <ScopePicker id={`invite-modules-${i}`} label={t('assign.modules')} options={modules} value={r.mods} onChange={(v) => upd(i, { mods: v })} />
             <div className="text-end"><button type="button" className="btn" data-testid={`invite-remove-role-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 size={14} />{t('invite.remove_role')}</button></div>
@@ -96,8 +99,8 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">{t('users.department')}
-          <Select className="input mt-1 font-normal" data-testid="invite-department" value={dept} onChange={(e) => setDept(e.target.value)}><option value="">—</option>
-            {(depts.data ?? []).filter((d) => d.is_active !== false).map((d) => <option key={d.id} value={d.id}>{(ar && d.name_ar) || d.name_en}</option>)}</Select></label>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="invite-department" label={t('users.department')} value={dept} onChange={(v) => setDept(v)} placeholder={t('users.department')} noneLabel="—" width="w-full"
+            options={(depts.data ?? []).filter((d) => d.is_active !== false).map((d) => ({ id: String(d.id), label: (ar && d.name_ar) || d.name_en }))} /></span></label>
         <div><b className="text-sm">{t('invite.manager')}</b><div className="mt-1"><PeoplePicker id="invite-manager" single value={manager} onChange={setManager} /></div></div>
       </div>
       <fieldset data-testid="invite-groups"><legend className="text-sm font-semibold">{t('invite.groups')}</legend>

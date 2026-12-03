@@ -15,9 +15,10 @@ const problem = (status: number, code: string, extra = {}) => HttpResponse.json(
 
 async function openAssign(u: ReturnType<typeof userEvent.setup>) {
   renderApp(<Assignments />);
-  const sel = await screen.findByTestId('assignments-role');
-  await waitFor(() => expect(sel.querySelectorAll('option').length).toBeGreaterThan(3));
-  await u.selectOptions(sel, (sel.querySelectorAll('option')[3] as HTMLOptionElement).value);
+  await u.click(await screen.findByTestId('assignments-role'));
+  const roleOpts = await screen.findAllByTestId(/^assignments-role-opt-.+/);
+  expect(roleOpts.length).toBeGreaterThan(2);
+  await u.click(roleOpts[2]);
   await u.click(screen.getByTestId('assignments-assign'));
   return screen.findByTestId('assign-dialog');
 }

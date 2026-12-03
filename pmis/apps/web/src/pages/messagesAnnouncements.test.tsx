@@ -352,7 +352,9 @@ describe('departments and manager', () => {
 
     await u.click(screen.getByTestId('org-edit'));
     const dlg = await screen.findByTestId('org-dialog');
-    await u.selectOptions(within(dlg).getByTestId('org-department'), await within(dlg).findByRole('option', { name: 'Warehouse' }));
+    await u.click(within(dlg).getByTestId('org-department'));
+    const deptOpts = await screen.findAllByTestId(/^org-department-opt-.+/);
+    await u.click(deptOpts.find((o) => o.textContent === 'Warehouse')!);
     await u.click(within(dlg).getByTestId('org-manager-chip-1102').querySelector('button')!);
     await u.type(within(dlg).getByTestId('org-manager-search'), 'Demo');
     await u.click(await within(dlg).findByTestId('org-manager-opt-1203'));

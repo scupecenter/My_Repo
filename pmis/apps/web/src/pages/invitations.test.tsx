@@ -16,7 +16,8 @@ const inviteFromUsersPage = async (email: string) => {
   await u.type(screen.getByTestId('invite-name'), 'Layla Test');
   await u.type(screen.getByTestId('invite-email'), email);
   await u.click(screen.getByTestId('invite-add-role'));
-  await u.selectOptions(screen.getByTestId('invite-role-0'), (await within(screen.getByTestId('invite-role-0')).findAllByRole('option'))[1]!);
+  await u.click(screen.getByTestId('invite-role-0'));
+  await u.click((await screen.findAllByTestId(/^invite-role-0-opt-.+/))[0]);
   await u.type(screen.getByTestId('invite-dialog-reason'), 'New engineer joining');
   await u.click(screen.getByTestId('invite-dialog-submit'));
   return u;
