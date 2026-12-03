@@ -23,11 +23,11 @@ export function ForecastImpact({ saved, proposed }: { saved: number; proposed: n
     return { now: f(saved), after: f(proposed) };
   }, [points, saved, proposed, method]);
   if (snaps.isPending) return <p className="text-sm text-mute" role="status" data-testid="impact-loading">{t("impact.loading")}</p>;
-  if (snaps.isError) return <p className="text-sm text-mute" data-testid="impact-unavailable">{t("impact.unavailable")}</p>;
+  if (snaps.isError) return <p className="text-sm text-mute" role="status" data-testid="impact-unavailable">{t("impact.unavailable")}</p>;
   const fmt = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(i18n.language === "ar" ? "ar" : "en-GB", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" }) : t("forecastWindow.impact_none"));
   const diff = r.now && r.after ? days(r.now, r.after) : null;
   return (
-    <div className="space-y-1 rounded border border-line p-3 text-sm" data-testid="impact-forecast">
+    <div className="space-y-1 rounded border border-line p-3 text-sm" aria-live="polite" data-testid="impact-forecast">
       <h3 className="font-semibold">{t("impact.title")}</h3>
       <p data-testid="impact-forecast-now">{t("forecastWindow.impact_now", { weeks: saved, date: fmt(r.now) })}</p>
       <p data-testid="impact-forecast-after">{t("forecastWindow.impact_after", { weeks: proposed, date: fmt(r.after) })}</p>
