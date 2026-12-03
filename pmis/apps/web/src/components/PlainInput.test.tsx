@@ -63,6 +63,23 @@ describe('PlainInput screen kinds (R3-1)', () => {
     expect(f.mock.calls[0]![0]).toBe(file);
     expect(typeof f.mock.calls[0]![1]).toBe('function');
   });
+  it('month, color and range controls keep their type, limits and label (R3-1 part 5)', () => {
+    const f = vi.fn();
+    render(<>
+      <PlainInput type="month" code="m" value="2026-12" onChange={f} extra={{ testid: 'm', min: '2026-01', max: '2027-12' }} />
+      <PlainInput type="color" code="c" value="#aabbcc" onChange={f} extra={{ testid: 'c', 'aria-label': 'tone' }} />
+      <PlainInput type="range" code="r" value="40" onChange={f} extra={{ testid: 'r', min: 0, max: 100, step: 'any' }} />
+    </>);
+    const m = screen.getByTestId('m') as HTMLInputElement;
+    expect(m.type).toBe('month'); expect(m.min).toBe('2026-01'); expect(m.max).toBe('2027-12');
+    const c = screen.getByTestId('c') as HTMLInputElement;
+    expect(c.type).toBe('color');
+    expect(screen.getByLabelText('tone')).toBeInTheDocument();
+    const r = screen.getByTestId('r') as HTMLInputElement;
+    expect(r.type).toBe('range'); expect(r.min).toBe('0'); expect(r.max).toBe('100');
+    fireEvent.change(r, { target: { value: '55' } });
+    expect(f).toHaveBeenLastCalledWith('55');
+  });
   it('carries autoFocus, readOnly, lang, role and the focus handler on text and switch controls (R3-1 part 3)', () => {
     const f = vi.fn(), foc = vi.fn();
     render(<>
