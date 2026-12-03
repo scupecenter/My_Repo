@@ -9,6 +9,7 @@ import { downloadFile } from '@/api/client';
 import { useMe, useMyTasks } from '@/api/hooks';
 import type { TaskSummary } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
+import { MyDayStrip } from '@/components/MyDayStrip';
 import { MyWorkCalendar } from '@/components/MyWorkCalendar';
 import { PersonTag } from '@/components/PersonTag';
 import { TaskDrawer } from '@/components/TaskDrawer';
@@ -18,7 +19,8 @@ import { SavedViews } from '@/components/SavedViews';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { ColumnMenu, Empty, HeaderRow, pin, rowPad, totalWidth, tracks, Trunc, useTablePrefs, type TableApi } from '@/components/TableKit';
-import { displayAttrs, ExportCsvButton, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
+import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
+import { ExportMenu } from '@/components/RecordTools';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import type { ColDef } from '@/lib/tablePrefs';
 
@@ -125,6 +127,7 @@ export function MyWork() {
         <button type="button" className="btn" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => undefined); }}><CalendarDays size={16} />{t('myWork.ics')}</button>
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
+      <MyDayStrip />
       <MyWorkCalendar late={late.data?.items ?? []} doNow={doNow.data?.items ?? []} onOpen={setOpen} />
       {board ? (
         <div className="space-y-2">
@@ -147,10 +150,10 @@ export function MyWork() {
         count={<TableCount testid="my-work-count" noun="tasks" total={screenTotal} filtered={filtered} active={active} onClear={clearAll} />}
         columns={<ColumnMenu density={false} api={tbl} label={label} />}
         layout={switcher}
-        exporter={<ExportCsvButton testid="my-work-export" name="my-work" head={['#', t('approvals.bucket'), label('site'), t('grid.code'), label('task'), label('sla')]}
-          rows={() => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); }} />} />
+        exporter={<ExportMenu testid="my-work-export-menu" csv={{ testid: 'my-work-export', name: 'my-work', head: ['#', t('approvals.bucket'), label('site'), t('grid.code'), label('task'), label('sla')],
+          rows: () => { let i = 0; return BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).map((x) => [++i, t(`myWork.${k}`), x.site_code, x.task_code, (i18n.language === 'ar' && x.name_ar) || x.name_en, x.sla?.colour ?? ''])); } }} />} />
       {cm.toggle}
-      <div className={cm.cards ? '' : 'card gx overflow-auto'} {...displayAttrs(tbl.display)} data-testid="my-work-table" data-view={cm.cards ? 'cards' : 'table'}>
+      <div className={cm.cards ? '' : 'card gx relative overflow-auto'} {...displayAttrs(tbl.display)} data-testid="my-work-table" data-view={cm.cards ? 'cards' : 'table'}>
         {!cm.cards && <div className="sticky top-0 z-20"><HeaderRow api={tbl} label={label} testid="my-work-head" /></div>}
         <div role="list" style={cm.cards ? undefined : { minWidth: totalWidth(tbl.cols, false) }} className={cm.cards ? 'space-y-2' : undefined}>
           {BUCKETS.map(([id, Icon]) => {
