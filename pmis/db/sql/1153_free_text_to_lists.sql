@@ -5,8 +5,10 @@
 --   lessons_learned.applied_to   list LessonAppliedTo     (CW, TE, Both, All programme; "other" allowed so existing text stays valid)
 --   deliverables.gate_code       list DeliverableGate     (starts empty; "other" allowed)
 -- Existing values are kept as typed: the lists allow other values, except QuarantineExitKind, which is the closed set the stock postings read.
--- Not changed here: car_dispatcher site and vehicle (their pickers exist), meetings attendees (attendee_users is already a user picker), deliverables.task_code
--- (follow-up: needs a task picker type). Additive: three list catalogues, four field rows updated (idempotent), no table, no grant, no permission change.
+-- Not changed here: car_dispatcher vehicle_id (a register link to the vehicle records, 1088) and site_id (the site picker, #2187), meetings attendees
+-- (attendee_users is already a user picker), deliverables.task_code (the task_definition table link of 1089).
+-- Cleanup: gate_code becomes a list here, so the phase_gate table-link row of 1089 for the same field is removed (a field cannot be both).
+-- Additive: three list catalogues, four field rows updated (idempotent), one stale table-link row removed, no table, no grant, no permission change.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
@@ -33,6 +35,9 @@ BEGIN
                                  ('lessons_learned', 'applied_to', 'LessonAppliedTo'), ('deliverables', 'gate_code', 'DeliverableGate')) AS v(rk, fc, cat) LOOP
     UPDATE register_fields SET field_type = 'list', list_catalogue = r.cat
      WHERE register_key = r.rk AND code = r.fc AND (field_type <> 'list' OR list_catalogue IS DISTINCT FROM r.cat);
+    IF r.rk = 'deliverables' AND r.fc = 'gate_code' THEN
+      DELETE FROM register_table_links WHERE register_key = 'deliverables' AND field_code = 'gate_code';
+    END IF;
     GET DIAGNOSTICS n = ROW_COUNT;
     IF n = 0 AND NOT EXISTS (SELECT 1 FROM register_fields WHERE register_key = r.rk AND code = r.fc AND field_type = 'list' AND list_catalogue = r.cat) THEN
       RAISE EXCEPTION 'register field %.% not found', r.rk, r.fc;
