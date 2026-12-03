@@ -91,15 +91,16 @@ export function Field() {
     return () => window.clearInterval(id);
   }, [cfg.enabled, cfg.sync_seconds, online, waiting, sync]);
 
-  const tasks = useKept<TaskSummary[]>(store, 'my-tasks', cfg.cache_hours, cfg.enabled, async () => {
+  const tasks = useKept<{ items: TaskSummary[]; capped: boolean }>(store, 'my-tasks', cfg.cache_hours, cfg.enabled, async () => {
     const pages = await Promise.all(BUCKETS.map((b) => api.get<Page<TaskSummary>>('/me/tasks', { query: { bucket: b, limit: 100 } })));
     const seen = new Map<string, TaskSummary>();
     pages.forEach((p) => p.items.forEach((x) => seen.set(x.id, x)));
-    return [...seen.values()];
+    // a bucket that answers its full 100 may hold more on the server; the note under the list says so instead of dropping rows silently
+    return { items: [...seen.values()], capped: pages.some((p) => p.items.length === 100) };
   });
   const sites = useMemo(() => {
     const m = new Map<string, string>();
-    (tasks.data?.data ?? []).forEach((x) => m.set(x.site_id, x.site_code));
+    (tasks.data?.data.items ?? []).forEach((x) => m.set(x.site_id, x.site_code));
     return [...m.entries()].map(([id, code]) => ({ id, code })).sort((a, b) => a.code.localeCompare(b.code));
   }, [tasks.data]);
   // N-099: the distance to each site, nearest first. The device position is read only when the button is pressed and is not kept.
@@ -154,7 +155,7 @@ export function Field() {
   const pendingOf = (id: string) => queue.filter((a) => a.snagId === id && a.state !== 'done');
   const attention = queue.filter((a) => a.state === 'attention').length;
   const tabs: { key: FieldTab; label: string; icon: typeof ListTodo; badge: number }[] = [
-    { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.length ?? 0 },
+    { key: 'tasks', label: t('field.tab_tasks'), icon: ListTodo, badge: tasks.data?.data.items.length ?? 0 },
     { key: 'snags', label: t('field.tab_snags'), icon: TriangleAlert, badge: snags.data?.data.filter((s) => s.state === 'open' || s.state === 'fix_submitted').length ?? 0 },
     { key: 'queue', label: t('field.tab_queue'), icon: Inbox, badge: waiting + attention },
   ];
@@ -186,9 +187,10 @@ export function Field() {
       {tab === 'tasks' && <section className="card space-y-2 p-4" data-testid="field-tasks">
         <h2 className="font-bold">{t('field.tasks_title')}</h2>
         {tasks.isError && <p role="alert" className="text-lateInk">{t('field.no_data')}</p>}
-        {tasks.data && (tasks.data.data.length === 0 ? <p className="text-sm text-mute">{t('field.tasks_none')}</p> : (
+        {tasks.data && (tasks.data.data.items.length === 0 ? <p className="text-sm text-mute">{t('field.tasks_none')}</p> : (
+          <>
           <ul className="space-y-1">
-            {tasks.data.data.slice(0, 60).map((x) => (
+            {tasks.data.data.items.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid="field-task">
                 <Link to={`/sites/${x.site_id}`} className="font-mono text-link">{x.site_code}</Link>
                 <span>{x.name_en}</span><span className="chip bg-card text-ink">{x.state}</span>
@@ -196,6 +198,8 @@ export function Field() {
               </li>
             ))}
           </ul>
+          {tasks.data.data.capped && <p className="text-xs text-mute" data-testid="field-tasks-capped">{t('field.tasks_capped')}</p>}
+          </>
         ))}
       </section>}
 
