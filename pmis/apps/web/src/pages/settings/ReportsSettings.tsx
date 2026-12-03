@@ -13,7 +13,7 @@ const from = (c: Cfg): Draft => ({ logo: c.logo, header_en: c.header_en, header_
 const whole = (v: string, lo: number, hi: number) => /^[0-9]+$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
 
 /**
- * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1633): the logo and header of a report, the formats each role may use (a role not
+ * Settings, Data, Reports (Report Center step 5, contract 0.15.603, migration 1666): the logo and header of a report, the formats each role may use (a role not
  * The switch "send to company contacts" (contract 0.15.1820, migration 1820). OFF by default. While OFF nothing leaves the system for a company contact; ON lets a report
  * notice (text only, no figures) go to the saved contacts of a company, by hand or from a schedule. Only a System Admin (or an all-regions Settings delegate) changes it,
  * with a reason, and the change is audited.

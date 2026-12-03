@@ -39,14 +39,14 @@ Additive migrations only; no permission widened; a report never shows more than 
 - The scoring engine (factors, weights, manual inputs, monthly snapshot) belongs to the Companies work (K-series, K2b and K5 to K8). This chain adds the ranking only as a ready report on top of it, and coordinates the interface with that work.
 - This chain stacks on #574 (report builder) and #618 (print layout) and merges after them.
 
-## Step 4b: schedule to system users (contract 0.15.602, migration 1632)
+## Step 4b: schedule to system users (contract 0.15.602, migration 1665)
 
 - Table `report_schedules` (hidden through `removed_at`, never deleted; RLS; KEEP in `data_reset_plan()`; `pmis_reset_owner` grant). One schedule: report key, options, 1 to 20 active system users, cadence daily, weekly (weekday) or monthly (day 1 to 28), at most 20 per person.
 - Routes `GET/PUT /reports/schedules`, `DELETE /reports/schedules/:id`. A person sees and changes only their own schedules.
 - The hourly job runs a due schedule as its owner through the send path of step 4a (link only, no data in the mail, recipients open the report under their own grants). It runs only while the switch `export.unattended` is ON and `disable_export` is off. The cadence reuses `export_schedule_next`. Every run is a delivery with its snapshot; an error is kept on the schedule.
 - Web: schedule panel on the Report Center page, shared recipient picker, EN and AR. Nothing external: recipients are system users only.
 
-## Step 5: Settings > Data > Reports (contract 0.15.603, migration 1633)
+## Step 5: Settings > Data > Reports (contract 0.15.603, migration 1666)
 
 - One setting `reports.config` (no new table). Defaults equal today's behaviour, so nothing changes until a System Admin edits it.
 - Logo on or off (the workspace logo of Settings > Identity, no new upload) and one header line in English and Arabic, shown in the report header and the PDF. Formats csv, pdf and email per role: a role not listed keeps all; the setting only narrows (PDF and email answer 403, the CSV button is hidden). Row limit 100 to 5000 (default 5000). Hidden reports leave the library and their run answers 404 (hide, never delete). Delivery log retention 30 to 3650 days (default 365): the log shows only that window and old rows stay in the table.
@@ -67,7 +67,7 @@ Additive migrations only; no permission widened; a report never shows more than 
 ## Formats (R7, contract 0.15.606, no migration)
 `POST /reports/{key}/xlsx` gives an Excel workbook (sheets Rows and Groups, text cells that start with a formula sign written as text), `/docx` a Word document (HTML that Word opens, same content as the PDF), `/png` a PNG picture from the PDF engine (503 without it). Each runs the report like `/run`, follows the format setting (xlsx the csv one, docx and png the pdf one) and the admin export lock. The settings list of formats is unchanged. The web page shows Excel, Word and Picture buttons beside PDF, hidden by the same settings and disabled by the same lock.
 
-## Alert me (R9, migration 1634, contract 0.15.607)
+## Alert me (R9, migration 1667, contract 0.15.607)
 A schedule may carry `alert` = `{metric, op, value}`: `metric` is `count` (rows) or the code of a number column of the report, `op` is gt, gte, lt or lte. The hourly job runs the schedule on its cadence as its owner under the same switch (`export.unattended`) and lock (`disable_export`), runs the report, and sends it through the normal send path only when the total of the metric meets the condition; otherwise it records `last_alert_hit` false and `last_alert_value` and sends nothing. A metric the report does not have never fires. The alert is set through the existing `PUT /reports/schedules` (absent or null clears it); no new route, table, switch or job. The page adds a checkbox and three fields to the schedule form and shows the alert and the last check on each schedule. Hover hint on the checkbox, EN and AR.
 
 ## Calculated columns and colours (R4, contract 0.15.608, no migration)
