@@ -11,6 +11,7 @@ import { Query, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
+import { limit as opsLimit } from '../ops/ops-limits';
 import { nextRunAt } from '../jobs/jobs.service';
 import { applyContext, jobContext } from './context';
 
@@ -105,7 +106,7 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
     return this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('audit_integrity_check'));
       return fn(tx);
-    }, { maxWait: 10_000, timeout: 300_000 });
+    }, { maxWait: 10_000, timeout: opsLimit('tx.heavy_seconds') * 1000 });
   }
 
   private inAdmin<T>(userId: string, sessionId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -113,7 +114,7 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
       // The admin who asked: the database derives their rights (all regions for a System Admin) from its own data.
       await applyContext(tx, { ...jobContext('audit_integrity_check'), userId, sessionId });
       return fn(tx);
-    }, { maxWait: 10_000, timeout: 300_000 });
+    }, { maxWait: 10_000, timeout: opsLimit('tx.heavy_seconds') * 1000 });
   }
 
   private async startRow(tx: Tx, l: LogName, trigger: 'nightly' | 'manual'): Promise<RunRow> {

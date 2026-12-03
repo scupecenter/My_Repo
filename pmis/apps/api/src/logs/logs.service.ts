@@ -701,7 +701,7 @@ export class LogsService {
       void admin;
       await applyContext(tx, { ...jobContext('log_export'), userId, sessionId });
       return this.db.runIn(tx, fn);
-    }, { maxWait: 10_000, timeout: 600_000 });
+    }, { maxWait: 10_000, timeout: limit('exports.tx_seconds') * 1000 });
   }
 
   private async work(id: string, kind: 'audit_export' | 'security_export', userId: string, admin: boolean, f: Record<string, unknown>, sessionId: string): Promise<void> {
