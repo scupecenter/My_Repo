@@ -1,6 +1,6 @@
 # U-22: documents (company documents, snag photos, generated forms) onto document slots
 
-Source: unification proposal U-22 (unification-opportunities-2026-12-02). Approved by Ahmed; this is the spec and plan (step 0). No code and no migration in this PR: the build needs a schema change that is held for the owner's yes.
+Source: unification proposal U-22 (unification-opportunities-2026-12-02). This is the spec and plan (step 0). No code and no migration in this PR: the build needs a schema change that is held for the owner's yes.
 
 ## What is shared today (read on main, 2026-12-03)
 - Storage of the bytes: one door. `StorageService` (`apps/api/src/documents/storage.service.ts`) writes every object with its envelope in `stored_object_meta` (047): wrapped key, nonce, tag, `plain_sha256`, `scan_status` (clean, pending_rescan, infected). So encryption, hash and scan state are already common to task documents, record documents, snag photos and company documents, whichever table points at the `storage_key`.
