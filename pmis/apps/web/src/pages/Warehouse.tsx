@@ -15,7 +15,7 @@ import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
 import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
-import { LoadingSkeleton } from '@/components/States';
+import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
 import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -488,6 +488,15 @@ function GateLog() {
   const [dir, setDir] = useState<'in' | 'out'>('in');
   const [vehicle, setVehicle] = useState('');
   const [driver, setDriver] = useState('');
+  type GateRow = NonNullable<typeof list.data>['items'][number];
+  const gateCols: StdCol<GateRow>[] = [
+    { id: 'when', label: t('wh.gate_when'), w: 170, pinned: true, text: (g) => new Date(g.passed_at).toLocaleString(), cell: (g) => new Date(g.passed_at).toLocaleString() },
+    { id: 'doc', label: t('wh.doc_no'), w: 130, text: (g) => g.doc_no ?? '', cell: (g) => <span className="mono">{g.doc_no ?? '—'}</span> },
+    { id: 'site', label: t('wh.site'), w: 110, text: (g) => g.site_code ?? '', cell: (g) => g.site_code ?? '—' },
+    { id: 'direction', label: t('wh.gate_direction'), w: 110, text: (g) => t(`wh.gate_${g.direction}`), cell: (g) => <span className={`chip ${g.direction === 'in' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'}`}>{t(`wh.gate_${g.direction}`)}</span> },
+    { id: 'vehicle', label: t('wh.gate_vehicle'), w: 140, text: (g) => g.vehicle ?? '', cell: (g) => g.vehicle ?? '—' },
+    { id: 'driver', label: t('wh.gate_driver'), w: 140, text: (g) => g.driver ?? '', cell: (g) => g.driver ?? '—' },
+  ];
   const siteDocs = (posted.data?.items ?? []).filter((m) => !!m.site_id);
   return (
     <div className="space-y-3" data-testid="wh-gate">
@@ -496,22 +505,8 @@ function GateLog() {
         <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
       </div>
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
-        <table className="w-full text-sm" data-testid="wh-gate-table">
-          <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>
-          <tbody>
-            {(list.data?.items ?? []).map((g) => (
-              <tr key={g.id} className="border-b border-line" data-testid={`wh-gate-${g.id}`}>
-                <td className="py-1">{new Date(g.passed_at).toLocaleString()}</td>
-                <td className="mono">{g.doc_no ?? '—'}</td>
-                <td>{g.site_code ?? '—'}</td>
-                <td><span className={`chip ${g.direction === 'in' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'}`}>{t(`wh.gate_${g.direction}`)}</span></td>
-                <td>{g.vehicle ?? '—'}</td>
-                <td>{g.driver ?? '—'}</td>
-              </tr>
-            ))}
-            {(list.data?.items ?? []).length === 0 && <tr><td colSpan={6} className="py-3 text-center text-mute" data-testid="wh-gate-empty">{t('wh.gate_empty')}</td></tr>}
-          </tbody>
-        </table>
+        <StandardTable<GateRow> screen="wh-gate" export={false} testid="wh-gate-table" ariaLabel={t('wh.tab_gate')} cols={gateCols} rows={list.data?.items ?? []} rowId={(g) => String(g.id)} rowTestId={(g) => `wh-gate-${g.id}`}
+          noun="items" empty={t('wh.gate_empty')} emptyState={<EmptyState title={t('wh.gate_empty')} testid="wh-gate-empty" />} exportName="gate-log" />
       )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
