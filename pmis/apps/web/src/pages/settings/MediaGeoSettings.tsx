@@ -5,25 +5,20 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useSettingsPageBar } from './SettingsShell';
 
 type Draft = Pick<MediaGeoSettings, 'enabled' | 'max_distance_m' | 'flag_missing' | 'panorama' | 'panorama_min_ratio' | 'panorama_min_width_px' | 'drone_makes'>;
 
 /** Settings > Documents > Media, second card (Media geotag): where a photo was taken, what counts as far from its site, panorama and drone detection, and the scan of older images. */
 export function MediaGeoSettingsCard() {
-  const q = useMediaGeoSettings();
-  if (!q.data) return <QueryFallback queries={[q]} testid="mg-loading" />;
-  return <MediaGeoForm cur={q.data} />;
-}
-
-function MediaGeoForm({ cur }: { cur: NonNullable<ReturnType<typeof useMediaGeoSettings>['data']> }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const set = useSetMediaGeoSettings(), scan = useScanMediaGeo();
+  const q = useMediaGeoSettings(), set = useSetMediaGeoSettings(), scan = useScanMediaGeo();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [makes, setMakes] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const status = useMediaGeoStatus(cur.can_edit);
+  const status = useMediaGeoStatus(!!q.data?.can_edit);
+  if (!q.data) return <QueryFallback queries={[q]} testid="mg-loading" />;
+  const cur = q.data;
   const base: Draft = { enabled: cur.enabled, max_distance_m: cur.max_distance_m, flag_missing: cur.flag_missing, panorama: cur.panorama, panorama_min_ratio: cur.panorama_min_ratio, panorama_min_width_px: cur.panorama_min_width_px, drone_makes: cur.drone_makes };
   const list = (x: string) => x.split(/[,\n]+/).map((m) => m.trim()).filter(Boolean);
   const v: Draft = { ...(draft ?? base), drone_makes: makes !== null ? list(makes) : (draft ?? base).drone_makes };
@@ -37,8 +32,6 @@ function MediaGeoForm({ cur }: { cur: NonNullable<ReturnType<typeof useMediaGeoS
     <label className="block text-xs font-semibold text-mute">{label}<input type="number" min={min} max={max} step={step} className="input mt-1 w-full" data-testid={id} value={val} disabled={ro} onChange={(e) => on(Number(e.target.value))} /><span className="font-normal">{note}</span></label>);
   const done = () => { setDraft(null); setMakes(null); };
   const st = status.data;
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the card keeps its own Save button
-  const inShell = useSettingsPageBar({ enabled: !ro, dirty, saving: set.isPending, saveTestId: 'mg-save', onSave: () => setOpen(true), onDiscard: done });
   return (
     <section className="card mt-4 space-y-4 p-4" data-testid="page-media-geo-settings">
       <div><h2 className="font-bold">{t('mediaGeo.title')}</h2><p className="text-sm text-mute">{t('mediaGeo.note')}</p></div>
@@ -56,7 +49,7 @@ function MediaGeoForm({ cur }: { cur: NonNullable<ReturnType<typeof useMediaGeoS
       {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { done(); res(true); }, onError: () => res(false) }))} />}
       {ro ? <p className="text-sm text-mute" data-testid="mg-readonly">{t('mediaGeo.readonly')}</p>
-        : inShell ? null : <button className="btn btn-accent" data-testid="mg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <button className="btn btn-accent" data-testid="mg-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {!ro && (
         <div className="space-y-2 border-t border-line pt-3" data-testid="mg-scan-box">
           <h3 className="text-sm font-semibold">{t('mediaGeo.scan_title')}</h3>

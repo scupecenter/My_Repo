@@ -39,7 +39,7 @@ function ExpiryRadarForm({ data }: { data: NonNullable<ReturnType<typeof useExpi
   const cands = data.candidates;
   const ar = i18n.language === 'ar';
   const v = f ?? { enabled: data.enabled, rows: data.registers.map((r) => ({ register_key: r.register_key, field: r.field, lead_days: [...r.lead_days], enabled: r.enabled ?? true, recipients: r.recipients ?? 'matrix', repeat_days: r.repeat_days ?? 0, overdue_days: r.overdue_days ?? 0 })) };
-  const regName = (k: string) => { const c = cands.find((x) => x.register_key === k) ?? q.data.registers.find((x) => x.register_key === k); return (ar && c?.name_ar) || c?.name_en || k; };
+  const regName = (k: string) => { const c = cands.find((x) => x.register_key === k) ?? data.registers.find((x) => x.register_key === k); return (ar && c?.name_ar) || c?.name_en || k; };
   const fieldsOf = (k: string) => cands.find((c) => c.register_key === k)?.fields ?? [];
   const fieldName = (k: string, code: string) => { const x = fieldsOf(k).find((y) => y.code === code); return (ar && x?.label_ar) || x?.label_en || code; };
   const setRow = (i: number, patch: Partial<Row>) => setF({ ...v, rows: v.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
@@ -67,7 +67,7 @@ function ExpiryRadarForm({ data }: { data: NonNullable<ReturnType<typeof useExpi
           <h2 className="font-bold">{t('radar.title')}</h2>
           <p className="text-sm text-mute">{t('radar.note')}</p>
         </div>
-        {q.data.updated_by && q.data.updated_at && <p className="text-xs text-mute" data-testid="radar-last-changed">{t('radar.last_changed', { name: q.data.updated_by.display_name, when: fmtDateTime(q.data.updated_at, i18n.language) })}</p>}
+        {data.updated_by && data.updated_at && <p className="text-xs text-mute" data-testid="radar-last-changed">{t('radar.last_changed', { name: data.updated_by.display_name, when: fmtDateTime(data.updated_at, i18n.language) })}</p>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="radar-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('radar.enabled')}</label>
         <FieldErr errs={errs} path="/enabled" />
         {v.rows.length === 0 && <p className="text-sm text-mute" data-testid="radar-empty">{t('radar.empty')}</p>}
