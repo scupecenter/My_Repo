@@ -11462,6 +11462,7 @@
     "col_from": "من",
     "col_since": "منذ",
     "col_age": "مدة الانتظار",
+    "days_one": "يوم واحد",
     "days_other": "{{count}} يوم",
     "kind_email_change": "تغيير البريد",
     "kind_phone_change": "تغيير الهاتف",
