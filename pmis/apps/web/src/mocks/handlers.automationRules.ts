@@ -1,12 +1,14 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE as B } from '@/api/client';
 import type { AutomationRule, AutomationRuleInput, AutomationLog, AutomationBuilder } from '@/api/settings';
+import type { AutomationRule, AutomationRuleInput, AutomationLog } from '@/api/settings';
 import { db, save, viewer } from './db';
 import { guard, problem } from './handlers';
 import { REGISTER_DEFS } from './registersData';
 
 interface Store { rules: AutomationRule[]; logs: Record<string, AutomationLog['items']>; builder?: AutomationBuilder }
 const OFF: AutomationBuilder = { enabled: false, max_rules_per_register: 50, max_clauses: 10, log_keep_days: 90 };
+interface Store { rules: AutomationRule[]; logs: Record<string, AutomationLog['items']> }
 const state = (): Store => {
   const cfg = db().cfg as unknown as { automationRules?: Store };
   return cfg.automationRules ??= { rules: [], logs: {} };
@@ -25,6 +27,7 @@ export const automationRuleHandlers = [
     if (typeof reason !== 'string' || reason.trim().length < 3) return invalid();
     state().builder = cfg; save(); return HttpResponse.json(cfg);
   }),
+export const automationRuleHandlers = [
   http.get(`${B}/settings/automation-rules`, () => {
     const g = admin(); if (g) return g;
     const s = state();
@@ -32,6 +35,7 @@ export const automationRuleHandlers = [
   }),
   http.post(`${B}/settings/automation-rules`, async ({ request }) => {
     const g = admin() ?? off(); if (g) return g;
+    const g = admin(); if (g) return g;
     const b = await request.json() as { rule: AutomationRuleInput; reason: string };
     if (!valid(b.rule, b.reason) || state().rules.some((r) => r.code === b.rule.code) || state().rules.length >= 200) return invalid();
     const r: AutomationRule = { ...b.rule, enabled: b.rule.enabled ?? false, id: crypto.randomUUID(), version: 1, updated_at: new Date().toISOString() };
@@ -39,6 +43,7 @@ export const automationRuleHandlers = [
   }),
   http.put(`${B}/settings/automation-rules/:id`, async ({ request, params }) => {
     const g = admin() ?? off(); if (g) return g;
+    const g = admin(); if (g) return g;
     const b = await request.json() as { rule: AutomationRuleInput; reason: string; version?: number };
     const r = state().rules.find((x) => x.id === params.id); if (!r) return problem(404, 'not_found', 'Rule not found');
     if (b.version !== r.version) return problem(409, 'version_conflict', 'Rule changed');
@@ -58,6 +63,7 @@ export const automationRuleHandlers = [
   }),
   http.post(`${B}/settings/automation-rules/preview`, async ({ request }) => {
     const g = admin() ?? off(); if (g) return g;
+    const g = admin(); if (g) return g;
     const b = await request.json() as AutomationRuleInput & { id?: string | null };
     if (!Array.isArray(b.when) || !Array.isArray(b.actions)) return invalid();
     const records = db().reg.records.filter((r) => r.register_key === b.register_key).slice(0, 200);
