@@ -34,6 +34,8 @@ describe("settings gap editors (migration 4003)", () => {
     expect(r.body.om_team_assigned).toBe(false);
     expect(r.body.calc_timezone).toBe("Africa/Tripoli");
     expect(r.body.exclude_overrides).toBe(true);
+    expect(r.body.audit_full_reader_roles).toEqual(["PM"]);
+    expect(r.body.audit_entity_modules).toMatchObject({ task: "sites" });
     expect(Array.isArray(r.body.manual_items_roles)).toBe(true);
   });
 
@@ -63,6 +65,16 @@ describe("settings gap editors (migration 4003)", () => {
     const okEx = await admin.api.call("put", "/settings/gap-settings/exclude-overrides", { exclude: false, reason: "show override tasks" });
     expect(okEx.status).toBe(200);
     expect(await getValue("dashboard.exclude_overrides")).toBe(false);
+    // audit-visibility keys: step-up, roles must exist
+    const noStep = await plainAdmin(app, db, false);
+    expect((await noStep.api.call("put", "/settings/gap-settings/audit-full-reader-roles", { items: ["PM", "QA"], reason: "QA reads the log" })).status).toBe(401);
+    const okFull = await admin.api.call("put", "/settings/gap-settings/audit-full-reader-roles", { items: ["PM", "QA"], reason: "QA reads the log" });
+    expect(okFull.status).toBe(200);
+    expect(await getValue("logs.audit.full_reader_roles")).toEqual(["PM", "QA"]);
+    expect((await admin.api.call("put", "/settings/gap-settings/audit-team-lead-roles", { items: ["NO_SUCH_ROLE"], reason: "unknown role" })).status).toBe(422);
+    const okMap = await admin.api.call("put", "/settings/gap-settings/audit-entity-modules", { map: { task: "sites", snag: "quality" }, reason: "snags belong to quality" });
+    expect(okMap.status).toBe(200);
+    expect((await getValue("logs.audit.entity_modules")).snag).toBe("quality");
     // list door
     const okList = await admin.api.call("put", "/settings/gap-settings/manual-items-roles", { items: ["PM", "QA"], reason: "QA enters the manual percentage too" });
     expect(okList.status).toBe(200);

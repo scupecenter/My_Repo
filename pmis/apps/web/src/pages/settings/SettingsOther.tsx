@@ -53,6 +53,9 @@ export function SettingsOther() {
       <OmCard key={`om-${d.om_team_assigned}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <TzCard key={`tz-${d.calc_timezone}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <ExclCard key={`excl-${d.exclude_overrides}`} d={d} card={card} saveBtn={saveBtn} t={t} />
+      <AuditMapCard key={`amap-${JSON.stringify(d.audit_entity_modules)}`} d={d} card={card} saveBtn={saveBtn} t={t} />
+      <ListCard key={`afull-${d.audit_full_reader_roles.join('|')}`} id="afull" value={d.audit_full_reader_roles} slug="audit-full-reader-roles" card={card} saveBtn={saveBtn} t={t} />
+      <ListCard key={`alead-${d.audit_team_lead_roles.join('|')}`} id="alead" value={d.audit_team_lead_roles} slug="audit-team-lead-roles" card={card} saveBtn={saveBtn} t={t} />
       {pending && (
         <FormDialog open onClose={() => setPending(null)} testid="other-dialog" busy={put.isPending} error={put.isError ? errText(put.error, t) : null}
           title={t('settingsOther.save_title', { name: pending.title })}
@@ -169,6 +172,19 @@ function ExclCard({ d, card, saveBtn, t }: CardProps) {
     <>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="other-excl-value" checked={exclude} onChange={(e) => setExclude(e.target.checked)} />{t('settingsOther.excluded')}</label>
       {saveBtn('excl', { slug: 'exclude-overrides', body: { exclude } })}
+    </>
+  ));
+}
+
+function AuditMapCard({ d, card, saveBtn, t }: CardProps) {
+  const [text, setText] = useState(Object.entries(d.audit_entity_modules).map(([k, v]) => `${k}=${v}`).join('\n'));
+  const lines = text.split('\n').map((x) => x.trim()).filter(Boolean);
+  const bad = lines.some((x) => !x.includes('=') || x.split('=')[0]!.trim() === '' || (x.split('=')[1] ?? '').trim() === '');
+  const map = Object.fromEntries(lines.map((x) => { const i = x.indexOf('='); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; }));
+  return card('amap', (
+    <>
+      <label className="block text-sm">{t('settingsOther.amap_lines')}<textarea className="input mt-1 w-full font-mono" dir="ltr" rows={6} data-testid="other-amap-items" value={text} onChange={(e) => setText(e.target.value)} /></label>
+      {saveBtn('amap', { slug: 'audit-entity-modules', body: { map } }, bad)}
     </>
   ));
 }

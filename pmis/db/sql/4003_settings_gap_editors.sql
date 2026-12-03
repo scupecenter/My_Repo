@@ -1,5 +1,5 @@
 -- 4003_settings_gap_editors (settings editable-values audit): every seeded setting value has an editor. This migration adds the audited
---   doors for the eight non-security keys this screen owns (forms.blank_rows.DN/RN/PAC are three keys written by one door): approvals.digest,
+--   doors for the eight non-security plus the three audit-visibility keys this screen owns (forms.blank_rows.DN/RN/PAC are three keys written by one door): approvals.digest,
 --   imports.master_order_status_derived, trip.settings, views.om_team_assigned, dashboard.manual_items.roles, the form blank rows,
 --   calc.timezone and dashboard.exclude_overrides. The census also found logs.audit.entity_modules,
 --   logs.audit.full_reader_roles and logs.audit.team_lead_roles unedited; they are security-adjacent (audit visibility) and stay code-only
@@ -10,6 +10,65 @@
 --   invitations.expiry_hours is NOT here: it is security-adjacent (how long an invite link lives) and stays code-only unless the owner
 --   says otherwise (audit doc docs/spec/settings-editable-values-audit.md).
 --
+-- 9. logs.audit.entity_modules: which module an audit row's entity type belongs to (who may read the row). An object type -> module key.
+CREATE OR REPLACE FUNCTION admin_set_audit_entity_modules(p_map jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before_ jsonb; k text; v text;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF jsonb_typeof(p_map) <> 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/map', 'invalid', 'An object of entity type to module key.')));
+  END IF;
+  FOR k, v IN SELECT key, value #>> '{}' FROM jsonb_each(p_map) LOOP
+    IF btrim(k) = '' OR btrim(v) = '' OR jsonb_typeof(p_map -> k) <> 'string' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/map', 'invalid', 'Every entry maps a non-empty entity type to a non-empty module key.')));
+    END IF;
+  END LOOP;
+  before_ := public.calc_setting('logs.audit.entity_modules', '{}'::jsonb);
+  UPDATE public.settings SET value = p_map, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'logs.audit.entity_modules';
+  PERFORM public.log_audit_write('settings_gap_update', 'setting', 'logs.audit.entity_modules', jsonb_build_object('value', before_), jsonb_build_object('value', p_map), btrim(p_reason));
+  RETURN jsonb_build_object('map', p_map);
+END $$;
+
+-- 10. logs.audit.full_reader_roles: role codes whose holders read the whole Audit Log. Roles must exist.
+CREATE OR REPLACE FUNCTION admin_set_audit_full_reader_roles(p_roles jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before_ jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT public.settings_str_array_ok(p_roles) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/roles', 'invalid', 'A list of role codes.')));
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_roles) x WHERE NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.code = x)) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/roles', 'invalid', 'Every role code must exist.')));
+  END IF;
+  before_ := public.calc_setting('logs.audit.full_reader_roles', '["PM"]'::jsonb);
+  UPDATE public.settings SET value = p_roles, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'logs.audit.full_reader_roles';
+  PERFORM public.log_audit_write('settings_gap_update', 'setting', 'logs.audit.full_reader_roles', jsonb_build_object('value', before_), jsonb_build_object('value', p_roles), btrim(p_reason));
+  RETURN jsonb_build_object('roles', p_roles);
+END $$;
+
+-- 11. logs.audit.team_lead_roles: role codes of the Team Leads (their own modules and regions). Roles must exist.
+CREATE OR REPLACE FUNCTION admin_set_audit_team_lead_roles(p_roles jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before_ jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF NOT public.settings_str_array_ok(p_roles) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/roles', 'invalid', 'A list of role codes.')));
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements_text(p_roles) x WHERE NOT EXISTS (SELECT 1 FROM public.roles r WHERE r.code = x)) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/roles', 'invalid', 'Every role code must exist.')));
+  END IF;
+  before_ := public.calc_setting('logs.audit.team_lead_roles', '[]'::jsonb);
+  UPDATE public.settings SET value = p_roles, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'logs.audit.team_lead_roles';
+  PERFORM public.log_audit_write('settings_gap_update', 'setting', 'logs.audit.team_lead_roles', jsonb_build_object('value', before_), jsonb_build_object('value', p_roles), btrim(p_reason));
+  RETURN jsonb_build_object('roles', p_roles);
+END $$;
+
 -- The keys change only through these doors (settings_guarded_keys), like ui.features and calendar.official_confirmed.
 
 -- A helper: true when the value is a jsonb array whose every entry is a non-empty string.
@@ -169,20 +228,20 @@ END $$;
 CREATE TRIGGER b_settings_gapkeys_insert BEFORE INSERT ON settings FOR EACH ROW
   WHEN (NEW.key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
                     'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
-                    'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned'))
+                    'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned', 'logs.audit.entity_modules', 'logs.audit.full_reader_roles', 'logs.audit.team_lead_roles'))
   EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_gapkeys_update BEFORE UPDATE ON settings FOR EACH ROW
   WHEN (OLD.key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
                     'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
-                    'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned')
+                    'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned', 'logs.audit.entity_modules', 'logs.audit.full_reader_roles', 'logs.audit.team_lead_roles')
      OR NEW.key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
                     'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
-                    'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned'))
+                    'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned', 'logs.audit.entity_modules', 'logs.audit.full_reader_roles', 'logs.audit.team_lead_roles'))
   EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_gapkeys_delete BEFORE DELETE ON settings FOR EACH ROW
   WHEN (OLD.key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
                     'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
-                    'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned'))
+                    'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned', 'logs.audit.entity_modules', 'logs.audit.full_reader_roles', 'logs.audit.team_lead_roles'))
   EXECUTE FUNCTION settings_guarded_keys();
 
 DO $$
@@ -197,7 +256,10 @@ BEGIN
     'admin_set_trip_settings(integer, text, text, text, integer)',
     'admin_set_om_team_assigned(boolean, text)',
     'admin_set_calc_timezone(text, text)',
-    'admin_set_exclude_overrides(boolean, text)'] LOOP
+    'admin_set_exclude_overrides(boolean, text)',
+    'admin_set_audit_entity_modules(jsonb, text)',
+    'admin_set_audit_full_reader_roles(jsonb, text)',
+    'admin_set_audit_team_lead_roles(jsonb, text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -211,7 +273,10 @@ BEGIN
       'admin_set_trip_settings(integer, text, text, text, integer)',
       'admin_set_om_team_assigned(boolean, text)',
     'admin_set_calc_timezone(text, text)',
-    'admin_set_exclude_overrides(boolean, text)'] LOOP
+    'admin_set_exclude_overrides(boolean, text)',
+    'admin_set_audit_entity_modules(jsonb, text)',
+    'admin_set_audit_full_reader_roles(jsonb, text)',
+    'admin_set_audit_team_lead_roles(jsonb, text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
@@ -219,5 +284,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_gap_editors_applied', 'workflow', NULL,
-        jsonb_build_object('settings_gap_editors', 'audited doors and guarded keys for the eight non-security seeded settings this screen owns'),
+        jsonb_build_object('settings_gap_editors', 'audited doors and guarded keys for the eight non-security plus the three audit-visibility seeded settings this screen owns'),
         'Settings editable-values audit: close the non-security gaps (migration 4003).');

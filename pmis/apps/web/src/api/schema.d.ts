@@ -10821,6 +10821,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/gap-settings/audit-entity-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit which module an audit row's entity type belongs to
+         * @description Edits `logs.audit.entity_modules` through the audited door `admin_set_audit_entity_modules` (`admin.settings` edit for all regions, a step-up, a reason). `map` is an object of entity type to module key; it decides who may read an audit row. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapAuditEntityModules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/audit-full-reader-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the role codes that read the whole Audit Log
+         * @description Edits `logs.audit.full_reader_roles` through the audited door `admin_set_audit_full_reader_roles` (`admin.settings` edit for all regions, a step-up, a reason). `items` is a list of role codes; every code must exist (422). Audit row `settings_gap_update`.
+         */
+        put: operations["setGapAuditFullReaderRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/audit-team-lead-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the role codes of the Team Leads of the Audit Log
+         * @description Edits `logs.audit.team_lead_roles` through the audited door `admin_set_audit_team_lead_roles` (`admin.settings` edit for all regions, a step-up, a reason). `items` is a list of role codes; every code must exist (422). Team Leads read the rows of their own modules and regions. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapAuditTeamLeadRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/gap-settings/om-team-assigned": {
         parameters: {
             query?: never;
@@ -27231,6 +27291,11 @@ export interface components {
             om_team_assigned: boolean;
             calc_timezone: string;
             exclude_overrides: boolean;
+            audit_entity_modules: {
+                [key: string]: string;
+            };
+            audit_full_reader_roles: string[];
+            audit_team_lead_roles: string[];
         };
         GapStringListBody: {
             items: string[];
@@ -50564,6 +50629,92 @@ export interface operations {
                     exclude: boolean;
                     reason: string;
                 };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapAuditEntityModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    map: {
+                        [key: string]: string;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapAuditFullReaderRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapStringListBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapAuditTeamLeadRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapStringListBody"];
             };
         };
         responses: {

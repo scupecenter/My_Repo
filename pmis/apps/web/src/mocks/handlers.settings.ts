@@ -603,6 +603,9 @@ interface GapState {
   om_team_assigned: boolean;
   calc_timezone: string;
   exclude_overrides: boolean;
+  audit_entity_modules: Record<string, string>;
+  audit_full_reader_roles: string[];
+  audit_team_lead_roles: string[];
 }
 const gapSeed = (): GapState => ({
   approval_digest: { enabled: true, stale_days: 3, registers: {}, version: 0 },
@@ -613,6 +616,9 @@ const gapSeed = (): GapState => ({
   om_team_assigned: false,
   calc_timezone: 'Africa/Tripoli',
   exclude_overrides: true,
+  audit_entity_modules: { task: 'sites', site: 'sites', snag: 'quality', setting: 'settings' },
+  audit_full_reader_roles: ['PM'],
+  audit_team_lead_roles: ['RFD_ACQ_TL', 'CW_TL', 'TE_TL'],
 });
 let gapStateValue = gapSeed();
 const gapState = () => gapStateValue;
@@ -1196,6 +1202,36 @@ export const settingsHandlers = [
     st.exclude_overrides = b.exclude as boolean;
     return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
   }),
+  http.put(`${B}/settings/gap-settings/audit-entity-modules`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ map?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const ok = b.map !== null && typeof b.map === 'object' && !Array.isArray(b.map)
+      && Object.entries(b.map as Record<string, unknown>).every(([k, v]) => k.trim() !== '' && typeof v === 'string' && (v as string).trim() !== '');
+    const errs = [
+      ...(ok ? [] : [{ path: '/map', code: 'invalid' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['map', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const st = gapState();
+    st.audit_entity_modules = b.map as Record<string, string>;
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+  }),
+  ...(['audit-full-reader-roles', 'audit-team-lead-roles'] as const).map((slug) =>
+    http.put(`${B}/settings/gap-settings/${slug}`, async ({ request }) => {
+      const g = needAdmin(); if (g) return g;
+      const b = await body<{ items?: unknown; reason?: string } & Record<string, unknown>>(request);
+      const errs = [
+        ...(Array.isArray(b.items) && (b.items as unknown[]).every((x) => typeof x === 'string' && (x as string).trim() !== '') ? [] : [{ path: '/items', code: 'invalid' }]),
+        ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+        ...Object.keys(b).filter((k) => !['items', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+      ];
+      if (errs.length) return fields(...errs);
+      const st = gapState();
+      if (slug === 'audit-full-reader-roles') st.audit_full_reader_roles = b.items as string[];
+      else st.audit_team_lead_roles = b.items as string[];
+      return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+    })),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),
   http.put(`${B}/settings/dashboard/health-bands`, async ({ request }) => {

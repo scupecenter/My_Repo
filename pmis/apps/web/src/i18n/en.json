@@ -11595,7 +11595,14 @@
     "tz_title": "Business time zone",
     "tz_hint": "The time zone that decides what \"today\" is for SLA ages and effective dates. An unknown zone name is refused.",
     "excl_title": "Admin-override tasks on the dashboard",
-    "excl_hint": "On: Project Status and the health factors leave out tasks closed by an admin override, and the dashboard says how many were left out."
+    "excl_hint": "On: Project Status and the health factors leave out tasks closed by an admin override, and the dashboard says how many were left out.",
+    "amap_lines": "Entity type = module key, one per line",
+    "amap_title": "Audit Log entity modules",
+    "amap_hint": "Which module an audit row's entity type belongs to. The module decides who may read the row.",
+    "afull_title": "Audit Log full readers",
+    "afull_hint": "Role codes whose holders read the whole Audit Log. Every role must exist.",
+    "alead_title": "Audit Log Team Leads",
+    "alead_hint": "Role codes of the Team Leads: they read the rows of their own modules and regions. Every role must exist."
   },
   "training": {
     "label": "Training mode",

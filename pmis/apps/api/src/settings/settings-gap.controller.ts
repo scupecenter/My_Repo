@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Auth } from '../auth/decorators';
+import type { AuthContext } from '../auth/auth.types';
 import type { Response } from 'express';
 import { contentVersion, etagHeader } from '../common/etag';
 import { SettingsGapService } from './settings-gap.service';
@@ -53,6 +55,22 @@ export class SettingsGapController {
   @Put('gap-settings/exclude-overrides')
   async excludeOverrides(@Body() body: unknown) {
     return this.svc.setExcludeOverrides(body);
+  }
+
+  /** The audit-visibility keys (owner decision 2026-12-04): a step-up on top of the admin.settings edit. */
+  @Put('gap-settings/audit-entity-modules')
+  async auditEntityModules(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setAuditEntityModules(auth, body);
+  }
+
+  @Put('gap-settings/audit-full-reader-roles')
+  async auditFullReaderRoles(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setAuditList('audit_full_reader_roles', auth, body);
+  }
+
+  @Put('gap-settings/audit-team-lead-roles')
+  async auditTeamLeadRoles(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setAuditList('audit_team_lead_roles', auth, body);
   }
 
   @Put('gap-settings/om-team-assigned')

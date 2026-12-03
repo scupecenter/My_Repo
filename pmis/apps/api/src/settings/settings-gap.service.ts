@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
+import { StepUpService } from '../auth/step-up.service';
+import type { AuthContext } from '../auth/auth.types';
 import { DbService } from '../db/db.service';
 
 export interface GapSettingsValues {
@@ -10,6 +12,9 @@ export interface GapSettingsValues {
   manual_items_roles: string[];
   calc_timezone: string;
   exclude_overrides: boolean;
+  audit_entity_modules: Record<string, string>;
+  audit_full_reader_roles: string[];
+  audit_team_lead_roles: string[];
   form_blank_rows: { DN: number; RN: number; PAC: number };
   master_order_status_derived: { open: string; completed: string; completion_field: string | null };
   trip_settings: { red_after_days: number; escalate_en: string; escalate_ar: string; version: number };
@@ -26,13 +31,14 @@ export interface GapSettingsValues {
  */
 @Injectable()
 export class SettingsGapService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
 
   async get(): Promise<GapSettingsValues> {
     await this.access.requireAdmin('admin.settings', 'view');
     const rows = await this.db.tx.$queryRaw<{ key: string; value: unknown }[]>(Prisma.sql`
       SELECT key, value FROM settings
        WHERE key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
+                     'logs.audit.entity_modules', 'logs.audit.full_reader_roles', 'logs.audit.team_lead_roles',
                      'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                      'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned')`);
     const m = new Map(rows.map((r) => [r.key, r.value]));
@@ -50,6 +56,9 @@ export class SettingsGapService {
       manual_items_roles: arr(m.get('dashboard.manual_items.roles')),
       calc_timezone: String(m.get('calc.timezone') ?? 'Africa/Tripoli'),
       exclude_overrides: m.get('dashboard.exclude_overrides') !== false,
+      audit_entity_modules: (m.get('logs.audit.entity_modules') ?? {}) as Record<string, string>,
+      audit_full_reader_roles: arr(m.get('logs.audit.full_reader_roles')),
+      audit_team_lead_roles: arr(m.get('logs.audit.team_lead_roles')),
       form_blank_rows: { DN: num(m.get('forms.blank_rows.DN'), 3), RN: num(m.get('forms.blank_rows.RN'), 3), PAC: num(m.get('forms.blank_rows.PAC'), 3) },
       master_order_status_derived: {
         open: String((m.get('imports.master_order_status_derived') as Record<string, unknown> | undefined)?.open ?? 'Active'),
@@ -169,6 +178,38 @@ export class SettingsGapService {
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_exclude_overrides(${body.exclude}::boolean, ${reason}::text)`);
     return this.get();
   }
+
+  /** The three audit-visibility keys (owner decision 2026-12-04): a step-up on top of admin.settings edit, like every security surface. */
+  private async setAuditList(door: 'audit_full_reader_roles' | 'audit_team_lead_roles', auth: AuthContext, raw: unknown): Promise<GapSettingsValues> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const body = raw as Record<string, unknown>;
+    this.noExtra(body, ['items', 'reason']);
+    const reason = this.reasonOf(body);
+    const items = this.strArray(body.items);
+    if (items === null) throw problems.validation([{ path: '/items', code: 'invalid', message: 'A list of role codes.' }]);
+    const fn = { audit_full_reader_roles: 'admin_set_audit_full_reader_roles', audit_team_lead_roles: 'admin_set_audit_team_lead_roles' }[door];
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ${Prisma.raw(fn)}(${JSON.stringify(items)}::jsonb, ${reason}::text)`);
+    return this.get();
+  }
+
+  async setAuditEntityModules(auth: AuthContext, raw: unknown): Promise<GapSettingsValues> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const body = raw as Record<string, unknown>;
+    this.noExtra(body, ['map', 'reason']);
+    const reason = this.reasonOf(body);
+    const map = body.map;
+    if (map === null || typeof map !== 'object' || Array.isArray(map)
+        || Object.entries(map as Record<string, unknown>).some(([k, v]) => k.trim() === '' || typeof v !== 'string' || (v as string).trim() === '')) {
+      throw problems.validation([{ path: '/map', code: 'invalid', message: 'An object of entity type to module key.' }]);
+    }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT admin_set_audit_entity_modules(${JSON.stringify(map)}::jsonb, ${reason}::text)`);
+    return this.get();
+  }
+
 
   async setOmTeamAssigned(raw: unknown): Promise<GapSettingsValues> {
     await this.access.requireAdmin('admin.settings', 'edit');

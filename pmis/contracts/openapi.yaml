@@ -16685,6 +16685,63 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/audit-entity-modules:
+    put:
+      tags: [settings]
+      operationId: setGapAuditEntityModules
+      summary: Edit which module an audit row's entity type belongs to
+      description: |
+        Edits `logs.audit.entity_modules` through the audited door `admin_set_audit_entity_modules` (`admin.settings` edit for all regions, a step-up, a reason). `map` is an object of entity type to module key; it decides who may read an audit row. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [map, reason]
+              additionalProperties: false
+              properties:
+                map: {type: object, additionalProperties: {type: string}}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/audit-full-reader-roles:
+    put:
+      tags: [settings]
+      operationId: setGapAuditFullReaderRoles
+      summary: Edit the role codes that read the whole Audit Log
+      description: |
+        Edits `logs.audit.full_reader_roles` through the audited door `admin_set_audit_full_reader_roles` (`admin.settings` edit for all regions, a step-up, a reason). `items` is a list of role codes; every code must exist (422). Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapStringListBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/audit-team-lead-roles:
+    put:
+      tags: [settings]
+      operationId: setGapAuditTeamLeadRoles
+      summary: Edit the role codes of the Team Leads of the Audit Log
+      description: |
+        Edits `logs.audit.team_lead_roles` through the audited door `admin_set_audit_team_lead_roles` (`admin.settings` edit for all regions, a step-up, a reason). `items` is a list of role codes; every code must exist (422). Team Leads read the rows of their own modules and regions. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GapStringListBody'}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/gap-settings/om-team-assigned:
     put:
       tags: [settings]
@@ -36399,7 +36456,7 @@ components:
         off: {type: integer, minimum: 0}
     GapSettings:
       type: object
-      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides]
+      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides, audit_entity_modules, audit_full_reader_roles, audit_team_lead_roles]
       properties:
         approval_digest:
           type: object
@@ -36435,6 +36492,9 @@ components:
         om_team_assigned: {type: boolean}
         calc_timezone: {type: string}
         exclude_overrides: {type: boolean}
+        audit_entity_modules: {type: object, additionalProperties: {type: string}}
+        audit_full_reader_roles: {type: array, items: {type: string}}
+        audit_team_lead_roles: {type: array, items: {type: string}}
     GapStringListBody:
       type: object
       required: [items, reason]

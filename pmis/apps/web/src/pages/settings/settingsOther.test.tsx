@@ -8,13 +8,13 @@ import { SettingsRoutes } from './Settings';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
 
-/** Settings editable-values audit (migration 4003): Settings > Data > Other settings. Eight cards, one audited door each. */
+/** Settings editable-values audit (migration 4003): Settings > Data > Other settings. Eleven cards, one audited door each. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/other' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl'];
+const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl', 'amap', 'afull', 'alead'];
 
 describe('settings other (editable-values audit)', () => {
-  it('shows the eight cards with their seeded values and a save on each', async () => {
+  it('shows the eleven cards with their seeded values and a save on each', async () => {
     await signIn('pm');
     open();
     expect(await screen.findByTestId('page-settings-other')).toBeInTheDocument();
@@ -26,6 +26,28 @@ describe('settings other (editable-values audit)', () => {
     expect(screen.getByTestId('other-save-forms-DN')).toBeInTheDocument();
     expect(screen.getByTestId('other-tz-value')).toHaveValue('Africa/Tripoli');
     expect(screen.getByTestId('other-excl-value')).toBeChecked();
+    expect(screen.getByTestId('other-afull-items')).toHaveValue('PM');
+    expect(screen.getByTestId('other-alead-items')).toHaveValue('RFD_ACQ_TL\nCW_TL\nTE_TL');
+  }, 30_000);
+
+  it('saves the audit-visibility keys with a reason', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const items = await screen.findByTestId('other-afull-items');
+    await u.clear(items);
+    await u.type(items, 'PM\nQA');
+    await u.click(screen.getByTestId('other-save-afull'));
+    await u.type(screen.getByTestId('other-dialog-reason'), 'QA reads the log too');
+    await u.click(screen.getByTestId('other-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ audit_full_reader_roles: string[] }>('/settings/gap-settings')).audit_full_reader_roles).toEqual(['PM', 'QA']));
+    const map = screen.getByTestId('other-amap-items');
+    await u.clear(map);
+    await u.type(map, 'task=sites');
+    await u.click(screen.getByTestId('other-save-amap'));
+    await u.type(screen.getByTestId('other-dialog-reason'), 'Tasks belong to sites');
+    await u.click(screen.getByTestId('other-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ audit_entity_modules: Record<string, string> }>('/settings/gap-settings')).audit_entity_modules).toEqual({ task: 'sites' }));
   }, 30_000);
 
   it('saves the time zone and the override switch; an unknown zone is refused', async () => {
