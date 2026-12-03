@@ -13106,6 +13106,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/materials-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Materials flow per item, with the differences (0.15.1414)
+         * @description FINAL-H4. Per warehouse item, the BOQ quantity (Contract Quantities lines), the received, issued and returned quantities of posted movements and the installed quantity (Site Material Reconciliation register, when installed), with flags where a step exceeds the one before it beyond the match tolerance. Derived and read only. Null when the caller cannot view the Warehouse register; `boq` and `installed` are null when their register is not viewable.
+         */
+        get: operations["getMaterialsFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouse/dispatch-status": {
         parameters: {
             query?: never;
@@ -13238,6 +13258,46 @@ export interface paths {
          * @description The stock leaves quarantine through the existing "returned to supplier" quarantine exit (`POST /warehouse/quarantine-exits`); this records what the supplier does with it. `movement_id`, when given, must be such an exit. The number (`RMA-00001`...) is never reused.
          */
         post: operations["createWarehouseRma"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/rma/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active supplier parties for the RMA picker (0.15.1517)
+         * @description 0.15.1517 (WH-11). Needs the warehouse view right. Active external parties of type supplier, by name (at most 500).
+         */
+        get: operations["listWarehouseRmaSuppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/rma/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A draft supplier return from the latest returned-to-supplier exit of an item (0.15.1517)
+         * @description 0.15.1517 (WH-11). Needs the warehouse view right. `movement` is the latest quarantine exit "returned to supplier" of the item that has no RMA yet (movement id, the quantity of its line, time), or null. `supplier` and `supplier_party_id` come from the latest RMA of the item, or null. A suggestion only; nothing is written.
+         */
+        get: operations["getWarehouseRmaPrefill"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14538,6 +14598,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/site-compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Two sites side by side (0.15.1494)
+         * @description 0.15.1494 (migration 1494). Needs `view` on `sites`; a site outside the caller's regions answers 404 for the pair. The same site twice is 422. Per site the identity, the task counts and the worst delay, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). Nothing is written.
+         */
+        get: operations["getSiteCompare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/workload": {
         parameters: {
             query?: never;
@@ -14748,6 +14828,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dated Flow metrics (0.15.1379)
+         * @description Weekly sites reaching On-Air (MS6), task completions, stage cycle time from first actual start to milestone completion, and MS4 to MS6 lead time. Durations are working days. Missing and reversed pairs are excluded and counted. Same dashboard region, tab and filter path. Recorded facts, not snapshot aggregates. No stored history.
+         */
+        get: operations["getDashboardFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Flow metrics configuration (0.15.1379) */
+        get: operations["getDashboardFlowSettings"];
+        /**
+         * Save Flow metrics configuration (0.15.1379)
+         * @description Existing admin.settings edit guard, reason, version and audit helpers. Does not change pipeline defaults or motion preferences.
+         */
+        put: operations["setDashboardFlowSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/progress-curve": {
         parameters: {
             query?: never;
@@ -14782,6 +14903,26 @@ export interface paths {
          *     issues regions. Needs `dashboard.view` (403 `module_forbidden`). `available` is false (and `items` empty) when the caller has no issues region. 422 when `weeks` is outside 4 to 52.
          */
         get: operations["getIssuesTrend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/on-air-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The On-Air board of the regions (0.15.896)
+         * @description 0.15.896, read only, no migration. One row per region of the caller's sites view scope, ranked by the sites that reached On-Air this month, then the total On-Air, then the streak. A site is On-Air when its MS6 task is approved; the month is that of the approved date (Africa/Tripoli calendar date). `streak_months` counts the months in a row up to this month with at least one site On-Air (a running month with none does not break it until it ends); `best_streak_months` is the longest run on record. Needs `dashboard.view` (403 `module_forbidden`). `available` is false and `items` empty when the caller has no sites region.
+         */
+        get: operations["getOnAirBoard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17572,6 +17713,8 @@ export interface components {
             total: number;
             /** @description True when more matches exist than the items returned. */
             truncated: boolean;
+            /** @description 0.15.865 (N-090): true when nothing matched exactly and the items are the typo-tolerant trigram match. */
+            fuzzy: boolean;
             items: components["schemas"]["SearchHit"][];
         };
         SearchResponse: {
@@ -17700,6 +17843,15 @@ export interface components {
             equipment_next_due?: boolean;
             equipment_interval_months?: number;
             template_tokens?: boolean;
+        };
+        /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
+        UiFieldFirst: {
+            /** @description A bottom tab bar on phones. */
+            tab_bar?: boolean;
+            /** @description Pull down to refresh. */
+            pull_refresh?: boolean;
+            /** @description The + shortcuts in the middle of the bar. */
+            one_hand?: boolean;
         };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
@@ -18039,7 +18191,7 @@ export interface components {
          * @enum {string}
          */
         DelegableRight: "unlock" | "skip" | "mark_na" | "accept_without_document" | "accept_without_workflow" | "reopen" | "edit_date" | "reassign" | "users.edit" | "assignments.edit" | "groups.edit" | "matrix.edit" | "roles.edit" | "profiles.edit" | "settings.edit" | "documents.edit" | "templates.edit" | "fields.edit" | "workflow.edit" | "workflow.publish" | "workflow.migrate" | "warehouse.items.edit" | "users.two_factor" | "views.share" | "views.manage";
-        /** @description 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha. */
+        /** @description The id of a region: an integer from 1 to 99. 1 Tripoli, 2 Middle, 3 WM, 4 Zawia, 5 Benghazi, 6 GM, 7 Sebha are the seeded regions; a region added in Settings, Lists (list Regions, N-109) takes the next free id. */
         RegionId: number;
         EmployeeId: string;
         /** @enum {string} */
@@ -18275,6 +18427,33 @@ export interface components {
             /** @description 0.12.6: the newest phone change request, any status. */
             phone_change: components["schemas"]["PhoneChangeRequest"] | null;
             version: number;
+        };
+        /** @description 0.15.1414 (FINAL-H4). The materials flow per item, derived. */
+        MaterialsFlow: {
+            /** @description The BOQ column is filled (the caller can view Contract Quantities). */
+            orders_included: boolean;
+            /** @description The installed column is filled (the reconciliation register is installed and viewable). */
+            installed_included: boolean;
+            items: number;
+            flagged: number;
+            truncated: boolean;
+            rows: {
+                item_id: string;
+                item_code: string;
+                name: string;
+                name_ar: string | null;
+                unit: string | null;
+                boq: number | null;
+                /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
+                ordered: number | null;
+                received: number;
+                issued: number;
+                returned: number;
+                installed: number | null;
+                /** @description Issued minus returned. */
+                on_hand_site: number;
+                flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
+            }[];
         };
         Me: {
             user: components["schemas"]["User"];
@@ -18671,12 +18850,14 @@ export interface components {
         };
         Region: {
             id: components["schemas"]["RegionId"];
-            /** @enum {string} */
-            code: "Tripoli" | "Middle" | "WM" | "Zawia" | "Benghazi" | "GM" | "Sebha";
+            /** @description Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha for the seeded regions; the code of a region added in Lists otherwise. */
+            code: string;
             name_en: string;
             name_ar?: string | null;
             /** @description The caller can see sites of this region in at least one module. */
             visible: boolean;
+            /** @description 0.15.841 (N-044). The sites of the region that the caller can see (shown next to each region choice in Roles, Users, Delegations and invitations). */
+            site_count?: number;
         };
         RailNode: {
             /** @description Stable milestone code. */
@@ -22120,6 +22301,16 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
+            progress_pct: number | null;
+            /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
+            ev: number | null;
+            /** @description 0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
+            cpi: number | null;
+            /** @description 0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero. */
+            eac: number | null;
+            /** @description 0.15.594. Variance at completion = planned minus EAC. */
+            vac: number | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -22711,6 +22902,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -22734,6 +22926,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -26470,6 +26663,27 @@ export interface components {
                 }[];
             })[];
         };
+        OnAirBoard: {
+            available: boolean;
+            /** Format: date */
+            as_of: string;
+            /** @description The current month, YYYY-MM. */
+            month: string;
+            items: {
+                rank: number;
+                region_id: number;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                sites: number;
+                on_air_total: number;
+                on_air_pct: number | null;
+                this_month: number;
+                last_month: number;
+                streak_months: number;
+                best_streak_months: number;
+            }[];
+        };
         IssuesTrend: {
             available: boolean;
             weeks: number;
@@ -26635,6 +26849,43 @@ export interface components {
              * @enum {string}
              */
             source: "snapshots" | "tasks" | "tasks_reports";
+        };
+        DashboardFlowSettings: {
+            /** @default true */
+            enabled: boolean;
+            /** @default 12 */
+            weeks: number;
+            /** @default true */
+            task_series: boolean;
+            version: number;
+        };
+        FlowDuration: {
+            n: number;
+            excluded: number;
+            mean_wd: number | null;
+            median_wd: number | null;
+        };
+        DashboardFlow: {
+            enabled: boolean;
+            config: components["schemas"]["DashboardFlowSettings"];
+            /** Format: date */
+            ref_date?: string;
+            /** @enum {string} */
+            source?: "dated_facts";
+            /** @enum {string} */
+            week_start?: "monday";
+            weeks?: number;
+            throughput: {
+                /** Format: date */
+                week: string;
+                partial: boolean;
+                sites: number;
+                tasks: number;
+            }[];
+            cycle: (components["schemas"]["FlowDuration"] & {
+                code: string;
+            })[];
+            lead: components["schemas"]["FlowDuration"] | null;
         };
         /** @description 0.15.1190. Weekly points of the progress curve computed from task data. */
         ProgressCurve: {
@@ -27359,6 +27610,11 @@ export interface components {
             item_name: string;
             qty: number;
             supplier: string;
+            /**
+             * Format: uuid
+             * @description 1517: the supplier party chosen for the return, when one was.
+             */
+            supplier_party_id?: string | null;
             /** @enum {string} */
             status: "sent" | "replaced" | "credited" | "rejected" | "closed";
             reason: string;
@@ -29260,6 +29516,45 @@ export interface components {
                 rank?: number | null;
             }[];
         };
+        SiteCompareSide: {
+            /** Format: uuid */
+            id: string;
+            site_code: string;
+            name?: string | null;
+            name_ar?: string | null;
+            region_id: number;
+            status: string;
+            current_milestone?: string | null;
+            delivery_scenario?: string | null;
+            project_phase?: string | null;
+            tasks: {
+                applicable: number;
+                approved: number;
+                open: number;
+                overdue: number;
+                worst_delay_days: number;
+            };
+        };
+        SiteCompare: {
+            /** Format: date */
+            as_of: string;
+            a: components["schemas"]["SiteCompareSide"];
+            b: components["schemas"]["SiteCompareSide"];
+            stages: {
+                code: string;
+                seq: number;
+                name_en: string;
+                name_ar?: string | null;
+                a_state?: string | null;
+                a_days?: number | null;
+                a_finished?: string | null;
+                b_state?: string | null;
+                b_days?: number | null;
+                b_finished?: string | null;
+                /** @description b minus a; set when both sides have days. */
+                diff_days?: number | null;
+            }[];
+        };
         StageTimesReport: {
             /** Format: date */
             as_of: string;
@@ -29354,11 +29649,8 @@ export interface components {
             scope: "region" | "team";
             /** @description Required for a region update; optional for a team update (omitted = all regions). */
             region_id?: number;
-            /**
-             * @description Required for a team update.
-             * @enum {string}
-             */
-            team?: "cw" | "te";
+            /** @description Required for a team update: a code of the StatusUpdateTeam list (Settings > Registers > Lists). */
+            team?: string;
             health: components["schemas"]["StatusHealth"];
             summary: string;
         };
@@ -54020,6 +54312,28 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getMaterialsFlow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The flow. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null | components["schemas"]["MaterialsFlow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listSiteDispatch: {
         parameters: {
             query?: {
@@ -54244,7 +54558,13 @@ export interface operations {
                     /** Format: uuid */
                     item_id: string;
                     qty: number;
-                    supplier: string;
+                    /** @description 1517: may be empty when `supplier_party_id` is given (then filled from the party name); one of the two is required (422 `supplier`). */
+                    supplier?: string;
+                    /**
+                     * Format: uuid
+                     * @description 1517 (WH-11): an active supplier party (422 `unknown_supplier` otherwise).
+                     */
+                    supplier_party_id?: string | null;
                     reason: string;
                     /** Format: uuid */
                     movement_id?: string | null;
@@ -54262,6 +54582,69 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWarehouseRmaSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suppliers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWarehouseRmaPrefill: {
+        parameters: {
+            query: {
+                item_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        movement: {
+                            /** Format: uuid */
+                            movement_id: string;
+                            qty: number;
+                            at: string;
+                        } | null;
+                        supplier: string | null;
+                        /** Format: uuid */
+                        supplier_party_id: string | null;
                     };
                 };
             };
@@ -56931,6 +57314,33 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getSiteCompare: {
+        parameters: {
+            query: {
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comparison. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteCompare"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getWorkload: {
         parameters: {
             query?: {
@@ -56962,7 +57372,7 @@ export interface operations {
             query?: {
                 scope?: "region" | "team";
                 region_id?: number;
-                team?: "cw" | "te";
+                team?: string;
                 week_start?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque cursor from `page.next_cursor`. */
@@ -57266,6 +57676,100 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getDashboardFlow: {
+        parameters: {
+            query?: {
+                /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
+                filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+                ref_date?: string;
+                region_id?: number;
+                cluster_code?: string;
+                scenario?: string;
+                stream?: string;
+                view?: string;
+                exclude_overrides?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics and active configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardFlowSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration, ETag is version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlowSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDashboardFlowSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    weeks: number;
+                    task_series: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved configuration, ETag is version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlowSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getProgressCurve: {
         parameters: {
             query?: {
@@ -57315,6 +57819,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOnAirBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The board. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnAirBoard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getDashboardOps: {
