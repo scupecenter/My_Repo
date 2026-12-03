@@ -129,7 +129,7 @@ export function AutomationCentre() {
       <div className="card space-y-2 p-4">
         <h3 className="font-semibold">{t('automation.runs')}</h3>
         <p className="text-xs text-mute">{t('automation.runs_note')}</p>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <div className="overflow-x-auto" tabIndex={0}><table className="w-full text-sm">
           <thead><tr className="text-mute">
             <th className="p-1 text-start">{t('automation.col_time')}</th><th className="p-1 text-start">{t('alertRules.col_code')}</th>
             <th className="p-1 text-start">{t('automation.col_fired')}</th><th className="p-1 text-start">{t('automation.col_actor')}</th>

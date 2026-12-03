@@ -54,7 +54,7 @@ export function CustomRegisters() {
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
       ) : (
-        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="custreg-table">
+        <div className="overflow-x-auto" tabIndex={0}><table className="w-full text-sm" data-testid="custreg-table">
           <thead>
             <tr className="text-start text-mute">
               <th className="p-1 text-start">{t('custreg.col_name')}</th><th className="p-1 text-start">{t('custreg.col_key')}</th><th className="p-1 text-start">{t('custreg.col_status')}</th>

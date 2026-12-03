@@ -39,7 +39,7 @@ export function RecycleBinScreen() {
         <button type="button" className="btn ms-auto" onClick={() => setEditDays(String(d.retention_days))} data-testid="rb-edit-retention">{t('recycleBin.edit_retention')}</button>
       </div>
       {items.length === 0 ? <p className="text-sm text-mute" data-testid="rb-none">{t('recycleBin.none')}</p> : (
-        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rb-table">
+        <div className="overflow-x-auto" tabIndex={0}><table className="w-full text-sm" data-testid="rb-table">
           <thead><tr className="text-mute"><th className="text-start">{t('recycleBin.record')}</th><th className="text-start">{t('recycleBin.voided')}</th><th className="text-start">{t('recycleBin.reason')}</th><th className="text-start">{t('recycleBin.until')}</th><th /></tr></thead>
           <tbody>
             {items.map((i) => (

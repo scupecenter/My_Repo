@@ -58,7 +58,7 @@ export function GecolHlcCounts() {
       <div>
         <h3 className="mb-1 font-semibold">{t('gecolHlcCounts.procurement')} ({d.procurement.total})</h3>
         {d.procurement.by_scope_state.length === 0 ? <p className="text-sm text-mute">{empty}</p> : (
-          <div className="overflow-x-auto"><table className="w-full max-w-md text-sm" data-testid="ghc-procurement">
+          <div className="overflow-x-auto" tabIndex={0}><table className="w-full max-w-md text-sm" data-testid="ghc-procurement">
             <thead><tr className="text-start text-mute"><th className="text-start">{t('gecolHlcCounts.scope')}</th><th className="text-start">{t('gecolHlcCounts.state')}</th><th className="text-end">{t('gecolHlcCounts.count')}</th></tr></thead>
             <tbody>
               {d.procurement.by_scope_state.map((r) => <tr key={`${r.scope ?? ''}|${r.state}`}><td>{r.scope ?? t('gecolHlcCounts.no_scope')}</td><td>{r.state}</td><td className="text-end tabular-nums">{r.count}</td></tr>)}

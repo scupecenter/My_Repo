@@ -40,7 +40,7 @@ function KanbanWipForm({ cur }: { cur: NonNullable<ReturnType<typeof useKanbanWi
     <section className="card space-y-3 p-4" data-testid="page-kanban-wip">
       <h2 className="font-bold">{t('board.wip_title')}</h2>
       <p className="text-sm text-mute">{t('board.wip_note')}</p>
-      <div className="overflow-x-auto"><table className="text-sm">
+      <div className="overflow-x-auto" tabIndex={0}><table className="text-sm">
         <thead><tr><th className="pe-4 text-start">{t('board.wip_column')}</th><th className="text-start">{t('board.wip_limit_label')}</th></tr></thead>
         <tbody>
           {cur.columns.map((c) => (

@@ -47,7 +47,7 @@ export function MigrationDialog({ version, versions, phrase, onClose }: { versio
         <button type="button" className="btn" data-testid="wfe-mig-preview" disabled={preview.isPending} onClick={() => preview.mutate(selection)}>{t('wfe.preview')}</button>
       </div>
       {pv && (n === 0 ? <p data-testid="wfe-mig-empty" className="text-sm text-mute">{t('wfe.migrate_none')}</p> : (
-        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="wfe-mig-table">
+        <div className="overflow-x-auto" tabIndex={0}><table className="w-full text-sm" data-testid="wfe-mig-table">
           <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">v</th><th className="text-start">{t('wfe.kept')}</th><th className="text-start">{t('wfe.moved')}</th><th className="text-start">{t('wfe.added')}</th><th className="text-start">{t('wfe.retired')}</th></tr></thead>
           <tbody>{pv.sites.map((s) => (
             <tr key={s.site_id} data-testid={`wfe-mig-site-${s.site_code}`}>
@@ -74,7 +74,7 @@ export function MigrationLog() {
   return (
     <section className="space-y-2 border-t border-line pt-3" data-testid="wfe-migrations">
       <h3 className="font-bold">{t('wfe.migration_log')}</h3>
-      <div className="overflow-x-auto"><table className="w-full text-sm">
+      <div className="overflow-x-auto" tabIndex={0}><table className="w-full text-sm">
         <thead><tr className="text-mute"><th className="text-start">{t('wfe.site')}</th><th className="text-start">{t('wfe.from_version')}</th><th className="text-start">{t('wfe.to_version')}</th><th className="text-start">{t('common.reason')}</th><th /></tr></thead>
         <tbody>{items.map((m) => (
           <tr key={m.id} data-testid={`wfe-migration-${m.id}`}>
