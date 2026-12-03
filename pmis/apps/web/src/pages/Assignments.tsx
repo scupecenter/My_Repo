@@ -1,4 +1,5 @@
 import { UserPlus, UserMinus } from 'lucide-react';
+import { Switch } from '@/components/ui/Switch';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BulkError, useAssignments, useEndByRole, useRoles } from '@/api/admin';
@@ -43,7 +44,7 @@ export function Assignments() {
           <option value="">{t('assign.all_roles')}</option>
           {(roles.data ?? []).map((r) => <option key={r.id} value={r.id}>{rname(r)}</option>)}
         </select>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="assignments-ended" checked={ended} onChange={(e) => setEnded(e.target.checked)} />{t('assign.include_ended')}</label>
+        <div className="flex items-center gap-2 text-sm"><Switch data-testid="assignments-ended" checked={ended} onChange={(e) => setEnded(e.target.checked)} label={t('assign.include_ended')} /></div>
         <UnifiedFilter screen="assignments" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         <span className="text-sm text-mute" data-testid="assignments-total">{t('assign.total', { count: total })}</span>
       </div>

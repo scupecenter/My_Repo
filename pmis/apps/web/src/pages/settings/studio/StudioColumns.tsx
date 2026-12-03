@@ -1,4 +1,5 @@
 import * as Popover from '@radix-ui/react-popover';
+import { Switch } from '@/components/ui/Switch';
 import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -237,7 +238,7 @@ function TypeDialog({ c, col, mode, onClose }: { c: ColCtx; col: ColumnAdmin; mo
           {bad > 0 && <>
             <p className="text-mute">{t('studio.columns.preview_note')}</p>
             <ul className="list-disc ps-5" data-testid="studio-col-preview-samples">{p.samples.slice(0, 5).map((s) => <li key={`${s.site_code}-${s.value}`} dir="ltr">{t('studio.columns.sample', { site: s.site_code, value: s.value })}</li>)}</ul>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="h-5 w-5" data-testid="studio-col-accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} />{t('studio.columns.accept')}</label>
+            <div className="flex min-h-11 items-center gap-2"><Switch data-testid="studio-col-accept" checked={accept} onChange={(e) => setAccept(e.target.checked)} label={t('studio.columns.accept')} /></div>
           </>}
         </div>
       )}
