@@ -334,8 +334,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
-<<<<<<< HEAD
 **Dashboard colour cues (DB-11).** No table, no endpoint. `components/EChart.tsx` (environment key, `labelOn`), `pages/dashboardBits.tsx` (`StatusGlyph`), `lib/siteMap.ts` (marker symbol). Status tokens untouched.
-=======
 
->>>>>>> origin/main
