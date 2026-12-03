@@ -6,6 +6,7 @@ import { useSecurityRoleAccess, useSetSecurityRoleAccess } from '@/api/settings'
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useSettingsPageBar } from './SettingsShell';
 import { fmtDateTime } from '@/lib/time';
 
 /**
@@ -20,6 +21,8 @@ export function SecurityPages() {
   const q = useSecurityRoleAccess(), set = useSetSecurityRoleAccess();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ enabled: !!q.data?.can_edit, dirty: !!draft && !!q.data && draft.slice().sort().join(',') !== q.data.roles.filter((r) => r.allowed).map((r) => r.id).sort().join(','), saving: set.isPending, saveTestId: 'secpages-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   if (!q.data) return <QueryFallback queries={[q]} testid="secpages-loading" />;
   const cur = q.data;
   const allowedOf = (ids: string[]) => new Set(ids);
@@ -59,7 +62,7 @@ export function SecurityPages() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="secpages-readonly">{t('seclocks.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="secpages-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : inShell ? null : <button className="btn btn-accent" data-testid="secpages-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="secpages-dialog" title={t('secpages.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

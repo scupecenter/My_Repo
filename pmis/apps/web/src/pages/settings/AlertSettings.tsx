@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { RULES_WITH_SEVERITY, SEVERITIES, useAlertSettings, useSetAlertSettings, type AlertSettings, type Severity } from '@/api/logs';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { useSettingsPageBar } from './SettingsShell';
 
 const rank = (s: string | undefined) => SEVERITIES.indexOf((s ?? 'low') as Severity);
 const CIDR = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$|^[0-9a-f:]+\/\d{1,3}$/i;
@@ -25,6 +26,8 @@ export function AlertSettingsPanel() {
   const q = useAlertSettings(), set = useSetAlertSettings();
   const [edit, setEdit] = useState<{ sev: Record<string, Severity>; floor: Severity; nets: string } | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty: !!edit, saving: set.isPending, saveDisabled: !!edit && edit.nets.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean).some((n) => !CIDR.test(n)), saveTestId: 'rules-save', onSave: () => setOpen(true), onDiscard: () => setEdit(null) });
   const cur = q.data;
   if (!cur) return null;
   const v = edit ?? { sev: { ...(cur.severity as Record<string, Severity>) }, floor: (cur.email_min_severity ?? 'low') as Severity, nets: (cur.trusted_networks ?? []).join('\n') };
@@ -59,7 +62,7 @@ export function AlertSettingsPanel() {
           version: cur.version,
           body: { reason, failed_sign_ins: cur.failed_sign_ins, failed_by_ip: cur.failed_by_ip, large_export_rows: cur.large_export_rows, new_ip: cur.new_ip, severity: v.sev, email_min_severity: v.floor, trusted_networks: nets },
         }, { onSuccess: () => { setEdit(null); res(true); }, onError: () => res(false) }))} />
-      <button className="btn btn-accent" data-testid="rules-save" disabled={!edit || badNets.length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? null : <button className="btn btn-accent" data-testid="rules-save" disabled={!edit || badNets.length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="rules-dialog" title={t('rules.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({

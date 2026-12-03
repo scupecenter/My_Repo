@@ -5,6 +5,7 @@ import { useSetViewLogSettings, useViewLog, useViewLogSettings } from '@/api/set
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useSettingsPageBar } from './SettingsShell';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -22,6 +23,8 @@ export function ViewLogSettingsPage() {
   const q = useViewLogSettings(), set = useSetViewLogSettings();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [open, setOpen] = useState(false);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty: !!draft && !!q.data && JSON.stringify([...draft].sort()) !== JSON.stringify([...q.data.entity_types].sort()), saving: set.isPending, saveTestId: 'viewlog-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   const [type, setType] = useState<string | null>(null);
   const log = useViewLog(type);
   if (!q.data) return <QueryFallback queries={[q]} testid="viewlog-loading" />;
@@ -53,7 +56,7 @@ export function ViewLogSettingsPage() {
       <p className="text-xs text-mute" data-testid="viewlog-updated">
         {cur.updated_by && cur.updated_at ? t('training.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('viewlog.never')}
       </p>
-      <button className="btn btn-accent" data-testid="viewlog-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {inShell ? null : <button className="btn btn-accent" data-testid="viewlog-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('viewlog.title')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="viewlog-dialog" title={t('viewlog.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

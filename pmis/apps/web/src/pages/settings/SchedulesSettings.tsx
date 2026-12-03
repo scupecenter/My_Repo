@@ -5,6 +5,7 @@ import { useJobRegistry } from "@/api/jobRegistry";
 import { useRunNow, useSchedules, useSetSchedules, type RunNowCode, type SchedulesInput } from "@/api/schedules";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { useSettingsPageBar } from './SettingsShell';
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
@@ -27,6 +28,8 @@ export function SchedulesSettings() {
   const [draft, setDraft] = useState<SchedulesInput | null>(null);
   const [open, setOpen] = useState(false);
   const [runCode, setRunCode] = useState<RunNowCode | null>(null);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: save.isPending, saveTestId: 'schedules-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="schedules-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="schedules-loading" />;
@@ -50,10 +53,12 @@ export function SchedulesSettings() {
           ))}
         </div>
         {s.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: s.updated_by.display_name, at: s.updated_at ?? "" })}</p>}
+        {inShell ? null : (
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="schedules-save" disabled={!draft} onClick={() => setOpen(true)}>{t("common.save")}</button>
           <button type="button" className="btn" data-testid="schedules-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
         </div>
+        )}
       </section>
       <section className="card space-y-2 p-4" data-testid="schedules-run">
         <div><h3 className="font-semibold">{t("schedules.run_title")}</h3><p className="text-sm text-mute">{t("schedules.run_note")}</p></div>
