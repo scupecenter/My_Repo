@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
-import { useStock, useWhItems } from '@/api/warehouse';
-import { useCreateRma, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
+import { useRegionVendors, useStock, useWhItems } from '@/api/warehouse';
+import { useSites } from '@/api/sites';
+import { useCreateRma, useReorderLimits, useRmaList, useSaveReorderLimit, useSaveReorderMax, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
@@ -17,20 +18,28 @@ export function ReorderLimits() {
   const lim = useReorderLimits();
   const items = useWhItems({ q: '', include_inactive: false }, admin);
   const save = useSaveReorderLimit();
+  const saveMax = useSaveReorderMax();
   const [dlg, setDlg] = useState<{ item_id: string; label: string; version?: number } | null>(null);
   const [level, setLevel] = useState('');
   const [qty, setQty] = useState('');
+  const [max, setMax] = useState('');
+  const [origMax, setOrigMax] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const rows = (lim.data?.items ?? []).filter((r) => !below || r.below_reorder);
-  const open = (item_id: string, label: string, cur?: { reorder_level: number; reorder_qty: number | null; version: number }) => {
-    setDlg({ item_id, label, version: cur?.version }); setLevel(cur ? String(cur.reorder_level) : ''); setQty(cur?.reorder_qty ? String(cur.reorder_qty) : ''); setErr(null);
+  const open = (item_id: string, label: string, cur?: { reorder_level: number; reorder_qty: number | null; max_level?: number | null; version: number }) => {
+    setDlg({ item_id, label, version: cur?.version }); setLevel(cur ? String(cur.reorder_level) : ''); setQty(cur?.reorder_qty ? String(cur.reorder_qty) : ''); const m = cur?.max_level != null ? String(cur.max_level) : ''; setMax(m); setOrigMax(m); setErr(null);
   };
   const lv = Number(level);
-  const bad = level === '' || !(lv >= 0) || (qty !== '' && !(Number(qty) > 0));
+  const bad = level === '' || !(lv >= 0) || (qty !== '' && !(Number(qty) > 0)) || (max !== '' && !(Number(max) >= lv));
   const submit = (reason: string, clear = false) => {
     if (!dlg) return;
     save.mutate({ item_id: dlg.item_id, version: dlg.version, reorder_level: clear ? null : lv, reorder_qty: clear || qty === '' ? null : Number(qty), reason }, {
-      onSuccess: () => { toast(t('wh.rl_saved'), 'ok'); setDlg(null); }, onError: (e) => setErr(errText(e, t)),
+      onSuccess: () => {
+        if (clear || max === origMax) { toast(t('wh.rl_saved'), 'ok'); setDlg(null); return; }
+        saveMax.mutate({ item_id: dlg.item_id, max_level: max === '' ? null : Number(max), reason }, {
+          onSuccess: () => { toast(t('wh.rl_saved'), 'ok'); setDlg(null); }, onError: (e) => setErr(errText(e, t)),
+        });
+      }, onError: (e) => setErr(errText(e, t)),
     });
   };
   const free = (items.data?.items ?? []).filter((i) => !(lim.data?.items ?? []).some((r) => r.item_id === i.id));
@@ -48,14 +57,16 @@ export function ReorderLimits() {
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'rl_level', 'rl_qty', 'rl_available'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : `wh.${c}`)}</th>)}<th /></tr></thead>
+          <thead><tr className="border-b border-line bg-card2 text-mute">{['code', 'rl_level', 'rl_qty', 'rl_max', 'rl_available', 'rl_suggest'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : `wh.${c}`)}</th>)}<th /></tr></thead>
           <tbody data-testid="wh-rl-list">
             {rows.map((r) => (
               <tr key={r.item_id} data-testid={`wh-rl-${r.item_code}`} className="border-b border-line">
                 <td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
                 <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
                 <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
+                <td className="px-3 py-2" data-testid={`wh-rl-max-${r.item_code}`}>{r.max_level != null ? r.max_level.toLocaleString(i18n.language) : '-'}</td>
                 <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
+                <td className="px-3 py-2" data-testid={`wh-rl-suggest-${r.item_code}`}>{r.max_level != null && r.max_level > r.available ? (r.max_level - r.available).toLocaleString(i18n.language) : '-'}</td>
                 <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
@@ -70,6 +81,9 @@ export function ReorderLimits() {
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-level" value={level} onChange={(e) => setLevel(e.target.value)} /></label>
           <label className="block text-sm font-semibold">{t('wh.rl_qty')}
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-qty" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('wh.rl_max')}
+            <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-max" value={max} onChange={(e) => setMax(e.target.value)} />
+            <span className="block text-xs font-normal text-mute">{t('wh.rl_max_hint')}</span></label>
           {dlg.version !== undefined && <button type="button" className="btn" data-testid="wh-rl-clear" onClick={() => submit(t('wh.rl_clear_reason'), true)}>{t('wh.rl_clear')}</button>}
         </FormDialog>
       )}
@@ -96,6 +110,28 @@ export function SupplierReturns() {
   const [err, setErr] = useState<string | null>(null);
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
   const ok = f.item_id !== '' && Number(f.qty) > 0 && f.supplier.trim() !== '';
+  const vendors = useRegionVendors(add);
+  const sites = useSites({ q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' }, add);
+  // Item 10d: pre-fill the supplier from the region vendor of the stock row's site; with no site match, the single configured vendor fills it. The field stays editable, and a manual edit is never overwritten.
+  const suggestion = useMemo(() => {
+    if (!f.item_id) return '';
+    const configured = (vendors.data?.items ?? []).filter((v) => v.wl_vendor);
+    if (!configured.length) return '';
+    const row = items.find((s) => s.item_id === f.item_id);
+    let v: string | null = null;
+    if (row?.site_id) {
+      const site = (sites.data?.pages ?? []).flatMap((p) => p.items).find((x) => x.id === row.site_id);
+      v = configured.find((x) => x.region_id === site?.region_id)?.wl_vendor ?? null;
+    }
+    if (!v) { const distinct = [...new Set(configured.map((x) => x.wl_vendor))]; v = distinct.length === 1 ? distinct[0]! : null; }
+    return v ?? '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f.item_id, vendors.data, sites.data, stock.data]);
+  const lastAuto = useRef('');
+  useEffect(() => {
+    setF((cur) => (suggestion && (cur.supplier === '' || cur.supplier === lastAuto.current) ? { ...cur, supplier: suggestion } : cur));
+    lastAuto.current = suggestion;
+  }, [suggestion]);
   return (
     <div data-testid="wh-rma">
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>

@@ -23,7 +23,6 @@ import {
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
   Link,
   Navigate,
   useNavigate,
@@ -32,7 +31,6 @@ import {
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
-import {
   downloadTemplate,
   useColumnLock,
   useRecordLock,
@@ -47,6 +45,7 @@ import {
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
 import type { ExtraField } from "@/components/UnifiedFilter";
@@ -63,7 +62,6 @@ import { RegisterGrid } from "@/components/RegisterGrid";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
-import {
   canEditColumns,
   useGridColumnMenu,
 } from "@/components/GridColumnAdmin";
@@ -75,7 +73,6 @@ import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
-import {
   ALL_CAP,
   BY_STATE,
   axisFields,
@@ -106,9 +103,9 @@ import { useBatchEdit } from "@/lib/useBatchEdit";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
 import { EntityQrButton, entityLink, type QrLabel } from "@/components/EntityQr";
 import { Tip } from "@/components/Tip";
+import { EntityQrButton, recordLabel } from "@/components/EntityQr";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
-import {
   ActiveChips,
   BulkBar,
   ColumnMenu,
@@ -126,7 +123,6 @@ import {
   useTablePrefs,
 } from "@/components/TableKit";
 import type { ColDef, FitSample } from "@/lib/tablePrefs";
-import {
   EmptyState,
   ErrorState,
   LoadingSkeleton,
@@ -774,44 +770,13 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         </p>
       )}
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
-      <Dialog.Root open={pickOpen} onOpenChange={setPickOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-          <Dialog.Content data-testid="register-column-locks" className="card fixed inset-x-0 top-1/4 z-[70] mx-auto w-[min(460px,92vw)] space-y-3 p-5">
-            <Dialog.Title className="font-bold">{t("registers.column_lock")}</Dialog.Title>
-            <Dialog.Description className="sr-only">{t("registers.column_lock_select")}</Dialog.Description>
-            <select
-              className="input w-full"
-              aria-label={t("registers.column_lock_select")}
-              data-testid="register-column-lock-select"
-              value={colPick}
-              onChange={(e) => setColPick(e.target.value)}
-            >
-              <option value="">{t("registers.column_lock_select")}</option>
-              {def.fields
-                .filter((x) => !x.read_only && !x.locked)
-                .map((x) => (
-                  <option key={x.code} value={x.code}>
-                    {fieldLabel(x, i18n.language)}
-                  </option>
-                ))}
-            </select>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="btn" onClick={() => setPickOpen(false)}>{t("common.cancel")}</button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={!colPick}
-                data-testid="register-column-lock-continue"
-                onClick={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}
-              >
-                <Lock size={16} aria-hidden />
-                {t("registers.column_lock")}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
+        submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
+        <select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onChange={(e) => setColPick(e.target.value)}>
+          <option value="">{t("registers.column_lock_select")}</option>
+          {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
+        </select>
+      </FormDialog>
       <RejectDialog
         open={colDlg !== null}
         title={
@@ -1484,7 +1449,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             </button>
             <EntityQrButton
               testid="register-labels"
-              labels={real.filter((r) => picked.has(r.id)).map((r) => recordLabel(def, r, i18n.language, t, r.region_id != null ? regionName(String(r.region_id)) : undefined))}
+              labels={real.filter((r) => picked.has(r.id)).map((r) => recordLabel(def, r, i18n.language, t as never, r.region_id != null ? regionName(String(r.region_id)) : undefined))}
               trigger={<button type="button" className="btn" data-testid="register-bulk-labels">{t("entity_qr.bulk")}</button>}
             />
             <button
@@ -1644,25 +1609,6 @@ export function RegisterRecordPage() {
   return <RegisterRecordView key={`${key}:${id}`} def={def} id={id} />;
 }
 
-/** Item 4: the QR label of a register record: its first listed value as the code, the register name, the site and the state. */
-function recordLabel(def: RegisterDefinition, r: RegisterRecord, lang: string, t: (k: string) => string, regionName?: string): QrLabel {
-  const first = def.fields.find((x) => x.in_list);
-  const shown = first ? showValue(first, r.data[first.code], lang, t as never) : "";
-  const regName = (lang === "ar" && def.name_ar) || def.name_en;
-  // tool label (tools_equipment): the equipment number as the code, the tool name, the next calibration or inspection date, the custodian and the region
-  const f = (code: string) => { const fd = def.fields.find((x) => x.code === code); const v = fd ? showValue(fd, r.data[code], lang, t as never) : ""; return v && v !== "—" ? v : ""; };
-  const tool = def.register_key === "tools_equipment";
-  const dueLabel = (lang === "ar" ? "الاستحقاق: " : "Due: ") + f("next_due_date");
-  return {
-    url: entityLink("register_record", { key: def.register_key, id: r.id }),
-    code: shown && shown !== "—" ? shown : r.id.slice(0, 8),
-    name: tool ? f("name") || regName : regName,
-    lines: tool
-      ? [f("next_due_date") ? dueLabel : "", f("custodian"), r.site_code ?? "", regionName ?? "", r.state ?? ""].filter(Boolean)
-      : [r.site_code ?? "", r.state ?? ""].filter(Boolean),
-  };
-}
-
 function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }) {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
@@ -1676,7 +1622,7 @@ function RegisterRecordView({ def, id }: { def: RegisterDefinition; id: string }
         <Link className="flex-1 text-sm text-link" data-testid="register-record-back" to={`/registers/${def.register_key}`}>
           {t("openrec.back", { name })}
         </Link>
-        {q.data && <EntityQrButton testid="register-record-qr" labels={[recordLabel(def, q.data, i18n.language, t, rName(q.data.region_id))]} />}
+        {q.data && <EntityQrButton testid="register-record-qr" labels={[recordLabel(def, q.data, i18n.language, t as never, rName(q.data.region_id))]} />}
       </div>
       {q.data ? (
         <Dialog.Root open modal={false} onOpenChange={(o) => { if (!o) nav(`/registers/${def.register_key}`); }}>

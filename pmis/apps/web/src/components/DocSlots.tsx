@@ -1,5 +1,5 @@
-import * as Dialog from '@radix-ui/react-dialog';
 import { EntityLockButton } from '@/components/EntityLocks';
+import { FormDialog } from './FormDialog';
 import { RequiredMark } from './RequiredMark';
 import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
@@ -12,6 +12,7 @@ import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
+import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
@@ -143,6 +144,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
         {lockable && <EntityLockButton kind="document" id={slot.id} testid={`slot-lock-${slot.id}`} />}
         <span className={`chip ms-auto ${SLOT_TONE[slot.status]}`} data-testid={`slot-status-${slot.id}`}>{t(`slotStatus.${slot.status}`)}</span>
       </div>
+      <div className="my-1" data-testid={`slot-labels-${slot.id}`}><LabelPicker kind="document" refId={slot.id} /></div>
       <p className="text-xs text-mute" data-testid={`slot-limits-${slot.id}`}>{t('docs.limits', { formats: (slot.formats ?? []).join(', '), mb: slot.max_size_mb ?? 20 })}{slot.max_files ? ` · ${t('docs.max_files', { n: slot.max_files })}` : ''}</p>
       {(slot.photos_missing ?? 0) > 0 && <p className="mt-1 rounded-md bg-waitBg p-2 text-xs text-waitInk" data-testid={`slot-photos-missing-${slot.id}`}>{t('docs.photos_missing', { n: slot.photos_missing, min: slot.photo_min_count })}</p>}
       {slot.awaiting_signed_copy && <p className="mt-1 rounded-md bg-waitBg p-2 text-xs text-waitInk" data-testid={`slot-awaiting-signed-${slot.id}`}>{t('docs.awaiting_signed')}</p>}
@@ -233,13 +235,9 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
   }, [task, files]);
   const label = (s: DocumentSlot) => `${s.doc_code} · ${(i18n.language === 'ar' && s.name_ar) || s.name_en}${s.candidate_label ? ` (${s.candidate_label})` : ''}`;
   return (
-    <Dialog.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[70] bg-scrim/60" />
-        <Dialog.Content data-testid="suggest-dialog" className="card fixed inset-x-0 top-[8vh] z-[70] mx-auto max-h-[84vh] w-[min(640px,94vw)] space-y-3 overflow-y-auto p-5">
-          <Dialog.Title className="text-lg font-bold">{t('docs.suggest_title')}</Dialog.Title>
-          <Dialog.Description className="text-sm text-mute">{t('docs.suggest_help')}</Dialog.Description>
-          {loading || !rows ? <p>{t('common.loading')}</p> : (
+    <FormDialog open onClose={onClose} title={t('docs.suggest_title')} description={t('docs.suggest_help')} testid="suggest-dialog" withReason={false} wide
+      submitTestid="suggest-confirm" submitLabel={t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })} disabled={loading || !rows || !rows.some((r) => r.slotId)} onSubmit={() => rows && onUpload(rows.filter((r) => r.slotId))}>
+      {loading || !rows ? <p>{t('common.loading')}</p> : (
             <ul className="space-y-2">
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">
@@ -253,13 +251,7 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
               ))}
             </ul>
           )}
-          <div className="flex justify-end gap-2">
-            <button className="btn" onClick={onClose}>{t('common.cancel')}</button>
-            <button className="btn btn-accent" data-testid="suggest-confirm" disabled={loading || !rows || !rows.some((r) => r.slotId)} onClick={() => rows && onUpload(rows.filter((r) => r.slotId))}>{t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })}</button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </FormDialog>
   );
 }
 
