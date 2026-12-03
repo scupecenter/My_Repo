@@ -40,6 +40,22 @@ describe('Settings, Limits', () => {
     await waitFor(() => expect(screen.queryByTestId('oplimits-stepup_seconds-custom')).toBeNull());
   });
 
+  it('shows the export download lifetime (migration 2773) and saves a change with a reason', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('page-ops-limits')).toBeInTheDocument();
+    expect(screen.getByTestId('oplimits-export_download_days')).toHaveValue('7');
+    await u.clear(screen.getByTestId('oplimits-export_download_days'));
+    await u.type(screen.getByTestId('oplimits-export_download_days'), '14');
+    await u.click(screen.getByTestId('oplimits-save'));
+    await api.post('/__mock/step-up');
+    await u.type(await screen.findByTestId('oplimits-dialog-reason'), 'Longer download window');
+    await u.click(screen.getByTestId('oplimits-dialog-submit'));
+    expect(await screen.findByTestId('oplimits-export_download_days-custom')).toBeInTheDocument();
+    expect(screen.getByTestId('oplimits-export_download_days')).toHaveValue('14');
+  });
+
   it('refuses an absolute session shorter than the idle sign-out', async () => {
     await signIn('pm');
     const u = userEvent.setup();
