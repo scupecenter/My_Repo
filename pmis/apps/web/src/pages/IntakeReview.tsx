@@ -5,6 +5,7 @@ import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from 
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const KINDS = ['site', 'contractor', 'user'] as const;
 const STATUSES = ['pending', 'accepted', 'rejected', 'conflict'] as const;
@@ -31,6 +32,15 @@ export function IntakeReview() {
   if (q.error instanceof ApiError && q.error.status === 403) return <EmptyState title={t('tmap.review_forbidden')} />;
   if (!q.data) return <ErrorState onRetry={() => void q.refetch()} />;
   const items = q.data.items;
+  const icols: StdCol<IntakeRow>[] = [
+    { id: 'pick', label: '', w: 40, action: true, cell: (r) => (pending ? <input type="checkbox" aria-label={r.value} data-testid={`intake-pick-${r.id}`} checked={!!sel[r.id]} onChange={(e) => setSel({ ...sel, [r.id]: e.target.checked })} /> : null) },
+    { id: 'value', label: t('tmap.review_col_value'), w: 240, pinned: true, cell: (r) => <span className="font-semibold">{r.value}</span>, text: (r) => r.value },
+    { id: 'kind', label: t('tmap.review_col_kind'), w: 120, cell: (r) => t(`tmap.tab_${r.kind}`), text: (r) => t(`tmap.tab_${r.kind}`) },
+    { id: 'best', label: t('tmap.review_col_best'), w: 220, cell: (r) => (r.candidates[0] ? `${r.candidates[0].label} (${r.candidates[0].code})` : '—'), text: (r) => (r.candidates[0] ? `${r.candidates[0].label} (${r.candidates[0].code})` : '—') },
+    { id: 'score', label: t('tmap.review_col_score'), w: 90, cell: (r) => String(r.top_score ?? '—'), text: (r) => String(r.top_score ?? '—') },
+    { id: 'why', label: t('tmap.review_col_why'), w: 200, cell: (r) => <span className="text-mute">{r.candidates[0] ? t(`tmap.review_why_${r.candidates[0].reason}`) : ''}</span>, text: (r) => (r.candidates[0] ? t(`tmap.review_why_${r.candidates[0].reason}`) : '') },
+    { id: 'decision', label: t('tmap.review_col_decision'), w: 130, cell: (r) => <span className={`chip ${r.preselected ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.review_decision_${r.decision}`)}</span>, text: (r) => t(`tmap.review_decision_${r.decision}`) },
+  ];
   const pending = status === 'pending';
   const pre = items.filter((r) => r.preselected);
   const chosen = items.filter((r) => sel[r.id]);
@@ -80,28 +90,9 @@ export function IntakeReview() {
         </div>
       )}
       {errs.length > 0 && <ul className="text-sm text-lateInk" role="alert">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm" data-testid="intake-table">
-          <thead className="bg-card2 text-mute"><tr>{['', 'value', 'kind', 'best', 'score', 'why', 'decision'].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tmap.review_col_${c}`) : ''}</th>)}</tr></thead>
-          <tbody>
-            {items.map((r: IntakeRow) => {
-              const top = r.candidates[0];
-              return (
-                <tr key={r.id} className="border-t border-line" data-testid={`intake-row-${r.id}`} data-preselected={r.preselected ? 'true' : 'false'}>
-                  <td className="p-2">{pending && <input type="checkbox" aria-label={r.value} data-testid={`intake-pick-${r.id}`} checked={!!sel[r.id]} onChange={(e) => setSel({ ...sel, [r.id]: e.target.checked })} />}</td>
-                  <td className="p-2 font-semibold">{r.value}</td>
-                  <td className="p-2">{t(`tmap.tab_${r.kind}`)}</td>
-                  <td className="p-2">{top ? `${top.label} (${top.code})` : '—'}</td>
-                  <td className="p-2">{r.top_score ?? '—'}</td>
-                  <td className="p-2 text-mute">{top ? t(`tmap.review_why_${top.reason}`) : ''}</td>
-                  <td className="p-2"><span className={`chip ${r.preselected ? 'bg-doneBg text-doneInk' : 'bg-lateBg text-lateInk'}`}>{t(`tmap.review_decision_${r.decision}`)}</span></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!items.length && <EmptyState title={t('tmap.review_empty')} />}
-      </div>
+      <StandardTable<IntakeRow> screen="intake-review" testid="intake" cols={icols} rows={items} rowId={(r) => r.id} rowTestId={(r) => `intake-row-${r.id}`}
+        rowAttrs={(r) => ({ 'data-preselected': r.preselected ? 'true' : 'false' })}
+        empty={t('tmap.review_empty')} exportName="intake-review" noun="items" />
     </section>
   );
 }

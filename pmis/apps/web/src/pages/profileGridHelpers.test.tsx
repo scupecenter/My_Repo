@@ -10,7 +10,7 @@ describe('N-043 profile grid helpers', () => {
     await signIn('pm'); await api.post('/__mock/step-up');
     const u = userEvent.setup();
     renderApp(<Profiles />);
-    await screen.findByTestId('profiles-list');
+    await screen.findByTestId('profiles-body');
     await u.click(screen.getByTestId('profile-new'));
     const dlg = await screen.findByTestId('profile-dialog');
     await waitFor(() => expect(within(dlg).getAllByTestId(/^grant-row-/).length).toBeGreaterThan(3));

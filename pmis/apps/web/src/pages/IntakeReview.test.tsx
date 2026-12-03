@@ -9,7 +9,7 @@ describe('data intake review queue (mock API)', () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<IntakeReview />);
-    const table = await screen.findByTestId('intake-table');
+    const table = await screen.findByTestId('intake');
     expect(table).toHaveTextContent('Tripoli Central');
     const rows = await screen.findAllByTestId(/^intake-row-/);
     expect(rows.map((r) => r.getAttribute('data-preselected'))).toEqual(['true', 'false']);
@@ -27,9 +27,9 @@ describe('data intake review queue (mock API)', () => {
     await signIn('pm');
     const u = userEvent.setup();
     renderApp(<IntakeReview />);
-    await screen.findByTestId('intake-table');
+    await screen.findByTestId('intake');
     await u.type(screen.getByTestId('intake-names'), 'Brand New Site');
     await u.click(screen.getByTestId('intake-stage'));
-    await waitFor(() => expect(screen.getByTestId('intake-table')).toHaveTextContent('Brand New Site'));
+    await waitFor(() => expect(screen.getByTestId('intake')).toHaveTextContent('Brand New Site'));
   });
 });
