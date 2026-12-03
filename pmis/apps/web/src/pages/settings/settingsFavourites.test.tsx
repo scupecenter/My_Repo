@@ -29,4 +29,15 @@ describe('Settings favourites and recent pages (SL-8)', () => {
     await u.click(screen.getByTestId('settings-fav-toggle'));
     await waitFor(() => expect(screen.queryByTestId('settings-favs-sla-rules')).toBeNull(), { timeout: 10_000 });
   });
+
+  it('SL-8 rollout: a starred page comes first in the Settings search and carries the star', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/sla/rules' });
+    await u.click(await screen.findByTestId('settings-fav-toggle', {}, { timeout: 10_000 }));
+    await screen.findByTestId('settings-favs-sla-rules', {}, { timeout: 10_000 });
+    await u.type(screen.getByTestId('settings-search-input'), 'sla');
+    expect(await screen.findByTestId('settings-search-fav-0')).toBeInTheDocument();
+    expect(screen.getByTestId('settings-search-hit-0')).toHaveAttribute('href', '/admin/settings/sla/rules');
+  });
 });
