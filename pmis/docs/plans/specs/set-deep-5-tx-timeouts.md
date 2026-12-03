@@ -1,6 +1,6 @@
 # SET-DEEP-5: the transaction timeouts in Settings
 
-Settings deep review item 5. Migration 1632 (mirror `db/sql/1632_tx_timeouts.sql`), contract 0.15.1632.
+Settings deep review item 5. Migration 1632 (mirror `db/sql/1247_tx_timeouts.sql`), contract 0.15.1632.
 
 ## Goal
 

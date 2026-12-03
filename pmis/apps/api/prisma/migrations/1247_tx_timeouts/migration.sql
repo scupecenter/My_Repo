@@ -1,5 +1,5 @@
--- 1632_tx_timeouts: the transaction timeouts join the operational limits (Settings deep review item 5).
--- Mirror: apps/api/prisma/migrations/1632_tx_timeouts/migration.sql (kept byte-identical).
+-- 1247_tx_timeouts: the transaction timeouts join the operational limits (Settings deep review item 5).
+-- Mirror: apps/api/prisma/migrations/1247_tx_timeouts/migration.sql (kept byte-identical).
 --
 -- WHY. The transaction timeouts were numbers inside the code: 30 seconds on the request path, 60 for one scheduled job step, 120 for the weekly dashboard
 -- snapshot, 300 for a recorded internal job or an audit-log integrity check, 600 for the export workers and one hour for the full data reset. A System
