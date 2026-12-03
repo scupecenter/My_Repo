@@ -501,6 +501,7 @@ let entityFeatures = [
   { code: 'task_comments', kind: 'task', feature: 'comments', name_en: 'Task comments', name_ar: 'تعليقات المهمة', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },
   { code: 'site_follows', kind: 'site', feature: 'follows', name_en: 'Site follows', name_ar: 'متابعة الموقع', module_key: 'sites', is_active: true, sort_order: 30, version: 1 },
   { code: 'site_labels', kind: 'site', feature: 'labels', name_en: 'Site labels', name_ar: 'تصنيفات الموقع', module_key: 'sites', is_active: true, sort_order: 50, version: 1 },
+  { code: 'site_locks', kind: 'site', feature: 'locks', name_en: 'Site locks', name_ar: 'أقفال الموقع', module_key: 'sites', is_active: true, sort_order: 70, version: 1 },
 ];
 let fileSources = [
   { source: 'document_file', name_en: 'Document file', name_ar: 'ملف مستند', owner_kind: 'document', module_key: 'sites', is_active: true, sort_order: 10, version: 1 },

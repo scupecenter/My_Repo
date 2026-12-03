@@ -195,3 +195,26 @@ describe('follow a register record', () => {
     expect((await followed(t.entry.user.id))).toEqual([]); // the person who acted is never told
   });
 });
+
+describe('follow reads its kinds from the catalogue (migration 4002)', () => {
+  it('hiding the site follows row stops new follows, keeps the read rule, and never stops a person from unfollowing', async () => {
+    const me = await reader();
+    const s = await site();
+    const far = await site(2);
+    expect((await me.api.call('put', `/sites/${s.id}/follow`)).status).toBe(200);
+    await db.query(`UPDATE entity_features SET is_active = false WHERE code = 'site_follows'`);
+    try {
+      const other = await site();
+      const blocked = await me.api.call('put', `/sites/${other.id}/follow`);
+      expect(blocked.status).toBe(422);
+      expect(await watches(me.user.id)).toHaveLength(1);
+      expect((await me.api.call('delete', `/sites/${s.id}/follow`)).status).toBe(204);
+      expect(await watches(me.user.id)).toEqual([]);
+    } finally {
+      await db.query(`UPDATE entity_features SET is_active = true WHERE code = 'site_follows'`);
+    }
+    // active again: the same read rule as before (a site outside the regions is still 404, an own site follows)
+    expect((await me.api.call('put', `/sites/${far.id}/follow`)).status).toBe(404);
+    expect((await me.api.call('put', `/sites/${s.id}/follow`)).status).toBe(200);
+  });
+});
