@@ -25,7 +25,6 @@ const itemSchema = z.object({
     view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
     pack: z.enum(['weekly', ...EXTRA_PACKS]).optional(),
-    pack: z.enum(['weekly', 'expiry']).optional(),
     format: z.enum(['xlsx', 'pdf']).optional(),
   }).strict().default({}),
   enabled: z.boolean().optional(),
