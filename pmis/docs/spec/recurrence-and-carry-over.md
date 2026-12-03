@@ -6,6 +6,7 @@ Status: built (draft PR). The carry link lives inside the action item, no column
 - Column `register_records.recurrence_of_entity_id uuid NULL` (the entity of the previous draft of the same schedule), partial index. No foreign key, check or default.
 - Written only by `pm_schedule_mark_generated` (patched in place, once-only guard): when a draft is marked generated, the new record gets the entity of the schedule's `last_record_id`. A skipped run (NULL record) writes nothing. No API field sets it.
 - Read: `RegisterRecord.recurrence_of` (`{id, state, register_key}` or null) on the single-record read, only when the caller may read the previous record (row security applies). The record page shows "Recurrence of the previous draft" with a link. Display only.
+- List: the register list filters on it (`GET /registers/{key}/records?recurrence_of=<uuid>`, the previous record's id or its entity id; spec #1571).
 - Applies to drafts made after the migration. Earlier drafts have no link.
 
 ## 2. Carry-over of open meeting actions

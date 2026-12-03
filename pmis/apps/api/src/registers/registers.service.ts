@@ -480,6 +480,12 @@ export class RegistersService {
       if (!uuidSchema.safeParse(entity).success) throw problems.validation([{ path: '/entity_id', code: 'invalid', message: 'entity_id is a uuid.' }]);
       conds.push(Prisma.sql`r.entity_id = ${entity}::uuid`);
     }
+    // 1487 list filter (spec #1571): only the drafts that recur from the given previous draft; the value is the previous record's id or its entity id
+    const recOf = oneParam(q, 'recurrence_of');
+    if (recOf !== undefined) {
+      if (!uuidSchema.safeParse(recOf).success) throw problems.validation([{ path: '/recurrence_of', code: 'invalid', message: 'recurrence_of is a uuid.' }]);
+      conds.push(Prisma.sql`r.recurrence_of_entity_id = COALESCE((SELECT p.entity_id FROM register_records p WHERE p.id = ${recOf}::uuid LIMIT 1), ${recOf}::uuid)`);
+    }
     // W8 item 5 (0.15.68): one token = contains on the Site ID and the record's values; a pasted list = each Site ID or Site Owner ID exactly
     const search = parseSiteSearch(oneParam(q, 'q'));
     if (search.kind === 'contains') conds.push(Prisma.sql`(s.site_code ILIKE ${likePattern(search.text)} OR reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data)::text ILIKE ${likePattern(search.text)})`);

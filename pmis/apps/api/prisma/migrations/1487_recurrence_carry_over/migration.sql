@@ -20,9 +20,9 @@ BEGIN
   IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'pm_schedule_mark_generated: the patch anchor was not found'; END IF;
   patched := replace(def, anchor,
     E'  IF p_record IS NOT NULL THEN\n'
-    E'    UPDATE public.register_records SET recurrence_of_entity_id = (SELECT x.entity_id FROM public.register_records x WHERE x.id = nullif(sched ->> ''last_record_id'', '''')::uuid)\n'
-    E'     WHERE id = p_record AND recurrence_of_entity_id IS NULL;\n'
-    E'  END IF;\n' || anchor);
+    || E'    UPDATE public.register_records SET recurrence_of_entity_id = (SELECT x.entity_id FROM public.register_records x WHERE x.id = nullif(sched ->> ''last_record_id'', '''')::uuid)\n'
+    || E'     WHERE id = p_record AND recurrence_of_entity_id IS NULL;\n'
+    || E'  END IF;\n' || anchor);
   EXECUTE patched;
 END $do$;
 

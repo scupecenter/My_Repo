@@ -3,12 +3,25 @@ import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { startApp, superDb } from "./helpers";
-import { recPath, team, withHolders } from "./reg-helpers";
+import { recPath, team, withHolders, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /** Item 29 (migration 1487): the recurrence link of schedule drafts and the carry-over of open meeting actions (off by default). */
 let app: NestExpressApplication;
 let db: PgClient;
+
+/** Meetings has no site, so a record's region is NULL and the holder check resolves the seeded global Meetings cells: add this team's users to them. */
+async function globalHolders(t: Team): Promise<void> {
+  for (const [lvl, uid] of [[1, t.entry.user.id], [2, t.review.user.id], [3, t.approve.user.id]] as const) {
+    await db.query(
+      `INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id)
+       SELECT c.id, 'user'::"AssigneeKind", $2::uuid FROM matrix_cells c
+       WHERE c.register_key = 'meetings' AND c.level = $1 AND c.region_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM matrix_cell_assignees a WHERE a.cell_id = c.id AND a.kind = 'user' AND a.ref_id = $2::uuid)`,
+      [lvl, uid],
+    );
+  }
+}
 
 beforeAll(async () => {
   app = await startApp();
@@ -55,6 +68,7 @@ describe("recurrence link and meeting carry-over (contract 0.15.1487)", () => {
   it("carries only the open actions of the previous meeting, once, and writes the carried_from link", async () => {
     const admin = await plainAdmin(app, db);
     const m = await team(app, db, "meetings", "meetings", 7);
+    await globalHolders(m);
     const title = `Carry ${randomUUID().slice(0, 8)}`;
     const base = { title, meeting_type: "Weekly progress" };
     const act = (description: string, over: Record<string, unknown> = {}) => ({ description, owner: m.entry.user.id, due_date: "2026-02-20", status: "Open", ...over });
@@ -90,5 +104,27 @@ describe("recurrence link and meeting carry-over (contract 0.15.1487)", () => {
       const cur = await admin.api.call("get", "/meeting-carry-over");
       await admin.api.call("put", "/meeting-carry-over", { enabled: false, reason: "Restore the default" }, { "If-Match": cur.headers.etag as string });
     }
+  });
+  it("filters the register list on recurrence_of (spec #1571), by record id or entity id", async () => {
+    const m = await team(app, db, "meetings", "meetings", 7);
+    await globalHolders(m);
+    const title = `Recur ${randomUUID().slice(0, 8)}`;
+    const mk = (meeting_date: string) =>
+      withHolders(db, m, () => m.entry.api.call("post", recPath("meetings"), { data: { title, meeting_type: "Weekly progress", meeting_date, action_items_list: [] } }));
+    const prev = await mk("2026-02-05");
+    const linked = await mk("2026-02-12");
+    const plain = await mk("2026-02-19");
+    expect(prev.status).toBe(201);
+    expect(linked.status).toBe(201);
+    expect(plain.status).toBe(201);
+    await db.query("UPDATE register_records SET recurrence_of_entity_id = $1 WHERE id = $2::uuid", [prev.body.entity_id, linked.body.id]);
+    const ids = (r: { body: { items: { id: string }[] } }) => r.body.items.map((x) => x.id);
+    const byId = await withHolders(db, m, () => m.entry.api.call("get", `${recPath("meetings")}?recurrence_of=${prev.body.id}`));
+    expect(byId.status).toBe(200);
+    expect(ids(byId)).toEqual([linked.body.id]);
+    const byEntity = await withHolders(db, m, () => m.entry.api.call("get", `${recPath("meetings")}?recurrence_of=${prev.body.entity_id}`));
+    expect(byEntity.status).toBe(200);
+    expect(ids(byEntity)).toEqual([linked.body.id]);
+    expect((await withHolders(db, m, () => m.entry.api.call("get", `${recPath("meetings")}?recurrence_of=not-a-uuid`))).status).toBe(422);
   });
 });
