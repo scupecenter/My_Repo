@@ -9,6 +9,7 @@ import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
 import { Holders } from '@/components/HolderChip';
 import { LayoutPanel } from '@/components/LayoutPanel';
+import { useFormatRules } from '@/components/useFormatRules';
 import { PersonTag } from '@/components/PersonTag';
 import { RejectDialog } from '@/components/RejectDialog';
 import { QuickFilter, useTablePrefs } from '@/components/TableKit';
@@ -26,6 +27,7 @@ const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
 const VIEW_EMPTY = { tab: 'all', q: '', colours: '', stale: '' };
 const NO_COLS: never[] = [];
+const APPROVAL_FMT = [{ id: 'site' }, { id: 'task' }, { id: 'name' }, { id: 'entered_by' }, { id: 'level' }, { id: 'sla' }];
 
 const standInKey = () => `approvals.standin.dismissed.${new Date().toISOString().slice(0, 10)}`;
 /** Item 10: an approver with waiting items and no active delegation of their own is asked once a day to name a stand-in. Only shown to people who may open the delegation screen; it presets nothing. */
@@ -62,6 +64,11 @@ export function Approvals() {
   const [adv, setAdv] = useState('');
   const advTree = decodeFilter(adv);
   const tbl = useTablePrefs('approvals', NO_COLS);
+  // R3-40: the person's own conditional formatting rules, bound to the fields of the approval item (a card list has no columns); display only, none unless the person adds one
+  const fmt = useFormatRules<ApprovalItem>(tbl, APPROVAL_FMT.map((c) => ({ id: c.id, label: t(`fmt.f_${c.id}`) })), (i, c) => {
+    const v = c === 'site' ? i.task.site_code : c === 'task' ? i.task.task_code : c === 'name' ? i.task.name_en : c === 'entered_by' ? i.submitted_by?.display_name : c === 'level' ? i.level_kind : c === 'sla' ? i.task.sla?.colour : undefined;
+    return { v: v ?? undefined, shown: v == null ? '' : String(v) };
+  });
   const list = useApprovals(tab, q, { colours, stale, filter: adv || undefined });
   const decide = useDecide();
   const bulk = useBulk();
@@ -103,7 +110,7 @@ export function Approvals() {
         filter={<UnifiedFilter screen="tasks-board" value={advTree} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={clearAll} />}
         extra={<PastedChip search={list.data?.search} />}
         count={<TableCount testid="approvals-count" noun="tasks" total={list.data?.counts?.total ?? items.length} filtered={list.data?.counts?.filtered ?? items.length} active={active} selected={picked.length} onClear={clearAll} />}
-        layout={<LayoutPanel testid="approvals-layout" table={tbl} />}
+        layout={<LayoutPanel testid="approvals-layout" table={tbl} formatCols={fmt.formatCols} />}
         exporter={<ExportMenu testid="approvals-export-menu" csv={{ testid: 'approvals-export', name: 'approvals', head: ['#', t('sites.code'), t('grid.code'), t('grid.task'), t('approvals.entered_by'), t('approvals.sla')],
           rows: () => items.map((i, k) => [k + 1, i.task.site_code, i.task.task_code, i.task.name_en, i.submitted_by?.display_name ?? '', i.task.sla?.colour ?? '']) }} />} />
       <div className="grid gap-4 lg:grid-cols-[minmax(320px,5fr)_7fr]">
@@ -145,21 +152,21 @@ export function Approvals() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="approval-select-all" checked={allChecked} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} />{t('approvals.select_all')}</label>
           </div>
           <ul data-testid="approvals-list" {...displayAttrs(tbl.display)}>
-            {items.map((i, k) => (
-              <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
+            {items.map((i, k) => { const rr = fmt.rowRule(i); const cr = (c: string) => fmt.cellRule(i, c); return (
+              <li key={i.task.id} data-testid={`approval-row-${i.task.id}`} style={fmt.style(rr, false)} data-fmt-row={rr?.tone} title={rr ? fmt.text(rr, t) : undefined} data-site={i.task.site_code} aria-current={sel === i.task.id ? 'true' : undefined}
                 role="listitem" data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>
                 <input type="checkbox" aria-label={i.task.site_code} data-testid={`approval-check-${i.task.id}`} checked={checked.has(i.task.id)}
                   onChange={() => setChecked((c) => { const n = new Set(c); if (n.has(i.task.id)) n.delete(i.task.id); else n.add(i.task.id); return n; })} />
                 <button className="flex-1 text-start" data-testid={`approval-open-${i.task.id}`} onClick={() => setSel(i.task.id)}>
-                  <div><b className="mono">{i.task.site_code}</b> {i.task.task_code} {i.task.name_en}</div>
-                  <div className="text-sm text-mute">{t('approvals.entered_by')} {i.submitted_by?.display_name}</div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1"><SlaOverrun task={i.task} /><BallSince task={i.task} /><StaleBadge task={i.task} /></div>
+                  <div data-fmt={(cr('site') ?? cr('task') ?? cr('name'))?.tone} style={fmt.style(cr('site') ?? cr('task') ?? cr('name'), true)}><b className="mono">{i.task.site_code}</b> {i.task.task_code} {i.task.name_en}</div>
+                  <div className="text-sm text-mute" data-fmt={cr('entered_by')?.tone} style={fmt.style(cr('entered_by'), true)}>{t('approvals.entered_by')} {i.submitted_by?.display_name}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1" data-fmt={cr('sla')?.tone} style={fmt.style(cr('sla'), true)}><SlaOverrun task={i.task} /><BallSince task={i.task} /><StaleBadge task={i.task} /></div>
                 </button>
-                <span className={`chip ${i.level_kind === 'approve' ? 'bg-waitBg text-waitInk' : 'bg-openBg text-openInk'}`}>{t(`approvals.level_${i.level_kind}`)}</span>
+                <span className={`chip ${i.level_kind === 'approve' ? 'bg-waitBg text-waitInk' : 'bg-openBg text-openInk'}`} data-fmt={cr('level')?.tone} style={fmt.style(cr('level'), true)}>{t(`approvals.level_${i.level_kind}`)}</span>
               </li>
-            ))}
+            ); })}
             {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
           </ul>
         </section>

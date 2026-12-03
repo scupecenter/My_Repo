@@ -43,7 +43,8 @@ import { TaskGrid, taskMatches } from '@/components/TaskGrid';
 import { SavedViews } from '@/components/SavedViews';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
-import { TaskRow } from '@/components/TaskRow';
+import { TaskRow, TASK_ROW_FMT, type TaskRowTask } from '@/components/TaskRow';
+import { useFormatRules } from '@/components/useFormatRules';
 import { displayAttrs, SearchBox, TableCount, TableToolbar } from '@/components/TableStandard';
 import { useTablePrefs } from '@/components/TableKit';
 import { loadPref, savePref } from '@/lib/localPref';
@@ -88,6 +89,11 @@ export function Site() {
   const [ids, setIds] = useState<string[]>([]);
   // the Timeline keeps its own Display options (per user and per screen)
   const timeline = useTablePrefs('task-timeline', NO_COLS);
+  // R3-40: the person's own rules for the task timeline, bound to the fields of the task (it has no column chooser); display only
+  const timelineFmt = useFormatRules<TaskRowTask>(timeline, TASK_ROW_FMT.map((id) => ({ id, label: t(`fmt.f_task_${id}`), kind: id === 'planned' || id === 'actual' ? 'date' as const : 'text' as const })), (x, c) => {
+    const v = c === 'code' ? x.task_code : c === 'name' ? ((i18n.language === 'ar' && x.name_ar) || x.name_en) : c === 'state' ? x.state : c === 'planned' ? x.planned_date : c === 'actual' ? x.actual_date : undefined;
+    return { v: v ?? undefined, shown: v == null ? '' : String(v) };
+  });
   const [layout, setLayout] = useState<'row' | 'list'>(() => (['row', 'timeline'].includes(loadPref<string>(LAYOUT_KEY, 'list')) ? 'row' : 'list'));
   const setParam = (k: string, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
   // a stream phase is written as `stream=`, a view-only phase as `view=`, so the links of the Site Master list keep working
@@ -191,11 +197,11 @@ export function Site() {
         search={<SearchBox testid="task-row-search" value={tq} onChange={(x) => setParam('tq', x || null)} placeholder={t('tstd.search_tasks')} />}
         filter={<UnifiedFilter screen="site-tasks" value={tadvTree} onChange={(tree) => setParam('tadv', encodeFilter(tree) || null)} onClearAll={() => setSp((p) => { const n = new URLSearchParams(p); n.delete('tq'); n.delete('tadv'); return n; }, { replace: true })} />}
         count={<TableCount testid="task-row-count" noun="tasks" total={taskTotal} filtered={rowStages.reduce((n, x) => n + x.tasks.length, 0)} active={!!(tq || tadvTree)} onClear={() => setSp((p) => { const n = new URLSearchParams(p); n.delete('tq'); n.delete('tadv'); return n; }, { replace: true })} />}
-        layout={<LayoutPanel testid="site-layout" views={layoutViews} table={timeline} />} exporter={exporter} />}
+        layout={<LayoutPanel testid="site-layout" views={layoutViews} table={timeline} formatCols={layout === 'row' ? timelineFmt.formatCols : undefined} />} exporter={exporter} />}
       {dismantle ? <SiteDismantle siteId={siteId} />
         : off ? <p className="card p-6 text-mute" data-testid="site-stream-na">{t('site.stream_na')}</p>
         : grid.isLoading || !s ? <p className="text-mute">{t('common.loading')}</p>
-        : layout === 'row' ? <div {...displayAttrs(timeline.display)} data-testid="task-row-display"><TaskRow stages={rowStages} selected={taskId ?? sp.get('row')} onVisible={setIds} onOpen={(id) => setSp((p) => { const n = new URLSearchParams(p); n.set('task', id); n.set('row', id); return n; }, { replace: true })} /></div>
+        : layout === 'row' ? <div {...displayAttrs(timeline.display)} data-testid="task-row-display"><TaskRow fmt={timelineFmt} stages={rowStages} selected={taskId ?? sp.get('row')} onVisible={setIds} onOpen={(id) => setSp((p) => { const n = new URLSearchParams(p); n.set('task', id); n.set('row', id); return n; }, { replace: true })} /></div>
         : <TaskGrid key={`${phase?.code ?? ''}|${stage ?? 'all'}`} siteId={siteId} stages={stages} layoutTestid="site-layout" views={layoutViews} exporter={exporter} selected={taskId ?? sp.get('row')} onVisible={setIds} onOpen={(id) => setSp((p) => { const n = new URLSearchParams(p); n.set('task', id); n.set('row', id); return n; }, { replace: true })} />}
       {layout === 'list' && <p className="mt-2 text-xs text-mute">{t('grid.keys')}</p>}
       </>}

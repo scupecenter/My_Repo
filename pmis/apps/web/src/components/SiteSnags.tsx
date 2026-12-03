@@ -11,13 +11,16 @@ import { DictateButton } from './DictateButton';
 import { FormDialog } from './FormDialog';
 import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
+import { LayoutPanel } from './LayoutPanel';
 import { useTablePrefs } from './TableKit';
+import { useFormatRules, type FormatApi } from './useFormatRules';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
 const SNAG_DEFS = [{ id: 'snag', w: 400 }];
+const SNAG_FMT = ['title', 'scope', 'state', 'severity', 'type'] as const;
 
 /** The words of a refused photo: the EXIF date before the raise, the format, the size, or the server's message. */
 export function snagError(t: (k: string, o?: Record<string, unknown>) => string, e: unknown): string {
@@ -33,7 +36,7 @@ export function snagError(t: (k: string, o?: Record<string, unknown>) => string,
   return taskErrorMessage(t as never, e) || t('snags.err.failed');
 }
 
-function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
+function SnagCard({ snag, siteId, fmt }: { snag: Snag; siteId: string; fmt?: FormatApi<Snag> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const up = useSnagPhoto(siteId), del = useWithdrawSnagPhoto(siteId), op = useSnagOp(siteId), ev = useDecideEvidence(siteId);
@@ -63,17 +66,21 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
   const run = (o: 'submit' | 'approve' | 'reject', note?: string) =>
     op.mutate({ snag, op: o, note }, { onSuccess: () => { setRejecting(false); toast(t(`snags.done_${o}`)); }, onError: (e) => { setRejecting(false); toast(snagError(t, e), 'err'); } });
   const photos = snag.photos ?? [];
+  // R3-40: the person's own rules, bound to the fields of the snag (a card has no columns); display only
+  const rr = fmt?.rowRule(snag);
+  const cr = (c: string) => fmt?.cellRule(snag, c);
+  const st = (c: string) => fmt?.style(cr(c), true);
   return (
-    <li className="rounded-md border border-line p-3" data-testid={`snag-${snag.id}`} data-state={snag.state}>
+    <li className="rounded-md border border-line p-3" data-testid={`snag-${snag.id}`} data-state={snag.state} style={fmt?.style(rr, false)} data-fmt-row={rr?.tone} title={rr && fmt ? fmt.text(rr, t) : undefined}>
       <div className="flex flex-wrap items-center gap-2">
-        <b>{snag.title}</b>
-        <span className="chip bg-card2">{snag.scope}</span>
-        <span className="chip bg-card2 text-xs">{typeName}</span>
-        {snag.severity && <span className="chip bg-card2 text-xs" data-testid={`snag-severity-${snag.id}`}>{sevName}</span>}
+        <b data-fmt={cr('title')?.tone} style={st('title')}>{snag.title}</b>
+        <span className="chip bg-card2" data-fmt={cr('scope')?.tone} style={st('scope')}>{snag.scope}</span>
+        <span className="chip bg-card2 text-xs" data-fmt={cr('type')?.tone} style={st('type')}>{typeName}</span>
+        {snag.severity && <span className="chip bg-card2 text-xs" data-testid={`snag-severity-${snag.id}`} data-fmt={cr('severity')?.tone} style={st('severity')}>{sevName}</span>}
         {snag.severity_missing && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-severity-missing-${snag.id}`}>{t('snags.severity_missing')}</span>}
         {snag.register_record && <span className="chip bg-card2 text-xs" data-testid={`snag-record-${snag.id}`}>{t('snags.from_record', { code: snag.register_record.record_code ?? '' })}</span>}
         {snag.self_approval && <span className="chip bg-waitBg text-waitInk text-xs" data-testid={`snag-self-${snag.id}`}>{t('drawer.self_approval')}</span>}
-        <span className={`chip ms-auto ${STATE_TONE[snag.state] ?? ''}`} data-testid={`snag-state-${snag.id}`}>{t(`snagState.${snag.state}`)}</span>
+        <span className={`chip ms-auto ${STATE_TONE[snag.state] ?? ''}`} data-testid={`snag-state-${snag.id}`} data-fmt={cr('state')?.tone} style={st('state')}>{t(`snagState.${snag.state}`)}</span>
       </div>
       {snag.description && <p className="mt-1 text-sm text-mute">{snag.description}</p>}
       {(snag.found_by || snag.fixed_by || snag.approved_by) && (
@@ -220,10 +227,14 @@ export function SiteSnags({ siteId }: { siteId: string }) {
   const typeLabel = (x: Snag) => (i18n.language === 'ar' && x.snag_type.name_ar) || x.snag_type.name_en;
   const all = q.data?.items ?? [];
   const needle = search.trim().toLowerCase();
+  const fmt = useFormatRules<Snag>(tbl, SNAG_FMT.map((id) => ({ id, label: t(`fmt.f_snag_${id}`) })), (x, c) => {
+    const v = c === 'title' ? x.title : c === 'scope' ? x.scope : c === 'state' ? x.state : c === 'severity' ? x.severity : c === 'type' ? typeLabel(x) : undefined;
+    return { v: v ?? undefined, shown: v == null ? '' : String(v) };
+  });
   const items = needle ? all.filter((s) => [s.title, s.scope, s.state, s.severity ?? '', typeLabel(s)].join(' ').toLowerCase().includes(needle)) : all;
   return (
     <div className="space-y-3" data-testid="site-snags">
-      <TableToolbar testid="site-snags-toolbar" kind="list"
+      <TableToolbar testid="site-snags-toolbar" kind="list" layout={<LayoutPanel testid="site-snags-layout" table={tbl} formatCols={fmt.formatCols} />}
         search={<SearchBox value={search} onChange={setSearch} testid="site-snags-search" placeholder={t('tstd.search_table')} />}
         count={<TableCount testid="site-snags-count" noun="items" total={all.length} filtered={items.length} active={!!needle} onClear={() => setSearch('')} />}
         primary={!raising ? <button className="btn" data-testid="snag-raise" onClick={() => setRaising(true)}><Plus size={14} />{t('snags.raise')}</button> : undefined}
@@ -235,7 +246,7 @@ export function SiteSnags({ siteId }: { siteId: string }) {
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="snags-error">{t('snags.load_failed')}</p>
           : (
             <ul className="space-y-2" data-testid="snag-list" {...displayAttrs(tbl.display)}>
-              {items.map((s) => <SnagCard key={`${s.id}-${s.version}`} snag={s} siteId={siteId} />)}
+              {items.map((s) => <SnagCard key={`${s.id}-${s.version}`} snag={s} siteId={siteId} fmt={fmt} />)}
               {!items.length && <li className="text-mute">{t('snags.none')}</li>}
             </ul>
           )}
