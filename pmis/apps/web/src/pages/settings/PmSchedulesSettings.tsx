@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -28,16 +29,19 @@ function SiteCell({ id, onChange }: { id: string | null | undefined; onChange: (
  * register's own screen), the draft is saved as that person and goes through the normal review and approval. Needs admin.settings edit and a reason.
  */
 export function PmSchedulesSettings() {
+  const q = usePmSchedules();
+  if (!q.data) return <section className="card p-4" data-testid="page-pm-settings"><QueryFallback queries={[q]} testid="pm-settings-loading" /></section>;
+  return <PmSchedulesForm s={q.data} />;
+}
+
+function PmSchedulesForm({ s }: { s: NonNullable<ReturnType<typeof usePmSchedules>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = usePmSchedules();
   const defs = useRegisterDefs();
   const set = useSetPmSchedules();
   const gen = useGeneratePmDraft();
   const [draft, setDraft] = useState<PmScheduleInput[] | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <section className="card p-4" data-testid="page-pm-settings"><QueryFallback queries={[q]} testid="pm-settings-loading" /></section>;
-  const s = q.data;
   const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }));
   const ar = i18n.language.startsWith("ar");
   const regName = (k: string) => { const r = s.catalogue.registers.find((x) => x.key === k); return r ? ((ar && r.name_ar) || r.name_en) : k; };
@@ -49,6 +53,8 @@ export function PmSchedulesSettings() {
   const invalid = rows.some((g) => g.name_en.trim() === "" || !g.register_key || !Number.isInteger(g.every) || g.every < 1 || g.every > 52 || !/^\d{4}-\d{2}-\d{2}$/.test(g.next_due)
     || (!!s.catalogue.registers.find((r) => r.key === g.register_key)?.site_scoped && !g.site_id));
   const dueIds = new Set(dueSchedules(s).map((x) => x.id));
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveTestId: 'pm-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-pm-settings">
       <h2 className="font-bold">{t("pm.settings_title")}</h2>
@@ -120,8 +126,12 @@ export function PmSchedulesSettings() {
       </ul>
       <div className="flex flex-wrap gap-2">
         <button className="btn" data-testid="pm-add" disabled={rows.length >= 100 || s.catalogue.registers.length === 0} onClick={add}><Plus size={16} aria-hidden="true" /> {t("pm.add")}</button>
-        <button className="btn btn-accent" data-testid="pm-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t("common.save")}</button>
-        {draft && <button className="btn" data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
+        {inShell ? null : (
+          <>
+            <button className="btn btn-accent" data-testid="pm-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t("common.save")}</button>
+            {draft && <button className="btn" data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
+          </>
+        )}
       </div>
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       <FormDialog inline open={open} onClose={() => setOpen(false)} title={t("pm.save_title")} testid="pm-save-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
