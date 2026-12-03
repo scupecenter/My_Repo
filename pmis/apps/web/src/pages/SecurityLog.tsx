@@ -13,6 +13,8 @@ import { decodeFilter, encodeFilter } from '@/api/views';
 import { IntegrityTooLarge, isTooLarge } from '@/components/logs/IntegrityTooLarge';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
+import { EmptyState } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { DateInput } from '@/components/DateInput';
 
 import { ExportMenu } from '@/components/RecordTools';
@@ -49,6 +51,19 @@ export function SecurityLog() {
   const [exporting, setExporting] = useState(false);
   const admin = isAdmin(me.data), canExport = admin || hasGrant(me.data, 'export');
   const items = q.data ?? [];
+  const dt = (e: SecurityLogEntryX) => new Date(e.at).toISOString().replace('T', ' ').slice(0, 19);
+  const cols: StdCol<SecurityLogEntryX>[] = [
+    { id: 'id', label: '#', w: 70, pinned: true, text: (e) => String(e.id), cell: (e) => <span className="mono text-xs">{e.id}</span> },
+    { id: 'at', label: t('seclog.at'), w: 160, text: dt, cell: (e) => <span className="mono text-xs" dir="ltr">{dt(e)}</span> },
+    { id: 'event', label: t('seclog.event'), w: 200, text: (e) => t(`seclog.ev_${e.event}`), cell: (e) => t(`seclog.ev_${e.event}`) },
+    { id: 'outcome', label: t('seclog.outcome'), w: 110, text: (e) => t(`seclog.outcome_${e.outcome}`), cell: (e) => <span className={`chip ${TONE[e.outcome]}`}>{t(`seclog.outcome_${e.outcome}`)}</span> },
+    { id: 'who', label: t('seclog.who'), w: 190, text: (e) => e.user?.display_name ?? e.identifier_masked ?? '', cell: (e) => (e.user ? <PersonTag name={e.user.display_name} employeeId={e.user.employee_id} /> : <span className="mono" dir="ltr" data-testid={`seclog-masked-${e.id}`}>{e.identifier_masked}</span>) },
+    { id: 'actor', label: t('seclog.actor'), w: 170, text: (e) => e.actor?.display_name ?? '', cell: (e) => (e.actor ? <PersonTag name={e.actor.display_name} employeeId={e.actor.employee_id} /> : null) },
+    ...(admin ? [{ id: 'ip', label: 'IP', w: 130, text: (e: SecurityLogEntryX) => e.ip ?? '', cell: (e: SecurityLogEntryX) => <span className="mono text-xs" dir="ltr" data-testid={`seclog-ip-${e.id}`}>{e.ip ?? '—'}</span> }] : []),
+    { id: 'device', label: t('logs.c_device'), w: 90, text: () => '', action: true, cell: (e) => <span data-testid={`seclog-device-${e.id}`}><DeviceIcon device={deviceOf(e)} /></span> },
+    { id: 'session', label: t('logs.c_session'), w: 100, text: (e) => (e.session_id ? e.session_id.slice(0, 8) : ''), cell: (e) => <span className="mono text-xs" dir="ltr">{e.session_id ? e.session_id.slice(0, 8) : '—'}</span> },
+    { id: 'request', label: t('seclog.request'), w: 260, text: (e) => e.request_id ?? '', cell: (e) => <span className="mono text-xs" dir="ltr">{e.request_id}</span> },
+  ];
   const ar = i18n.language === 'ar';
   const run = (log: 'audit' | 'security') => { setBig(null); verify.mutate(log, { onSuccess: (r) => setRes((x) => ({ ...x, [log]: r })), onError: (e) => (isTooLarge(e) ? setBig(log) : toast(errText(e, t), 'err')) }); };
   const doExport = () => { setExporting(true); exportSecurityLog(f).then(() => toast(t('seclog.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExporting(false)); };
@@ -72,28 +87,9 @@ export function SecurityLog() {
       </div>
       <div><UnifiedFilter screen="security-log" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />
         {adv && (q.data as { windowFull?: boolean } | undefined)?.windowFull && <p className="mt-1 text-xs text-mute" data-testid="seclog-filter-window">{t('logs.filter_window')}</p>}</div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">#</th><th className="p-2 text-start">{t('seclog.at')}</th><th className="p-2 text-start">{t('seclog.event')}</th><th className="p-2 text-start">{t('seclog.outcome')}</th><th className="p-2 text-start">{t('seclog.who')}</th><th className="p-2 text-start">{t('seclog.actor')}</th>
-            {admin && <th className="p-2 text-start" data-testid="seclog-ip-col">IP</th>}<th className="p-2 text-start">{t('logs.c_device')}</th><th className="p-2 text-start">{t('logs.c_session')}</th><th className="p-2 text-start">{t('seclog.request')}</th>
-          </tr></thead>
-          <tbody data-testid="seclog-list">
-            {items.map((e) => (
-              <tr key={e.id} className="border-b border-line" data-testid={`seclog-row-${e.id}`}>
-                <td className="mono p-2 text-xs">{e.id}</td><td className="mono p-2 text-xs" dir="ltr">{new Date(e.at).toISOString().replace('T', ' ').slice(0, 19)}</td>
-                <td className="p-2">{t(`seclog.ev_${e.event}`)}</td><td className="p-2"><span className={`chip ${TONE[e.outcome]}`}>{t(`seclog.outcome_${e.outcome}`)}</span></td>
-                <td className="p-2">{e.user ? <PersonTag name={e.user.display_name} employeeId={e.user.employee_id} /> : <span className="mono" dir="ltr" data-testid={`seclog-masked-${e.id}`}>{e.identifier_masked}</span>}</td>
-                <td className="p-2">{e.actor && <PersonTag name={e.actor.display_name} employeeId={e.actor.employee_id} />}</td>
-                {admin && <td className="mono p-2 text-xs" dir="ltr" data-testid={`seclog-ip-${e.id}`}>{e.ip ?? '—'}</td>}
-                <td className="p-2" data-testid={`seclog-device-${e.id}`}><DeviceIcon device={deviceOf(e as SecurityLogEntryX)} /></td>
-                <td className="mono p-2 text-xs" dir="ltr">{e.session_id ? e.session_id.slice(0, 8) : '—'}</td>
-                <td className="mono p-2 text-xs" dir="ltr">{e.request_id}</td>
-              </tr>))}
-            {q.isSuccess && !items.length && <tr><td colSpan={10} className="p-6 text-center text-mute" data-testid="seclog-empty">{t('seclog.empty')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<SecurityLogEntryX> screen="security-log" export={false} testid="seclog-list" ariaLabel={t('nav.admin.security_log')} cols={cols} rows={items as SecurityLogEntryX[]} rowId={(e) => String(e.id)} rowTestId={(e) => `seclog-row-${e.id}`}
+        headTestId={(id) => (id === 'ip' ? 'seclog-ip-col' : undefined)} loading={q.isLoading} noun="items"
+        emptyState={q.isSuccess ? <EmptyState title={t('seclog.empty')} testid="seclog-empty" /> : undefined} exportName="security-log" />
       <p className="text-xs text-mute" data-dir={ar ? 'rtl' : 'ltr'}>{t('seclog.audited_read')}</p>
     </div>
   );
