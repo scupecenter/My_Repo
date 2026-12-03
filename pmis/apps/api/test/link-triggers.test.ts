@@ -179,6 +179,13 @@ describe('link rule on the event "linked record moves to a state" (migration 390
     await db.query(`UPDATE register_records SET state = 'entry' WHERE id = $1`, [c.id]);
     await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [c.id]);
     expect((await db.query(`SELECT count(*)::int AS n FROM link_trigger_proposals WHERE trigger_id = $1 AND source_record = $2`, [id, c.id])).rows[0].n).toBe(1);   // once per rule and record
+    // require_upload (4100): off by default; only the code of a published, mandatory document type placed on the register is accepted
+    await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review","require_upload":"NO_SUCH_DOCUMENT"}'::jsonb, true, 'Unknown document') AS j`, [id]), /./);
+    await fails(() => db.query(`SELECT link_rule_save($1::uuid, NULL, NULL, '{"event_kind":"target_state_changed","to_state":"in_review","require_upload":true}'::jsonb, true, 'Not a code') AS j`, [id]), /./);
+    expect((await db.query(`SELECT params ? 'require_upload' AS has FROM link_triggers WHERE id = $1`, [id])).rows[0].has).toBe(false);   // off unless set
+    for (const fn of ['link_rule_open_drafts(uuid)', 'link_rule_state_event(uuid, text)']) {
+      expect((await db.query(`SELECT pg_get_functiondef($1::regprocedure) AS d`, [fn])).rows[0].d).toContain('link_rule_require_upload');
+    }
     await db.query('ROLLBACK');
   });
 });
