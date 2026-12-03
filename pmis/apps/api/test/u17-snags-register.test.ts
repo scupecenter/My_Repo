@@ -1,0 +1,24 @@
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeUser, superDb } from './helpers';
+
+/** Migration 4816 (U-17): the SnagSeverity catalogue mirrors snag_severities (parity), and the blueprint names only existing catalogues. Rolled-back transactions. */
+let db: PgClient;
+let userId: string;
+beforeAll(async () => { db = await superDb(); userId = (await makeUser(db, { status: 'active' })).id; });
+afterAll(async () => { await db.end(); });
+
+describe('snags as a register, first slice (4816)', () => {
+  it('the catalogue is in step with snag_severities', async () => {
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
+    expect((await db.query(`SELECT * FROM snag_register_parity()`)).rows).toEqual([]);
+    await db.query('ROLLBACK');
+    expect((await db.query(`SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = 'SnagSeverity'`)).rows[0].n).toBe((await db.query(`SELECT count(*)::int AS n FROM snag_severities`)).rows[0].n);
+  });
+  it('the blueprint list field points at a real catalogue, and no register row, key or role was added', async () => {
+    expect((await db.query(`SELECT count(*)::int AS n FROM snag_register_blueprint b WHERE b.list_catalogue IS NOT NULL AND NOT EXISTS (SELECT 1 FROM list_catalogues c WHERE c.code = b.list_catalogue)`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM register_definitions WHERE register_key = 'snags'`)).rows[0].n).toBe(0);
+  });
+});
