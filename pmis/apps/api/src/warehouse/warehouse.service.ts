@@ -317,6 +317,7 @@ const MOVEMENT_SELECT = Prisma.sql`
 
                 'lots', coalesce((SELECT jsonb_agg(jsonb_build_object('lot_no', o.lot_no, 'expiry_date', o.expiry_date, 'qty', o.qty::float8) ORDER BY o.expiry_date NULLS LAST, o.lot_no)
                                   FROM wh_movement_lots o WHERE o.line_id = l.id), '[]'::jsonb)) ORDER BY l.sort_order)
+                'qty_approved', l.qty_approved::float8, 'condition', l.condition, 'serials', to_jsonb(l.serials), 'unit_cost', l.unit_cost::float8) ORDER BY l.sort_order)
               FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id WHERE l.movement_id = m.id), '[]'::jsonb) AS lines,
     ${Prisma.raw(TS_TEXT("m.created_at"))} AS ts
   FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id`;
@@ -652,6 +653,7 @@ export class WarehouseService {
    * themselves: no second history table) and the Tools & Equipment record with the same serial number, when the caller may see that register.
    */
   async serialLookup(auth: AuthContext, rawSerial: string): Promise<Record<string, unknown>> {
+    await this.access.requireModuleView(auth, "warehouse");
     const regs = await this.access.requireRegions("warehouse", "view");
     void auth;
     const serial = rawSerial.trim();
@@ -661,6 +663,7 @@ export class WarehouseService {
       SELECT w.id::text AS id, w.serial_no, w.status, w.pl_invoice_no, w.dn_no, w.rn_no, w.return_condition, w.dispatch_date::text AS dispatch_date,
         i.id::text AS item_id, i.item_code, i.name AS item_name, s.site_code
       FROM warehouse_serials w JOIN warehouse_items i ON i.id = w.item_id LEFT JOIN sites s ON s.id = w.site_id
+      WHERE lower(w.serial_no) = lower(${serial}) LIMIT 1`);
       WHERE lower(w.serial_no) = lower(${serial}) ${regs === null ? Prisma.empty : Prisma.sql`AND (w.site_id IS NULL OR s.region_id = ANY(${regs}::int[]))`} LIMIT 1`);
     const w = rows[0];
     if (!w) throw problems.notFound("No such serial number, or it is not visible to you.");
