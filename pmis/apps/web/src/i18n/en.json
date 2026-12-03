@@ -6983,6 +6983,7 @@
     "idle_days": "{{count}} working days",
     "wip_summary": "Columns newly over the limit: {{added}}. Back under the limit: {{removed}}. Over the limit after saving: {{over}}.",
     "wip_column": "{{count}} sites, limit {{limit}}",
+    "wip_none_changed": "No column changes its over-limit state with these limits.",
     "wip_over": "(over the limit)",
     "wip_under": "(within the limit)",
     "note": "Counts only. Nothing is saved or changed until you confirm.",
