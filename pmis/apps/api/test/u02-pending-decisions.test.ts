@@ -1,6 +1,7 @@
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
+import { addAssignment, makeSite, newRole } from './wf-helpers';
 
 /** Migration 4385 (U-02 step 1): pending_decisions reads each request table through that table's own door, so an administrator sees the open rows and a plain user sees none. */
 let db: PgClient;
@@ -71,10 +72,52 @@ describe('pending_decisions (4385)', () => {
     await db.query('ROLLBACK');
   });
 
-  it('a site draft in approval and a link proposal never reach a person who may not decide them', async () => {
+  it('a site draft in approval reaches the holder of the approve cell of its region, and nobody else', async () => {
+    const R = 7;
+    const l2 = await makeUser(db, { status: 'active' });
+    await addAssignment(db, l2.id, { roleId: await newRole(db), level: 'approve', regions: [R], grants: [['sites', 'view'], ['sites', 'approve']] });   // commits on its own, so it runs before our transaction
     await db.query('BEGIN');
+    await db.query(`DELETE FROM matrix_cells WHERE register_key = 'site_creation' AND level = 3 AND region_id = $1`, [R]);
+    const c = await db.query(`INSERT INTO matrix_cells (register_key, level, rule, region_id, is_global, updated_at) VALUES ('site_creation', 3, 'any_one', $1, false, now()) RETURNING id`, [R]);
+    await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user', $2)`, [(c.rows[0] as { id: string }).id, l2.id]);
+    await db.query(`INSERT INTO site_drafts (site_code, region_id, data, status, created_by, submitted_by, submitted_at) VALUES ('U02SD1', $1, $2, 'in_approval', $3, $3, now())`,
+      [R, JSON.stringify({ site_code: 'U02SD1', region_id: R, name: 'U02 site', latitude: 32.5, longitude: 13.2, delivery_scenario: 'new_build' }), userId]);
+    await beginAs(db, l2.id);
+    const mine = (await db.query(`SELECT title, door FROM pending_decisions(ARRAY['site_draft'], 200) WHERE title = 'U02SD1'`)).rows as { title: string; door: string }[];
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.door).toMatch(/^\/sites\/new\//);
+    await beginAs(db, otherId);
+    expect((await db.query(`SELECT 1 FROM pending_decisions(ARRAY['site_draft'], 200) WHERE title = 'U02SD1'`)).rows).toHaveLength(0);
+    await db.query('ROLLBACK');
+  });
+
+  it('an open link proposal reaches a settings administrator and not a plain user', async () => {
+    const REGION = 7;
+    const pick = await db.query(`SELECT k.register_key, k.field_code, k.target_register, s.code AS source_field, t.code AS target_field
+        FROM register_links k JOIN register_fields s ON s.register_key = k.register_key AND NOT s.derived AND s.field_type IN ('date', 'list', 'list_code') AND s.code <> k.field_code
+        JOIN register_fields t ON t.register_key = k.target_register AND NOT t.derived AND t.field_type = s.field_type
+       WHERE k.is_active AND k.register_key <> k.target_register ORDER BY k.sort_order, k.register_key, k.field_code, s.code, t.code LIMIT 1`);
+    const p = pick.rows[0] as { register_key: string; field_code: string; target_register: string; source_field: string; target_field: string };
+    expect(p, 'a declared link with two date or list fields').toBeTruthy();
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: 'U2L' });
+    const ins = (key: string, data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), $1, $2, $3, false, true, 'approved', 1, 3, 0, $4, $5::jsonb) RETURNING id, entity_id`,
+      [key, site.id, REGION, adminId, JSON.stringify(data)]);
+    const target = (await ins(p.target_register, { code: 'U2L-T1', [p.target_field]: 'old' })).rows[0] as { id: string; entity_id: string };
+    await ins(p.register_key, { code: 'U2L-S1', [p.field_code]: target.entity_id, [p.source_field]: 'new' });
+    await db.query('SELECT link_trigger_save(NULL::uuid, $1, $2, $3, $4, false, $5) AS j', [p.register_key, p.field_code, p.source_field, p.target_field, 'U02 test trigger']);
+    const trig = ((await db.query('SELECT link_triggers_json() AS j')).rows[0].j.triggers as { id: string; register_key: string; field_code: string; target_field: string }[])
+      .find((x) => x.register_key === p.register_key && x.field_code === p.field_code && x.target_field === p.target_field)!;
+    await db.query('SELECT link_trigger_save($1::uuid, $2, $3, $4, $5, true, $6) AS j', [trig.id, p.register_key, p.field_code, p.source_field, p.target_field, 'U02 switch on']);
+    await db.query('SELECT link_triggers_run() AS n');
+    const adminRows = (await db.query(`SELECT ref, title, door FROM pending_decisions(ARRAY['link_trigger'], 200) WHERE title LIKE '%old > new'`)).rows as { ref: string; door: string }[];
+    expect(adminRows.length).toBeGreaterThanOrEqual(1);
+    expect(adminRows[0]!.door).toBe('/link-proposals');
     await beginAs(db, userId);
-    expect((await db.query(`SELECT 1 FROM pending_decisions(ARRAY['site_draft', 'link_trigger'], 200)`)).rows).toHaveLength(0);
+    expect((await db.query(`SELECT 1 FROM pending_decisions(ARRAY['link_trigger'], 200)`)).rows).toHaveLength(0);
     await db.query('ROLLBACK');
   });
 
