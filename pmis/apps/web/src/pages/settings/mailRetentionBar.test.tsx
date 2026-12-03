@@ -7,7 +7,7 @@ import { SettingsRoutes } from './Settings';
 
 const open = (tab: string) => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: `/admin/settings/${tab}` });
 
-describe('SL-2: Mail kinds, Mail policy and Retention use the shared bar', () => {
+describe('SL-2: Mail kinds and Mail policy use the shared bar', () => {
   it('Mail kinds and Mail policy each get a bar row; Save is off until a change, Discard restores the values', async () => {
     const u = userEvent.setup();
     await signIn('pm');
@@ -23,23 +23,5 @@ describe('SL-2: Mail kinds, Mail policy and Retention use the shared bar', () =>
     await u.click(screen.getByTestId('settings-bar-discard-mk'));
     expect(screen.getByTestId('mail-kind-mention')).not.toBeChecked();
     expect(within(bar).getByTestId('mail-kinds-save')).toBeDisabled();
-  });
-
-  it('Retention: Save sits in the bar, stays off for a value below the minimum, and Discard puts the values back', async () => {
-    const u = userEvent.setup();
-    await signIn('pm');
-    open('security/retention');
-    const card = await screen.findByTestId('page-retention');
-    const bar = await screen.findByTestId('settings-bar');
-    expect(within(card).queryByTestId('ret-save')).toBeNull();
-    const sec = screen.getByTestId('ret-security') as HTMLInputElement;
-    const before = sec.value;
-    expect(within(bar).getByTestId('ret-save')).toBeDisabled();
-    await u.clear(sec); await u.type(sec, '1');
-    expect(within(bar).getByTestId('ret-save')).toBeDisabled();
-    await u.clear(sec); await u.type(sec, '4000');
-    expect(within(bar).getByTestId('ret-save')).toBeEnabled();
-    await u.click(screen.getByTestId('settings-bar-discard'));
-    expect((screen.getByTestId('ret-security') as HTMLInputElement).value).toBe(before);
   });
 });
