@@ -1,5 +1,5 @@
--- 1633_branding_image_limit: the branding image size joins the operational limits (Settings deep review item 7).
--- Mirror: apps/api/prisma/migrations/1633_branding_image_limit/migration.sql (kept byte-identical).
+-- 1248_branding_image_limit: the branding image size joins the operational limits (Settings deep review item 7).
+-- Mirror: apps/api/prisma/migrations/1248_branding_image_limit/migration.sql (kept byte-identical).
 --
 -- WHY. The workspace logo and the sign-in background images were capped at 256 KiB by numbers in the code and the database (the upload doors, the
 -- service and a table constraint). A System Admin could not see or change the cap. It now lives in the guarded setting ops.limits as

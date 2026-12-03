@@ -1,6 +1,6 @@
 # SET-DEEP-7: the branding image size in Settings
 
-Settings deep review item 7. Migration 1633 (mirror `db/sql/1633_branding_image_limit.sql`), contract 0.15.1633.
+Settings deep review item 7. Migration 1633 (mirror `db/sql/1248_branding_image_limit.sql`), contract 0.15.1633.
 
 ## Goal
 
