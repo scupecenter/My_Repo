@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalogue, usePolicy, useSetPolicy } from '@/api/settings';
@@ -17,20 +18,24 @@ type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; fol
 const fromPolicy = (p: NotificationPolicy): Draft => ({ enabled: p.enabled, timezone: p.timezone, digest_hour: p.digest_hour, follow: p.work_days_follow_calendar, work_days: p.work_days, thresholds: { ...p.thresholds }, matrix: p.matrix.map((r) => ({ ...r, channels: { ...r.channels }, cells: r.cells.map((c) => ({ ...c })) })) });
 
 export function Notifications() {
+  const pol = usePolicy(), cat = useCatalogue();
+  if (!pol.data || !cat.data) return <QueryFallback queries={[pol, cat]} testid="np-loading" />;
+  return <NotificationsForm p={pol.data} cat={cat.data} />;
+}
+
+function NotificationsForm({ p, cat }: { p: NonNullable<ReturnType<typeof usePolicy>['data']>; cat: NonNullable<ReturnType<typeof useCatalogue>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const pol = usePolicy(), cat = useCatalogue(), save = useSetPolicy();
+  const save = useSetPolicy();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
-  if (!pol.data || !cat.data) return <QueryFallback queries={[pol, cat]} testid="np-loading" />;
-  const p = pol.data;
   const d = draft ?? fromPolicy(p);
   const ar = i18n.language === 'ar';
   const set = (patch: Partial<Draft>) => setDraft({ ...d, ...patch });
   const local: Record<string, string> = { ...thresholdErrors(d.thresholds), ...(d.digest_hour === '' || d.digest_hour < 0 || d.digest_hour > 23 ? { '/digest_hour': 'out_of_range' } : {}) };
   const server = fieldErrors(save.error);
   const errs = { ...server, ...local };
-  const groups = [...new Set(cat.data.map((c) => c.category))];
+  const groups = [...new Set(cat.map((c) => c.category))];
   const rowOf = (code: string) => d.matrix.find((r) => r.type_code === code);
   const patchRow = (code: string, fn: (r: NotificationPolicyRow) => NotificationPolicyRow) => set({ matrix: d.matrix.map((r) => (r.type_code === code ? fn(r) : r)) });
   const setCell = (code: string, c: { kind: 'role' | 'group'; id: string }, on: boolean) =>
@@ -41,6 +46,8 @@ export function Notifications() {
     matrix: d.matrix.map(({ type_code, channels, cells }) => ({ type_code, channels, cells })),
   });
   const matrixErrs = Object.entries(server).filter(([k]) => k.startsWith('/matrix'));
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own buttons
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: save.isPending, saveTestId: 'np-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <div className="space-y-4" data-testid="page-notifications">
       <section className="card space-y-3 p-4">
@@ -76,7 +83,7 @@ export function Notifications() {
             {groups.map((g) => (
               <Fragment key={g}>
                 <tr className="bg-card2"><td colSpan={3 + p.columns.length} className="p-2 text-xs font-bold text-mute">{t(`np.cat_${g}`)}</td></tr>
-                {cat.data.filter((c) => c.category === g).map((c) => {
+                {cat.filter((c) => c.category === g).map((c) => {
                   const r = rowOf(c.code); if (!r) return null;
                   const lock = isLocked(c);
                   return (
@@ -98,10 +105,10 @@ export function Notifications() {
       </section>
       <NotificationPersonalCard />
       <NotificationEscalationCard />
-      <div className="flex gap-2">
+      {inShell ? null : <div className="flex gap-2">
         <button className="btn btn-accent" data-testid="np-save" disabled={Object.keys(local).length > 0} onClick={() => setOpen(true)}>{t('common.save')}</button>
         {draft && <button className="btn" onClick={() => setDraft(null)}>{t('common.cancel')}</button>}
-      </div>
+      </div>}
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: p.version, body: body(reason) }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="np-dialog" title={t('np.title')} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
