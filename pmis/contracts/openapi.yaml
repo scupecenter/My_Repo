@@ -39970,7 +39970,7 @@ components:
               params: {type: object, additionalProperties: true}
               as_of: {type: string, format: date-time}
               row_count: {type: integer}
-              note: {type: string, nullable: true}
+              note: {type: [string, "null"]}
               created_by: {type: string, format: uuid}
               created_by_name: {type: string}
               created_at: {type: string, format: date-time}
@@ -39984,7 +39984,7 @@ components:
                     user_id: {type: string, format: uuid}
                     name: {type: string}
                     status: {type: string, enum: [queued, skipped, failed]}
-                    error: {type: string, nullable: true}
+                    error: {type: [string, "null"]}
     ReportScheduleInput:
       type: object
       required: [name, report_key, recipients, cadence]
@@ -40010,15 +40010,15 @@ components:
         report_key: {type: string}
         params: {type: object, additionalProperties: true}
         recipients: {type: array, items: {type: string, format: uuid}}
-        note: {type: string, nullable: true}
+        note: {type: [string, "null"]}
         cadence: {type: string, enum: [daily, weekly, monthly]}
-        weekday: {type: integer, nullable: true}
-        day_of_month: {type: integer, nullable: true}
+        weekday: {type: [integer, "null"]}
+        day_of_month: {type: [integer, "null"]}
         enabled: {type: boolean}
         owner_id: {type: string, format: uuid}
-        last_run_at: {type: string, format: date-time, nullable: true}
-        last_error: {type: string, nullable: true}
-        last_delivery_id: {type: string, format: uuid, nullable: true}
+        last_run_at: {type: [string, "null"], format: date-time}
+        last_error: {type: [string, "null"]}
+        last_delivery_id: {type: [string, "null"], format: uuid}
         next_due_at: {type: string, format: date-time}
     ReportSchedules:
       type: object
