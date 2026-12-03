@@ -9,6 +9,7 @@ import { DocumentsGrid } from './DocumentsGrid';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { SiteLifecycle } from '@/pages/library/Archive';
+import { Combobox } from '@/components/Combobox';
 
 const TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
@@ -69,10 +70,8 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
       {viewToggle}
       <div className="mb-3 flex flex-wrap items-end gap-2" data-testid="docs-filters">
         <label className="text-sm">{t('docs.f_stage')}
-          <select className="input mt-1" data-testid="docs-filter-stage" value={f.stage_code} onChange={(e) => set('stage_code', e.target.value)}>
-            <option value="">{t('common.all')}</option>
-            {stageOptions.map((n) => <option key={n.code} value={n.code}>{(i18n.language === 'ar' && n.name_ar) || n.name_en}</option>)}
-          </select></label>
+          <Combobox testid="docs-filter-stage" label={t('common.all')} placeholder={t('common.all')} emptyText={t('picker.none')} value={f.stage_code}
+              options={[{ id: '', label: t('common.all') }, ...stageOptions.map((n) => ({ id: n.code, label: (i18n.language === 'ar' && n.name_ar) || n.name_en }))]} onChange={(id) => set('stage_code', id)} /></label>
         <label className="text-sm">{t('docs.f_doc')}<input className="input mt-1 w-32" data-testid="docs-filter-doc" value={f.doc_code} onChange={(e) => set('doc_code', e.target.value)} placeholder="A2" /></label>
         <label className="text-sm">{t('docs.f_kind')}
           <select className="input mt-1" data-testid="docs-filter-kind" value={f.kind} onChange={(e) => set('kind', e.target.value)}>

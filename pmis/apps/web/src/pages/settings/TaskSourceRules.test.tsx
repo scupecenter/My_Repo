@@ -18,7 +18,8 @@ describe('task source rules (0770)', () => {
     await userEvent.click(await screen.findByTestId('tsr-new-task-opt-B3'));
     await userEvent.click(screen.getByTestId('tsr-new-date'));
     await userEvent.click(await screen.findByTestId('tsr-new-date-opt-po_wo_date'));
-    await userEvent.selectOptions(screen.getByTestId('tsr-new-cond'), 'order_status');
+    await userEvent.click(screen.getByTestId('tsr-new-cond'));
+    await userEvent.click(await screen.findByTestId('tsr-new-cond-opt-order_status'));
     await userEvent.click(within(screen.getByTestId('tsr-new-values')).getByLabelText('Delivered'));
     await userEvent.click(screen.getByTestId('tsr-new-add'));
     expect(screen.getByTestId('tsr-row-procurement-B3').textContent).toMatch(/Delivered/);
