@@ -32499,8 +32499,8 @@ components:
       required: [link_field, source_field]
       description: 'Settings of a `lookup` column: the value of `source_field` of the record that the declared link `link_field` of this register points to. Read when the record is read, never stored.'
       properties:
-        link_field: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: A declared link of this register (Settings > Register links); a link to Financial Advances is refused. }
-        source_field: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: An active column of the register the link points to; not a table, a file or another lookup. }
+        link_field: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: 'A declared link of this register (Settings > Register links); a link to Financial Advances is refused.' }
+        source_field: { type: string, pattern: '^[a-z][a-z0-9_]{0,40}$', description: 'An active column of the register the link points to; not a table, a file or another lookup.' }
       additionalProperties: false
     RegisterColumnFormula:
       description: A computed column over other columns, as the two-column form (`days_between` over two date columns, the others over two number columns) or as an expression over number columns.
