@@ -9550,6 +9550,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automation and links health (0.15.1043)
+         * @description 0.15.1043 (S4, migration 1043). System Admin only, read only. Counts of orphan, voided and empty links with example records, the enforce switch of each link, and the auto-fill rules that cannot copy anything.
+         */
+        get: operations["getAutomationHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/register-link-derive": {
         parameters: {
             query?: never;
@@ -26764,22 +26784,6 @@ export interface components {
             /** @description The suggested amber (not stored). */
             default_amber: number;
         };
-        LinkDeriveRule: {
-            /** @description The register that holds the link. */
-            register_key: string;
-            /** @description The link field of that register. */
-            field: string;
-            /** @description The field of the linked record that is copied. */
-            from_field: string;
-            /** @description The field of the record that holds the link, filled when empty. */
-            to_field: string;
-            /** @description Default true. A rule is switched off, never removed. */
-            enabled?: boolean;
-        };
-        /** @description 0.15.857. The setting registers.link_derive (default no rule). */
-        LinkDerive: {
-            version: number;
-            rules: components["schemas"]["LinkDeriveRule"][];
         WarrantyDefaultMonthsInput: {
             rows: {
                 /** Format: uuid */
@@ -26799,6 +26803,26 @@ export interface components {
             months: number | null;
             /** @enum {string|null} */
             source: "contractor_scope" | "scope" | "contractor" | null;
+        };
+        LinkDeriveRule: {
+            /** @description The register that holds the link. */
+            register_key: string;
+            /** @description The link field of that register. */
+            field: string;
+            /** @description The field of the linked record that is copied. */
+            from_field: string;
+            /** @description The field of the record that holds the link, filled when empty. */
+            to_field: string;
+            /** @description Default true. A rule is switched off, never removed. */
+            enabled?: boolean;
+        };
+        /** @description 0.15.857. The setting registers.link_derive (default no rule). */
+        LinkDerive: {
+            version: number;
+            rules: components["schemas"]["LinkDeriveRule"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
         };
         /** @description 0.15.431. The setting dashboard.forecast_window_weeks (default 4). */
         ForecastWindow: components["schemas"]["ForecastWindowInput"] & {
@@ -47959,77 +47983,38 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getRegisterLinkSuggest: {
+    getAutomationHealth: {
         parameters: {
             query?: {
-                site_id?: string;
-                hint?: string;
+                limit?: number;
             };
             header?: never;
-            path: {
-                key: string;
-                field: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The suggestions. */
+            /** @description The health of the links and the auto-fill rules. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            entity_id: string;
-                            label: string;
-                            site_id?: string;
-                            /** @enum {string} */
-                            reason: "exact" | "contains" | "same_site" | "recent";
+                        links: {
+                            [key: string]: unknown;
                         }[];
+                        rules: {
+                            [key: string]: unknown;
+                        }[];
+                        summary: {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getRegisterSaveWarnings: {
-        parameters: {
-            query?: {
-                site_id?: string;
-                /** @description The draft data as a JSON object, up to 4000 characters. */
-                data?: string;
-            };
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The warnings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        warnings: {
-                            /** @enum {string} */
-                            kind: "team_scope" | "no_contract" | "permit_expired";
-                            message: string;
-                        }[];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
         };
     };
     getLinkDerive: {
