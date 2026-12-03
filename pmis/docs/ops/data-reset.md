@@ -310,6 +310,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
+| entity_locks | KEEP | Locks on whole entities (0565); kept like the presence rows: a lock on a removed target is ignored by the screen. |
+| entity_column_locks | KEEP | Column locks of entities (0565); kept with the entity locks. |
 | email_change_requests | KEEP | Identity requests. |
 | phone_change_requests | KEEP | Identity requests. |
 | user_invitations | KEEP | Invitations (owner: keep). |
@@ -379,6 +381,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_activities | KEEP | Weights per activity. |
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
+| entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |

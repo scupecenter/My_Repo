@@ -9,6 +9,7 @@ import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto,
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { AnnotatePhoto } from './AnnotatePhoto';
 import { DictateButton } from './DictateButton';
+import { FormDialog } from './FormDialog';
 import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
@@ -41,16 +42,17 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
   const shots = rules.shot_types ?? [];
   const [shot, setShot] = useState(shots[0] ?? '');
   const [rejecting, setRejecting] = useState(false);
+  const [deciding, setDeciding] = useState<{ photoId: string; decision: 'accept' | 'reject' } | null>(null);
   const [annotate, setAnnotate] = useState<File | null>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const annRef = useRef<HTMLInputElement>(null);
   const can = (a: string) => (snag.allowed_actions ?? []).includes(a as never);
   const typeName = (i18n.language === 'ar' && snag.snag_type.name_ar) || snag.snag_type.name_en;
   const busy = up.isPending || del.isPending || op.isPending || ev.isPending;
-  const decide = (photoId: string, decision: 'accept' | 'reject') => {
-    const note = window.prompt(t(`snags.evidence_${decision}_prompt`)) ?? '';
-    if (note.trim().length < 3) return;
-    ev.mutate({ snag, photoId, decision, note: note.trim() }, { onSuccess: () => toast(t(`snags.evidence_${decision}ed`)), onError: (e) => toast(snagError(t, e), 'err') });
+  const decide = (note: string) => {
+    if (!deciding) return;
+    const { photoId, decision } = deciding;
+    ev.mutate({ snag, photoId, decision, note }, { onSuccess: () => { setDeciding(null); toast(t(`snags.evidence_${decision}ed`)); }, onError: (e) => toast(snagError(t, e), 'err') });
   };
   const sevName = (i18n.language === 'ar' && snag.severity_label?.name_ar) || snag.severity_label?.name_en || snag.severity;
   const accept = (rules.formats ?? ['JPG', 'PNG', 'HEIC']).map((f) => `.${f.toLowerCase()}`).join(',');
@@ -99,8 +101,8 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
             {p.status === 'pending_evidence' && <span className="chip bg-waitBg text-waitInk" data-testid={`snag-photo-pending-${p.id}`}>{t('snags.pending_evidence')}</span>}
             {p.status === 'pending_evidence' && can('decide_evidence') && (
               <>
-                <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => decide(p.id, 'accept')}>{t('snags.evidence_accept')}</button>
-                <button type="button" className="btn btn-danger px-1 py-0.5 text-xs" data-testid={`snag-evidence-reject-${p.id}`} disabled={busy} onClick={() => decide(p.id, 'reject')}>{t('snags.evidence_reject')}</button>
+                <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`snag-evidence-accept-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'accept' })}>{t('snags.evidence_accept')}</button>
+                <button type="button" className="btn btn-danger px-1 py-0.5 text-xs" data-testid={`snag-evidence-reject-${p.id}`} disabled={busy} onClick={() => setDeciding({ photoId: p.id, decision: 'reject' })}>{t('snags.evidence_reject')}</button>
               </>
             )}
             {can('upload') && p.status !== 'rejected' && (
@@ -144,6 +146,8 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
         {can('approve') && <button className="btn btn-primary ms-auto" data-testid={`snag-approve-${snag.id}`} disabled={busy} onClick={() => run('approve')}><Check size={14} />{t('snags.approve')}</button>}
       </div>
       <div className="mt-2 flex gap-2"><EntityRelatedButton kind="snag" id={snag.id} testid={`snag-related-${snag.id}`} /><RecordFilesButton kind="snag" id={snag.id} testid={`snag-files-${snag.id}`} /></div>
+
+      <FormDialog open={!!deciding} onClose={() => setDeciding(null)} title={t(`snags.evidence_${deciding?.decision ?? 'accept'}_prompt`)} testid="snag-evidence-dialog" busy={ev.isPending} onSubmit={decide} />
       <RejectDialog open={rejecting} title={t('snags.reject_title', { title: snag.title ?? '' })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', note)} />
     </li>
   );
