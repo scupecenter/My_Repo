@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
 
@@ -16,19 +17,20 @@ export const OCR_PDF_MAX_PAGES = 20;
 export const OCR_LANGS = ['eng', 'ara'];
 
 /**
- * Where the worker finds its language data. Without a setting, createWorker downloads eng/ara traineddata once from the
- * public jsdelivr CDN and caches it on disk; a host without outbound access points PMIS_OCR_LANG_PATH at a local
- * directory holding eng.traineddata and ara.traineddata (each ~1.7-3 MB gzipped). PMIS_OCR_CACHE_PATH moves the download
- * cache. When the data cannot be loaded the worker factory rejects and the batch logs a System Log error instead of
- * crashing.
+ * Where the worker finds its language data. The eng and ara traineddata (tessdata_best_int, Apache-2.0) are vendored in
+ * the repository under apps/api/assets/ocr and ship with the package, so the worker never downloads anything at run
+ * time: it is always given a local langPath and a cacheMethod of none, which also stops it from writing a cache.
+ * PMIS_OCR_LANG_PATH may point at another local directory holding eng.traineddata.gz and ara.traineddata.gz.
+ * When the data cannot be loaded the worker factory rejects and the batch logs a System Log error instead of crashing.
  */
-export function ocrWorkerOptions(): { langPath?: string; cachePath?: string } {
-  const opts: { langPath?: string; cachePath?: string } = {};
-  const langPath = process.env.PMIS_OCR_LANG_PATH?.trim();
-  const cachePath = process.env.PMIS_OCR_CACHE_PATH?.trim();
-  if (langPath) opts.langPath = langPath;
-  if (cachePath) opts.cachePath = cachePath;
-  return opts;
+export function ocrLangPathDefault(): string {
+  // src/documents and dist/documents both sit two levels below apps/api
+  return resolve(__dirname, '..', '..', 'assets', 'ocr');
+}
+
+export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzip: boolean } {
+  const langPath = process.env.PMIS_OCR_LANG_PATH?.trim() || ocrLangPathDefault();
+  return { langPath, cacheMethod: 'none', gzip: true };
 }
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };

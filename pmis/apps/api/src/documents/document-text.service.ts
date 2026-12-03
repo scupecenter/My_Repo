@@ -94,10 +94,10 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     try {
       worker = await ocrWorkerFactory();
     } catch (e) {
-      // the language data cannot be loaded (no outbound access and no local PMIS_OCR_LANG_PATH): not a crash, an
+      // the language data cannot be loaded (the vendored eng and ara files under assets/ocr are missing or unreadable): not a crash, an
       // admin-visible System Log error, and the pending rows stay pending for the next pass
       await this.runs.finish(id, 'skipped', 0, 'ocr language data unavailable', null);
-      await this.syslog.write('error', 'OCR pass skipped: the language data could not be loaded. Allow one outbound download from cdn.jsdelivr.net or set PMIS_OCR_LANG_PATH to a local directory with eng.traineddata and ara.traineddata.', { reason: e instanceof Error ? e.message.split('\n')[0] : 'unknown' });
+      await this.syslog.write('error', 'OCR pass skipped: the language data could not be loaded. The packaged eng.traineddata.gz and ara.traineddata.gz under apps/api/assets/ocr are missing or unreadable; reinstall the package or set PMIS_OCR_LANG_PATH to a local directory holding them.', { reason: e instanceof Error ? e.message.split('\n')[0] : 'unknown' });
       return { done: 0, failed: 0 };
     }
     let done = 0, failed = 0;
