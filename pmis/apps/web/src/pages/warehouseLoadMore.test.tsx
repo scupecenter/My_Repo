@@ -86,4 +86,13 @@ describe('Warehouse lists read page by page', () => {
     const tbl = await screen.findByTestId('wh-demand-table');
     expect(tbl.parentElement).toHaveClass('overflow-x-auto');
   });
+
+  it('says when the supplier returns list is cut at 500', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/warehouse/rma`, () => HttpResponse.json({ items: [], truncated: true })));
+    show('/warehouse');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-rma'));
+    expect(await screen.findByTestId('wh-rma-more')).toBeInTheDocument();
+  });
 });

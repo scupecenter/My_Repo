@@ -4,6 +4,7 @@ import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
 import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { MoreRowsNote } from '@/components/MoreRowsNote';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 
@@ -112,6 +113,7 @@ export function SupplierReturns() {
         </select>
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
+      <MoreRowsNote more={!!list.data?.truncated} shown={list.data?.items.length ?? 0} testid="wh-rma-more" />
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="border-b border-line bg-card2 text-mute">{['rma_no', 'code', 'rma_qty', 'rma_supplier', 'status', 'rma_sent_on'].map((c) => <th key={c} className="px-3 py-2 text-start font-semibold">{t(c === 'code' ? 'wh.code' : c === 'status' ? 'wh.status' : `wh.${c}`)}</th>)}<th /></tr></thead>

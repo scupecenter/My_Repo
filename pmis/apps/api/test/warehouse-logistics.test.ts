@@ -82,6 +82,7 @@ describe("Supplier returns (RMA)", () => {
     expect(made.body.supplier).toBe(sup.name);
     expect(made.body.supplier_party_id).toBe(sup.id);
     const list = await viewer.api.call("get", "/warehouse/rma");
+    expect(list.body.truncated).toBe(false);
     expect(list.body.items.find((x: { id: string }) => x.id === made.body.id).supplier_party_id).toBe(sup.id);
     const picker = await viewer.api.call("get", "/warehouse/rma/suppliers");
     expect(picker.body.items.some((x: { id: string }) => x.id === sup.id)).toBe(true);

@@ -232,7 +232,7 @@ export class WarehouseConfigService {
   }
 
   // ------------------------------------------------------------------ supplier returns (RMA, contract 0.15.342)
-  async listRma(auth: AuthContext, q: Query): Promise<{ items: unknown[] }> {
+  async listRma(auth: AuthContext, q: Query): Promise<{ items: unknown[]; truncated: boolean }> {
     await this.access.requireRegions("warehouse", "view");
     const status = oneParam(q, "status");
     if (status !== undefined && !RMA_STATUSES.includes(status))
@@ -244,8 +244,10 @@ export class WarehouseConfigService {
         r.movement_id::text AS movement_id, r.sent_on::text AS sent_on, r.resolved_on::text AS resolved_on, r.resolution_note, r.version, r.created_at
       FROM wh_rma r JOIN warehouse_items i ON i.id = r.item_id
       ${status ? Prisma.sql`WHERE r.status = ${status}` : Prisma.empty}
-      ORDER BY r.created_at DESC, r.rma_no DESC LIMIT 500`);
-    return { items: rows };
+      ORDER BY r.created_at DESC, r.rma_no DESC LIMIT 501`);
+    // 501 asked, 500 used: the extra row only tells that there are more returns than the answer holds
+    const truncated = rows.length > 500;
+    return { items: truncated ? rows.slice(0, 500) : rows, truncated };
   }
 
   /** 1517 (WH-11): the active supplier parties for the picker of the RMA form. */

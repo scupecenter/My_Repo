@@ -13,7 +13,7 @@ export function useSaveReorderLimit() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-reorder'] }); },
   });
 }
-export const useRmaList = (status: string) => useQuery({ queryKey: ['wh-rma', status], queryFn: () => api.get<{ items: Rma[] }>('/warehouse/rma', { query: status ? { status } : {} }) });
+export const useRmaList = (status: string) => useQuery({ queryKey: ['wh-rma', status], queryFn: () => api.get<{ items: Rma[]; truncated?: boolean }>('/warehouse/rma', { query: status ? { status } : {} }) });
 export function useCreateRma() {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { item_id: string; qty: number; supplier: string; reason: string; supplier_party_id?: string | null; movement_id?: string | null }>({
