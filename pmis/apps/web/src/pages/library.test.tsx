@@ -35,7 +35,7 @@ describe('Library > Forms', () => {
     expect(row).toHaveTextContent('A2');
     expect(row).toHaveTextContent('SSR-{YYYY}-{SEQ:4}');
     expect(screen.getByTestId('lib-settings-links')).toBeInTheDocument();
-    expect(screen.getByTestId('lib-forms-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('lib-forms-table-count')).toHaveTextContent('1');
   });
 
   it('generates a filled document: auto-filled preview in a sandboxed frame, the number, then the signed copy is uploaded', async () => {
