@@ -16,8 +16,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useRegions, useSite, useSiteTasks } from '@/api/sites';
+import { RecordLockButton } from '@/components/RecordLockButton';
 import { SiteQrButton } from '@/components/SiteQr';
 import { FollowButton } from '@/components/FollowButton';
+import { RecordLockButton } from '@/components/RecordLockButton';
 import { SiteSheet } from '@/components/SiteSheet';
 import { SiteAdminEdit } from '@/components/SiteAdminEdit';
 import { SiteFields } from '@/components/SiteFields';
@@ -140,6 +142,8 @@ export function Site() {
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
+            <RecordLockButton kind="site" id={s.id} testid="site-record-lock" />
+            <RecordLockButton kind="site" id={s.id} testid="site-record-lock" />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
