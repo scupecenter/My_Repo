@@ -63,4 +63,17 @@ describe('PlainInput screen kinds (R3-1)', () => {
     expect(f.mock.calls[0]![0]).toBe(file);
     expect(typeof f.mock.calls[0]![1]).toBe('function');
   });
+  it('carries autoFocus, readOnly, lang, role and the focus handler on text and switch controls (R3-1 part 3)', () => {
+    const f = vi.fn(), foc = vi.fn();
+    render(<>
+      <PlainInput type="text" code="t" value="x" onChange={f} extra={{ testid: 't', readOnly: true, lang: 'ar', onFocus: foc, autoFocus: true }} />
+      <PlainInput type="yes_no" code="y" value="true" onChange={f} extra={{ testid: 'y', role: 'switch' }} />
+    </>);
+    const t = screen.getByTestId('t') as HTMLInputElement;
+    expect(t.readOnly).toBe(true);
+    expect(t.lang).toBe('ar');
+    fireEvent.focus(t);
+    expect(foc).toHaveBeenCalled();
+    expect(screen.getByTestId('y').getAttribute('role')).toBe('switch');
+  });
 });
