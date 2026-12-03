@@ -7,6 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 
 type Draft = { on: boolean; text_en: string; text_ar: string };
 
@@ -16,18 +17,24 @@ type Draft = { on: boolean; text_en: string; text_ar: string };
  * changes it with a reason and a step-up (audited).
  */
 export function TrainingModeSettings() {
+  const q = useTrainingMode();
+  if (!q.data) return <QueryFallback queries={[q]} testid="training-loading" />;
+  return <TrainingModeForm cur={q.data} />;
+}
+
+function TrainingModeForm({ cur }: { cur: NonNullable<ReturnType<typeof useTrainingMode>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useTrainingMode(), set = useSetTrainingMode();
+  const set = useSetTrainingMode();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="training-loading" />;
-  const cur = q.data;
   const v: Draft = draft ?? { on: cur.on, text_en: cur.text_en, text_ar: cur.text_ar };
   const clean = (d: Draft): Draft => ({ on: d.on, text_en: d.text_en.trim(), text_ar: d.text_ar.trim() });
   const dirty = JSON.stringify(clean(v)) !== JSON.stringify(clean({ on: cur.on, text_en: cur.text_en, text_ar: cur.text_ar }));
   const ro = !cur.can_edit;
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ enabled: !ro, dirty, saving: set.isPending, saveTestId: 'training-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-4 p-4" data-testid="page-training-mode">
       <div>
@@ -50,7 +57,7 @@ export function TrainingModeSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="training-readonly">{t('training.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="training-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : inShell ? null : <button className="btn btn-accent" data-testid="training-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('training.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
