@@ -6,13 +6,6 @@ import { DbService } from '../src/db/db.service';
 import { startApp, superDb } from './helpers';
 
 /** The rate limiter keeps its windows in PostgreSQL (migrations 1380 and 1460): a restart or a second process sees the same state. */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { RateLimiter, systemClock } from '../src/auth/rate-limiter';
-import { DbService } from '../src/db/db.service';
-import type { Client as PgClient } from 'pg';
-import { startApp, superDb } from './helpers';
-
-/** The rate limiter keeps its windows in PostgreSQL (migration 1380): a restart or a second process sees the same state. */
 let app: NestExpressApplication;
 let l: RateLimiter;
 let sdb: PgClient;
@@ -50,8 +43,6 @@ describe('rate limiter in the database', () => {
     for (let i = 0; i < 5; i++) expect(await l.hit('k', 3)).toBeGreaterThan(0);
     const rows = await sdb.query(`SELECT count(*)::int AS n FROM rate_limit_events WHERE key = $1`, ['k']);
     expect(rows.rows[0].n).toBe(3);
-    const rows = (await sdb.query(`SELECT count(*)::int AS n FROM rate_limit_events WHERE key = 'k'`)).rows as { n: number }[];
-    expect(rows[0]!.n).toBe(3);
   });
 
   it('survives a restart: a second limiter on the same database sees the first one\'s attempts', async () => {
@@ -105,15 +96,6 @@ describe('rate limiter in the database', () => {
         has_table_privilege('pmis_app', 'rate_limit_events', 'DELETE') AS d`);
       expect(priv.rows[0]).toEqual({ s: false, i: false, d: false });
       for (const f of ['rl_hit(text,integer,bigint,bigint)', 'rl_fail_wait(text,bigint,bigint)', 'rl_fail(text,bigint,bigint)', 'rl_sweep(bigint,bigint)', 'rl_reset()']) {
-  it('is reachable only through the five doors: row security forced, no table right for the application role, EXECUTE on the doors', async () => {
-    const t = await sdb.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'rate_limit_events'`);
-    expect(t.rows[0]).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
-    const has = await sdb.query(`SELECT rolname FROM pg_roles WHERE rolname = 'pmis_app'`);
-    if (has.rows.length === 1) {
-      const priv = await sdb.query(`SELECT has_table_privilege('pmis_app', 'rate_limit_events', 'SELECT') AS s, has_table_privilege('pmis_app', 'rate_limit_events', 'INSERT') AS i,
-        has_table_privilege('pmis_app', 'rate_limit_events', 'DELETE') AS d`);
-      expect(priv.rows[0]).toEqual({ s: false, i: false, d: false });
-      for (const f of ['rl_hit(text,bigint,bigint,integer)', 'rl_fail_state(text,bigint,bigint)', 'rl_fail_add(text,bigint,bigint)', 'rl_reset()', 'rl_sweep(bigint)']) {
         expect((await sdb.query(`SELECT has_function_privilege('pmis_app', $1, 'EXECUTE') AS x`, [f])).rows[0].x).toBe(true);
       }
     }
