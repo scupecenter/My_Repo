@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '@/test/utils';
 import { NavSection } from './NavSection';
-import { TreeChevron, TreeGroup, TreeToggle } from './Tree';
+import { Tree, TreeActions, TreeChevron, TreeCount, TreeGroup, TreeToggle, useTreeOpen } from './Tree';
 
 describe('Tree primitive (LI-6)', () => {
   it('a toggle reports its state and flips on click', () => {
@@ -60,5 +60,32 @@ describe('NavSection (DS-5)', () => {
     unmount();
     renderApp(<NavSection id="recent" title="Recent" testid="sec"><p>row</p></NavSection>);
     expect(screen.queryByText('row')).toBeNull();
+  });
+});
+
+describe('Tree primitive, rest of LI-6', () => {
+  beforeEach(() => localStorage.clear());
+  it('the arrow has a 32 px hit area, the tree has role=tree, a count shows and actions are in the row', () => {
+    render(<Tree label="T" testid="tr"><TreeToggle open={false} label="x" onToggle={() => {}} testid="t" /><TreeCount n={12} testid="c" /><TreeActions testid="a"><button type="button">go</button></TreeActions></Tree>);
+    expect(screen.getByTestId('t').className).toContain('min-h-8');
+    expect(screen.getByTestId('tr').getAttribute('role')).toBe('tree');
+    expect(screen.getByTestId('c').textContent).toBe('12');
+    expect(screen.getByTestId('a').className).toContain('group-hover:opacity-100');
+  });
+  it('the open branches are saved and come back', () => {
+    function Probe() { const { isOpen, toggle } = useTreeOpen('pmis.test.tree', ['a']); return <button type="button" data-testid="p" onClick={() => toggle('b')}>{isOpen('a') ? 'a' : '-'}{isOpen('b') ? 'b' : '-'}</button>; }
+    const { unmount } = render(<Probe />);
+    expect(screen.getByTestId('p').textContent).toBe('a-');
+    fireEvent.click(screen.getByTestId('p'));
+    unmount();
+    render(<Probe />);
+    expect(screen.getByTestId('p').textContent).toBe('ab');
+  });
+});
+
+describe('NavSection count', () => {
+  it('shows the count next to the title', () => {
+    renderApp(<NavSection id="fav" title="Favourites" testid="sec2" count={3}><p>row</p></NavSection>);
+    expect(screen.getByTestId('sec2-count').textContent).toBe('3');
   });
 });
