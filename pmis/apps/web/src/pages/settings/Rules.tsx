@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useDlp, useIdle, usePublishDlp, useSetIdle } from '@/api/settings';
 import { FreezeCard } from '@/components/FreezePanel';
@@ -47,8 +48,12 @@ export function Dlp() {
       </section>
       <section className="card space-y-2 p-4">
         <h2 className="font-bold">{t('rules.versions')}</h2>
-        <StandardTable<H> screen="dlp-versions" testid="dlp-versions" cols={cols} rows={q.data?.history ?? []} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`}
-          empty={t('tstd.empty')} exportName="dlp-versions" noun="items" />
+        {!q.data && <QueryFallback queries={[q]} testid="dlp-loading" />}
+        {!!q.data && q.data.history.length > 0 && (
+        <StandardTable<H> screen="dlp-versions" testid="dlp-versions" cols={cols} rows={q.data.history} rowId={(h) => String(h.version)} rowTestId={(h) => `dlp-version-${h.version}`}
+          empty={t('rules.versions_empty')} exportName="dlp-versions" noun="items" />
+        )}
+        {q.data && !q.data.history.length && <EmptyState testid="dlp-empty" title={t('rules.versions_empty')} hint={t('rules.versions_empty_hint')} action={<button type="button" className="btn" data-testid="dlp-empty-publish" onClick={() => setOpen(true)}>{t('rules.publish_version')}</button>} />}
       </section>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="dlp-dialog" title={t('rules.publish_version')} busy={pub.isPending} error={pub.isError && !Object.keys(errs).length ? errText(pub.error, t) : null}
