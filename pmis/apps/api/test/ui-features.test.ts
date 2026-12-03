@@ -51,6 +51,7 @@ const HUB_SEED = { widgets: { quick_bar: true, batches: true, template_changes: 
 const MAP_SEED = { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, route_link_url: '' };
 const CARDS_SEED = { off: [], lines: {} };
 const FIN_SEED = { widgets: { advances: true, invoices: true, quick_links: true, templates: true, controls: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], block_payment: false, match_tolerance_pct: 5 };
+const CARDS_SEED = { off: [], lines: {} };
 const GUARD_SEED = { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true };
 const POLL_SEED = { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 };
 const RECORDS_SEED = { recent_max: 6 };
@@ -72,6 +73,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       unsaved_guard: GUARD_SEED,
       finance_hub: FIN_SEED,
       polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, cards: CARDS_SEED,
+
     });
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
@@ -114,7 +116,6 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect(rows.rows[0].before.avatars).toEqual(AV);
     expect((await plain.api.call('get', '/settings/ui-features')).body.sections).toEqual({ avatars: AV, new_badge: NB, inbox: INBOX_SEED, panel: PANEL_SEED, data_hub: HUB_SEED, dash_number_format: DASH_NUMBER_FORMAT_SEED, dash_empty_state: DASH_EMPTY_STATE_SEED, dash_default_filter: DASH_DEFAULT_FILTER_SEED, dash_compare_all: DASH_COMPARE_ALL_SEED, dash_keyboard: DASH_KEYBOARD_SEED, dash_print: DASH_PRINT_SEED, calendar_feed: CALENDAR_FEED_SEED, derived_dates: DERIVED_SEED, field_pwa: FIELD_SEED, map: MAP_SEED, my_day: MYDAY_SEED, unsaved_guard: GUARD_SEED, finance_hub: FIN_SEED, polling: POLL_SEED, records: RECORDS_SEED, charts: CHARTS_SEED, cards: CARDS_SEED });
     const back = await putUiFeatures(admin, {
-
       sections: { avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true }, new_badge: { enabled: true, days: 14 } }, reason: 'Back to the default',
     });
     expect(back.status).toBe(200);
