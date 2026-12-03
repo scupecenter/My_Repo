@@ -238,7 +238,7 @@ export function SlaBulkAdmin() {
         </label>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} aria-label={t("sla_admin.title")}>
         <DataTable
           testid="sla-admin-table"
           thClass="p-2 text-start"
