@@ -31,6 +31,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   board: { collapse_columns: true, column_totals: false, quick_add: false, cover_image: false },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true },
   my_day: { enabled: true, change_days: 3 },
+  field_first: { tab_bar: false, pull_refresh: false, one_hand: false },
   // 0.15.849 (B-025): refresh intervals, the recent-records count and the timeline colour row (were constants in the code).
   polling: { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 },
   records: { recent_max: 6 },
