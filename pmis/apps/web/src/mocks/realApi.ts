@@ -783,6 +783,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/workflow/versions/:version/tasks'],
   ['post', '/workflow/versions/:version/tasks/insert-preview'],
   ['post', '/workflow/versions/:version/tasks/insert'],
+  ['put', '/workflow/versions/:version/tasks/:task/repeatable'],
+  ['post', '/workflow/task-instances'],
   ['get', '/workflow/versions/:version/sla-weight'],
   ['get', '/workflow/versions/:version/weight-totals'],
   ['put', '/workflow/versions/:version/tasks/:task/sla-rule'],
