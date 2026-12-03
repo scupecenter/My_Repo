@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
-import { useStock, useWhItems } from '@/api/warehouse';
+import { useRegionVendors, useStock, useWhItems } from '@/api/warehouse';
+import { useSites } from '@/api/sites';
 import { useCreateRma, useReorderLimits, useRmaList, useSaveReorderLimit, useSaveReorderMax, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -109,6 +110,28 @@ export function SupplierReturns() {
   const [err, setErr] = useState<string | null>(null);
   const items = (stock.data?.items ?? []).filter((s) => (s.quarantine ?? 0) > 0);
   const ok = f.item_id !== '' && Number(f.qty) > 0 && f.supplier.trim() !== '';
+  const vendors = useRegionVendors(add);
+  const sites = useSites({ q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' }, add);
+  // Item 10d: pre-fill the supplier from the region vendor of the stock row's site; with no site match, the single configured vendor fills it. The field stays editable, and a manual edit is never overwritten.
+  const suggestion = useMemo(() => {
+    if (!f.item_id) return '';
+    const configured = (vendors.data?.items ?? []).filter((v) => v.wl_vendor);
+    if (!configured.length) return '';
+    const row = items.find((s) => s.item_id === f.item_id);
+    let v: string | null = null;
+    if (row?.site_id) {
+      const site = (sites.data?.pages ?? []).flatMap((p) => p.items).find((x) => x.id === row.site_id);
+      v = configured.find((x) => x.region_id === site?.region_id)?.wl_vendor ?? null;
+    }
+    if (!v) { const distinct = [...new Set(configured.map((x) => x.wl_vendor))]; v = distinct.length === 1 ? distinct[0]! : null; }
+    return v ?? '';
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f.item_id, vendors.data, sites.data, stock.data]);
+  const lastAuto = useRef('');
+  useEffect(() => {
+    setF((cur) => (suggestion && (cur.supplier === '' || cur.supplier === lastAuto.current) ? { ...cur, supplier: suggestion } : cur));
+    lastAuto.current = suggestion;
+  }, [suggestion]);
   return (
     <div data-testid="wh-rma">
       <p className="mb-2 text-sm text-mute">{t('wh.rma_note')}</p>
