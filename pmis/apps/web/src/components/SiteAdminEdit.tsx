@@ -9,6 +9,9 @@ import { useRegions } from '@/api/sites';
 import type { SiteDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
+import { useMe } from '@/api/hooks';
+import { roleCodesOf, useShowIfRules } from '@/api/showIfRules';
+import { showIfHolds } from '@/lib/showIf';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: "Edit (admin)". A System Admin edits identity, scenario and custom fields of a site at once (reason + step-up),
@@ -24,6 +27,8 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
   const edit = useAdminEditSite(site.id);
   const revert = useRevertOverride(site.id);
   const fields = (site.custom_fields ?? []) as SiteCustomField[];
+  const customRules = useShowIfRules(true).data?.custom ?? {};
+  const viewerRoles = roleCodesOf(useMe(true).data);
   const values = (site.custom ?? {}) as Record<string, unknown>;
   const initial = () => ({
     name: site.name ?? '', name_ar: site.name_ar ?? '', address: site.address ?? '', latitude: site.latitude == null ? '' : String(site.latitude), longitude: site.longitude == null ? '' : String(site.longitude),
@@ -109,7 +114,7 @@ export function SiteAdminEdit({ site }: { site: SiteDetail }) {
                 {SCENARIOS.map(([k]) => <option key={k} value={k}>{t(`scenario.${k}`)}</option>)}
               </select>
               {errAt('/scenario') && <span className="text-xs text-lateInk" role="alert">{t('siteIdentity.err.invalid')}</span>}</label>
-            {fields.map((f) => (
+            {fields.filter((f) => showIfHolds(customRules[f.code], { data: form?.custom ?? {}, state: 'new', roles: viewerRoles }, (f as { required?: boolean }).required)).map((f) => (
               <label className="flex flex-col gap-1" key={f.code}><span className="text-mute">{(i18n.language === 'ar' && f.label_ar) || f.label_en}</span>
                 {f.type === 'bool'
                   ? <select className="input" data-testid={`site-admin-custom-${f.code}`} value={form.custom[f.code]} onChange={(e) => setForm({ ...form, custom: { ...form.custom, [f.code]: e.target.value } })}>

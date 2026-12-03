@@ -9,7 +9,7 @@ import { FieldInput, fieldLabel } from './RegisterFields';
  * Bulk edit on a register: one field, one value, applied to every selected record through the same edit path as the drawer (If-Match, field rules,
  * locks). The caller runs the loop and reports who was refused, like the bulk lock and void.
  */
-export function BulkSetFieldDialog({ open, count, fields, onClose, onApply }: { open: boolean; count: number; fields: RegisterField[]; onClose: () => void; onApply: (code: string, value: unknown) => void }) {
+export function BulkSetFieldDialog({ open, count, fields, ruledCodes, onClose, onApply }: { open: boolean; count: number; fields: RegisterField[]; /** columns that carry a show-if rule (display only) */ ruledCodes?: string[]; onClose: () => void; onApply: (code: string, value: unknown) => void }) {
   const { t, i18n } = useTranslation();
   const [code, setCode] = useState('');
   const [value, setValue] = useState<unknown>('');
@@ -26,6 +26,7 @@ export function BulkSetFieldDialog({ open, count, fields, onClose, onApply }: { 
             <option value="">{t('registers.bulk_set_pick')}</option>
             {fields.map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
           </select>
+          {field && ruledCodes?.includes(field.code) && <p className="text-xs text-mute" data-testid="bulk-set-rule-hint">{t('registers.bulk_set_rule_hint')}</p>}
           {field && <div data-testid="bulk-set-value"><FieldInput field={field} value={value} onChange={setValue} /></div>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>

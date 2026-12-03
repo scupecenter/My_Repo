@@ -711,6 +711,9 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
   ['put', '/registers/:key/fields/:code/show-if'],
+  ['get', '/show-if'], // 0.15.1004 (UX-4): the Site Master and site custom field rules
+  ['put', '/show-if/master/:ord'],
+  ['put', '/show-if/custom/:id'],
   ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],

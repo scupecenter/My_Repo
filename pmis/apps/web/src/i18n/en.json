@@ -2660,6 +2660,7 @@
     "bulk_export": "Export selected",
     "bulk_set_title": "Set a field on {{count}} records",
     "bulk_set_hint": "The same rules as editing one record: locked records and fields you cannot edit are skipped and listed.",
+    "bulk_set_rule_hint": "The column has a show-if rule. It hides the column in the form only; records where it is hidden still take the value.",
     "bulk_set_field": "Field",
     "bulk_set_pick": "Choose a field",
     "bulk_set_apply": "Apply to {{count}}",
@@ -11278,6 +11279,13 @@
     }
   },
   "showIf": {
+    "site_title": "Show-if rules for Site Master and site custom fields",
+    "site_note": "Display only: a Master value or a site field is hidden on the screen when its rule does not hold for the row or site. It does not protect the value, and nothing is cleared. Rules use other columns of the same row and the viewer's roles. A required field is always shown.",
+    "site_master": "Site Master columns",
+    "site_custom": "Site custom fields",
+    "site_saved": "The show-if rule was saved.",
+    "required_always": "A required field is always shown",
+    "required_short": "always shown",
     "title": "Show-if rule of {{code}}",
     "note": "Display only: the form hides this column when the rule does not hold. It does not protect the value: who can read, write, export or search it does not change, and nothing is cleared. A required column is always shown. Leave everything empty to always show it.",
     "when": "Show when other columns match",

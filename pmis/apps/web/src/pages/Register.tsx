@@ -61,6 +61,7 @@ import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
+import { showIfHolds, type ShowIfRule } from "@/lib/showIf";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
@@ -406,6 +407,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       (n) => toast(t("grid.downloaded", { name: n })),
       (e) => toast(registerErrorMessage(t, e), "err"),
     );
+  const viewerRoles = (me?.assignments ?? []).map((x) => x.role.code);
+  /** UX-4 (display only): a column whose show-if rule does not hold for this record shows blank in the grid and takes no inline edit, as in the record form. */
+  const hiddenByRule = (c: (typeof fieldCols)[number], r: { data: Record<string, unknown>; state: string }) =>
+    !showIfHolds(c.show_if as ShowIfRule | null | undefined, { data: r.data, state: r.state, roles: viewerRoles }, c.required);
   const inlineField = (cid: string) =>
     cid.startsWith("f:")
       ? fieldCols.find((x) => `f:${x.code}` === cid)
@@ -718,7 +723,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
-      if (!c) return <Empty />;
+      if (!c || hiddenByRule(c, r)) return <Empty />;
       const txt = showValue(c, r.data[c.code], i18n.language, t);
       return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} colors={tbl.display.colors} testid={`reg-cell-${r.id}-${c.code}`} />;
     }
@@ -1168,6 +1173,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               !!fc &&
               INLINE_TYPES.includes(fc.type) &&
               !fc.read_only &&
+              !hiddenByRule(fc, r) &&
               (admin || (!fc.locked && !r.locked)) &&
               !!r.allowed_actions?.includes("edit")
             );
@@ -1520,6 +1526,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             open={bulkSet}
             count={picked.size}
             fields={fieldCols.filter((c) => INLINE_TYPES.includes(c.type) && !c.read_only)}
+            ruledCodes={fieldCols.filter((c) => !!c.show_if).map((c) => c.code)}
             onClose={() => setBulkSet(false)}
             onApply={(c, v) => void runBulkSet(c, v)}
           />

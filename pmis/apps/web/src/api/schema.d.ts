@@ -11137,6 +11137,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/show-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The show-if rules of the Site Master columns and the site custom fields (display only)
+         * @description 0.15.1004. Every active rule, keyed by column order (Master) and by field code (custom). Display metadata only: no site value.
+         */
+        get: operations["getShowIfRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/show-if/master/{ord}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the show-if rule of a Site Master column (display only)
+         * @description 0.15.1004. System Admin or an all-regions delegate of `fields` edit (403 otherwise). `when` names other active Master columns by order; `roles` names role codes. It only hides the value on the screen: the server never reads it for validation, rights, saving or export. A null rule clears it.
+         */
+        put: operations["setMasterShowIf"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/show-if/custom/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear the show-if rule of a site custom field (display only)
+         * @description 0.15.1004. System Admin or an all-regions delegate of `fields` edit (403 otherwise). `when` names other active site custom fields by code; `roles` names role codes. It only hides the field on the screen: the server never reads it for validation, rights, saving or export. A required field cannot have a rule (422). A null rule clears it.
+         */
+        put: operations["setCustomShowIf"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/fields-order": {
         parameters: {
             query?: never;
@@ -23736,6 +23796,26 @@ export interface components {
             }[];
             states?: ("new" | "entry" | "in_review" | "in_approval" | "approved" | "voided")[];
             roles?: string[];
+        };
+        /** @description 0.15.1004. Display-only show-if rule of a Site Master column or a site custom field; every part present must hold. No record state. */
+        ShowIfSiteRule: {
+            when?: {
+                field: string;
+                /** @enum {string} */
+                op: "eq" | "ne" | "in" | "filled" | "empty";
+                value?: unknown;
+            }[];
+            roles?: string[];
+        };
+        ShowIfSiteRules: {
+            /** @description By column order, as a string. */
+            master: {
+                [key: string]: components["schemas"]["ShowIfSiteRule"];
+            };
+            /** @description By site custom field code. */
+            custom: {
+                [key: string]: components["schemas"]["ShowIfSiteRule"];
+            };
         };
         RegisterColumnUsage: {
             records_with_value?: number;
@@ -50712,6 +50792,109 @@ export interface operations {
                         code: string;
                         version: number;
                         show_if?: components["schemas"]["ShowIfRule"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getShowIfRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowIfSiteRules"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMasterShowIf: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                ord: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rule: components["schemas"]["ShowIfSiteRule"] | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ord: number;
+                        version: number;
+                        show_if?: components["schemas"]["ShowIfSiteRule"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setCustomShowIf: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rule: components["schemas"]["ShowIfSiteRule"] | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        version: number;
+                        show_if?: components["schemas"]["ShowIfSiteRule"] | null;
                     };
                 };
             };

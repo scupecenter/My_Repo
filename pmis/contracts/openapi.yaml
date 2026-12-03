@@ -9,6 +9,7 @@ info:
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
+    - 0.15.1004 (2026-12-03): show-if rules for the Site Master columns and the site custom fields, display only (migration 4760, mirror `db/sql/4760_show_if_site_custom.sql`, UX-4). Additive. `GET /show-if` (`getShowIfRules`, every signed-in caller: the active rules by column order and by custom field code), `PUT /show-if/master/{ord}` (`setMasterShowIf`) and `PUT /show-if/custom/{id}` (`setCustomShowIf`): System Admin or an all-regions delegate of `fields` edit, reason, optional If-Match; `rule` null clears. A rule has `when` (conditions on other columns of the same row or site) and `roles`; there is no record state. The Master views and the site forms hide a value when the rule does not hold; the server never reads the rule for validation, rights, saving or export, and no value is cleared; a hidden value is not protected. A required custom field cannot have a rule.
     - 0.15.1003 (2026-11-29): show-if rule per register column, display only (migration 1002, UX-4). Additive. `PUT /registers/{register_key}/fields/{code}/show-if` (`setRegisterFieldShowIf`, System Admin or delegate of `fields.edit`, reason, optional If-Match; `rule` null clears) and `show_if` on `RegisterColumn` and `RegisterField`. The record form hides the column when the rule does not hold (other column values, record state, viewer role). The server never reads the rule for validation, rights, saving or export, and no value is cleared; a hidden column is not protected. A required column cannot have a rule.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -17201,6 +17202,92 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /show-if:
+    get:
+      tags: [settings]
+      operationId: getShowIfRules
+      summary: The show-if rules of the Site Master columns and the site custom fields (display only)
+      description: '0.15.1004. Every active rule, keyed by column order (Master) and by field code (custom). Display metadata only: no site value.'
+      responses:
+        '200':
+          description: The rules.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShowIfSiteRules' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /show-if/master/{ord}:
+    put:
+      tags: [settings]
+      operationId: setMasterShowIf
+      summary: Set or clear the show-if rule of a Site Master column (display only)
+      description: '0.15.1004. System Admin or an all-regions delegate of `fields` edit (403 otherwise). `when` names other active Master columns by order; `roles` names role codes. It only hides the value on the screen: the server never reads it for validation, rights, saving or export. A null rule clears it.'
+      parameters:
+        - { name: ord, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 1000 } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, reason]
+              properties:
+                rule: { oneOf: [{ $ref: '#/components/schemas/ShowIfSiteRule' }, { type: 'null' }] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ord, version]
+                properties:
+                  ord: { type: integer }
+                  version: { type: integer }
+                  show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfSiteRule' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /show-if/custom/{id}:
+    put:
+      tags: [settings]
+      operationId: setCustomShowIf
+      summary: Set or clear the show-if rule of a site custom field (display only)
+      description: '0.15.1004. System Admin or an all-regions delegate of `fields` edit (403 otherwise). `when` names other active site custom fields by code; `roles` names role codes. It only hides the field on the screen: the server never reads it for validation, rights, saving or export. A required field cannot have a rule (422). A null rule clears it.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule, reason]
+              properties:
+                rule: { oneOf: [{ $ref: '#/components/schemas/ShowIfSiteRule' }, { type: 'null' }] }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, code, version]
+                properties:
+                  id: { type: string, format: uuid }
+                  code: { type: string }
+                  version: { type: integer }
+                  show_if: { oneOf: [{ $ref: '#/components/schemas/ShowIfSiteRule' }, { type: 'null' }] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /registers/{register_key}/fields-order:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -32653,6 +32740,30 @@ components:
               value: {}
         states: { type: array, minItems: 1, items: { type: string, enum: [new, entry, in_review, in_approval, approved, voided] } }
         roles: { type: array, minItems: 1, maxItems: 30, items: { type: string } }
+    ShowIfSiteRule:
+      type: object
+      additionalProperties: false
+      description: '0.15.1004. Display-only show-if rule of a Site Master column or a site custom field; every part present must hold. No record state.'
+      properties:
+        when:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [field, op]
+            additionalProperties: false
+            properties:
+              field: { type: string }
+              op: { type: string, enum: [eq, ne, in, filled, empty] }
+              value: {}
+        roles: { type: array, minItems: 1, maxItems: 30, items: { type: string } }
+    ShowIfSiteRules:
+      type: object
+      additionalProperties: false
+      required: [master, custom]
+      properties:
+        master: { type: object, description: 'By column order, as a string.', additionalProperties: { $ref: '#/components/schemas/ShowIfSiteRule' } }
+        custom: { type: object, description: 'By site custom field code.', additionalProperties: { $ref: '#/components/schemas/ShowIfSiteRule' } }
     RegisterColumnUsage:
       type: object
       properties:
