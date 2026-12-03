@@ -147,6 +147,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Quick-create (+) opens directly when one entry is allowed (N-119) | `apps/web/src/components/Shell.tsx` | The + of the top bar shows no menu when this person may start only one thing: it opens that page. Two or more entries keep the menu. No setting, no migration. |
 
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
+- 2026-12-03 (records UX 5, migration 1106): similar-record warning while typing a new record - on a new record the register drawer shows up to 5 possible duplicates (debounced search on what is typed, voided records left out), switched by the interface setting section `similar_warning` (`enabled`, `min_chars`). Spec: `docs/plans/specs/similar-warning.md`, ops: `docs/ops/similar-warning.md`.
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
 
