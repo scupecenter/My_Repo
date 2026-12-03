@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGecolOrderWarnings, useSetGecolOrderWarnings, type GecolOrderWarningsInput } from '@/api/p4c';
@@ -13,23 +14,29 @@ import { QueryFallback } from '@/components/States';
  * warns the reviewer (never blocks). The step order and the billing event are to be confirmed by the GECOL team, so the setting is off by default.
  */
 export function GecolOrderWarnings() {
+  const q = useGecolOrderWarnings();
+  if (!q.data) return <section className="card p-4" data-testid="page-gecol-order"><QueryFallback queries={[q]} testid="gow-loading" /></section>;
+  return <GecolOrderWarningsForm data={q.data} />;
+}
+
+function GecolOrderWarningsForm({ data }: { data: NonNullable<ReturnType<typeof useGecolOrderWarnings>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useGecolOrderWarnings(), set = useSetGecolOrderWarnings();
+  const set = useSetGecolOrderWarnings();
   const [draft, setDraft] = useState<GecolOrderWarningsInput | null>(null);
   const [open, setOpen] = useState(false);
-  const cur: GecolOrderWarningsInput | null = draft ?? (q.data ? { enabled: q.data.enabled, chains: q.data.chains, billing_after: q.data.billing_after ?? null } : null);
+  const cur: GecolOrderWarningsInput = draft ?? { enabled: data.enabled, chains: data.chains, billing_after: data.billing_after ?? null };
   const errs = fieldErrors(set.error);
-  if (!cur || !q.data) return <section className="card p-4" data-testid="page-gecol-order"><QueryFallback queries={[q]} testid="gow-loading" /></section>;
-  const fields = q.data.fields;
+  const fields = data.fields;
   const label = (code: string) => { const f = fields.find((x) => x.code === code); return (i18n.language === 'ar' && f?.label_ar) || f?.label_en || code; };
   const setChain = (i: number, chain: string[]) => setDraft({ ...cur, chains: cur.chains.map((c, j) => (j === i ? chain : c)) });
-
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
+  const inShell = useSettingsPageBar({ dirty: !!draft, saving: set.isPending, saveTestId: 'gow-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-gecol-order">
       <h2 className="font-bold">{t('gecolOrder.title')}</h2>
       <p className="text-sm text-mute">{t('gecolOrder.note')}</p>
-      <p className="mono text-xs text-mute" data-testid="gow-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
+      <p className="mono text-xs text-mute" data-testid="gow-version">{t('scopeMatch.version', { version: data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" data-testid="gow-enabled" checked={cur.enabled} onChange={(e) => setDraft({ ...cur, enabled: e.target.checked })} />{t('gecolOrder.enabled')}
       </label>
@@ -62,11 +69,11 @@ export function GecolOrderWarnings() {
           {fields.filter((f) => f.code !== 'billing_conversion_date').map((f) => <option key={f.code} value={f.code}>{label(f.code)}</option>)}
         </select>
       </label>
-      <button className="btn btn-accent" data-testid="gow-save" disabled={!draft || cur.chains.some((c) => c.length < 2)} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
-      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data!.version, body: { ...cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {inShell ? null : <button className="btn btn-accent" data-testid="gow-save" disabled={!draft || cur.chains.some((c) => c.length < 2)} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>}
+      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: data.version, body: { ...cur, reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="gow-dialog" title={t('gecolOrder.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: q.data!.version, body: { ...cur, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
+          onSubmit={(reason) => set.mutate({ version: data.version, body: { ...cur, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })} />
       )}
     </section>
   );
