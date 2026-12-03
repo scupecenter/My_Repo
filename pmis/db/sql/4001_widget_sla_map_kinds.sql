@@ -28,7 +28,7 @@ BEGIN
   def := pg_get_functiondef('public.admin_save_custom_widgets(jsonb,text,integer)'::regprocedure);
   IF position('overdue_share' IN def) = 0 THEN
     IF position(m_old IN def) = 0 THEN RAISE EXCEPTION 'admin_save_custom_widgets() has no measure list to patch'; END IF;
-    IF position(c_old IN def) = 0 THEN RAISE EXCEPTION 'admin_save_custom_widgets() has no chart list with list to patch (apply 0962 first)'; END IF;
+    IF position(c_old IN def) = 0 THEN RAISE EXCEPTION 'admin_save_custom_widgets() has no chart list with list to patch (apply 4000 first)'; END IF;
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'admin_save_custom_widgets() has no item loop end to patch'; END IF;
     EXECUTE replace(replace(replace(replace(replace(def, m_old, m_new), m_msg_old, m_msg_new), c_old, c_new), c_msg_old, c_msg_new), marker, add_blk || marker);
   END IF;
