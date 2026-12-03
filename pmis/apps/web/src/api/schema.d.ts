@@ -25832,6 +25832,7 @@ export interface components {
             entity_types: ("staff" | "site" | "audit")[];
             /** @description The values the setting accepts. */
             allowed_types: string[];
+        };
         /** @description 0.15.903. The own shared-presence choice (migration 0903). */
         PresenceShare: {
             /** @description false until the person opts in. */
@@ -25877,6 +25878,7 @@ export interface components {
             }[];
             /** @description The types currently recorded. */
             entity_types: string[];
+        };
         PresenceSettingsInput: components["schemas"]["WithReason"] & {
             enabled: boolean;
             /** @description Role codes. */
