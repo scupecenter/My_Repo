@@ -2,7 +2,7 @@
 --   (Settings > Screens > Interface and the menu editor): `hidden` is a list of menu keys (at most 200). Default empty. Visibility only: a hidden screen is left
 --   out of the menu and the palette; its route, its rights and the rights filter of the menu are unchanged. No table, no permission change. The stored text
 --   of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently, so every section added by other migrations stays.
--- Mirror: db/sql/994_menu_defaults.sql (kept byte-identical).
+-- Mirror: db/sql/0994_menu_defaults.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
