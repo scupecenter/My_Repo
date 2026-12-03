@@ -34,7 +34,7 @@ export function MeasureRuleEditor({ code, value, onChange, disabled }: { code: s
           <PlainInput type="search" code="field" value={filter} onChange={(nv) => setFilter(nv)} disabled={disabled} extra={{ className: "input py-1", 'aria-label': label('filter'), placeholder: label('filter') }} />
           <ul className="max-h-32 overflow-y-auto rounded-md border border-line text-sm" data-testid={`weights-item-tasks-${code}`}>
             {rule.tasks.filter((c) => known && !known.has(c)).map((c) => (
-              <li key={c} className="flex items-center gap-2 px-2 py-1 text-late"><input type="checkbox" checked disabled={disabled} onChange={() => set({ tasks: rule.tasks.filter((x) => x !== c) })} aria-label={`${c}: ${label('unknown_task')}`} /><span className="mono">{c}</span><span>{label('unknown_task')}</span></li>
+              <li key={c} className="flex items-center gap-2 px-2 py-1 text-late"><PlainInput type="yes_no" code={`mre-drop-${c}`} value="true" disabled={disabled} onChange={() => set({ tasks: rule.tasks.filter((x) => x !== c) })} extra={{ 'aria-label': `${c}: ${label('unknown_task')}` }} /><span className="mono">{c}</span><span>{label('unknown_task')}</span></li>
             ))}
             {tasks.map((x) => (
               <li key={x.code}>

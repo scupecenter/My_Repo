@@ -39,8 +39,9 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
   const bullets = (k: 'panel_bullets_en' | 'panel_bullets_ar') => (
     <div className="space-y-1">
       {v[k].map((b, i) => (
-        <input key={i} className="input w-full" dir={k === 'panel_bullets_ar' ? 'rtl' : 'ltr'} maxLength={100} data-testid={`lp-${k}-${i}`} disabled={ro} value={b}
-          aria-label={t(`loginPage.${k}`, { n: i + 1 })} onChange={(e) => patch({ [k]: v[k].map((x, j) => (j === i ? e.target.value : x)) })} />))}
+        <PlainInput key={i} type="text" code={`lp-${k}-${i}`} disabled={ro} value={b}
+          onChange={(nv) => patch({ [k]: v[k].map((x, j) => (j === i ? nv : x)) })}
+          extra={{ className: 'input w-full', dir: k === 'panel_bullets_ar' ? 'rtl' : 'ltr', maxLength: 100, testid: `lp-${k}-${i}`, 'aria-label': t(`loginPage.${k}`, { n: i + 1 }) }} />))}
       {v[k].length < 4 && <button type="button" className="btn" data-testid={`lp-${k}-add`} disabled={ro} onClick={() => patch({ [k]: [...v[k], ''] })}>{t('loginPage.bullet_add')}</button>}
     </div>);
   return (
@@ -116,7 +117,7 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
         <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="lp-frozen-on" value={(v.frozen) ? 'true' : ''} onChange={(nv) => patch({ frozen: (nv === 'true') })} disabled={ro} extra={{ testid: "lp-frozen-on" }} />{t('loginPage.frozen_on')}</label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('loginPage.frozen_until')}
-            <input type="datetime-local" className="input mt-1 w-full" data-testid="lp-frozen-until" disabled={ro} value={toLocal(v.frozen_until)} onChange={(e) => patch({ frozen_until: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>
+            <PlainInput type="datetime-local" code="lp-frozen-until" disabled={ro} value={toLocal(v.frozen_until)} onChange={(nv) => patch({ frozen_until: nv ? new Date(nv).toISOString() : null })} extra={{ className: 'input mt-1 w-full', testid: 'lp-frozen-until' }} /></label>
           <label className="block text-sm font-semibold">{t('loginPage.frozen_contact')}
             <PlainInput type="text" code="lp-frozen-contact" value={v.frozen_contact_url} onChange={(nv) => patch({ frozen_contact_url: nv })} disabled={ro} extra={{ dir: "ltr", maxLength: 300, className: "input mt-1 w-full", testid: "lp-frozen-contact", placeholder: "https://… / mailto:…" }} /></label>
         </div>

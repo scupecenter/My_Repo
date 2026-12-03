@@ -17,7 +17,7 @@ import type { ListCatalogue, ListCatalogueInput, ListValue, RegisterColumnPatch 
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile, type FieldExtra } from '@/components/fieldTypeLibrary';
 
 const split = (s: string) =>
   s
@@ -701,16 +701,16 @@ function ListDialog({
   const input = (
     k: keyof typeof f,
     label: string,
-    extra: Record<string, unknown> = {},
+    { type, ...extra }: FieldExtra & { type?: string } = {},
   ) => (
     <label className="block text-sm font-semibold">
       {label}
-      <input
-        className="input mt-1 font-normal"
-        data-testid={`lists-in-${k}`}
+      <PlainInput
+        type={type === 'number' ? 'number' : 'text'}
+        code={`lists-in-${k}`}
         value={String(f[k])}
-        onChange={(e) => set(k)(e.target.value)}
-        {...extra}
+        onChange={set(k)}
+        extra={{ className: 'input mt-1 font-normal', testid: `lists-in-${k}`, ...extra }}
       />
     </label>
   );

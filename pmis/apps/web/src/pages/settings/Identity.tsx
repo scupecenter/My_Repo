@@ -118,7 +118,7 @@ export function Identity() {
             <>
               <label className="btn" data-testid="identity-logo-choose">
                 {cur.logo ? t('identity.logo_replace') : t('identity.logo_upload')}
-                <PlainFile onFile={(f, reset) => { const f = f; if (f) { logoFile.current = f; setLogoDialog('upload'); } reset(); }} extra={{ accept: "image/png,image/jpeg,image/svg+xml,image/webp", className: "hidden", testid: "identity-logo-file" }} />
+                <PlainFile onFile={(f, reset) => { if (f) { logoFile.current = f; setLogoDialog('upload'); } reset(); }} extra={{ accept: "image/png,image/jpeg,image/svg+xml,image/webp", className: "hidden", testid: "identity-logo-file" }} />
               </label>
               {cur.logo?.enabled && <button className="btn" data-testid="identity-logo-hide" onClick={() => setLogoDialog('hide')}>{t('identity.logo_hide')}</button>}
               {cur.logo && !cur.logo.enabled && <button className="btn" data-testid="identity-logo-show" onClick={() => setLogoDialog('show')}>{t('identity.logo_show')}</button>}

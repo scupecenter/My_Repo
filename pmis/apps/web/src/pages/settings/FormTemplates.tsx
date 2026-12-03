@@ -10,7 +10,7 @@ import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
-import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile, type FieldExtra } from '@/components/fieldTypeLibrary';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
@@ -143,8 +143,8 @@ export function FormTemplates() {
     setF((x) => (x.bindings.split('\n').some((l) => l.trim().startsWith(`${name} =`)) ? x : { ...x, bindings: `${x.bindings.trim() ? `${x.bindings.trim()}\n` : ''}${name} = ${path}` }));
   };
   if (!q.data) return <QueryFallback queries={[q]} />;
-  const field = (k: keyof typeof f, label: string, extra: Record<string, unknown> = {}) => (
-    <label className="block text-sm font-semibold">{label}<input className="input mt-1 w-full" data-testid={`ft-${k}`} value={f[k]} onChange={(e) => set(k, e.target.value)} {...extra} /></label>
+  const field = (k: keyof typeof f, label: string, extra: FieldExtra = {}) => (
+    <label className="block text-sm font-semibold">{label}<PlainInput type="text" code={`ft-${k}`} value={f[k]} onChange={(nv) => set(k, nv)} extra={{ className: 'input mt-1 w-full', testid: `ft-${k}`, ...extra }} /></label>
   );
   return (
     <div className="space-y-4" data-testid="settings-form-templates">
