@@ -100,6 +100,8 @@ describe('Link triggers (0.15.488)', () => {
 
     // Edit: the form fills from the rule, the link stays fixed, and saving keeps the settings.
     await u.click(screen.getByTestId(`lt-edit-${id}`));
+    expect(screen.getByTestId('lr-heading')).toHaveFocus();
+    expect(screen.getByTestId('lr-heading')).toHaveTextContent(/editing/i);
     expect(screen.getByTestId('lr-link')).toBeDisabled();
     expect((screen.getByTestId('lr-upload') as HTMLInputElement).value).toBe('delivery_note');
     expect(screen.getByTestId('lr-from-1')).toBeInTheDocument();
@@ -120,6 +122,22 @@ describe('Link triggers (0.15.488)', () => {
     await waitFor(() => expect((screen.getByTestId(`lt-enabled-${id}`) as HTMLInputElement).checked).toBe(true));
     expect(screen.getByTestId(`lt-draft-${id}`).textContent).toContain('delivery_note');
     expect(screen.getByTestId(`lt-draft-${id}`).textContent).toContain('cap 5');
+  }, 30_000);
+
+  it('rule form: pair and attachment errors are announced, edit moves focus to the form (keyboard)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/alerts/triggers' });
+    await screen.findByTestId('link-triggers');
+    await u.selectOptions(await screen.findByTestId('lr-link'), 'invoices.procurement_record_id');
+    expect(screen.queryByTestId('lr-map-error')).toBeNull();
+    await u.selectOptions(screen.getByTestId('lr-from'), 'delivery_date');
+    expect(screen.getByTestId('lr-map-error')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('lr-from')).toHaveAccessibleName(/1/);
+    await u.type(screen.getByTestId('lr-upload'), 'bad name!');
+    expect(screen.getByTestId('lr-upload')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('lr-upload')).toHaveAccessibleDescription(/letters, digits/i);
+    expect(screen.getByTestId('lr-upload-error')).toHaveAttribute('role', 'alert');
   }, 30_000);
 
   it('has English and Arabic wording', () => {
