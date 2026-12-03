@@ -5,6 +5,7 @@ import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import { G, Team, approveAll, createRec, recPath, team } from './reg-helpers';
 import { newSite } from './calc-helpers';
 import { actor, plainAdmin } from './wf-helpers';
+import { actor } from './wf-helpers';
 
 /** Migration 1131: G-2, the Acceptance Tests & Commissioning register. */
 let app: NestExpressApplication;
