@@ -65,7 +65,6 @@ import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { MfaAdmins } from './MfaAdmins';
-import { MfaAdmins } from './MfaAdmins';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { FileLimitsSettings } from './FileLimitsSettings';
@@ -412,7 +411,6 @@ export function SettingsRoutes() {
           <Route path="retention" element={<Retention />} />
           <Route path="dlp" element={<Dlp />} />
           <Route path="locks" element={<SecurityLocks />} />
-          <Route path="mfa" element={<MfaAdmins />} />
           <Route path="mfa" element={<MfaAdmins />} />
           <Route path="limits" element={<OpsLimits />} />
           <Route path="alerts" element={<AlertSettingsPanel />} />

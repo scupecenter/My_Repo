@@ -177,8 +177,6 @@ import { DeriveRulesService } from './settings/derive-rules.service';
 import { MailPolicyController } from './settings/mail-policy.controller';
 import { MfaAdminsController } from './settings/mfa-admins.controller';
 import { MfaAdminsService } from './settings/mfa-admins.service';
-import { MfaAdminsController } from './settings/mfa-admins.controller';
-import { MfaAdminsService } from './settings/mfa-admins.service';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
 import { PartialCreditService } from './settings/partial-credit.service';
