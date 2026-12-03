@@ -492,6 +492,9 @@ for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   APPLIED_NAMES+=("$n")
 done
 (( APPLIED )) || echo "   Nothing new."
+# The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
+LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
+printf 'ALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
@@ -729,6 +732,7 @@ for i in $(seq 1 30); do
 done
 [[ ${code:-} == 401 || ${code:-} == 200 ]] || { journalctl -u gsdn-pmis-api -n 30 --no-pager; die "The API did not start (see the log above)."; }
 echo "API is up on 127.0.0.1:$API_PORT."
+bash "$SCRIPT_DIR/health-gate.sh" "$API_PORT" || { journalctl -u gsdn-pmis-api -n 30 --no-pager; die "The health check of the API failed (see above). The installation is not complete."; }
 
 if (( NEED_ADMIN )); then
   say "Creating the first System Admin"
