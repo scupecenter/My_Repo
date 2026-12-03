@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/States";
 import { streamName } from "@/lib/streams";
 import { effectiveLayout, effectiveSpan, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { CardFrame, DashboardWidgets } from "./dashboardWidgets";
+import { CardPinToggle } from "./dashboardCardPins";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
@@ -434,6 +435,13 @@ export function Dashboard() {
               labelOf: Object.fromEntries((dashSettings.data?.catalogue.cards ?? []).map((c) => [c.code, (i18n.language === "ar" && c.label_ar) || c.label_en])),
               onSpan: (code, n) => setWidthDraft({ ...(widthDraft ?? myLayouts.data?.[tab]?.widths ?? {}), [code]: n }),
             },
+            (code) =>
+              code === "pinned_cards" ? null : (
+                <CardPinToggle
+                  code={code}
+                  label={((i18n.language === "ar" && dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_ar) || dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_en) ?? code}
+                />
+              )
           )}
           </div>
         </>
@@ -448,6 +456,7 @@ function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
   frame: { widths: Record<string, number> | undefined; editing: boolean; labelOf: Record<string, string>; onSpan: (code: string, span: number) => void },
+  pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = layout?.half ?? [];
@@ -462,7 +471,15 @@ function orderBlocks(
         {blocks[code]}
       </CardFrame>
     );
-    if (!grouped) return frameEl;
+    const framed = pinFor ? (
+      <div key={code} className="relative">
+        {pinFor(code)}
+        {frameEl}
+      </div>
+    ) : (
+      frameEl
+    );
+    if (!grouped) return framed;
     return (
       <Fragment key={code}>
         {sections[code] && (
@@ -471,7 +488,7 @@ function orderBlocks(
           </h2>
         )}
         <div className="contents" data-testid={`dash-cell-${code}`} data-width={spanFor(code) === 6 ? "full" : "half"}>
-          {frameEl}
+          {framed}
         </div>
       </Fragment>
     );

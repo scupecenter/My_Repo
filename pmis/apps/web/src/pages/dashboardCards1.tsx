@@ -13,6 +13,7 @@ import { Pipeline } from "@/components/Pipeline";
 import { SiteMap } from "@/components/SiteMap";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { PinnedViewsCard } from "./dashboardPins";
+import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
@@ -386,6 +387,7 @@ export function card_headline(c: DashCtx): ReactNode {
                         </div>
                       </div>
                     </section>
+                    <OnAirBoardCard />
                     {mileKpi("MS4", "rfi")}
                     {d.headline.on_air ? (
                       <Kpi

@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import type { DashCtx } from "./dashboardCtx";
 import { CustomWidgetCard } from "./dashboardCustomWidget";
+import { PinnedCardsCard } from "./dashboardCardPins";
 import { card_site_map, card_f13, card_ops_procurement, card_pinned_views, card_ops_scurve, card_ops_permits_hse, card_ops_gecol_hlc, card_ops_contractors, card_ops_quality, card_ops_approvals, card_ops_finance, card_activity_calendar, card_ops_compare, card_ops_phase, card_ops_invoices, card_ops_warehouse, card_ops_stale, card_ops_changes, card_headline, card_pipeline, card_health_ps } from "./dashboardCards1";
 import { card_hub_cards, card_kpi_disciplines, card_warehouse_stock, card_ps_detail, card_streams, card_sla, card_gates_issues_delay } from "./dashboardCards2";
 import { card_counters, card_goals, card_regions, card_region_health } from "./dashboardCards3";
@@ -20,6 +21,12 @@ export function dashboardCards(c: DashCtx): Record<string, ReactNode> {
     f13: card_f13(c),
     ops_procurement: card_ops_procurement(c),
     pinned_views: card_pinned_views(c),
+    pinned_cards: (
+      <>
+        {/* pin proposal item 6: the caller's pinned dashboard cards, ordered and unpinned here */}
+        <PinnedCardsCard />
+      </>
+    ),
     ops_scurve: card_ops_scurve(c),
     ops_permits_hse: card_ops_permits_hse(c),
     ops_gecol_hlc: card_ops_gecol_hlc(c),
