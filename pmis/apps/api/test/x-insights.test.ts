@@ -277,6 +277,32 @@ describe('X6 blocked-by', () => {
     const other = (await e.api.call('get', `/tasks/${b2}/blocked-by`)).body.items.find((i: { kind: string }) => i.kind === 'predecessor_not_approved');
     if (other?.task) expect(other.task.id).not.toBe(a1);
   });
+
+  it('LNK-S4: lists the linked register records of the site that are still open, as information only, for a caller who may view that register', async () => {
+    const s = await site();
+    const t = await site();
+    const a2 = await makeTask(db, s, 'A2', 'locked');
+    const rec = async (site_: { id: string; region: number }, state: string, current = true): Promise<string> => (await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, current_level, level_opened_at, level_round)
+       VALUES (gen_random_uuid(), 1, 'procurement', $1, $2, $3, $4, '{}'::jsonb, 1, now(), 1) RETURNING id`, [site_.id, site_.region, state, current])).rows[0].id as string;
+    const open1 = await rec(s, 'entry');
+    const open2 = await rec(s, 'in_review');
+    const done = await rec(s, 'approved');
+    const old = await rec(s, 'in_review', false);
+    const elsewhere = await rec(t, 'in_review');
+    const e: Actor = await sitesView();
+    const before = (await e.api.call('get', `/tasks/${a2}/blocked-by`)).body;
+    expect(before.linked_pending).toEqual([]);   // no view right on the register: nothing is shown
+    const withView = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('procurement', 'view')], regions: [R7], modules: null });
+    const res = await withView.api.call('get', `/tasks/${a2}/blocked-by`);
+    expect(res.status).toBe(200);
+    const ids = res.body.linked_pending.map((r: { record_id: string }) => r.record_id).sort();
+    expect(ids).toEqual([open1, open2].sort());
+    for (const bad of [done, old, elsewhere]) expect(ids).not.toContain(bad);
+    // information only: the same task blocks or not exactly as before, and no item is a linked record
+    expect(res.body.blocked).toBe(before.blocked);
+    expect(res.body.items).toEqual(before.items);
+  });
 });
 
 describe('navigation keys of phase 4b (GET /me)', () => {
