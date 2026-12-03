@@ -14,7 +14,10 @@ export function DraftRegion({ id, scope, className, children, drop }: { id: stri
   const on = useGuardApi().enabledFor(scope);
   const dr = useFormDraft(id, box, on);
   const drRef = useRef(dr);
-  drRef.current = dr;
+  useEffect(() => {
+    // the drop effect below always calls the latest draft handler (the lint rule bars writing the ref during render)
+    drRef.current = dr;
+  });
   const prevDrop = useRef(drop);
   useEffect(() => {
     // a real save that is not a <form> submit (a plain button) drops the draft the same way when it bumps `drop`
