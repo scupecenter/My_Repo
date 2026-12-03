@@ -20,7 +20,7 @@ One shared RAG engine and one Settings home for every red/amber/green threshold 
 - **Region rollup**: each board region gains `health`: the worst of its sites' health colours. Same off-by-default rule.
 - **Milestone**: context `milestone_late_days` (lower is better, days past the planned date). Dashboard milestone pipeline rows are coloured through the engine when enabled.
 - **Register rows**: the existing per-register rules gain an optional `rag` rule `{field, green, amber, direction}`; a register list cell of that numeric field is coloured through the engine. The thresholds live on the rule itself (like SLA rules), the engine is shared.
-- **Warehouse**: contexts `warehouse_receive_rate` (higher is better, received against ordered in percent) and `warehouse_stock_shortage_pct` (lower is better, items under their reorder point in percent). The dashboard stock card and the warehouse stock table show the colour when enabled.
+- **Warehouse**: contexts `warehouse_receive_rate` (higher is better, the share of the period's receipts that name a Procurement order, in percent) and `warehouse_stock_shortage_pct` (lower is better, items under their reorder point in percent). The dashboard stock card and the warehouse stock table show the colour when enabled.
 - **Contractors**: the scorecard and the dashboard ops contractor section read the same four contexts (migration 4 above).
 - **Alert rules point at the same thresholds**: the `kpi_threshold` rule kind accepts a missing `value`; a rule without a value fires at the KPI's shared RAG edge (below the green edge for `below`, above it for `above`), so an alert follows the thresholds the admin edits in one place.
 
