@@ -254,6 +254,10 @@ describe('GECOL procurement link (migration 1080)', () => {
     await db.query(sql);
     const r = await db.query(`SELECT target_register, enforce FROM register_links WHERE register_key = 'gecol' AND field_code = 'procurement_record_id'`);
     expect(r.rows).toEqual([{ target_register: 'procurement', enforce: false }]);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('save warnings (migration 1776, L7)', () => {
   it('warns about an expired permit of the site for an order, stays quiet for other registers, and writes nothing', async () => {
     await db.query('BEGIN');
