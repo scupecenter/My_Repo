@@ -10,6 +10,7 @@ import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
 import { SiteLifecycle } from '@/pages/library/Archive';
 import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 const TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
@@ -70,10 +71,8 @@ export function SiteDocuments({ siteId, stages }: { siteId: string; stages: Pipe
       {viewToggle}
       <div className="mb-3 flex flex-wrap items-end gap-2" data-testid="docs-filters">
         <label className="text-sm">{t('docs.f_stage')}
-          <Select className="input mt-1" data-testid="docs-filter-stage" value={f.stage_code} onChange={(e) => set('stage_code', e.target.value)}>
-            <option value="">{t('common.all')}</option>
-            {stageOptions.map((n) => <option key={n.code} value={n.code}>{(i18n.language === 'ar' && n.name_ar) || n.name_en}</option>)}
-          </Select></label>
+          <span className="mt-1 block"><ChooserSelect testid="docs-filter-stage" label={t('docs.f_stage')} value={f.stage_code} onChange={(v) => set('stage_code', v)} placeholder={t('docs.f_stage')} noneLabel={t('common.all')} width="w-full"
+            options={stageOptions.map((n) => ({ id: n.code, label: (i18n.language === 'ar' && n.name_ar) || n.name_en }))} /></span></label>
         <label className="text-sm">{t('docs.f_doc')}<input className="input mt-1 w-32" data-testid="docs-filter-doc" value={f.doc_code} onChange={(e) => set('doc_code', e.target.value)} placeholder="A2" /></label>
         <label className="text-sm">{t('docs.f_kind')}
           <Select className="input mt-1" data-testid="docs-filter-kind" value={f.kind} onChange={(e) => set('kind', e.target.value)}>
