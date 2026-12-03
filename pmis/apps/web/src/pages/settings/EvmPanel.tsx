@@ -4,6 +4,7 @@ import { useDashboardEvm, useSetDashboardEvm } from "@/api/settings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
+import { QueryFallback } from "@/components/States";
 
 /**
  * Dashboard settings, N-129 (contract 0.15.3180, migration 3180): the switch of the earned value cost indicators CPI and
@@ -17,7 +18,7 @@ export function EvmPanel() {
   const set = useSetDashboardEvm();
   const [draft, setDraft] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="dsettings-evm-loading" />;
   const cur = q.data;
   const v = draft ?? cur.enabled;
   const same = v === cur.enabled;
