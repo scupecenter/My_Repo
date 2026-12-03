@@ -10,7 +10,7 @@ This slice, additive and read-only to the live flow:
 No new permission key, role or access widening. The snag tables, routes, screens and approval path are unchanged and stay the source of truth. There is deliberately no `register_definitions` row yet: a new register row creates Matrix cells and changes the register count the Matrix test pins, so it ships with the change that builds those cells and their grants.
 
 ## What remains
-1. The `snags` register row, its fields, matrix cells and grants (existing `quality` module rights only).
+1. DONE in step 2 (migration 4821): the `snags` register row and its fields, switched off (enabled and is_active false), module `quality`, Matrix count test 32 to 33. Still: matrix cells and grants (existing `quality` rights only), switching it on.
 2. Data migration of `snags` into `register_records` with a parity test (counts, status, severity, dates, ball in court).
 3. Photos as photo slots (spec-photo-slots), snag_types as record types.
 4. Approval through the level engine in place of snags/{id}/review and approve; `snag_level_voters` mapped to level actors.

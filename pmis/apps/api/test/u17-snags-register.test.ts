@@ -17,8 +17,8 @@ describe('snags as a register, first slice (4816)', () => {
     await db.query('ROLLBACK');
     expect((await db.query(`SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = 'SnagSeverity'`)).rows[0].n).toBe((await db.query(`SELECT count(*)::int AS n FROM snag_severities`)).rows[0].n);
   });
-  it('the blueprint list field points at a real catalogue, and no register row, key or role was added', async () => {
+  it('the blueprint list field points at a real catalogue, and the register row is switched off and uses the quality module', async () => {
     expect((await db.query(`SELECT count(*)::int AS n FROM snag_register_blueprint b WHERE b.list_catalogue IS NOT NULL AND NOT EXISTS (SELECT 1 FROM list_catalogues c WHERE c.code = b.list_catalogue)`)).rows[0].n).toBe(0);
-    expect((await db.query(`SELECT count(*)::int AS n FROM register_definitions WHERE register_key = 'snags'`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT enabled, is_active, module_key FROM register_definitions WHERE register_key = 'snags'`)).rows).toEqual([{ enabled: false, is_active: false, module_key: 'quality' }]);
   });
 });
