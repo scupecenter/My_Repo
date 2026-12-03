@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDashboardTargetPolicy, useSetDashboardTargetPolicy } from "@/api/settings";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 
 /**
@@ -14,7 +15,7 @@ export function TargetPolicyPanel() {
   const q = useDashboardTargetPolicy();
   const set = useSetDashboardTargetPolicy();
   const [open, setOpen] = useState(false);
-  if (!q.data) return null;
+  if (!q.data) return <QueryFallback queries={[q]} testid="tpol-loading" />;
   const cur = q.data;
   return (
     <fieldset className="rounded-md border border-line p-3" data-testid="dsettings-policy">
