@@ -137,9 +137,10 @@ $$;
 -- The shared partial writer. Every door (the unified screen, the progress figures, the contractor measures, the dashboard KPI
 -- thresholds) funnels here, so the checks, the version rule and the audit shape live once. p_audit NULL skips the audit row for a
 -- door that writes its own (the contractor and the dashboard doors keep their historic audit actions).
-CREATE OR REPLACE FUNCTION rag_thresholds_merge(p_items jsonb, p_reason text, p_version integer DEFAULT NULL, p_audit text DEFAULT 'rag_thresholds_update') RETURNS jsonb
+CREATE OR REPLACE FUNCTION rag_thresholds_merge(p_items jsonb, p_reason text, p_version integer DEFAULT NULL, p_audit text DEFAULT 'rag_thresholds_update', p_api_keys jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; v int; e jsonb; k text; it jsonb; g numeric; a numeric;
+DECLARE cur jsonb; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; v int; e jsonb; k text; it jsonb; g numeric; a numeric; dk text;
+  -- p_api_keys maps a store key back to the caller's own vocabulary, so adapter doors report errors in the keys their client sent.
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -155,26 +156,27 @@ BEGIN
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_items) LOOP
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.rag_catalogue()) c WHERE c ->> 'code' = k) THEN
-      errs := errs || public.reg_err_item('/items/' || left(k, 60), 'unknown_key', 'Not one of the RAG threshold contexts.');
+      errs := errs || public.reg_err_item('/items/' || left(coalesce(p_api_keys ->> k, k), 60), 'unknown_key', 'Not one of the RAG threshold contexts.');
     END IF;
   END LOOP;
   FOR e IN SELECT c FROM jsonb_array_elements(public.rag_catalogue()) c LOOP
     k := e ->> 'code';
+    dk := coalesce(p_api_keys ->> k, k);
     it := p_items -> k;
     IF it IS NULL THEN CONTINUE; END IF;
     IF jsonb_typeof(it) IS DISTINCT FROM 'object' OR jsonb_typeof(it -> 'enabled') IS DISTINCT FROM 'boolean'
        OR jsonb_typeof(it -> 'green') IS DISTINCT FROM 'number' OR jsonb_typeof(it -> 'amber') IS DISTINCT FROM 'number' THEN
-      errs := errs || public.reg_err_item('/items/' || k, 'required', 'enabled (true or false), green and amber (numbers) are required.');
+      errs := errs || public.reg_err_item('/items/' || dk, 'required', 'enabled (true or false), green and amber (numbers) are required.');
       CONTINUE;
     END IF;
     g := (it ->> 'green')::numeric;
     a := (it ->> 'amber')::numeric;
     IF g < (e ->> 'min')::numeric OR g > (e ->> 'max')::numeric OR a < (e ->> 'min')::numeric OR a > (e ->> 'max')::numeric THEN
-      errs := errs || public.reg_err_item('/items/' || k, 'invalid', 'Between ' || (e ->> 'min') || ' and ' || (e ->> 'max') || '.');
+      errs := errs || public.reg_err_item('/items/' || dk, 'invalid', 'Between ' || (e ->> 'min') || ' and ' || (e ->> 'max') || '.');
     ELSIF (e ->> 'direction') = 'higher' AND g < a THEN
-      errs := errs || public.reg_err_item('/items/' || k, 'invalid_order', 'For this figure green must not be below amber.');
+      errs := errs || public.reg_err_item('/items/' || dk, 'invalid_order', 'For this figure green must not be below amber.');
     ELSIF (e ->> 'direction') = 'lower' AND g > a THEN
-      errs := errs || public.reg_err_item('/items/' || k, 'invalid_order', 'For this figure green must not be above amber.');
+      errs := errs || public.reg_err_item('/items/' || dk, 'invalid_order', 'For this figure green must not be above amber.');
     END IF;
   END LOOP;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
@@ -221,7 +223,7 @@ BEGIN
   SELECT s.value INTO cp FROM public.settings s WHERE s.key = 'contractors.performance';
   -- the progress figures keep their saved numbers and on/off flags
   FOR e IN SELECT c FROM jsonb_array_elements(public.progress_rag_catalogue()) c LOOP
-    seed := seed || jsonb_build_object('progress_' || (e ->> 'code'), jsonb_build_object(
+    seed := seed || jsonb_build_object((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END), jsonb_build_object(
       'enabled', coalesce((pr -> (e ->> 'code') ->> 'enabled')::boolean, false),
       'green', coalesce(pr -> (e ->> 'code') -> 'green', e -> 'default_green'),
       'amber', coalesce(pr -> (e ->> 'code') -> 'amber', e -> 'default_amber')));
@@ -269,9 +271,9 @@ BEGIN
            'code', e ->> 'code', 'label_en', e ->> 'label_en', 'label_ar', e ->> 'label_ar', 'unit', e ->> 'unit',
            'min', e -> 'min', 'max', e -> 'max',
            'default_green', e -> 'default_green', 'default_amber', e -> 'default_amber',
-           'enabled', coalesce((store -> ('progress_' || (e ->> 'code')) ->> 'enabled')::boolean, false),
-           'green', coalesce(store -> ('progress_' || (e ->> 'code')) -> 'green', e -> 'default_green'),
-           'amber', coalesce(store -> ('progress_' || (e ->> 'code')) -> 'amber', e -> 'default_amber'))
+           'enabled', coalesce((store -> ((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END)) ->> 'enabled')::boolean, false),
+           'green', coalesce(store -> ((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END)) -> 'green', e -> 'default_green'),
+           'amber', coalesce(store -> ((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END)) -> 'amber', e -> 'default_amber'))
          ORDER BY ord), '[]'::jsonb)
     INTO items FROM jsonb_array_elements(public.progress_rag_catalogue()) WITH ORDINALITY AS t(e, ord);
   RETURN jsonb_build_object(
@@ -284,7 +286,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION admin_save_progress_rag(p_items jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE errs jsonb := '[]'::jsonb; e jsonb; mapped jsonb := '{}'::jsonb;
+DECLARE errs jsonb := '[]'::jsonb; e jsonb; mapped jsonb := '{}'::jsonb; api jsonb := '{}'::jsonb;
 BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'object' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/items', 'required', 'An object with one entry per figure.')));
@@ -293,11 +295,12 @@ BEGIN
     IF NOT (p_items ? (e ->> 'code')) THEN
       errs := errs || public.reg_err_item('/items/' || (e ->> 'code'), 'missing_key', 'Every figure is required.');
     ELSE
-      mapped := mapped || jsonb_build_object('progress_' || (e ->> 'code'), p_items -> (e ->> 'code'));
+      mapped := mapped || jsonb_build_object((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END), p_items -> (e ->> 'code'));
+      api := api || jsonb_build_object((CASE WHEN left(e ->> 'code', 9) = 'progress_' THEN e ->> 'code' ELSE 'progress_' || (e ->> 'code') END), e ->> 'code');
     END IF;
   END LOOP;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  PERFORM public.rag_thresholds_merge(mapped, p_reason, p_version, 'progress_rag_update');
+  PERFORM public.rag_thresholds_merge(mapped, p_reason, p_version, 'progress_rag_update', api);
   RETURN public.progress_rag_json();
 END
 $$;
@@ -557,7 +560,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'rag_colour(numeric,numeric,numeric,text)', 'rag_catalogue()', 'rag_thresholds_store()', 'rag_thresholds_json()',
-    'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text)', 'admin_save_rag_thresholds(jsonb,text,integer)',
+    'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text,jsonb)', 'admin_save_rag_thresholds(jsonb,text,integer)',
     'sla_colour(integer,integer,integer)', 'progress_rag_json()', 'admin_save_progress_rag(jsonb,text,integer)',
     'contractor_perf_version()', 'contractor_perf_thresholds_json()', 'admin_set_contractor_perf_thresholds(jsonb,text,integer)',
     'dashboard_settings_json()', 'alert_rules_kpi_run(jsonb,date)'] LOOP
@@ -567,7 +570,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY[
       'rag_colour(numeric,numeric,numeric,text)', 'rag_catalogue()', 'rag_thresholds_store()', 'rag_thresholds_json()',
-      'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text)', 'admin_save_rag_thresholds(jsonb,text,integer)',
+      'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text,jsonb)', 'admin_save_rag_thresholds(jsonb,text,integer)',
       'sla_colour(integer,integer,integer)', 'progress_rag_json()', 'admin_save_progress_rag(jsonb,text,integer)',
       'contractor_perf_version()', 'contractor_perf_thresholds_json()', 'admin_set_contractor_perf_thresholds(jsonb,text,integer)',
       'dashboard_settings_json()', 'alert_rules_kpi_run(jsonb,date)'] LOOP

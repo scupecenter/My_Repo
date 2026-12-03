@@ -134,6 +134,62 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
     }
   });
 
+  it("the progress adapter stores the progress_* contexts and errors in the client's keys (no double prefix)", async () => {
+    const admin = await plainAdmin(app, db);
+    const cur = await admin.api.call("get", "/settings/dashboard/progress-rag");
+    expect(cur.status).toBe(200);
+    const etag = cur.headers.etag as string;
+    const items = {
+      spi: { enabled: true, green: 0.95, amber: 0.85 },
+      progress_gap: { enabled: false, green: -2, amber: -5 },
+      velocity: { enabled: true, green: 1.5, amber: 0.75 },
+    };
+    const body = (over: Record<string, unknown> = {}) => ({ reason: "ENG-19 adapter key mapping", items, ...over });
+    const put = (b: object, h: Record<string, string> = { "If-Match": etag }) =>
+      admin.api.call("put", "/settings/dashboard/progress-rag", b, h);
+
+    // the error paths name the key the client sent, not the store key
+    const order = await put(body({ items: { ...items, velocity: { enabled: true, green: 0.5, amber: 0.75 } } }));
+    expect(order.status).toBe(422);
+    expect(codesOf(order.body)).toContain("/items/velocity:invalid_order");
+    expect(codesOf(order.body)).not.toContain("/items/progress_velocity:invalid_order");
+    const range = await put(body({ items: { ...items, spi: { enabled: true, green: 9, amber: 0.85 } } }));
+    expect(range.status).toBe(422);
+    expect(codesOf(range.body)).toContain("/items/spi:invalid");
+
+    try {
+      // a save lands on the progress_* contexts of the shared store, progress_gap included (no progress_progress_gap)
+      const saved = await put(body());
+      expect(saved.status).toBe(200);
+      const rows = await q(
+        db,
+        `SELECT value -> 'progress_velocity' AS v, value -> 'progress_gap' AS g,
+                value ? 'progress_progress_spi' AS dbl1, value ? 'progress_progress_gap' AS dbl2, value ? 'progress_progress_velocity' AS dbl3
+         FROM settings WHERE key = 'rag.thresholds'`,
+      );
+      expect(rows[0]!.v).toMatchObject({ enabled: true, green: 1.5, amber: 0.75 });
+      expect(rows[0]!.g).toMatchObject({ enabled: false, green: -2, amber: -5 });
+      expect(rows[0]!.dbl1).toBe(false);
+      expect(rows[0]!.dbl2).toBe(false);
+      expect(rows[0]!.dbl3).toBe(false);
+    } finally {
+      const now = await admin.api.call("get", "/settings/dashboard/progress-rag");
+      await admin.api.call(
+        "put",
+        "/settings/dashboard/progress-rag",
+        body({
+          reason: "test reset to the defaults",
+          items: {
+            spi: { enabled: false, green: 0.95, amber: 0.85 },
+            progress_gap: { enabled: false, green: -2, amber: -5 },
+            velocity: { enabled: false, green: 1.5, amber: 0.75 },
+          },
+        }),
+        { "If-Match": now.headers.etag as string },
+      );
+    }
+  });
+
   it("the engine colours identically in SQL and keeps the historic vocabulary", async () => {
     const rows = await q(
       db,
