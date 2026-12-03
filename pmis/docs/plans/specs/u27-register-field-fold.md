@@ -13,3 +13,6 @@ What does not change:
 - Field permissions are not part of register fields and are untouched. No new permission key, no role, no access widening: the fold runs as a `fields` admin, the doors keep the existing right check.
 
 Rollback: switch the setting OFF (one door call), then `register_fields_unfold()`. The migration's columns, enum values and functions are additive and stay harmlessly; `register_fields` was never touched.
+
+## Step 5 (this change's sibling slice): the Settings screen
+Settings, Registers, Field fold (`/admin/settings/registers/fold`): the switch state, the register store and one-table row counts, the open parity rows, the last change (time and person), and the on/off action behind a reason dialog. It reads and writes only through the step-4 doors (`GET`/`PUT /settings/register-fold`); the mock mirrors the contract and a screen test covers off-by-default, the on-save with a reason and the off-save.

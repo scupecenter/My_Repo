@@ -375,6 +375,9 @@ const guestDto = (g: GuestRow) => ({ ...g, created_by: null, state: g.ended_at ?
 const newDeviceView = () => ({ enabled: newDeviceState.enabled, code_minutes: newDeviceState.code_minutes, include_admins: newDeviceState.include_admins, mail_ready: true, updated_at: newDeviceState.updated_at, updated_by: newDeviceState.updated_by, version: newDeviceState.version, can_edit: true });
 const passkeyView = () => ({ enabled: passkeyState.enabled, ready: passkeyState.ready, updated_at: passkeyState.updated_at, updated_by: passkeyState.updated_by, version: passkeyState.version, can_edit: true });
 const supportView = () => ({ ...support, modules: ['templates', 'fields', 'lists', 'document_types', 'warehouse_items'], can_edit: true });
+/** 0.15.4833 (U-27 step 4): the register field fold switch; the mock keeps the switch, the two counts and a clean parity. */
+const foldState = { enabled: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+const foldView = () => ({ enabled: foldState.enabled, register_rows: 12, folded_rows: foldState.enabled ? 12 : 0, parity_open: 0, updated_at: foldState.updated_at, updated_by: foldState.updated_by, version: foldState.version, can_edit: isAdmin() });
 const supportDto = (g: SupportGrant) => ({
   id: g.id, from_user: g.from, to_user: g.to, target_kind: 'user', target: { kind: 'user', id: g.to.id, label: g.to.display_name }, scope: 'partial', rights: g.rights, region_codes: [], module_codes: [],
   allow_redelegate: false, valid_from: g.valid_from, valid_to: g.valid_to, state: g.revoked ? 'revoked' : new Date(g.valid_to) <= new Date() ? 'expired' : 'active', reason: g.reason, revoked_at: g.revoked_at,
@@ -1631,6 +1634,25 @@ export const settingsHandlers = [
     return HttpResponse.json({ until: new Date(Date.now() + mins * 60_000).toISOString() });
   }),
   // ------------------------------------------------------------------ 0.15.191: support access (System Admin only)
+  // ------------------------------------------------------------------ 0.15.4833: register field fold (a fields admin; off by default)
+  http.get(`${B}/settings/register-fold`, () => { const g = needAdmin(); if (g) return g; const j = foldView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/register-fold`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, foldState.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (foldState.enabled === b.enabled) return problem(409, 'invalid_transition', 'The register field fold is already in that state.');
+    const v = viewer()!;
+    Object.assign(foldState, { enabled: b.enabled, version: foldState.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = foldView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.get(`${B}/settings/support-access`, () => { const g = needAdmin(); if (g) return g; const j = supportView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/support-access`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

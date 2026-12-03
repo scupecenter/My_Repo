@@ -8133,6 +8133,26 @@
     "on": "on",
     "off_word": "off"
   },
+  "registerfold": {
+    "title": "Register field fold",
+    "note": "U-27: behind this switch register fields are read from the one field definition table instead of the register field store. It is off until you turn it on. Turning it on runs the fold and is refused while the parity list is not empty; turning it off only flips the switch, nothing is moved or deleted.",
+    "state": "State",
+    "on": "On",
+    "off": "Off",
+    "register_rows": "Rows in the register field store",
+    "folded_rows": "Rows in the one table",
+    "parity_open": "Open parity rows",
+    "updated": "Last changed",
+    "parity_warn": "The fold and the register field store do not match; the switch stays off until the parity list is empty.",
+    "turn_on": "Turn the fold on",
+    "turn_off": "Turn the fold off",
+    "confirm_on": "Turn the fold on?",
+    "confirm_off": "Turn the fold off?",
+    "confirm_on_note": "The fold runs now and every register field is copied into the one field definition table. The register field store is kept; only the read side switches.",
+    "confirm_off_note": "Register fields are read from the register field store again. The folded rows stay in the one table for the next time it is turned on.",
+    "saved": "Saved.",
+    "readonly": "Only a fields administrator manages the register field fold."
+  },
   "supportaccess": {
     "title": "Support access",
     "note": "Let a named person help with configuration for a short time. It is off until you turn it on. A grant ends by itself, you can end it at any time, and nothing is deleted. It gives edit rights only; it does not let the person see more than their own role allows.",

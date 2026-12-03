@@ -616,6 +616,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/api-tokens'],
   ['post', '/me/api-tokens'],
   ['post', '/me/api-tokens/:id/revoke'],
+  // Contract 0.15.4833 (migration 4833; apps/api: settings): the register field fold switch (U-27 step 4, Settings, Registers, Field fold).
+  ['get', '/settings/register-fold'],
+  ['put', '/settings/register-fold'],
   // Contract 0.15.191 (migration 0291; apps/api: security): support access (Settings, Security, Support access).
   ['get', '/settings/support-access'],
   ['put', '/settings/support-access'],
