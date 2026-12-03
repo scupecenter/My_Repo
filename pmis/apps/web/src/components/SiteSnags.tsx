@@ -14,6 +14,7 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
+import { QueryFallback } from './States';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -231,7 +232,7 @@ export function SiteSnags({ siteId }: { siteId: string }) {
           rows={() => items.map((s) => [s.title, s.scope, t(`snagState.${s.state}`), s.severity ?? ''])} />} />
       <p className="text-sm text-mute" data-testid="snag-open-count">{t('snags.open_count', { count: q.data?.open_count ?? 0 })}</p>
       {raising && <RaiseForm siteId={siteId} onDone={() => setRaising(false)} />}
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
+      {q.isLoading ? <QueryFallback queries={[q]} />
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="snags-error">{t('snags.load_failed')}</p>
           : (
             <ul className="space-y-2" data-testid="snag-list" {...displayAttrs(tbl.display)}>
