@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -10529,6 +10529,30 @@ export interface paths {
          *     (`weeks` is a whole number from 2 to 12). One audit row with before and after values and the reason. Nothing stored is recomputed: the forecast is drawn from the saved snapshots when the card opens.
          */
         put: operations["setForecastWindow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/training-assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The training check before a task is handed to a person (0.15.2001)
+         * @description 0.15.2001. The setting `training.assignment` (G-8): `warn` shows a warning first (409 `training_warning`, sent again with `training_ack`), `block` refuses the hand-over (422 `training_missing`) and is OFF by default, `required_types` are TrainingType codes. `available_types` lists the TrainingType values for the form. `version` is 0 until the first save and moves on every save (the ETag).
+         */
+        get: operations["getTrainingAssignment"];
+        /**
+         * Save the training check (reason, If-Match, audited)
+         * @description 0.15.2001. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/warn`, `/block` or `/required_types` (every entry is a code of the TrainingType list, at most 20). One audit row with before and after values and the reason.
+         */
+        put: operations["setTrainingAssignment"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18031,7 +18055,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "training_records" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -18665,6 +18689,8 @@ export interface components {
             reason: components["schemas"]["Reason"];
             /** @default false */
             dry_run: boolean;
+            /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+            training_ack?: boolean;
         };
         PermissionCatalogue: {
             modules: {
@@ -19879,6 +19905,8 @@ export interface components {
             }[];
         };
         MatrixPatch: {
+            /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+            training_ack?: boolean;
             workflow_version?: number;
             stage_levels?: {
                 /** @description A stage code of the workflow version, or the code of a register or Dismantle row (0.4.6). */
@@ -21941,6 +21969,11 @@ export interface components {
              * @default false
              */
             dry_run: boolean;
+            /**
+             * @description 1147 (G-8). For `reassign`: the caller has seen the warning that `to_user_id` has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning`; with the Settings switch `block` on it answers 422 `training_missing` whatever this says.
+             * @default false
+             */
+            training_ack: boolean;
         };
         ActOnBehalfRequest: {
             /**
@@ -23868,7 +23901,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "training_records" | "contract_boq" | "warranty_dlp";
         RegisterField: {
             code: string;
             label_en: string;
@@ -26780,6 +26813,26 @@ export interface components {
                 months: number;
             }[];
         };
+        /** @description 0.15.2001. The setting training.assignment (G-8). */
+        TrainingAssignment: components["schemas"]["TrainingAssignmentInput"] & {
+            version: number;
+            available_types: {
+                code: string;
+                label_en: string;
+                label_ar: string;
+            }[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        TrainingAssignmentInput: {
+            /** @description Show a warning first when the person has no valid training for a required type. */
+            warn: boolean;
+            /** @description Refuse the hand-over instead. OFF by default. */
+            block: boolean;
+            /** @description TrainingType list codes (default Induction). */
+            required_types: string[];
+        };
         /** @description 0.15.1366. The setting warranty.default_months (empty by default). */
         WarrantyDefaultMonths: components["schemas"]["WarrantyDefaultMonthsInput"] & {
             version: number;
@@ -28610,6 +28663,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -34467,6 +34535,8 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     from_user_id: string;
+                    /** @description 0.15.2002 (G-8 b). The caller has seen the warning that a named person has no valid training for a required type (setting `training.assignment`). Without it the call answers 409 `training_warning` (only once the Settings screen was saved); with the Settings switch `block` on it answers 422 `training_missing`. */
+                    training_ack?: boolean;
                     to_user_ids: string[];
                     /** @enum {string} */
                     mode: "add" | "replace";
@@ -49649,6 +49719,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForecastWindow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setTrainingAssignment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["TrainingAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingAssignment"];
                 };
             };
             401: components["responses"]["Unauthorized"];

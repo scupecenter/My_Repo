@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '@/api/client';
 import { useAbsences, useAlerts, useCreateAbsence, useDeleteAbsence, useReassign } from '@/api/admin';
 import { useMe } from '@/api/hooks';
 import { useFixedListCodes } from '@/api/lists';
@@ -48,18 +49,20 @@ export function CoverDialog({ alert, decision, onClose, personOnly = false }: { 
   const m = useReassign();
   const [scope, setScope] = useState<Scope>(personOnly ? 'person' : 'task');
   const [to, setTo] = useState<UserPickerItem[]>([]);
+  // G-8: the first answer 409 training_warning is shown as the warning; the same button then reads "assign anyway" and sends the acknowledgement
+  const warned = m.isError && m.error instanceof ApiError && m.error.code === 'training_warning';
   const from = alert.holder?.id;
   const hide = (a: ReassignmentAlert) => scope === 'task' ? a.task.id === alert.task?.id : scope === 'site' ? a.task.site_id === alert.task?.site_id && a.holder?.id === from : a.holder?.id === from;
   const req = (reason: string) => ({ scope, decision, reason, ...(scope === 'task' ? { task_id: alert.task?.id } : { from_user_id: from, ...(scope === 'site' ? { site_id: alert.task?.site_id } : {}) }), ...(decision === 'reassign' ? { to_user_id: to[0]?.id } : {}) }) as never;
   return (
     <FormDialog open onClose={onClose} testid="cover-dialog" title={t(`cover.decision_${decision}`)} disabled={decision === 'reassign' && !to.length} busy={m.isPending} error={m.isError ? errText(m.error, t) : null}
-      submitLabel={t(`cover.do_${decision}`)} onSubmit={(reason) => m.mutate({ req: req(reason), hide }, { onSuccess: (r) => { toast(t('cover.done', { count: r.done.length })); onClose(); } })}>
+      submitLabel={warned ? t('cover.assign_anyway') : t(`cover.do_${decision}`)} onSubmit={(reason) => m.mutate({ req: { ...req(reason), ...(warned ? { training_ack: true } : {}) }, hide }, { onSuccess: (r) => { toast(t('cover.done', { count: r.done.length })); onClose(); } })}>
       {personOnly
         ? <p className="text-sm" data-testid="cover-person-only">{t('cover.scope_person')}: <b>{alert.holder?.display_name}</b></p>
         : <fieldset data-testid="cover-scope"><legend className="text-sm font-semibold">{t('cover.scope')}</legend>
             <div className="mt-1 flex flex-col gap-1 text-sm">{(['task', 'site', 'person'] as const).map((s) => (
               <label key={s} className="flex items-center gap-2"><input type="radio" name="cover-scope" data-testid={`cover-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`cover.scope_${s}`)}</label>))}</div></fieldset>}
-      {decision === 'reassign' && <div><b className="text-sm">{t('cover.to')}</b><PeoplePicker id="cover-to" single value={to} onChange={setTo} eligible={scope === 'task' && alert.task ? { task: alert.task.id } : { from, ...(scope === 'site' ? { site: alert.task?.site_id } : {}) }} /><p className="mt-1 text-xs text-mute">{t('cover.eligible_only')}</p></div>}
+      {decision === 'reassign' && <div><b className="text-sm">{t('cover.to')}</b><PeoplePicker id="cover-to" single value={to} onChange={(v) => { setTo(v); m.reset(); }} eligible={scope === 'task' && alert.task ? { task: alert.task.id } : { from, ...(scope === 'site' ? { site: alert.task?.site_id } : {}) }} /><p className="mt-1 text-xs text-mute">{t('cover.eligible_only')}</p></div>}
       <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="cover-sla-note">{t('cover.sla_note')}</p>
     </FormDialog>
   );
