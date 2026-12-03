@@ -9,7 +9,7 @@ import { ScopePicker, useModuleOptions } from './ScopePicker';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { AssignTemplates, dateAfter, daysFromToday } from './AssignTemplates';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 export const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
 export const TEAMS = ['cw', 'te', 'both', 'none'] as const;
@@ -126,9 +126,9 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
         <div className="space-y-1" data-testid="assign-preview-panel" aria-live="polite">
           <b className="text-sm">{t('assign.preview_title')}</b>
           <div className="flex flex-wrap gap-2 text-sm" data-testid="assign-preview-result">
-            <span className="chip bg-doneBg text-doneInk" data-testid="assign-preview-done">{t('assign.done_n', { count: fresh.done.length })}</span>
-            <span className="chip bg-lockBg text-lockInk" data-testid="assign-preview-skipped">{t('assign.skipped_n', { count: fresh.skipped.length })}</span>
-            <span className="chip bg-lateBg text-lateInk" data-testid="assign-preview-failed">{t('assign.failed_n', { count: fresh.failed.length })}</span>
+            <StatusChip tone="done" data-testid="assign-preview-done">{t('assign.done_n', { count: fresh.done.length })}</StatusChip>
+            <StatusChip tone="lock" data-testid="assign-preview-skipped">{t('assign.skipped_n', { count: fresh.skipped.length })}</StatusChip>
+            <StatusChip tone="late" data-testid="assign-preview-failed">{t('assign.failed_n', { count: fresh.failed.length })}</StatusChip>
           </div>
           {issues(fresh.skipped, 'text-mute', 'assign-preview-skips')}
           {issues(fresh.failed, 'text-lateInk', 'assign-preview-fails')}

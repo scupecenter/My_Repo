@@ -19,7 +19,7 @@ import { isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { ImportSitesPanel } from '@/components/WorkflowLocks';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 
 const ACTION_TONE: Record<string, string> = { create: 'bg-doneBg text-doneInk', update: 'bg-openBg text-openInk', unchanged: 'bg-lockBg text-lockInk', error: 'bg-lateBg text-lateInk' };
@@ -177,9 +177,9 @@ export function RegisterBatch() {
           <BatchProgress batch={b} job={job} site={siteBatch} />
           <BatchKpiCards batch={b} />
           <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="batch-counts">
-            <span className="chip bg-lockBg text-lockInk" data-testid="batch-status">{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</span>
-            {rows.loadingMore && <span className="chip bg-card2 text-mute" role="status" data-testid="batch-loading-rows">{t('batchProgress.loading_rows', { loaded: all.length, total: totalRows })}</span>}
-            {b.historical_load && <span className="chip bg-waitBg text-waitInk" data-testid="batch-historical" title={b.historical_load.reason}>{t('hw.batch_chip', { cutoff: b.historical_load.cutoff_date })}</span>}
+            <StatusChip tone="lock" data-testid="batch-status">{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</StatusChip>
+            {rows.loadingMore && <StatusChip tone="mute" role="status" data-testid="batch-loading-rows">{t('batchProgress.loading_rows', { loaded: all.length, total: totalRows })}</StatusChip>}
+            {b.historical_load && <StatusChip tone="wait" data-testid="batch-historical" title={b.historical_load.reason}>{t('hw.batch_chip', { cutoff: b.historical_load.cutoff_date })}</StatusChip>}
 
           </div>
           {b.status === 'validated' && (

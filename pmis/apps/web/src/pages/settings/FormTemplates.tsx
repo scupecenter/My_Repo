@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
@@ -159,7 +159,7 @@ export function FormTemplates() {
                 <tr key={x.id} className="border-t border-line" data-testid={`ft-row-${x.code}-v${x.version}`} data-status={x.status}>
                   <td className="mono p-2">{x.code}</td>
                   <td className="p-2">{(i18n.language === 'ar' && x.name_ar) || x.name_en}<span className="ms-1 text-xs text-mute">{t('ft.placeholders', { count: x.placeholders?.length ?? 0 })}</span>
-                    {unknownPlaceholders(x.placeholders, x.bindings).length > 0 && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`ft-unknown-${x.code}-v${x.version}`} title={unknownPlaceholders(x.placeholders, x.bindings).join(', ')}>{t('ft.unknown', { list: unknownPlaceholders(x.placeholders, x.bindings).slice(0, 3).join(', ') })}</span>}</td>
+                    {unknownPlaceholders(x.placeholders, x.bindings).length > 0 && <StatusChip tone="wait" className="ms-1" data-testid={`ft-unknown-${x.code}-v${x.version}`} title={unknownPlaceholders(x.placeholders, x.bindings).join(', ')}>{t('ft.unknown', { list: unknownPlaceholders(x.placeholders, x.bindings).slice(0, 3).join(', ') })}</StatusChip>}</td>
                   <td className="p-2">v{x.version} <span className={`chip ${TONE[x.status] ?? ''}`}>{t(`ft.status.${x.status}`)}</span></td>
                   <td className="mono p-2">{x.doc_code}</td>
                   <td className="mono p-2">{x.trigger_task_code}</td>

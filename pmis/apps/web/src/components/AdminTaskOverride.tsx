@@ -6,7 +6,7 @@ import type { TaskDetail } from '@/api/types';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * Owner decision 2026-11-12 (2), contract 0.15.6: a System Admin sets any date of a task at once ("Edit date"), reason and step-up required, flagged "Admin override".
@@ -64,10 +64,10 @@ export function AdminTaskOverride({ task }: { task: TaskDetail }) {
       <ul className="space-y-1" data-testid="admin-override-list">
         {items.map((o) => (
           <li key={o.id} className="flex flex-wrap items-center gap-2" data-testid={`admin-override-${o.id}`} data-reverted={o.reverted_at ? 'true' : 'false'}>
-            <span className="chip bg-waitBg text-waitInk"><ShieldAlert size={12} className="me-1" aria-hidden />{t('override.badge')}</span>
+            <StatusChip tone="wait"><ShieldAlert size={12} className="me-1" aria-hidden />{t('override.badge')}</StatusChip>
             <span>{show(o.before)} {'->'} {show(o.after)}</span>
             <span className="text-mute">{o.acted_by?.display_name ?? t('adminOverride.by_rule')} · {o.reason}</span>
-            {o.reverted_at && <span className="chip bg-lockBg text-lockInk">{t('adminOverride.was_reverted')}</span>}
+            {o.reverted_at && <StatusChip tone="lock">{t('adminOverride.was_reverted')}</StatusChip>}
             {o.revertible && task.can_override && <Button className="px-2 py-0.5 text-xs" data-testid={`admin-override-revert-${o.id}`} onClick={() => setRev({ id: o.id, reason: '' })}><Undo2 size={12} />{t('adminOverride.revert')}</Button>}
           </li>
         ))}

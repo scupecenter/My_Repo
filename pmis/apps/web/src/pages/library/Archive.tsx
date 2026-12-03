@@ -20,7 +20,7 @@ import { Tip } from '@/components/Tip';
 import { StateChip } from '@/components/TableKit';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
-import { Button } from '@/components/ui';
+import { Button, StatusChip as UiStatusChip } from '@/components/ui';
 
 /** The colour of a lifecycle status (green is kept for "approved", the completed state). */
 export const STATUS_TONE: Record<LibraryDocStatus, string> = {
@@ -54,7 +54,7 @@ export function LibraryArchive() {
                     <li key={c.doc_code} className={`card p-3 ${c.hidden ? 'opacity-60' : ''}`} data-testid={`lib-card-${c.doc_code}`} data-hidden={c.hidden ? '1' : '0'}>
                       <Link to={`/library/archive/${encodeURIComponent(c.doc_code)}`} className="block" aria-label={t('lib.open_list', { name })} data-testid={`lib-card-open-${c.doc_code}`}>
                         <div className="flex items-start gap-2"><FolderOpen size={18} className="mt-0.5 text-accentText" aria-hidden /><b className="flex-1">{name}</b><span className="mono text-xs text-mute">{c.doc_code}</span></div>
-                        {c.hidden && <span className="chip mt-1 bg-lockBg text-lockInk">{t('lib.hidden')}</span>}
+                        {c.hidden && <UiStatusChip tone="lock" className="mt-1">{t('lib.hidden')}</UiStatusChip>}
                         <dl className="mt-2 grid grid-cols-3 gap-1 text-center text-xs">
                           <div className="rounded bg-doneBg p-1 text-doneInk"><dt>{t('lib.cnt_approved')}</dt><dd className="text-base font-bold" data-testid={`lib-card-approved-${c.doc_code}`}>{c.counts.approved}</dd></div>
                           <div className="rounded bg-openBg p-1 text-openInk"><dt>{t('lib.cnt_waiting')}</dt><dd className="text-base font-bold" data-testid={`lib-card-waiting-${c.doc_code}`}>{c.counts.waiting_review}</dd></div>
@@ -119,7 +119,7 @@ function VersionHistory({ row, onClose }: { row: LibraryArchiveRow; onClose: () 
             <ul className="divide-y divide-line text-sm">
               {[...q.data].sort((a, b) => b.file.version - a.file.version).map((d) => (
                 <li key={d.file.id} className="flex items-center gap-2 py-2" data-testid={`lib-history-v${d.file.version}`}>
-                  <span className="chip bg-card2 text-mute">v{d.file.version}</span>{d.file.is_current && <span className="chip bg-doneBg text-doneInk">{t('lib.current')}</span>}
+                  <UiStatusChip tone="mute">v{d.file.version}</UiStatusChip>{d.file.is_current && <UiStatusChip tone="done">{t('lib.current')}</UiStatusChip>}
                   <span className="flex-1 truncate">{d.file.download_name}</span><span className="text-mute">{String(d.file.uploaded_at).slice(0, 10)}</span>
                   <Button className="px-2 py-1" aria-label={t('lib.download')} disabled={gate.filesLocked} title={gate.note(gate.filesLocked)} onClick={() => void downloadFile(`/files/${d.file.id}/download`).catch((e) => toast((e as ApiError).message, 'err'))}><Download size={14} /></Button>
                 </li>
@@ -135,8 +135,8 @@ function VersionHistory({ row, onClose }: { row: LibraryArchiveRow; onClose: () 
 /** 0474: the signed or stamped marker of the current version; "Needed" when the document type asks for it and no version carries it. Informs only. */
 function MarkChip({ yes, needed, label, id }: { yes?: boolean | null; needed?: boolean; label: string; id: string }) {
   const { t } = useTranslation();
-  if (yes) return <span className="chip bg-doneBg text-doneInk" data-testid={`lib-mark-${id}`}>{label}</span>;
-  if (needed && yes !== null && yes !== undefined) return <span className="chip bg-waitBg text-waitInk" data-testid={`lib-mark-needed-${id}`}>{t('lib.mark_needed')}</span>;
+  if (yes) return <UiStatusChip tone="done" data-testid={`lib-mark-${id}`}>{label}</UiStatusChip>;
+  if (needed && yes !== null && yes !== undefined) return <UiStatusChip tone="wait" data-testid={`lib-mark-needed-${id}`}>{t('lib.mark_needed')}</UiStatusChip>;
   return <Empty />;
 }
 
@@ -155,7 +155,7 @@ function Row({ r, n, tbl, onPreview, onHistory }: { r: LibraryArchiveRow; n: num
       case 'cluster': return r.cluster ? <span className="mono">{r.cluster}</span> : <Empty />;
       case 'doc_type': return <span className="block min-w-0"><span className="mono">{r.doc_code}</span> <Trunc text={((ar && r.doc_name_ar) || r.doc_name_en) + (r.candidate_label ? ` · ${r.candidate_label}` : '')} /></span>;
       case 'doc_number': return r.doc_number ? <span className="mono">{r.doc_number}</span> : <Empty />;
-      case 'version': return r.version ? <span className="chip bg-card2 text-mute">v{r.version}</span> : <Empty />;
+      case 'version': return r.version ? <UiStatusChip tone="mute">v{r.version}</UiStatusChip> : <Empty />;
       case 'status': return <StatusChip status={r.status} />;
       case 'task': return r.task_code ? <span className="block min-w-0"><span className="mono">{r.task_code}</span> <Trunc text={(ar && r.task_name_ar) || r.task_name_en || ''} /></span> : r.register_key ? <span className="mono">{r.register_key}</span> : <Empty />;
       case 'uploaded_by': return r.uploaded_by ? <Trunc text={r.uploaded_by.display_name} /> : <Empty />;

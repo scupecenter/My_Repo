@@ -8,7 +8,7 @@ import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
 import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /** The text of a comment with each `@1234` token shown as a chip. */
 export function CommentBody({ text }: { text: string }) {
@@ -19,7 +19,7 @@ export function CommentBody({ text }: { text: string }) {
       {quote !== null && <blockquote className="mb-1 border-s-2 border-line ps-2 text-xs text-mute" data-testid="comment-quote">{quote}</blockquote>}
       {splitLinks(rest, origin).map((l, i) => l.href
         ? <a key={i} href={l.href} className="chip mx-0.5 bg-openBg text-openInk" data-testid="link-preview" title={l.text}>{l.label}</a>
-        : <span key={i}>{splitMentions(l.text).map((p, j) => (p.token ? <span key={j} className="chip mono mx-0.5 bg-openBg text-openInk" data-testid="mention-token">{p.text}</span> : <span key={j}>{p.text}</span>))}</span>)}
+        : <span key={i}>{splitMentions(l.text).map((p, j) => (p.token ? <StatusChip key={j} tone="open" className="mono mx-0.5" data-testid="mention-token">{p.text}</StatusChip> : <span key={j}>{p.text}</span>))}</span>)}
     </>
   );
 }
@@ -102,7 +102,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
     const ack = x.reactions?.find((r) => r.emoji === '👍');
     return (
       <div className={`rounded-md p-2 ${x.is_rejection_note ? 'bg-lateBg text-lateInk' : 'bg-card2'}`} data-testid={`comment-${x.id}`}>
-        <b>{x.author.display_name}</b>{x.cell_key && top ? <> <span className="chip bg-openBg text-openInk" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</span></> : null} · <CommentBody text={x.body} />
+        <b>{x.author.display_name}</b>{x.cell_key && top ? <> <StatusChip tone="open" data-testid={`comment-cell-${x.id}`} title={t('comment.about_tip')}>{t('comment.about', { field: cellLabel(x.cell_key) })}</StatusChip></> : null} · <CommentBody text={x.body} />
         {!!x.mentions?.length && <p className="mt-1 text-xs text-mute" data-testid="comment-mentions">{t('mention.reached')}: {x.mentions.map((m) => m.display_name).join(', ')}</p>}
         {(onReact || onToggleResolved || (threads && top)) && (
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs" data-testid={`comment-actions-${x.id}`}>
@@ -121,7 +121,7 @@ export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggl
             )}
             {onToggleResolved && top && (x.resolved ? (
               <>
-                <span className="chip inline-flex items-center gap-1 bg-doneBg text-doneInk" data-testid={`comment-resolved-${x.id}`}><Check size={12} aria-hidden />{t('comment.resolved')} · {x.resolved.by.display_name}</span>
+                <StatusChip tone="done" className="inline-flex items-center gap-1" data-testid={`comment-resolved-${x.id}`}><Check size={12} aria-hidden />{t('comment.resolved')} · {x.resolved.by.display_name}</StatusChip>
                 <button type="button" className="text-mute underline hover:bg-hover" data-testid={`comment-reopen-${x.id}`} onClick={() => onToggleResolved(x.id, false)}>{t('comment.reopen')}</button>
               </>
             ) : (

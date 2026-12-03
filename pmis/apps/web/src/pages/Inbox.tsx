@@ -18,7 +18,7 @@ import { useUiFeatures } from '@/api/uiFeatures';
 import { byPriority, INBOX_TABS, inTab, isPriority, type InboxTab } from '@/lib/inboxPriority';
 import { notificationTarget, snoozeDate } from '@/lib/x';
 import { DateInput } from '@/components/DateInput';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 
 function SnoozeMenu({ n, onPick }: { n: Notification; onPick: (until: string | null) => void }) {
@@ -91,7 +91,7 @@ export function Inbox() {
 
   return (
     <div data-testid="page-inbox">
-      <PageHeader title={t('inbox.title')} subtitle={t('inbox.subtitle')} context={<span className="chip bg-accentSoft text-accentText" data-testid="inbox-unread">{t('inbox.unread_n', { count: unread })}</span>} />
+      <PageHeader title={t('inbox.title')} subtitle={t('inbox.subtitle')} context={<StatusChip tone="accent" data-testid="inbox-unread">{t('inbox.unread_n', { count: unread })}</StatusChip>} />
       {cfg.tabs_enabled && (
         <div role="group" aria-label={t('inbox.tabs')} className="mb-2 flex flex-wrap gap-1" data-testid="inbox-tabs">
           {INBOX_TABS.map((x) => {
@@ -119,7 +119,7 @@ export function Inbox() {
           {!cfg.tabs_enabled && <button type="button" className={`btn ${priorityOnly ? 'bg-accentSoft font-semibold text-accentText' : ''}`} aria-pressed={priorityOnly} data-testid="inbox-priority-only" onClick={() => setF({ priority: priorityOnly ? '' : '1' })}>
             <Flag size={14} aria-hidden />{t('inbox.priority_only')}{priorityCount > 0 && <span className="chip bg-card2" data-testid="inbox-priority-count">{priorityCount}</span>}
           </button>}
-          {filter.kind && <span className="chip bg-accentSoft text-accentText" data-testid="inbox-kind-chip">{t('inbox.kind')}: {t(`inbox.kind_${filter.kind}`, { defaultValue: filter.kind })}<button type="button" className="ms-1" aria-label={t('inbox.kind_clear')} data-testid="inbox-kind-clear" onClick={() => setF({ kind: '' })}><X size={12} aria-hidden /></button></span>}
+          {filter.kind && <StatusChip tone="accent" data-testid="inbox-kind-chip">{t('inbox.kind')}: {t(`inbox.kind_${filter.kind}`, { defaultValue: filter.kind })}<button type="button" className="ms-1" aria-label={t('inbox.kind_clear')} data-testid="inbox-kind-clear" onClick={() => setF({ kind: '' })}><X size={12} aria-hidden /></button></StatusChip>}
         </>}
         primary={<Button priority="primary" data-testid="inbox-read-all" disabled={unread === 0 || ops.readAll.isPending} onClick={() => ops.readAll.mutate(undefined, { onSuccess: () => toast(t('inbox.all_read')), onError: fail })}><CheckCheck size={16} aria-hidden />{t('top.mark_all_read')}</Button>}
       />
@@ -135,10 +135,10 @@ export function Inbox() {
                   <button type="button" className={`text-start ${n.read_at ? '' : 'font-semibold'}`} data-testid={`inbox-open-${n.id}`} onClick={() => open(n)}>{notificationTitle(n.title, i18n.language, t)}</button>
                   {n.body && <p className="text-sm text-mute">{n.body}</p>}
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-mute">
-                    {isPriority(n.kind, pk) && <span className="chip bg-lateBg text-lateInk" data-testid={`inbox-priority-${n.id}`}><Flag size={12} aria-hidden />{t('inbox.priority')}</span>}
+                    {isPriority(n.kind, pk) && <StatusChip tone="late" data-testid={`inbox-priority-${n.id}`}><Flag size={12} aria-hidden />{t('inbox.priority')}</StatusChip>}
                     <span className="chip bg-card2">{t(`inbox.kind_${n.kind}`, { defaultValue: n.kind })}</span>
                     <span>{fmtDateTime(n.created_at, i18n.language)}</span>
-                    {n.snoozed_until && <span className="chip bg-waitBg text-waitInk" data-testid={`inbox-snoozed-chip-${n.id}`}>{t('inbox.snoozed_until', { date: fmtDateTime(n.snoozed_until, i18n.language) })}</span>}
+                    {n.snoozed_until && <StatusChip tone="wait" data-testid={`inbox-snoozed-chip-${n.id}`}>{t('inbox.snoozed_until', { date: fmtDateTime(n.snoozed_until, i18n.language) })}</StatusChip>}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1">

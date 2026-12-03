@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import type { Page, RegisterRecord } from '@/api/types';
+import { StatusChip } from '@/components/ui';
 
 /**
  * The open Change Control drafts of a site (name, Arabic name, coordinates, region, cluster, rule fields): what was proposed, in which state, and the
@@ -41,7 +42,7 @@ export function SitePendingChanges({ siteId }: { siteId: string }) {
         const label = returned ? t('pendingChanges.returned') : r.state === 'entry' ? t('pendingChanges.draft') : t('pendingChanges.waiting');
         return (
           <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-md bg-waitBg px-2 py-1 text-waitInk" data-testid={`site-pending-${item}`} data-state={r.state}>
-            <span className="chip border border-line bg-card">{label}</span>
+            <StatusChip className="bg-card">{label}</StatusChip>
             <b>{t(`pendingChanges.item.${item.replace('site.', '')}`, { defaultValue: item })}</b>
             <span>{String(r.data.old_value ?? '')} → {String(r.data.new_value ?? '')}</span>
             {returned && <span data-testid={`site-pending-note-${item}`}>{t('pendingChanges.note', { note: r.last_return_note })}</span>}

@@ -9,7 +9,7 @@ import { ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 /**
  * The form of one new value (Q118): a percentage, an effective date (today or earlier), a reason and its source (Q176). A date before the current
@@ -136,9 +136,9 @@ export function ManualItems() {
       {q.data && (
         <>
           <div className="flex flex-wrap gap-2 text-sm">
-            {q.data.without_value > 0 && <span className="chip bg-waitBg text-waitInk" data-testid="manual-without">{t('manual.without_value', { n: q.data.without_value })}</span>}
-            {(q.data.without_plan ?? 0) > 0 && <span className="chip bg-lockBg text-lockInk" data-testid="manual-without-plan">{t('manual.without_plan', { n: q.data.without_plan })}</span>}
-            {!q.data.can_edit && <span className="chip bg-lockBg text-lockInk" data-testid="manual-readonly">{t('manual.readonly')}</span>}
+            {q.data.without_value > 0 && <StatusChip tone="wait" data-testid="manual-without">{t('manual.without_value', { n: q.data.without_value })}</StatusChip>}
+            {(q.data.without_plan ?? 0) > 0 && <StatusChip tone="lock" data-testid="manual-without-plan">{t('manual.without_plan', { n: q.data.without_plan })}</StatusChip>}
+            {!q.data.can_edit && <StatusChip tone="lock" data-testid="manual-readonly">{t('manual.readonly')}</StatusChip>}
           </div>
           <div className="card overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm" data-testid="manual-table">
@@ -162,8 +162,8 @@ export function ManualItems() {
                           {i.history.map((h) => (
                             <li key={h.id}>
                               <span className="mono">{t('manual.version', { n: h.version })}</span> · <b className="tnum">{h.value_pct}%</b> · {t('manual.effective', { date: h.effective_date })}
-                              {h.in_force && <span className="chip ms-1 bg-doneBg text-doneInk">{t('manual.in_force')}</span>}
-                              {h.historical_correction && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`manual-correction-${h.id}`}>{t('manual.correction')}</span>}
+                              {h.in_force && <StatusChip tone="done" className="ms-1">{t('manual.in_force')}</StatusChip>}
+                              {h.historical_correction && <StatusChip tone="wait" className="ms-1" data-testid={`manual-correction-${h.id}`}>{t('manual.correction')}</StatusChip>}
                               <div className="text-mute">{h.reason}{h.source && <> · {t('manual.source')}: {h.source}</>} · {t('manual.by', { name: h.entered_by.display_name })}</div>
                             </li>
                           ))}

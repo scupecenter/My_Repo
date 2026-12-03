@@ -8,6 +8,7 @@ import { Holders } from './HolderChip';
 import { BallSince, SlaOverrun, StaleBadge } from './TaskTiming';
 import { TaskDrawer, type DrawerIntent } from './TaskDrawer';
 import { useToast } from './Toast';
+import { StatusChip } from '@/components/ui';
 
 /**
  * F5 (contract 0.15.32): the tasks board by approval state. A card dropped on a column, or moved with its "Open action" menu (keyboard),
@@ -93,7 +94,7 @@ export function TasksBoard({ query }: { query: Record<string, string | boolean |
             <section key={c.key} data-testid={`board-tcol-${c.key}`} aria-labelledby={`board-tcol-h-${c.key}`} data-drop-target={over === c.key || undefined}
               onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(c.key); }} onDragLeave={() => setOver(null)} onDrop={onDrop(c.key)}
               className={`card p-2 ${over === c.key ? 'outline outline-2 outline-accent' : ''}`}>
-              <h3 id={`board-tcol-h-${c.key}`} className="mb-2 flex items-center gap-2 font-bold">{t(`board.col_${c.key}`)}<span className="chip ms-auto border border-line" data-testid={`board-tcol-count-${c.key}`}>{c.count}</span></h3>
+              <h3 id={`board-tcol-h-${c.key}`} className="mb-2 flex items-center gap-2 font-bold">{t(`board.col_${c.key}`)}<StatusChip className="ms-auto" data-testid={`board-tcol-count-${c.key}`}>{c.count}</StatusChip></h3>
               <ul className="space-y-2">
                 {c.items.map((x) => <Card key={x.id} task={x} column={c.key} onMove={(task, to) => void move(task, to)} onOpen={(id) => setOpen({ id })} />)}
                 {!c.items.length && <li className="p-3 text-center text-sm text-mute">{t('myWork.nothing')}</li>}

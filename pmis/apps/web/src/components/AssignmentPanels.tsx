@@ -10,7 +10,7 @@ import { useToast } from './Toast';
 import { DateInput } from '@/components/DateInput';
 import { useCreateRecord } from '@/api/registers';
 import { localToday } from '@/lib/dailyPlan';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 export type Member = { user_id: string; member_role: 'supervisor' | 'executor'; is_lead?: boolean };
 
@@ -25,7 +25,7 @@ export function MembersEditor({ value, onChange, disabled, names }: { value: unk
     <div data-testid="reg-members" className="space-y-2">
       {rows.map((r, i) => (
         <div key={r.user_id} className="flex flex-wrap items-center gap-2" data-testid={`reg-member-${r.user_id}`}>
-          <span className="chip bg-openBg text-openInk">{nameOf(r.user_id)}</span>
+          <StatusChip tone="open">{nameOf(r.user_id)}</StatusChip>
           <select className="input w-auto" aria-label={t('procAssign.role')} disabled={disabled} value={r.member_role} onChange={(e) => patch(i, { member_role: e.target.value as Member['member_role'] })}>
             <option value="supervisor">{t('procAssign.supervisor')}</option><option value="executor">{t('procAssign.executor')}</option>
           </select>

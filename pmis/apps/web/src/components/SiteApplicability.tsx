@@ -7,7 +7,7 @@ import type { SiteApplicability as Applicability } from '@/api/scenario';
 import { errText, FormDialog } from './FormDialog';
 import { StandardTable, type StdCol } from './StandardTable';
 import { useToast } from './Toast';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 type Dlg = null | { kind: 'apply' } | { kind: 'exception'; task_code: string } | { kind: 'revoke'; id: string; task_code: string };
 const SRC_TONE: Record<string, string> = { exception: 'bg-openBg text-openInk', scenario: 'bg-waitBg text-waitInk', flag: 'bg-card2', none: 'bg-lockBg text-lockInk' };
@@ -39,9 +39,9 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
     { id: 'task', label: t('scope.col_task'), w: 120, pinned: true, text: (x) => x.task_code, cell: (x) => <span className="mono">{x.task_code}</span> },
     { id: 'state', label: t('scope.col_state'), w: 160, text: (x) => t(`taskState.${x.state}`, { defaultValue: x.state }), cell: (x) => t(`taskState.${x.state}`, { defaultValue: x.state }) },
     { id: 'applies', label: t('scope.col_applies'), w: 220, multi: true, text: (x) => `${appliesText(x)}${x.would_change ? ` ${t(`scope.will_${x.would_change}`)}` : ''}`,
-      cell: (x) => <>{appliesText(x)}{x.would_change ? <span className="chip ms-1 bg-openBg text-openInk">{t(`scope.will_${x.would_change}`)}</span> : null}</> },
+      cell: (x) => <>{appliesText(x)}{x.would_change ? <StatusChip tone="open" className="ms-1">{t(`scope.will_${x.would_change}`)}</StatusChip> : null}</> },
     { id: 'source', label: t('scope.col_source'), w: 160, text: (x) => t(`scope.src_${x.source}`), cell: (x) => <span className={`chip ${SRC_TONE[x.source] ?? ''}`} title={x.reason ?? ''}>{t(`scope.src_${x.source}`)}</span> },
-    { id: 'sla', label: t('scope.col_sla'), w: 160, text: (x) => (x.sla_measured ? '' : t('sla.not_measured')), cell: (x) => (x.sla_measured ? '' : <span className="chip bg-lockBg text-lockInk">{t('sla.not_measured')}</span>) },
+    { id: 'sla', label: t('scope.col_sla'), w: 160, text: (x) => (x.sla_measured ? '' : t('sla.not_measured')), cell: (x) => (x.sla_measured ? '' : <StatusChip tone="lock">{t('sla.not_measured')}</StatusChip>) },
     { id: 'act', label: '', w: 150, action: true, text: () => '', cell: (x) => (x.source === 'scenario' && x.applies === false
       ? <Button className="px-2 py-0.5 text-xs" data-testid={`scope-exception-${x.task_code}`} onClick={() => setDlg({ kind: 'exception', task_code: x.task_code })}>{t('scope.add_exception')}</Button> : null) },
   ];
@@ -56,7 +56,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
         <div className="flex flex-wrap gap-3 text-sm">
           <span>{t('scope.rfi_pmis')}: <b data-testid="scope-rfi-applies">{a.rfi.applies ? t('scope.applies') : t('scope.na')}</b></span>
           <span className="text-mute">{t('scope.rfi_master')}: <span data-testid="scope-rfi-master">{a.rfi.master_rfi ? t('scope.applies') : t('scope.na')}</span></span>
-          {a.rfi.differs && <span className="chip bg-waitBg text-waitInk" data-testid="scope-rfi-differs">{t('scope.rfi_differs')}</span>}
+          {a.rfi.differs && <StatusChip tone="wait" data-testid="scope-rfi-differs">{t('scope.rfi_differs')}</StatusChip>}
         </div>
       </section>
 
@@ -86,7 +86,7 @@ export function SiteApplicability({ siteId }: { siteId: string }) {
               <li key={e.id} className="flex flex-wrap items-center gap-2" data-testid={`scope-exc-${e.id}`}>
                 <span className="mono">{e.task_code}</span><span>{e.reason}</span>
                 <span className="text-mute">{e.approved_by?.display_name}</span>
-                {e.revoked_at ? <span className="chip bg-lockBg text-lockInk">{t('scope.revoked')}</span>
+                {e.revoked_at ? <StatusChip tone="lock">{t('scope.revoked')}</StatusChip>
                   : <Button className="px-2 py-0.5 text-xs" priority="danger" data-testid={`scope-revoke-${e.id}`} onClick={() => setDlg({ kind: 'revoke', id: e.id, task_code: e.task_code })}>{t('scope.revoke')}</Button>}
               </li>
             ))}

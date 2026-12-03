@@ -9,6 +9,7 @@ import type { Display } from '@/lib/tablePrefs';
 import { optionsOf } from '@/lib/siteBulkEdit';
 import { fmtDate } from '@/lib/time';
 import { useFixedListCodes } from '@/api/lists';
+import { StatusChip } from '@/components/ui';
 
 export type { WideInput } from '@/components/WideTable';
 export interface WideRow { site_id: string; site_code: string; row_no?: number | null; values: Record<string, string | null>; cells?: Record<string, SiteMasterCellTarget> }
@@ -78,7 +79,7 @@ export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingM
     const noParent = kind === 'list' && target.parent_ord !== undefined && !opts.length;
     return {
       text: shown, target: true,
-      ...(wait ? { node: <span data-testid={`sites-pending-${r.site_code}-${c.key}`}>{shown}<span className="chip ms-1 bg-waitBg text-waitInk">{t('batchedit.pending_chip')}</span></span> } : {}),
+      ...(wait ? { node: <span data-testid={`sites-pending-${r.site_code}-${c.key}`}>{shown}<StatusChip tone="wait" className="ms-1">{t('batchedit.pending_chip')}</StatusChip></span> } : {}),
       edit: { input: kind, initial: kind === 'boolean' ? (/^(true|yes|1)$/i.test(x) ? 'true' : 'false') : x, options: opts.map((o) => ({ value: o.value, label: label(o) })), hint: noParent ? t('sites.wide_pick_parent') : undefined },
     };
   };

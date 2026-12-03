@@ -8,7 +8,7 @@ import { api } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { buildWeek, carryCandidates, dayTotals, shiftWeek, weekDays, type CellState } from '@/lib/weekCycle';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const GLYPH: Record<CellState, string> = { none: '', planned: '●', below: '▲', done: '✓' };
 const TONE: Record<CellState, string> = { none: 'text-mute', planned: 'bg-accentSoft text-accentText', below: 'bg-lateBg text-lateInk', done: 'bg-doneBg text-doneInk' };
@@ -47,7 +47,7 @@ function CarryOver({ from, regions, onClose }: { from: DailyPlanDay; regions: nu
       <p className="text-sm text-mute">{t('week.carry_hint')}</p>
       {items.length === 0 ? <p className="text-sm" data-testid="week-carry-none">{t('week.carry_none')}</p> : (
         <ul className="space-y-1 text-sm" data-testid="week-carry-list">
-          {items.map((i) => <li key={i.site_id} className="flex items-center gap-2"><b className="mono">{i.site_code}</b>{!canEdit(i.region_id) && <span className="chip bg-lockBg text-lockInk"><Lock size={12} aria-hidden />{t('week.carry_locked')}</span>}</li>)}
+          {items.map((i) => <li key={i.site_id} className="flex items-center gap-2"><b className="mono">{i.site_code}</b>{!canEdit(i.region_id) && <StatusChip tone="lock"><Lock size={12} aria-hidden />{t('week.carry_locked')}</StatusChip>}</li>)}
         </ul>
       )}
     </FormDialog>

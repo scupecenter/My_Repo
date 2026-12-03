@@ -14,7 +14,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -80,7 +80,7 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
   const id = row.generated_id;
   return (
     <p className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-xs" data-testid={`slot-generated-${slot.id}`}>
-      <span className="chip bg-waitBg text-waitInk">{t('docs.generated_copy')}</span>
+      <StatusChip tone="wait">{t('docs.generated_copy')}</StatusChip>
       {row.doc_number && <span className="mono">{row.doc_number}</span>}
       <Button className="px-1 py-0.5 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</Button>
       <Button className="px-1 py-0.5 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(() => undefined)}>{t('lib.print')}</Button>
@@ -129,9 +129,9 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       )}
       <span className="chip bg-card2" data-testid={`file-v-${f.id}`}>v{f.version}</span>
       <span className="text-xs">{size(f.size_bytes)}</span>
-      {f.signed && <span className="chip bg-doneBg text-doneInk" data-testid={`file-signed-${f.id}`}>{t('docs.signed')}</span>}
-      {f.stamped && <span className="chip bg-doneBg text-doneInk" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</span>}
-      {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
+      {f.signed && <StatusChip tone="done" data-testid={`file-signed-${f.id}`}>{t('docs.signed')}</StatusChip>}
+      {f.stamped && <StatusChip tone="done" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</StatusChip>}
+      {f.unknown_capture_date && <StatusChip tone="wait" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</StatusChip>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
       {canUpload && !old && <Button className="ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></Button>}
     </li>

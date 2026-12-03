@@ -14,7 +14,7 @@ import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
 import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
 import { HomeScreenCard } from './HomeScreenCard';
-import { Button, Switch } from '@/components/ui';
+import { Button, StatusChip, Switch } from '@/components/ui';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
 
@@ -79,7 +79,7 @@ export function InterfaceSettings() {
           <span className="block text-xs font-normal text-mute">{t('rules.range', { min: 1, max: 90 })}</span>
           <FieldErr errs={errs} path="/sections/new_badge/days" />
         </label>
-        <p className="flex items-center gap-2 text-sm" data-testid="ui-new-preview"><span className="chip bg-accentSoft px-1.5 py-0 text-[10px] uppercase tracking-wide text-accentText">{t('ui.new')}</span><span className="text-mute">{t('ui.new_preview')}</span></p>
+        <p className="flex items-center gap-2 text-sm" data-testid="ui-new-preview"><StatusChip tone="accent" className="px-1.5 py-0 text-[10px] uppercase tracking-wide">{t('ui.new')}</StatusChip><span className="text-mute">{t('ui.new_preview')}</span></p>
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-inbox">
         <div>

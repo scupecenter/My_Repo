@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StatusChip } from '@/components/ui';
 
 const THRESHOLD = 80;
 
@@ -40,7 +41,7 @@ export function PullToRefresh() {
   if (!pull && !busy) return null;
   return (
     <div role="status" aria-live="polite" data-testid="pull-refresh" className="pointer-events-none fixed inset-x-0 top-2 z-[60] flex justify-center md:hidden" style={{ transform: `translateY(${busy ? 24 : Math.min(pull / 3, 28)}px)` }}>
-      <span className="chip border border-line bg-card shadow"><RefreshCw size={14} aria-hidden className={busy ? 'animate-spin' : ''} />{busy ? t('tabbar.refreshing') : pull >= THRESHOLD ? t('tabbar.release') : t('tabbar.pull')}</span>
+      <StatusChip className="bg-card shadow"><RefreshCw size={14} aria-hidden className={busy ? 'animate-spin' : ''} />{busy ? t('tabbar.refreshing') : pull >= THRESHOLD ? t('tabbar.release') : t('tabbar.pull')}</StatusChip>
     </div>
   );
 }

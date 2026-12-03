@@ -5,7 +5,7 @@ import { type UserInvitation, useInvitationAction, useInvitations } from '@/api/
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
-import { Button } from '@/components/ui';
+import { Button, StatusChip } from '@/components/ui';
 
 const TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', revoked: 'bg-lockBg text-lockInk', expired: 'bg-lateBg text-lateInk' };
 
@@ -47,7 +47,7 @@ export function InvitationsTab() {
           <tbody>
             {items.map((i) => (
               <tr key={i.id} className="border-b border-line" data-testid={`invitation-row-${i.email}`}>
-                <td className="p-2">{i.display_name}{i.elevated && <span className="chip ms-1 bg-lateBg text-lateInk">{t('invite.elevated')}</span>}</td>
+                <td className="p-2">{i.display_name}{i.elevated && <StatusChip tone="late" className="ms-1">{t('invite.elevated')}</StatusChip>}</td>
                 <td className="p-2 text-mute" dir="ltr">{i.email}</td>
                 <td className="p-2 text-mute">{i.assignments.map((a) => (ar && a.role?.name_ar) || a.role?.name_en).filter(Boolean).join(', ') || '-'}</td>
                 <td className="p-2"><span className={`chip ${TONE[i.status]}`} data-testid={`invitation-status-${i.email}`}>{t(`invite.status.${i.status}`)}</span></td>
