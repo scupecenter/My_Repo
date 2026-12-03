@@ -74,3 +74,6 @@ Never delete a row of `pmis_admin.migrations` for a migration that finished corr
 ## Migration 1963: log line of the scenario-rule probe (diagnostic)
 
 `site_new_clean` checks the scope flags against the scenario rules with a probe site that is rolled back. When that probe fails for any reason the person sees "The site could not be checked against the scenario rules." Since 1963 the database log also gets one line, `site_new_clean probe failed: sqlstate <code> message <text>`. Nothing else changes: same answer, same rows, same rights. Search the log for that text when a row of a New sites batch is refused with that message.
+## Check before merging a migration
+
+A migration that has a mirror under `pmis/db/sql/` must have the same number in both names (`NNNN_name.sql` and `migrations/NNNN_name/`), the same text byte for byte, and a header line that names the mirror file. Check this at merge time, after any renumbering to a free number: list both names, run `cmp` on the two files, and read the header.
