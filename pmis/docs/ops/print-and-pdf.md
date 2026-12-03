@@ -22,3 +22,5 @@ Not affected: rights, record data, files and exports. The migration (0925) only 
 
 Rollout to Warehouse and Approvals: the Warehouse page has a More menu with "Print / Save as PDF" that prints the open tab (items, movements, stock, reorder, returns, dispatch, gaps) titled with the tab name; Approvals has the same item and prints the filtered list with the search text as the filter line. Both use the same Print settings and the same export lock.
 - The same button prints My Work, the Audit, Security and System Logs, the Dashboard, the Library Archive and Media, the Templates list and a site's snags (E15c); the site sheet and the Dashboard now go through the same engine instead of a bare `window.print()`.
+
+Top bar button (E15d): `topbar-print` in `components/Shell.tsx` calls the same `usePrintAction().run` for the screen being shown; the title is the first `h1` of the page. No setting, no migration, no right. Rollback: remove the button; the per-screen buttons are unchanged.
