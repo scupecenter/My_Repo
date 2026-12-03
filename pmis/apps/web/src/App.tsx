@@ -6,6 +6,7 @@ import { setPasswordChangeHandler } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
+import { AutoHints } from '@/components/AutoHints';
 import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
@@ -233,6 +234,7 @@ export function App() {
   return (
     <>
     <FaviconSync />
+    <AutoHints />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
