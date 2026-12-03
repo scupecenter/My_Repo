@@ -19,7 +19,8 @@ describe('Dashboard ops: phase scope card (0.15.367)', () => {
     expect(screen.getByTestId('dash-phase-row-0')).toHaveTextContent('Phase 1');
     expect(screen.getByTestId('dash-phase-row-0')).toHaveTextContent('40');
     expect(screen.getByTestId('dash-phase-row-2')).toHaveTextContent('No phase recorded');
-    expect(card.querySelector('input')).toBeNull();
+    // the card stays read-only: the only input is the standard table search
+    expect([...card.querySelectorAll('input')].every((x) => x.hasAttribute('data-table-search'))).toBe(true);
   }, 30_000);
 
   it('is registered in Settings > Dashboard (visibility and order per tab)', async () => {
