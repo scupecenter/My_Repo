@@ -10,6 +10,7 @@ import { InlinePanel } from '@/components/InlinePanel';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { DateInput } from '@/components/DateInput';
+import { QueryFallback } from '@/components/States';
 
 export const FieldErr = ({ errs, path }: { errs: Record<string, string>; path: string }) => {
   const { t } = useTranslation();
@@ -55,7 +56,7 @@ function Confirmation() {
   const q = useCalendarConfirmation(), set = useSetCalendarConfirmation();
   const [open, setOpen] = useState(false);
   const c = q.data;
-  if (!c) return null;
+  if (!c) return <section className="card space-y-2 p-4"><QueryFallback queries={[q]} testid="cal-confirmation-loading" /></section>;
   const when = c.confirmed_at ? new Date(c.confirmed_at).toLocaleString(i18n.language === 'ar' ? 'ar' : 'en-GB', { timeZone: 'Africa/Tripoli', dateStyle: 'medium', timeStyle: 'short' }) : null;
   const next = !c.confirmed;
   return (
@@ -93,7 +94,7 @@ function ReminderDays() {
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState(14);
   const can = !!useCalendarConfirmation().data?.can_edit;
-  if (!q.data) return null;
+  if (!q.data) return <section className="card space-y-2 p-4"><QueryFallback queries={[q]} testid="cal-reminder-loading" /></section>;
   return (
     <section className="card space-y-2 p-4" data-testid="cal-reminder-days">
       <h2 className="font-bold">{t('cal.reminder_title')}</h2>
