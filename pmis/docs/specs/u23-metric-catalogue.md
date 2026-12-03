@@ -1,6 +1,6 @@
 # U-23: one metric registry behind dashboard, reports, hubs and packs (step 1)
 
-Source: unification proposal U-23 (unification-opportunities-2026-12-02). Approved by Ahmed; built by the idle-agent assignment. XL item, built one family at a time.
+Source: unification proposal U-23 (unification-opportunities-2026-12-02). XL item, built one family at a time.
 
 ## Spec
 `metric_catalogue()` (migration 4032, no table) lists every metric of the family it covers, as it exists today: code, family, question, labels (en, ar), unit, definition, scope, permission, period parameters, consumers (the endpoints that serve it). The pattern is `progress_rag_catalogue()`.
