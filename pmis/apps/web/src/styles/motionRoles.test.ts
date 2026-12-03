@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(new URL('./motion.css', import.meta.url), 'utf8');
+// Read as text from the app root (jsdom gives import.meta.url a non-file scheme).
+const css = readFileSync(resolve(process.cwd(), 'src/styles/motion.css'), 'utf8');
 
 describe('MO-1 motion roles', () => {
   it('defines the three role durations, scaled by one speed variable', () => {
@@ -26,6 +28,6 @@ describe('MO-1 motion roles', () => {
     expect(css).toContain(".mo-drawer[data-state='open']");
     expect(css).toContain(".mo-drawer[data-state='closed']");
     expect(css).toMatch(/mo-drawer-in[^}]*--dir-sign/);
-    expect(css).toMatch(/mo-drawer-out[^}]*--dir-sign/);
+    expect(css).toMatch(/mo-drawer-out[^\n]*--dir-sign/);
   });
 });
