@@ -615,6 +615,7 @@
     "ics": "ملف تقويم (.ics)"
   },
   "approvals": {
+    "load_more": "عرض المزيد",
     "standin_text": "لديك {{count}} موافقات بانتظارك. هل ستغيب؟ سمِّ من ينوب عنك.",
     "standin_open": "تسمية نائب",
     "standin_dismiss": "ليس اليوم",

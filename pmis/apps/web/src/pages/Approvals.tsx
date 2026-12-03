@@ -161,6 +161,7 @@ export function Approvals() {
               </li>
             ))}
             {list.isSuccess && !items.length && <li className="p-6 text-center text-mute" data-testid="approvals-empty">{t('approvals.empty')}</li>}
+            {list.hasNextPage && <li className="p-3 text-center"><button type="button" className="btn" data-testid="approvals-more" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>{t('approvals.load_more')}</button></li>}
           </ul>
         </section>
         <section className="card self-start" data-testid="approval-detail">
