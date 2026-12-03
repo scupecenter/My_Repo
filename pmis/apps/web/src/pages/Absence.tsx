@@ -11,6 +11,7 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { canReassign } from '@/lib/x';
+import { AbsenceAssignWarning } from '@/components/AbsenceAssignWarning';
 import { DateInput } from '@/components/DateInput';
 
 // 0.15.849 (B-025): the kinds come from the fixed-code list AbsenceKind (Settings > Registers > Lists); this row is the fallback until it loads.
@@ -60,6 +61,7 @@ export function CoverDialog({ alert, decision, onClose, personOnly = false }: { 
             <div className="mt-1 flex flex-col gap-1 text-sm">{(['task', 'site', 'person'] as const).map((s) => (
               <label key={s} className="flex items-center gap-2"><input type="radio" name="cover-scope" data-testid={`cover-scope-${s}`} checked={scope === s} onChange={() => setScope(s)} />{t(`cover.scope_${s}`)}</label>))}</div></fieldset>}
       {decision === 'reassign' && <div><b className="text-sm">{t('cover.to')}</b><PeoplePicker id="cover-to" single value={to} onChange={setTo} eligible={scope === 'task' && alert.task ? { task: alert.task.id } : { from, ...(scope === 'site' ? { site: alert.task?.site_id } : {}) }} /><p className="mt-1 text-xs text-mute">{t('cover.eligible_only')}</p></div>}
+      {decision === 'reassign' && <AbsenceAssignWarning userId={to[0]?.id ?? null} testid="cover-absence-warning" />}
       <p className="rounded-md bg-card2 p-2 text-sm text-mute" data-testid="cover-sla-note">{t('cover.sla_note')}</p>
     </FormDialog>
   );

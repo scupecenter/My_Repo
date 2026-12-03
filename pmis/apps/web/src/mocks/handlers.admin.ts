@@ -482,6 +482,15 @@ export const adminHandlers = [
   }),
 
   // ------------------------------------------------------------------ absences and cover
+  http.get(`${B}/absences/assignment-warning`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url).searchParams, user = u.get('user_id'), from = u.get('from_date') ?? u.get('to_date') ?? '', to = u.get('to_date') ?? u.get('from_date') ?? '';
+    const me = viewer()!.employee_id;
+    const warnings = A().absences
+      .filter((a) => (isLead() || a.employee_id === me) && eOf(user ?? '') === a.employee_id && from && to && a.from_date <= to && a.to_date >= from)
+      .map((a) => ({ kind: 'absent', from_date: a.from_date, to_date: a.to_date, overlap_from: a.from_date > from ? a.from_date : from, overlap_to: a.to_date < to ? a.to_date : to, message: `The person is absent from ${a.from_date} to ${a.to_date}; this assignment overlaps.` }));
+    return HttpResponse.json({ enabled: true, warnings });
+  }),
   http.get(`${B}/absences`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams, user = u.get('user_id'), on = u.get('active_on'), kind = u.get('kind');

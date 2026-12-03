@@ -5830,6 +5830,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/absences/assignment-warning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Advisory absence warnings of a proposed assignment (TRG-PROP-5, 0.15.4120)
+         * @description Warns when the chosen person is absent on the day or in the range of a proposed assignment (a task, a daily plan row or a booking). Advisory only: nothing is blocked and nothing is saved. Off by default; when the Settings > Interface switch `assignment_warnings.absence` is off the answer is `{enabled: false, warnings: []}`. An absence is named only when the caller may already read it (own, or the people the caller leads); otherwise the list is empty.
+         */
+        get: operations["absenceAssignmentWarning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/absences/{absence_id}": {
         parameters: {
             query?: never;
@@ -22922,6 +22942,26 @@ export interface components {
             vehicle_due?: boolean;
             pm_due?: boolean;
         };
+        AbsenceAssignmentWarnings: {
+            /** @description The assignment_warnings.absence switch of Settings > Interface (0.15.4120). */
+            enabled: boolean;
+            warnings: {
+                kind: "absent";
+                /** Format: date */
+                from_date: string;
+                /** Format: date */
+                to_date: string;
+                /** Format: date */
+                overlap_from: string;
+                /** Format: date */
+                overlap_to: string;
+                message: string;
+            }[];
+        };
+        /** @description 0.15.4120 (TRG-PROP-5): the advisory warnings shown when a person is assigned (Settings > Interface). All off by default. */
+        UiAssignmentWarnings: {
+            absence?: boolean;
+        };
         /** @description 0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard). */
         UiDashPrint: {
             filter_header?: boolean;
@@ -22978,6 +23018,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
+            assignment_warnings?: components["schemas"]["UiAssignmentWarnings"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
             map: components["schemas"]["UiMap"];
@@ -23002,6 +23043,7 @@ export interface components {
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
             dash_print?: components["schemas"]["UiDashPrint"];
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
+            assignment_warnings?: components["schemas"]["UiAssignmentWarnings"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
             map?: components["schemas"]["UiMap"];
@@ -41388,6 +41430,33 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    absenceAssignmentWarning: {
+        parameters: {
+            query: {
+                user_id: string;
+                /** @description The first day of the assignment; a null end means one day, both null mean today. */
+                from_date?: string;
+                to_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AbsenceAssignmentWarnings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listAbsences: {

@@ -8748,6 +8748,10 @@
     "c_pink": "Pink",
     "c_grey": "Grey"
   },
+  "absenceAssign": {
+    "title": "Absence warning",
+    "note": "Advisory only: the assignment is not blocked."
+  },
   "availability": {
     "title": "Away today",
     "away": "Away: {{kind}}",
@@ -10384,6 +10388,10 @@
     "ff_pull_refresh": "Pull down to refresh the page",
     "ff_one_hand": "Put the + shortcuts in the middle of the bar (needs the tab bar)",
     "my_day_change_days": "Followed sites changed within (days)",
+    "aw_title": "Assignment warnings",
+    "aw_note": "Advisory warnings shown while a person is assigned. They never block.",
+    "aw_absence": "Absence at assignment",
+    "aw_absence_hint": "Warn when a task, a daily plan row or a booking is assigned to a person who is absent on those days (off by default)",
     "cf_title": "Calendar feed: more kinds of lines",
     "cf_note": "What else the personal calendar feed (ICS) carries besides planned work and permit expiry. Every kind is off by default and shows only your own rows. Saved with a reason and recorded in the settings history.",
     "cf_dlp_end": "End of the defect liability period",

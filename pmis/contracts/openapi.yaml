@@ -4,6 +4,7 @@ info:
   version: 0.15.156
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4120 (2026-12-04): TRG-PROP-5 (triggers review gap C.5, decision E.3): an absence warns at assignment (migration 4120, mirror `db/sql/4120_absence_assignment_warnings.sql`). Additive, off by default. `ui.features` gains the section `assignment_warnings` with the switch `absence` (Settings > Interface). New path `GET /absences/assignment-warning?user_id=&from_date=&to_date=`: the advisory absence warnings of a proposed assignment (a task, a daily plan row or a booking), `{enabled, warnings}` with each warning `{kind: 'absent', from_date, to_date, overlap_from, overlap_to, message}`; an absence is named only when the caller may already read it. Advisory only: nothing is blocked, nothing is saved differently. No table, grant, role or permission change.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
@@ -9204,6 +9205,35 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /absences/assignment-warning:
+    get:
+      tags: [absences]
+      operationId: absenceAssignmentWarning
+      summary: Advisory absence warnings of a proposed assignment (TRG-PROP-5, 0.15.4120)
+      description: >-
+        Warns when the chosen person is absent on the day or in the range of a proposed assignment (a task, a daily plan row or a
+        booking). Advisory only: nothing is blocked and nothing is saved. Off by default; when the Settings > Interface switch
+        `assignment_warnings.absence` is off the answer is `{enabled: false, warnings: []}`. An absence is named only when the
+        caller may already read it (own, or the people the caller leads); otherwise the list is empty.
+      parameters:
+      - name: user_id
+        in: query
+        required: true
+        schema: {type: string, format: uuid}
+      - name: from_date
+        in: query
+        schema: {type: string, format: date, description: 'The first day of the assignment; a null end means one day, both null mean today.'}
+      - name: to_date
+        in: query
+        schema: {type: string, format: date}
+      responses:
+        '200':
+          description: The warnings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AbsenceAssignmentWarnings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /absences/{absence_id}:
     parameters:
     - {$ref: '#/components/parameters/AbsenceId'}
@@ -31951,6 +31981,12 @@ components:
       properties:
         card_keys: { type: boolean }
         still: { type: boolean }
+    UiAssignmentWarnings:
+      type: object
+      description: '0.15.4120 (TRG-PROP-5): the advisory warnings shown when a person is assigned (Settings > Interface). All off by default.'
+      additionalProperties: false
+      properties:
+        absence: {type: boolean, description: 'Warn when a task, a daily plan row or a booking is assigned to a person who is absent on those days. Advisory only.'}
     UiCalendarFeed:
       type: object
       description: '0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only.'
@@ -32026,6 +32062,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
+        assignment_warnings: { $ref: '#/components/schemas/UiAssignmentWarnings' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
@@ -32052,6 +32089,7 @@ components:
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
+        assignment_warnings: { $ref: '#/components/schemas/UiAssignmentWarnings' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         map: { $ref: '#/components/schemas/UiMap' }
@@ -38230,6 +38268,23 @@ components:
         screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
         filters: {type: object, additionalProperties: true, description: 'The view''s filters, scrubbed for the caller like a read of the view (hidden fields left out).' }
         position: {type: integer, minimum: 1}
+    AbsenceAssignmentWarnings:
+      type: object
+      required: [enabled, warnings]
+      properties:
+        enabled: {type: boolean, description: 'The assignment_warnings.absence switch of Settings > Interface (0.15.4120).'}
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [kind, from_date, to_date, overlap_from, overlap_to, message]
+            properties:
+              kind: {type: string, enum: [absent]}
+              from_date: {type: string, format: date}
+              to_date: {type: string, format: date}
+              overlap_from: {type: string, format: date}
+              overlap_to: {type: string, format: date}
+              message: {type: string}
     LinkTriggerInput:
       type: object
       required: [register_key, field_code, source_field, target_field, reason]

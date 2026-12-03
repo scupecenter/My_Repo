@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, ClipboardCopy, Download, FileSpreadsheet, ListPlus, Lock, LockOpen, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { AbsenceAssignWarning } from '@/components/AbsenceAssignWarning';
 import { RequiredMark } from '@/components/RequiredMark';
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -263,7 +264,7 @@ export function DailyPlan() {
           <p className="mt-2 text-sm text-mute">{t('dailyPlan.import_note')}</p>
         </FormDialog>
       )}
-      {edit && <RowDialog row={edit} tab={tab} onClose={() => setEdit(null)} busy={ops.save.isPending} error={ops.save.isError ? errText(ops.save.error, t) : null}
+      {edit && <RowDialog row={edit} tab={tab} date={shownDate} onClose={() => setEdit(null)} busy={ops.save.isPending} error={ops.save.isError ? errText(ops.save.error, t) : null}
         onSave={(body) => { const p = planOf(edit.region_id); if (p) ops.save.mutate({ date: shownDate, region: edit.region_id, site: edit.site_id, version: p.version, body }, { onSuccess: () => { setEdit(null); toast(t('dailyPlan.saved')); } }); }} />}
       {adding && <AddDialog plans={plans.filter((p) => p.can_edit)} name={regionName} onClose={() => setAdding(false)} busy={ops.add.isPending} error={ops.add.isError ? errText(ops.add.error, t) : null}
         onAdd={(region, code) => { const p = planOf(region); if (p) ops.add.mutate({ date: shownDate, region, version: p.version, site_code: code }, { onSuccess: () => { setAdding(false); toast(t('dailyPlan.added')); } }); }} />}
@@ -290,8 +291,8 @@ export function DailyPlan() {
 }
 
 /** The manual values of a row: each auto-filled column (empty = back to the auto value), Reason and Remark. */
-function RowDialog({ row, tab, onClose, onSave, busy, error }: {
-  row: DailyPlanRow; tab: DailyPlanTab; onClose: () => void; onSave: (body: DailyPlanRowInput) => void; busy: boolean; error: string | null;
+function RowDialog({ row, tab, date, onClose, onSave, busy, error }: {
+  row: DailyPlanRow; tab: DailyPlanTab; date: string; onClose: () => void; onSave: (body: DailyPlanRowInput) => void; busy: boolean; error: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const vals = row.values as Record<string, string | null | undefined>;
@@ -367,6 +368,7 @@ function RowDialog({ row, tab, onClose, onSave, busy, error }: {
         </label>
         <div className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.assignee')}
           <div className="mt-1 font-normal"><PeoplePicker id="daily-plan-assignee" single value={assignee} onChange={setAssignee} /></div>
+          <AbsenceAssignWarning userId={assignee[0]?.id ?? null} from={date} to={date} testid="daily-plan-absence-warning" />
         </div>
         <label className="text-sm font-semibold sm:col-span-2">{t('dailyPlan.col.remark')}
           <textarea className="input mt-1 min-h-12 font-normal" data-testid="daily-plan-field-remark" value={remark} onChange={(e) => setRemark(e.target.value)} />
