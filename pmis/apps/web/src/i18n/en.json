@@ -707,6 +707,7 @@
     "action_forbidden": "You are not allowed to do this.",
     "step_up_required": "Re-authentication was not completed.",
     "confirmation_mismatch": "The typed confirmation does not match.",
+    "bundle_signature_invalid": "The bundle signature is missing or does not match the key of this environment. Nothing was imported.",
     "delegate_forbidden": "Only a System Admin acting without delegation may change this.",
     "note_required": "A note is required.",
     "invalid_transition": "This action does not fit the task's current state or level.",
@@ -9821,6 +9822,9 @@
     "save": "Save"
   },
   "settingsTransfer": {
+    "sig_valid": "The bundle signature matches the key of this environment.",
+    "sig_invalid": "The bundle signature does not match the key of this environment. The import is refused.",
+    "sig_unsigned": "This environment checks bundle signatures and this bundle is not signed. The import is refused.",
     "export_title": "Export the settings",
     "export_note": "One JSON file with every setting of this environment. Sign-in, MFA and Security-tab settings are never in the file.",
     "export_btn": "Download the bundle",

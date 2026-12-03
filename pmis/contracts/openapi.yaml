@@ -8,6 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2784 (2026-12-03): the settings bundle can be signed (item 24, no migration, no table). Optional environment key `SETTINGS_BUNDLE_SIGNING_KEY` (32+ characters, a separate secret from `LOG_HMAC_KEY`, never in a bundle). Set: `GET /settings/transfer/export` adds `signature` (HMAC-SHA256 over the canonical JSON of the bundle without it), `POST /settings/transfer/preview` returns `signature` (`valid`, `invalid`, `unsigned`) and `POST /settings/transfer/import` answers 422 `bundle_signature_invalid` for an unsigned or wrongly signed bundle and writes nothing. Not set: unchanged (`not_required`). Additive.
     - 0.15.2783 (2026-12-03): settings review item 24, the settings bundle between environments (migration 2783, mirror `db/sql/2783_settings_transfer.sql`). Additive. `GET /settings/transfer/export` downloads every setting as one JSON bundle, `POST /settings/transfer/preview` diffs a bundle without writing, `POST /settings/transfer/import` applies it (reason, explicit confirm, one audit row per key). Permission key `settings.transfer`, a System Admin acting without delegation; the sign-in, MFA and Security-tab keys are excluded. Functions `settings_transfer_excluded`, `settings_transfer_diff`, `settings_transfer_export_json`, `settings_transfer_preview_json`, `admin_import_settings`. No table or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -26958,6 +26959,7 @@ components:
         - scope_changed
         - thumbnail_unsupported
         - thumbnails_unavailable
+        - bundle_signature_invalid
     PageEnvelope:
       type: object
       required: [items, page]
@@ -35992,6 +35994,13 @@ components:
         kind: { type: string, enum: [pmis-settings-bundle] }
         version: { type: integer, enum: [1] }
         exported_at: { type: string, format: date-time }
+        signature:
+          description: '0.15.2784. Present when the exporting environment holds SETTINGS_BUNDLE_SIGNING_KEY.'
+          type: object
+          required: [alg, value]
+          properties:
+            alg: { type: string, enum: [HMAC-SHA256] }
+            value: { type: string, pattern: '^[0-9a-f]{64}$' }
         settings:
           type: array
           maxItems: 500
@@ -36022,6 +36031,10 @@ components:
       type: object
       required: [items, counts]
       properties:
+        signature:
+          description: '0.15.2784. Preview only. `not_required` when this environment holds no signing key; otherwise the check of the bundle signature.'
+          type: string
+          enum: [not_required, valid, invalid, unsigned]
         items:
           type: array
           items:

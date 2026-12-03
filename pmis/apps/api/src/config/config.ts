@@ -12,6 +12,8 @@ const schema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   COOKIE_SECURE: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   LOG_HMAC_KEY: z.string().min(16, 'LOG_HMAC_KEY must be at least 16 characters'),
+  // Optional (contract 0.15.2784): signs the settings bundle on export and is required to verify it on import. Same value in both environments; a separate secret from LOG_HMAC_KEY. Absent = bundles are not signed and not checked.
+  SETTINGS_BUNDLE_SIGNING_KEY: z.string().min(32, 'SETTINGS_BUNDLE_SIGNING_KEY must be at least 32 characters').optional(),
   // 32 bytes (64 hex characters or base64): AES-256-GCM key for the TOTP secrets and base of the recovery-code hash key. Generate: openssl rand -hex 32
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
@@ -111,6 +113,8 @@ export interface AppConfig {
   host: string;
   cookieSecure: boolean;
   logHmacKey: string;
+  /** SETTINGS_BUNDLE_SIGNING_KEY (optional, 32+ characters): signs and verifies the settings bundle (contract 0.15.2784). */
+  settingsBundleKey?: string;
   /** Raw text of TOTP_ENC_KEY (validated: 32 bytes). */
   totpEncKey: string;
   /** PMIS_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
@@ -226,6 +230,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     host: v.HOST,
     cookieSecure: v.COOKIE_SECURE,
     logHmacKey: v.LOG_HMAC_KEY,
+    settingsBundleKey: v.SETTINGS_BUNDLE_SIGNING_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
     contextKey: v.PMIS_CONTEXT_KEY.trim(),
     jobsEnabled: v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true',

@@ -102,6 +102,11 @@ export function SettingsTransfer() {
             <p className="text-sm" data-testid="tr-counts">
               {t("settingsTransfer.counts", { changed: counts.changed, added: counts.added, unchanged: counts.unchanged, excluded: counts.excluded })}
             </p>
+            {diff.signature && diff.signature !== "not_required" && (
+              <p role={diff.signature === "valid" ? undefined : "alert"} className={`text-sm ${diff.signature === "valid" ? "text-mute" : "text-lateInk"}`} data-testid="tr-signature">
+                {t(`settingsTransfer.sig_${diff.signature}`)}
+              </p>
+            )}
             {shown.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -127,7 +132,7 @@ export function SettingsTransfer() {
               {t("settingsTransfer.confirm_label")}
             </label>
             <div>
-              <button type="button" className="btn btn-accent" data-testid="tr-import" disabled={!confirm || writable === 0 || imp.isPending} onClick={() => setOpen(true)}>
+              <button type="button" className="btn btn-accent" data-testid="tr-import" disabled={!confirm || writable === 0 || imp.isPending || diff.signature === "invalid" || diff.signature === "unsigned"} onClick={() => setOpen(true)}>
                 {t("settingsTransfer.import_btn", { count: writable })}
               </button>
             </div>
