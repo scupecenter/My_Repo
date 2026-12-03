@@ -26493,6 +26493,49 @@ components:
       enum: [yes, na, null]
 
     # ---------------------------------------------------------- auth / me
+    SerialLookup:
+      type: object
+      description: '0.15.1497. One serial: its status, its history and its Tools & Equipment record.'
+      required: [serial_no, state, item, history]
+      properties:
+        serial_no: { type: string }
+        state: { type: string, enum: [in_stock, issued, faulty, scrapped, returned_to_supplier, other], description: 'The stored status in the words of the serial control: In Stock, Dispatched = issued, Returned = faulty (quarantine), Written Off = scrapped.' }
+        status: { type: [string, 'null'], description: 'The stored status text.' }
+        item: { type: object, required: [id, code, name], properties: { id: { type: string, format: uuid }, code: { type: string }, name: { type: string } } }
+        site_code: { type: [string, 'null'] }
+        pl_invoice_no: { type: [string, 'null'] }
+        dn_no: { type: [string, 'null'] }
+        rn_no: { type: [string, 'null'] }
+        return_condition: { type: [string, 'null'] }
+        dispatch_date: { type: [string, 'null'], format: date }
+        history:
+          type: array
+          description: 'Every document that is not cancelled and names the serial, oldest first. A pending document is listed with its pending status.'
+          items:
+            type: object
+            required: [movement_id, kind, status, at]
+            properties:
+              movement_id: { type: string, format: uuid }
+              record_type: { type: [string, 'null'] }
+              kind: { type: string }
+              status: { type: string, enum: [pending, posted] }
+              doc_no: { type: [string, 'null'] }
+              site_code: { type: [string, 'null'] }
+              condition: { type: [string, 'null'] }
+              at: { type: string, format: date-time }
+        equipment:
+          description: 'The current Tools & Equipment record with the same Serial No., null when none or when the caller cannot see that register.'
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [record_id]
+              properties:
+                record_id: { type: string, format: uuid }
+                equipment_no: { type: [string, 'null'] }
+                site_id: { type: [string, 'null'], format: uuid }
+                site_code: { type: [string, 'null'] }
+                next_due_date: { type: [string, 'null'], format: date }
+                custodian: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     Session:
       type: object
       required: [authenticated, csrf_token]
@@ -27155,6 +27198,28 @@ components:
       properties:
         code: { type: string, description: 'Stable milestone code.' }
         state: { type: string, enum: [done, current, late, na, planned, not_in_workflow] }
+    StockMovementLot:
+      type: object
+      description: '0.15.1510. One lot of a movement line.'
+      required: [lot_no, qty]
+      properties:
+        lot_no: { type: string, minLength: 1, maxLength: 60 }
+        expiry_date: { type: [string, 'null'], format: date }
+        qty: { type: number, exclusiveMinimum: 0 }
+    StoreStockRow:
+      type: object
+      description: '0.15.1594. Stock of one item in one store.'
+      required: [item_id, item_code, item_name, store_id, on_hand, reserved, available]
+      properties:
+        item_id: {type: string, format: uuid}
+        item_code: {type: string}
+        item_name: {type: string}
+        uom: {type: [string, 'null']}
+        store_id: {type: [string, 'null'], format: uuid}
+        store_code: {type: [string, 'null']}
+        on_hand: {type: number}
+        reserved: {type: number}
+        available: {type: number}
     Stream:
       type: object
       required: [code, name_en, sort_order]
@@ -31335,6 +31400,23 @@ components:
         tentative_counted: { type: boolean, description: '0.12.0 (D4b). Tentative dates count as holidays now; the affected due dates carry a "tentative date" badge.' }
         official_confirmed_at: { type: [string, 'null'], format: date-time, description: '0.14.2 (Q440). When the official calendar was confirmed; null while it is not confirmed (or when the setting was set in the database).' }
         official_confirmed_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }], description: '0.14.2 (Q440). Who confirmed it; null while it is not confirmed.' }
+    WarehouseValuation:
+      type: object
+      description: '0.15.1497. The warehouse valuation setting (`warehouse.valuation`, migration 1497).'
+      required: [enabled, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    WarehouseValuationInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
     WeekendDaysRequest:
       allOf:
         - $ref: '#/components/schemas/WithReason'
@@ -32391,6 +32473,23 @@ components:
         po_wo_date: { type: string, format: date }
         order_status: { type: string }
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
+    WarehouseLots:
+      type: object
+      description: '0.15.1510. The warehouse lots option (setting `warehouse.lots`, migration 1510). Off by default.'
+      required: [enabled, version, can_edit]
+      properties:
+        enabled: { type: boolean, description: 'false (default): no lots anywhere. true: a receipt line and a delivery note line may carry lots, the stock is read per lot and the expiry radar notices lots.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean, description: A System Admin only. }
+    WarehouseLotsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [enabled]
+          properties:
+            enabled: { type: boolean }
     WarehouseOrderOption:
       type: object
       description: '0.15.91. An approved, active Procurement order a warehouse receipt may name.'
@@ -33659,6 +33758,20 @@ components:
                 recommended: { type: boolean }
           updated_at: { type: [string, 'null'], format: date-time }
           updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    LotLevel:
+      type: object
+      description: '0.15.1510. The stock of one lot of an item.'
+      required: [item_id, item_code, item_name, lot_no, on_hand, reserved, available]
+      properties:
+        item_id: { type: string, format: uuid }
+        item_code: { type: string }
+        item_name: { type: string }
+        uom: { type: [string, 'null'] }
+        lot_no: { type: string }
+        expiry_date: { type: [string, 'null'], format: date }
+        on_hand: { type: number, description: 'Posted receipts of the lot minus posted delivery notes.' }
+        reserved: { type: number, description: 'Pending delivery notes naming the lot.' }
+        available: { type: number }
     MailNotificationKinds:
       type: object
       description: '0.14.2 (Q441). The setting `mail.notification_kinds` and the kinds it may name.'
