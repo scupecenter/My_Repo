@@ -4227,11 +4227,11 @@
     "index": {
       "na": "not available",
       "spi": {
-        "name": "SPI",
+        "name": "Progress vs plan index",
         "ahead": "Ahead of plan",
         "on": "On plan",
         "behind": "Behind plan",
-        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
+        "explain": "Progress divided by planned progress at today's date (same items and weights). Short form: SPI. Above 1 = ahead of plan, below 1 = behind plan.",
         "unavailable": "No plan is set for this scope, so the index cannot be worked out."
       },
       "cpi": {

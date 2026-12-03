@@ -1735,7 +1735,7 @@ export function Dashboard() {
                             ? t("dash.kpi.na")
                             : pct(ps.planned_pct)}
                         </span>
-                        <IndexReading kind="spi" value={spiValue} tone={spiTone ? RAG_CLASS[spiTone] : ""} testid="dash-spi" />
+                        <IndexReading kind="spi" value={spiValue} tone={spiTone ? RAG_CLASS[spiTone] : ""} testid="dash-spi" hint={t("dash.kpi.not_evm")} />
                       </div>
                       <div className="my-3">
                         <Bar

@@ -13,6 +13,7 @@ export function IndexReading({
   overrides,
   className = "",
   digits = 2,
+  hint,
 }: {
   kind: IndexKind;
   value: number | string | null | undefined;
@@ -22,13 +23,15 @@ export function IndexReading({
   className?: string;
   /** decimals of the value (the S-curve card has always shown three) */
   digits?: number;
+  /** a short extra tooltip on the whole reading (the owner wording: not an EVM SPI) */
+  hint?: string;
 }) {
   const { t } = useTranslation();
   const n = value === null || value === undefined || value === "" ? null : Number(value);
   const band = indexBand(n);
   const explain = indexExplain(kind, t, overrides);
   return (
-    <span className={`inline-flex flex-col gap-0.5 ${className}`} data-testid={testid}>
+    <span className={`inline-flex flex-col gap-0.5 ${className}`} data-testid={testid} title={hint}>
       <span className={`chip border border-line ${tone ?? ""}`} title={explain} data-band={band ?? "na"}>
         {t(`dash.index.${kind}.name`)}:{" "}
         {n === null ? (

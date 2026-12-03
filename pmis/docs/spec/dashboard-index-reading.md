@@ -8,3 +8,6 @@ Ahmed (2026-11-29): an index is never a bare number. Next to the value: a short 
 - Wording: the EN/AR texts in i18n, with an override hook (`lib/indexReading.ts`, keys `spi.ahead`, `spi.explain`, ...). The Settings page that stores the typed wording is the next PR (needs a guarded setting).
 - The band edges 0.95 and 1.05 are constants for now (made settings with the wording). Colours still follow the RAG thresholds of Settings > Dashboard.
 - Web only, no API, no migration, no permission change.
+
+## Label (owner answer Q177, restored)
+The Status card shows the label "Progress vs plan index" (Arabic: مؤشر الإنجاز مقابل الخطة), not "SPI". "SPI" stays as the short form inside the tooltip and the explanation, and the whole reading keeps the tooltip "not an EVM SPI". CPI keeps its name.
