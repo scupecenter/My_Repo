@@ -9265,7 +9265,6 @@
     "title": "Review of the plan, {{region}}, {{date}}",
     "done": "Saved."
   },
-  "whatsnew": {"title": "New:", "dismiss": "Got it", "register_traits": "drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to import rows from the template."},
   "siteMerge": {
     "clashes": "Rows both sites have",
     "clashes_note": "The default winner is the row with progress. When both have progress, pick the winner yourself or another method. Nothing is deleted: the losing row stays on the hidden duplicate.",
