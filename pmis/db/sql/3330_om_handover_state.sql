@@ -23,9 +23,9 @@ $$;
 CREATE OR REPLACE FUNCTION reg_handover_calc(d jsonb) RETURNS jsonb
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
   WITH x AS (
-    SELECT public.site360_date(d ->> 'hoto_package_actual_date') AS h, public.site360_date(d ->> 'access_keys_handover_date') AS k,
-           public.site360_date(d ->> 'om_acceptance_date') AS acc,
-           public.site360_date(d ->> 'commissioning_power_safe_date') AS ps, public.site360_date(d ->> 'uplink_ready_date') AS up,
+    SELECT public.site_master_date(d ->> 'hoto_package_actual_date') AS h, public.site_master_date(d ->> 'access_keys_handover_date') AS k,
+           public.site_master_date(d ->> 'om_acceptance_date') AS acc,
+           public.site_master_date(d ->> 'commissioning_power_safe_date') AS ps, public.site_master_date(d ->> 'uplink_ready_date') AS up,
            nullif(btrim(coalesce(d ->> 'na_reason', '')), '') AS nar, nullif(btrim(coalesce(d ->> 'na_approved_by', '')), '') AS nab,
            (jsonb_typeof(d -> 'om_checklist') = 'array' AND jsonb_array_length(d -> 'om_checklist') > 0)
              OR (jsonb_typeof(d -> 'om_checklist') = 'string' AND btrim(d ->> 'om_checklist') <> '') AS chk
@@ -67,7 +67,7 @@ BEGIN
   SELECT greatest(coalesce(max(ord), 187), 187) + 1 INTO new_ord FROM public.master_columns;
   INSERT INTO public.master_columns (ord, letter, group_top, group_mid, name, name_ar, header, owner, is_active, display_order, value_type, is_added, is_protected, protected_reason,
                                       source_kind, source_note, version)
-  VALUES (new_ord, public.site360_col_letter(new_ord), g.group_top, mid, 'O&M Handover State', 'حالة تسليم التشغيل والصيانة', public.site360_col_header(mid, 'O&M Handover State'),
+  VALUES (new_ord, public.site_master_col_letter(new_ord), g.group_top, mid, 'O&M Handover State', 'حالة تسليم التشغيل والصيانة', public.site_master_col_header(mid, 'O&M Handover State'),
           'added', false, (SELECT coalesce(max(display_order), 0) + 1 FROM public.master_columns), 'text', true, true,
           'Derived from the Readiness & Handover record (switch handover.state); only the name can change.', 'register', 'G-11 handover state', 1);
 END $$;
