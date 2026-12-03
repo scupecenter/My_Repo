@@ -154,6 +154,7 @@ const SECURITY_FILTER_FIELDS: FF[] = [
 
 const WH_MOVEMENT_FIELDS: FF[] = [
   { key: 'doc_no', label_en: 'Document number', label_ar: 'رقم المستند', type: 'text' },
+  { key: 'region_id', label_en: 'Region', label_ar: 'المنطقة', type: 'enum', options: REGION_OPTS },
   { key: 'status', label_en: 'Status', label_ar: 'الحالة', type: 'enum', options: en(['pending', 'posted', 'cancelled']) },
   { key: 'doc_date', label_en: 'Document date', label_ar: 'تاريخ المستند', type: 'date' },
   { key: 'site_code', label_en: 'Site ID', label_ar: 'رمز الموقع', type: 'text' },

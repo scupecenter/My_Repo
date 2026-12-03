@@ -4779,7 +4779,7 @@ export interface paths {
         };
         /**
          * Health for an external monitor (no session; words only)
-         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
+         * @description For a monitor outside GSDN Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code's migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.
          */
         get: operations["getHealth"];
         put?: never;
@@ -6573,6 +6573,7 @@ export interface paths {
          * @description 0.15.89. Needs `contractors` view; rows come from tables the caller's regions let it read. A measure with fewer records than `thresholds.min_sample` is `insufficient`
          *     and never colours the contractor. Percent measures are amber at or above the amber threshold and red at or above the red one; the contract is amber when the days left
          *     to the end of the nearest active contract are at or below the amber value and red at or below the red value. `level` is the worst of the known measures. Worst first.
+         *     0.15.2002: the optional `region_id` keeps only the sites of that region in the site-based counts (issues, snags, quality, orders); it only narrows.
          */
         get: operations["getContractorPerformance"];
         put?: never;
@@ -28610,6 +28611,21 @@ export interface components {
             checks: {
                 /** @enum {string} */
                 database: "ok" | "down";
+                /**
+                 * @description The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).
+                 * @enum {string}
+                 */
+                migrations: "ok" | "behind" | "unmanaged" | "unknown";
+                /**
+                 * @description The document store is writable (local disk) or the bucket answers (S3).
+                 * @enum {string}
+                 */
+                storage: "ok" | "failing" | "unknown";
+                /**
+                 * @description A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.
+                 * @enum {string}
+                 */
+                pdf: "ok" | "missing" | "unknown";
                 /** @enum {string} */
                 mail: "ok" | "disabled" | "unverified" | "failing" | "unknown";
                 /** @enum {string} */
@@ -42792,7 +42808,9 @@ export interface operations {
     };
     getContractorPerformance: {
         parameters: {
-            query?: never;
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -51311,6 +51329,10 @@ export interface operations {
                 filter?: components["parameters"]["FilterTree"];
                 site_id?: string;
                 region_id?: components["schemas"]["RegionId"];
+                /** @description 0.15.1053. Only records whose site is in this cluster (a dashboard card link keeps the dashboard cluster). Only narrows; visibility is unchanged. */
+                cluster_code?: string;
+                /** @description 0.15.1053. Only records whose site is in one of these project phases (comma-separated, as the dashboard phase filter). Only narrows; visibility is unchanged. */
+                project_phase?: string;
                 state?: components["schemas"]["RegisterRecordState"];
                 record_type?: string;
                 /** @description 0.15.240: only records whose intake triage is in this state (triage-enabled registers). */

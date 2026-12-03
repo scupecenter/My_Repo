@@ -1,9 +1,10 @@
 import { Check, Clock, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useApprovals, useBulk, useDecide, useMe } from '@/api/hooks';
+import { useRegions } from '@/api/sites';
 import { useDelegations } from '@/api/admin';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
@@ -47,7 +48,7 @@ function StandInPrompt({ waiting }: { waiting: number }) {
 }
 
 export function Approvals() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const [tab, setTab] = useState<(typeof TABS)[number]>('all');
   const [q, setQ] = useState('');
@@ -58,6 +59,13 @@ export function Approvals() {
   const [colours, setColours] = useState<string[]>([]);
   const [stale, setStale] = useState(false);
   const [sort, setSort] = useState<TimingSort>('');
+  // DB item 8 (part 3): the dashboard card link carries its region as `?region_id=`; the inbox keeps the waiting tasks of that region and the chip removes the filter.
+  const [sp0] = useSearchParams();
+  const [regionChip, setRegionChip] = useState<number | null>(() => {
+    const v = sp0.get('region_id');
+    return v !== null && /^[1-7]$/.test(v) ? Number(v) : null;
+  });
+  const regions = useRegions();
   // W8: the + Filter tree (tasks-board whitelist) goes to the server with the search; the Display options are per user (screen approvals)
   const [adv, setAdv] = useState('');
   const advTree = decodeFilter(adv);
@@ -65,7 +73,7 @@ export function Approvals() {
   const list = useApprovals(tab, q, { colours, stale, filter: adv || undefined });
   const decide = useDecide();
   const bulk = useBulk();
-  const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task);
+  const items = sortByTiming(list.data?.items ?? [], sort, (i) => i.task).filter((i) => regionChip === null || i.task.region_id === regionChip);
   const current = items.find((i) => i.task.id === sel) ?? null;
 
   const onError = (e: unknown) => { const m = taskErrorMessage(t, e); if (m) toast(m, 'err'); };
@@ -119,6 +127,12 @@ export function Approvals() {
             ))}
           </div>
           <div role="toolbar" aria-label={t('timing.filters')} className="flex flex-wrap items-center gap-2 p-2 ms-auto" data-testid="approvals-timing">
+            {regionChip !== null && (
+              <span className="chip bg-card2" data-testid="approvals-region-chip">
+                {t('approvals.region_chip', { name: (regions.data ?? []).map((r) => (r.id === regionChip ? (i18n.language === 'ar' && r.name_ar ? r.name_ar : r.name_en) : '')).join('') || String(regionChip) })}{' '}
+                <button type="button" className="underline" aria-label={t('common.remove')} data-testid="approvals-region-clear" onClick={() => setRegionChip(null)}>×</button>
+              </span>
+            )}
             {COLOURS.map((c) => <QuickFilter key={c} testid={`approvals-colour-${c}`} on={colours.includes(c)} onClick={() => setColours((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{t(`timing.filter_${c}`)}</QuickFilter>)}
             <QuickFilter testid="approvals-stale" on={stale} onClick={() => setStale((x) => !x)}>{t('timing.filter_stale')}</QuickFilter>
             <label className="ms-auto flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
