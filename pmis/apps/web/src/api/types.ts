@@ -344,3 +344,4 @@ export interface AiCallRow {
   user: { id: string; display_name: string; employee_id: string | null } | null;
   prompt_text: string | null; response_text: string | null;
 }
+export type SiteCompare = S['SiteCompare'];
