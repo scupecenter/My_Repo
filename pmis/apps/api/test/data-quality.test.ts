@@ -44,3 +44,30 @@ describe('data quality settings (0476)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('settings reference health (4080)', () => {
+  it('returns a list of area, ref and problem only, and writes nothing', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const before = (await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n;
+    const rows = (await db.query('SELECT settings_reference_health() AS j')).rows[0].j as { area: string; ref: string; problem: string }[];
+    expect(Array.isArray(rows)).toBe(true);
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['area', 'problem', 'ref']);
+    expect((await db.query('SELECT count(*)::int AS n FROM audit_log')).rows[0].n).toBe(before);
+    await db.query('ROLLBACK');
+  });
+
+  it('reports an active link fill whose target field is gone, and an inactive one is left alone', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const lnk = (await db.query(`SELECT register_key, field_code FROM register_links WHERE is_active ORDER BY register_key, field_code LIMIT 1`)).rows[0];
+    expect(lnk).toBeTruthy();
+    const count = async () => ((await db.query('SELECT settings_reference_health() AS j')).rows[0].j as { area: string; problem: string }[]).filter((r) => r.area === 'link_fill').length;
+    const before = await count();
+    await db.query(`INSERT INTO register_link_fills (register_key, link_field, target_field, source_field, is_active) VALUES ($1, $2, 'no_such_target', 'no_such_source', false)`, [lnk.register_key, lnk.field_code]);
+    expect(await count()).toBe(before);                                     // inactive: not checked
+    await db.query(`UPDATE register_link_fills SET is_active = true WHERE target_field = 'no_such_target'`);
+    expect(await count()).toBe(before + 2);                                 // source and target missing
+    await db.query('ROLLBACK');
+  });
+});
