@@ -3,9 +3,8 @@ import { ArrowRight, Check, Send, ShieldCheck, Trash2, Undo2 } from 'lucide-reac
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useImportUndoPlan, useParseJob, useRegisterDefs, useSubmitBatch, useUndoImportBatch, type ImportUndoResult } from '@/api/registers';
+import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useImportUndoPlan, useParseJob, useRegisterDefs, useSubmitBatch, useUndoBatch, useUndoImportBatch, type ImportUndoResult } from '@/api/registers';
 import { useUiFeatures } from '@/api/uiFeatures';
-import { downloadErrorReport, useBatch, useBatches, useBatchRows, useDecideBatch, useParseJob, useRegisterDefs, useUndoBatch, useSubmitBatch } from '@/api/registers';
 import { batchPath, type ImportBatch, type ImportBatchOutcome, type ImportRow, type RegisterDefinition } from '@/api/types';
 import { batchTotals, BatchProgress } from '@/components/BatchProgress';
 import { BatchEmpty, BatchKpiCards, BatchSkeleton, BatchStepper, BatchToolbar, filterRows, searchRows, SelectionBar, sortRows, type BatchShow, type BatchSort } from '@/components/BatchReview';
