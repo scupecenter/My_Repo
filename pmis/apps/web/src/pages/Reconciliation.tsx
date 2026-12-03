@@ -389,7 +389,7 @@ function ApplyDialog({ run, reapply = false, onClose }: { run: MasterImportRun; 
           <fieldset className="space-y-1 text-sm">
             <legend className="font-semibold">{t('mi.mode')}</legend>
             {(['submit', 'draft'] as const).map((m) => (
-              <label key={m} className="flex items-center gap-2"><input type="radio" name="mi-mode" value={m} data-testid={`mi-mode-${m}`} checked={mode === m} disabled={reapplyMode && m === 'draft'} onChange={() => setMode(m)} />{t(`mi.mode_${m}`)}</label>
+              <label key={m} className="flex items-center gap-2"><PlainInput type="radio" code="field" value={(mode === m) ? 'true' : ''} onChange={() => setMode(m)} disabled={reapplyMode && m === 'draft'} extra={{ name: "mi-mode", testid: `mi-mode-${m}` }} />{t(`mi.mode_${m}`)}</label>
             ))}
           </fieldset>
           {offer && <HistoricalLoadOption waiver={offer} value={hist} onChange={setHist} testid="hl" />}

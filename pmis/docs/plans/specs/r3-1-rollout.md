@@ -1,6 +1,6 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 5, Pages). Remaining: 259 files, 1116 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 5, Pages). Remaining: 257 files, 1094 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
@@ -129,42 +129,40 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/studio/Studio.tsx`: 1
 - `pages/settings/studio/StudioClosing.tsx`: 1
 
-### Pages (44 files, 117 controls)
+### Pages (42 files, 95 controls)
 
-- `pages/Warehouse.tsx`: 12
 - `pages/Register.tsx`: 10
-- `pages/Profile.tsx`: 8
-- `pages/StatusUpdates.tsx`: 6
-- `pages/WarehouseLogistics.tsx`: 6
-- `pages/Reconciliation.tsx`: 5
+- `pages/Warehouse.tsx`: 10
+- `pages/Profile.tsx`: 6
 - `pages/Dashboard.tsx`: 4
-- `pages/Users.tsx`: 4
-- `pages/Approvals.tsx`: 3
-- `pages/CompaniesOnboarding.tsx`: 3
-- `pages/Delegation.tsx`: 3
+- `pages/Reconciliation.tsx`: 4
+- `pages/StatusUpdates.tsx`: 4
 - `pages/Field.tsx`: 3
 - `pages/Templates.tsx`: 3
-- `pages/UserDetail.tsx`: 3
+- `pages/WarehouseLogistics.tsx`: 3
 - `pages/library/Forms.tsx`: 3
 - `pages/logs/SystemLog.tsx`: 3
 - `pages/AsBuiltItems.tsx`: 2
+- `pages/CompaniesOnboarding.tsx`: 2
 - `pages/InviteAccept.tsx`: 2
-- `pages/Login.tsx`: 2
 - `pages/Matrix.tsx`: 2
 - `pages/NewSite.tsx`: 2
-- `pages/RegisterBatch.tsx`: 2
 - `pages/SecurityLog.tsx`: 2
 - `pages/Sites.tsx`: 2
 - `pages/TemplateMapping.tsx`: 2
+- `pages/UserDetail.tsx`: 2
+- `pages/Users.tsx`: 2
 - `pages/library/Media.tsx`: 2
 - `pages/AnnouncementResults.tsx`: 1
+- `pages/Approvals.tsx`: 1
 - `pages/Assignments.tsx`: 1
 - `pages/Capacity.tsx`: 1
 - `pages/ChangePassword.tsx`: 1
-- `pages/EmployeeId.tsx`: 1
+- `pages/Delegation.tsx`: 1
 - `pages/ForgotPassword.tsx`: 1
 - `pages/Inbox.tsx`: 1
 - `pages/IntakeReview.tsx`: 1
+- `pages/Login.tsx`: 1
 - `pages/MyLabels.tsx`: 1
 - `pages/OnlineNow.tsx`: 1
 - `pages/Profiles.tsx`: 1

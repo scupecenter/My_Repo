@@ -57,7 +57,7 @@ function ActDialog({ act, onClose }: { act: Act; onClose: () => void }) {
         <div className="space-y-2">
           <p role="alert" className="rounded-md bg-lateBg p-2 text-sm text-lateInk" data-testid="user-purge-warning">{t('users.purge_warning')}</p>
           <label htmlFor="user-purge-confirm" className="text-sm font-semibold">{t('users.purge_confirm_label', { value: expected })}</label>
-          <input id="user-purge-confirm" data-testid="user-purge-confirm" dir="ltr" autoComplete="off" className="input mono mt-1" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <PlainInput type="text" code="user-purge-confirm" value={confirm} onChange={(nv) => setConfirm(nv)} extra={{ id: "user-purge-confirm", testid: "user-purge-confirm", dir: "ltr", autoComplete: "off", className: "input mono mt-1" }} />
         </div>
       )}
     </FormDialog>
@@ -247,7 +247,7 @@ export function Users() {
           <tbody data-testid="users-list">
             {items.map((u) => (
               <tr key={u.id} className="border-b border-line hover:bg-hover" data-testid={`user-row-${u.employee_id ?? u.id}`}>
-                <td className="p-2"><input type="checkbox" aria-label={t('users.select', { name: u.display_name })} data-testid={`user-select-${u.employee_id ?? u.id}`} checked={!!sel[u.id]} onChange={() => toggle(u)} /></td>
+                <td className="p-2"><PlainInput type="yes_no" code="field" value={(sel[u.id]) ? 'true' : ''} onChange={() => toggle(u)} extra={{ 'aria-label': t('users.select', { name: u.display_name }), testid: `user-select-${u.employee_id ?? u.id}` }} /></td>
                 <td className="p-2"><span className="inline-flex items-baseline gap-1">{u.display_name}{u.employee_id && <IdBadge employeeId={u.employee_id} />}</span></td>
                 <td className="p-2 text-mute" dir="ltr">{u.email}</td>
                 <td className="p-2" data-testid={`user-dept-${u.employee_id ?? u.id}`}>{u.department ? (ar && u.department.name_ar) || u.department.name_en : <span className="text-mute">—</span>}</td>

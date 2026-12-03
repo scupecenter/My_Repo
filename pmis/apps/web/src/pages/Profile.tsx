@@ -477,7 +477,7 @@ function EmailVerify({ pending }: { pending: NonNullable<MyProfile['email_change
     <form onSubmit={submit} className="space-y-2" noValidate data-testid="pf-email-verify-form">
       <p>{t('profile.email_code_note')}</p>
       <label className="block font-semibold" htmlFor="pf-email-code">{t('profile.email_code')}</label>
-      <input id="pf-email-code" data-testid="pf-email-code" className="input mono" dir="ltr" autoComplete="one-time-code" placeholder="XXXX-XXXX" maxLength={16} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+      <PlainInput type="text" code="pf-email-code" value={code} onChange={(nv) => setCode(nv.toUpperCase())} extra={{ id: "pf-email-code", testid: "pf-email-code", className: "input mono", dir: "ltr", autoComplete: "one-time-code", placeholder: "XXXX-XXXX", maxLength: 16 }} />
       <Err id="pf-email-code-error" msg={err ?? (resend.isError ? errText(resend.error, t) : null)} />
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn-accent" data-testid="pf-email-verify" disabled={!ready || verify.isPending}>{t('profile.email_verify')}</button>
@@ -700,7 +700,7 @@ function SelfDisable({ onDone }: { onDone: () => void }) {
       {recovery
         ? <div>
             <label className="block text-sm font-semibold" htmlFor="pf-tf-recovery">{t('twoFactor.recovery_label')}</label>
-            <input id="pf-tf-recovery" data-testid="pf-tf-recovery" className="input mono mt-1" dir="ltr" autoComplete="off" placeholder="XXXXX-XXXXX" value={rc} onChange={(e) => setRc(e.target.value)} />
+            <PlainInput type="text" code="pf-tf-recovery" value={rc} onChange={(nv) => setRc(nv)} extra={{ id: "pf-tf-recovery", testid: "pf-tf-recovery", className: "input mono mt-1", dir: "ltr", autoComplete: "off", placeholder: "XXXXX-XXXXX" }} />
           </div>
         : <CodeField id="pf-tf-off-code" value={code} onChange={setCode} />}
       <button type="button" className="text-sm text-accent underline" data-testid="pf-tf-toggle" onClick={() => setRecovery(!recovery)}>{recovery ? t('twoFactor.use_code') : t('twoFactor.use_recovery')}</button>

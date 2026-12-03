@@ -208,8 +208,7 @@ function Items() {
                 {f.rules.map((r, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`wh-f-rule-${i}`}>
                     <span className="min-w-28">{r.need_unit}</span>
-                    <input type="number" min={0} step="any" className="input w-24" aria-label={`${t('wh.need')} ${r.need_unit}`} data-testid={`wh-f-rule-qty-${i}`} value={r.quantity ?? ''}
-                      onChange={(e) => setRule(i, { quantity: e.target.value === '' ? null : Number(e.target.value) })} />
+                    <PlainInput type="number" code="field" value={String(r.quantity ?? '')} onChange={(nv) => setRule(i, { quantity: nv === '' ? null : Number(nv) })} extra={{ min: 0, step: "any", className: "input w-24", 'aria-label': `${t('wh.need')} ${r.need_unit}`, testid: `wh-f-rule-qty-${i}` }} />
                     <select className="input w-auto" aria-label={t('wh.status')} data-testid={`wh-f-rule-status-${i}`} value={r.status ?? 'pending_configuration'}
                       onChange={(e) => setRule(i, { status: e.target.value as Rule['status'] })}>
                       {['confirmed', 'pending_configuration'].map((c) => <option key={c} value={c}>{t(`wh.rs_${c}`)}</option>)}
@@ -347,7 +346,7 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
         </select>
       </label>
       <label className="block text-sm font-semibold">{t('wh.qx_qty')}
-        <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-qx-qty" value={qty} onChange={(e) => setQty(e.target.value)} />
+        <PlainInput type="number" code="wh-qx-qty" value={String((qty) ?? '')} onChange={(nv) => setQty(nv)} extra={{ min: 0, step: "any", className: "input mt-1 font-normal", testid: "wh-qx-qty" }} />
       </label>
       <label className="block text-sm font-semibold">{t('wh.qx_serials')}
         <PlainInput type="longtext" code="wh-qx-serials" value={serials} onChange={(nv) => setSerials(nv)} extra={{ className: "input mt-1 min-h-16 font-normal", dir: "ltr", testid: "wh-qx-serials" }} />

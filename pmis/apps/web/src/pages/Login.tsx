@@ -11,6 +11,7 @@ import { CodeStep, DeviceCodeStep, EnrolFlow } from '@/components/TwoFactor';
 import { clearRememberedId, readRememberedId, writeRememberedId } from '@/lib/rememberId';
 
 import { safeNext } from '@/lib/nextPath';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
 /** Microsoft 365 sign-in stays in the code but is hidden until IT registers the app (ADR 0012). */
@@ -84,7 +85,7 @@ export function Login() {
         <PasswordField id="password" label={t('login.password')} testid="login-password" autoComplete="current-password" value={pw} onChange={setPw} />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           {showRemember ? <label className="flex cursor-pointer items-center gap-2" title={t('login.remember_hint')}>
-            <input type="checkbox" data-testid="login-remember" checked={remember} onChange={(e) => { setRemember(e.target.checked); if (!e.target.checked) clearRememberedId(); }} />
+            <PlainInput type="yes_no" code="login-remember" value={(remember) ? 'true' : ''} onChange={(nv) => { setRemember((nv === 'true')); if (!(nv === 'true')) clearRememberedId(); }} extra={{ testid: "login-remember" }} />
             {t('login.remember')}
           </label> : <span />}
           <Link to="/forgot-password" className="font-semibold text-link hover:underline" data-testid="login-forgot">{t('login.forgot')}</Link>

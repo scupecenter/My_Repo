@@ -268,14 +268,14 @@ export function RegisterBatch() {
             onReturn={() => setReturning('selected')} />
           <div className={`card overflow-x-auto ${virtual ? 'max-h-[70vh] overflow-y-auto' : ''}`} data-testid="batch-scroller" data-loaded={all.length} data-total={totalRows} onScroll={virtual ? v.onScroll : undefined}>
             <table className="w-full min-w-[820px] text-sm" data-testid="batch-table">
-              <thead className="bg-card2 text-mute"><tr>{decidingOpen && <th className="w-8 p-2"><input type="checkbox" data-testid="batch-select-all" aria-label={t('batchReview.select_all')} checked={allPicked} disabled={!pickable.length} onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((r) => r.id)))} /></th>}{['row', 'key', 'result', 'changes', 'reason', 'decision', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`batch.col_${c}`) : ''}</th>)}</tr></thead>
+              <thead className="bg-card2 text-mute"><tr>{decidingOpen && <th className="w-8 p-2"><PlainInput type="yes_no" code="batch-select-all" value={(allPicked) ? 'true' : ''} onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((r) => r.id)))} disabled={!pickable.length} extra={{ testid: "batch-select-all", 'aria-label': t('batchReview.select_all') }} /></th>}{['row', 'key', 'result', 'changes', 'reason', 'decision', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`batch.col_${c}`) : ''}</th>)}</tr></thead>
               <tbody>
                 {virtual && v.start > 0 && <tr aria-hidden style={{ height: v.start * ROW_H }} />}
                 {visible.map((r) => {
                   const canDecide = sent && (b.status === 'in_approval' || b.status === 'partially_approved') && (r.action === 'create' || r.action === 'update');
                   return (
                     <tr key={r.id} className="border-t border-line align-top" data-testid={`batch-row-${rowId(r)}`} data-action={r.action} data-decision={r.decision} data-source={r.source_ref ?? ''}>
-                      {decidingOpen && <td className="p-2">{selectable(r) ? <input type="checkbox" data-testid={`batch-select-${rowId(r)}`} aria-label={t('batchReview.select_row', { n: r.row_no })} checked={picked.has(r.id)} onChange={() => toggle(r.id)} /> : null}</td>}
+                      {decidingOpen && <td className="p-2">{selectable(r) ? <PlainInput type="yes_no" code="field" value={(picked.has(r.id)) ? 'true' : ''} onChange={() => toggle(r.id)} extra={{ testid: `batch-select-${rowId(r)}`, 'aria-label': t('batchReview.select_row', { n: r.row_no }) }} /> : null}</td>}
                       <td className="mono p-2">{r.source_ref && b.group_id ? r.source_ref : r.row_no}</td>
                       <td className="mono p-2 font-semibold">{r.key ?? '—'}</td>
                       <td className="p-2"><span className={`chip ${ACTION_TONE[r.action]}`}>{t(`batch.action_${r.action}`)}</span></td>

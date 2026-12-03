@@ -60,7 +60,7 @@ export function CompaniesOnboarding() {
               const p = progress.get(c.id), d = docs.get(c.id);
               return (
                 <tr key={c.id} data-testid={`company-row-${c.id}`} className="border-t">
-                  <td><input type="checkbox" aria-label={c.name} data-testid={`company-pick-${c.id}`} checked={picked.includes(c.id)} onChange={() => toggle(c.id)} /></td>
+                  <td><PlainInput type="yes_no" code="field" value={(picked.includes(c.id)) ? 'true' : ''} onChange={() => toggle(c.id)} extra={{ 'aria-label': c.name, testid: `company-pick-${c.id}` }} /></td>
                   <td><Link className="text-link hover:underline" to={`/companies/${c.id}`}>{c.name}</Link></td>
                   <td className="text-mute">{c.type}</td>
                   <td>{d && d.status !== 'ok' ? <span className="rounded-full bg-lateBg px-2 py-0.5 text-xs font-semibold text-lateInk">{t(`companyDocs.chip_${d.status}`, { count: d.status === 'expired' ? d.expired : d.status === 'missing' ? d.missing : d.expiring })}</span> : <span className="text-mute">—</span>}</td>

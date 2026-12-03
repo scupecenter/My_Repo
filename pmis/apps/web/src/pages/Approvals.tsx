@@ -21,6 +21,7 @@ import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, sortByT
 import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -142,7 +143,7 @@ export function Approvals() {
             </div>
           )}
           <div className="flex items-center gap-3 border-b border-line p-3" data-testid="approvals-list-header">
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="approval-select-all" checked={allChecked} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} />{t('approvals.select_all')}</label>
+            <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="approval-select-all" value={(allChecked) ? 'true' : ''} onChange={() => setChecked(allChecked ? new Set() : new Set(items.map((i) => i.task.id)))} extra={{ testid: "approval-select-all" }} />{t('approvals.select_all')}</label>
           </div>
           <ul data-testid="approvals-list" {...displayAttrs(tbl.display)}>
             {items.map((i, k) => (
@@ -150,8 +151,7 @@ export function Approvals() {
                 role="listitem" data-zebra={k % 2 ? '1' : '0'}
                 className={`flex items-center gap-3 border-b border-line ${tbl.display.density === 'compact' ? 'p-1.5' : tbl.display.density === 'normal' ? 'p-2' : 'p-3'} ${sel === i.task.id ? 'bg-openBg' : tbl.display.zebra && k % 2 ? 'bg-card2 hover:bg-hover' : 'hover:bg-hover'}`}>
                 <span data-col="rowno" className="w-6 shrink-0"><RowNo n={k + 1} /></span>
-                <input type="checkbox" aria-label={i.task.site_code} data-testid={`approval-check-${i.task.id}`} checked={checked.has(i.task.id)}
-                  onChange={() => setChecked((c) => { const n = new Set(c); if (n.has(i.task.id)) n.delete(i.task.id); else n.add(i.task.id); return n; })} />
+                <PlainInput type="yes_no" code="field" value={(checked.has(i.task.id)) ? 'true' : ''} onChange={() => setChecked((c) => { const n = new Set(c); if (n.has(i.task.id)) n.delete(i.task.id); else n.add(i.task.id); return n; })} extra={{ 'aria-label': i.task.site_code, testid: `approval-check-${i.task.id}` }} />
                 <button className="flex-1 text-start" data-testid={`approval-open-${i.task.id}`} onClick={() => setSel(i.task.id)}>
                   <div><b className="mono">{i.task.site_code}</b> {i.task.task_code} {i.task.name_en}</div>
                   <div className="text-sm text-mute">{t('approvals.entered_by')} {i.submitted_by?.display_name}</div>

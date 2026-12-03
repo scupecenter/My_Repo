@@ -68,9 +68,9 @@ export function ReorderLimits() {
       {dlg && (
         <FormDialog open onClose={() => setDlg(null)} testid="wh-rl-dialog" title={t('wh.rl_title', { item: dlg.label })} busy={save.isPending} error={err} disabled={bad} onSubmit={(r) => submit(r)}>
           <label className="block text-sm font-semibold">{t('wh.rl_level')}
-            <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-level" value={level} onChange={(e) => setLevel(e.target.value)} /></label>
+            <PlainInput type="number" code="wh-rl-level" value={String((level) ?? '')} onChange={(nv) => setLevel(nv)} extra={{ min: 0, step: "any", className: "input mt-1 font-normal", testid: "wh-rl-level" }} /></label>
           <label className="block text-sm font-semibold">{t('wh.rl_qty')}
-            <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rl-qty" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+            <PlainInput type="number" code="wh-rl-qty" value={String((qty) ?? '')} onChange={(nv) => setQty(nv)} extra={{ min: 0, step: "any", className: "input mt-1 font-normal", testid: "wh-rl-qty" }} /></label>
           {dlg.version !== undefined && <button type="button" className="btn" data-testid="wh-rl-clear" onClick={() => submit(t('wh.rl_clear_reason'), true)}>{t('wh.rl_clear')}</button>}
         </FormDialog>
       )}
@@ -131,7 +131,7 @@ export function SupplierReturns() {
               <option value="" />{items.map((s) => <option key={s.item_id} value={s.item_id}>{s.item_code} ({s.quarantine})</option>)}
             </select></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
-            <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
+            <PlainInput type="number" code="wh-rma-qty" value={String((f.qty) ?? '')} onChange={(nv) => setF({ ...f, qty: nv })} extra={{ min: 0, step: "any", className: "input mt-1 font-normal", testid: "wh-rma-qty" }} /></label>
           <label className="block text-sm font-semibold">{t('wh.rma_supplier')}
             <PlainInput type="text" code="wh-rma-supplier" value={f.supplier} onChange={(nv) => setF({ ...f, supplier: nv })} extra={{ className: "input mt-1 font-normal", maxLength: 200, testid: "wh-rma-supplier" }} /></label>
         </FormDialog>
