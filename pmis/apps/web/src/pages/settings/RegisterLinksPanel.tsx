@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue, type RegisterLinkEntry } from '@/api/registerLinks';
 import { useRegisterDefs } from '@/api/registers';
@@ -52,8 +53,9 @@ export function RegisterLinksPanel() {
         {q.data?.can_edit && <button type="button" className="btn ms-auto" data-testid="links-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button>}
       </div>
       <p className="text-sm text-mute">{t('links.note')}</p>
+      {!q.data && <QueryFallback queries={[q]} testid="links-loading" />}
       <StandardTable<RegisterLinkEntry> screen="register-links" testid="link" cols={cols} rows={links} rowId={(l) => `${l.from_register}.${l.field}`} rowTestId={(l) => `link-row-${l.from_register}-${l.field}`}
-        empty={t('tstd.empty')} exportName="register-links" noun="items" />
+        empty={t('tstd.empty')} emptyState={q.data ? <EmptyState testid="links-empty" title={t('links.empty')} hint={t('links.empty_hint')} action={q.data.can_edit ? <button type="button" className="btn" data-testid="links-empty-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button> : undefined} /> : undefined} exportName="register-links" noun="items" />
       <FormDialog inline open={dlg?.k === 'flag'} onClose={close} testid="link-flag-dialog" title={t('links.toggle_title')} error={err} busy={save.isPending}
         onSubmit={(reason) => {
           if (dlg?.k !== 'flag') return;

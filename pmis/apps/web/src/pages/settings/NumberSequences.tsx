@@ -4,7 +4,7 @@ import { useNumberSequences, useSaveNumberSequence, type SequencePatch } from '@
 import type { NumberSequence } from '@/api/types';
 import { InlinePanel } from '@/components/InlinePanel';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
-import { QueryFallback } from '@/components/States';
+import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { useMe } from '@/api/hooks';
 import { isAdmin } from '@/lib/perm';
@@ -55,7 +55,7 @@ export function NumberSequences() {
       <h2 className="font-bold">{t('seq.title')}</h2>
       <p className="text-sm text-mute">{t('seq.note')}</p>
       <StandardTable<NumberSequence> screen="number-sequences" testid="seq" cols={cols} rows={q.data} rowId={(s) => s.key} rowTestId={(s) => `seq-row-${s.key}`}
-        empty={t('tstd.empty')} exportName="number-sequences" noun="items" />
+        empty={t('tstd.empty')} emptyState={<EmptyState testid="seq-empty" title={t('seq.empty')} hint={t('seq.empty_hint')} />} exportName="number-sequences" noun="items" />
       {row && f && (
         <InlinePanel testid="seq-panel" title={t('seq.edit_title', { key: row.key })} onClose={close} busy={save.isPending} disabled={Object.keys(patch).length === 0 || badNext || f.pattern.trim() === ''}
           error={save.isError ? registerErrorMessage(t, save.error) : null}
