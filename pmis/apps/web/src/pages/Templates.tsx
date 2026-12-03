@@ -14,6 +14,7 @@ import { ExportLog } from '@/components/ExportLog';
 import { TemplateUploadDialog } from '@/components/TemplateUploadDialog';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 const STATUSES = ['validated', 'in_approval', 'partially_approved', 'approved', 'rejected', 'discarded'];
 const STREAMS = ['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE'];
@@ -51,7 +52,31 @@ export function TemplatesPage() {
   const GROUPS = ['master', 'sections', 'registers'] as const;
   const entries = GROUPS.flatMap((g) => all.filter((x) => groupOf(x) === g));
   const registers = all.filter((x) => kindOf(x) === 'register');
+  const tcols: StdCol<Template>[] = [
+    { id: 'group', label: '', w: 110, pinned: true, cell: (x) => { const g = groupOf(x); const i = entries.indexOf(x); return (i === 0 || groupOf(entries[i - 1]) !== g) ? <span className="text-xs font-bold uppercase text-mute" data-testid={`tpl-group-${g}`}>{t(`tpl.group_${g}`)}</span> : null; }, text: (x) => t(`tpl.group_${groupOf(x)}`) },
+    { id: 'name', label: t('tpl.col_name'), w: 260, cell: (x) => { const kind = kindOf(x); return <><span className="font-semibold">{nameOf(x)}</span>
+        {kind !== 'register' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tpl-kind-${x.template_id}`}>{kind === 'master' ? t('tpl.kind_master') : kind === 'sites' ? t('tpl.kind_sites') : kind === 'holidays' ? t('tpl.kind_holidays') : kind === 'list_values' ? t('tpl.kind_list_values') : kind === 'daily_plan' ? t('tpl.kind_daily_plan') : kind.startsWith('company_') ? t('tpl.kind_company') : t('tpl.kind_stream')}</span>}</>; }, text: (x) => nameOf(x) },
+    { id: 'id', label: t('tpl.col_id'), w: 150, cell: (x) => <span className="mono">{x.template_id}</span>, text: (x) => x.template_id },
+    { id: 'version', label: t('tpl.col_version'), w: 90, cell: (x) => <span className="chip bg-accentSoft text-accentText" data-testid={`tpl-version-${x.template_id}`}>v{x.current_version}</span>, text: (x) => `v${x.current_version}` },
+    { id: 'issued', label: t('tpl.col_issued'), w: 120, cell: (x) => <span className="text-mute">{dateOf(x.issued_at)}</span>, text: (x) => dateOf(x.issued_at) },
+    { id: 'actions', label: '', w: 380, multi: true, action: true, cell: (x) => { const kind = kindOf(x); return (
+        <span className="flex flex-wrap gap-1">
+          {kind === 'register' && <WhatChangedButton templateId={x.template_id} version={x.current_version} />}
+          <button className="btn px-2 py-1 text-xs" data-testid={`tpl-download-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, false)}><FileDown size={14} />{t('registers.template_download')}</button>
+          {!ownScreen(kind) && <button className="btn px-2 py-1 text-xs" data-testid={`tpl-prefill-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, true)}><FileSpreadsheet size={14} />{t('registers.template_prefill')}</button>}
+          {!ownScreen(kind) && <button className="btn px-2 py-1 text-xs" data-testid={`tpl-upload-${x.template_id}`} onClick={() => setUploadFor(x)}><FileUp size={14} />{t('registers.template_upload')}</button>}
+        </span> ); } },
+  ];
   const items: ImportBatch[] = batches.data?.items ?? [];
+  const bcols: StdCol<ImportBatch>[] = [
+    { id: 'file', label: t('tpl.col_file'), w: 260, pinned: true, cell: (b) => <>
+        <Link to={batchPath(b)} data-testid={`batch-link-${b.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold">{b.file_name}</Link>
+        {b.part_sheet && b.group_id && <span className="chip ms-2 bg-card2 text-mute" data-testid={`batch-part-${b.id}`}>{t('tpl.part', { sheet: b.part_sheet })}</span>}</>, text: (b) => b.file_name },
+    { id: 'template', label: t('tpl.col_template'), w: 200, cell: (b) => <>{tplName(b.template_id)} <span className="mono text-mute">v{b.template_version}</span></>, text: (b) => `${tplName(b.template_id)} v${b.template_version}` },
+    { id: 'status', label: t('tpl.col_status'), w: 130, cell: (b) => <span className={`chip ${TONE[b.status] ?? 'bg-lockBg text-lockInk'}`}>{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</span>, text: (b) => t(`batchStatus.${b.status}`, { defaultValue: b.status }) },
+    { id: 'rows', label: t('tpl.col_rows'), w: 260, multi: true, cell: (b) => <span className="text-mute">{t('batch.diff', { create: b.counts.create ?? 0, update: b.counts.update ?? 0, unchanged: b.counts.unchanged ?? 0 })}{!!b.counts.error && ` · ${t('batch.invalid', { count: b.counts.error })}`}{!!b.counts.held && ` · ${t('batch.held_count', { count: b.counts.held })}`}{!!b.counts.saved && ` · ${t('batch.saved_count', { count: b.counts.saved })}`}{b.mode === 'draft' && <span className="chip ms-1 bg-card2 text-mute" data-testid={`batch-draft-${b.id}`}>{t('tpl.mode_draft')}</span>}</span>, text: (b) => `${b.counts.create ?? 0}/${b.counts.update ?? 0}/${b.counts.unchanged ?? 0}` },
+    { id: 'uploaded', label: t('tpl.col_uploaded'), w: 190, cell: (b) => <span className="text-mute">{b.uploaded_by?.display_name ?? '—'} · {dateOf(b.uploaded_at)}</span>, text: (b) => `${b.uploaded_by?.display_name ?? ''} ${dateOf(b.uploaded_at)}` },
+  ];
   const tplName = (id: string) => { const x = templates.data?.find((y) => y.template_id === id); return x ? nameOf(x) : id; };
 
   return (
@@ -69,42 +94,11 @@ export function TemplatesPage() {
       </div>
       {tab === 'templates' && <section aria-labelledby="tpl-cat" className="mb-6">
         <h2 id="tpl-cat" className="mb-2 text-lg font-bold">{t('tpl.catalogue')}</h2>
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm" data-testid="tpl-table">
-            <thead className="bg-card2 text-mute"><tr>{['name', 'id', 'version', 'issued', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tpl.col_${c}`) : ''}</th>)}</tr></thead>
-            <tbody>
-              {entries.map((x, i) => {
-                const kind = kindOf(x);
-                const g = groupOf(x);
-                return (
-                  <Fragment key={x.template_id}>
-                  {(i === 0 || groupOf(entries[i - 1]) !== g) && <tr className="bg-card2" data-testid={`tpl-group-${g}`}><th colSpan={5} scope="colgroup" className="p-2 text-start text-xs font-bold uppercase text-mute">{t(`tpl.group_${g}`)}</th></tr>}
-                  <tr className="border-t border-line" data-testid={`tpl-row-${x.template_id}`} data-register={x.register_key ?? ''} data-kind={kind} data-stream={x.stream ?? ''}>
-                    <td className="p-2 font-semibold">
-                      {nameOf(x)}
-                      {kind !== 'register' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tpl-kind-${x.template_id}`}>{kind === 'master' ? t('tpl.kind_master') : kind === 'sites' ? t('tpl.kind_sites') : kind === 'holidays' ? t('tpl.kind_holidays') : kind === 'list_values' ? t('tpl.kind_list_values') : kind === 'daily_plan' ? t('tpl.kind_daily_plan') : kind.startsWith('company_') ? t('tpl.kind_company') : t('tpl.kind_stream')}</span>}
-                    </td>
-                    <td className="mono p-2">{x.template_id}</td>
-                    <td className="p-2"><span className="chip bg-accentSoft text-accentText" data-testid={`tpl-version-${x.template_id}`}>v{x.current_version}</span></td>
-                    <td className="p-2 text-mute">{dateOf(x.issued_at)}</td>
-                    <td className="p-2">
-                      <span className="flex flex-wrap gap-1">
-                        {kind === 'register' && <WhatChangedButton templateId={x.template_id} version={x.current_version} />}
-                        <button className="btn px-2 py-1 text-xs" data-testid={`tpl-download-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, false)}><FileDown size={14} />{t('registers.template_download')}</button>
-                        {!ownScreen(kind) && <button className="btn px-2 py-1 text-xs" data-testid={`tpl-prefill-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, true)}><FileSpreadsheet size={14} />{t('registers.template_prefill')}</button>}
-                        {!ownScreen(kind) && <button className="btn px-2 py-1 text-xs" data-testid={`tpl-upload-${x.template_id}`} onClick={() => setUploadFor(x)}><FileUp size={14} />{t('registers.template_upload')}</button>}
-                      </span>
-                    </td>
-                  </tr>
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-          {templates.isLoading && <LoadingSkeleton />}
-          {templates.isSuccess && !entries.length && <EmptyState testid="tpl-empty" title={t('tpl.none')} />}
-          {templates.isError && <ErrorState onRetry={() => void templates.refetch()} />}
-        </div>
+        <StandardTable<Template> screen="tpl-catalogue" testid="tpl-table" cols={tcols} rows={entries}
+          loading={templates.isPending} error={!!templates.isError} onRetry={() => void templates.refetch()}
+          rowId={(x) => x.template_id} rowTestId={(x) => `tpl-row-${x.template_id}`}
+          rowAttrs={(x) => ({ 'data-register': x.register_key ?? '', 'data-kind': kindOf(x), 'data-stream': x.stream ?? '' })}
+          empty={t('tpl.none')} exportName="tpl-catalogue" noun="items" />
         <p className="mt-2 text-sm text-mute" data-testid="tpl-streams-note">{t('tpl.streams_note')}</p>
       </section>}
 
@@ -125,29 +119,12 @@ export function TemplatesPage() {
             {STREAMS.map((s) => <option key={s} value={s}>{t(`tpl.stream_${s}`)}</option>)}
           </select>
         </div>
-        <div className="card overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm" data-testid="batches-table">
-            <thead className="bg-card2 text-mute"><tr>{['file', 'template', 'status', 'rows', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`tpl.col_${c}`)}</th>)}</tr></thead>
-            <tbody>
-              {items.map((b) => (
-                <tr key={b.id} className="cursor-pointer border-t border-line hover:bg-hover" data-testid={`batch-list-row-${b.id}`} data-status={b.status} data-stream={b.stream ?? ''} tabIndex={0}
-                  onClick={() => nav(batchPath(b))} onKeyDown={(e) => { if (e.key === 'Enter') nav(batchPath(b)); }}>
-                  <td className="p-2 font-semibold">
-                    <Link to={batchPath(b)} data-testid={`batch-link-${b.id}`} onClick={(e) => e.stopPropagation()}>{b.file_name}</Link>
-                    {b.part_sheet && b.group_id && <span className="chip ms-2 bg-card2 text-mute" data-testid={`batch-part-${b.id}`}>{t('tpl.part', { sheet: b.part_sheet })}</span>}
-                  </td>
-                  <td className="p-2">{tplName(b.template_id)} <span className="mono text-mute">v{b.template_version}</span></td>
-                  <td className="p-2"><span className={`chip ${TONE[b.status] ?? 'bg-lockBg text-lockInk'}`}>{t(`batchStatus.${b.status}`, { defaultValue: b.status })}</span></td>
-                  <td className="p-2 text-mute">{t('batch.diff', { create: b.counts.create ?? 0, update: b.counts.update ?? 0, unchanged: b.counts.unchanged ?? 0 })}{!!b.counts.error && ` · ${t('batch.invalid', { count: b.counts.error })}`}{!!b.counts.held && ` · ${t('batch.held_count', { count: b.counts.held })}`}{!!b.counts.saved && ` · ${t('batch.saved_count', { count: b.counts.saved })}`}{b.mode === 'draft' && <span className="chip ms-1 bg-card2 text-mute" data-testid={`batch-draft-${b.id}`}>{t('tpl.mode_draft')}</span>}</td>
-                  <td className="p-2 text-mute">{b.uploaded_by?.display_name ?? '—'} · {dateOf(b.uploaded_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {batches.isLoading && <LoadingSkeleton />}
-          {batches.isSuccess && !items.length && <EmptyState testid="batches-empty" title={t('tpl.no_batches')} />}
-          {batches.isError && <ErrorState onRetry={() => void batches.refetch()} />}
-        </div>
+        <StandardTable<ImportBatch> screen="tpl-batches" testid="batches-table" cols={bcols} rows={items}
+          loading={batches.isPending} error={!!batches.isError} onRetry={() => void batches.refetch()}
+          rowId={(b) => b.id} rowTestId={(b) => `batch-list-row-${b.id}`}
+          rowAttrs={(b) => ({ 'data-status': b.status, 'data-stream': b.stream ?? '' })}
+          onOpen={(b) => nav(batchPath(b))}
+          empty={t('tpl.no_batches')} exportName="tpl-batches" noun="items" />
       </section>}
       {uploadFor && <TemplateUploadDialog open onClose={() => setUploadFor(null)} templateId={uploadFor.template_id} templateName={`${nameOf(uploadFor)} · v${uploadFor.current_version}`}
         kind={((k) => (ownScreen(k) ? undefined : k))(kindOf(uploadFor))} onDone={(b) => { setUploadFor(null); toast(t('grid.uploaded')); nav(batchPath(b, uploadFor.register_key)); }} />}

@@ -64,7 +64,7 @@ describe('Templates page', () => {
     await signIn('pm');
     const first = renderApp(<Routed />, { route: '/templates' });
     const u = userEvent.setup();
-    expect(await screen.findByTestId('batches-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('batches-table-empty')).toBeInTheDocument();
     await u.click(await screen.findByTestId('tpl-upload-TPL-PROCUREMENT'));
     await u.upload(await screen.findByTestId('template-upload-file'), new File(['x'], 'orders.xlsx'));
     await u.click(screen.getByTestId('template-upload-submit'));
@@ -80,7 +80,7 @@ describe('Templates page', () => {
     const row = await screen.findByTestId(`batch-list-row-${list.items[0]!.id}`);
     expect(row).toHaveAttribute('data-status', 'validated');
     await userEvent.selectOptions(screen.getByTestId('batches-filter-status'), 'approved');
-    expect(await screen.findByTestId('batches-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('batches-table-empty')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByTestId('batches-filter-status'), 'validated');
     await waitFor(() => expect(screen.getByTestId(`batch-list-row-${list.items[0]!.id}`)).toBeInTheDocument());
     await userEvent.click(screen.getByTestId(`batch-link-${list.items[0]!.id}`));
@@ -91,7 +91,7 @@ describe('Templates page', () => {
   it('shows no template to somebody who holds no register module (permission)', async () => {
     await signIn('engineer');
     renderApp(<Routed />, { route: '/templates' });
-    expect(await screen.findByTestId('tpl-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('tpl-table-empty')).toBeInTheDocument();
     const res = await api.get<{ items: unknown[] }>('/templates');
     expect(res.items.some((i) => (i as { register_key: string | null }).register_key)).toBe(false);
   });

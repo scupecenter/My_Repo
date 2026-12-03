@@ -56,7 +56,7 @@ describe('Templates page: Site Register templates', () => {
   it('shows no Site Register template to somebody who has no Templates page (permission)', async () => {
     await signIn('engineer');
     renderApp(<Routed />, { route: '/templates' });
-    expect(await screen.findByTestId('tpl-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('tpl-table-empty')).toBeInTheDocument();
     const res = await api.get<{ items: { template_id: string }[] }>('/templates');
     const site = ['TPL-MASTER', 'TPL-DESIGN-ACQ', 'TPL-CIVIL', 'TPL-INSTALL', 'TPL-CLOSURE'];
     expect(res.items.some((i) => site.includes(i.template_id))).toBe(false);
