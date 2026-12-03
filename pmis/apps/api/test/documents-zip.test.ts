@@ -134,6 +134,10 @@ describe('bulk zip', () => {
     expect((await outsider.api.call('get', `/jobs/${s.body.id}`)).status).toBe(404);
     expect((await outsider.api.call('get', `/exports/zip/${s.body.id}/download`)).status).toBe(404);
     expect((await f.e.api.call('get', '/jobs/not-a-uuid')).status).toBe(404);
+    // the owner check in code answers the same 404 even when the stranger holds the download right and can see the job row
+    const sameRegion = await actor(app, db, { level: 'entry', regions: [2], grants: DOC_GRANTS });
+    expect((await sameRegion.api.call('get', `/jobs/${s.body.id}`)).status).toBe(404);
+    expect((await sameRegion.api.call('get', `/exports/zip/${s.body.id}/download`)).status).toBe(404);
     expect((await f.e.api.call('get', `/exports/zip/${s.body.id}/download`).buffer(true)).status).toBe(200);
     // an expired export is gone (410)
     await db.query(`UPDATE document_export_jobs SET expires_at = now() - interval '1 minute' WHERE id = $1`, [s.body.id]);
