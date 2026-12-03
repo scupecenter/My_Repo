@@ -3,6 +3,12 @@ import { Prisma } from '@prisma/client';
 import { DbService } from '../db/db.service';
 import type { UserState } from './auth.types';
 
+/**
+ * SET-DEEP-10 (migration 1634, spec docs/plans/specs/set-deep-10-webhook-lease.md): kept in the code on purpose. This TTL is the revocation-lag
+ * budget of admin and assignment changes, a security invariant (ADR 0002 section 5), not a policy number: every change made through this API drops
+ * the entry at once, so the 60 seconds is only the worst case for changes made outside the API. Making it adjustable would let a longer lag be set
+ * without the code review a security invariant needs.
+ */
 const TTL_MS = 60_000;
 
 interface StateRow {

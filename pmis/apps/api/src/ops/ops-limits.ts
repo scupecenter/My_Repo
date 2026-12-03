@@ -22,6 +22,8 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
   'media.thumbnails_per_minute': 120,
+  // 1634 (SET-DEEP-10): the webhook claim lease; the retry waits of a failed delivery stay in the code (backoff, not a lease)
+  'webhooks.lease_seconds': 120,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,
