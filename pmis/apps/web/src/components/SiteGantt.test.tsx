@@ -30,6 +30,7 @@ describe('SiteGantt', () => {
     expect(screen.getByTestId('gantt-row-C').getAttribute('data-critical')).toBe('true');
     expect(screen.getByTestId('gantt-critical-summary')).toBeTruthy();
   });
+
   it('what-if draws ghosts for the stages that would move and nothing is saved', () => {
     const site = { pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
     render(<SiteGantt site={site} today="2026-02-25" />);
@@ -42,6 +43,15 @@ describe('SiteGantt', () => {
     expect(screen.queryByTestId('gantt-ghost-A')).toBeNull();
     fireEvent.click(screen.getByTestId('gantt-whatif-reset'));
     expect(screen.queryByTestId('gantt-ghost-B')).toBeNull();
+  });
+  it('what-if ghosts render alongside the milestone move handle', () => {
+    const site = { id: 's1', pipeline: [node('A', undefined, '2026-02-10'), node('B', '2026-03-01'), node('C', '2026-03-20')] } as never;
+    render(<SiteGantt site={site} today="2026-02-25" />);
+    fireEvent.change(screen.getByTestId('gantt-whatif-stage'), { target: { value: 'B' } });
+    fireEvent.change(screen.getByTestId('gantt-whatif-days'), { target: { value: '10' } });
+    expect(screen.getByTestId('gantt-ghost-B')).toBeTruthy();
+    expect(screen.getByTestId('gantt-drag-B')).toBeTruthy();
+    expect(screen.getByTestId('gantt-move')).toBeTruthy();
   });
   it('a milestone date is proposed through the change flow, not written (needs a reason)', async () => {
     const calls: unknown[] = [];
