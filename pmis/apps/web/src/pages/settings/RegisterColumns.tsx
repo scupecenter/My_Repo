@@ -243,12 +243,15 @@ function RegisterColumnsOf() {
                         </span>
                       ); })()}
 </> },
-              { id: 'prefill', head: t('regcols.prefill_from_last'), cell: (c) => <>
-<span data-testid={`regcols-prefill-${c.code}`} className="inline-flex items-center gap-1">
-<span className={(c as { prefill_from_last?: boolean }).prefill_from_last ? '' : 'text-mute'}>{(c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : '—'}</span>
-{c.is_active ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-prefill-edit-${c.code}`} aria-pressed={(c as { prefill_from_last?: boolean }).prefill_from_last === true} aria-label={t('regcols.prefill_edit', { code: c.code })} title={t('regcols.prefill_edit', { code: c.code })} onClick={() => setDlg({ k: 'prefill', c })}><History size={14} /></button> : null}
-</span>
-</> },
+              { id: 'prefill', head: t('regcols.prefill_from_last'), tdAttrs: (c) => ({ 'data-testid': `regcols-prefill-${c.code}` }), cell: (c) => (
+                    <span className="inline-flex items-center gap-1">
+                      <span className={(c as { prefill_from_last?: boolean }).prefill_from_last ? '' : 'text-mute'}>{(c as { prefill_from_last?: boolean }).prefill_from_last ? t('regcols.prefill_on') : '—'}</span>
+                      {c.is_active
+                        ? <button type="button" className="btn btn-ghost p-1" data-testid={`regcols-prefill-edit-${c.code}`} aria-pressed={(c as { prefill_from_last?: boolean }).prefill_from_last === true} aria-label={t('regcols.prefill_edit', { code: c.code })} title={t('regcols.prefill_edit', { code: c.code })}
+                            onClick={() => setDlg({ k: 'prefill', c })}><History size={14} /></button>
+                        : null}
+                    </span>
+              ) },
               { id: 'usage', head: t('regcols.usage'), cell: (c) => <>
 {c.usage?.records_with_value ?? 0}
 </> },
