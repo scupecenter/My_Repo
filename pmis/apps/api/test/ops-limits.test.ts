@@ -120,6 +120,20 @@ describe('PUT /settings/ops-limits', () => {
   });
 });
 
+describe('reset and self-service caps (migration 4007)', () => {
+  it('are in the catalogue with the old numbers and are range-checked', async () => {
+    await reset();
+    const r = await read(admin);
+    const byKey = Object.fromEntries((r.body.items as { key: string; value: number }[]).map((i) => [i.key, i]));
+    expect(['reset.request_per_ip', 'reset.request_per_identifier', 'reset.confirm_per_ip', 'reset.window_minutes', 'self.password_change_per_minute', 'self.email_change_per_minute', 'self.phone_change_per_minute', 'self.email_verify_resend_per_minute', 'self.email_verify_per_minute', 'self.two_factor_per_minute'].map((k) => byKey[k]?.value)).toEqual([10, 3, 20, 60, 10, 5, 5, 3, 10, 10]);
+    const tag = etag(r);
+    expect((await put(admin, { values: { 'self.email_change_per_minute': 0 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'reset.window_minutes': 2 }, reason: REASON }, tag)).status).toBe(422);
+    expect((await put(admin, { values: { 'self.email_change_per_minute': 8, 'reset.window_minutes': 120 }, reason: REASON }, tag)).status).toBe(200);
+    await reset();
+  });
+});
+
 describe('sign-in rate limits (migration 0563)', () => {
   it('are in the catalogue with the old numbers, are range-checked, and loginLimits() follows a saved value', async () => {
     await reset();

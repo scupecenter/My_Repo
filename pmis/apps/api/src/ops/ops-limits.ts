@@ -27,6 +27,17 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 4007: password reset and self-service attempt caps
+  'reset.request_per_ip': 10,
+  'reset.request_per_identifier': 3,
+  'reset.confirm_per_ip': 20,
+  'reset.window_minutes': 60,
+  'self.password_change_per_minute': 10,
+  'self.email_change_per_minute': 5,
+  'self.phone_change_per_minute': 5,
+  'self.email_verify_resend_per_minute': 3,
+  'self.email_verify_per_minute': 10,
+  'self.two_factor_per_minute': 10,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;

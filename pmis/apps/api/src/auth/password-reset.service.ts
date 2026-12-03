@@ -11,15 +11,14 @@ import { MailService } from '../mail/mail.service';
 import { LogHmacService } from './log-hmac.service';
 import { PasswordService } from './password.service';
 import { passwordPolicyErrors } from './password.policy';
+import { limit } from '../ops/ops-limits';
 import { RateLimiter } from './rate-limiter';
 import { SyslogService } from './syslog.service';
 import { UserStateService } from './user-state.service';
 
 /** "Forgot password" by email (migration 0162). Every choice is listed in the pull request. */
-export const RESET_REQUEST_LIMIT_PER_IP = 10;
-export const RESET_REQUEST_LIMIT_PER_IDENTIFIER = 3;
-export const RESET_WINDOW_MS = 60 * 60_000;
-export const RESET_CONFIRM_LIMIT_PER_IP = 20;
+/** The counts and the window are the limits reset.* (migration 4007; defaults 10, 3, 20 and 60 minutes). */
+const resetWindowMs = (): number => limit('reset.window_minutes') * 60_000;
 export const RESET_MINUTES = 30;
 
 const requestSchema = z.object({ identifier: z.string().trim().min(1).max(254) }).strict();
@@ -56,13 +55,13 @@ export class PasswordResetService {
     const { identifier: typed } = parse(requestSchema, rawBody);
     const identifier = normalise(typed);
     const masked = this.hmac.mask(identifier);
-    const wait = this.limiter.hit(`pwreset:ip:${ip ?? 'unknown'}`, RESET_REQUEST_LIMIT_PER_IP, RESET_WINDOW_MS);
+    const wait = this.limiter.hit(`pwreset:ip:${ip ?? 'unknown'}`, limit('reset.request_per_ip'), resetWindowMs());
     if (wait) {
       await this.syslog.write('warn', 'password_reset_rate_limited', { by: 'ip', ip }, undefined, requestId);
       throw problems.rateLimited(wait);
     }
     // Per account (by keyed hash of what was typed): over the limit the request is dropped quietly, the answer stays the same.
-    const quiet = this.limiter.hit(`pwreset:id:${masked}`, RESET_REQUEST_LIMIT_PER_IDENTIFIER, RESET_WINDOW_MS) > 0;
+    const quiet = this.limiter.hit(`pwreset:id:${masked}`, limit('reset.request_per_identifier'), resetWindowMs()) > 0;
     // The token is made for every request, matched or not, so the work does not tell the two apart.
     const token = randomBytes(32).toString('base64url');
     const ctx = ctxOf(ip, userAgent, requestId);
@@ -103,7 +102,7 @@ export class PasswordResetService {
    */
   async confirm(rawBody: unknown, ip: string | null, userAgent: string | undefined, requestId: string): Promise<void> {
     const body = confirmSchema.safeParse(rawBody);
-    const wait = this.limiter.hit(`pwreset:confirm:${ip ?? 'unknown'}`, RESET_CONFIRM_LIMIT_PER_IP, RESET_WINDOW_MS);
+    const wait = this.limiter.hit(`pwreset:confirm:${ip ?? 'unknown'}`, limit('reset.confirm_per_ip'), resetWindowMs());
     if (wait) throw problems.rateLimited(wait);
     if (!body.success) throw this.badLink();
     const hash = sha256Hex(body.data.token);
