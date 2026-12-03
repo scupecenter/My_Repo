@@ -4,17 +4,15 @@ import { ApiError } from '@/api/client';
 import { useContractorCompanies } from '@/api/registers';
 import { useContractorPerformance } from '@/api/settings';
 import { Chip, pctText } from './ContractorPerformance';
-import { CompanyComplianceChip, CompanyContactsDocuments } from '@/components/CompanyContactsDocuments';
-import { CompanyOnboarding } from '@/components/CompanyOnboarding';
-import { EntityRelated } from '@/components/EntityRelated';
+import { CompanyRecordsBody } from './CompanyRecords';
 
-const TABS = ['overview', 'performance', 'documents', 'record'] as const;
+const TABS = ['overview', 'performance', 'record', 'records'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
  * One company (Companies K2): /companies/:id. Everything shown is read from records that exist: the company in the register, and its performance row (delay
  * days, snags, quality, orders, contract end) worked out by the server. Tabs are in the URL (`?tab=`). The register record (edit, drafts, approval, history)
- * stays the place to change data; the Record tab links to it. The Documents tab holds the contacts, documents, onboarding checklist and related records (K3). The score, status and orders tabs (K5, K2b) mount as tabs here.
+ * stays the place to change data; the Record tab links to it. Contacts and Documents (K3) and the score, status and orders tabs (K5, K2b) mount as tabs here.
  */
 export function CompanyPage() {
   const { t } = useTranslation();
@@ -36,7 +34,6 @@ export function CompanyPage() {
       <nav className="text-sm text-mute"><Link className="underline" to="/companies" data-testid="company-back">{t('company.back')}</Link></nav>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold" data-testid="company-name">{company?.name ?? '...'}</h1>
-        <CompanyComplianceChip party={id} />
         {company && <span className="chip bg-card2" title={t('company.type_hint')}>{company.type}</span>}
         {row && <Chip level={row.level} label={t(`contractorPerf.level_${row.level}`)} testid="company-level" />}
       </div>
@@ -74,13 +71,7 @@ export function CompanyPage() {
           <p className="text-xs text-mute">{t('contractorPerf.note')}</p>
         </section>
       )}
-      {tab === 'documents' && (
-        <section className="space-y-4" data-testid="company-documents-tab">
-          <CompanyContactsDocuments party={id} canEdit />
-          <CompanyOnboarding party={id} canEdit />
-          <EntityRelated kind="company" id={id} />
-        </section>
-      )}
+      {tab === 'records' && <CompanyRecordsBody id={id} />}
       {tab === 'record' && (
         <section className="card space-y-2 p-4" data-testid="company-record">
           <p className="text-sm">{t('company.record_note')}</p>
