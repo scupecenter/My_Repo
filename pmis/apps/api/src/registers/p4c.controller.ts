@@ -80,6 +80,12 @@ export class P4cController {
     return this.p4c.invoiceSupplierOptions(auth);
   }
 
+  /** L3: the link health of every declared link, with example records to fix (System Admin). */
+  @Get('links/health')
+  registerLinkHealth(@Auth() auth: AuthContext) {
+    return this.p4c.registerLinkHealth(auth);
+  }
+
   /** L8: the relations map of a site (read only). */
   @Get('site-relations/:site_id')
   siteRelations(@Auth() auth: AuthContext, @Param('site_id') siteId: string) {
@@ -111,6 +117,12 @@ export class P4cController {
   }
 
   /** L2: the closest records to propose for an empty link field (same rights as the picker). */
+  /** L1 (migration 4165): the values to copy from the picked record into empty fields of the record (rules of Settings, same rights as the picker). */
+  @Get(':key/link-derive/:field')
+  registerLinkDerive(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
+    return this.p4c.registerLinkDerive(auth, key, field, q);
+  }
+
   @Get(':key/link-suggest/:field')
   registerLinkSuggest(@Auth() auth: AuthContext, @Param('key') key: string, @Param('field') field: string, @Query() q: Record<string, unknown>) {
     return this.p4c.registerLinkSuggest(auth, key, field, q);

@@ -80,6 +80,10 @@ export const p4cHandlers = [
   }),
 
   // D60: the declared links of a register and the generic picker (the demo declares none; a test overrides them)
+  http.get(`${B}/registers/links/health`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
+  }),
   http.get(`${B}/registers/links/orphans`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ items: [] });
@@ -99,6 +103,10 @@ export const p4cHandlers = [
   http.get(`${B}/registers/:key/save-warnings`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ warnings: [] });
+  }),
+  http.get(`${B}/registers/:key/link-derive/:field`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ fills: [] });
   }),
   http.get(`${B}/registers/:key/link-options/:field`, ({ request, params }) => {
     const g = guard(); if (g) return g;
