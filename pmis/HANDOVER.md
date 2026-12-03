@@ -257,3 +257,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+
+- 2026-12-03 (E3 ChooserSelect rollout B, stacked on #2127): data-driven selects on the settings rules, studio and workflow screens move to ChooserSelect (SlaRules with grouped start events, TaskSourceRules, WeightSets, WorkflowStructure and the rest).
