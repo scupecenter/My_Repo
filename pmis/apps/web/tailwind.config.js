@@ -16,6 +16,7 @@ export default {
         late: v('late'), lateBg: v('lateBg'), lateInk: v('lateInk'), lateOn: v('lateOn'),
         ...stateColors,
         lock: v('lock'), lockBg: v('lockBg'), lockInk: v('lockInk'), scrim: v('scrim'),
+        bad: v('lateInk'), warn: v('waitInk'), // text-bad / text-warn used by error and warning lines on reports and settings screens
       },
       fontFamily: { sans: v('font') },
       borderRadius: { DEFAULT: v('radius-3'), md: v('radius-4'), lg: v('radius-6') },

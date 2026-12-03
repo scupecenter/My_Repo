@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { useCompanyScoreRanking } from '@/api/companyScore';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
 import { MonthRanking } from '@/components/ScoreHistory';
+import { QueryFallback } from '@/components/States';
 
 /** Company score ranking (K5): best first; a row opens the figures behind its score. A caller without the contractors view sees nothing. */
 export function CompanyScoreRanking() {
@@ -15,6 +16,7 @@ export function CompanyScoreRanking() {
     <section className="card space-y-2 p-4" data-testid="cr-score">
       <h2 className="font-bold">{t('companyScore.ranking_title')}</h2>
       <p className="text-sm text-mute">{t('companyScore.note')}</p>
+      {!q.data && <QueryFallback queries={[q]} testid="cr-score-loading" />}
       {q.data && !q.data.items.length && <p className="text-sm">{t('companyScore.none')}</p>}
       {!!q.data?.items.length && (
         <table className="w-full text-sm">
