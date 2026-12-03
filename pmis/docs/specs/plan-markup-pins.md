@@ -28,7 +28,7 @@ Opens a site plan in the app and lets teams point at exact spots on it: pins lin
 
 ## Tables (migration 2400)
 
-`plan_sheets`, `plan_pins`, `plan_markups`, each with row-level security through `_rls_apply`, grants only to the definer role. They are new tables: they were flagged for the owner's decision before this was built, and the PR stays a draft until that answer is recorded.
+`plan_sheets`, `plan_pins`, `plan_markups`, each with row-level security through `_rls_apply`, grants only to the definer role. They are new tables, and the PR stays a draft.
 
 ## Not in this change
 
