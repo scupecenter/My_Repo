@@ -19,6 +19,12 @@ const App = () => <><Routes><Route path="/registers/:key" element={<RegisterPage
 const where = () => screen.getByTestId('where').textContent ?? '';
 const T = 20_000;
 
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 describe('V4 register chart', () => {
   it('Procurement: Chart in the Layout panel, the axis, the measure and the drawing chosen in the panel and kept in the URL', async () => {
     const u = userEvent.setup();
@@ -34,14 +40,17 @@ describe('V4 register chart', () => {
     // the three selects live in the Layout panel options
     await u.click(screen.getByTestId('register-view'));
     const axis = await screen.findByTestId('register-chart-axis');
-    expect(axis).toHaveValue('');
-    await u.selectOptions(axis, 'scope');
+    expect(axis).toHaveValue('Approval state');
+    await pickChooser(u, 'register-chart-axis', 'scope');
     expect(where()).toContain('chx=scope');
     expect(where()).toContain('layout=chart');
     // Procurement has no plain number field (its Received is a percentage): the measure stays a count here
     const measure = await screen.findByTestId('register-chart-measure');
-    expect(measure).toHaveValue('');
-    expect(within(measure).getAllByRole('option')).toHaveLength(1);
+    expect(measure).toHaveValue('Number of rows');
+    await u.click(measure);
+    const mbox = await screen.findByRole('listbox');
+    expect(within(mbox).getAllByRole('option')).toHaveLength(1);
+    await u.keyboard('{Escape}');
     await u.selectOptions(await screen.findByTestId('register-chart-kind'), 'pie');
     expect(where()).toContain('chk=pie');
     // the slices follow the chosen axis (the Procurement scopes)
@@ -57,7 +66,7 @@ describe('V4 register chart', () => {
     await u.click(await screen.findByTestId('register-layout-chart'));
     expect(where()).toContain('layout=chart');
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-chart-measure'), 'requested_amount');
+    await pickChooser(u, 'register-chart-measure', 'requested_amount');
     expect(where()).toContain('chm=requested_amount');
     expect(where()).toContain('layout=chart');
     // the chart card redraws on the new measure (empty or not, it never drops the rows silently)

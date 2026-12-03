@@ -26,6 +26,12 @@ async function toMonth(u: ReturnType<typeof userEvent.setup>, title: RegExp) {
   throw new Error(`month ${title} not reached`);
 }
 
+/** Pick an option from a ChooserSelect: open it, then click the option. */
+const pickChooser = async (u: ReturnType<typeof userEvent.setup>, testid: string, id: string) => {
+  await u.click(screen.getByTestId(testid));
+  await u.click(await screen.findByTestId(`${testid}-opt-${id}`));
+};
+
 describe('V2 register calendar', () => {
   it('Procurement: Calendar in the Layout panel, items on the PR Date, the field is chosen in the panel and kept in the URL', async () => {
     const u = userEvent.setup();
@@ -39,14 +45,14 @@ describe('V2 register calendar', () => {
     // the field select lives in the Layout panel options and defaults to the first date field (PR Date)
     await u.click(screen.getByTestId('register-view'));
     const sel = await screen.findByTestId('register-calendar-field');
-    expect(sel).toHaveValue('pr_date');
+    expect((sel as HTMLInputElement).value).toContain('PR Date');
     await toMonth(u, /September 2026/);
     const grid = screen.getByRole('grid');
     const cell = within(grid).getAllByRole('gridcell').find((c) => c.getAttribute('data-date') === '2026-09-02')!;
     expect(within(cell).getByTestId('register-calendar-item')).toHaveTextContent('TR101');
     // another date field through the panel, kept in the URL (the panel closed while the months were stepped: open it again)
     await u.click(screen.getByTestId('register-view'));
-    await u.selectOptions(await screen.findByTestId('register-calendar-field'), 'po_wo_date');
+    await pickChooser(u, 'register-calendar-field', 'po_wo_date');
     expect(where()).toContain('calf=po_wo_date');
     expect(where()).toContain('layout=calendar');
   }, T);
