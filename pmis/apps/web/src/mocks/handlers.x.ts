@@ -277,7 +277,7 @@ export const xHandlers = [
       const p = r.kind === 'predecessor_not_approved' ? sibs.find((x) => x.task_code === r.ref_code) : undefined;
       return { kind: r.kind, ref_code: r.ref_code ?? null, message: r.message, ...(p ? { task: { id: p.id, task_code: p.task_code, name_en: p.name_en, state: p.state } } : {}) };
     });
-    return HttpResponse.json({ task_id: t.id, state: t.state, blocked: items.length > 0, items, linked_pending: [] });
+    return HttpResponse.json({ task_id: t.id, state: t.state, blocked: items.length > 0, items, linked_pending: [], linked_pending_more: false });
   }),
   http.get(`${B}/reports/workload`, ({ request }) => {
     const g = guard(); if (g) return g;

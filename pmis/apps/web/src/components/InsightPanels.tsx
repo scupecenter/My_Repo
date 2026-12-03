@@ -87,6 +87,7 @@ export function BlockedByPanel({ taskId, siteId }: { taskId: string; siteId: str
               </li>
             ))}
           </ul>
+          {q.data.linked_pending_more && <p className="mt-1 text-xs text-mute" data-testid="blocked-linked-more">{t('blocked.linked_more', { count: pending.length })}</p>}
         </div>
       )}
     </section>

@@ -3957,6 +3957,7 @@
   },
   "blocked": {
     "linked_pending": "للعلم فقط وليست مانعة: سجلات هذا الموقع ما زالت قيد الإدخال أو الاعتماد.",
+    "linked_more": "توجد أكثر من {{count}} سجلات مطابقة؛ تُعرض أحدث {{count}} فقط.",
     "title": "محجوب بسبب",
     "kind_predecessor_not_approved": "مهمة سابقة",
     "kind_gate_closed": "بوابة",
