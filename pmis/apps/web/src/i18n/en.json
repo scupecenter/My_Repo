@@ -257,6 +257,13 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "ev_progress": "Progress",
+    "ev_ev": "Earned",
+    "ev_cpi": "CPI",
+    "ev_eac": "EAC",
+    "ev_hint": "Earned value = planned x progress. Progress of a site = approved share of its milestone-counting tasks. Contractor lines have no progress.",
+    "cpi_hint": "Cost performance index = earned / actual. Below 1.00 the work costs more than it earns.",
+    "eac_hint": "Estimate at completion = planned / CPI. In red when above the planned amount.",
     "ctl_title": "Finance controls",
     "ctl_note": "Derived from the registers, nothing is blocked. Match tolerance {{pct}}%, advances overdue after {{days}} days.",
     "ctl_match": "Orders outside the 3-way match",
@@ -5528,6 +5535,29 @@
     "add": "Add item",
     "remove": "Remove item",
     "ticked_by": "Ticked by {{name}} {{at}}"
+  },
+  "siteCompare": {
+    "title": "Compare with another site",
+    "tip": "Pick a second site to see both side by side. You see only sites your regions cover.",
+    "note": "Status, tasks and the days in each stage, with the difference. The difference is the second site minus the first, so a plus means the second took longer.",
+    "search": "Search a site by code or name",
+    "pick": "Choose the site to compare with",
+    "none": "No sites found.",
+    "change": "Change site",
+    "tasks": "Tasks that apply",
+    "approved": "Approved",
+    "open": "Open",
+    "overdue": "Overdue",
+    "worst": "Worst delay (days)",
+    "status": "Status",
+    "milestone": "Current milestone",
+    "region": "Region",
+    "stage": "Stage",
+    "diff": "Difference",
+    "slower": "{{code}} took longer",
+    "faster": "{{code}} was quicker",
+    "same": "Same days",
+    "tab": "Compare"
   },
   "delayp": {
     "suggest_planned_date": "The planned date has passed. Suggested delay period: {{from}} to {{to}}.",
