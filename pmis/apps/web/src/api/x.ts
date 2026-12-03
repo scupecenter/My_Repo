@@ -142,3 +142,4 @@ export function useSetCommentSettings() {
   });
 }
 export const useCommentsNeedingReply = () => useQuery({ queryKey: ['comments-needs-reply'], queryFn: () => api.get<import('./types').CommentNeedingReply[]>('/comments/needs-reply') });
+export const useSiteCompare = (a: string, b: string) => useQuery({ queryKey: ['stage-times', 'compare', a, b], enabled: !!a && !!b && a !== b, queryFn: () => api.get<import('./types').SiteCompare>('/reports/site-compare', { query: { a, b } }) });
