@@ -9,6 +9,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
+import { fileLimit, FILE_LIMIT_RANGES } from '../file-limits/file-limits';
 import { uiPrefsSchema, UiPrefs } from './ui-prefs';
 
 /** The UI designs (owner decision 2026-11-19, migration 0130). `current` is today's look and the default. */
@@ -57,7 +58,8 @@ export const UI_PUBLIC_PURPOSES = ['login', 'favicon'] as const;
 const PUBLIC_LIMIT_PER_IP = 120;
 const PUBLIC_WINDOW_MS = 60_000;
 
-export const UI_LOGO_MAX_BYTES = 262144;
+/** The hard multipart ceiling of the logo upload route: the top of the branding_image_max_kb range plus the form overhead. The effective cap is the setting. */
+export const UI_LOGO_MAX_BYTES = FILE_LIMIT_RANGES.branding_image_max_kb[1] * 1024;
 
 export interface UiIdentityDto {
   default_brand: UiBrand;
@@ -113,6 +115,8 @@ export class UiIdentityService {
   /** PUT /settings/identity/logo (0243): upload the workspace logo; an upload always enables it. */
   async putLogo(auth: AuthContext, ifMatch: string | undefined, file: { mimetype: string; buffer: Buffer } | undefined, reason: unknown): Promise<UiAssetDto> {
     if (!file || !file.buffer?.length) throw problems.validation([{ path: '/file', code: 'required', message: 'Choose an image file.' }]);
+    const maxKb = fileLimit('branding_image_max_kb');
+    if (file.buffer.length > maxKb * 1024) throw problems.validation([{ path: '/file', code: 'invalid', message: `The image must be ${maxKb} KiB at most.` }]);
     const r = z.string().trim().min(3).max(1000).safeParse(reason);
     if (!r.success) throw problems.validation([{ path: '/reason', code: 'invalid', message: 'A reason of 3+ characters is required.' }]);
     await this.access.requireAdmin('settings', 'edit');

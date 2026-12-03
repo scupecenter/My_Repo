@@ -14,6 +14,7 @@ interface LimitsJson {
   media_export_max_items: number;
   presence_minutes: number;
   finance_scan_max_rows: number;
+  branding_image_max_kb: number;
   version: number;
   updated_at: string | null;
   updated_by: string | null;
