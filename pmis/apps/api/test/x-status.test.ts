@@ -137,13 +137,26 @@ describe('X7 the week and the audit', () => {
       input({ team: 'cw' }), // a region update has no team
       { scope: 'team', health: 'on_track', summary: 'x' }, // a team update needs a team
       { scope: 'team', team: 'xx', health: 'on_track', summary: 'x' },
-      input({ region_id: 8 }), input({ region_id: 0 }), input({ health: 'fine' }), input({ summary: '' }), input({ summary: '   ' }), input({ summary: 'x'.repeat(4001) }),
+      input({ region_id: 100 }), input({ region_id: 0 }), input({ health: 'fine' }), input({ summary: '' }), input({ summary: '   ' }), input({ summary: 'x'.repeat(4001) }),
       input({ scope: 'planet' }), input({ author_id: l.user.id }), input({ week_start: '2026-01-04' }),
     ];
     for (const body of bad) expect((await l.api.call('post', '/status-updates', body)).status, JSON.stringify(body).slice(0, 70)).toBe(422);
     const ok = await l.api.call('post', '/status-updates', { scope: 'team', team: 'te', region_id: A, health: 'at_risk', summary: 'TE in region A.' });
     expect(ok.status).toBe(201);
     expect(ok.body).toMatchObject({ scope: 'team', team: 'te', region_id: A });
+  });
+
+  it('the team is the StatusUpdateTeam list (1424, audit B7): a list-added team posts; a deactivated team is refused but stays filterable', async () => {
+    const l = await lead(null);
+    await db.query("INSERT INTO list_values (catalogue_code, code, label_en) VALUES ('StatusUpdateTeam', 'om', 'O&M') ON CONFLICT (catalogue_code, code) DO NOTHING");
+    const ok = await l.api.call('post', '/status-updates', { scope: 'team', team: 'om', region_id: A, health: 'on_track', summary: 'OM listed.' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.team).toBe('om');
+    expect((await l.api.call('get', '/status-updates?team=om')).status).toBe(200);
+    await db.query("UPDATE list_values SET is_active = false WHERE catalogue_code = 'StatusUpdateTeam' AND code = 'om'");
+    expect((await l.api.call('post', '/status-updates', { scope: 'team', team: 'om', region_id: A, health: 'on_track', summary: 'OM again.' })).status).toBe(422);
+    expect((await l.api.call('get', '/status-updates?team=om')).status).toBe(200); // a deactivated team keeps its updates filterable
+    await db.query("DELETE FROM list_values WHERE catalogue_code = 'StatusUpdateTeam' AND code = 'om'");
   });
 });
 
@@ -199,7 +212,7 @@ describe('X7 reading: regions, filters and pages', () => {
     const one = await l.api.call('get', '/status-updates?week_start=2026-01-11');
     expect(mine(one, l).map((x) => x.id)).toEqual([made['2026-01-11']]);
     expect(mine(one, l)[0]).toMatchObject({ week_end: '2026-01-17', editable: false });
-    for (const q of ['week_start=2026-02-30', 'week_start=yesterday', 'scope=planet', 'team=xx', 'region_id=8', 'region_id=0', 'limit=0', 'limit=500']) {
+    for (const q of ['week_start=2026-02-30', 'week_start=yesterday', 'scope=planet', 'team=xx', 'region_id=100', 'region_id=0', 'limit=0', 'limit=500']) {
       expect((await l.api.call('get', `/status-updates?${q}`)).status, q).toBe(422);
     }
     const forged = (parts: string[]) => Buffer.from(JSON.stringify(parts)).toString('base64url');
