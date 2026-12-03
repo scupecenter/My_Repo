@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
@@ -37,6 +37,25 @@ describe('Settings > Interface', () => {
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]!.body).toMatchObject({ reason: 'Square avatars, no badge', sections: { avatars: { style: 'geometric', shape: 'rounded', palette: 'varied', in_lists: true }, new_badge: { enabled: false, days: 14 } } });
     expect(puts[0]!.ifMatch).toBe('"0"');
+  });
+
+  it('an admin changes a chart tone and saves it with a reason (R3-1 library control)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    const puts: { body: unknown }[] = [];
+    server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() }); });
+    settings();
+    await screen.findByTestId('page-ui-settings');
+    const tones = await screen.findAllByTestId(/^ui-charts-tone-/);
+    expect(tones).toHaveLength(8);
+    expect(tones[0]).toHaveValue('#0f766e');
+    fireEvent.change(tones[0]!, { target: { value: '#112233' } });
+    await u.click(screen.getByTestId('ui-save'));
+    const dlg = await screen.findByTestId('ui-dialog');
+    await u.type(within(dlg).getByRole('textbox'), 'Warmer first tone');
+    await u.click(within(dlg).getByRole('button', { name: /save|confirm|submit/i }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]!.body).toMatchObject({ sections: { charts: { tones: ['#112233', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] } } });
   });
 
   it('shows the field error of a bad number of days and a user without the right reads only', async () => {
