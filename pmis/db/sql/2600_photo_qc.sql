@@ -82,7 +82,9 @@ BEGIN
     SELECT * INTO f FROM public.document_files WHERE id = (d ->> 'file_id')::uuid AND slot_id = p_slot AND is_current AND withdrawn_at IS NULL FOR UPDATE;
     IF NOT FOUND THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A photo does not belong to this slot.')); END IF;
     IF f.qc_status <> 'pending' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A photo already has a decision.')); END IF;
-    UPDATE public.document_files SET qc_status = CASE dec WHEN 'accept' THEN 'accepted' ELSE 'rejected' END, qc_reason = why, qc_by = actor, qc_at = now() WHERE id = f.id;
+    -- a rejected photo leaves the current set but is never deleted or withdrawn: it stays as a version with its reason, reviewer and time
+    UPDATE public.document_files SET qc_status = CASE dec WHEN 'accept' THEN 'accepted' ELSE 'rejected' END, qc_reason = why, qc_by = actor, qc_at = now(),
+      is_current = CASE dec WHEN 'accept' THEN is_current ELSE false END WHERE id = f.id;
     IF dec = 'accept' THEN acc := acc + 1; ELSE
       rej := rej + 1; reasons := reasons || CASE WHEN reasons = '' THEN '' ELSE '; ' END || why;
       INSERT INTO public.notifications (user_id, channel, kind, title, body, task_id, link)
@@ -96,53 +98,90 @@ BEGIN
   RETURN jsonb_build_object('accepted', acc, 'rejected', rej, 'returned', rej > 0);
 END $$;
 
--- The governed notification types: the 25 existing rows unchanged plus photo_rejected (the uploader of a rejected photo; in-app, email off by default).
+-- The governed notification types, additively: the catalogue as it stands (whatever other migrations did to it) is kept as notif_catalogue_core() and
+-- notif_catalogue() returns it plus the rows listed here (photo_rejected; the uploader of a rejected photo, in-app on, email off). A row whose code the core
+-- already has is not added twice. Re-running this file changes nothing.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_core' AND pronamespace = 'public'::regnamespace) THEN
+    ALTER FUNCTION notif_catalogue() RENAME TO notif_catalogue_core;
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION notif_catalogue_extra_2600() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_array(jsonb_build_object(
+    'code', 'photo_rejected', 'category', 'tasks', 'label_en', 'Photo rejected', 'label_ar', 'صورة مرفوضة', 'kind', 'photo_rejected',
+    'default_recipients', jsonb_build_array('affected_user'), 'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
+    'default_channels', jsonb_build_object('in_app', true, 'email', false)))
+$$;
 CREATE OR REPLACE FUNCTION notif_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_agg(jsonb_build_object(
-           'code', t.code, 'category', t.category, 'label_en', t.label_en, 'label_ar', t.label_ar, 'kind', t.kind,
-           'default_recipients', to_jsonb(t.recipients),
-           'eligible_roles', CASE WHEN t.admins_only THEN '[]'::jsonb ELSE '"all"'::jsonb END,
-           'system_admins_only', t.admins_only, 'mandatory', t.mandatory, 'immediate', t.immediate,
-           'default_channels', jsonb_build_object('in_app', true, 'email', t.email)) ORDER BY t.ord)
-  FROM (VALUES
-    (1,  'task_submitted_review',       'approvals', 'Task submitted for review',            'مهمة مقدَّمة للمراجعة',              'task_assigned',     ARRAY['holder'],                  false, false, false, true),
-    (2,  'task_submitted_approval',     'approvals', 'Task waiting for approval',            'مهمة بانتظار الاعتماد',              'task_assigned',     ARRAY['holder'],                  false, false, false, true),
-    (3,  'approval_overdue_reminder',   'approvals', 'Approval reminder',                    'تذكير بالاعتماد',                    'approval_due',      ARRAY['holder'],                  false, false, false, true),
-    (4,  'approval_overdue_escalation', 'approvals', 'Approval escalated to the Team Lead',  'تصعيد الاعتماد إلى قائد الفريق',     'approval_due',      ARRAY['team_lead'],               false, false, false, true),
-    (5,  'no_holder',                   'approvals', 'Level has no holder',                  'مستوى بلا صاحب صلاحية',              'no_holder',         ARRAY['system_admins'],           false, true,  true,  true),
-    (6,  'task_rejected',               'tasks',     'Task returned with a note',            'مهمة مُرجعة مع ملاحظة',              'task_rejected',     ARRAY['holder'],                  false, false, false, false),
-    (7,  'task_idle',                   'tasks',     'Task idle',                            'مهمة خاملة',                         'idle_task_alert',   ARRAY['team_lead'],               false, false, false, false),
-    (8,  'assignee_absent',             'tasks',     'Assignee absent',                      'المكلَّف غائب',                      'absence_alert',     ARRAY['team_lead'],               false, false, false, false),
-    (9,  'holder_deactivated',          'tasks',     'Holder deactivated',                   'حساب صاحب الصلاحية معطَّل',          'absence_alert',     ARRAY['team_lead'],               false, false, true,  false),
-    (10, 'sla_near_max',                'sla',       'SLA near its maximum',                 'اقتراب SLA من حدّه الأقصى',          'system',            ARRAY['holder'],                  false, false, false, false),
-    (11, 'sla_exceeded',                'sla',       'SLA exceeded',                         'تجاوز SLA',                          'system',            ARRAY['holder', 'team_lead'],     false, false, false, false),
-    (12, 'batch_upload_pending',        'registers', 'Upload batch waiting for review',      'دفعة رفع بانتظار المراجعة',          'import_batch',      ARRAY['holder'],                  false, false, false, false),
-    (13, 'batch_upload_result',         'registers', 'Upload batch decided',                 'تم البتّ في دفعة الرفع',             'import_batch',      ARRAY['affected_user'],           false, false, false, false),
-    (14, 'snag_opened',                 'registers', 'Snag opened',                          'فتح ملاحظة جودة',                    'snag_raised',       ARRAY['holder'],                  false, false, false, false),
-    (15, 'snag_closed',                 'registers', 'Snag closed',                          'إغلاق ملاحظة جودة',                  'snag_closed',       ARRAY['affected_user'],           false, false, false, false),
-    (16, 'pac_blocked_by_snags',        'registers', 'PAC blocked by open snags',            'PAC محجوب بملاحظات مفتوحة',          'snag_review',       ARRAY['team_lead'],               false, false, false, false),
-    (17, 'holiday_tentative_reminder',  'system',    'Tentative holiday in 14 days',         'عطلة مبدئية خلال 14 يوماً',          'holiday_tentative', ARRAY['system_admins'],           true,  false, false, false),
-    (18, 'structural_freeze_lifted',    'system',    'Structural freeze lifted',             'رفع تجميد التغييرات الهيكلية',       'system',            ARRAY['system_admins'],           true,  false, false, false),
-    (19, 'repeated_failed_sign_in',     'security',  'Repeated failed sign-in',              'محاولات دخول فاشلة متكررة',          'security_alert',    ARRAY['system_admins'],           true,  true,  true,  true),
-    (20, 'callback_account_mismatch',   'security',  'Sign-in account mismatch',             'عدم تطابق حساب الدخول',              'security_alert',    ARRAY['system_admins'],           true,  true,  true,  true),
-    (21, 'audit_integrity_failure',     'security',  'Audit log integrity failure',          'فشل سلامة سجل التدقيق',              'security_alert',    ARRAY['system_admins'],           true,  true,  true,  true),
-    (22, 'retention_reduced',           'security',  'Log retention reduced',                'تقليص مدة الاحتفاظ بالسجلات',        'security_alert',    ARRAY['system_admins'],           true,  true,  true,  true),
-    (23, 'mfa_exemption_granted',       'security',  'MFA exemption granted',                'منح إعفاء من التحقق الثنائي',        'mfa_exemption',     ARRAY['system_admins'],           true,  true,  true,  true),
-    (24, 'mfa_exemption_revoked',       'security',  'MFA exemption revoked',                'إلغاء إعفاء من التحقق الثنائي',      'mfa_exemption',     ARRAY['system_admins'],           true,  true,  true,  true),
-    (25, 'admin_override_used',         'security',  'Admin override used',                  'استخدام تجاوز إداري',                'security_alert',    ARRAY['system_admins'],           true,  true,  true,  true),
-    (26, 'photo_rejected',              'tasks',     'Photo rejected',                       'صورة مرفوضة',                        'photo_rejected',    ARRAY['affected_user'],           false, false, false, false)
-  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)
+  SELECT coalesce(public.notif_catalogue_core(), '[]'::jsonb) || coalesce((
+    SELECT jsonb_agg(x) FROM jsonb_array_elements(public.notif_catalogue_extra_2600()) x
+    WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.notif_catalogue_core()) c WHERE c ->> 'code' = x ->> 'code')), '[]'::jsonb)
 $$;
+
+-- The DB door of the photo gate: a task cannot move forward (review to the next level, or final approval) while a review-required photo slot holds a current
+-- photo without an accepted decision. wf_complete and every caller (bulk, act-on-behalf) go through this trigger. With the switch off, doc_photo_qc_open is 0.
+CREATE OR REPLACE FUNCTION doc_photo_gate_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF OLD.state::text IN ('in_review', 'in_approval') AND (NEW.state::text = 'approved' OR NEW.current_level > OLD.current_level) AND public.doc_photo_qc_open(NEW.id) > 0 THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Photo slots still wait for a decision on each photo.'));
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS task_instances_photo_gate ON task_instances;
+CREATE TRIGGER task_instances_photo_gate BEFORE UPDATE OF state, current_level ON task_instances FOR EACH ROW EXECUTE FUNCTION doc_photo_gate_guard();
+
+-- The photo QC queue of the caller: slots in review whose current level the caller holds (or a System Admin), inside the caller's regions.
+CREATE OR REPLACE FUNCTION doc_photo_queue() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.app_actor(); regs int[]; out jsonb;
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  regs := public.wf_actor_regions('sites', 'view');
+  SELECT coalesce(jsonb_agg(to_jsonb(q) - 'upd' ORDER BY q.upd, q.slot_id), '[]'::jsonb) INTO out FROM (
+    SELECT ds.id::text AS slot_id, t.id::text AS task_id, t.task_code, s.site_code, dt.name_en, dt.name_ar, ds.candidate_label, t.version, t.updated_at AS upd,
+      (SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'original_name', f.original_name, 'mime_type', f.mime_type, 'qc_status', f.qc_status, 'uploaded_at', f.uploaded_at, 'uploaded_by', f.uploaded_by) ORDER BY f.uploaded_at), '[]'::jsonb)
+         FROM public.document_files f WHERE f.slot_id = ds.id AND f.is_current AND f.withdrawn_at IS NULL) AS files
+    FROM public.document_slots ds JOIN public.task_instances t ON t.id = ds.task_id JOIN public.sites s ON s.id = t.site_id AND s.region_id = t.region_id
+    JOIN public.document_types dt ON dt.id = ds.doc_type_id
+    WHERE ds.status::text = 'in_review' AND t.state::text IN ('in_review', 'in_approval') AND public.doc_photo_review_required(ds.id)
+      AND (regs IS NULL OR t.region_id = ANY (regs))
+      AND (public.app_user_is_system_admin(actor) OR public.wf_is_eligible(t.id, public.wf_kind(public.wf_task_levels(t.id), t.current_level), actor))
+    ORDER BY t.updated_at, ds.id LIMIT 200) q;
+  RETURN out;
+END $$;
 
 DO $$
 BEGIN
   ALTER FUNCTION doc_photo_review_required(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION doc_photo_qc_open(uuid) OWNER TO pmis_definer;
   ALTER FUNCTION doc_photo_decide(uuid, int, jsonb) OWNER TO pmis_definer;
+  ALTER FUNCTION doc_photo_queue() OWNER TO pmis_definer;
+  ALTER FUNCTION doc_photo_gate_guard() OWNER TO pmis_definer;
+  ALTER FUNCTION notif_catalogue() OWNER TO pmis_definer;
+  ALTER FUNCTION notif_catalogue_extra_2600() OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION doc_photo_queue(), doc_photo_gate_guard(), notif_catalogue(), notif_catalogue_extra_2600() FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION doc_photo_queue(), doc_photo_gate_guard(), notif_catalogue(), notif_catalogue_extra_2600() TO pmis_definer;
   REVOKE ALL ON FUNCTION doc_photo_review_required(uuid), doc_photo_qc_open(uuid), doc_photo_decide(uuid, int, jsonb) FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION doc_photo_review_required(uuid), doc_photo_qc_open(uuid), doc_photo_decide(uuid, int, jsonb) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION doc_photo_review_required(uuid), doc_photo_qc_open(uuid), doc_photo_decide(uuid, int, jsonb) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION doc_photo_queue() TO pmis_app;
+  END IF;
+END $$;
+
+-- The mail kind 'photo_rejected' (written above) joins mail_kind_catalogue() so it can be switched on or off in Settings > Mail like every other kind. Same in-place patch as 1070
+-- (idempotent, anchor checked: raises when the end of the kind list is not found). Only mail_kind_catalogue() is touched. SAFE TO REPEAT.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''photo_rejected''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''photo_rejected''\\1]) WITH ORDINALITY');
+    EXECUTE def;
   END IF;
 END $$;
