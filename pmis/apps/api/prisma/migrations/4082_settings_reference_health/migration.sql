@@ -95,4 +95,4 @@ $$;
 ALTER FUNCTION public.settings_reference_health() OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.settings_reference_health() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.settings_reference_health() TO pmis_definer, pmis_app;
-COMMENT ON FUNCTION public.settings_reference_health() IS '4080: read only list of settings that point at a field, register, module, role, group or user that no longer exists. Writes nothing.';
+COMMENT ON FUNCTION public.settings_reference_health() IS '4082: read only list of settings that point at a field, register, module, role, group or user that no longer exists. Writes nothing.';
