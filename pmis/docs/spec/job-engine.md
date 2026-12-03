@@ -14,6 +14,7 @@ Setting `jobs.engine`, default OFF (migration 3060). It changes only through `ad
 - `every({ code, everyMs, startDelayMs?, perInstance?, ownRun? }, handler)`: fixed interval, optional start-up call.
 - `after({ code, delayMs, perInstance?, ownRun? }, handler)`: one start-up call.
 - `chain({ code, next, ownRun?, perInstance? }, handler): Promise<void>`: runs at the instant `next()` returns, then asks again. Resolves once the first run is armed.
+- `rearm(code)`: sets a chain again at once (the admin hour of a nightly job changed, migration 2772): the old timer is dropped and `next()` is read again. `jobs_daily`, `storage_purge`, `storage_rescan` and `integrity_chain` read `jobHour(...)` in `next()` and re-arm on `onJobHoursChange`, as the pre-engine timers did.
 - `dispatch(code, handler, opts?)`: one tick by hand, same rules.
 - `registered()`: the codes registered since start-up.
 

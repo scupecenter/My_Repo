@@ -12,6 +12,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { nextRunAt } from '../jobs/jobs.service';
+import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { applyContext, jobContext } from './context';
 import { JobEngineService } from '../jobs/job-engine.service';
 
@@ -55,6 +56,7 @@ export function runDto(r: RunRow) {
 export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Integrity');
   private stopped = false;
+  private offHours: (() => void) | undefined;
   private readonly running = new Set<Promise<unknown>>();
 
   constructor(private readonly engine: JobEngineService, private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
@@ -65,12 +67,14 @@ export class IntegrityService implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    // the chain keeps its fixed project zone and hour; nightly() writes its own run rows
-    void this.engine.chain({ code: 'integrity_chain', next: () => nextRunAt(new Date(), 'Africa/Tripoli', INTEGRITY_HOUR), ownRun: true }, () => this.nightly());
+    // the chain keeps its fixed project zone; the hour is the admin's (2772); nightly() writes its own run rows
+    void this.engine.chain({ code: 'integrity_chain', next: () => nextRunAt(new Date(), 'Africa/Tripoli', jobHour('integrity')), ownRun: true }, () => this.nightly());
+    this.offHours = onJobHoursChange(() => this.engine.rearm('integrity_chain'));   // 2772: an admin changed the hour
   }
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
+    this.offHours?.();
     await this.idle();
   }
 

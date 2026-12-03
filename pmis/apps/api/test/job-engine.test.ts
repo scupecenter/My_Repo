@@ -111,4 +111,16 @@ describe('JobEngineService', () => {
     expect(fn).toHaveBeenCalledTimes(2);
     engine.onModuleDestroy();
   });
+
+  it('rearm(): an admin hour change drops the old timer and reads next() again (2772)', async () => {
+    const { engine } = make({ engine: false, enabled: true, lock: true });
+    const fn = vi.fn(async () => 0);
+    let at = 60_000;
+    await engine.chain({ code: 'jobs_daily', next: () => new Date(Date.now() + at) }, fn);
+    at = 3_000;
+    engine.rearm('jobs_daily');
+    await vi.advanceTimersByTimeAsync(3_500);
+    expect(fn).toHaveBeenCalledTimes(1);
+    engine.onModuleDestroy();
+  });
 });

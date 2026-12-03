@@ -5,6 +5,7 @@ import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { JobEngineService } from './job-engine.service';
+import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -77,6 +78,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Jobs');
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
+  private offHours: (() => void) | undefined;
   /** The outcome of the last run (also when it did nothing); null until the first run ends. */
   lastRun: { at: Date; result: DailyJobResult | null; error?: string } | null = null;
   nextRun: Date | null = null;
@@ -97,12 +99,14 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.jobsEnabled) return;
     await this.engine.chain({ code: 'jobs_daily', next: () => this.nextDaily(), ownRun: true }, () => this.runOnce());   // the daily chain, once a day at JOB_HOUR
+    this.offHours = onJobHoursChange(() => this.engine.rearm('jobs_daily'));   // 2772: an admin changed the hour
     void this.runOnce();                                    // once at start-up; never blocks the listen
     this.engine.every({ code: 'jobs_policy', everyMs: POLICY_TICK_MS, ownRun: true }, () => this.runPolicyTick());   // 0530 (B1): the notification policy, every hour
     void this.runPolicyTick();
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.offHours?.();
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
     if (this.inflight) await this.inflight.catch(() => undefined);
   }
@@ -412,7 +416,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async nextDaily(): Promise<Date> {
-    const at = nextRunAt(new Date(), await this.timeZone());
+    const at = nextRunAt(new Date(), await this.timeZone(), jobHour('daily'));
     this.nextRun = at;
     return at;
   }

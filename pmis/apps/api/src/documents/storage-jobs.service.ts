@@ -1,7 +1,8 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { JobRunsService } from '../logs/job-runs.service';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
+import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
 import { JobEngineService } from '../jobs/job-engine.service';
@@ -14,8 +15,9 @@ export const RESCAN_HOUR = 4;
  * `malware_rescan` scans the files stored while clamd was down (04:00). Each run is a job_runs row. Runs only when JOBS_ENABLED is on.
  */
 @Injectable()
-export class StorageJobsService implements OnApplicationBootstrap {
+export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('StorageJobs');
+  private offHours: (() => void) | undefined;
 
   constructor(
     private readonly engine: JobEngineService,
@@ -26,13 +28,21 @@ export class StorageJobsService implements OnApplicationBootstrap {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.schedule('storage_purge', 'storage_purge', PURGE_HOUR, () => this.purgeExports());
-    this.schedule('storage_rescan', 'malware_rescan', RESCAN_HOUR, () => this.rescan());
+    this.schedule('storage_purge', 'storage_purge', 'storage_purge', () => this.purgeExports());
+    this.schedule('storage_rescan', 'malware_rescan', 'malware_rescan', () => this.rescan());
+    this.offHours = onJobHoursChange(() => {          // 2772: an admin changed an hour
+      this.engine.rearm('storage_purge');
+      this.engine.rearm('storage_rescan');
+    });
   }
 
-  private schedule(code: string, name: string, hour: number, fn: () => Promise<unknown>): void {
+  onModuleDestroy(): void {
+    this.offHours?.();
+  }
+
+  private schedule(code: string, name: string, key: JobHourKey, fn: () => Promise<unknown>): void {
     // fixed project zone, as before; the purge and the rescan write their own run rows
-    void this.engine.chain({ code, next: () => nextRunAt(new Date(), JOB_TIME_ZONE, hour), ownRun: true },
+    void this.engine.chain({ code, next: () => nextRunAt(new Date(), JOB_TIME_ZONE, jobHour(key)), ownRun: true },
       () => fn().catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 

@@ -32,6 +32,7 @@ export class JobEngineService implements OnModuleDestroy {
   private readonly intervals = new Set<NodeJS.Timeout>();
   private readonly timeouts = new Set<NodeJS.Timeout>();
   private readonly chains = new Map<string, NodeJS.Timeout>();
+  private readonly rearmers = new Map<string, () => void>();
   private readonly codes = new Set<string>();
   private stopped = false;
 
@@ -75,6 +76,8 @@ export class JobEngineService implements OnModuleDestroy {
     this.codes.add(spec.code);
     const arm = async (): Promise<void> => {
       if (this.stopped) return;
+      const old = this.chains.get(spec.code);
+      if (old) clearTimeout(old);
       let at: Date;
       try { at = await spec.next(); } catch { at = new Date(Date.now() + 3_600_000); }
       if (this.stopped) return;
@@ -82,8 +85,12 @@ export class JobEngineService implements OnModuleDestroy {
       t.unref();
       this.chains.set(spec.code, t);
     };
+    this.rearmers.set(spec.code, () => void arm());
     return arm();                                           // resolves once the first run is armed
   }
+
+  /** Sets a chain again at once (an admin changed the hour of a nightly job, 2772): `next()` is read again and the old timer is dropped. */
+  rearm(code: string): void { this.rearmers.get(code)?.(); }
 
   /** One tick. Public so a handler can be started by hand (a test, an admin run) through the same rules. Never throws in ON mode. */
   async dispatch(code: string, fn: JobHandler, opts: JobOpts = {}): Promise<unknown> {
