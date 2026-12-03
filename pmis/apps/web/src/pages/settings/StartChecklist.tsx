@@ -18,6 +18,7 @@ export function StartChecklist() {
       <p className="text-sm text-mute">{t('settings.startChecklist_note')}</p>
       <p className="text-sm font-semibold" data-testid="sc-progress">{t('settings.startChecklist_progress', { done, total })}</p>
       <div className="h-2 overflow-hidden rounded bg-line" aria-hidden="true"><div className="h-2 bg-brand" style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} /></div>
+      {items.length === 0 && <p className="text-sm text-mute" data-testid="sc-empty">{t('settings.startChecklist_none')}</p>}
       <ul className="space-y-2">
         {items.map((i) => (
           <li key={i.key} className="flex flex-wrap items-center gap-2" data-testid={`sc-item-${i.key}`}>

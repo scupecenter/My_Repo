@@ -1695,6 +1695,7 @@
     "section_data_start": "Project start checklist",
     "startChecklist_title": "Project start checklist",
     "startChecklist_note": "The standard set-up of a new project, read from what exists now. Each step opens the screen that owns it. Nothing is changed here.",
+    "startChecklist_none": "No steps to show.",
     "startChecklist_progress": "{{done}} of {{total}} steps done",
     "startChecklist_done": "Done",
     "startChecklist_todo": "To do",
@@ -6882,6 +6883,7 @@
     "partial_credit_turn_off": "Turn off"
   },
   "deriveRules": {
+    "none": "No rules yet. Add one below.",
     "title": "Derived values between registers",
     "note": "A register can show a value taken from another register (for example the contractor of a GECOL record from Procurement). Only the configured value is shown, never the source record. It is computed when the record is read and is not stored. People who may see the target record see the value even without access to the source register. Each rule is audited when it is read.",
     "enabled": "On",
@@ -6898,6 +6900,7 @@
     "key": "Rule code"
   },
   "gecolOrder": {
+    "none": "No chains yet. Add one below.",
     "title": "GECOL order warnings",
     "note": "Each chain lists GECOL dates in their expected order. A step without a date is skipped; a later step dated before an earlier one warns the reviewer and never blocks. The order and the billing event are to be confirmed by the GECOL team (Q151), so the warnings are off by default.",
     "enabled": "Warn the reviewer when the GECOL dates are out of order",
