@@ -348,7 +348,7 @@ function NewSiteDocument({ onClose }: { onClose: () => void }) {
   const [lines, setLines] = useState<{ item_id: string; qty: string }[]>([{ item_id: '', qty: '' }]);
   const [err, setErr] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
-  const sitesQ = useSites({}, true);
+  const sitesQ = useSites({ q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' }, true);
   const sites = useMemo(() => (sitesQ.data?.pages ?? []).flatMap((p) => p.items).map((s) => ({ id: s.id, code: s.site_code })).sort((a, b) => a.code.localeCompare(b.code)), [sitesQ.data]);
   const orders = useWarehouseOrders(siteId || undefined, !!siteId).data ?? [];
   const tasksQ = useSiteTasks(siteId, null, !!siteId);
