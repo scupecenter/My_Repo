@@ -73,6 +73,7 @@ info:
     - 0.15.805 (2026-11-28): the Site Requests register and the Create-plan door (migrations 0825-0826, mirrors `db/sql/825_site_requests_register.sql` and `db/sql/826_create_plan.sql`; spec `docs/specs/site-requests-register.md`). Additive. (1) Permits & HSE is relabelled Site Requests (طلبات الموقع; the register_key `permits_hse` stays): every record carries `request_kind` (new catalogue `SiteRequestKind`: access_permit, assignment_letter, exploratory_visit; existing permits backfilled), the approval path is per kind (`rules.levels_by_kind`, read by `fa_new_draft`), and the assignment letter of 0824 moves to a Site Requests draft (one level by the rule, its `assignment_letter` slot opened by the register slot sync; the door's response gains `site_requests`; a letter alone no longer opens a booking). The expiry radar and the field-trip access gate count access permits only. (2) `GET /daily-plans/needs-action` (`dailyPlanNeedsAction`): the Create-plan candidates of a region - every site that needs action, where closed = `overall_status` `completed` (the workflow's final milestone, derived by the system) AND no open problem (a snag in open / fix_uploaded / in_review), computed live so a completed site with a new problem is listed again; each candidate carries WHY (open_work, open_problem), its scope views and the count of open problems, and the answer carries the caller's discipline default view (CW/TE by the Matrix roles SITE_ENG_CW/SITE_ENG_TE - a view default, never a permission - from the new `daily_plan.settings` `discipline_view` toggle of Settings > My Work > Daily Plan). (3) The plan type (catalogue `PlanItemType` with `allow_other`): `DailyPlanRowInput` gains `plan_type`, `plan_type_other`, `assignee_user_id` and `company_party_id`; the row and its audit carry them. (4) The known plan columns gain `plan_type`, `assignee`, `company`, `overall_status` and `delivery_scenario` (the existing ColumnMenu and the Settings columns editor pick them up).
     - 0.15.848 (2026-11-29): no endpoint or field shape change (N-029; migration 0848, mirror `db/sql/848_permit_type_label.sql`). The permit type field of the Permits & HSE register is titled "Permit type" (Arabic: نوع التصريح) instead of "Type", so it no longer repeats the title of the record type column. A title an admin already changed is kept.
     - 0.15.946 (2026-11-29): phone layout (UX-5; migration 0946, mirror `db/sql/946_field_first_options.sql`). Additive. `ui.features` gains the section `field_first` {tab_bar, pull_refresh, one_hand} (all default false): a bottom tab bar on phones, pull to refresh, and the + shortcuts in the bar. No endpoint change.
+    - 0.15.1040 (2026-11-29): default view per role (V-6; migration 1040, mirror `db/sql/1040_role_default_views.sql`). Additive. `ui.features` gains the section `role_views` {items} (default none): a default saved view per role and screen, a display preference. No endpoint change, no permission change.
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
@@ -27135,6 +27136,21 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+    UiRoleViews:
+      type: object
+      description: '0.15.1040 (V-6): a default saved view per role and screen (Settings > Screens > Interface).'
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [role_id, screen_key, view_id]
+            properties:
+              role_id: { type: string, format: uuid }
+              screen_key: { type: string }
+              view_id: { type: string, format: uuid }
+          description: A person with no default view of their own opens the entry of their role, only when the view is one they can already see. A display preference; it shares nothing.
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
@@ -32013,7 +32029,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, role_views]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -32037,6 +32053,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        role_views: { $ref: '#/components/schemas/UiRoleViews' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -32063,6 +32080,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        role_views: { $ref: '#/components/schemas/UiRoleViews' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

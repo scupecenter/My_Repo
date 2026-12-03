@@ -53,5 +53,6 @@
 | [dash_compare_all.md](dash_compare_all.md) | One Compare with period for the dashboard |
 | [dash_keyboard.md](dash_keyboard.md) | Keyboard and still dashboard |
 | [dash_print.md](dash_print.md) | Print and export of the dashboard |
+| [default-view-by-role.md](default-view-by-role.md) | Name a default saved view for each role |
 | [dash_screen.md](dash_screen.md) | Dashboard screen settings, preview and reset |
 | [phone-layout.md](phone-layout.md) | Bottom tab bar, pull to refresh and one-hand shortcuts on a phone |

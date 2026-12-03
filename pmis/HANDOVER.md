@@ -95,6 +95,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 | Installer health gate (P2) | `tools/install/health-gate.sh`, `apps/api/src/health/health-checks.ts` | /health reports migrations, storage and pdf; the installer records the schema level as gsdn.migration_level and the health gate stops install and update when database, migrations or storage are not ok; no migration, contract 0.15.897 history line only. |
 | Phone layout | `docs/plans/2026-11-29-field-first.md` | Bottom tab bar, pull to refresh, one-hand shortcuts on phones; ui.features section field_first (migration 0946, contract 0.15.946) |
+| Default view by role | `docs/plans/2026-11-29-role-views.md` | ui.features section role_views (migration 1040, contract 0.15.1040): a default saved view per role and screen, display only |
 
 **Not verified in this refresh:** the number of operations in the contract, the current model count, and the state of every web screen. Check them in the code before quoting them. No server URL is recorded here: ask the owner or IT for the deployment address.
 - **Personal API tokens** (migration 0890, contract 0.15.731, off by default): a signed-in person makes a read-only token on chosen scopes with an end date, for a script (Settings > Security > API tokens). The secret is shown once and only its hash is stored; the token runs as its owner. Spec: `docs/spec/personal-api-tokens.md`.

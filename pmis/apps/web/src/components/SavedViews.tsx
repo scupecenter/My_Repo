@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
+import { useUiFeaturesSetting } from '@/api/uiFeatures';
+import { useMe } from '@/api/hooks';
+import { activeRoleIds, roleViewFor } from '@/lib/roleViews';
 import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
 import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
@@ -56,6 +59,8 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const defQ = useDefaultViews();
   const defOps = useDefaultViewOps();
   const defApplied = useRef(false);
+  const uiQ = useUiFeaturesSetting();
+  const meQ = useMe(true);
   const myDefault = (defQ.data ?? []).find((d) => d.screen_key === screen);
   const [cur, setCur] = useState('');
   const [naming, setNaming] = useState(false);
@@ -109,12 +114,15 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   }, [wantView, q.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
   // 0.15.582: the person's default view of this screen opens by itself, once, when the link names no filter or view of its own.
   useEffect(() => {
-    if (defApplied.current || !q.isSuccess || !defQ.isSuccess) return;
+    if (defApplied.current || !q.isSuccess || !defQ.isSuccess || !uiQ.isFetched || !meQ.isFetched) return;
     defApplied.current = true;
     if (wantView || sp.toString() !== '') return;
-    const v = (q.data?.items ?? []).find((x) => x.id === myDefault?.view_id);
+    // V-6: with no default of their own, the person opens the default of their role (only a view they can already see)
+    const seen = q.data?.items ?? [];
+    const wanted = myDefault?.view_id ?? roleViewFor(uiQ.data?.sections?.role_views?.items, screen, activeRoleIds(meQ.data?.assignments), seen.map((x) => x.id));
+    const v = seen.find((x) => x.id === wanted);
     if (v) { setCur(v.id); apply(v); }
-  }, [q.isSuccess, defQ.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q.isSuccess, defQ.isSuccess, uiQ.isFetched, meQ.isFetched]); // eslint-disable-line react-hooks/exhaustive-deps
   /* eslint-enable react-hooks/set-state-in-effect */
   // the filters the person used lately: kept after a pause, only when something is filtered, and not twice
   const valueKey = JSON.stringify(value), emptyKey = JSON.stringify(empty);

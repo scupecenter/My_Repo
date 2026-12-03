@@ -17932,6 +17932,17 @@ export interface components {
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
         };
+        /** @description 0.15.1040 (V-6): a default saved view per role and screen (Settings > Screens > Interface). */
+        UiRoleViews: {
+            /** @description A person with no default view of their own opens the entry of their role, only when the view is one they can already see. A display preference; it shares nothing. */
+            items?: {
+                /** Format: uuid */
+                role_id: string;
+                screen_key: string;
+                /** Format: uuid */
+                view_id: string;
+            }[];
+        };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
             /** Format: uuid */
@@ -22989,6 +23000,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             field_first: components["schemas"]["UiFieldFirst"];
+            role_views: components["schemas"]["UiRoleViews"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -23013,6 +23025,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            role_views?: components["schemas"]["UiRoleViews"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

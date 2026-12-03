@@ -13,6 +13,7 @@ import { fieldErrors } from '@/lib/fields';
 import { INBOX_TABS } from '@/lib/inboxPriority';
 import { FieldErr } from './Calendar';
 import { NAV_GADGET_KEYS, useNavGadgets } from '@/lib/navGadgets';
+import { RoleViewsEditor } from '@/components/RoleViewsEditor';
 import { HomeScreenCard } from './HomeScreenCard';
 
 const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_returned', 'task_rejected', 'task_approved', 'approval_due', 'reassigned', 'absence_alert', 'idle_task_alert', 'no_holder', 'system'] as const;
@@ -135,6 +136,14 @@ export function InterfaceSettings() {
           ))}
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
+      </section>
+      <section className="card space-y-3 p-4" data-testid="ui-role-views">
+        <div>
+          <h2 className="font-bold">{t('ui.role_views_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.role_views_note')}</p>
+        </div>
+        <RoleViewsEditor disabled={!can} items={(v.role_views?.items ?? []).map((e) => ({ ...e }))} onChange={(items) => set('role_views', { items })} />
+        <FieldErr errs={errs} path="/sections/role_views" />
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
         <div>

@@ -10330,6 +10330,21 @@
     "reset": "Reset screen to defaults",
     "reset_note": "Resets the layout, panel, background and frozen notice to the defaults. Images are kept but no longer shown unless you pick Images again. The change is audited with your reason."
   },
+  "roleviews": {
+    "role": "Role",
+    "screen": "Screen",
+    "view": "View",
+    "hidden_view": "A view you cannot see",
+    "remove": "Remove this row",
+    "add": "Add a default view",
+    "screen_my-work": "My Work",
+    "screen_approvals": "Approvals",
+    "screen_site-tasks": "Site tasks",
+    "screen_tasks-board": "Tasks board",
+    "screen_audit-log": "Audit log",
+    "screen_field-changes": "Field changes",
+    "screen_system-log": "System log"
+  },
   "ui": {
     "gadgets_title": "Navigation gadgets",
     "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
@@ -10376,6 +10391,8 @@
     "ff_pull_refresh": "Pull down to refresh the page",
     "ff_one_hand": "Put the + shortcuts in the middle of the bar (needs the tab bar)",
     "my_day_change_days": "Followed sites changed within (days)",
+    "role_views_title": "Default view by role",
+    "role_views_note": "A person with no default view of their own opens the view set here for their role. It is a display preference: it shares nothing and changes no right. A view the person cannot already see is ignored.",
     "cf_title": "Calendar feed: more kinds of lines",
     "cf_note": "What else the personal calendar feed (ICS) carries besides planned work and permit expiry. Every kind is off by default and shows only your own rows. Saved with a reason and recorded in the settings history.",
     "cf_dlp_end": "End of the defect liability period",
