@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { api, ApiError, downloadFile } from './client';
 import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
-export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
+export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string; /** 0.15.3014: multi-column sort (`<column>.asc|desc`, comma-separated, max 4) */ sort?: string };
 export type RecordOp = 'submit' | 'review' | 'approve' | 'reject' | 'void';
 
 /** `GET /registers`: the catalogue with the fields the caller may see (the form is built from it, never hard-coded). */
@@ -15,6 +15,15 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
     queryKey: ['register-records', key, f], enabled, initialPageParam: '' as string, placeholderData: keepPreviousData,
     queryFn: ({ pageParam }) => api.get<Page<RegisterRecord>>(`/registers/${key}/records`, { query: { ...f, limit: 100, cursor: pageParam } }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
+  });
+
+/** 0.15.3015 (grid Excel features, batch 2): the distinct values of one column inside the current filters (top 50 by count, null is
+ * the blanks) for the header checklist; the caller leaves the column's own condition out of `f`. Fetched when the menu opens. */
+export const useRegisterColumnValues = (key: string, col: string, f: RecordFilters, enabled: boolean) =>
+  useQuery({
+    queryKey: ['register-col-values', key, col, f], enabled, staleTime: 30_000,
+    queryFn: () => api.get<{ values: { value: string | null; count: number }[]; more: boolean }>(`/registers/${key}/columns/${encodeURIComponent(col)}/values`,
+      { query: { q: f.q, region_id: f.region_id, state: f.state, record_type: f.record_type, triage: f.triage, site_id: f.site_id, filter: f.filter } }),
   });
 
 export const useRegisterRecord = (key: string, id: string | null) =>
