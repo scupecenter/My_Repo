@@ -2,7 +2,10 @@
 """Validate pmis/db/seed/staff-registry*.csv: python3 check_registry.py [file.csv]"""
 import csv, re, sys, os
 P = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '../../db/seed/staff-registry.draft.csv')
-REG = {"Tripoli", "Middle", "WM", "Zawia", "Benghazi", "GM", "Sebha", "All"}
+# Migration 2782: the registry stores "Region N" (N = region id 1..7) or "All". The draft CSV may still use the old names; the importer maps them
+# to the generic form (staff_region_normalise), so both forms are valid here.
+LEGACY = {"Tripoli": 1, "Middle": 2, "WM": 3, "Zawia": 4, "Benghazi": 5, "GM": 6, "Sebha": 7}
+REG = {"All"} | {"Region %d" % n for n in range(1, 8)} | set(LEGACY)
 ROLES = {"Project Manager", "RF & Design / Acquisition Team Lead", "CW Team Lead", "TE Team Lead", "Inventory Supervisor", "Project Support"}
 rows = list(csv.DictReader(open(P, encoding='utf-8')))
 err = []
