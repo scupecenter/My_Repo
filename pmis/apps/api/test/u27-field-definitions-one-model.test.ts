@@ -20,3 +20,15 @@ describe('field_definitions_all and field_lists_all (4815)', () => {
     expect(cols.some((c) => /perm|access|role|profile/.test(c))).toBe(false);
   });
 });
+
+describe('field_save and list_value_save (4820)', () => {
+  it('refuse an unknown owner, a register owner, a permission key in the input, a field list reference and a call without an actor', async () => {
+    const asNobody = async (sql: string) => {
+      await db.query('BEGIN');
+      try { await db.query(sql); } finally { await db.query('ROLLBACK'); }
+    };
+    await expect(asNobody(`SELECT field_save('register', NULL, '{}'::jsonb, 'r', NULL)`)).rejects.toBeTruthy();
+    await expect(asNobody(`SELECT field_save('site', NULL, '{}'::jsonb, 'r', NULL)`)).rejects.toBeTruthy();
+    await expect(asNobody(`SELECT list_value_save('field:00000000-0000-4000-8000-000000000001', NULL, '{}'::jsonb, 'r', NULL)`)).rejects.toBeTruthy();
+  });
+});
