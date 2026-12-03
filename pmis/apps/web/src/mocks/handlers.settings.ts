@@ -2279,6 +2279,8 @@ export const settingsHandlers = [
       } else if (name === 'comment_resolve') {
         for (const k of Object.keys(o)) {
           if (!['collapse', 'open_only'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+          else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        }
       } else if (name === 'dash_number_format') {
         for (const k of Object.keys(o)) {
           if (!['grouping', 'arabic_digits'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
