@@ -15,6 +15,8 @@ export interface GapSettingsValues {
   audit_entity_modules: Record<string, string>;
   audit_full_reader_roles: string[];
   audit_team_lead_roles: string[];
+  export_link_days: number;
+  address_send_per_hour: number;
   form_blank_rows: { DN: number; RN: number; PAC: number };
   master_order_status_derived: { open: string; completed: string; completion_field: string | null };
   trip_settings: { red_after_days: number; escalate_en: string; escalate_ar: string; version: number };
@@ -39,6 +41,7 @@ export class SettingsGapService {
       SELECT key, value FROM settings
        WHERE key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
                      'logs.audit.entity_modules', 'logs.audit.full_reader_roles', 'logs.audit.team_lead_roles',
+                     'documents.export_link_days', 'mail.address_send_per_hour',
                      'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                      'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned')`);
     const m = new Map(rows.map((r) => [r.key, r.value]));
@@ -59,6 +62,8 @@ export class SettingsGapService {
       audit_entity_modules: (m.get('logs.audit.entity_modules') ?? {}) as Record<string, string>,
       audit_full_reader_roles: arr(m.get('logs.audit.full_reader_roles')),
       audit_team_lead_roles: arr(m.get('logs.audit.team_lead_roles')),
+      export_link_days: num(m.get('documents.export_link_days'), 7),
+      address_send_per_hour: num(m.get('mail.address_send_per_hour'), 20),
       form_blank_rows: { DN: num(m.get('forms.blank_rows.DN'), 3), RN: num(m.get('forms.blank_rows.RN'), 3), PAC: num(m.get('forms.blank_rows.PAC'), 3) },
       master_order_status_derived: {
         open: String((m.get('imports.master_order_status_derived') as Record<string, unknown> | undefined)?.open ?? 'Active'),
@@ -180,6 +185,21 @@ export class SettingsGapService {
   }
 
   /** The three audit-visibility keys (owner decision 2026-12-04): a step-up on top of admin.settings edit, like every security surface. */
+  /** 4004: the two security knobs (owner decision 2026-12-04): a step-up on top of admin.settings edit, like the audit-visibility keys. */
+  private async setKnob(door: 'export_link_days' | 'address_send_per_hour', auth: AuthContext, raw: unknown): Promise<GapSettingsValues> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const body = raw as Record<string, unknown>;
+    this.noExtra(body, ['value', 'reason']);
+    const reason = this.reasonOf(body);
+    const v = body.value;
+    if (typeof v !== 'number' || !Number.isInteger(v)) throw problems.validation([{ path: '/value', code: 'invalid', message: 'A whole number.' }]);
+    const fn = { export_link_days: 'admin_set_export_link_days', address_send_per_hour: 'admin_set_address_send_cap' }[door];
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ${Prisma.raw(fn)}(${v}::integer, ${reason}::text)`);
+    return this.get();
+  }
+
   private async setAuditList(door: 'audit_full_reader_roles' | 'audit_team_lead_roles', auth: AuthContext, raw: unknown): Promise<GapSettingsValues> {
     await this.access.requireAdmin('admin.settings', 'edit');
     await this.stepUp.require(auth);

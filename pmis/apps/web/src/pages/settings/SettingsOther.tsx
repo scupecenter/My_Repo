@@ -56,6 +56,8 @@ export function SettingsOther() {
       <AuditMapCard key={`amap-${JSON.stringify(d.audit_entity_modules)}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <ListCard key={`afull-${d.audit_full_reader_roles.join('|')}`} id="afull" value={d.audit_full_reader_roles} slug="audit-full-reader-roles" card={card} saveBtn={saveBtn} t={t} />
       <ListCard key={`alead-${d.audit_team_lead_roles.join('|')}`} id="alead" value={d.audit_team_lead_roles} slug="audit-team-lead-roles" card={card} saveBtn={saveBtn} t={t} />
+      <KnobCard key={`xlink-${d.export_link_days}`} id="xlink" slug="export-link-days" value={d.export_link_days} min={1} max={90} card={card} saveBtn={saveBtn} t={t} />
+      <KnobCard key={`mcap-${d.address_send_per_hour}`} id="mcap" slug="address-send-cap" value={d.address_send_per_hour} min={1} max={1000} card={card} saveBtn={saveBtn} t={t} />
       {pending && (
         <FormDialog open onClose={() => setPending(null)} testid="other-dialog" busy={put.isPending} error={put.isError ? errText(put.error, t) : null}
           title={t('settingsOther.save_title', { name: pending.title })}
@@ -185,6 +187,18 @@ function AuditMapCard({ d, card, saveBtn, t }: CardProps) {
     <>
       <label className="block text-sm">{t('settingsOther.amap_lines')}<textarea className="input mt-1 w-full font-mono" dir="ltr" rows={6} data-testid="other-amap-items" value={text} onChange={(e) => setText(e.target.value)} /></label>
       {saveBtn('amap', { slug: 'audit-entity-modules', body: { map } }, bad)}
+    </>
+  ));
+}
+
+function KnobCard({ id, slug, value, min, max, card, saveBtn, t }: { id: string; slug: string; value: number; min: number; max: number; card: CardFn; saveBtn: SaveFn; t: T }) {
+  const [text, setText] = useState(String(value));
+  const n = Number(text);
+  const ok = Number.isInteger(n) && n >= min && n <= max;
+  return card(id, (
+    <>
+      <label className="block text-sm">{t(`settingsOther.${id}_label`)}<input className="input mt-1 w-28" data-testid={`other-${id}-value`} inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} /></label>
+      {saveBtn(id, { slug, body: { value: n } }, !ok)}
     </>
   ));
 }

@@ -10881,6 +10881,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/gap-settings/export-link-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit how long a document export download lives
+         * @description 0.15.4004. Edits `documents.export_link_days` (seeded 7 by migration 4004) through the audited door `admin_set_export_link_days` (`admin.settings` edit for all regions, a step-up, a reason). 1 to 90 days. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapExportLinkDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/address-send-cap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the per-sender cap of mails to arbitrary addresses
+         * @description 0.15.4004. Edits `mail.address_send_per_hour` (seeded 20 by migration 4004) through the audited door `admin_set_address_send_cap` (`admin.settings` edit for all regions, a step-up, a reason). 1 to 1000 mails an hour. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapAddressSendCap"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/gap-settings/om-team-assigned": {
         parameters: {
             query?: never;
@@ -27296,6 +27336,12 @@ export interface components {
             };
             audit_full_reader_roles: string[];
             audit_team_lead_roles: string[];
+            export_link_days: number;
+            address_send_per_hour: number;
+        };
+        GapKnobBody: {
+            value: number;
+            reason: string;
         };
         GapStringListBody: {
             items: string[];
@@ -50715,6 +50761,60 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GapStringListBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapExportLinkDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapKnobBody"];
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapAddressSendCap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapKnobBody"];
             };
         };
         responses: {

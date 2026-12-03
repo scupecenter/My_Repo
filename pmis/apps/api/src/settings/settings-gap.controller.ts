@@ -57,6 +57,17 @@ export class SettingsGapController {
     return this.svc.setExcludeOverrides(body);
   }
 
+  /** 4004: the export download lifetime and the per-sender mail cap (owner decision 2026-12-04): a step-up on top of the admin.settings edit. */
+  @Put('gap-settings/export-link-days')
+  async exportLinkDays(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setKnob('export_link_days', auth, body);
+  }
+
+  @Put('gap-settings/address-send-cap')
+  async addressSendCap(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setKnob('address_send_per_hour', auth, body);
+  }
+
   /** The audit-visibility keys (owner decision 2026-12-04): a step-up on top of the admin.settings edit. */
   @Put('gap-settings/audit-entity-modules')
   async auditEntityModules(@Auth() auth: AuthContext, @Body() body: unknown) {

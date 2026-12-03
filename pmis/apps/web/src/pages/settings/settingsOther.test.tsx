@@ -11,7 +11,7 @@ import ar from '@/i18n/ar.json';
 /** Settings editable-values audit (migration 4003): Settings > Data > Other settings. Eleven cards, one audited door each. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/other' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl', 'amap', 'afull', 'alead'];
+const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl', 'amap', 'afull', 'alead', 'xlink', 'mcap'];
 
 describe('settings other (editable-values audit)', () => {
   it('shows the eleven cards with their seeded values and a save on each', async () => {
@@ -28,6 +28,25 @@ describe('settings other (editable-values audit)', () => {
     expect(screen.getByTestId('other-excl-value')).toBeChecked();
     expect(screen.getByTestId('other-afull-items')).toHaveValue('PM');
     expect(screen.getByTestId('other-alead-items')).toHaveValue('RFD_ACQ_TL\nCW_TL\nTE_TL');
+    expect(screen.getByTestId('other-xlink-value')).toHaveValue('7');
+    expect(screen.getByTestId('other-mcap-value')).toHaveValue('20');
+  }, 30_000);
+
+  it('saves the security knobs with a reason and refuses out-of-range', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const days = await screen.findByTestId('other-xlink-value');
+    await u.clear(days);
+    await u.type(days, '14');
+    await u.click(screen.getByTestId('other-save-xlink'));
+    await u.type(screen.getByTestId('other-dialog-reason'), 'Two weeks for the audit');
+    await u.click(screen.getByTestId('other-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ export_link_days: number }>('/settings/gap-settings')).export_link_days).toBe(14));
+    const cap = screen.getByTestId('other-mcap-value');
+    await u.clear(cap);
+    await u.type(cap, '0');
+    expect(screen.getByTestId('other-save-mcap')).toBeDisabled();
   }, 30_000);
 
   it('saves the audit-visibility keys with a reason', async () => {
