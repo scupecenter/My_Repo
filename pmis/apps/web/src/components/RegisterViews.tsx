@@ -157,6 +157,8 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
     <WideTable<WRow> testid="register-wide" tableTestid="register-wide-table" scrollTestid="register-wide-scroll" label={t('regviews.wide_label', { name: (lang === 'ar' && def.name_ar) || def.name_en })}
       dataMenu={key} depth={2} idHeader={def.site_scoped ? t('sites.code') : t('regviews.record')} columns={cols} rows={rows} cell={cell} display={display} height={height}
       sel={current ?? undefined} errorText={errorText}
+      totals={{ storeKey: key, numeric: (c) => byCode.get(c.key)?.type === 'number',
+        value: (row, c) => { const f = byCode.get(c.key); const v = f ? row.rec.data[f.code] : null; return typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null; } }}
       idCell={(row) => (
         <>
           {row.rec.locked && <Lock size={12} className="text-mute" aria-label={t('registers.locked_badge')} data-testid={`reg-wide-locked-${row.id}`} />}

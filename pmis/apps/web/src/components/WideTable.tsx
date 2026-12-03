@@ -8,6 +8,8 @@ import { displayAttrs } from '@/components/TableStandard';
 import { pin, rowPad, totalWidth, tracks } from '@/components/TableKit';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { TotalCell } from '@/components/TotalCell';
+import { useExtra } from '@/lib/uiExtras';
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -52,7 +54,7 @@ const FROZEN = [{ id: 'num', px: NUM_W, pinned: true }, { id: 'site', px: ID_W, 
  */
 export function WideTable<R extends WideTableRow>({
   testid, tableTestid, scrollTestid, label, dataMenu, idHeader, idCell, columns, rows, cell, onSave, errorText, depth, display, busy, height, sel,
-  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle,
+  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, totals,
 }: {
   testid: string; tableTestid: string; scrollTestid: string; label: string; dataMenu?: string;
   /** the header of the frozen second column (Site ID) */
@@ -70,10 +72,14 @@ export function WideTable<R extends WideTableRow>({
   picked: Set<string>; onPick: (code: string) => void; onPickAll: () => void;
   hasMore: boolean; loadingMore: boolean; onMore: () => void; moreTestid: string;
   loaded: boolean; filtered: boolean; onClear: () => void; emptyTestid: string; emptyTitle: string;
+  /** Totals row (item 1, N-019): which columns are numeric and the number a row has in one; `storeKey` keeps each person's sum, average, count, min or max choice per column. Shown only while the totals_row display extra is on. */
+  totals?: { numeric: (c: WideColumn) => boolean; value: (r: R, c: WideColumn) => number | null | undefined; storeKey: string };
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<{ row: string; col: string; draft: string; error: string | null; pending: boolean } | null>(null);
   const cols = columns;
+  const showTotals = useExtra('totals_row');
+  const numericCols = showTotals && totals && rows.length > 0 ? cols.filter((c) => totals.numeric(c)) : [];
   const levels = depth ?? (cols.some((c) => c.mid?.trim()) ? 3 : cols.some((c) => c.top?.trim()) ? 2 : 1);
   // W8 item 2: up to three header rows: the section (row 1), the group (row 2), the column name only (row 3). Adjacent equal headers merge; a
   // column without a group spans rows 2 and 3; a group never crosses two sections.
@@ -212,6 +218,19 @@ export function WideTable<R extends WideTableRow>({
               );
             })}
           </div>
+          {numericCols.length > 0 && totals && (
+            <div role="rowgroup" className="sticky bottom-0 z-sticky-hi" data-testid={`${tableTestid}-totals`}>
+              <div role="row" className="grid border-t-2 border-line bg-card" style={{ gridTemplateColumns: template }}>
+                <div role="cell" className="border-e border-line bg-card px-2" style={stick('num', 30)} />
+                <div role="cell" className="flex items-center border-e border-line bg-card px-2 text-xs font-semibold text-mute" style={stick('site', 30)} title={t('totals.of_rows', { count: rows.length })}>{t('totals.label')}</div>
+                {cols.map((c) => (
+                  <div role="cell" key={c.key} data-col={c.key} className="min-w-0 overflow-hidden border-e border-line px-2 py-1">
+                    {totals.numeric(c) ? <TotalCell storeKey={totals.storeKey} col={c.key} label={c.header} values={rows.map((r) => totals.value(r, c))} /> : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         {loaded && !rows.length && (filtered ? <NoResults testid={emptyTestid} onClear={onClear} /> : <EmptyState testid={emptyTestid} title={emptyTitle} />)}
       </div>

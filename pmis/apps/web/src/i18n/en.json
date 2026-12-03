@@ -7894,6 +7894,8 @@
     "badge_title": "This site has an active direct admin edit."
   },
   "docsGrid": {
+    "total_cell": "{{done}} of {{of}}",
+    "total_title": "Approved, out of the sites in the list where this document applies",
     "title": "Documents grid",
     "toggle_list": "List",
     "toggle_grid": "Grid",

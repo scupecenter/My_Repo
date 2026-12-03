@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { setExtra } from '@/lib/uiExtras';
 import { DocumentsGrid } from './DocumentsGrid';
 import { renderApp, signIn } from '@/test/utils';
 
@@ -48,3 +49,19 @@ describe('documents grid', () => {
     await waitFor(() => expect(screen.queryByTestId('docs-grid-panel')).toBeNull());
   });
 });
+
+describe('documents grid totals row (N-019, item 1)', () => {
+  it('shows approved out of the sites where each document applies, and nothing while the extra is off', async () => {
+    await signIn('pm');
+    act(() => setExtra('totals_row', true));
+    renderApp(<DocumentsGrid />);
+    expect(await screen.findByTestId('docs-grid-table')).toBeTruthy();
+    expect(screen.getByTestId('docs-grid-totals')).toBeTruthy();
+    expect(screen.getByTestId('docs-grid-total-A2').textContent).toMatch(/^\d+ (of|من) \d+$|^–$/);
+    act(() => setExtra('totals_row', false));
+    expect(await screen.findByTestId('docs-grid-table')).toBeTruthy();
+    expect(screen.queryByTestId('docs-grid-totals')).toBeNull();
+    act(() => setExtra('totals_row', true));
+  });
+});
+

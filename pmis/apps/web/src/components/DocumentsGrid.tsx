@@ -9,6 +9,7 @@ import { gxRow, pin, rowPad, totalWidth, tracks } from './TableKit';
 import { useTableDisplayDefaults } from '@/api/display';
 import { useVirtualRows } from './useVirtual';
 import { DateInput } from '@/components/DateInput';
+import { useExtra } from '@/lib/uiExtras';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
 const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
@@ -30,6 +31,7 @@ const LOOK: Record<GridStatus, { tone: string; Icon: typeof Circle }> = {
 export function DocumentsGrid() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
+  const showTotals = useExtra('totals_row');
   const pad = rowPad(useTableDisplayDefaults().density); // Settings > Display density, as every other grid
   const [paste, setPaste] = useState('');
   const [status, setStatus] = useState<GridStatus | ''>('');
@@ -131,6 +133,17 @@ export function DocumentsGrid() {
               {vr.padBottom > 0 && <div aria-hidden="true" style={{ height: vr.padBottom }} />}
               {g.isSuccess && rows.length === 0 && <p className="p-4 text-mute" data-testid="docs-grid-empty">{t('docsGrid.empty')}</p>}
             </div>
+            {showTotals && rows.length > 0 && (
+              <div role="row" className="sticky bottom-0 z-sticky-hi grid items-center border-t-2 border-line bg-card" style={{ gridTemplateColumns: tracks(cols, false) }} data-testid="docs-grid-totals">
+                <div role="rowheader" className={`bg-inherit px-2 ${pad} text-start text-xs font-semibold text-mute ${frozen.className}`} style={frozen.style} title={t('totals.of_rows', { count: rows.length })}>{t('totals.label')}</div>
+                {visible.map((c) => {
+                  // approved out of the sites where the document applies (not applicable and not required leave the count)
+                  const applies = rows.filter((r) => { const x = r.cells[c.doc_code]; return !!x && x.status !== 'not_applicable' && x.status !== 'not_required'; });
+                  const done = applies.filter((r) => r.cells[c.doc_code]!.status === 'approved').length;
+                  return <div key={c.doc_code} role="cell" className={`px-2 ${pad} text-xs font-semibold tabular-nums`} data-testid={`docs-grid-total-${c.doc_code}`} title={t('docsGrid.total_title')}>{applies.length ? t('docsGrid.total_cell', { done, of: applies.length }) : '–'}</div>;
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
