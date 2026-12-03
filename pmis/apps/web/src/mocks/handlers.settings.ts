@@ -687,6 +687,7 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     if (!mcoState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off in Settings.');
     return HttpResponse.json({ record_id: String(params.id), source_record_id: null, carried: 0, skipped: 0, record: { id: String(params.id), register_key: 'meetings', state: 'entry', data: {}, version: 1 } });
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
