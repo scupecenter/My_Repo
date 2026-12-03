@@ -16923,9 +16923,6 @@ export interface components {
             last_error?: string | null;
             /** Format: uuid */
             last_delivery_id?: string | null;
-            alert?: components["schemas"]["ReportAlert"];
-            last_alert_hit?: boolean | null;
-            last_alert_value?: number | null;
             /** Format: date-time */
             next_due_at: string;
         };
