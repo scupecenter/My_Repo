@@ -26,7 +26,7 @@ function GroupItem({ kind, id, g }: { kind: EntityKind; id: string; g: EntityRel
         <button type="button" className="ms-3 text-xs underline" data-testid={`entity-related-all-${g.group}${g.register_key ? `-${g.register_key}` : ''}`} onClick={() => setAll(true)}>{t('related.show_all')}</button>
       )}
       {all && full.isLoading && <p className="ms-3 text-mute">{t('common.loading')}</p>}
-      {all && full.isError && <p className="ms-3 text-mute">{t('related.error')}</p>}
+      {all && full.isError && <p role="alert" className="ms-3 text-mute">{t('related.error')}</p>}
     </>
   );
 }
