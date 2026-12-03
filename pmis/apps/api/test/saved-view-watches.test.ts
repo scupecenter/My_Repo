@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0628 (contract 0.15.487, item 8): a personal "alert me when this view has at least N rows" watch. Watch, change,
+ * Migration 2790 (contract 0.15.487, item 8): a personal "alert me when this view has at least N rows" watch. Watch, change,
  * unwatch, list; a view the caller may not read answers 404; the report writes at most one in-app notification per view and day.
  */
 let app: NestExpressApplication;
@@ -21,7 +21,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('saved view watches (0628)', () => {
+describe('saved view watches (2790)', () => {
   it('watch, list, change, report once a day, unwatch; another user and bad ids get 404, bad input 422', async () => {
     const ann = await actor(app, db, { grants: [['sites', 'view']] });
     const ben = await actor(app, db, { grants: [['sites', 'view']] });
@@ -58,7 +58,7 @@ describe('saved view watches (0628)', () => {
     // at the threshold: one notification, written once
     const r2 = await ann.api.call('post', `/saved-views/${id}/watch-report`, { count: 2 });
     expect(r2.body).toEqual({ view_id: id, notified: true });
-    const notes = await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND link = '/sites'`, [ann.user.id]);
+    const notes = await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND link LIKE '/sites?view_id=%'`, [ann.user.id]);
     expect(notes.rows[0].n).toBe(1);
     // a second report the same day does not notify again
     const r3 = await ann.api.call('post', `/saved-views/${id}/watch-report`, { count: 9 });

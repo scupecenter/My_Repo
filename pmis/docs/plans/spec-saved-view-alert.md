@@ -1,6 +1,6 @@
 # Spec: alert me when a saved view has at least N rows (item 8)
 
-Contract 0.15.487, migration 0628 (mirror `db/sql/627_saved_view_watches.sql`).
+Contract 0.15.487, migration 2790 (mirror `db/sql/2790_saved_view_watches.sql`).
 
 ## Choice and reason
 
