@@ -1,6 +1,5 @@
 import { AlertTriangle, MailCheck } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useSettingsPageBar } from './SettingsShell';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
@@ -16,18 +15,13 @@ import { QueryFallback } from '@/components/States';
  */
 export function MailKinds() {
   const { t } = useTranslation();
-  const q = useMailKinds();
-  if (q.isError && q.error instanceof ApiError && q.error.status === 403) return <p role="alert" className="card p-4 text-sm text-lateInk" data-testid="mail-kinds-forbidden">{t('mailKinds.forbidden')}</p>;
-  if (!q.data) return <QueryFallback queries={[q]} testid="mail-kinds-loading" />;
-  return <MailKindsForm cur={q.data} />;
-}
-
-function MailKindsForm({ cur }: { cur: NonNullable<ReturnType<typeof useMailKinds>['data']> }) {
-  const { t } = useTranslation();
   const toast = useToast();
-  const set = useSetMailKinds();
+  const q = useMailKinds(), set = useSetMailKinds();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [open, setOpen] = useState(false);
+  if (q.isError && q.error instanceof ApiError && q.error.status === 403) return <p role="alert" className="card p-4 text-sm text-lateInk" data-testid="mail-kinds-forbidden">{t('mailKinds.forbidden')}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="mail-kinds-loading" />;
+  const cur = q.data;
   const known = new Set(cur.catalogue.map((c) => c.kind));
   const base = cur.kinds.filter((k) => known.has(k));
   const sel = draft ?? base;
@@ -36,8 +30,6 @@ function MailKindsForm({ cur }: { cur: NonNullable<ReturnType<typeof useMailKind
   const toggle = (k: string, on: boolean) => setDraft(on ? [...sel.filter((x) => x !== k), k] : sel.filter((x) => x !== k));
   // saving also drops the values of the setting that the code does not write (cur.unknown_kinds), so it is allowed after any change when there are some
   const dirty = draft !== null && (draft.length !== base.length || draft.some((k) => !base.includes(k)) || cur.unknown_kinds.length > 0);
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ dirty, saving: set.isPending, saveTestId: 'mail-kinds-save', onSave: () => setOpen(true), onDiscard: () => setDraft(null) });
   return (
     <section className="card space-y-3 p-4" data-testid="page-mail-kinds">
       <h2 className="font-bold">{t('mailKinds.title')}</h2>
@@ -65,7 +57,7 @@ function MailKindsForm({ cur }: { cur: NonNullable<ReturnType<typeof useMailKind
         ))}
       </ul>
       {Object.keys(errs).filter((p) => p.startsWith('/kinds')).map((p) => <p key={p} role="alert" className="text-xs text-lateInk" data-testid={`err${p.replace(/\//g, '-')}`}>{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p>)}
-      {inShell ? null : <button className="btn btn-accent" data-testid="mail-kinds-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+      <button className="btn btn-accent" data-testid="mail-kinds-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, kinds: sel, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="mail-kinds-dialog" title={t('mailKinds.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}

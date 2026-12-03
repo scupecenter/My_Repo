@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useSettingsPageBar } from './SettingsShell';
 import { useTranslation } from 'react-i18next';
 import { useContractorRules, useSetContractorRules, useTeamScopeMatch } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -17,27 +16,20 @@ const list = (s: string) => s.split(/[,;،]/).map((x) => x.trim()).filter(Boolea
  * statuses that end an order (Q145, the mismatch report).
  */
 export function ContractorRules() {
-  const q = useContractorRules();
-  // a failed read must not show an empty form that looks like the saved rules (W4 of the 2026-11-23 plan)
-  if (!q.data) return <section className="card p-4" data-testid="page-contractor-rules"><QueryFallback queries={[q]} testid="cr-loading" /></section>;
-  return <ContractorRulesForm data={q.data} />;
-}
-
-function ContractorRulesForm({ data }: { data: NonNullable<ReturnType<typeof useContractorRules>['data']> }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const set = useSetContractorRules(), m = useTeamScopeMatch();
+  const q = useContractorRules(), set = useSetContractorRules(), m = useTeamScopeMatch();
   const [f, setF] = useState<Form | null>(null);
   const [open, setOpen] = useState(false);
   const v: Form = f ?? {
-    lead: String(data.safety_cert_lead_days ?? 30), roles: (data.recipient_roles ?? []).join(', '), scopes: data.cw_delivery_scopes ?? [],
-    internal: (data.internal_team_types ?? []).join(', '), closed: (data.closed_order_statuses ?? []).join(', '),
+    lead: String(q.data?.safety_cert_lead_days ?? 30), roles: (q.data?.recipient_roles ?? []).join(', '), scopes: q.data?.cw_delivery_scopes ?? [],
+    internal: (q.data?.internal_team_types ?? []).join(', '), closed: (q.data?.closed_order_statuses ?? []).join(', '),
   };
   const errs = fieldErrors(set.error);
   const n = Number(v.lead), bad = !Number.isInteger(n) || n < 0 || n > 365;
   const err = (p: string) => errs[p] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p>;
-  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button
-  const inShell = useSettingsPageBar({ dirty: !!f, saving: set.isPending, saveTestId: 'cr-save', onSave: () => setOpen(true), onDiscard: () => setF(null) });
+  // a failed read must not show an empty form that looks like the saved rules (W4 of the 2026-11-23 plan)
+  if (!q.data) return <section className="card p-4" data-testid="page-contractor-rules"><QueryFallback queries={[q]} testid="cr-loading" /></section>;
   return (
     <section className="card space-y-3 p-4" data-testid="page-contractor-rules">
       <h2 className="font-bold">{t('contractorRules.title')}</h2>
@@ -64,12 +56,12 @@ function ContractorRulesForm({ data }: { data: NonNullable<ReturnType<typeof use
         <input className="input mt-1 font-normal" data-testid="cr-internal" value={v.internal} onChange={(e) => setF({ ...v, internal: e.target.value })} />{err('/internal_team_types')}</label>
       <label className="block text-sm font-semibold">{t('contractorRules.closed')}
         <input className="input mt-1 font-normal" data-testid="cr-closed" value={v.closed} onChange={(e) => setF({ ...v, closed: e.target.value })} />{err('/closed_order_statuses')}</label>
-      <p className="mono text-xs text-mute" data-testid="cr-version">{t('scopeMatch.version', { version: data.version })}</p>
-      {inShell ? null : <button className="btn btn-accent" data-testid="cr-save" disabled={bad || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>}
-      <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: data.version, body: { reason, safety_cert_lead_days: n, recipient_roles: list(v.roles), cw_delivery_scopes: v.scopes, internal_team_types: list(v.internal), closed_order_statuses: list(v.closed), } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
-      {open && (
+      <p className="mono text-xs text-mute" data-testid="cr-version">{t('scopeMatch.version', { version: q.data?.version })}</p>
+      <button className="btn btn-accent" data-testid="cr-save" disabled={bad || !q.data || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <UnsavedGuard scope="settings" dirty={!!f} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: q.data.version, body: { reason, safety_cert_lead_days: n, recipient_roles: list(v.roles), cw_delivery_scopes: v.scopes, internal_team_types: list(v.internal), closed_order_statuses: list(v.closed), } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      {open && q.data && (
         <FormDialog open onClose={() => setOpen(false)} testid="cr-dialog" title={t('contractorRules.title')} busy={set.isPending} error={set.isError && !Object.keys(errs).length ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: data.version, body: {
+          onSubmit={(reason) => set.mutate({ version: q.data.version, body: {
             reason, safety_cert_lead_days: n, recipient_roles: list(v.roles), cw_delivery_scopes: v.scopes, internal_team_types: list(v.internal), closed_order_statuses: list(v.closed),
           } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
