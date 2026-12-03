@@ -125,12 +125,12 @@ BEGIN
       END IF;
       EXECUTE nd;
     END LOOP;
-    IF n = 0 OR hit = 0 THEN RAISE EXCEPTION 'migration 1148: anchor not found in function %', p_name; END IF;
+    IF n = 0 OR hit = 0 THEN RAISE EXCEPTION 'migration 1779: anchor not found in function %', p_name; END IF;
   ELSE
     def := pg_get_viewdef(('public.' || p_name)::regclass);
     IF def ~ 'instance_no' THEN RETURN; END IF;
     nd := regexp_replace(def, p_pat, p_rep, 'g');
-    IF nd = def THEN RAISE EXCEPTION 'migration 1148: anchor not found in view %', p_name; END IF;
+    IF nd = def THEN RAISE EXCEPTION 'migration 1779: anchor not found in view %', p_name; END IF;
     EXECUTE 'CREATE OR REPLACE VIEW public.' || quote_ident(p_name) || ' AS ' || nd;
   END IF;
 END $f$;
