@@ -13,11 +13,12 @@ The same server store for the remaining places where something is typed, with no
 - lib/formDraft useFormDraft: key `form.<id>`; saved 1.5 s after typing stops (same AUTOSAVE_MS); text, textarea and select fields only (never password, file or hidden fields); offered back with Restore or Discard when the form opens again; dropped after a real save or Discard.
 - FormDialog (dialogs with a reason, id = its test id) and its inline panel.
 - DraftRegion around every Settings tab section except the security tab (id settings.<tab>.<section>).
+- Rollout completion (decRC-1, 2026-12-03): the standalone typed pages get the same DraftRegion under the new guard area `pages` (ui.features.unsaved_guard.pages, default true; migration 1630): NewSite (form.new-site), EmployeeId (form.employee-id), IntakeReview (form.intake-review) and the TemplateMapping field dialog (form.template-mapping; its save is a plain button, so a `drop` counter drops the draft after a real save). The sign-in and security pages (Login, ChangePassword, ForgotPassword, ResetPassword, InviteAccept, StepUp, TwoFactor) never carry a draft and are not part of the area. Q426 answered (owner, RULE-59): dialogs, Settings and these pages keep drafts.
 - The same draft line as the drawers (`DraftNote`, the texts of `DraftBar`): the offer shows the time it was saved, "Draft saved HH:MM (not submitted)" shows while typing, and a quiet error line shows when the server could not keep the draft.
-- Each follows the area switch of the leave guard (dialogs, inline, settings): off where the guard is off.
+- Each follows the area switch of the leave guard (dialogs, inline, settings, pages): off where the guard is off.
 
 ## Not changed
-No browser storage, no table, role, permission, API route or security setting. Checkbox, radio and picker-filled fields are not captured (picker values restore only when kept in a text input). Q426 asks the owner whether dialogs and Settings screens need drafts too; this PR does that for them and can be narrowed if the answer is no.
+No browser storage, no table, role, permission, API route or security setting. Checkbox, radio and picker-filled fields are not captured (picker values restore only when kept in a text input).
 
 ## Tests
 formDraft.test.tsx (collect and key, restore, dialog saves to the server and never to localStorage, offers it again) and DraftRegion.test.tsx (save, reload, restore, save drops it), against the mock server.
