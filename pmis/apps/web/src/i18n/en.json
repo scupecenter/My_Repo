@@ -5787,7 +5787,15 @@
     "add": "Add a link",
     "add_title": "Add a link between registers",
     "choose": "Choose",
-    "toggle_title": "Change a link"
+    "toggle_title": "Change a link",
+    "edit": "Labels and filters",
+    "edit_title": "Picker labels and filters of the link",
+    "labels": "Picker labels",
+    "labels_hint": "Up to 8, separated by commas: a field code, a|b (first not empty), field>key (a key of the record the field points to) or @party (the company of the record). Empty: the register title.",
+    "data_in": "Only records whose field is one of these values",
+    "data_not_like": "Leave out records whose field matches a pattern",
+    "filter_hint": "One line per field: field = value1, value2. Empty: no filter.",
+    "filter_invalid": "Check the lines: field = value1, value2, with a field code before the = and at least one value after it."
   },
   "regstate": {
     "empty": "No register states",

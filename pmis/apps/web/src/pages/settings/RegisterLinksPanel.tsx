@@ -7,7 +7,26 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 
 type Flag = 'enabled' | 'enforce' | 'same_site';
-type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | null;
+type Dlg = { k: 'flag'; i: number; flag: Flag } | { k: 'add' } | { k: 'edit'; i: number } | null;
+
+// 4102: the picker labels and filters of a link (0410), edited here; the database checks them again.
+const LABEL_RE = /^(@party|[a-z][a-z0-9_]{0,63}([>|][a-z][a-z0-9_]{0,63})*)$/;
+const parseLabels = (s: string) => s.split(/[,;]/).map((x) => x.trim()).filter((x) => x !== '');
+const parseFilter = (s: string): Record<string, string[]> | null => {
+  const o: Record<string, string[]> = {};
+  for (const line of s.split('\n')) {
+    const row = line.trim();
+    if (row === '') continue;
+    const m = row.match(/^([a-z][a-z0-9_]{0,63})\s*=\s*(.+)$/);
+    if (!m) return null;
+    const vals = (m[2] ?? '').split(/[,;]/).map((x) => x.trim()).filter((x) => x !== '');
+    if (vals.length === 0) return null;
+    o[m[1]!] = vals;
+  }
+  return o;
+};
+const filterText = (f: Record<string, string[]> | null | undefined) => Object.entries(f ?? {}).map(([k, v]) => `${k} = ${v.join(', ')}`).join('\n');
+const filterCount = (f: Record<string, string[]> | null | undefined) => Object.keys(f ?? {}).length;
 
 /**
  * Settings > Register links: the one catalogue of the links between registers (migration 0713, on the D60 table register_links). A link is switched on or off and given its checks here; a new
@@ -22,12 +41,18 @@ export function RegisterLinksPanel() {
   const [dlg, setDlg] = useState<Dlg>(null);
   const [err, setErr] = useState<string | null>(null);
   const [add, setAdd] = useState({ from: '', field: '', to: '' });
+  const [edit, setEdit] = useState({ labels: '', din: '', dnl: '' });
   const ar = i18n.language === 'ar';
   const links = q.data?.links ?? [];
   const regs = defs.data ?? [];
   const nameOf = (k: string) => { const d = regs.find((x) => x.register_key === k); return d ? (ar && d.name_ar) || d.name_en : k; };
   const textFields = regs.find((d) => d.register_key === add.from)?.fields.filter((f) => f.type === 'text') ?? [];
   const close = () => { setDlg(null); setErr(null); };
+  const openEdit = (i: number) => { const l = links[i]!; setEdit({ labels: (l.label_fields ?? []).join(', '), din: filterText(l.data_in), dnl: filterText(l.data_not_like) }); setDlg({ k: 'edit', i }); };
+  const editLabels = parseLabels(edit.labels);
+  const editDin = parseFilter(edit.din);
+  const editDnl = parseFilter(edit.dnl);
+  const editOk = editLabels.length <= 8 && editLabels.every((x) => LABEL_RE.test(x)) && editDin !== null && editDnl !== null;
   const run = async (next: RegisterLinkEntry[], reason: string) => {
     setErr(null);
     try { await save.mutateAsync({ version: q.data?.version, links: next, reason }); toast(t('links.saved')); close(); } catch (e) { setErr(errText(e, t)); }
@@ -42,7 +67,7 @@ export function RegisterLinksPanel() {
       <p className="text-sm text-mute">{t('links.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
+          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site', 'edit'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
           <tbody>
             {links.map((l, i) => (
               <tr key={`${l.from_register}.${l.field}`} className="border-t border-line" data-testid={`link-row-${l.from_register}-${l.field}`}>
@@ -56,6 +81,14 @@ export function RegisterLinksPanel() {
                       checked={l[f] === true} onChange={() => setDlg({ k: 'flag', i, flag: f })} />
                   </td>
                 ))}
+                <td className="p-2">
+                  <div className="text-xs text-mute" data-testid={`link-filters-${l.from_register}-${l.field}`}>
+                    {(l.label_fields ?? []).length > 0 && <div dir="ltr">{(l.label_fields ?? []).join(', ')}</div>}
+                    {filterCount(l.data_in) > 0 && <div>{t('links.data_in')}: {filterCount(l.data_in)}</div>}
+                    {filterCount(l.data_not_like) > 0 && <div>{t('links.data_not_like')}: {filterCount(l.data_not_like)}</div>}
+                  </div>
+                  {q.data?.can_edit && <button type="button" className="btn px-2 py-1 text-xs" data-testid={`link-edit-${l.from_register}-${l.field}`} onClick={() => openEdit(i)}>{t('links.edit')}</button>}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -69,6 +102,22 @@ export function RegisterLinksPanel() {
           const d = dlg;
           void run(links.map((l, i) => (i === d.i ? { ...l, [d.flag]: !(l[d.flag] === true) } : l)), reason);
         }} />
+      <FormDialog inline open={dlg?.k === 'edit'} onClose={close} testid="link-edit-dialog" title={t('links.edit_title')} error={err} busy={save.isPending} disabled={!editOk}
+        onSubmit={(reason) => {
+          if (dlg?.k !== 'edit' || editDin === null || editDnl === null) return;
+          const d = dlg;
+          void run(links.map((l, i) => (i === d.i ? { ...l, label_fields: editLabels.length > 0 ? editLabels : null, data_in: Object.keys(editDin).length > 0 ? editDin : null, data_not_like: Object.keys(editDnl).length > 0 ? editDnl : null } : l)), reason);
+        }}>
+        <label className="text-sm font-semibold" htmlFor="link-labels">{t('links.labels')}</label>
+        <input id="link-labels" className="input mono" dir="ltr" data-testid="link-labels" value={edit.labels} onChange={(e) => setEdit({ ...edit, labels: e.target.value })} aria-invalid={editLabels.length > 8 || !editLabels.every((x) => LABEL_RE.test(x))} />
+        <p className="text-xs text-mute">{t('links.labels_hint')}</p>
+        <label className="text-sm font-semibold" htmlFor="link-data-in">{t('links.data_in')}</label>
+        <textarea id="link-data-in" className="input mono" dir="ltr" rows={3} data-testid="link-data-in" value={edit.din} onChange={(e) => setEdit({ ...edit, din: e.target.value })} aria-invalid={editDin === null} />
+        <label className="text-sm font-semibold" htmlFor="link-data-not-like">{t('links.data_not_like')}</label>
+        <textarea id="link-data-not-like" className="input mono" dir="ltr" rows={3} data-testid="link-data-not-like" value={edit.dnl} onChange={(e) => setEdit({ ...edit, dnl: e.target.value })} aria-invalid={editDnl === null} />
+        <p className="text-xs text-mute">{t('links.filter_hint')}</p>
+        {!editOk && <p className="text-xs text-lateInk" role="alert" data-testid="link-edit-invalid">{t('links.filter_invalid')}</p>}
+      </FormDialog>
       <FormDialog inline open={dlg?.k === 'add'} onClose={close} testid="link-add-dialog" title={t('links.add_title')} error={err} busy={save.isPending} disabled={!add.from || !add.field || !add.to}
         onSubmit={(reason) => void run([...links, { from_register: add.from, field: add.field, to_register: add.to, enforce: false, same_site: false, enabled: true }], reason)}>
         <select className="input" data-testid="link-add-from" aria-label={t('links.from')} value={add.from} onChange={(e) => setAdd({ ...add, from: e.target.value, field: '' })}>
