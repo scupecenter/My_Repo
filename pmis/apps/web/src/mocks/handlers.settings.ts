@@ -2803,10 +2803,17 @@ export const settingsHandlers = [
 import { SEC_LOG } from './settingsData';
 const SEC_LOG_LEN = () => SEC_LOG.length;
 const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string | null; target_field: string | null; enabled: boolean; rev: number; action_kind?: 'propose_change' | 'open_draft'; event_kind?: 'approved' | 'target_state_changed'; params?: Record<string, unknown> }[] = [];
-const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = [
+const LINK_PROPOSAL_SEED = [
   { id: '00000000-0000-4000-8000-00000000b001', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a001', target_version: 1, target_code: 'PO-001', target_field: 'delivery_date', before: '2031-01-01', after: '2031-02-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
   { id: '00000000-0000-4000-8000-00000000b002', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a002', target_version: 1, target_code: 'PO-002', target_field: 'delivery_date', before: null, after: '2031-03-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
 ];
+const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = LINK_PROPOSAL_SEED.map((x) => ({ ...x }));
+/** Test reset: the rules and proposals a test created do not leak into the next test (the rules create refuses a duplicate). */
+export const resetLinkTriggers = () => {
+  LINK_TRIGGERS.length = 0;
+  LINK_PROPOSALS.length = 0;
+  LINK_PROPOSALS.push(...LINK_PROPOSAL_SEED.map((x) => ({ ...x })));
+};
 const byIdSafe = (e: string) => { try { return byId(e); } catch { return null; } };
 function SEC_FILTER({ ev, q, from, to, out }: { ev: string[]; q: string; from: string | null; to: string | null; out: string | null }): SecurityLogEntry[] {
   return SEC_LOG.filter((e) => (!ev.length || ev.includes(e.event)) && (!out || e.outcome === out) && (!from || e.at >= from) && (!to || e.at <= to)
