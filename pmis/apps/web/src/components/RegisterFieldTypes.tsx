@@ -130,6 +130,13 @@ function Cell({ col, value, onChange, id, ctx, lang }: { col: RegisterFieldColum
   const { t } = useTranslation();
   const aria = label(lang, col);
   switch (col.type) {
+    case 'long_text': return <textarea aria-label={aria} data-testid={id} className="input min-h-16" rows={2} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'email': return <input type="email" dir="ltr" aria-label={aria} data-testid={id} className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'phone': return <input type="tel" dir="ltr" aria-label={aria} data-testid={id} className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'link': return <input type="url" dir="ltr" aria-label={aria} data-testid={id} className="input" placeholder="https://" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'datetime': return <input type="datetime-local" aria-label={aria} data-testid={id} className="input mono" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'currency': return <input type="number" step="0.01" aria-label={aria} data-testid={id} className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />;
+    case 'percentage': return <input type="number" min={0} max={100} aria-label={aria} data-testid={id} className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />;
     case 'date': return <DateInput aria-label={aria} data-testid={id} className="input mono" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'number': return <input type="number" aria-label={aria} data-testid={id} className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />;
     case 'yes_no': return <input type="checkbox" aria-label={aria} data-testid={id} checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
