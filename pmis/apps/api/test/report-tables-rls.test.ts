@@ -2,7 +2,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDb } from './helpers';
 
-/** Migration 4837: the Report Center door tables have row security forced and the application role has no table right. */
+/** Migration 4843: the Report Center door tables have row security forced and the application role has no table right. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
