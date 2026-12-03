@@ -125,12 +125,12 @@ BEGIN
       END IF;
       EXECUTE nd;
     END LOOP;
-    IF n = 0 OR hit = 0 THEN RAISE EXCEPTION 'migration 1148: anchor not found in function %', p_name; END IF;
+    IF n = 0 OR hit = 0 THEN RAISE EXCEPTION 'migration 1779: anchor not found in function %', p_name; END IF;
   ELSE
     def := pg_get_viewdef(('public.' || p_name)::regclass);
     IF def ~ 'instance_no' THEN RETURN; END IF;
     nd := regexp_replace(def, p_pat, p_rep, 'g');
-    IF nd = def THEN RAISE EXCEPTION 'migration 1148: anchor not found in view %', p_name; END IF;
+    IF nd = def THEN RAISE EXCEPTION 'migration 1779: anchor not found in view %', p_name; END IF;
     EXECUTE 'CREATE OR REPLACE VIEW public.' || quote_ident(p_name) || ' AS ' || nd;
   END IF;
 END $f$;
@@ -154,7 +154,11 @@ DO $m$ BEGIN
   PERFORM pg_temp.patch_def('f', 'ms_evaluate', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
   PERFORM pg_temp.patch_def('f', 'nmw_mark_site', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
   PERFORM pg_temp.patch_def('f', 'nmw_restore_task', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
+  PERFORM pg_temp.patch_def('f', 'plan_freeze_report', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
   PERFORM pg_temp.patch_def('f', 'site_data_gaps', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
+  PERFORM pg_temp.patch_def('f', 'site360_col_values', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
+  PERFORM pg_temp.patch_def('f', 'site360_date', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
+  PERFORM pg_temp.patch_def('f', 'site360_team_name', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
   PERFORM pg_temp.patch_def('f', 'site_master_col_values', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
   PERFORM pg_temp.patch_def('f', 'site_status_derive', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
   PERFORM pg_temp.patch_def('f', 'stage_times_rows', $p$(\m(\w+)\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\2\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?|\m(\w+)\.task_def_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?\s+AND\s+\3\.site_id\s*=\s*[\w.:]+(?:\([^()]*\))?(?:::\w+)?)$p$, $p$\1 AND \2\3.instance_no = 1$p$);
