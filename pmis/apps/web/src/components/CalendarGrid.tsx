@@ -42,7 +42,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
   const title = view === 'week' ? `${weekDays[0]} – ${weekDays[6]}` : view === 'day' ? anchor.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : monthTitle;
   // MO-4: the same drag layer as the boards; the screen's onMove decides what a move does and whether the caller may
   const chip = (i: DayItem, full = false, draggable = false) => (
-    <DragItem as="button" key={i.id} id={i.id} label={i.label} disabled={!onMove || !draggable} type="button" onClick={() => onOpen(i.id)} title={i.label}
+    <DragItem as="button" key={i.id} id={i.id} label={i.label} disabled={!onMove || !draggable || i.movable === false} type="button" onClick={() => onOpen(i.id)} title={i.label}
       className={`mt-0.5 block w-full rounded px-1 text-start ${full ? '' : 'truncate'} ${i.late ? 'bg-lateBg text-lateInk' : 'bg-openBg text-openInk'}`} data-testid={`${testid}-item`}>{i.label}</DragItem>
   );
   const cell = (date: string, dim: boolean, max: number | null) => {
@@ -56,7 +56,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
     );
   };
   const agenda = [...dated].filter((i) => i.date.slice(0, 7) === `${ym.y}-${pad(ym.m)}`).sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
-  const onDrop = (id: string, date: string) => { const it = dated.find((x) => x.id === id); if (it && it.date !== date && onMove) onMove(id, date); };
+  const onDrop = (id: string, date: string) => { const it = dated.find((x) => x.id === id); if (it && it.movable !== false && it.date !== date && onMove) onMove(id, date); };
   const body = (
     <div data-testid={testid}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
