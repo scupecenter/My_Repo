@@ -72,7 +72,7 @@ function Mailbox({ account }: { account: { status: string; last_error: string | 
             onClick={() => sync.mutate(undefined, { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: (r) => toast(t('mailbox.synced', { count: r.stored })) })}>
             {t('mailbox.syncNow')}
           </button>
-          <button className="btn btn-accent" data-testid="mail-compose" onClick={() => setCompose((v) => !v)}>{t('mailbox.compose')}</button>
+          <button className="btn btn-accent" data-testid="mail-compose" aria-expanded={compose} onClick={() => setCompose((v) => !v)}>{t('mailbox.compose')}</button>
         </div>
       </div>
       {account.status === 'error' && account.last_error && <p role="alert" className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="mail-last-error">{account.last_error}</p>}
@@ -130,9 +130,9 @@ function Compose({ onDone }: { onDone: () => void }) {
         e.preventDefault();
         send.mutate({ to, subject, body_text: text }, { onSuccess: () => { toast(t('mailbox.sent')); onDone(); }, onError: (err) => toast(err.problem.detail ?? err.problem.code) });
       }}>
-      <input className="input w-full" data-testid="mail-compose-to" placeholder={t('mailbox.to')} value={to} onChange={(e) => setTo(e.target.value)} required />
-      <input className="input w-full" data-testid="mail-compose-subject" placeholder={t('mailbox.subject')} value={subject} onChange={(e) => setSubject(e.target.value)} required />
-      <textarea className="input h-32 w-full" data-testid="mail-compose-body" placeholder={t('mailbox.body')} value={text} onChange={(e) => setText(e.target.value)} required />
+      <input className="input w-full" data-testid="mail-compose-to" aria-label={t('mailbox.to')} placeholder={t('mailbox.to')} value={to} onChange={(e) => setTo(e.target.value)} required />
+      <input className="input w-full" data-testid="mail-compose-subject" aria-label={t('mailbox.subject')} placeholder={t('mailbox.subject')} value={subject} onChange={(e) => setSubject(e.target.value)} required />
+      <textarea className="input h-32 w-full" data-testid="mail-compose-body" aria-label={t('mailbox.body')} placeholder={t('mailbox.body')} value={text} onChange={(e) => setText(e.target.value)} required />
       <button className="btn btn-accent" data-testid="mail-compose-send" disabled={send.isPending}>{t('mailbox.send')}</button>
     </form>
   );
