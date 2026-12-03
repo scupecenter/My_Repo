@@ -47,7 +47,7 @@ export function dashboardParams(q: Query): DashboardParams {
   }
   const region = oneParam(q, 'region_id');
   if (region !== undefined) {
-    if (!/^[1-7]$/.test(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 7.' }]);
+    if (!/^([1-9]|[1-9][0-9])$/.test(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is 1 to 99.' }]);
     p.region_id = Number(region);
   }
   const cluster = oneParam(q, 'cluster_code');
