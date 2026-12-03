@@ -6,6 +6,7 @@ import type { AlertRuleDryRun, AlertRuleLog } from '@/api/settings';
 import type { AlertRule, AlertRuleTemplate } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
@@ -129,23 +130,13 @@ export function AutomationCentre() {
       <div className="card space-y-2 p-4">
         <h3 className="font-semibold">{t('automation.runs')}</h3>
         <p className="text-xs text-mute">{t('automation.runs_note')}</p>
-        <table className="w-full text-sm">
-          <thead><tr className="text-mute">
-            <th className="p-1 text-start">{t('automation.col_time')}</th><th className="p-1 text-start">{t('alertRules.col_code')}</th>
-            <th className="p-1 text-start">{t('automation.col_fired')}</th><th className="p-1 text-start">{t('automation.col_actor')}</th>
-          </tr></thead>
-          <tbody>
-            {(runs.data?.runs ?? []).map((r) => (
-              <tr key={r.id} className="border-t border-line" data-testid={`au-run-${r.id}`}>
-                <td className="p-1">{fmtDateTime(r.run_at, i18n.language)}</td>
-                <td className="p-1 font-mono text-xs">{r.rule_code}</td>
-                <td className="p-1">{r.fired}</td>
-                <td className="p-1">{t('automation.system')}</td>
-              </tr>
-            ))}
-            {runs.data && runs.data.runs.length === 0 && <tr><td colSpan={4} className="p-2 text-center text-mute" data-testid="au-no-runs">{t('automation.no_runs')}</td></tr>}
-          </tbody>
-        </table>
+        <StandardTable<NonNullable<ReturnType<typeof useAlertRuleRuns>['data']>['runs'][number]> screen="settings-automation-runs" testid="au-runs" cols={([
+          { id: 'time', label: t('automation.col_time'), w: 170, cell: (r) => <>{fmtDateTime(r.run_at, i18n.language)}</>, text: (r) => fmtDateTime(r.run_at, i18n.language) },
+          { id: 'code', label: t('alertRules.col_code'), w: 200, cell: (r) => <span className="font-mono text-xs">{r.rule_code}</span>, text: (r) => r.rule_code },
+          { id: 'fired', label: t('automation.col_fired'), w: 80, cell: (r) => <>{r.fired}</>, text: (r) => String(r.fired) },
+          { id: 'actor', label: t('automation.col_actor'), w: 120, cell: () => <>{t('automation.system')}</>, text: () => t('automation.system') },
+        ] as StdCol<NonNullable<ReturnType<typeof useAlertRuleRuns>['data']>['runs'][number]>[])} rows={runs.data?.runs ?? []} rowId={(r) => r.id} loading={runs.isPending} rowTestId={(r) => `au-run-${r.id}`}
+          empty={t('automation.no_runs')} exportName="automation-runs" noun="records" />
         <Link className="text-xs underline" to="/admin/logs/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
 

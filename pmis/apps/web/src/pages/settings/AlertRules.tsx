@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /**
  * Settings, Alerts, Rules (admin only): the generic if/then alert rules (contract 0.15.242, migration 0342; item 13 of the 2026-11-27
@@ -132,29 +133,15 @@ export function AlertRules() {
     <section className="card space-y-3 p-4" data-testid="page-alert-rules">
       <h2 className="font-bold">{t('alertRules.title')}</h2>
       <p className="text-sm text-mute">{t('alertRules.note')}</p>
-      <table className="w-full text-sm">
-        <thead><tr className="text-start text-mute">
-          <th className="p-1 text-start">{t('alertRules.col_code')}</th>
-          <th className="p-1 text-start">{t('alertRules.col_kind')}</th>
-          <th className="p-1 text-start">{t('alertRules.col_title')}</th>
-          <th className="p-1 text-start">{t('alertRules.col_enabled')}</th>
-          <th className="p-1 text-start">{t('alertRules.col_locked')}</th>
-          <th className="p-1" />
-        </tr></thead>
-        <tbody>
-          {rules.map((r) => (
-            <tr key={r.id} className="border-t border-line" data-testid={`ar-row-${r.code}`}>
-              <td className="p-1 font-mono text-xs">{r.code}</td>
-              <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
-              <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
-              <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
-              <td className="p-1"><button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button></td>
-            </tr>
-          ))}
-          {rules.length === 0 && <tr><td colSpan={6} className="p-2 text-center text-mute" data-testid="ar-empty">{t('alertRules.empty')}</td></tr>}
-        </tbody>
-      </table>
+      <StandardTable<AlertRule> screen="settings-alert-rules" testid="ar" cols={([
+        { id: 'code', label: t('alertRules.col_code'), w: 180, cell: (r) => <span className="font-mono text-xs">{r.code}</span>, text: (r) => r.code },
+        { id: 'kind', label: t('alertRules.col_kind'), w: 180, cell: (r) => <>{t(`alertRules.kind_${r.kind}`)}</>, text: (r) => t(`alertRules.kind_${r.kind}`) },
+        { id: 'title', label: t('alertRules.col_title'), w: 260, cell: (r) => <>{i18n.language === 'ar' ? r.title_ar : r.title_en}</>, text: (r) => (i18n.language === 'ar' ? r.title_ar : r.title_en) },
+        { id: 'enabled', label: t('alertRules.col_enabled'), w: 80, cell: (r) => <>{r.enabled ? t('common.yes') : t('common.no')}</>, text: (r) => (r.enabled ? t('common.yes') : t('common.no')) },
+        { id: 'locked', label: t('alertRules.col_locked'), w: 80, cell: (r) => <>{r.locked ? t('common.yes') : t('common.no')}</>, text: (r) => (r.locked ? t('common.yes') : t('common.no')) },
+        { id: 'edit', label: '', w: 90, action: true, cell: (r) => <button className="btn" data-testid={`ar-edit-${r.code}`} onClick={() => setF(toForm(r))}>{t('common.edit')}</button>, text: () => '' },
+      ] as StdCol<AlertRule>[])} rows={rules} rowId={(r) => r.id} rowTestId={(r) => `ar-row-${r.code}`}
+        empty={t('alertRules.empty')} exportName="alert-rules" noun="records" />
       {!v && <button className="btn btn-accent" data-testid="ar-new" onClick={() => setF(EMPTY)}>{t('alertRules.new')}</button>}
       {v && (
         <fieldset className="space-y-3 rounded border border-line p-3" data-testid="ar-form">
