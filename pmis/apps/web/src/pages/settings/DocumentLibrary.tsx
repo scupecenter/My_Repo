@@ -14,7 +14,7 @@ import { useStartEvents } from '@/api/settings';
 import { fieldErrors } from '@/lib/fields';
 import { tripoliToday } from '@/lib/today';
 import { DateInput } from '@/components/DateInput';
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
@@ -162,8 +162,7 @@ function Edit({ id, onClose }: { id: string | null; onClose: () => void }) {
           <b>{t('docs.lib.blank_form')}</b>
           {item.data?.doc.blank_form_file_id ? <button type="button" className="text-link hover:underline" data-testid="doc-blank-download" onClick={() => void downloadDocument(item.data!.doc.blank_form_file_id as string)}>{t('docs.lib.blank_download')}</button> : <span className="text-mute">{t('docs.lib.blank_none')}</span>}
           <button type="button" className="btn ms-auto text-sm" data-testid="doc-blank-upload" disabled={blankForm.isPending} onClick={() => file.current?.click()}><Upload size={12} />{t('docs.lib.blank_upload')}</button>
-          <input ref={file} type="file" className="sr-only" data-testid="doc-blank-input" accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
-            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) blankForm.mutate({ id, version: item.data!.etag, file: f, reason: t('docs.lib.blank_reason') }, { onSuccess: () => toast(t('settings.audited')), onError: () => toast(t('docs.lib.blank_failed'), 'err') }); }} />
+          <PlainFile onFile={(f, reset) => { reset(); if (f) blankForm.mutate({ id, version: item.data!.etag, file: f, reason: t('docs.lib.blank_reason') }, { onSuccess: () => toast(t('settings.audited')), onError: () => toast(t('docs.lib.blank_failed'), 'err') }); }} inputRef={file} extra={{ className: "sr-only", testid: "doc-blank-input", accept: ".pdf,.png,.jpg,.jpeg,.docx,.xlsx" }} />
         </div>
       )}
     </FormDialog>

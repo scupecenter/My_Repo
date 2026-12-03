@@ -1,12 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 1, Settings screens A). Remaining: 244 files, 1000 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 1, Settings A). Remaining: 244 files, 998 raw controls.
 
-Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (102 files, 487 controls)
+### Settings screens (102 files, 485 controls)
 
 - `pages/settings/studio/StudioAdd.tsx`: 23
 - `pages/settings/InterfaceSettings.tsx`: 19
@@ -33,7 +33,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/OutboundSettings.tsx`: 7
 - `pages/settings/ScopeFlags.tsx`: 7
 - `pages/settings/wf/Forms.tsx`: 7
-- `pages/settings/DocumentLibrary.tsx`: 6
 - `pages/settings/FinanceHubSettings.tsx`: 6
 - `pages/settings/Identity.tsx`: 6
 - `pages/settings/MediaSettings.tsx`: 6
@@ -42,6 +41,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/SupportAccess.tsx`: 6
 - `pages/settings/studio/StudioColumns.tsx`: 6
 - `pages/settings/studio/StudioReview.tsx`: 6
+- `pages/settings/DocumentLibrary.tsx`: 5
 - `pages/settings/ItemColumns.tsx`: 5
 - `pages/settings/LinkTriggers.tsx`: 5
 - `pages/settings/MailPolicy.tsx`: 5
@@ -58,7 +58,6 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/StructurePolicyCard.tsx`: 4
 - `pages/settings/studio/StudioLists.tsx`: 4
 - `pages/settings/AccessExplanation.tsx`: 3
-- `pages/settings/Calendar.tsx`: 3
 - `pages/settings/DailyPlanSettings.tsx`: 3
 - `pages/settings/ExpiryRadar.tsx`: 3
 - `pages/settings/ExportSchedules.tsx`: 3
@@ -74,6 +73,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/WarrantyDefaultMonths.tsx`: 3
 - `pages/settings/WorkflowStructure.tsx`: 3
 - `pages/settings/AlertSettings.tsx`: 2
+- `pages/settings/Calendar.tsx`: 2
 - `pages/settings/CapacitySettings.tsx`: 2
 - `pages/settings/DataQuality.tsx`: 2
 - `pages/settings/DataReset.tsx`: 2
