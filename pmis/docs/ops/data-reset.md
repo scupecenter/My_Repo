@@ -452,6 +452,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_recipients | KEEP | Announcement recipients. |
 | announcement_responses | KEEP | Answers (append-only). |
 | saved_views | KEEP | Saved views (user preferences). |
+| wiki_pages | KEEP | Wiki pages of Library > Pages (SOPs and site rules, migration 0834): shared reference pages, kept like saved views. A reset does not remove them; a page is only ever hidden. |
+| wiki_page_versions | KEEP | Wiki page version history (append-only, 0834). |
+| wiki_page_sites | KEEP | Wiki page to site links (0834). |
 | home_view_pins | KEEP | Saved views pinned as home dashboard cards (personal display preference, 0344). |
 | saved_view_versions | KEEP | Saved view history (append-only). |
 | saved_view_targets | KEEP | Saved view sharing. |
