@@ -338,7 +338,7 @@ describe('filters', () => {
     expect((await get(admin, '?region_id=5')).headline.sites_total).toBe(3);
     expect((await get(admin, '?region_id=1&scenario=new_build')).headline.sites_total).toBe(4); // T1 T3 T4 T6
     expect((await admin.api.call('get', `${DASH}?scenario=weird`)).status).toBe(422);
-    expect((await admin.api.call('get', `${DASH}?region_id=9`)).status).toBe(422);
+    expect((await admin.api.call('get', `${DASH}?region_id=100`)).status).toBe(422);
     expect((await admin.api.call('get', `${DASH}?stream=NOPE_STREAM`)).status).toBe(422);
     expect((await admin.api.call('get', `${DASH}?exclude_overrides=maybe`)).status).toBe(422);
   });
