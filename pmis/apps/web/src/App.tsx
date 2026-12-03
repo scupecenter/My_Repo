@@ -66,13 +66,12 @@ import { Pending } from '@/pages/Pending';
 import { Profile } from '@/pages/Profile';
 import { WhatsNew } from '@/pages/WhatsNew';
 import { Guide } from '@/pages/Guide';
-import { SecurityLog } from '@/pages/SecurityLog';
+import { SecurityLogPage } from '@/pages/SecurityLogPage';
 import { ActivityReport } from '@/pages/logs/ActivityReport';
 import { AuditLog } from '@/pages/logs/AuditLog';
 import { FieldChanges } from '@/pages/logs/FieldChanges';
 import { Deployments, JobRuns } from '@/pages/logs/JobRuns';
 import { OnlineSessions } from '@/pages/logs/OnlineSessions';
-import { SecurityAlerts } from '@/pages/logs/SecurityAlerts';
 import { MailDelivery } from '@/pages/logs/MailDelivery';
 import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
 import { SystemLog } from '@/pages/logs/SystemLog';
@@ -203,11 +202,11 @@ function staffRoutes() {
         </Route>
         <Route path="my-labels" element={<MyLabels />} />
         <Route path="admin/settings/*" element={<SettingsRoutes />} />
-        <Route path="admin/security-log" element={<SecurityLog />} />
+        <Route path="admin/security-log" element={<SecurityLogPage />} />
         <Route path="audit" element={<AuditLog />} />
         <Route path="admin/logs/field-changes" element={<FieldChanges />} />
         <Route path="admin/logs/online" element={<OnlineSessions />} />
-        <Route path="admin/logs/alerts" element={<SecurityAlerts />} />
+        <Route path="admin/logs/alerts" element={<Navigate to="/admin/security-log?tab=alerts" replace />} />
         <Route path="admin/logs/job-runs" element={<JobRuns />} />
         <Route path="admin/logs/deployments" element={<Deployments />} />
         <Route path="admin/logs/activity-report" element={<ActivityReport />} />

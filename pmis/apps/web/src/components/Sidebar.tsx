@@ -144,7 +144,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
         {badge && badgeStyle !== 'none' && (counts[n.key] ?? 0) > 0 && (compact || badgeStyle === 'dot'
           ? <span data-testid={`${n.key}-badge`} aria-label={t('nav.waiting_count', { count: counts[n.key] })} className="h-2 w-2 rounded-full bg-accent" />
           : <span data-testid={`${n.key}-badge`} aria-label={t('nav.waiting_count', { count: counts[n.key] })} className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs text-accentInk">{badgeCount(counts[n.key] ?? 0)}</span>)}
-        {badgeStyle !== 'none' && n.key === 'logs.alerts' && alerts > 0 && (compact || badgeStyle === 'dot'
+        {badgeStyle !== 'none' && n.key === 'admin.security_log' && alerts > 0 && (compact || badgeStyle === 'dot'
           ? <span data-testid="alerts-badge" aria-label={t('logs.open_alerts', { count: alerts })} className="h-2 w-2 rounded-full bg-late" />
           : <span data-testid="alerts-badge" aria-label={t('logs.open_alerts', { count: alerts })} className="grid h-5 min-w-5 place-items-center rounded-full bg-late px-1 text-xs text-white">{alerts}</span>)}
       </>

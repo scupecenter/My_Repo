@@ -5303,6 +5303,9 @@
       "unknown_field": "This field cannot be proposed."
     }
   },
+  "securityTabs": {
+    "label": "Security log sections"
+  },
   "siteFields": {
     "title": "Site details",
     "saved": "Site saved. The documents that depend on it are updated.",

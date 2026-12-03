@@ -58,7 +58,8 @@ for (const { locale, theme } of runs) {
     });
 
     test('security alerts: acknowledge with a note and the badge drops', async ({ page }) => {
-      await page.getByTestId('nav-logs.alerts').click();
+      await page.getByTestId('nav-admin.security_log').click();
+      await page.getByTestId('security-tab-alerts').click();
       await page.getByTestId('alert-ack-al-1').click();
       await page.getByTestId('ack-dialog-reason').fill('Checked with the owner');
       await page.getByTestId('ack-dialog-submit').click();
