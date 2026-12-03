@@ -8,7 +8,7 @@ import { siteIdOf } from '@/mocks/sites';
 import { renderApp, signIn } from '@/test/utils';
 import { Site } from './Site';
 
-/** Contract 0.15.1504 (migration 1591): a System Admin with the right sites.edit_site_code changes the Site ID (reason + step-up); without the right the form is not offered. */
+/** Contract 0.15.4071 (migration 1591): a System Admin with the right sites.edit_site_code changes the Site ID (reason + step-up); without the right the form is not offered. */
 const SITE = siteIdOf(2);
 const GRANT = { module_key: 'sites.edit_site_code', action: 'administer' as const, region_ids: 'all' as const };
 const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /></Routes>;

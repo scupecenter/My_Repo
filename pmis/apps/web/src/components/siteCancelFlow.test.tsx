@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { useCancelImpact, canChangeSiteCode } from '@/api/siteCancel';
-import { db } from '@/mocks/db';
+import { db, mockExtraGrants } from '@/mocks/db';
 import { detail, siteIdOf } from '@/mocks/sites';
 import { renderApp, signIn } from '@/test/utils';
 import { ChangeSiteCodeDialog } from './ChangeSiteCodeDialog';
@@ -19,6 +19,7 @@ describe('SC-1 flow (mock API)', () => {
       expect(screen.getByTestId('cancel-impact-reg-procurement')).toHaveTextContent(locale === 'ar' ? 'المشتريات' : 'Procurement');
     });
     it(`${locale}: change Site ID needs a reason, refuses a code an active site holds, then saves`, async () => {
+      mockExtraGrants.length = 0; mockExtraGrants.push({ module_key: 'sites.edit_site_code', action: 'administer', region_ids: 'all' });   // the right is seeded off; the mock honours it
       await signIn('pm');
       db().session!.stepupAt = Date.now();
       const u = userEvent.setup();

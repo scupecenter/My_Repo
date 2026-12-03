@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
-// SC-2 (0.15.1503): the tasks of a cancelled site drop out of My Work (derived live by the API). EN, AR, and a 390px phone.
+// SC-2 (0.15.4070): the tasks of a cancelled site drop out of My Work (derived live by the API). EN, AR, and a 390px phone.
 const CANCELLED = '10000000-0000-4000-8000-000000000003'; // mock task MI129 / A3: its site is cancelled
 const VISIBLE = '10000000-0000-4000-8000-000000000001';
 

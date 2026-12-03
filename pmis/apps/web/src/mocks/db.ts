@@ -236,7 +236,7 @@ export const effectivePrefs = (stored: Record<string, unknown> | null | undefine
   return out;
 };
 
-/** Extra effective grants a test adds (for example the right to change a Site ID, 0.15.1504); reset by the test. */
+/** Extra effective grants a test adds (for example the right to change a Site ID, 0.15.4071); reset by the test. */
 export const mockExtraGrants: Me['effective']['grants'] = [];
 
 export function meBody(): Me {

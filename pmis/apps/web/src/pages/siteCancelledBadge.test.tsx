@@ -5,7 +5,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { MyWork, TaskCard } from './MyWork';
 
 /**
- * SC-2 (contract 0.15.1503): an open task of a cancelled site carries the "Site cancelled" marker, derived live by the API, and drops out of
+ * SC-2 (contract 0.15.4070): an open task of a cancelled site carries the "Site cancelled" marker, derived live by the API, and drops out of
  * My Work; withdrawing the cancellation brings it back by itself (nothing stored).
  */
 const CANCELLED = '10000000-0000-4000-8000-000000000003'; // mock task MI129 / A3: its site is cancelled

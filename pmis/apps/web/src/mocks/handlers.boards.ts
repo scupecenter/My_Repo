@@ -84,7 +84,7 @@ export const boardHandlers = [
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams;
     const limit = Number(u.get('card_limit') ?? 30), q = (u.get('q') ?? '').toLowerCase(), site = u.get('site_id');
-    const all = boardTasks().map(toSummary).filter((t) => !t.site_cancelled && (!q || `${t.site_code} ${t.task_code} ${t.name_en}`.toLowerCase().includes(q)) && (!site || t.site_id === site)); // SC-2 (0.15.1503)
+    const all = boardTasks().map(toSummary).filter((t) => !t.site_cancelled && (!q || `${t.site_code} ${t.task_code} ${t.name_en}`.toLowerCase().includes(q)) && (!site || t.site_id === site)); // SC-2 (0.15.4070)
     const columns: TasksBoard['columns'] = (['entry', 'review', 'rejected', 'approved'] as const).map((key) => {
       const items = all.filter((t) => columnOf(t) === key);
       return { key, count: items.length, more: items.length > limit, items: items.slice(0, limit) };
