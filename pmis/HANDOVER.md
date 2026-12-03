@@ -257,3 +257,5 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - DB-M Flow style: stage tokens, moving connectors and >20% overdue pulse; spec docs/spec/dashboard-flow-followup.md. Metrics tab follows separately.
 | 2026-11-30 | UX-3 design-quality system | QueryFallback on 10 screens, optimisticPatch + Undo on home pins, design/RTL guard tests | docs/plans/2026-11-30-ux3-design-quality.md |
+
+- 2026-12-03 (ChooserSelect rollout C, stacked on #2129): the register and grid screens move data-driven selects to ChooserSelect (ColumnDialog link-to/section/list-pick/formula pickers, Register column-lock/chart/pivot/calendar/board-by, RegisterDrawer pickers).
