@@ -28,7 +28,7 @@ export function relDay(v: string, now: Date): number | null {
   return Math.round((d.getTime() - today.getTime()) / DAY);
 }
 
-export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; v: unknown; testid?: string; /** Decision V8 (0.15.573): Display > Value colours off draws the plain text (the stored colour is untouched) */ colors?: boolean }) {
+export function FieldValue({ f, v, testid, colors = true, numfmt }: { f: RegisterField; v: unknown; testid?: string; /** Decision V8 (0.15.573): Display > Value colours off draws the plain text (the stored colour is untouched) */ colors?: boolean; /** grid Excel b3 (survey item 8): the one number format of the grid (dash_number_format); without it a number shows raw */ numfmt?: (n: number) => string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   if (v === undefined || v === null || v === '') return <>{showValue(f, v, lang, t)}</>;
@@ -75,5 +75,7 @@ export function FieldValue({ f, v, testid, colors = true }: { f: RegisterField; 
       return <span className={`block truncate ${tone}`} title={v} data-testid={testid} data-rel-days={d}>{rel}<span className="text-mute"> · {v}</span></span>;
     }
   }
+  if (numfmt && f.type === 'number' && typeof v === 'number' && Number.isFinite(v))
+    return <span className="tabular-nums" data-testid={testid}>{numfmt(v)}</span>;
   return <span data-testid={testid}>{showValue(f, v, lang, t)}</span>;
 }

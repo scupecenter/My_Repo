@@ -343,7 +343,7 @@ export const registerHandlers = [
     const rows = [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count || String(a.value).localeCompare(String(b.value)));
     return HttpResponse.json({ values: rows.slice(0, 50).map((x) => ({ value: x.value === 'null' ? null : x.value, count: x.count })), more: rows.length > 50 });
   }),
-  // 0.15.3016 (grid Excel b3): the totals row, count / sum / average of number columns over the filtered rows, declared before records/:id.
+  // grid Excel b3 (endpoint registerRecordTotals, 0.15.1652, carried by #1699): the totals row, count / sum / average of number columns over the filtered rows, declared before records/:id.
   http.get(`${B}/registers/:key/records/totals`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
@@ -351,7 +351,7 @@ export const registerHandlers = [
     const u = new URL(request.url).searchParams;
     const cols = (u.get('cols') ?? '').split(',').map((x) => x.trim()).filter(Boolean);
     const numeric = new Set(def.fields.filter((x: { type: string }) => x.type === 'number').map((x: { code: string }) => x.code));
-    if (!cols.length || cols.length > 12 || cols.some((c) => !numeric.has(c)))
+    if (!cols.length || cols.length > 20 || cols.some((c) => !numeric.has(c)))
       return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/cols', code: 'invalid' }] });
     const res = filteredRecords(def, u);
     if ('err' in res) return res.err as never;
@@ -361,7 +361,7 @@ export const registerHandlers = [
       const sum = nums.reduce((a, b) => a + b, 0);
       totals[c] = { count: nums.length, sum: nums.length ? sum : null, avg: nums.length ? sum / nums.length : null };
     }
-    return HttpResponse.json({ totals });
+    return HttpResponse.json({ cols: totals });
   }),
   http.post(`${B}/registers/:key/records`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

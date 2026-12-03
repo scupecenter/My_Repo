@@ -6,19 +6,21 @@
  */
 export const RULE_TONES = ['red', 'amber', 'green', 'blue', 'grey'] as const;
 export type RuleTone = (typeof RULE_TONES)[number];
-export const RULE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead'] as const;
+export const RULE_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'scale', 'databar'] as const;
 export type RuleOp = (typeof RULE_OPS)[number];
-export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; scope: 'cell' | 'row' };
+export type FormatRule = { id: string; col: string; op: RuleOp; value?: string | number; tone: RuleTone; /** grid Excel b4: the high tone of a `scale` rule (the rule's `tone` is the low one) */ tone2?: RuleTone; scope: 'cell' | 'row' };
 export const MAX_RULES = 20;
 /** the kind of value a column holds, which decides the conditions offered */
 export type RuleKind = 'number' | 'date' | 'text' | 'list';
 export const OPS_OF: Record<RuleKind, RuleOp[]> = {
-  number: ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'empty', 'notempty'],
+  number: ['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'empty', 'notempty', 'scale', 'databar'],
   date: ['days_past', 'days_ahead', 'empty', 'notempty'],
   text: ['contains', 'eq', 'ne', 'empty', 'notempty'],
   list: ['eq', 'ne', 'empty', 'notempty'],
 };
-export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty';
+/** grid Excel b4: scale and databar are column visuals, not conditions - they never gate a tone and take no value */
+export const isVisualOp = (op: RuleOp) => op === 'scale' || op === 'databar';
+export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty' && !isVisualOp(op);
 /** Tailwind classes of a tone: the app's own status backgrounds and inks */
 export const TONE_CLASS: Record<RuleTone, string> = {
   red: 'bg-lateBg text-lateInk', amber: 'bg-waitBg text-waitInk', green: 'bg-doneBg text-doneInk', blue: 'bg-openBg text-openInk', grey: 'bg-card2 text-mute',
@@ -37,7 +39,9 @@ export function cleanRules(x: unknown): FormatRule[] | undefined {
     if (typeof o.id !== 'string' || typeof o.col !== 'string' || !o.col || !isOp(o.op) || !isTone(o.tone)) continue;
     const value = typeof o.value === 'number' && Number.isFinite(o.value) ? o.value : typeof o.value === 'string' ? o.value.slice(0, 120) : undefined;
     if (needsValue(o.op) && (value === undefined || value === '')) continue;
-    out.push({ id: o.id.slice(0, 40), col: o.col.slice(0, 80), op: o.op, ...(needsValue(o.op) ? { value } : {}), tone: o.tone, scope: o.scope === 'row' ? 'row' : 'cell' });
+    // a scale needs its second tone; a rule with a foreign tone2 is dropped, never trusted grid Excel b3
+    if (o.op === 'scale' && !isTone(o.tone2)) continue;
+    out.push({ id: o.id.slice(0, 40), col: o.col.slice(0, 80), op: o.op, ...(needsValue(o.op) ? { value } : {}), tone: o.tone, ...(o.op === 'scale' ? { tone2: o.tone2 as RuleTone } : {}), scope: o.scope === 'row' && !isVisualOp(o.op) ? 'row' : 'cell' });
   }
   return out.length ? out : undefined;
 }
@@ -54,6 +58,7 @@ const blank = (v: unknown) => v === undefined || v === null || v === '' || (Arra
 
 /** Does the value meet the rule's condition? `shown` is the text the cell shows (for "contains" and list labels). */
 export function ruleMatches(rule: FormatRule, v: unknown, now: Date, shown?: string): boolean {
+  if (isVisualOp(rule.op)) return false; // a column visual never gates a tone grid Excel b3
   if (rule.op === 'empty') return blank(v);
   if (rule.op === 'notempty') return !blank(v);
   if (blank(v)) return false;
@@ -82,6 +87,31 @@ export function cellRule(rules: readonly FormatRule[] | undefined, col: string, 
 /** The first whole-row rule that a row meets. `valueOf` gives the value and shown text of a column of the row. */
 export function rowRule(rules: readonly FormatRule[] | undefined, valueOf: (col: string) => { v: unknown; shown?: string }, now: Date): FormatRule | undefined {
   return rules?.find((r) => r.scope === 'row' && (() => { const x = valueOf(r.col); return ruleMatches(r, x.v, now, x.shown); })());
+}
+
+/** The first visual rule (color scale or data bar) of a column; visual rules apply to the column, not to one value grid Excel b3. */
+export function visualRule(rules: readonly FormatRule[] | undefined, col: string, op: 'scale' | 'databar'): FormatRule | undefined {
+  return rules?.find((r) => r.col === col && r.op === op);
+}
+/** The numeric range of a column's loaded values: the domain of a scale or a data bar. Undefined when nothing numeric is loaded. */
+export function colRange(values: readonly unknown[]): { min: number; max: number } | undefined {
+  const ns = values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  return ns.length ? { min: Math.min(...ns), max: Math.max(...ns) } : undefined;
+}
+/** Where a value sits in [min,max] as a share 0..1; a non-number has no share, and when every value is equal they all sit at the top (like Excel). */
+export function rangeShare(v: unknown, range: { min: number; max: number }): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  return range.max > range.min ? Math.min(1, Math.max(0, (v - range.min) / (range.max - range.min))) : 1;
+}
+/** The cell background of a scale rule at a share of its range: a mix of the low tone's background with the high tone's (CSS vars, so theming holds). */
+export function scaleBackground(rule: FormatRule, share: number): string {
+  const lo = TONE_STYLE[rule.tone].background;
+  const hi = TONE_STYLE[(rule.tone2 ?? rule.tone) as RuleTone].background;
+  return `color-mix(in srgb, ${hi} ${Math.round(share * 100)}%, ${lo})`;
+}
+/** The bar colour of a databar rule: the tone's background, quiet enough to sit under the cell text. */
+export function databarColor(rule: FormatRule): string {
+  return `color-mix(in srgb, ${TONE_STYLE[rule.tone].background} 40%, transparent)`;
 }
 
 /** Inline colours of a tone for a grid cell or row (the app's own status tokens; inline so they win over the zebra and hover rows). */

@@ -8685,6 +8685,10 @@
     "tone_blue": "Blue",
     "tone_grey": "Grey",
     "op_gt": "is more than {{value}}",
+    "op_scale": "color scale, low to high",
+    "op_databar": "data bar",
+    "scale_low": "Low:",
+    "scale_high": "High:",
     "op_gte": "is {{value}} or more",
     "op_lt": "is less than {{value}}",
     "op_lte": "is {{value}} or less",
@@ -8846,7 +8850,8 @@
   },
   "gridx": {
     "totals_title": "Totals",
-    "totals_tip": "Average {{avg}}, {{count}} filled cells"
+    "totals_tip": "Average {{avg}}, {{count}} filled cells",
+    "totals_rows": "Rows matching the filters: {{count}}"
   },
   "tstd": {
     "empty": "Nothing to show.",

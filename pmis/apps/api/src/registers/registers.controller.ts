@@ -48,12 +48,6 @@ export class RegistersController {
     return this.tag(res, await this.registers.create(auth, key, body));
   }
 
-  // 0.15.3016 (grid Excel b3): the totals row of the grid (count, sum, average of number columns); declared before :id
-  @Get(':key/records/totals')
-  totals(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
-    return this.registers.totals(auth, key, q);
-  }
-
   @Get(':key/records/:id')
   async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.get(auth, key, id));

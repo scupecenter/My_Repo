@@ -49,8 +49,10 @@ import { decodeFilter, encodeFilter, useFilterFields, type FilterTree } from "@/
 import { checklistSelOf, withChecklist, withoutField } from "@/lib/registerChecklist";
 import { ColumnChecklist } from "@/components/ColumnChecklist";
 import { RegisterTotalsRow } from "@/components/RegisterTotalsRow";
+import { RegisterTotalsBar } from "@/components/RegisterTotalsBar";
+import { useGridNumFmt } from "@/api/dashNumberFormat";
 import { PIVOT_NONE } from "@/lib/pivot";
-import { cellRule, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
+import { cellRule, colRange, databarColor, rangeShare, rowRule, scaleBackground, TONE_STYLE, visualRule, type FormatRule, type RuleKind } from "@/lib/condFormat";
 import { FormDialog } from "@/components/FormDialog";
 import { ruleText, type FormatCol } from "@/components/FormatRulesEditor";
 import { useRegions } from "@/api/sites";
@@ -362,13 +364,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     { id: "ball", w: 180, min: 90, max: 320 },
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
-  // grid Excel b3: the totals row. Number columns shown in the grid, only while the switch is on and the person turned the row on (this device).
+  // grid Excel b3: the totals row (the endpoint is registerRecordTotals of #1699, called only). Number columns shown in the grid, only while the switch is on and the person turned the row on (this device).
   const totalsCols = menus?.totals === false || (layout !== "list" && layout !== "wide") || view !== "vertical" ? [] : fieldCols
     .filter((x) => x.type === "number" && !tbl.prefs.hidden.includes(`f:${x.code}`))
-    .slice(0, 12)
+    .slice(0, 20)
     .map((x) => ({ id: x.code, label: fieldLabel(x, i18n.language) }));
   const totalsOn = !!tbl.display.totals && totalsCols.length > 0;
   const totalsQ = useRegisterTotals(key, totalsCols.map((x) => x.id), { ...f, record_type: tab, ...(adv ? { filter: adv } : {}) }, totalsOn);
+  const gridNum = useGridNumFmt(); // grid Excel b3 (survey item 8): the one number format of the grid cells
   const grid = useGridColumnMenu(key, tbl); // header menu: hide and personal order for all, add, rename, delete and global order for the admin
   // 0.15.3014: the sort entries of the header menu, ahead of the column entries (the server sorts; blanks last, the fixed order breaks ties).
   const sortMenu = (id: string): HeaderMenuItem[] => {
@@ -795,12 +798,33 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     return cellRule(liveRules, id, x.v, fmtNow, x.shown);
   };
   const rowFmt = (r: (typeof items)[number]) => rowRule(liveRules, (col) => fmtOf(r, col), fmtNow);
+  // grid Excel b4: the color scales and data bars of the person's rules; the range is the loaded rows' (display only, per column)
+  const fmtRanges: Record<string, { min: number; max: number }> = {};
+  for (const rule of liveRules ?? []) {
+    if ((rule.op === "scale" || rule.op === "databar") && !fmtRanges[rule.col]) {
+      const range = colRange(items.map((r) => fmtOf(r, rule.col).v));
+      if (range) fmtRanges[rule.col] = range;
+    }
+  }
+  const cellVisual = (id: string, r: (typeof items)[number], matched: FormatRule | undefined) => {
+    const v = fmtOf(r, id).v;
+    const range = fmtRanges[id];
+    if (!range) return {};
+    const bar = visualRule(liveRules, id, "databar");
+    const barShare = bar ? rangeShare(v, range) : undefined;
+    const scale = !matched ? visualRule(liveRules, id, "scale") : undefined; // an explicit condition wins over the gradient
+    const scaleShare = scale ? rangeShare(v, range) : undefined;
+    return {
+      ...(bar && barShare !== undefined ? { bar, barShare } : {}),
+      ...(scale && scaleShare !== undefined ? { scale, scaleShare } : {}),
+    };
+  };
   const cell = (id: string, r: (typeof items)[number]) => {
     if (id.startsWith("f:")) {
       const c = fieldCols.find((x) => `f:${x.code}` === id);
       if (!c) return <Empty />;
       const txt = showValue(c, r.data[c.code], i18n.language, t);
-      return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} colors={tbl.display.colors} testid={`reg-cell-${r.id}-${c.code}`} />;
+      return txt === "-" ? <Empty /> : <FieldValue f={c} v={r.data[c.code]} colors={tbl.display.colors} numfmt={gridNum} testid={`reg-cell-${r.id}-${c.code}`} />;
     }
     switch (id) {
       case "site":
@@ -1466,15 +1490,19 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                       </div>
                       {tbl.cols.map((c) => {
                         const p = pin(c, true, tbl.cols);
+                        const matched = c.id.startsWith("f:") ? cellFmt(c.id, r) : undefined;
+                        const vis = c.id.startsWith("f:") ? cellVisual(c.id, r, matched) : {};
                         return (
                           <div
                             key={c.id}
                             data-col={c.id}
-                            className={`min-w-0 px-2 ${p.className}`}
-                            data-fmt={c.id.startsWith("f:") ? cellFmt(c.id, r)?.tone : undefined}
-                            title={c.id.startsWith("f:") && cellFmt(c.id, r) ? t("fmt.rule_hint", { rule: ruleText(cellFmt(c.id, r)!, formatCols, t) }) : undefined}
-                            style={{ ...p.style, ...(c.id.startsWith("f:") && cellFmt(c.id, r) ? { ...TONE_STYLE[cellFmt(c.id, r)!.tone], borderInlineStart: "3px solid currentColor" } : {}) }}
+                            className={`min-w-0 px-2 ${p.className} ${vis.bar ? "relative" : ""}`}
+                            data-fmt={matched?.tone}
+                            data-scale={vis.scale?.id}
+                            title={matched ? t("fmt.rule_hint", { rule: ruleText(matched, formatCols, t) }) : undefined}
+                            style={{ ...p.style, ...(matched ? { ...TONE_STYLE[matched.tone], borderInlineStart: "3px solid currentColor" } : vis.scale ? { background: scaleBackground(vis.scale, vis.scaleShare!) } : {}) }}
                           >
+                            {vis.bar && <span data-databar={vis.bar.id} aria-hidden className="absolute inset-y-1 rounded-sm" style={{ insetInlineStart: 0, width: `${Math.round(vis.barShare! * 100)}%`, background: databarColor(vis.bar) }} />}
                             {c.id === "rowno" ? <span data-testid="reg-row-no"><RowNo n={i + 1} /></span> : cell(c.id, r)}
                           </div>
                         );
@@ -1497,6 +1525,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   <ErrorState onRetry={() => void list.refetch()} />
                 )}
               </div>
+              {totalsOn && <RegisterTotalsBar cols={tbl.cols} data={totalsQ.data} loading={totalsQ.isFetching} count={total} width={W} />}
             </div>
           </div>
           )}
@@ -1633,7 +1662,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           />
         </>
       )}
-      {totalsOn && <RegisterTotalsRow cols={totalsCols} data={totalsQ.data} loading={totalsQ.isFetching} />}
+      {totalsOn && layout !== "list" && <RegisterTotalsRow cols={totalsCols} data={totalsQ.data} loading={totalsQ.isFetching} />}
       <ShownFooter shown={real.length} filtered={total} />
       {list.hasNextPage && (
         <button

@@ -8773,6 +8773,10 @@
     "tone_blue": "أزرق",
     "tone_grey": "رمادي",
     "op_gt": "أكبر من {{value}}",
+    "op_scale": "تدرج لوني، من الأدنى إلى الأعلى",
+    "op_databar": "شريط بيانات",
+    "scale_low": "الأدنى:",
+    "scale_high": "الأعلى:",
     "op_gte": "{{value}} أو أكثر",
     "op_lt": "أقل من {{value}}",
     "op_lte": "{{value}} أو أقل",
@@ -8934,7 +8938,8 @@
   },
   "gridx": {
     "totals_title": "المجاميع",
-    "totals_tip": "المتوسط {{avg}}، عدد الخلايا المعبأة {{count}}"
+    "totals_tip": "المتوسط {{avg}}، عدد الخلايا المعبأة {{count}}",
+    "totals_rows": "الصفوف ضمن التصفية: {{count}}"
   },
   "tstd": {
     "empty": "لا يوجد ما يُعرض.",
