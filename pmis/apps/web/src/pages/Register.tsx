@@ -23,6 +23,7 @@ import {
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
   Link,
   Navigate,
   useNavigate,
@@ -31,6 +32,7 @@ import { useTranslation } from "react-i18next";
 } from "react-router-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMe } from "@/api/hooks";
+import {
   downloadTemplate,
   useColumnLock,
   useRecordLock,
@@ -62,6 +64,7 @@ import { RegisterGrid } from "@/components/RegisterGrid";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
+import {
   canEditColumns,
   useGridColumnMenu,
 } from "@/components/GridColumnAdmin";
@@ -73,6 +76,7 @@ import { RegisterQuickPreview } from "@/components/RegisterQuickPreview";
 import { SplitNewButton } from "@/components/SplitNewButton";
 import { WhatsNewHint } from "@/components/WhatsNewHint";
 import { RegisterDrawer, RegisterRecordBody, STATE_TONE, TRIAGE_TONE } from "@/components/RegisterDrawer";
+import {
   ALL_CAP,
   BY_STATE,
   axisFields,
@@ -106,6 +110,7 @@ import { Tip } from "@/components/Tip";
 import { EntityQrButton, recordLabel } from "@/components/EntityQr";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
+import {
   ActiveChips,
   BulkBar,
   ColumnMenu,
