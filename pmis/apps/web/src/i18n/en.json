@@ -2418,6 +2418,7 @@
     "off": "Meetings are off. An administrator can turn them on in Settings > Connect > Meetings.",
     "empty": "No meetings here yet.",
     "site_empty": "No meetings linked to this site yet.",
+    "site_view_note": "Read at site level; every read is recorded.",
     "new": "New meeting",
     "create": "Create meeting",
     "new_hint": "Everyone you pick gets an invitation they can answer yes, no or maybe.",

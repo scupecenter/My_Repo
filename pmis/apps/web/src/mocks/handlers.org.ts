@@ -380,6 +380,26 @@ export const orgHandlers = [
     O().presence[meId()] = { status: b.status, message: b.message ?? null, until: b.until ?? null }; save();
     return new HttpResponse(null, { status: 204 });
   }),
+  // 2121: the site-level minutes reads. The mock shows any signed-in user the meetings of a site; the real doors check the
+  // site's region against the session and write one audit row per read.
+  http.get(`${B}/meetings/site/:siteId/minutes`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    const items = O().meetings.filter((m) => m.site_id === params.siteId)
+      .sort((a, b) => (a.starts_at < b.starts_at ? 1 : -1))
+      .map((m) => ({ id: m.id, title: m.title, starts_at: m.starts_at, ends_at: m.ends_at, status: m.status,
+        has_minutes: !!m.minutes, minutes_at: m.minutes_at,
+        mine: m.created_by === me || m.participants.some((p) => p.user_id === me) }));
+    return HttpResponse.json({ items });
+  }),
+  http.get(`${B}/meetings/:id/site-view`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const m = O().meetings.find((x) => x.id === params.id);
+    if (!m) return problem(404, 'not_found', 'The meeting is not available');
+    return HttpResponse.json({ id: m.id, title: m.title, body: m.body, site_id: m.site_id, starts_at: m.starts_at, ends_at: m.ends_at,
+      status: m.status, minutes: m.minutes, minutes_at: m.minutes_at,
+      minutes_by: m.minutes_by ? { id: m.minutes_by, name: refOf(m.minutes_by).display_name } : null });
+  }),
   http.get(`${B}/meetings`, ({ request }) => {
     const g = guard(); if (g) return g;
     const me = meId(), u = new URL(request.url), past = u.searchParams.get('past') === 'true';
