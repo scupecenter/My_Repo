@@ -282,7 +282,7 @@ describe('hybrid mode list', () => {
       // contract 0.12.8 (P3): the legacy Master import and its comparison report, the template mapping screen and the import aliases
       'GET /master-import/runs', 'POST /master-import/runs', 'GET /master-import/runs/:id', 'GET /master-import/runs/:id/diffs', 'GET /master-import/runs/:id/export',
       'GET /master-import/runs/:id/file', 'POST /master-import/runs/:id/apply', 'PATCH /master-import/diffs/:id',
-      'GET /template-mapping', 'POST /template-mapping', 'GET /import-aliases', 'PUT /import-aliases', 'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
+      'GET /template-mapping', 'POST /template-mapping', 'GET /import-aliases', 'PUT /import-aliases', 'GET /import-header-aliases', 'PUT /import-header-aliases', 'GET /import-intake', 'POST /import-intake/stage', 'POST /import-intake/decide',
       // contract 0.4.10 and 0.7.1: phase 4b (inbox, follow, register comments, time in state, workload, blocked-by, status updates)
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read', 'POST /notifications/:id/unread', 'POST /notifications/:id/snooze',
       'GET /me/follows', 'PUT /sites/:id/follow', 'DELETE /sites/:id/follow', 'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow',
@@ -475,6 +475,43 @@ describe('hybrid mode list', () => {
       'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits',
       'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public',
       'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
+      // contract 0.15.246 (item 17, migration 0345): the soft "... is editing this record" notice
+      'POST /presence/editing', 'POST /presence/editing/stop', 'GET /presence/editing', 'GET /me/dashboard-layout', 'PUT /me/dashboard-layout/:tab', 'DELETE /me/dashboard-layout/:tab', 'GET /me/dashboard-templates', 'POST /me/dashboard-templates', 'POST /me/dashboard-templates/:id/apply', 'DELETE /me/dashboard-templates/:id',
+      // contract 0.15.245 (0344): pin a saved view as a personal home card
+      'GET /me/home-pins', 'POST /saved-views/:id/pin', 'POST /saved-views/:id/unpin',
+      // contract 0.15.582 (0655): a default saved view per screen
+      'GET /me/default-views', 'POST /saved-views/:id/set-default', 'POST /saved-views/:id/clear-default',
+      // contract 0.15.620 (0740): personal coloured labels on records
+      'GET /labels', 'POST /labels', 'GET /labels/links', 'PATCH /labels/:id', 'POST /labels/:id/archive', 'POST /labels/:id/assign', 'POST /labels/:id/unassign',
+      // contract 0.15.621 (0741): personal record templates
+      'GET /record-templates', 'POST /record-templates', 'POST /record-templates/:id/archive',
+      'GET /me/drafts', 'GET /me/drafts/:key', 'PUT /me/drafts/:key',
+      'DELETE /me/drafts/:key',
+      // contract 0.13.2: follow-up group C (Q267 cancel of a mistaken Quality snag record)
+      'POST /registers/quality/records/:id/cancel-snag',
+      // contract 0.14.0: site creation (Q460): the draft and its life
+      'POST /sites', 'GET /site-drafts', 'GET /site-drafts/:id', 'PATCH /site-drafts/:id', 'DELETE /site-drafts/:id', 'POST /site-drafts/:id/submit', 'POST /site-drafts/:id/decide',
+      // contract 0.14.2: the official calendar confirmation (Q440) and the mail notification kinds (Q441)
+      'GET /settings/calendar-confirmation', 'PUT /settings/calendar-confirmation', 'GET /settings/calendar/reminder-days', 'PUT /settings/calendar/reminder-days', 'GET /settings/mail-policy', 'PUT /settings/mail-policy', 'GET /settings/start-checklist', 'GET /settings/mail-notification-kinds', 'PUT /settings/mail-notification-kinds',
+      // contract 0.14.3: the one-time historical-load document waiver (Q462)
+      'GET /settings/historical-waiver', 'PUT /settings/historical-waiver',
+      // contract 0.14.5: the site map of the dashboard (OV-12)
+      'GET /dashboard/site-map',
+      // contract 0.15.803: the activity heat calendar of the dashboard (item 9)
+      'GET /dashboard/activity-calendar',
+      // contract 0.15.804: the sparklines of the dashboard (item 10)
+      'GET /dashboard/sparklines',
+      // contract 0.15.1070: the alerts strip of the dashboard (FINAL-D3)
+      'GET /dashboard/alerts-strip',
+      // contract 0.14.6: the background threshold of batches (Settings, Imports)
+      'GET /settings/imports', 'PUT /settings/imports', 'GET /settings/duplicate-rows', 'PUT /settings/duplicate-rows', 'GET /settings/imports/upload-policy', 'PUT /settings/imports/upload-policy', 'GET /settings/imports/match', 'PUT /settings/imports/match', 'POST /settings/imports/match/test', 'GET /settings/template-change-notice', 'PUT /settings/template-change-notice',
+      // contract 0.15.1: the shared layout of the side menu
+      'GET /settings/nav-layout', 'PUT /settings/nav-layout',
+      // contract 0.15.41: Settings, Identity & themes
+      'GET /settings/identity', 'PUT /settings/identity',
+      // contract 0.15.97: Settings, Screens, Login page and its public read
+      'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits', 'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode', 'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
+      // contract 0.15.595: resource capacity planning
       'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid',
       'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files', 'DELETE /photo-slots/status-update/:id/files/:fid',
