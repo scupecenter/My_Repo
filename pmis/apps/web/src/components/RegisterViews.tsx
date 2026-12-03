@@ -1,5 +1,5 @@
 import { hasRiskMatrix } from '@/components/RegisterRiskMatrix';
-import { Lock, PanelRightOpen, CalendarRange } from 'lucide-react';
+import { Lock, PanelRightOpen, CalendarRange, Link2 } from 'lucide-react';
 import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -15,6 +15,8 @@ import { ChartView, type ChartKind } from '@/components/ChartView';
 import { useChartTones } from '@/lib/chartTones';
 import { FieldValue } from '@/components/FieldValue';
 import { buildTimeline, posPct } from '@/lib/timeline';
+import { buildRecordDeps, type DepRow } from '@/lib/timelineDeps';
+import { useRegisterLinks } from '@/api/p4c';
 import { fmtDate } from '@/lib/time';
 import { StateChip, StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
@@ -433,6 +435,8 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
 
 const TL_MAX = 8;
 const TL_DEFAULT = 4;
+/** The pixel height of one timeline row (py-1 + h-5 content + the border), pinned with h-[29px] while the dependency overlay is on so the connector geometry lines up. */
+const TL_ROW_PX = 29;
 
 /**
  * Decision V3 (0.15.575): the cross-site timeline generalized to every register with a date field — one row per record of the current filters
@@ -446,6 +450,10 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
   const { t, i18n } = useTranslation();
   const tones = useChartTones();
   const [sp, setSp] = useSearchParams();
+  // Item 28 of decision 13 (DAY1-49): dependency lines between the records, off until the button is pressed
+  const showDeps = sp.get('deps') === '1';
+  const toggleDeps = () => setSp((p) => { const n = new URLSearchParams(p); if (showDeps) n.delete('deps'); else n.set('deps', '1'); return n; }, { replace: true });
+  const { data: declaredLinks } = useRegisterLinks(def.register_key);
   const dates = dateFields(def);
   const chosen = useMemo(() => {
     const want = (sp.get('tl') ?? '').split(',').filter((c) => dates.some((f) => f.code === c));
@@ -455,6 +463,12 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
   const model = useMemo(() => buildTimeline(
     records.map((r) => ({ id: r.id, code: r.site_code ?? r.id.slice(0, 8), values: r.data as Record<string, string | null> })),
     chosen, today), [records, chosen, today]);
+  const depSegments = useMemo(() => {
+    if (!showDeps || !model || !declaredLinks) return [];
+    const byId = new Map(records.map((r) => [r.id, r]));
+    const rows = model.rows.map((m) => byId.get(m.id)).filter((r): r is RegisterRecord => !!r);
+    return buildRecordDeps(rows as unknown as DepRow[], declaredLinks);
+  }, [showDeps, model, records, declaredLinks]);
   const name = (code: string) => { const f = dates.find((x) => x.code === code); return f ? fieldLabel(f, i18n.language) : code; };
   const toggle = (code: string) => setSp((p) => {
     const n = new URLSearchParams(p);
@@ -469,6 +483,10 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
         <span className="flex items-center gap-1 text-sm font-semibold"><CalendarRange size={16} aria-hidden />{t('timeline.title')}</span>
         <span className="text-xs text-mute">{t('timeline.hint_records', { max: TL_MAX })}</span>
         {partial && <span className="chip bg-waitBg text-waitInk" role="note" data-testid="register-timeline-partial">{t('regviews.partial', { shown: partial.shown, total: partial.total })}</span>}
+        <button type="button" className="btn btn-sm" aria-pressed={showDeps} onClick={toggleDeps} title={t('timeline.deps_hint')} data-testid="register-timeline-deps">
+          <Link2 size={12} aria-hidden className={showDeps ? 'fill-current text-accentText' : ''} />{t('timeline.deps')}
+        </button>
+        {showDeps && model && !depSegments.length && <span className="text-xs text-mute" data-testid="register-timeline-deps-empty">{t('timeline.deps_empty')}</span>}
       </div>
       <fieldset className="mb-3 flex max-h-28 flex-wrap gap-x-4 gap-y-1 overflow-auto border-0 p-0" data-testid="register-timeline-cols">
         <legend className="sr-only">{t('timeline.columns')}</legend>
@@ -494,9 +512,28 @@ export function RegisterTimeline({ def, records, onOpen, partial }: {
             <div className="relative">
             <span aria-hidden data-testid="register-timeline-today" title={t('timeline.today')} className="pointer-events-none absolute inset-y-0 z-10 w-px bg-late"
               style={{ left: `calc(12.5rem + (100% - 13rem) * ${posPct(model, Math.floor(Date.parse(`${today}T00:00:00Z`) / 86_400_000)) / 100})` }} />
+            {showDeps && depSegments.length > 0 && (
+              <svg aria-hidden={false} role="img" data-testid="register-timeline-deps-svg" className="pointer-events-none absolute inset-y-0" width="100%" height="100%"
+                style={{ left: '12.5rem', width: 'calc(100% - 13rem)' }}
+                viewBox={`0 0 100 ${model.rows.length * TL_ROW_PX}`} preserveAspectRatio="none">
+                {depSegments.map((s) => {
+                  const x1 = posPct(model, s.fromDay), x2 = posPct(model, s.toDay);
+                  const y1 = s.fromRow * TL_ROW_PX + TL_ROW_PX / 2, y2 = s.toRow * TL_ROW_PX + TL_ROW_PX / 2;
+                  const bend = Math.min(Math.max(Math.abs(x2 - x1) / 2, 3), 10);
+                  const from = model.rows[s.fromRow]?.code ?? s.fromId, to = model.rows[s.toRow]?.code ?? s.toId;
+                  return (
+                    <path key={`${s.fromId}-${s.toId}`} data-testid={`register-timeline-dep-${s.fromId}-${s.toId}`} data-field={s.field} data-backwards={s.backwards ? 'true' : 'false'}
+                      d={`M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`} fill="none" vectorEffect="non-scaling-stroke"
+                      style={{ stroke: s.backwards ? 'var(--late)' : 'var(--accent)', strokeWidth: 1.5, strokeDasharray: s.backwards ? '4 3' : undefined, pointerEvents: 'stroke', opacity: 0.9 }}>
+                      <title>{s.backwards ? t('timeline.dep_backwards', { from, to }) : t('timeline.dep_title', { from, to })}</title>
+                    </path>
+                  );
+                })}
+              </svg>
+            )}
             <ul data-testid="register-timeline-rows">
               {model.rows.map((r) => (
-                <li key={r.id} className="flex items-center border-b border-line/60 py-1" data-testid={`register-timeline-row-${r.id}`}>
+                <li key={r.id} className={`flex items-center border-b border-line/60 py-1${showDeps ? ' h-[29px]' : ''}`} data-testid={`register-timeline-row-${r.id}`}>
                   <button type="button" onClick={() => onOpen(r.id)} className="w-48 shrink-0 truncate pe-2 text-start text-sm text-ink hover:underline" data-testid={`register-timeline-open-${r.id}`}><b className="mono">{r.code}</b></button>
                   <div className="relative mx-2 h-5 flex-1">
                     <span className="absolute top-1/2 h-1 -translate-y-1/2 rounded bg-line" style={{ left: `${posPct(model, r.from)}%`, width: `${Math.max(posPct(model, r.to) - posPct(model, r.from), 0.4)}%` }} />

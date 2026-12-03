@@ -10066,7 +10066,12 @@
     "today": "Today",
     "note": "{{shown}} of {{total}} loaded sites have a date in the chosen columns ({{all}} match the filters; the first 100 are drawn).",
     "hint_records": "Pick up to {{max}} date fields. Read only: dates change through their records.",
-    "note_records": "{{shown}} of {{total}} loaded records have a date in the chosen fields."
+    "note_records": "{{shown}} of {{total}} loaded records have a date in the chosen fields.",
+    "deps": "Dependencies",
+    "deps_hint": "Lines between records linked by a declared link field. Each record sits at its approval date, else its creation date. Only records on the screen are connected.",
+    "deps_empty": "No linked records on this screen.",
+    "dep_title": "{{from}} → {{to}}",
+    "dep_backwards": "{{from}} → {{to}} (dated later)"
   },
   "rowActions": {
     "duplicate": "Duplicate record",

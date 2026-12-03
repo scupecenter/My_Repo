@@ -335,3 +335,5 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
+
+**Dependency lines between timeline records (2026-12-03, DAY1-49, 0.15.4641).** `apps/web/src/lib/timelineDeps.ts` (pure: anchor = approval else creation date; declared D60 links to segments, id or entity id match) and the Dependencies button + SVG overlay of `RegisterTimeline` (`apps/web/src/components/RegisterViews.tsx`, `?deps=1`, off by default). Reads `GET /registers/{key}/links` (0409/0713). Reuses the V3 row model (`apps/web/src/lib/timeline.ts`); the V-4 chain links (#905, open) are within-row and untouched. No API, migration or permission change. Spec: `docs/specs/record-dependency-lines-timeline.md`.
