@@ -552,7 +552,60 @@ CROSS JOIN LATERAL (VALUES
 WHERE v.value IS NOT NULL
 UNION ALL
 -- 0121: FA / FB CW DLP Start and End (Master!FA5, FB5: BV when valid; plus CWDLPDays) and FF / FG TE DLP Start and End (FF5, FG5: EL when valid;
-
+-- EDATE plus TEDLPMonths)
+SELECT b.site_id, v.ord, v.value, 'task'::text, NULL::text,
+  'derived'::text, 'task'::text, b.task_id, v.field
+FROM (
+  SELECT DISTINCT ON (tc.site_id, tc.letter) tc.site_id, tc.letter, tc.task_id, site360_date(tc.value) AS d
+  FROM site360_task_cells tc
+  WHERE tc.letter IN ('BV', 'EL')
+  ORDER BY tc.site_id, tc.letter, tc.value DESC NULLS LAST, tc.task_id
+) b
+CROSS JOIN LATERAL (VALUES
+  (CASE b.letter WHEN 'BV' THEN 157 ELSE 162 END, b.d::text, 'actual_date'),
+  (CASE b.letter WHEN 'BV' THEN 158 ELSE 163 END,
+   CASE b.letter
+     WHEN 'BV' THEN (b.d + coalesce((calc_setting('sla.dlp_days.cw', 'null'::jsonb) #>> '{}')::integer, 90))::text
+     ELSE (b.d + make_interval(months => coalesce((calc_setting('dlp.months.te', 'null'::jsonb) #>> '{}')::integer, 12)))::date::text
+   END,
+   CASE b.letter WHEN 'BV' THEN 'actual_date + sla.dlp_days.cw' ELSE 'actual_date + dlp.months.te' END)
+) AS v(ord, value, field)
+WHERE b.d BETWEEN DATE '2020-01-01' AND DATE '2035-12-31'
+UNION ALL
+-- 0121: FN / FS Site RFD and FQ / FV Actual Date of the current Dismantle parts (cw, te), the record of FO / FT
+SELECT d.site_id, v.ord, v.value, 'register'::text, 'dismantle'::text,
+  'register'::text, 'register'::text, d.id, v.field
+FROM (
+  SELECT DISTINCT ON (rr.site_id, rr.record_type) rr.site_id, rr.record_type, rr.id, rr.data
+  FROM register_records rr
+  WHERE rr.register_key = 'dismantle' AND rr.is_current AND rr.voided_at IS NULL AND rr.record_type IN ('cw', 'te')
+  ORDER BY rr.site_id, rr.record_type, rr.version_no DESC, rr.id
+) d
+JOIN sites s ON s.id = d.site_id AND s.is_active
+CROSS JOIN LATERAL (VALUES
+  (CASE d.record_type WHEN 'cw' THEN 170 ELSE 175 END, site360_date(d.data ->> 'rfd_date')::text, 'rfd_date'),
+  (CASE d.record_type WHEN 'cw' THEN 173 ELSE 178 END, site360_date(d.data ->> 'work_end_date')::text, 'work_end_date')
+) AS v(ord, value, field)
+WHERE v.value IS NOT NULL
+UNION ALL
+-- 0121: a site custom field carrying the Master export column of a not-tracked column fills it (field visibility is applied by the API)
+SELECT s.id, mc.ord, s.custom ->> fd.code, 'custom_field'::text, NULL::text,
+  'custom_field'::text, 'custom_field'::text, fd.id, fd.code
+FROM field_definitions fd
+JOIN master_columns mc ON mc.letter = fd.master_export_column AND mc.source_kind = 'not_tracked'
+CROSS JOIN sites s
+WHERE fd.entity_type = 'site' AND fd.is_active AND s.is_active
+  AND nullif(btrim(s.custom ->> fd.code), '') IS NOT NULL
+UNION ALL
+-- 0133: a site custom field chosen as the source of an added column (master_columns.source_field_id) fills it
+SELECT s.id, mc.ord, s.custom ->> fd.code, 'custom_field'::text, NULL::text,
+  'custom_field'::text, 'custom_field'::text, fd.id, fd.code
+FROM master_columns mc
+JOIN field_definitions fd ON fd.id = mc.source_field_id
+CROSS JOIN sites s
+WHERE fd.entity_type = 'site' AND fd.is_active AND s.is_active
+  AND nullif(btrim(s.custom ->> fd.code), '') IS NOT NULL
+;
 -- ---------------------------------------------------------------------------------------------------------------------
 
 -- ---------------------------------------------------------------------------------------------------------------------
