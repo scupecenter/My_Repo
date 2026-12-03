@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -31,6 +32,7 @@ export function MfaAdmins() {
         <h2 className="flex items-center gap-2 font-bold"><ShieldCheck size={16} aria-hidden />{t('mfaadmins.title')}</h2>
         <p className="text-sm text-mute">{t('mfaadmins.note')}</p>
       </div>
+      <p className="text-sm"><Link to="/profile#two-factor" className="text-link underline" data-testid="mfaadmins-self-enrol">{t('mfaadmins.self_enrol')}</Link></p>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="mfaadmins-enabled" checked={v} disabled={ro} onChange={(e) => setDraft(e.target.checked)} />
         <span>

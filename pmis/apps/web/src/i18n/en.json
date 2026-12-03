@@ -8259,6 +8259,7 @@
     "confirm": "Allowed roles after saving: {{count}}. Your password is asked again and the change is written to the audit log."
   },
   "mfaadmins": {
+    "self_enrol": "Set up two-factor for my account",
     "title": "Two-factor for administrators",
     "note": "One switch for a System Admin. It is off in the database, so an upgrade changes nothing; on a fresh install the installer asks and turns it on by default. You can turn it off again at any time.",
     "enabled": "Require two-factor for System Admin accounts",
