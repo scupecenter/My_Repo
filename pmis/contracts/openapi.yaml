@@ -22506,6 +22506,43 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/team-calendar:
+    get:
+      tags: [insights]
+      operationId: getTeamCalendar
+      summary: Open planned tasks with the person each is pinned to (N-087, read only)
+      description: 'N-087, no migration. Needs `view` on `sites` and on `reports`; only the caller''s regions (same rule as `/reports/workload`). Open tasks (open, entry, in_review, in_approval) with a planned date, at most 1000 rows, oldest date first. `holder` is the person the task is pinned to (the claimant), or null when nobody claimed it: an unclaimed task is not spread over everyone who could take it. `late` = the SLA is past its maximum. Optional `from` and `to` (YYYY-MM-DD, 422 otherwise) and `region_id`.'
+      parameters:
+      - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 7}}
+      - {name: from, in: query, schema: {type: string, format: date}}
+      - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Planned open tasks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [task_id, site_id, site_code, name_en, date, late, holder]
+                      properties:
+                        task_id: {type: string, format: uuid}
+                        site_id: {type: string, format: uuid}
+                        site_code: {type: string}
+                        name_en: {type: string}
+                        date: {type: string, format: date}
+                        late: {type: boolean}
+                        holder:
+                          nullable: true
+                          allOf: [{$ref: '#/components/schemas/UserRef'}]
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/workload:
     get:
       tags: [insights]

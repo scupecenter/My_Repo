@@ -3,6 +3,9 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { monthGrid, type DayItem } from '@/lib/monthGrid';
 
+/** optional colour slot per item (0-3), used by views that colour by person (N-087 team overlay) */
+const TONES = ['bg-openBg text-openInk', 'bg-waitBg text-waitInk', 'bg-doneBg text-doneInk', 'bg-lockBg text-lockInk'];
+
 export type CalView = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: CalView[] = ['month', 'week', 'day', 'agenda'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -46,7 +49,7 @@ export function CalendarGrid({ testid, items, onOpen, head, onMove }: {
   const chip = (i: DayItem, full = false) => (
     <button key={i.id} type="button" onClick={() => onOpen(i.id)} title={i.label} draggable={!!onMove && i.movable !== false}
       onDragStart={onMove && i.movable !== false ? (e) => e.dataTransfer.setData('text/plain', i.id) : undefined}
-      className={`mt-0.5 block w-full rounded px-1 text-start ${full ? '' : 'truncate'} ${i.late ? 'bg-lateBg text-lateInk' : 'bg-openBg text-openInk'}`} data-testid={`${testid}-item`}>{i.label}</button>
+      className={`mt-0.5 block w-full rounded px-1 text-start ${full ? '' : 'truncate'} ${i.late ? 'bg-lateBg text-lateInk' : TONES[(i.tone ?? 0) % TONES.length]}`} data-testid={`${testid}-item`}>{i.label}</button>
   );
   const cell = (date: string, dim: boolean, max: number | null) => {
     const its = byDay(date);
