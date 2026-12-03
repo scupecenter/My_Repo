@@ -2,7 +2,7 @@
 
 Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 4, Settings subfolders). Remaining: 258 files, 1124 raw controls.
 
-Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden camera/multi file pickers, combobox and DateInput library internals, controls with curried or dynamic handlers the codemod cannot prove safe, and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
