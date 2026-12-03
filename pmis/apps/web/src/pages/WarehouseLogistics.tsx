@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
 import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
+import { Combobox } from '@/components/Combobox';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
@@ -40,10 +41,8 @@ export function ReorderLimits() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-rl-below" checked={below} onChange={(e) => setBelow(e.target.checked)} />{t('wh.rl_only_below')}</label>
         {admin && (
-          <select className="input ms-auto w-auto" aria-label={t('wh.rl_add')} data-testid="wh-rl-add" value="" onChange={(e) => { const i = free.find((x) => x.id === e.target.value); if (i) open(i.id, `${i.code}`); }}>
-            <option value="">{t('wh.rl_add')}</option>
-            {free.map((i) => <option key={i.id} value={i.id}>{i.code}</option>)}
-          </select>
+          <div className="ms-auto w-56"><Combobox testid="wh-rl-add" label={t('wh.rl_add')} placeholder={t('wh.rl_add')} emptyText={t('picker.none')} value="" options={free.map((i) => ({ id: i.id, label: i.code }))}
+            onChange={(id) => { const i = free.find((x) => x.id === id); if (i) open(i.id, `${i.code}`); }} /></div>
         )}
       </div>
       <div className="card overflow-x-auto">
@@ -132,17 +131,13 @@ export function SupplierReturns() {
         <FormDialog open onClose={() => setAdd(false)} testid="wh-rma-dialog" title={t('wh.rma_new')} busy={create.isPending} error={err} disabled={!ok}
           onSubmit={(reason) => create.mutate({ item_id: f.item_id, qty: Number(f.qty), supplier: f.supplier.trim(), reason, ...(f.party ? { supplier_party_id: f.party } : {}), ...(f.movement ? { movement_id: f.movement } : {}) }, { onSuccess: () => { toast(t('wh.rma_saved'), 'ok'); setAdd(false); }, onError: (e) => setErr(errText(e, t)) })}>
           <label className="block text-sm font-semibold">{t('wh.code')}
-            <select className="input mt-1 font-normal" data-testid="wh-rma-item" value={f.item_id} onChange={(e) => pickItem(e.target.value)}>
-              <option value="" />{items.map((s) => <option key={s.item_id} value={s.item_id}>{s.item_code} ({s.quarantine})</option>)}
-            </select></label>
+            <Combobox testid="wh-rma-item" label={t('wh.code')} placeholder={t('wh.code')} emptyText={t('picker.none')} value={f.item_id} options={items.map((s) => ({ id: s.item_id, label: `${s.item_code} (${s.quarantine})` }))} onChange={pickItem} /></label>
           <label className="block text-sm font-semibold">{t('wh.rma_qty')}
             <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-rma-qty" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></label>
           {suppliers.length > 0 && (
             <label className="block text-sm font-semibold">{t('wh.rma_supplier_party')}
-              <select className="input mt-1 font-normal" title={t('wh.rma_supplier_party_hint')} data-testid="wh-rma-party" value={f.party}
-                onChange={(e) => { const p = suppliers.find((x) => x.id === e.target.value); setF({ ...f, party: e.target.value, supplier: f.supplier.trim() === '' && p ? p.name : f.supplier }); }}>
-                <option value="" />{suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select></label>
+              <Combobox testid="wh-rma-party" label={t('wh.rma_supplier_party')} placeholder={t('wh.rma_supplier_party')} tip={t('wh.rma_supplier_party_hint')} emptyText={t('picker.none')} value={f.party} options={suppliers.map((x) => ({ id: x.id, label: x.name }))}
+                onChange={(id) => { const p = suppliers.find((x) => x.id === id); setF({ ...f, party: id, supplier: f.supplier.trim() === '' && p ? p.name : f.supplier }); }} /></label>
           )}
           <label className="block text-sm font-semibold">{t('wh.rma_supplier')}
             <input className="input mt-1 font-normal" maxLength={200} data-testid="wh-rma-supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} /></label>
