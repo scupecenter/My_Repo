@@ -76,7 +76,7 @@ describe('Finance hub', () => {
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
-    expect(mine.body).toEqual({ advances: null, invoices: null });
+    expect(mine.body).toEqual({ advances: null, cost: null, invoices: null });
 
     const full = await admin.api.call('get', '/finance-hub/summary');
     expect(full.status).toBe(200);
