@@ -54,10 +54,7 @@ export class TemplatesController {
     const mode = typeof body === 'object' && body !== null ? (body as { mode?: unknown }).mode : undefined;
     if (mode === 'file') {
       const { buffer, fileName } = await this.wizard.file(auth, templateId, file, body);
-      res.setHeader('Content-Type', XLSX_MIME);
-      res.setHeader('Content-Disposition', `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`);
-      res.setHeader('Cache-Control', 'no-store');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
+      downloadHeaders(res, { name: fileName, contentType: XLSX_MIME });
       return new StreamableFile(buffer);
     }
     return this.wizard.analyse(auth, templateId, file, body);
