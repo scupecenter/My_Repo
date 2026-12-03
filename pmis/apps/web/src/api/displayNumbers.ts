@@ -4,7 +4,7 @@ import type { components } from "./schema";
 
 type S = components["schemas"];
 
-/** 0.15.3914 (settings deep review item 22): the organization number format, setting `display.numbers`; the defaults are the former screen behavior. */
+/** 0.15.4732 (settings deep review item 22): the organization number format, setting `display.numbers`; the defaults are the former screen behavior. */
 export type DisplayNumbers = S["DisplayNumbers"];
 export type DisplayNumbersInput = S["DisplayNumbersInput"];
 

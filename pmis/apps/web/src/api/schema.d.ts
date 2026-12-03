@@ -9222,15 +9222,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The organization number format (0.15.3914)
-         * @description 0.15.3914. The setting `display.numbers`: `grouping` (default true), `arabic_digits` (default false = the digits each screen used) and `na_label`
+         * The organization number format (0.15.4732)
+         * @description 0.15.4732. The setting `display.numbers`: `grouping` (default true), `arabic_digits` (default false = the digits each screen used) and `na_label`
          *     (default empty = the dash). `defaults` repeats the built-in values. `version` is 0 until the first save and moves on every save (the ETag).
          *     Every signed-in user reads it: the dashboard (when its own section of `ui.features` has no choice) and the tables format their figures with it.
          */
         get: operations["getDisplayNumbers"];
         /**
          * Save the organization number format (reason, If-Match, audited)
-         * @description 0.15.3914. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All three fields are sent.
+         * @description 0.15.4732. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). All three fields are sent.
          *     Field errors (422 `validation_failed`, code `invalid` or `unknown_key`) name the path. One audit row `display_numbers_update` with before and
          *     after values and the reason.
          */
@@ -25774,7 +25774,7 @@ export interface components {
             user_id: string;
             minutes?: number;
         };
-        /** @description 0.15.3914 (4732): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters). */
+        /** @description 0.15.4732 (4732): the organization number format. `grouping` the thousands separator, `arabic_digits` Arabic-Indic digits (false = the digits each screen used), `na_label` the word for a figure that is not available (empty = the dash, at most 20 characters). */
         DisplayNumbersInput: {
             grouping: boolean;
             arabic_digits: boolean;

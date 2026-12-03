@@ -18,7 +18,7 @@ interface NumbersJson {
 }
 
 /**
- * Settings deep review item 22 (contract 0.15.3914): the organization number format, setting `display.numbers`. Every signed-in user
+ * Settings deep review item 22 (contract 0.15.4732): the organization number format, setting `display.numbers`. Every signed-in user
  * reads it (the screens format with it); the write needs admin.settings edit for all regions, a reason, a step-up and If-Match (the
  * database checks again and audits `display_numbers_update`).
  */

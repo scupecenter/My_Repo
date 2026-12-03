@@ -8,7 +8,7 @@ import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
 
 /**
- * Settings, Screens, Number format (contract 0.15.3914, settings deep review item 22): the one organization number format shared by
+ * Settings, Screens, Number format (contract 0.15.4732, settings deep review item 22): the one organization number format shared by
  * the dashboard and the tables. Each default is the behavior the screens had before, so nothing changes until a value is saved. The
  * dashboard keeps its own choice (Settings > Screens > Dashboard) as the more specific one. Read-only without the settings edit right.
  */

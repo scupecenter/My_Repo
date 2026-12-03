@@ -326,7 +326,7 @@ const opsView = () => ({
 const training: { on: boolean; text_en: string; text_ar: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { on: false, text_en: '', text_ar: '', version: 1, updated_at: null, updated_by: null };
 const trainingView = () => ({ ...training, can_edit: isAdmin() });
-/** 0.15.3914 (item 22): the organization number format, in memory, defaults are the behavior the screens had before. */
+/** 0.15.4732 (item 22): the organization number format, in memory, defaults are the behavior the screens had before. */
 const displayNumbers: { grouping: boolean; arabic_digits: boolean; na_label: string; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
   { grouping: true, arabic_digits: false, na_label: '', version: 1, updated_at: null, updated_by: null };
 const displayNumbersView = () => ({
