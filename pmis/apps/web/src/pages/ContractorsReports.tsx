@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useContractorsCompleteness, useTeamScopeMismatch } from '@/api/settings';
 import { ContractorPerformance } from './ContractorPerformance';
+import { CompanyScoreRanking } from './CompanyScoreRanking';
 import { TeamScopeMatch } from './settings/TeamScopeMatch';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
@@ -37,6 +38,8 @@ export function ContractorsReports({ section }: { section?: CompanySection } = {
   return (
     <div className="space-y-4" data-testid="page-contractors-reports">
       {!section && <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('contractorReports.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="contractor_reports" /></span></div>}
+
+      {show('ranking') && <CompanyScoreRanking />}
 
       {show('ranking') && <ContractorPerformance />}
 
