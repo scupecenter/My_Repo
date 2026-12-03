@@ -14785,6 +14785,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dated Flow metrics (0.15.1379)
+         * @description Weekly sites reaching On-Air (MS6), task completions, stage cycle time from first actual start to milestone completion, and MS4 to MS6 lead time. Durations are working days. Missing and reversed pairs are excluded and counted. Same dashboard region, tab and filter path. Recorded facts, not snapshot aggregates. No stored history.
+         */
+        get: operations["getDashboardFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Flow metrics configuration (0.15.1379) */
+        get: operations["getDashboardFlowSettings"];
+        /**
+         * Save Flow metrics configuration (0.15.1379)
+         * @description Existing admin.settings edit guard, reason, version and audit helpers. Does not change pipeline defaults or motion preferences.
+         */
+        put: operations["setDashboardFlowSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/progress-curve": {
         parameters: {
             query?: never;
@@ -17759,6 +17800,15 @@ export interface components {
             equipment_next_due?: boolean;
             equipment_interval_months?: number;
             template_tokens?: boolean;
+        };
+        /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
+        UiFieldFirst: {
+            /** @description A bottom tab bar on phones. */
+            tab_bar?: boolean;
+            /** @description Pull down to refresh. */
+            pull_refresh?: boolean;
+            /** @description The + shortcuts in the middle of the bar. */
+            one_hand?: boolean;
         };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
@@ -22808,6 +22858,7 @@ export interface components {
             records: components["schemas"]["UiRecords"];
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
+            field_first: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -22832,6 +22883,7 @@ export interface components {
             records?: components["schemas"]["UiRecords"];
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
+            field_first?: components["schemas"]["UiFieldFirst"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -26754,6 +26806,43 @@ export interface components {
              * @enum {string}
              */
             source: "snapshots" | "tasks" | "tasks_reports";
+        };
+        DashboardFlowSettings: {
+            /** @default true */
+            enabled: boolean;
+            /** @default 12 */
+            weeks: number;
+            /** @default true */
+            task_series: boolean;
+            version: number;
+        };
+        FlowDuration: {
+            n: number;
+            excluded: number;
+            mean_wd: number | null;
+            median_wd: number | null;
+        };
+        DashboardFlow: {
+            enabled: boolean;
+            config: components["schemas"]["DashboardFlowSettings"];
+            /** Format: date */
+            ref_date?: string;
+            /** @enum {string} */
+            source?: "dated_facts";
+            /** @enum {string} */
+            week_start?: "monday";
+            weeks?: number;
+            throughput: {
+                /** Format: date */
+                week: string;
+                partial: boolean;
+                sites: number;
+                tasks: number;
+            }[];
+            cycle: (components["schemas"]["FlowDuration"] & {
+                code: string;
+            })[];
+            lead: components["schemas"]["FlowDuration"] | null;
         };
         /** @description 0.15.1190. Weekly points of the progress curve computed from task data. */
         ProgressCurve: {
@@ -57447,6 +57536,100 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getDashboardFlow: {
+        parameters: {
+            query?: {
+                /** @description 0.15.45: a `FilterTree` as one JSON string (at most 8000 characters), compiled against the screen `dashboard` of `GET /saved-views/filter-fields` (the `sites` fields) and evaluated on the sites the caller may see; it only narrows (the caller's `dashboard.view` regions and every other filter still apply). Needs `sites.view` (403 `module_forbidden`). 422 `validation_failed` with `unknown_field` (also for a field hidden from the caller), `invalid_operator`, `invalid_value`, `too_deep` or `too_many`. */
+                filter?: components["parameters"]["DashboardFilterTree"];
+                /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
+                project_phase?: components["parameters"]["DashboardProjectPhase"];
+                ref_date?: string;
+                region_id?: number;
+                cluster_code?: string;
+                scenario?: string;
+                stream?: string;
+                view?: string;
+                exclude_overrides?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics and active configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlow"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDashboardFlowSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuration, ETag is version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlowSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDashboardFlowSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    weeks: number;
+                    task_series: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved configuration, ETag is version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardFlowSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getProgressCurve: {
