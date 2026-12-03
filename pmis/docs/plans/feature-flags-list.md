@@ -5,4 +5,4 @@
 3. Web: `api/featureFlags.ts`, `pages/settings/FeatureFlags.tsx`, Data tab section `flags` (admin only), "where used" text, EN and AR names for the known flags.
 4. Mocks and hybrid list: handler in `handlers.settings.ts`, entry in `realApi.ts` and in the `localSignIn.test.tsx` list, same order.
 5. Tests: web `featureFlags.test.tsx` (list, filters, links, no edit control, 403, EN/AR labels match); API `feature-flags.test.ts` (CI only).
-6. Later, outside this item: editing a flag (needs a new key and its own approval).
+6. Switch from the list (follow-up, approved 2026-12-03): contract `PUT /settings/feature-flags/{key}` with If-Match; service `set` (new key `admin.feature_flags` edit, no profile holds it; only `ui.features.<section>`; closed body {enabled, reason}; write through `admin_set_ui_features`); catalogue entry; web `useSetFeatureFlag`, a switch per editable row with a reason dialog, EN/AR strings; mock PUT handler; tests web (`featureFlags.test.tsx`) and API (`feature-flags.test.ts`, CI only).

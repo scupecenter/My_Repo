@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { SettingsRoutes } from './Settings';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
 
-/** Settings review item 25: Settings > Data > Feature flags, a read-only list. */
+/** Settings review item 25: Settings > Data > Feature flags. A list; interface features can be switched with a reason, every other flag is read only. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/flags' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
@@ -34,7 +34,7 @@ describe('feature flags list', () => {
     expect(screen.getByTestId('flags-empty')).toBeInTheDocument();
   }, 30_000);
 
-  it('has no edit control and counts add up', async () => {
+  it('has no checkbox or switch control and counts add up', async () => {
     await signIn('pm');
     open();
     await screen.findByTestId('flags-table');
@@ -47,9 +47,26 @@ describe('feature flags list', () => {
     expect(screen.getByTestId('flags-counts')).toHaveTextContent(`${r.total} flags`);
   }, 30_000);
 
+  it('an administrator switches an interface feature with a reason; a settings row has no switch and the server refuses it', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await screen.findByTestId('flags-table');
+    expect(screen.queryByTestId('flag-switch-security.passkeys')).toBeNull();
+    expect(screen.getByTestId('flag-state-ui.features.map')).toHaveTextContent('On');
+    await u.click(screen.getByTestId('flag-switch-ui.features.map'));
+    await u.click(screen.getByTestId('flag-dialog-submit')); // the reason is mandatory
+    expect(screen.getByTestId('flag-state-ui.features.map')).toHaveTextContent('On');
+    await u.type(screen.getByTestId('flag-dialog-reason'), 'Pilot is over');
+    await u.click(screen.getByTestId('flag-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('flag-state-ui.features.map')).toHaveTextContent('Off'));
+    expect(await errCode(api.put('/settings/feature-flags/security.passkeys', { version: 1, body: { enabled: true, reason: 'try' } }))).toBe('412:precondition_failed');
+  }, 30_000);
+
   it('is refused to a person who is not an administrator', async () => {
     await signIn('engineer');
     expect(await errCode(api.get('/settings/feature-flags'))).toBe('403:action_forbidden');
+    expect(await errCode(api.put('/settings/feature-flags/ui.features.map', { version: 1, body: { enabled: false, reason: 'try it' } }))).toBe('403:action_forbidden');
   });
 
   it('every flag the screen names has an English and an Arabic label', () => {

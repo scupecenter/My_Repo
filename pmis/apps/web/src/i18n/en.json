@@ -11511,7 +11511,7 @@
   },
   "featureFlags": {
     "title": "Feature flags",
-    "note": "Every on/off switch kept in the settings, and whether it is on now. This list is read only: open the screen named in the last column to change a flag there. Switches that were never saved show their built-in value. System administrators only.",
+    "note": "Every on/off switch kept in the settings, and whether it is on now. Interface features can be switched here by a person who holds the Feature flags (switch) permission, with a reason; every other flag is read only: open the screen named in the last column to change it there. Switches that were never saved show their built-in value. System administrators only.",
     "counts": "{{total}} flags: {{on}} on, {{off}} off",
     "search": "Search by name or key",
     "f_all": "All",
@@ -11526,6 +11526,11 @@
     "on": "On",
     "off": "Off",
     "never": "Not saved yet",
+    "switch": "Switch",
+    "on_title": "Switch on {{name}}",
+    "off_title": "Switch off {{name}}",
+    "done": "Flag switched.",
+    "col_action": "Action",
     "open": "Open the screen",
     "no_screen": "No screen of its own",
     "k": {

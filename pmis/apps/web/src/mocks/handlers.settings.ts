@@ -118,6 +118,8 @@ const targetPolicyView = () => ({ ...targetPolicy, can_edit: isAdmin() });
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
+const flagMemState: { over: Map<string, boolean>; version: number } = { over: new Map(), version: 1 };
+const flagMem = () => flagMemState;
 const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
@@ -1017,15 +1019,28 @@ export const settingsHandlers = [
   // ------------------------------------------------------------------ feature flags (settings review item 25, read only): the switches the settings table holds, at their seed value
   http.get(`${B}/settings/feature-flags`, () => {
     const g = needAdmin(); if (g) return g;
+    const mem = flagMem();
     const sw: [string, 'setting' | 'ui_feature', boolean][] = [
       ['calendar.official_confirmed', 'setting', false], ['comments.threads', 'setting', true], ['dashboard.finance_readers', 'setting', false], ['expiry.radar', 'setting', true],
       ['export.unattended', 'setting', false], ['gecol.order_warnings', 'setting', false], ['security.api_tokens', 'setting', false], ['security.guest_access', 'setting', false],
       ['security.new_device_code', 'setting', false], ['security.passkeys', 'setting', false], ['security.support_access', 'setting', false], ['tasks.idle_alert', 'setting', true],
       ['templates.change_notice', 'setting', true], ['ui.features.map', 'ui_feature', true], ['ui.features.new_badge', 'ui_feature', true], ['ui.features.unsaved_guard', 'ui_feature', true],
     ];
-    const items = sw.map(([key, source, enabled]) => ({ key, source, area: source === 'ui_feature' ? 'ui' : key.split('.')[0]!, enabled, updated_at: null as string | null }));
+    const items = sw.map(([key, source, enabled]) => ({ key, source, area: source === 'ui_feature' ? 'ui' : key.split('.')[0]!, enabled: mem.over.has(key) ? mem.over.get(key)! : enabled, updated_at: null as string | null, editable: source === 'ui_feature' }));
     const on = items.filter((i) => i.enabled).length;
-    return HttpResponse.json({ items, total: items.length, on, off: items.length - on });
+    return HttpResponse.json({ items, total: items.length, on, off: items.length - on, version: mem.version }, tag(mem.version));
+  }),
+  http.put(`${B}/settings/feature-flags/:key`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const mem = flagMem();
+    const p = ver(request, mem.version); if (p) return p;
+    const b = await body<{ enabled?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const key = decodeURIComponent(String(params.key));
+    if (typeof b.enabled !== 'boolean') return fields({ path: '/enabled', code: 'invalid' });
+    const re = reasonErr(b.reason); if (re) return re;
+    if (!key.startsWith('ui.features.')) return fields({ path: '/key', code: 'not_editable' });
+    mem.over.set(key, b.enabled); mem.version += 1;
+    return HttpResponse.json({ key, source: 'ui_feature', area: 'ui', enabled: b.enabled, updated_at: new Date().toISOString(), editable: true, version: mem.version }, tag(mem.version));
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)
   http.get(`${B}/settings/dashboard/health-bands`, () => { const g = guard(); if (g) return g; return HttpResponse.json(bandsView(), tag(bandsState.version)); }),

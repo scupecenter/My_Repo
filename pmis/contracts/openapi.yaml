@@ -16431,15 +16431,65 @@ paths:
       description: |
         Settings review item 25. Every switch the settings table holds: a row of `settings` whose value is a boolean or an object with a boolean `enabled` (`source` setting), and every section of `ui.features`
         with a boolean `enabled`, the seed merged in so a switch that was never saved still shows (`source` ui_feature, key `ui.features.<section>`). Only the key and the state are returned, never the rest of the value.
-        Sorted by key. System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise). Nothing is written. Editing a flag stays on the screen that owns it.
+        Sorted by key. System Admin, or a delegation of `admin.settings` view (403 `action_forbidden` otherwise). Nothing is written. `editable` is true for a ui_feature flag, which `PUT /settings/feature-flags/{key}` switches;
+        a `settings` row is edited on the screen that owns it. `version` is the ETag of the `ui.features` setting.
       responses:
         '200':
           description: The flags.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FeatureFlags'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/feature-flags/{key}:
+    put:
+      tags: [settings]
+      operationId: setFeatureFlag
+      summary: Switch one interface feature flag
+      description: |
+        Settings review item 25, edit part. `key` is `ui.features.<section>`. Only `enabled` changes; the rest of the section is kept. Needs `admin.feature_flags` edit (a new permission key held by no profile: System Admin, or a delegation that names it) and,
+        through the audited door `admin_set_ui_features`, `admin.settings` edit for all regions, so the key narrows access and never widens it. A reason of 3 characters or more, If-Match with the ETag of the list
+        (428 missing, 412 stale). A `settings` row or an unknown section is refused (422 `not_editable`, 404). Audit row `ui_features_update`.
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200':
+          description: The flag after the change.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, source, area, enabled, updated_at, editable, version]
+                properties:
+                  key: {type: string}
+                  source: {type: string, enum: [ui_feature]}
+                  area: {type: string}
+                  enabled: {type: boolean}
+                  updated_at: {type: string, format: date-time}
+                  editable: {type: boolean}
+                  version: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/warranty-default-months:
     get:
       tags: [settings]
@@ -36111,14 +36161,16 @@ components:
         source: { type: [string, 'null'], enum: [contractor_scope, scope, contractor, null] }
     FeatureFlags:
       type: object
-      required: [items, total, on, off]
+      required: [items, total, on, off, version]
       properties:
+        version: {type: integer, minimum: 0}
         items:
           type: array
           items:
             type: object
-            required: [key, source, area, enabled, updated_at]
+            required: [key, source, area, enabled, updated_at, editable]
             properties:
+              editable: {type: boolean}
               key: {type: string}
               source: {type: string, enum: [setting, ui_feature]}
               area: {type: string}

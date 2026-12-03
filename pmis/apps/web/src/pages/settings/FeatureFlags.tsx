@@ -2,7 +2,11 @@ import { Flag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useFeatureFlags, type FeatureFlagItem } from '@/api/featureFlags';
+import { useMe } from '@/api/hooks';
+import { useFeatureFlags, useSetFeatureFlag, type FeatureFlagItem } from '@/api/featureFlags';
+import { errText, FormDialog } from '@/components/FormDialog';
+import { useToast } from '@/components/Toast';
+import { isAdmin } from '@/lib/perm';
 import { QueryFallback } from '@/components/States';
 import { fmtDateTime } from '@/lib/time';
 
@@ -34,13 +38,18 @@ export const flagNameKey = (key: string) => `featureFlags.k.${key.replace(/\./g,
 type Filter = 'all' | 'on' | 'off';
 
 /**
- * Settings > Data > Feature flags (settings review item 25). A read-only list of every switch the settings table holds and whether it is on. Nothing is edited here:
- * each row links to the Settings screen that owns the flag. System administrators only.
+ * Settings > Data > Feature flags (settings review item 25). Every switch the settings table holds and whether it is on. An interface feature (`ui.features.*`) can be switched here with a reason by a
+ * person who holds `admin.feature_flags` edit (System Admin, or a delegation naming it); every other flag is read only and links to the Settings screen that owns it. System administrators only.
  */
 export function FeatureFlags() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const q = useFeatureFlags();
+  const me = useMe(true);
+  const toast = useToast();
+  const set = useSetFeatureFlag();
+  const [target, setTarget] = useState<FeatureFlagItem | null>(null);
+  const canSwitch = isAdmin(me.data) || !!me.data?.effective.grants.some((g) => (g.action as string) === 'edit' && (g.module_key as string) === 'admin.feature_flags');
   const [filter, setFilter] = useState<Filter>('all');
   const [text, setText] = useState('');
   const name = (f: FeatureFlagItem) => t(flagNameKey(f.key), { defaultValue: f.key });
@@ -68,7 +77,7 @@ export function FeatureFlags() {
       {rows.length === 0 ? <p className="text-sm text-mute" data-testid="flags-empty">{t('featureFlags.empty')}</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="flags-table">
-            <thead><tr className="text-start text-xs text-mute"><th className="p-2 text-start">{t('featureFlags.col_name')}</th><th className="p-2 text-start">{t('featureFlags.col_key')}</th><th className="p-2 text-start">{t('featureFlags.col_state')}</th><th className="p-2 text-start">{t('featureFlags.col_changed')}</th><th className="p-2 text-start">{t('featureFlags.col_where')}</th></tr></thead>
+            <thead><tr className="text-start text-xs text-mute"><th className="p-2 text-start">{t('featureFlags.col_name')}</th><th className="p-2 text-start">{t('featureFlags.col_key')}</th><th className="p-2 text-start">{t('featureFlags.col_state')}</th><th className="p-2 text-start">{t('featureFlags.col_changed')}</th><th className="p-2 text-start">{t('featureFlags.col_where')}</th>{canSwitch && <th className="p-2 text-start">{t('featureFlags.col_action')}</th>}</tr></thead>
             <tbody>
               {rows.map((f) => {
                 const home = homeOf(f.key);
@@ -79,12 +88,20 @@ export function FeatureFlags() {
                     <td className="p-2"><span className={`chip ${f.enabled ? 'bg-okSoft text-okText' : 'bg-card2 text-mute'}`} data-testid={`flag-state-${f.key}`}>{t(f.enabled ? 'featureFlags.on' : 'featureFlags.off')}</span></td>
                     <td className="p-2 text-xs text-mute">{f.updated_at ? fmtDateTime(f.updated_at, lang) : t('featureFlags.never')}</td>
                     <td className="p-2">{home ? <Link className="text-accent underline" data-testid={`flag-open-${f.key}`} to={`/admin/settings/${home}`}>{t('featureFlags.open')}</Link> : <span className="text-xs text-mute">{t('featureFlags.no_screen')}</span>}</td>
+                    {canSwitch && <td className="p-2">{f.editable ? <button type="button" className="btn" data-testid={`flag-switch-${f.key}`} onClick={() => { set.reset(); setTarget(f); }}>{t('featureFlags.switch')}</button> : null}</td>}
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
+      )}
+      {target && (
+        <FormDialog open onClose={() => setTarget(null)} testid="flag-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          title={t(target.enabled ? 'featureFlags.off_title' : 'featureFlags.on_title', { name: name(target) })}
+          onSubmit={(reason) => set.mutate({ key: target.key, enabled: !target.enabled, reason, version: d.version }, { onSuccess: () => { toast(t('featureFlags.done')); setTarget(null); } })}>
+          <p className="text-sm text-mute" dir="ltr">{target.key}</p>
+        </FormDialog>
       )}
     </section>
   );
