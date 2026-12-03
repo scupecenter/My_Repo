@@ -17,3 +17,9 @@ A System Admin sets the default of each switch in Settings > Screens > Interface
 
 ## الإعداد الافتراضي للجميع (AR)
 يحدد مدير النظام الإعداد الافتراضي لكل مفتاح من الإعدادات > الشاشات > الواجهة > «الإعداد الافتراضي للجميع». ينطبق على من لم يختر لجهازه. وإذا غيّرت مفتاحا من «على هذا الجهاز» يبقى اختيارك. وزر «استخدام الإعداد الافتراضي» يعيد الاختيار إلى إعداد المدير.
+
+## On-Air board of the regions (EN)
+Dashboard card that ranks the regions by the sites they took On-Air this month, with the total and the streak (the months in a row with at least one site On-Air). Hide it in Settings > Screens > Motion. You see only the regions you can see.
+
+## لوحة وصول المناطق إلى On-Air (AR)
+بطاقة في لوحة المتابعة ترتّب المناطق بحسب المواقع التي أوصلتها إلى On-Air هذا الشهر، مع الإجمالي والسلسلة (الأشهر المتتالية التي وصل فيها موقع واحد على الأقل). يمكن إخفاؤها من الإعدادات > الشاشات > الحركة. ترى المناطق المتاحة لك فقط.
