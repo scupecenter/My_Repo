@@ -449,6 +449,8 @@ describe('hybrid mode list', () => {
       'GET /companies/:id/documents/:doc_id/file', 'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items',
       'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item',
+      // M5 (migration 2200): the Mail section
+      'GET /mailbox/module', 'PUT /mailbox/module', 'GET /mailbox/account', 'PUT /mailbox/account', 'DELETE /mailbox/account', 'POST /mailbox/sync', 'GET /mailbox/messages', 'GET /mailbox/messages/:id', 'POST /mailbox/messages/:id/read', 'POST /mailbox/send', 'GET /mailbox/sync-log', 'GET /mailbox/shared', 'PUT /mailbox/shared', 'GET /mailbox/shared/:id/items', 'POST /mailbox/shared/:id/items', 'POST /mailbox/shared/items/:id/claim', 'POST /mailbox/shared/items/:id/done',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

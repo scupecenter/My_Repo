@@ -535,3 +535,8 @@ BEGIN
 END $$;
 GRANT SELECT, UPDATE ON public.mail_accounts, public.mail_account_secrets, public.mail_messages, public.mail_attachments, public.mail_sync_log,
   public.mail_shared_inboxes, public.mail_shared_members, public.mail_shared_items TO pmis_reset_owner;
+
+-- The side-menu catalogue gains the mail screen (default heading work, after the inbox), so a saved layout that holds it is valid. Idempotent.
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('mail', 'work', 4, '2200')
+ON CONFLICT (key) DO NOTHING;
