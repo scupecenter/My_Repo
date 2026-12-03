@@ -5,4 +5,4 @@
 - `job_missed_check()` runs on its own 5-minute timer, apart from the jobs it watches, and writes the notice `job_missed` to the System Admins once per job and day.
 - `job_missed` is in the notification policy catalogue (system category, System Admins only), so the policy switch, channels, matrix and rate cap apply and outbound webhooks can carry it. Security alerts are untouched.
 - Failed webhook deliveries (Settings > Integrations > Outbound): Retry per row and Retry all failed (`admin.settings` edit).
-- No new table. Migration 1146, mirror `db/sql/1145_job_safety_notice_path.sql`.
+- No new table. Migration 1146, mirror `db/sql/1146_job_safety_notice_path.sql`.
