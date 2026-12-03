@@ -589,6 +589,8 @@
 <tr><td>settings</td><td>PUT</td><td><code>/settings/duplicate-rows</code></td><td>setDuplicateRowsSettings</td><td>Change how a duplicate row in a file is treated (reason, If-Match, audited)</td></tr>
 <tr><td>settings</td><td>GET</td><td><code>/settings/expiry-radar</code></td><td>getExpiryRadarSetting</td><td>Expiry radar setting (0.15.640)</td></tr>
 <tr><td>settings</td><td>PUT</td><td><code>/settings/expiry-radar</code></td><td>setExpiryRadarSetting</td><td>Save the expiry radar (0.15.640)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/file-limits</code></td><td>getFileLimits</td><td>The files and exports limits (0.15.2771)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/file-limits</code></td><td>setFileLimits</td><td>Save the files and exports limits (reason, If-Match, audited)</td></tr>
 <tr><td>settings</td><td>GET</td><td><code>/settings/finance-budgets</code></td><td>getFinanceBudgets</td><td>The planned budgets (0.15.673)</td></tr>
 <tr><td>settings</td><td>PUT</td><td><code>/settings/finance-budgets</code></td><td>setFinanceBudgets</td><td>Save the planned budgets (reason, If-Match, audited)</td></tr>
 <tr><td>settings</td><td>GET</td><td><code>/settings/gecol-order-warnings</code></td><td>getGecolOrderWarnings</td><td>The order warnings of the GECOL register (Q151)</td></tr>
@@ -670,6 +672,9 @@
 <tr><td>settings</td><td>GET</td><td><code>/settings/registry</code></td><td>getSettingsRegistry</td><td>The settings registry (0.15.1097, read only)</td></tr>
 <tr><td>settings</td><td>GET</td><td><code>/settings/scenario-rules</code></td><td>listScenarioRules</td><td>Scenario applicability rules (Q15, Q3, Q2)</td></tr>
 <tr><td>settings</td><td>PUT</td><td><code>/settings/scenario-rules</code></td><td>setScenarioRules</td><td>Replace the scenario applicability rules (step-up, reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>GET</td><td><code>/settings/schedules</code></td><td>getSchedules</td><td>The hour of the nightly jobs (0.15.2772)</td></tr>
+<tr><td>settings</td><td>PUT</td><td><code>/settings/schedules</code></td><td>setSchedules</td><td>Save the hour of the nightly jobs (reason, If-Match, audited)</td></tr>
+<tr><td>settings</td><td>POST</td><td><code>/settings/schedules/run-now</code></td><td>runScheduleNow</td><td>Run a scheduled job now (reason, audited)</td></tr>
 <tr><td>settings</td><td>GET</td><td><code>/settings/scope-flags</code></td><td>getScopeFlags</td><td>The workflow scope flags (Settings-managed, LS-6)</td></tr>
 <tr><td>settings</td><td>PUT</td><td><code>/settings/scope-flags</code></td><td>setScopeFlags</td><td>Save the scope flags (reason, If-Match, audited)</td></tr>
 <tr><td>settings</td><td>GET</td><td><code>/settings/security-alerts</code></td><td>getSecurityAlertSettings</td><td>Thresholds of the security alert rules</td></tr>
@@ -834,6 +839,8 @@
 <tr><td>templates</td><td>GET</td><td><code>/import-batches/{batch_id}/sites</code></td><td>listImportBatchSites</td><td>Every site of the batch with its status, warnings and data gaps (0.15.4)</td></tr>
 <tr><td>templates</td><td>POST</td><td><code>/import-batches/{batch_id}/submit</code></td><td>submitImportBatch</td><td>Send the validated batch into the normal flow (L1 Data Entry)</td></tr>
 <tr><td>templates</td><td>POST</td><td><code>/import-batches/{batch_id}/undo</code></td><td>undoImportBatch</td><td>Undo an applied batch (admin override, reversible)</td></tr>
+<tr><td>templates</td><td>GET</td><td><code>/import-header-aliases</code></td><td>listImportHeaderAliases</td><td>The column names a register import also accepts (DI-15)</td></tr>
+<tr><td>templates</td><td>PUT</td><td><code>/import-header-aliases</code></td><td>saveImportHeaderAlias</td><td>Create or change one written column name (reason, audited)</td></tr>
 <tr><td>templates</td><td>GET</td><td><code>/import-intake</code></td><td>getImportIntake</td><td>The review queue of the data intake (DI-3)</td></tr>
 <tr><td>templates</td><td>POST</td><td><code>/import-intake/decide</code></td><td>decideImportIntake</td><td>Accept or reject staged names (a reason is required)</td></tr>
 <tr><td>templates</td><td>POST</td><td><code>/import-intake/stage</code></td><td>stageImportIntake</td><td>Put written names in the review queue (links nothing)</td></tr>

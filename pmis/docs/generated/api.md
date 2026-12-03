@@ -2,7 +2,7 @@
 
 Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit by hand; run the script.
 
-951 operations. Base path as in the contract `servers` entry. Full request and response shapes are in the contract.
+958 operations. Base path as in the contract `servers` entry. Full request and response shapes are in the contract.
 
 
 ## Fleet
@@ -819,6 +819,8 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | PUT | `/settings/duplicate-rows` | setDuplicateRowsSettings | Change how a duplicate row in a file is treated (reason, If-Match, audited) |
 | GET | `/settings/expiry-radar` | getExpiryRadarSetting | Expiry radar setting (0.15.640) |
 | PUT | `/settings/expiry-radar` | setExpiryRadarSetting | Save the expiry radar (0.15.640) |
+| GET | `/settings/file-limits` | getFileLimits | The files and exports limits (0.15.2771) |
+| PUT | `/settings/file-limits` | setFileLimits | Save the files and exports limits (reason, If-Match, audited) |
 | GET | `/settings/finance-budgets` | getFinanceBudgets | The planned budgets (0.15.673) |
 | PUT | `/settings/finance-budgets` | setFinanceBudgets | Save the planned budgets (reason, If-Match, audited) |
 | GET | `/settings/gecol-order-warnings` | getGecolOrderWarnings | The order warnings of the GECOL register (Q151) |
@@ -900,6 +902,9 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/settings/registry` | getSettingsRegistry | The settings registry (0.15.1097, read only) |
 | GET | `/settings/scenario-rules` | listScenarioRules | Scenario applicability rules (Q15, Q3, Q2) |
 | PUT | `/settings/scenario-rules` | setScenarioRules | Replace the scenario applicability rules (step-up, reason, If-Match, audited) (step-up) |
+| GET | `/settings/schedules` | getSchedules | The hour of the nightly jobs (0.15.2772) |
+| PUT | `/settings/schedules` | setSchedules | Save the hour of the nightly jobs (reason, If-Match, audited) |
+| POST | `/settings/schedules/run-now` | runScheduleNow | Run a scheduled job now (reason, audited) |
 | GET | `/settings/scope-flags` | getScopeFlags | The workflow scope flags (Settings-managed, LS-6) |
 | PUT | `/settings/scope-flags` | setScopeFlags | Save the scope flags (reason, If-Match, audited) |
 | GET | `/settings/security-alerts` | getSecurityAlertSettings | Thresholds of the security alert rules |
@@ -1099,6 +1104,8 @@ Generated from `contracts/openapi.yaml` by `tools/docs/gen-docs.py`. Do not edit
 | GET | `/import-batches/{batch_id}/sites` | listImportBatchSites | Every site of the batch with its status, warnings and data gaps (0.15.4) |
 | POST | `/import-batches/{batch_id}/submit` | submitImportBatch | Send the validated batch into the normal flow (L1 Data Entry) |
 | POST | `/import-batches/{batch_id}/undo` | undoImportBatch | Undo an applied batch (admin override, reversible) (step-up) |
+| GET | `/import-header-aliases` | listImportHeaderAliases | The column names a register import also accepts (DI-15) |
+| PUT | `/import-header-aliases` | saveImportHeaderAlias | Create or change one written column name (reason, audited) |
 | GET | `/import-intake` | getImportIntake | The review queue of the data intake (DI-3) |
 | POST | `/import-intake/decide` | decideImportIntake | Accept or reject staged names (a reason is required) |
 | POST | `/import-intake/stage` | stageImportIntake | Put written names in the review queue (links nothing) |

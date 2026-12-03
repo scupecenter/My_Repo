@@ -2,7 +2,7 @@
 
 Generated from `apps/api/prisma/schema.prisma` by `tools/docs/gen-docs.py`. Do not edit by hand; run the script.
 
-143 models. Each line reads "parent has many children"; `|o` marks an optional parent.
+144 models. Each line reads "parent has many children"; `|o` marks an optional parent.
 
 ```mermaid
 erDiagram
@@ -1406,6 +1406,18 @@ erDiagram
 | sort_order | Int |  |
 | is_active | Boolean |  |
 | list_catalogue | String | optional |
+
+### register_header_aliases
+
+| Column | Type | Notes |
+|---|---|---|
+| register | String |  |
+| template_header | String |  |
+| alias | String |  |
+| label | String |  |
+| is_active | Boolean |  |
+| updated_by | String | optional |
+| updated_at | DateTime |  |
 
 ### register_level_actors
 
