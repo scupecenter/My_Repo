@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useCreateCustomRegister, useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister, type CustomRegister } from '@/api/customRegisters';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { QueryFallback } from '../../components/States';
 
 type Dlg = { k: 'create' } | { k: 'rename'; r: CustomRegister } | { k: 'enable'; r: CustomRegister } | { k: 'hide'; r: CustomRegister };
 
@@ -52,7 +53,7 @@ export function CustomRegisters() {
           <Plus size={14} aria-hidden /> {t('custreg.new')}
         </button>
       </div>
-      {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
+      {q.isLoading ? <QueryFallback queries={[q]} /> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
       ) : (
         <ResponsiveTable className="w-full text-sm" data-testid="custreg-table">
