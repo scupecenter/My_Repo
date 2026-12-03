@@ -364,6 +364,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.11.1: the documents follow-up of Q130 to Q132 (apps/api: sites, documents, qc; migration 0047). The site's custom fields (near_airport),
   // document slots on register records, QC snags and the photos of their fix.
   ['patch', '/sites/:id'],
+  ['get', '/sites/:id/field-changes'],
+  ['post', '/sites/:id/fields/:code/undo'],
   ['get', '/registers/:key/records/:id/slots'],
   ['post', '/registers/:key/records/:id/slots'],
   ['post', '/registers/:key/records/:id/slots/:slotId/files'],

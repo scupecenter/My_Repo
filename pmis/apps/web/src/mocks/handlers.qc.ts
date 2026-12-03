@@ -25,7 +25,8 @@ const siteCustom = new Map<string, { custom: Record<string, unknown>; version: n
 type MockEdit = { id: string; entity: 'site'; site_id: string; task_id: null; kind: 'site_edit' | 'gate_moved_past_open'; reason: string; before: Record<string, unknown>; after: Record<string, unknown>; created_at: string; reverted_at: string | null; revertible: boolean; acted_by?: { id: string; display_name: string } };   // 0.15.43: no acted_by for a rule override
 export const siteAdminEdits: MockEdit[] = [];
 // contract 0.12.10 (Q225): near_airport changes the permits, so it is changed by a Change Control proposal, never by PATCH
-const SITE_FIELDS = [{ code: 'near_airport', label_en: 'Near an airport', label_ar: 'قريب من مطار', type: 'bool' as const, section: 'Site', required: false, requires_approval: true }];
+const SITE_FIELDS = [{ code: 'near_airport', label_en: 'Near an airport', label_ar: 'قريب من مطار', type: 'bool' as const, section: 'Site', required: false, requires_approval: true },
+  { code: 'near_road', label_en: 'Near a main road', label_ar: 'قريب من طريق رئيسي', type: 'bool' as const, section: 'Site', required: false, requires_approval: false }];
 /** Change Control drafts opened by POST /sites/{id}/change-proposals (mock store). */
 export const siteProposals: { site_id: string; field: string; record_id: string; change_id: string; old_value: string; new_value: string; reason: string }[] = [];
 const asText = (v: unknown): string => (v === true ? 'Yes' : v === false ? 'No' : v === null || v === undefined ? '(none)' : String(v));
@@ -128,7 +129,38 @@ function update(id: string, fn: (s: Snag) => Snag): Snag | null {
 }
 const tagged = (s: Snag, status = 200) => HttpResponse.json(view(s), { status, headers: { ETag: `"${s.version}"` } });
 
+// R3-7 step 2: the last change of each custom field of a site (the audit log in the real API), inside a 30 minute window.
+const siteChanges = new Map<string, { field: string; old_value: unknown; new_value: unknown; at: number }>();
+const SITE_UNDO_MS = 30 * 60_000;
+
 export const qcHandlers = [
+  http.get(`${B}/sites/:id/field-changes`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string;
+    if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
+    const items = [...siteChanges.entries()].filter(([k, v]) => k.startsWith(`${id}:`) && Date.now() - v.at < SITE_UNDO_MS)
+      .map(([, v]) => ({ field: v.field, old_value: v.old_value, new_value: v.new_value, at: new Date(v.at).toISOString(), expires_at: new Date(v.at + SITE_UNDO_MS).toISOString() }));
+    return HttpResponse.json({ window_minutes: SITE_UNDO_MS / 60000, items });
+  }),
+  http.post(`${B}/sites/:id/fields/:code/undo`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string, code = params.code as string;
+    if (siteIndex(id) < 0) return problem(404, 'not_found', 'Site not found');
+    if (viewer()!.key === 'viewer') return problem(403, 'action_forbidden', 'You need sites edit in this region');
+    const cur = siteCustom.get(id) ?? { custom: {}, version: 1 };
+    const m = ifMatchOf(request);
+    if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
+    if (m !== cur.version) return problem(412, 'precondition_failed', 'The site changed; reload and retry');
+    const last = siteChanges.get(`${id}:${code}`);
+    if (!last || Date.now() - last.at >= SITE_UNDO_MS) return problem(409, 'invalid_transition', 'This field has no change inside the undo window to put back.');
+    if (JSON.stringify(cur.custom[code] ?? null) !== JSON.stringify(last.new_value ?? null)) return problem(409, 'invalid_transition', 'The field was changed again after that change, so nothing was put back.');
+    const custom = { ...cur.custom };
+    if (last.old_value === null || last.old_value === undefined) delete custom[code]; else custom[code] = last.old_value;
+    siteChanges.delete(`${id}:${code}`);
+    const next = { custom, version: cur.version + 1 };
+    siteCustom.set(id, next);
+    return HttpResponse.json(qcSiteDetail(detail(siteIndex(id))), { headers: { ETag: `"${next.version}"` } });
+  }),
   // ---- Q130
   http.patch(`${B}/sites/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
@@ -149,7 +181,10 @@ export const qcHandlers = [
     }
     if (errs.length || !b.custom || !Object.keys(b.custom).length) return fields(...(errs.length ? errs : [{ path: '/custom', code: 'required' }]));
     const custom = { ...cur.custom };
-    for (const [k, v] of Object.entries(b.custom)) { if (v === null) delete custom[k]; else custom[k] = v; }
+    for (const [k, v] of Object.entries(b.custom)) {
+      siteChanges.set(`${id}:${k}`, { field: k, old_value: cur.custom[k] ?? null, new_value: v, at: Date.now() });
+      if (v === null) delete custom[k]; else custom[k] = v;
+    }
     const next = { custom, version: cur.version + 1 };
     siteCustom.set(id, next);
     return HttpResponse.json(qcSiteDetail(detail(siteIndex(id))), { headers: { ETag: `"${next.version}"` } });
