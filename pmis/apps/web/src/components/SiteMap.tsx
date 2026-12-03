@@ -83,7 +83,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
  * started; dark grey cancelled (only when the status filter asks). A red ring marks a late site. Drawn by ECharts on a bundled outline of Libya: no tiles,
  * nothing is fetched from outside the server. Filters live in the URL (prefix map_); a site card opens in the drawer.
  */
-export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map' }: { outer?: OuterScope; height?: number; testid?: string }) {
+export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', legendChange }: { outer?: OuterScope; height?: number; testid?: string; legendChange?: (category: string) => ReactNode }) {
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
@@ -232,7 +232,7 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map' }: {
                 {pulse && <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: token(categoryToken(c, d?.streams ?? [], d?.milestones ?? [])) }} />}
                 <span className="relative inline-flex h-2.5 w-2.5 rounded-full" style={{ background: token(categoryToken(c, d?.streams ?? [], d?.milestones ?? [])) }} />
               </span>
-              {catLabel(c)} <b className="tnum">{countOf(c)}</b>
+              {catLabel(c)} <b className="tnum">{countOf(c)}</b>{legendChange?.(c)}
             </button>
           );
         })}

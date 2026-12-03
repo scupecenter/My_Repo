@@ -194,6 +194,12 @@ export function Lists() {
               {t("lists.mirrored")}
             </p>
           )}
+          {cur.code === "Regions" && (
+            <p className="rounded-md bg-card2 p-3 text-sm" data-testid="lists-regions-note">
+              {t("lists.regions_note")}
+            </p>
+          )}
+          {cur.code !== "Regions" && (
           <DataTable
             testid="lists-values"
             headClass="text-mute"
@@ -207,6 +213,7 @@ export function Lists() {
               onDragEnd: () => setDrag(null),
             })}
             emptyRow={!cur.values.length ? (
+          )}
               <tr>
                 <td colSpan={8} className="p-2 text-mute">
                   {t("lists.no_values")}
@@ -273,6 +280,7 @@ export function Lists() {
                         >
                           <Pencil size={14} />
                         </button>
+                        {cur.code !== "Regions" && (
                         <button
                           type="button"
                           className="btn btn-ghost p-1"
@@ -288,6 +296,7 @@ export function Lists() {
                         >
                           <Trash2 size={14} />
                         </button>
+                        )}
                       </>
                     )}
                 </>
