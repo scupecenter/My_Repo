@@ -74,8 +74,8 @@ const toBody = (f: Form): AlertRuleInput => ({
   code: f.code.trim(),
   kind: f.kind as AlertRuleInput['kind'],
   params: f.kind === 'record_idle' ? { register_key: f.register_key, state: f.state.trim(), days: Number(f.days) }
-    : f.kind === 'data_gaps' ? { min_sites: Number(f.min_rows) }
     : f.kind === 'sla_breach' ? { ...(f.party_type.trim() ? { party_type: f.party_type.trim() } : {}), min_late_days: Number(f.min_late_days), min_snags: Number(f.min_snags) }
+    : f.kind === 'data_gaps' ? { min_sites: Number(f.min_rows) }
     : (f.kind === 'link_orphans' || f.kind === 'link_empty' || f.kind === 'link_conflict') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
     : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true } : {})
     : f.kind === 'date_approaching' ? { register_key: f.register_key, date_field: f.date_field, days_before: Number(f.days) }
@@ -110,8 +110,8 @@ export function AlertRules() {
   const kindDef = catalogue.kinds.find((k) => k.kind === v?.kind);
   const bad = !v || v.code.trim().length < 2
     || (v.kind === 'record_idle' && (v.register_key === '' || v.state.trim() === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 3650))
-    || (v.kind === 'data_gaps' && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
     || (v.kind === 'sla_breach' && (!/^[0-9]+$/.test(v.min_late_days) || Number(v.min_late_days) < 1 || Number(v.min_late_days) > 100000 || !/^[0-9]+$/.test(v.min_snags) || Number(v.min_snags) < 1 || Number(v.min_snags) > 100000))
+    || (v.kind === 'data_gaps' && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
     || ((v.kind === 'link_orphans' || v.kind === 'link_empty' || v.kind === 'link_conflict') && (!/^[0-9]+$/.test(v.min_rows) || Number(v.min_rows) < 1 || Number(v.min_rows) > 100000))
     || (v.kind === 'date_approaching' && (v.register_key === '' || v.date_field === '' || !/^[0-9]+$/.test(v.days) || Number(v.days) > 365))
     || (v.kind === 'region_progress_drop' && (v.points.trim() === '' || isNaN(Number(v.points)) || Number(v.points) < 0.1 || Number(v.points) > 100 || !/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 90))

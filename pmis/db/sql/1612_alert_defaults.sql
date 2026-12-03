@@ -1,5 +1,5 @@
--- 0625_alert_defaults: two additions to the automation centre (contract 0.15.484). Notifications only, additive.
--- Mirror: db/sql/625_alert_defaults.sql (kept identical to prisma/migrations/0625_alert_defaults/migration.sql).
+-- 1612_alert_defaults: two additions to the automation centre (contract 0.15.1612). Notifications only, additive.
+-- Mirror: db/sql/1612_alert_defaults.sql (kept identical to prisma/migrations/1612_alert_defaults/migration.sql).
 --
 --   data_gaps  {min_sites 1..100000, optional default 1}  weekly data-completeness reminder: fires once a week for every region that has at least `min_sites`
 --              active sites with a data gap (a delivery scenario that is not set, or a task with no actual date that a later task of the site already has).
@@ -8,7 +8,7 @@
 --              Link default /sites?data_gaps=with.
 --   alert_rules_seed_defaults()  puts the default rules in place once: one record_idle rule for each main register that exists and is enabled (a record
 --              in the entry state for 14 days), audience = the register's module, and one data_gaps rule for the sites. A default is a normal alert
---              rule: an admin switches it off or edits it in the Automation centre and the change is kept (a rule that exists is never touched). It runs at the
+--              rule, created SWITCHED OFF: an admin switches it on, edits it in the Automation centre and the change is kept (a rule that exists is never touched). It runs at the
 --              start of alert_rules_run() and does nothing until a System Admin exists (the rule needs an author).
 --
 -- The kind list of the table, alert_rule_params_errs() and alert_rules_run() are accumulating objects: each is patched in place and idempotently (the stored
@@ -54,6 +54,8 @@ CREATE OR REPLACE FUNCTION public.alert_rules_seed_defaults() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE author uuid; d record; n integer := 0; c text;
 BEGIN
+  -- the dry run of a rule (1478) runs the daily evaluation inside a sub-transaction it rolls back; it marks itself, so no default rule is added to a preview
+  IF coalesce(current_setting('pmis.alert_dry_run', true), '') = 'on' THEN RETURN 0; END IF;
   SELECT u.id INTO author FROM public.users u
    WHERE u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass AND public.app_user_is_system_admin(u.id)
    ORDER BY u.created_at, u.id LIMIT 1;
@@ -66,7 +68,7 @@ BEGIN
       INSERT INTO public.alert_rules (code, kind, params, audience, title_en, title_ar, body_en, body_ar, link, enabled, created_by, updated_by)
       VALUES (c, 'record_idle', jsonb_build_object('register_key', d.register_key, 'state', 'entry', 'days', 14), jsonb_build_object('type', 'module', 'module', d.module_key),
               d.name_en || ' record idle for {{days}} days: {{record}}', coalesce(d.name_ar, d.name_en) || ': سجل بلا حركة منذ {{days}} أيام: {{record}}',
-              '{{record}} has been {{state}} for at least {{days}} days.', '{{record}} في حالة {{state}} منذ {{days}} أيام على الأقل.', NULL, true, author, author);
+              '{{record}} has been {{state}} for at least {{days}} days.', '{{record}} في حالة {{state}} منذ {{days}} أيام على الأقل.', NULL, false, author, author);
       n := n + 1;
     END IF;
   END LOOP;
@@ -75,7 +77,7 @@ BEGIN
     VALUES ('data-completeness-weekly', 'data_gaps', '{}'::jsonb, '{"type":"module","module":"sites"}'::jsonb,
             'Data to complete: {{region}}', 'بيانات تحتاج استكمالاً: {{region}}',
             '{{count}} site(s) in {{region}} have missing data for the week of {{week}}. Open the sites with data gaps and complete them.',
-            '{{count}} موقعاً في {{region}} ينقصها بيانات لأسبوع {{week}}. افتح المواقع ذات النواقص واستكملها.', '/sites?data_gaps=with', true, author, author);
+            '{{count}} موقعاً في {{region}} ينقصها بيانات لأسبوع {{week}}. افتح المواقع ذات النواقص واستكملها.', '/sites?data_gaps=with', false, author, author);
     n := n + 1;
   END IF;
   RETURN n;
@@ -125,6 +127,21 @@ BEGIN
       RAISE EXCEPTION 'alert_rules_run: the loop end anchor was not found';
     END IF;
     EXECUTE regexp_replace(def, '(END IF;\s*END LOOP;\s*RETURN n;)', ins || '\1');
+  END IF;
+END $$;
+
+-- 5. the dry run (1478) marks its sub-transaction, so the defaults are not seeded (and not counted) inside a preview
+DO $$
+DECLARE def text;
+BEGIN
+  IF to_regprocedure('public.alert_rule_dry_run_json(uuid)') IS NOT NULL THEN
+    def := pg_get_functiondef('public.alert_rule_dry_run_json(uuid)'::regprocedure);
+    IF position('pmis.alert_dry_run' IN def) = 0 THEN
+      IF position('PERFORM public.alert_rules_run(NULL);' IN def) = 0 THEN
+        RAISE EXCEPTION 'alert_rule_dry_run_json: the run anchor was not found';
+      END IF;
+      EXECUTE replace(def, 'PERFORM public.alert_rules_run(NULL);', 'PERFORM set_config(''pmis.alert_dry_run'', ''on'', true);' || chr(10) || '    PERFORM public.alert_rules_run(NULL);');
+    END IF;
   END IF;
 END $$;
 
