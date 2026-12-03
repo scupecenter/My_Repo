@@ -30,7 +30,6 @@ const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default:
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
 const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const StatusUpdates = lazy(() => import('@/pages/StatusUpdates').then((m) => ({ default: m.StatusUpdates })));
-const CompanyRecords = lazy(() => import('@/pages/CompanyRecords').then((m) => ({ default: m.CompanyRecords })));
 const Companies = lazy(() => import('@/pages/Companies').then((m) => ({ default: m.Companies })));
 const MyLabels = lazy(() => import('@/pages/MyLabels').then((m) => ({ default: m.MyLabels })));
 const WhatsNew = lazy(() => import('@/pages/WhatsNew').then((m) => ({ default: m.WhatsNew })));
@@ -165,7 +164,7 @@ function staffRoutes() {
         <Route path="workload" element={<Workload />} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
-        <Route path="companies/:id" element={<CompanyRecords />} />
+        <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
@@ -182,6 +181,7 @@ function staffRoutes() {
         <Route path="as-built/items" element={<AsBuiltItems />} />
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
+        <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="templates" element={<TemplatesPage />} />
