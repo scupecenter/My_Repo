@@ -326,7 +326,7 @@ function SiteCard({ item, id, streamName, msName, regionName, onAddStop, inRoute
         {s && row('owner_site_id', t('siteMap.owner_site_id'), dash(s.owner_site_id))}
         {row('stream', t('siteMap.f.stream'), item.stream_code ? streamName(item.stream_code) : '—')}
         {row('ms', t('siteMap.f.ms'), item.milestone_code ? msName(item.milestone_code) : '—')}
-        {item.milestone_code && row('task', t('siteMap.current_task'), tasks.isLoading ? t('common.loading') : current
+        {item.milestone_code && row('task', t('siteMap.current_task'), tasks.isLoading ? <span className="motion-shimmer inline-block h-4 w-16 rounded bg-card2" data-testid="sitemap-task-loading" /> : current
           ? <span className="flex flex-col gap-1"><span><span className="mono">{current.task_code}</span> · {(i18n.language === 'ar' && current.name_ar) || current.name_en}</span>
             <Holders holders={current.ball_in_court?.holders ?? []} /></span>
           : '—')}
