@@ -31820,8 +31820,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, grid_keyboard], polling, records, charts, my_day]
-      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first]
+      required: [avatars, new_badge, inbox, panel, data_hub, dash_number_format, field_pwa, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, grid_keyboard]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
