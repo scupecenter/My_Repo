@@ -805,6 +805,7 @@
     "edit": "Edit",
     "reason": "Reason",
     "reason_required": "Enter a reason of at least 3 characters.",
+    "add": "Add",
     "remove": "Remove",
     "save": "Save",
     "clear": "Clear",
