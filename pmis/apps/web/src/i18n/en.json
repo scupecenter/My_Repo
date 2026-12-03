@@ -779,8 +779,7 @@
     "tab_unread": "Unread",
     "tab_priority": "Priority"
   },
-  "common": {
-    "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
+  "common": { "back": "Back", "next": "Next", "archive": "Archive", "pref_save_failed": "Your choice could not be saved. It stays on this screen only.",
     "name_ar_missing": "Arabic name is empty: Arabic users will see the English name.",
     "pick_date": "Pick a date from the calendar",
     "date_hint": "Date as YYYY-MM-DD",
@@ -11497,6 +11496,6 @@
     "awaiting": "Awaiting my approval",
     "followed": "Followed sites changed ({{count}}d)"
 },
-  "plans": {"tab": "Plans", "title": "Site plans", "back": "All plans", "back_site": "Site", "upload": "Add a plan", "upload_note": "A PDF or a PNG, JPEG or WebP image, up to 50 MB.", "title_ph": "Plan title", "upload_btn": "Upload", "empty": "No plans yet.", "meta": "{{pages}} pages · {{pins}} pins · {{markups}} markups", "off": "Plan markup is off. A System Admin turns it on in Settings > Screens > Interface.", "load_failed": "The plan could not be loaded.", "tools": "Drawing tools", "tool_pan": "Move", "tool_pin": "Pin a snag", "tool_rect": "Rectangle", "tool_ellipse": "Ellipse", "tool_arrow": "Arrow", "tool_freehand": "Draw", "color": "Color", "pick_snag": "Pin a snag here", "pick_snag_ph": "Choose the snag", "reason_title": "Reason", "moved_reason": "Pin moved on the plan"},
+  "plans": {"tab": "Plans", "title": "Site plans", "back": "All plans", "back_site": "Site", "upload": "Add a plan", "upload_note": "A PDF or a PNG, JPEG or WebP image, up to 50 MB.", "title_ph": "Plan title", "upload_btn": "Upload", "empty": "No plans yet.", "meta": "{{pages}} pages · {{pins}} pins · {{markups}} markups", "off": "Plan markup is off. A System Admin turns it on in Settings > Screens > Interface.", "load_failed": "The plan could not be loaded.", "tools": "Drawing tools", "tool_pan": "Move", "tool_pin": "Pin a snag", "tool_rect": "Rectangle", "tool_ellipse": "Ellipse", "tool_arrow": "Arrow", "tool_freehand": "Draw", "color": "Color", "pick_snag": "Pin a snag here", "pick_snag_ph": "Choose the snag", "reason_title": "Reason", "moved_reason": "Pin moved on the plan", "moving_at": "Moving pin: {{x}}%, {{y}}%. Enter to place it, Esc to cancel.", "moved_at": "Pin placed at {{x}}%, {{y}}%.", "move_cancelled": "Pin move cancelled."},
   "pmk": {"title": "Plan markup", "note": "Pins and simple drawing on site plans (PDF or image), each pin linked to a snag. Off by default.", "enabled": "Plan markup on plans"}
 }

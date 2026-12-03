@@ -31,6 +31,8 @@ export function PlanViewer() {
   const [snagId, setSnagId] = useState('');
   const [reasonFor, setReasonFor] = useState<{ kind: 'pin' | 'markup' | 'draw'; id?: string; points?: Pt[] } | null>(null);
   const [drag, setDrag] = useState<{ id: string } | null>(null);
+  const [kbMove, setKbMove] = useState<{ id: string; x: number; y: number } | null>(null); // a pin being moved with the arrow keys
+  const [kbNote, setKbNote] = useState(''); // announced in the live region while a pin moves
   const [draft, setDraft] = useState<Pt[]>([]);
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -99,6 +101,34 @@ export function PlanViewer() {
   };
 
   const pinAt = (p: PlanPin) => ({ left: `${p.x * 100}%`, top: `${p.y * 100}%` });
+
+  // Keyboard alternative to dragging a pin: an arrow key starts moving the focused pin (Shift = 5x step), Enter places it, Esc cancels.
+  const onPinKey = (e: React.KeyboardEvent, p: PlanPin) => {
+    if (e.key === 'Enter' && kbMove?.id === p.id) {
+      e.preventDefault();
+      movePin.mutate({ pinId: p.id, sheetId, x: kbMove.x, y: kbMove.y, page_no: page, reason: t('plans.moved_reason') });
+      setKbNote(t('plans.moved_at', { x: Math.round(kbMove.x * 100), y: Math.round(kbMove.y * 100) }));
+      setKbMove(null);
+      return;
+    }
+    if (e.key === 'Escape' && kbMove?.id === p.id) {
+      e.preventDefault();
+      setKbMove(null);
+      setKbNote(t('plans.move_cancelled'));
+      return;
+    }
+    const step = e.shiftKey ? 0.05 : 0.01;
+    const d: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const dd = d[e.key];
+    if (!dd) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cur = kbMove?.id === p.id ? kbMove : { id: p.id, x: p.x, y: p.y };
+    const nx = Math.min(1, Math.max(0, cur.x + dd[0]));
+    const ny = Math.min(1, Math.max(0, cur.y + dd[1]));
+    setKbMove({ id: p.id, x: nx, y: ny });
+    setKbNote(t('plans.moving_at', { x: Math.round(nx * 100), y: Math.round(ny * 100) }));
+  };
   const pathOf = (m: PlanMarkup | { kind: string; points: Pt[]; color?: string }) => {
     const [a, b] = m.points;
     if (m.kind === 'freehand') return <polyline points={m.points.map((p) => `${p.x * size.w},${p.y * size.h}`).join(' ')} fill="none" stroke={m.color ?? color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />;
@@ -146,14 +176,16 @@ export function PlanViewer() {
         {pins.map((p) => (
           <button key={p.id} type="button" data-testid={`pin-${p.id}`} title={`${p.snag_title} (${p.snag_status})`}
             className="absolute flex h-9 w-9 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full bg-red-600 text-sm font-bold text-white shadow-md ring-2 ring-white"
-            style={pinAt(p)}
+            style={kbMove?.id === p.id ? { left: `${kbMove.x * 100}%`, top: `${kbMove.y * 100}%` } : pinAt(p)}
             onPointerDown={(e) => { if (tool === 'pan') { e.stopPropagation(); setDrag({ id: p.id }); } }}
+            onKeyDown={(e) => onPinKey(e, p)}
             onClick={(e) => { e.stopPropagation(); }}
             onDoubleClick={() => setReasonFor({ kind: 'pin', id: p.id })}>
             !
           </button>
         ))}
         {pending && <span className="absolute h-9 w-9 -translate-x-1/2 -translate-y-full rounded-full bg-accent/60 ring-2 ring-white" style={{ left: `${pending.x * 100}%`, top: `${pending.y * 100}%` }} data-testid="pin-pending" />}
+        <span className="sr-only" role="status" aria-live="polite" data-testid="pin-kb-note">{kbNote}</span>
       </div>
       {pending && (
         <div className="card fixed inset-x-2 bottom-2 z-30 space-y-3 p-4 shadow-xl md:inset-x-auto md:start-1/2 md:w-96 md:-translate-x-1/2" data-testid="snag-picker">
