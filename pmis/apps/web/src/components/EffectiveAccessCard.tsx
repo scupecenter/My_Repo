@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { useEffectiveAccess } from '@/api/admin';
 import { useRegions } from '@/api/sites';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
+
+type Row = [string, { actions: string[]; regions: Set<string> }];
 
 /** N-040: what this person can open today, as one read-only table (module, rights, regions). Nothing here changes access. */
 export function EffectiveAccessCard({ userId }: { userId: string }) {
@@ -19,17 +22,18 @@ export function EffectiveAccessCard({ userId }: { userId: string }) {
     byModule.set(g.module_key, m);
   }
   const rows = [...byModule.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const mod = ([k]: Row) => (k === '*' ? t('effAccess.everything') : k);
+  const cols: StdCol<Row>[] = [
+    { id: 'module', label: t('effAccess.module'), w: 200, pinned: true, cell: (r) => <span className="mono">{mod(r)}</span>, text: mod },
+    { id: 'rights', label: t('effAccess.rights'), w: 240, cell: ([, m]) => m.actions.join(', '), text: ([, m]) => m.actions.join(', ') },
+    { id: 'regions', label: t('effAccess.regions'), w: 240, cell: ([, m]) => [...m.regions].join(' / '), text: ([, m]) => [...m.regions].join(' / ') },
+  ];
   return (
     <section className="card p-4 md:col-span-2" data-testid="effective-access">
       <h2 className="mb-1 font-bold">{t('effAccess.title')}</h2>
       <p className="mb-2 text-sm text-mute">{t('effAccess.hint')}</p>
       {rows.length === 0 ? <p className="text-sm text-mute" data-testid="effective-access-empty">{t('effAccess.none')}</p> : (
-        <table className="w-full text-sm">
-          <thead><tr className="text-start text-mute"><th className="text-start">{t('effAccess.module')}</th><th className="text-start">{t('effAccess.rights')}</th><th className="text-start">{t('effAccess.regions')}</th></tr></thead>
-          <tbody>{rows.map(([k, m]) => (
-            <tr key={k} data-testid={`effective-row-${k}`}><td className="mono">{k === '*' ? t('effAccess.everything') : k}</td><td>{m.actions.join(', ')}</td><td>{[...m.regions].join(' / ')}</td></tr>
-          ))}</tbody>
-        </table>
+        <StandardTable<Row> screen="effective-access" testid="effective-table" cols={cols} rows={rows} rowId={([k]) => k} rowTestId={([k]) => `effective-row-${k}`} exportName="effective-access" noun="items" />
       )}
     </section>
   );

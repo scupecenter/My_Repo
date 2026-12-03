@@ -5,6 +5,7 @@ import { Check, Copy, Link2, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
 import { Dashboard } from '@/pages/Dashboard';
 import { useToast } from '@/components/Toast';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
 const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
@@ -137,6 +138,16 @@ export function ShareLinksCard() {
   const stateOf = (l: DashboardShareLink) =>
     l.revoked_at ? t('dashshare.st_revoked') : l.expires_at && Date.parse(l.expires_at) <= now ? t('dashshare.st_expired') : t('dashshare.st_active');
 
+  const cols: StdCol<DashboardShareLink>[] = [
+    { id: 'label', label: t('dashshare.col_label'), w: 200, pinned: true, cell: (l) => l.label || t('dashshare.untitled'), text: (l) => l.label || t('dashshare.untitled') },
+    { id: 'by', label: t('dashshare.col_by'), w: 160, cell: (l) => l.created_by_name, text: (l) => l.created_by_name },
+    { id: 'created', label: t('dashshare.col_created'), w: 170, cell: (l) => <span dir="ltr">{fmt(l.created_at, locale)}</span>, text: (l) => fmt(l.created_at, locale) },
+    { id: 'expires', label: t('dashshare.col_expires'), w: 170, cell: (l) => <span dir="ltr">{fmt(l.expires_at, locale)}</span>, text: (l) => fmt(l.expires_at, locale) },
+    { id: 'opens', label: t('dashshare.col_opens'), w: 90, cell: (l) => l.open_count, text: (l) => String(l.open_count) },
+    { id: 'state', label: t('dashshare.col_state'), w: 110, cell: stateOf, text: stateOf },
+    { id: 'revoke', label: '', w: 60, action: true, cell: (l) => !l.revoked_at ? (
+      <button className="btn btn-ghost p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => { setAsk(l); setReason(''); }}><Trash2 size={14} /></button>) : null, text: () => '' },
+  ];
   return (
     <section className="card space-y-3 p-4" data-testid="dsettings-shares">
       <h2 className="font-semibold">{t('dashshare.settings_title')}</h2>
@@ -144,32 +155,7 @@ export function ShareLinksCard() {
       {links.isLoading && <p data-testid="dsettings-shares-loading">{t('common.loading')}</p>}
       {links.data && links.data.length === 0 && <p className="text-sm text-mute" data-testid="dsettings-shares-empty">{t('dashshare.empty')}</p>}
       {links.data && links.data.length > 0 && (
-        <table className="w-full text-sm" data-testid="dsettings-shares-table">
-          <thead><tr className="text-start text-mute">
-            <th className="p-1 text-start">{t('dashshare.col_label')}</th><th className="p-1 text-start">{t('dashshare.col_by')}</th>
-            <th className="p-1 text-start">{t('dashshare.col_created')}</th><th className="p-1 text-start">{t('dashshare.col_expires')}</th>
-            <th className="p-1 text-start">{t('dashshare.col_opens')}</th><th className="p-1 text-start">{t('dashshare.col_state')}</th><th className="p-1" />
-          </tr></thead>
-          <tbody>
-            {links.data.map((l) => (
-              <tr key={l.id} data-testid={`dsettings-share-${l.id}`}>
-                <td className="p-1">{l.label || t('dashshare.untitled')}</td>
-                <td className="p-1">{l.created_by_name}</td>
-                <td className="p-1" dir="ltr">{fmt(l.created_at, locale)}</td>
-                <td className="p-1" dir="ltr">{fmt(l.expires_at, locale)}</td>
-                <td className="p-1">{l.open_count}</td>
-                <td className="p-1">{stateOf(l)}</td>
-                <td className="p-1">
-                  {!l.revoked_at && (
-                    <button className="btn btn-ghost p-1" aria-label={t('dashshare.revoke')} data-testid={`dsettings-share-revoke-${l.id}`} onClick={() => { setAsk(l); setReason(''); }}>
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <StandardTable<DashboardShareLink> screen="dashboard-share-links" testid="dsettings-shares-table" cols={cols} rows={links.data} rowId={(l) => l.id} rowTestId={(l) => `dsettings-share-${l.id}`} exportName="dashboard-share-links" noun="items" />
       )}
       {ask && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="dashshare-revoke-dialog">
