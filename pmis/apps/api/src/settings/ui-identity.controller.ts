@@ -7,7 +7,8 @@ import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { UI_LOGO_MAX_BYTES, UiAssetDto, UiIdentityDto, UiIdentityService, UiPublicIdentityDto } from './ui-identity.service';
 
-UploadCapInterceptor, '../common/upload-cap.interceptor', '../documents/naming',
+import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
+import { downloadHeaders } from '../documents/naming';
 
 /** Contract `settings` (0.15.41, migration 0130): GET and PUT /settings/identity, the organization default UI design. */
 @Controller('settings/identity')

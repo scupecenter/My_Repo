@@ -7,7 +7,8 @@ import { Auth, Public } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { LoginPageDto, LoginPagePublicDto, LoginPageService } from './login-page.service';
 
-UploadCapInterceptor, '../common/upload-cap.interceptor', '../documents/naming',
+import { UploadCapInterceptor } from '../common/upload-cap.interceptor';
+import { downloadHeaders } from '../documents/naming';
 
 /**
  * Contract `settings` (0.15.97, migration 0197): GET and PUT /settings/login-page, the sign-in page settings, and
