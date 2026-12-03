@@ -692,6 +692,7 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/warehouse/inbound/asn`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [] }); }),
   http.get(`${B}/warehouse/inbound/asn-variance`, ({ request }) => { const g = guard(); if (g) return g; return HttpResponse.json({ shipment_no: new URL(request.url).searchParams.get('shipment_no') ?? '', items: [], variances: 0 }); }),
+export const settingsHandlers = [
   // ------------------------------------------------------------------ warehouse receipt inspection (contract 0.15.3430)
   http.get(`${B}/warehouse/inbound/inspection-settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(whInspView(), tag(whInspState.version)); }),
   http.put(`${B}/warehouse/inbound/inspection-settings`, async ({ request }) => {

@@ -596,6 +596,7 @@ export function Warehouse() {
         ))}
       </div>
       {tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}{tab === 'receive' && <div className="space-y-4"><WhAsnPanel /><WhReceiptForm /><WhReceiptImport /></div>}{tab === 'inspect' && <WhInspectionQueue />}
+      {tab === 'inspect' && <WhInspectionQueue />}{tab === 'receive' && <div className="space-y-4"><WhReceiptForm /><WhReceiptImport /></div>}{tab === 'items' && <Items />}{tab === 'movements' && <Movements />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }
