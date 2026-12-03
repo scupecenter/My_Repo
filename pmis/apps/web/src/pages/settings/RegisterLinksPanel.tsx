@@ -54,6 +54,8 @@ export function RegisterLinksPanel() {
       </div>
       <p className="text-sm text-mute">{t('links.note')}</p>
       <StandardTable screen="register-links" testid="links-table" cols={cols} rows={links} rowId={(l) => `${l.from_register}.${l.field}`} rowTestId={(l) => `link-row-${l.from_register}-${l.field}`} />
+      {!q.data && <QueryFallback queries={[q]} testid="links-loading" />}
+
       {q.data && !links.length && <EmptyState testid="links-empty" title={t('links.empty')} hint={t('links.empty_hint')} action={q.data.can_edit ? <button type="button" className="btn" data-testid="links-empty-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button> : undefined} />}
       <FormDialog inline open={dlg?.k === 'flag'} onClose={close} testid="link-flag-dialog" title={t('links.toggle_title')} error={err} busy={save.isPending}
         onSubmit={(reason) => {

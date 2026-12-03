@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegisterStates, useSetRegisterState, type RegisterState } from '@/api/registerState';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
+
 import { useToast } from '@/components/Toast';
 
 type Change = { r: RegisterState; enabled?: boolean; locked?: boolean };
@@ -57,7 +59,11 @@ export function RegisterStatePanel() {
       {q.isError && <p className="text-danger">{t('errors.generic')}</p>}
       <StandardTable screen="register-state" testid="regstate-table" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`} />
       {!q.data && <QueryFallback queries={[q]} testid="regstate-loading" />}
+      {q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+      {q.isError && <p className="text-danger">{t('errors.generic')}</p>}
+      <StandardTable screen="register-state" testid="regstate-table" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`} />      <StandardTable screen="register-state" testid="regstate-table" cols={cols} rows={q.data?.items ?? []} rowId={(r) => r.register_key} rowTestId={(r) => `regstate-row-${r.register_key}`} />
       {q.data && !q.data.items.length && <EmptyState testid="regstate-empty" title={t('regstate.empty')} hint={t('regstate.empty_hint')} />}
+
       <FormDialog inline open={!!chg} onClose={close} testid="register-state-dialog" title={title} error={err} busy={set.isPending} onSubmit={(reason) => void submit(reason)}>
         {chg && <p className="text-sm text-mute">{t(chg.enabled === false ? 'regstate.disable_note' : chg.locked ? 'regstate.lock_note' : 'regstate.restore_note')}</p>}
       </FormDialog>
