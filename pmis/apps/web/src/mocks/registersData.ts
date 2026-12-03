@@ -209,7 +209,26 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
-// G-1 (migration 1130): Contract Quantities (BOQ).
+// GR-8 (migration 1139): Site Leases & Landlord Relations.
+export const siteLeases: RegisterDefinition = {
+  register_key: 'site_leases', name_en: 'Site Leases & Landlord Relations', name_ar: 'عقود إيجار المواقع وعلاقة الملاك', module_key: 'site_leases', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('row_kind', 'Kind', 'النوع', 'list', 'Row', { required: true, in_list: true, options: ['Lease', 'Complaint', 'Objection', 'AccessDispute'] }),
+    F('landlord_name', 'Landlord / Party', 'المالك / الجهة', 'text', 'Row', { in_list: true }),
+    F('lease_status', 'Status', 'الحالة', 'list', 'Row', { required: true, in_list: true, options: ['Active', 'Renewal', 'Expired', 'Open', 'Escalated', 'Closed'] }),
+    F('lease_start', 'Lease Start', 'بداية العقد', 'date', 'Lease'),
+    F('lease_end', 'Lease End', 'نهاية العقد', 'date', 'Lease', { in_list: true }),
+    F('renewal_date', 'Renewal Date', 'تاريخ التجديد', 'date', 'Lease', { in_list: true }),
+    F('lease_terms', 'Terms', 'الشروط', 'text', 'Lease'),
+    F('case_date', 'Case Date', 'تاريخ الحالة', 'date', 'Case'),
+    F('case_summary', 'Summary', 'الملخص', 'text', 'Case'),
+    F('issue_record_id', 'Escalated Issue', 'المشكلة المصعّدة', 'text', 'Links'),
+    F('stakeholder_id', 'Stakeholder', 'الجهة', 'text', 'Links'),
+    F('permit_record_id', 'Permit', 'التصريح', 'text', 'Links'),
+
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};// G-1 (migration 1130): Contract Quantities (BOQ).
 export const contractBoq: RegisterDefinition = {
   register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
   fields: [
@@ -306,7 +325,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, contractBoq, warrantyDlp, invoices, deliverables, toolsEquipment,
+more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, siteLeases, invoices, deliverables, toolsEquipment, contractBoq, warrantyDlp,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -322,6 +341,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  site_leases: 'TPL-SITE-LEASES',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
 };
