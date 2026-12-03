@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHealthBands, useSetHealthBands } from "@/api/dashboardSettings";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { HealthBandsImpact } from "@/components/ImpactPreview";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
@@ -139,7 +140,9 @@ export function HealthBands() {
               },
             )
           }
-        />
+        >
+          <HealthBandsImpact green={g} amber={a} />
+        </FormDialog>
       )}
     </fieldset>
   );

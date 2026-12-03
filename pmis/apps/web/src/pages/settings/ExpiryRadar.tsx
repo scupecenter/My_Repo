@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExpiryRadar, useSaveExpiryRadar, type ExpiryRadarInput } from '@/api/expiryRadar';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { ExpiryRadarImpact } from '@/components/ImpactPreview';
 import { Tip } from '@/components/Tip';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
@@ -141,7 +142,9 @@ export function ExpiryRadar() {
       <OtherReminders />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="radar-dialog" title={t('radar.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ version: q.data.version, enabled: v.enabled, registers: v.rows, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setDraft({}); } })} />
+          onSubmit={(reason) => save.mutate({ version: q.data.version, enabled: v.enabled, registers: v.rows, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setDraft({}); } })}>
+          <ExpiryRadarImpact enabled={v.enabled} registers={v.rows} />
+        </FormDialog>
       )}
     </div>
   );
