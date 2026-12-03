@@ -196,6 +196,19 @@
   .print-sheet th, .print-sheet td { border: .5pt solid #999; padding: 1mm 2mm; }
   .print-sheet .btn, .print-sheet button { display: none !important; }
 }
+/* PRINT-LAYOUTS audit: the baseline every screen gets when it is printed (Ctrl+P), on top of the sheets above that print themselves.
+   Chrome that has no meaning on paper is hidden, scroll boxes open up so a wide table is not cut at the box edge, table headers repeat on each page,
+   a row or a card is not split across pages, and the page prints dark ink on white whatever the screen theme is. */
+@media print {
+  [data-testid='tabbar'], [data-testid='skip-link'], [data-testid='settings-bar'], [role='status'][aria-live], .no-print { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .overflow-x-auto, .overflow-auto, .overflow-y-auto { overflow: visible !important; max-height: none !important; }
+  main table { width: 100%; }
+  main thead { display: table-header-group; }
+  main tr, main .card { break-inside: avoid; }
+  main h1, main h2, main h3 { break-after: avoid; }
+  main a[href]:not([href^='#'])::after { content: none; }
+}
 /* QR sheet of a site: when its dialog is open, printing shows only the sheet */
 @media print {
   body:has([data-qr-sheet]) #root, body:has([data-qr-sheet]) [data-qr-overlay] { display: none !important; }
