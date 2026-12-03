@@ -10,6 +10,7 @@ import {
 import type { RegisterColumn } from "@/api/types";
 import { ColumnDialog, type Place } from "@/components/ColumnDialog";
 import { errText, FormDialog } from "@/components/FormDialog";
+import { ErrorState } from "@/components/States";
 import type { HeaderMenuItem, TableApi } from "@/components/TableKit";
 import { useToast } from "@/components/Toast";
 
@@ -183,6 +184,7 @@ export function useGridColumnMenu(registerKey: string, tbl: TableApi) {
           );
         }}
       >
+        {impact.isError && <ErrorState onRetry={() => void impact.refetch()} testid="grid-column-impact-error" />}
         {impact.data && (
           <p data-testid="grid-column-delete-mode">
             {impact.data.delete_mode === "hard"
