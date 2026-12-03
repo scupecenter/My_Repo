@@ -32,7 +32,7 @@ BEGIN
   SELECT * INTO s FROM public.inbound_sources WHERE id = p_source AND enabled AND archived_at IS NULL;
   IF NOT FOUND THEN RETURN jsonb_build_object('http', 403, 'status', 'rejected', 'reason', 'source_off'); END IF;
   IF p_data IS NULL OR octet_length(p_data) < 1 OR octet_length(p_data) > 8388608 THEN RETURN jsonb_build_object('http', 413, 'status', 'rejected', 'reason', 'file_size'); END IF;
-  IF nm !~ '^[^/\\\x01-\x1f]{1,120}$' THEN RETURN jsonb_build_object('http', 422, 'status', 'rejected', 'reason', 'bad_name'); END IF;
+  IF nm !~ '^[^/\\\x01-\x1f]{1,120}$' OR nm ~ '^[.]+$' THEN RETURN jsonb_build_object('http', 422, 'status', 'rejected', 'reason', 'bad_name'); END IF;
   IF p_sha IS NULL OR p_sha !~ '^[0-9a-f]{64}$' THEN RETURN jsonb_build_object('http', 422, 'status', 'rejected', 'reason', 'bad_hash'); END IF;
   SELECT * INTO r FROM public.inbound_requests WHERE source_id = p_source AND nonce = p_request_nonce AND status = 'accepted' AND record_id IS NOT NULL;
   IF NOT FOUND THEN RETURN jsonb_build_object('http', 404, 'status', 'rejected', 'reason', 'unknown_push'); END IF;

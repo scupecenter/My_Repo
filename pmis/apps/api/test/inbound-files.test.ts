@@ -59,6 +59,8 @@ describe('inbound integrations, attachments (migration 4086)', () => {
     expect(await store('nonce-fil-0001', 'drawing.pdf', 'a')).toMatchObject({ http: 409, reason: 'duplicate' });
     expect(await store('no-such-push-1', 'drawing.pdf', 'b')).toMatchObject({ http: 404, reason: 'unknown_push' });
     expect(await store('nonce-fil-0001', 'a/b.pdf', 'c')).toMatchObject({ http: 422, reason: 'bad_name' });
+    for (const bad of ['..', '.', '..\\x.pdf', 'a\nb.pdf', 'x'.repeat(121)]) expect(await store('nonce-fil-0001', bad, 'e')).toMatchObject({ http: 422, reason: 'bad_name' });
+    expect(await store('nonce-fil-0001', 'big.pdf', 'f', Buffer.alloc(8388609))).toMatchObject({ http: 413, reason: 'file_size' });
     expect(await store('nonce-fil-0001', 'ok.pdf', 'd', Buffer.alloc(0))).toMatchObject({ http: 413, reason: 'file_size' });
     for (const c of ['1', '2', '3', '4']) expect(await store('nonce-fil-0001', `f${c}.pdf`, c)).toMatchObject({ http: 202 });
     expect(await store('nonce-fil-0001', 'sixth.pdf', '5')).toMatchObject({ http: 429, reason: 'too_many_files' });
@@ -78,6 +80,21 @@ describe('inbound integrations, attachments (migration 4086)', () => {
     expect((await db.query(`SELECT admin_inbound_file_decide($1::uuid, 'discarded', NULL, 'Not needed in the test') AS j`, [first.file_id])).rows[0].j).toMatchObject({ status: 'discarded' });
     expect((await db.query(`SELECT count(*)::int AS n FROM admin_inbound_file_data($1::uuid)`, [first.file_id])).rows[0].n).toBe(0);
     expect((await db.query(`SELECT data FROM inbound_files WHERE id = $1`, [first.file_id])).rows[0].data).toBeNull();
+    await db.query('ROLLBACK');
+  });
+
+  it('purges held files older than 30 days (bytes gone, row kept) and keeps younger ones', async () => {
+    const { sid, recv } = await setup();
+    const push = await recv('nonce-fil-0002', { po: { number: 'PO-PURGE', note: 'old files' } });
+    expect(push).toMatchObject({ http: 202 });
+    const st = async (name: string, c: string) =>
+      (await db.query(`SELECT inbound_store_file($1::uuid, 'nonce-fil-0002', $2, $3, $4::bytea) AS j`, [sid, name, sha(c), Buffer.from('x')])).rows[0].j as J;
+    const old = await st('old.pdf', 'a');
+    const young = await st('young.pdf', 'b');
+    await db.query(`UPDATE inbound_files SET created_at = now() - interval '31 days' WHERE id = $1`, [old.file_id]);
+    expect((await db.query(`SELECT inbound_files_purge() AS n`)).rows[0].n).toBe(1);
+    expect((await db.query(`SELECT status, data FROM inbound_files WHERE id = $1`, [old.file_id])).rows[0]).toMatchObject({ status: 'purged', data: null });
+    expect((await db.query(`SELECT status FROM inbound_files WHERE id = $1`, [young.file_id])).rows[0].status).toBe('held');
     await db.query('ROLLBACK');
   });
 });
