@@ -23796,7 +23796,7 @@ export interface components {
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
             currency?: string | null;
-            /** @description 0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it. */
+            /** @description 0.15.2800. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it. */
             currency_field?: string | null;
             derived?: boolean;
             usage?: components["schemas"]["RegisterColumnUsage"];
@@ -23845,7 +23845,7 @@ export interface components {
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
             currency?: string | null;
-            /** @description 0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it. */
+            /** @description 0.15.2800. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it. */
             currency_field?: string | null;
             /** @description Only for child_list. */
             columns?: Record<string, never>[];
@@ -23871,7 +23871,7 @@ export interface components {
             auto_number?: components["schemas"]["RegisterColumnAutoNumber"];
             /** @description Currency code (ISO, three capitals) of a `currency` column; a label the API returns for screens and exports, nothing is converted. Null clears it. */
             currency?: string | null;
-            /** @description 0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it. */
+            /** @description 0.15.2800. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it. */
             currency_field?: string | null;
             is_active?: boolean;
             in_list?: boolean;
@@ -23932,7 +23932,7 @@ export interface components {
             in_list?: boolean;
             /** @description 0956. Currency code (ISO, three capitals) of a number column with the format `currency`; a label for screens and exports, nothing is converted. */
             currency?: string | null;
-            /** @description 0.15.2777. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it. */
+            /** @description 0.15.2800. The code of an active text or list column of the same register that carries the currency of each row of this currency column; null clears it. */
             currency_field?: string | null;
             /** @description 0.15.154. Prefilled on a new record by the form (absent = none). */
             default_value?: unknown;

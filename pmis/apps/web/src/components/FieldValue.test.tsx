@@ -94,7 +94,7 @@ describe('FieldValue', () => {
   });
 });
 
-describe('a currency per row (2777)', () => {
+describe('a currency per row (2800)', () => {
   const col = { code: 'amount', label_en: 'Amount', type: 'number', currency_field: 'cur' } as unknown as RegisterField;
   it('takes the code of the row, and falls back to the base for an unlisted or empty code', () => {
     const norm = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');

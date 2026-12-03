@@ -6,7 +6,7 @@ Setting `org.currencies`: a list of currencies (code, symbol, decimals 0 to 3, a
 No new table, no permission key, no role. Two functions: `currencies_json()` (any signed-in user) and `admin_save_currencies()` (admin.settings edit, all regions).
 Next stages (separate PRs): 2 per-amount currency on finance, warehouse and register money fields and budgets; 3 the `currency_rates` table (dated manual rates to the base currency, new table with RLS) and base totals.
 
-## Stage 2a (migration 2777): a currency per row
+## Stage 2a (migration 2800): a currency per row
 
 A currency column can take its code from another text or list column of the same register (option `currency_field`, set in the column dialog). Per row: a listed, active code wins; else the column's fixed code; else the base currency. The validator, the stored amount and the CSV export are unchanged. No table, key or permission. Invoices and advances use it once the admin adds a Currency column and points the amount column at it. Stage 2b (budget lines and per-currency totals) and 2c (warehouse items) follow.
 
