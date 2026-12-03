@@ -114,7 +114,7 @@ export function FinanceHubPage() {
                     <li key={r.order_id} className="flex flex-wrap justify-between gap-2 border-t border-line py-1" data-testid="fh-ctl-match-row">
                       <span className="mono">{r.po_wo_no ?? r.order_id.slice(0, 8)}</span>
                       <span>{r.flags.map((x) => t(`fhub.ctl_flag_${x}`)).join(', ')}</span>
-                      <span className="mono">{fmtAmount(r.invoiced ?? 0, i18n.language)} / {fmtAmount(r.ordered_value, i18n.language)}</span>
+                      <span className="mono">{fmtMoney(r.invoiced ?? 0, i18n.language)} / {fmtMoney(r.ordered_value, i18n.language)}</span>
                     </li>))}</ul>
                   {ctl!.match.truncated && <p className="text-xs text-mute">{t('fhub.ctl_truncated')}</p>}
                 </div>)}
@@ -131,7 +131,7 @@ export function FinanceHubPage() {
                     <li key={r.custodian_user_id} className="flex flex-wrap justify-between gap-2 py-0.5" data-testid="fh-ctl-custody-row">
                       <span>{r.name ?? r.custodian_user_id.slice(0, 8)}</span>
                       <span>{t('fhub.ctl_custody_line', { open: r.open_advances, overdue: r.overdue_advances })}</span>
-                      <span className="mono">{r.open_balance != null ? fmtAmount(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
+                      <span className="mono">{r.open_balance != null ? fmtMoney(r.open_balance, i18n.language) : t('fhub.ctl_hidden')}</span>
                     </li>))}</ul>
                 </div>)}
             </HubWidget>
