@@ -17,7 +17,27 @@ export function useUpdateSite(siteId: string) {
     mutationFn: ({ version, custom, reason }) => api.patch(`/sites/${siteId}`, { version, body: { custom, ...(reason ? { reason } : {}) } }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['site', siteId] });
+      void qc.invalidateQueries({ queryKey: ['site-field-changes', siteId] });
       // conditional documents that read a site field (A3 civil aviation permit) follow on the next read of the slots
+      void qc.invalidateQueries({ queryKey: ['task'] });
+      void qc.invalidateQueries({ queryKey: ['task-slots'] });
+      void qc.invalidateQueries({ queryKey: ['site-tasks', siteId] });
+    },
+  });
+}
+
+/** R3-7 step 2: the custom fields of a site changed inside the undo window, each with the value before (audit log). */
+export type SiteFieldChange = { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string };
+export const useSiteFieldChanges = (siteId: string) =>
+  useQuery({ queryKey: ['site-field-changes', siteId], retry: false, queryFn: () => api.get<{ window_minutes: number; items: SiteFieldChange[] }>(`/sites/${siteId}/field-changes`) });
+/** R3-7 step 2: put the old value of ONE custom field back through the normal site edit (If-Match = site version). */
+export function useUndoSiteField(siteId: string) {
+  const qc = useQueryClient();
+  return useMutation<SiteDetail, ApiError, { version: number; code: string }>({
+    mutationFn: ({ version, code }) => api.post(`/sites/${siteId}/fields/${code}/undo`, { version }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['site', siteId] });
+      void qc.invalidateQueries({ queryKey: ['site-field-changes', siteId] });
       void qc.invalidateQueries({ queryKey: ['task'] });
       void qc.invalidateQueries({ queryKey: ['task-slots'] });
       void qc.invalidateQueries({ queryKey: ['site-tasks', siteId] });

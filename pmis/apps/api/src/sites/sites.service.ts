@@ -648,6 +648,25 @@ export class SitesService {
     return this.get(auth, id);
   }
 
+  // ------------------------------------------------------------------ R3-7 step 2: undo the last change of one custom field of a site
+  async fieldChanges(auth: AuthContext, id: string): Promise<{ window_minutes: number; items: { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }> {
+    const regions = await this.access.requireRegions('sites', 'view');
+    if (!uuidSchema.safeParse(id).success || !(await this.siteRow(regions, id))) throw problems.notFound('The site does not exist or is not visible to you.');
+    const w = await this.db.tx.$queryRaw<{ m: number }[]>(Prisma.sql`SELECT (reg_field_undo_policy_json() ->> 'window_minutes')::int AS m`);
+    const r = await this.db.tx.$queryRaw<{ j: { field: string; old_value: unknown; new_value: unknown; at: string; expires_at: string }[] }[]>(Prisma.sql`SELECT site_field_last_changes(${id}::uuid) AS j`);
+    return { window_minutes: w[0]?.m ?? 30, items: r[0]?.j ?? [] };
+  }
+
+  /** The old value of one custom field goes back through the normal site edit (PATCH rules: edit right, field access, approval-required fields refused, version check). */
+  async undoField(auth: AuthContext, id: string, code: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {
+    const { items } = await this.fieldChanges(auth, id);
+    const last = items.find((x) => x.field === code);
+    if (!last) throw new ProblemException(409, 'invalid_transition', { detail: 'This field has no change inside the undo window to put back.' });
+    const cur = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT custom -> ${code}::text AS v FROM sites WHERE id = ${id}::uuid`);
+    if (JSON.stringify(cur[0]?.v ?? null) !== JSON.stringify(last.new_value ?? null)) throw new ProblemException(409, 'invalid_transition', { detail: 'The field was changed again after that change, so nothing was put back.' });
+    return this.update(auth, id, ifMatch, { custom: { [code]: last.old_value ?? null } });
+  }
+
   // ------------------------------------------------------------------ POST /sites/{id}/admin-edits (0088, site_admin_edit)
   /** A System Admin edits identity, scenario, scope flags and custom fields at once: a reason, a step-up, the audit before and after, reversible (POST /overrides/{id}/revert). */
   async adminEdit(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
