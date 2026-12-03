@@ -119,6 +119,7 @@ info:
     - 0.15.331 (2026-11-27): register rules in Settings and the order's PR / PO on an invoice (migration 0430, mirror `db/sql/429_invoice_rules.sql`; decisions L1 and L2 of the relations review, on top of D58 / 0407). Additive. (1) `GET /settings/register-rules` (`listRegisterRules`) and `PUT /settings/register-rules/{register_key}` (`setRegisterRules`): the editable rules of a register (invoices: `currency`, `order_required`, `supplier_required`), System Admin or a `fields.edit` delegate, reason required, audited. (2) An invoice reads `order_pr_no` and `order_po_wo_no` from its Procurement order (derived, never typed). (3) Errors `order_required`, `supplier_required`, `unknown_rule`. The order and supplier links themselves are 0407's (`supplier_party_id`, `invoices/order-options`, `invoices/supplier-options`).
     - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
+    - 0.15.1292 (LH-11 link guards, migration 1292): `GET /link-types` and `PATCH /settings/link-types/{code}` carry `block_self` (default on), `block_duplicate` (default on) and `block_loop` (default off). A register record save (entry only, only when a link field value changed) is refused with 422 `validation_failed` and the field error code `link_to_self`, `link_duplicate` or `link_loop`. Additive; no permission change.
 
     - 0.15.247 (2026-11-27): reactions on comments and a resolved flag (owner approval 2026-11-27, item 18 of the 2026-11-27 batch; migration 0346, mirror `db/sql/345_comment_reactions_resolve.sql`). Additive. New paths: `PUT`/`DELETE /comments/{comment_id}/reactions` (the emoji in the body, `👍` only, 422 `validation_failed` otherwise; a reaction of the caller on any comment they can read, a task comment or a register-record comment; idempotent both ways, 404 for a comment the caller cannot read) and `PUT`/`DELETE /comments/{comment_id}/resolved` (marks the point resolved or opens it again; records `resolved_at`/`resolved_by`). `Comment` gains `reactions` (`emoji`, `count`, `mine`) and `resolved` (`at`, `by`). The bar to react or resolve is the same as to comment: reading the thread. Not audited. No existing field or behaviour changes.
     - 0.15.245 (2026-11-27): pin a saved view as a personal card on the home dashboard (owner request 2026-11-27, item 16 of the 2026-11-27 batch; migration 0344; CHANGELOG HomeViewPins). Additive. `POST /saved-views/{view_id}/pin` and `POST /saved-views/{view_id}/unpin` manage the caller's pins (at most 12, position kept; a view the caller may not read answers 404, exactly like `GET /saved-views/{view_id}`) and `GET /me/home-pins` (`HomeViewPin`) lists them in order (inactive views drop out). The card shows each pin with a counter the screen's own list endpoint computes for the caller, so the counts stay inside the caller's permissions; the dashboard settings catalogue gains the card `pinned_views` (Settings > Dashboard, shown by default). Personal display preference: no grant, role, permission, visibility or audit change.
@@ -34938,7 +34939,7 @@ components:
         sort_order: {type: integer, minimum: 0, maximum: 99999}
     LinkType:
       type: object
-      required: [code, name_en, name_ar, from_kind, to_kind, source, is_active, sort_order, version, link_count]
+      required: [code, name_en, name_ar, from_kind, to_kind, source, is_active, block_self, block_duplicate, block_loop, sort_order, version, link_count]
       properties:
         code: {type: string}
         name_en: {type: string}
@@ -34947,6 +34948,9 @@ components:
         to_kind: {type: string}
         source: {type: string, enum: [register_field, foreign_key, json_ids, feature_table, manual]}
         is_active: {type: boolean}
+        block_self: {type: boolean, description: 'Refuse a link field that holds the record itself (LH-11, 0.15.1292).'}
+        block_duplicate: {type: boolean, description: 'Refuse the same record in two link fields to the same register.'}
+        block_loop: {type: boolean, description: 'Refuse a link that makes a loop through declared links.'}
         sort_order: {type: integer}
         version: {type: integer}
         link_count: {type: integer}
@@ -34963,6 +34967,9 @@ components:
         name_ar: {type: [string, 'null'], maxLength: 100}
         is_active: {type: boolean}
         sort_order: {type: integer, minimum: 0, maximum: 99999}
+        block_self: {type: boolean}
+        block_duplicate: {type: boolean}
+        block_loop: {type: boolean}
     RecordLink:
       type: object
       required: [link_type, link_name_en, direction, source_ref, kind, id, label]

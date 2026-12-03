@@ -22,4 +22,20 @@ describe('Settings, link types', () => {
     await u.click(screen.getByTestId('lt-dialog-submit'));
     expect(await within(await screen.findByTestId('lt-row-register_field')).findByText('Linked register field')).toBeInTheDocument();
   });
+
+  it('shows the three link guards in the edit dialog, self and duplicate on and loop off', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/link-types' });
+    await u.click(await screen.findByTestId('lt-edit-register_field'));
+    expect(await screen.findByTestId('lt-block-self')).toBeChecked();
+    expect(screen.getByTestId('lt-block-dup')).toBeChecked();
+    expect(screen.getByTestId('lt-block-loop')).not.toBeChecked();
+    await u.click(screen.getByTestId('lt-block-loop'));
+    await u.type(await screen.findByTestId('lt-dialog-reason'), 'loops are refused from now');
+    await u.click(screen.getByTestId('lt-dialog-submit'));
+    await screen.findByTestId('lt-row-register_field');
+    await u.click(screen.getByTestId('lt-edit-register_field'));
+    expect(await screen.findByTestId('lt-block-loop')).toBeChecked();
+  });
 });

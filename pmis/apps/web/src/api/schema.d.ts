@@ -26158,6 +26158,12 @@ export interface components {
             /** @enum {string} */
             source: "register_field" | "foreign_key" | "json_ids" | "feature_table" | "manual";
             is_active: boolean;
+            /** @description Refuse a link field that holds the record itself (LH-11, 0.15.1292). */
+            block_self: boolean;
+            /** @description Refuse the same record in two link fields to the same register. */
+            block_duplicate: boolean;
+            /** @description Refuse a link that makes a loop through declared links. */
+            block_loop: boolean;
             sort_order: number;
             version: number;
             link_count: number;
@@ -26170,6 +26176,9 @@ export interface components {
             name_ar?: string | null;
             is_active?: boolean;
             sort_order?: number;
+            block_self?: boolean;
+            block_duplicate?: boolean;
+            block_loop?: boolean;
         };
         RecordLink: {
             link_type: string;
