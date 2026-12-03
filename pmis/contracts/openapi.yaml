@@ -8,6 +8,9 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3300 (2026-12-02): B2, the computed material reconciliation (migration 3300, mirror `db/sql/3300_mat_recon_computed.sql`), on top of GR-5 (4531). Additive. New setting `warehouse.reconciliation` (`GET` and `PUT /warehouse/reconciliation/settings`: `computed` ON by default, `per_site_boq` OFF by default; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `mat_recon_update`). New `GET /warehouse/reconciliation/sites/{site_id}` (`getMatReconSite`): per item, supplied (posted receipts), issued and returned (posted DN and RN of the site), installed (the current approved As-Built quantity of the site), remaining (issued - returned - installed) and the contract quantity (`contract_scope` package, or site when `per_site_boq` is ON and the site has its own lines); derived, never typed; each figure follows the caller's own register view. New `POST /warehouse/reconciliation/sites/{site_id}/override` (`logMatReconOverride`): keeps a typed count over a computed figure, with a reason, in the audit log (`mat_recon_override`). No new table, column, policy, role or permission key.
+    - 0.15.3302 (2026-12-02): B2 continued, the computed variance and the retro path of Material Reconciliation (migration 4533, mirror `db/sql/4533_mat_recon_variance_retro.sql`). Additive. (1) Records carry `data.variance_computed`, derived and read only: the computed remaining of the record's site and item (the item from `boq_record_id`, else the item code in `item_desc`) minus the typed physical count `installed_qty`; a retro row (`data.retro_entry`, new YesNo field, in lists) keeps its typed figures and is never blocked by missing fields (the V4 required check skips it). (2) At submit, `variance_reason` is needed only for the variance: a non-retro row whose computed variance is known and not zero, or a retro row whose typed `variance_qty` is not zero; a part the caller cannot view leaves the variance unknown and never blocks. (3) The historical-load register maps gain Material Reconciliation (a file without that sheet is skipped, as before). No new table, column, policy, role or permission key.
+    - 0.15.3270 (2026-12-02): B1, one contract baseline (migration 3270, mirror `db/sql/3270_contract_baseline.sql`). Additive. New setting `warehouse.contract_baseline` (`GET` and `PUT /warehouse/contract-baseline/settings`: `boq_wins`, ON by default; a System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `contract_baseline_update`). ON: the contract quantity of a warehouse item (`contract_qty` in the item list) is the total of its Contract Quantities (BOQ) lines when it has any, with `contract_qty_source` `boq`; with no BOQ line it is the quantity typed on the item (`item`). The typed quantity is never deleted or changed. OFF: the item's own quantity as before. No new table, column, policy, role or permission key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     ## Conventions
@@ -12906,6 +12909,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/contract-baseline/settings:
+    get:
+      tags: [warehouse]
+      operationId: getContractBaselineSettings
+      summary: The contract baseline switch (0.15.3270)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `boq_wins` is on by default.
+      x-db-path: contract_baseline_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractBaselineSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setContractBaselineSettings
+      summary: Set the contract baseline switch (reason, step-up, If-Match, audited) (0.15.3270)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Saving the values in force is 409 `invalid_transition`. Audited `contract_baseline_update`.
+      x-step-up: true
+      x-db-path: admin_set_contract_baseline
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractBaselineSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractBaselineSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /media/geo/status:
     get:
       tags: [media]
@@ -25123,6 +25170,90 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/reconciliation/settings:
+    get:
+      tags: [warehouse]
+      operationId: getMatReconSettings
+      summary: The material reconciliation switches (0.15.3300)
+      description: Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `computed` is on and `per_site_boq` is off by default.
+      x-db-path: mat_recon_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatReconSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [warehouse]
+      operationId: setMatReconSettings
+      summary: Set the material reconciliation switches (reason, step-up, If-Match, audited) (0.15.3300)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Saving the values in force is 409 `invalid_transition`. Audited `mat_recon_update`.
+      x-step-up: true
+      x-db-path: admin_set_mat_recon
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MatReconSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatReconSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/reconciliation/sites/{site_id}:
+    get:
+      tags: [warehouse]
+      operationId: getMatReconSite
+      summary: The computed material reconciliation of one site (0.15.3300)
+      description: Derived from posted movements and the current approved As-Built record, never typed. A figure the caller may not view is 0, never filled from another source. A site the caller cannot see is 404.
+      x-db-path: mat_recon_computed
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatReconSite'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /warehouse/reconciliation/sites/{site_id}/override:
+    post:
+      tags: [warehouse]
+      operationId: logMatReconOverride
+      summary: Keep a typed count over a computed figure, with a reason (0.15.3300)
+      description: Writes the audit row `mat_recon_override`. The typed value itself stays on the register record.
+      x-db-path: mat_recon_override_log
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MatReconOverrideInput'}
+      responses:
+        '200':
+          description: Logged.
+          content:
+            application/json:
+              schema: {type: object, required: [logged], properties: {logged: {type: boolean}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -25483,6 +25614,54 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    MatReconSettingsInput:
+      type: object
+      required: [computed, per_site_boq, reason]
+      additionalProperties: false
+      properties:
+        computed: { type: boolean, description: 'Derive supplied, issued, installed and remaining from movements and As-Built.' }
+        per_site_boq: { type: boolean, description: 'Add the site''s own Contract Quantities lines beside the package level.' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    MatReconSettings:
+      type: object
+      description: '0.15.3300. Setting `warehouse.reconciliation` (migration 3300).'
+      required: [computed, per_site_boq, version, can_edit]
+      properties:
+        computed: { type: boolean }
+        per_site_boq: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    MatReconRow:
+      type: object
+      required: [item_id, code, name_en, unit, supplied, issued, returned, installed, remaining, contract_qty, contract_scope]
+      properties:
+        item_id: { type: string, format: uuid }
+        code: { type: string }
+        name_en: { type: string }
+        unit: { type: string }
+        supplied: { type: number }
+        issued: { type: number }
+        returned: { type: number }
+        installed: { type: number }
+        remaining: { type: number }
+        contract_qty: { type: [number, 'null'] }
+        contract_scope: { type: [string, 'null'], enum: [site, package, null] }
+    MatReconSite:
+      type: object
+      required: [computed, per_site_boq, items]
+      properties:
+        computed: { type: boolean }
+        per_site_boq: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/MatReconRow' } }
+    MatReconOverrideInput:
+      type: object
+      required: [item_id, reason]
+      additionalProperties: false
+      properties:
+        item_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     ApiTokenSetting:
       type: object
       description: '0.15.731. The API token setting (`security.api_tokens`, migration 0890).'
@@ -27159,7 +27338,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, material_reconciliation, sites, milestones, tasks, project_status, rf_design, acquisition, contract_boq, warranty_dlp]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -32774,7 +32953,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, contract_boq, warranty_dlp]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, material_reconciliation, contract_boq, warranty_dlp]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -34144,6 +34323,23 @@ components:
         panorama_min_ratio: { type: number }
         panorama_min_width_px: { type: integer }
         drone_makes: { type: array, items: { type: string } }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    ContractBaselineSettingsInput:
+      type: object
+      required: [boq_wins, reason]
+      additionalProperties: false
+      properties:
+        boq_wins: { type: boolean, description: "When true, an item with BOQ lines takes the BOQ total as its contract quantity; off keeps the item's own quantity." }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ContractBaselineSettings:
+      type: object
+      description: '0.15.3270. Setting `warehouse.contract_baseline` (migration 3270).'
+      required: [boq_wins, version, can_edit]
+      properties:
+        boq_wins: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { type: [object, 'null'] }
         version: { type: integer }
@@ -36508,6 +36704,7 @@ components:
             as_built_item_code: { type: [string, 'null'], readOnly: true, description: 'The As-Built item linked to this item (Q74).' }
             custom: { type: object, additionalProperties: true, description: 'Values of the extra columns (P6).' }
             deletable: { type: boolean, readOnly: true, description: 'True when nothing points to the item, so it can be deleted for real (0160).' }
+            contract_qty_source: { type: [string, 'null'], enum: [boq, item, null], readOnly: true, description: "0.15.3270. Where `contract_qty` comes from: `boq` (total of the item's approved Contract Quantities lines, when `warehouse.contract_baseline` is on and the caller may view them), `item` (typed on the item) or null." }
             version: { type: integer }
     WarehouseItemInput:
       allOf:

@@ -8207,6 +8207,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/contract-baseline/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contract baseline switch (0.15.3270)
+         * @description Every signed-in user may read them. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit. `boq_wins` is off by default.
+         */
+        get: operations["getContractBaselineSettings"];
+        /**
+         * Set the contract baseline switch (reason, step-up, If-Match, audited) (0.15.3270)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `contract_baseline_update` with before and after.
+         */
+        put: operations["setContractBaselineSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/geo/status": {
         parameters: {
             query?: never;
@@ -16506,10 +16530,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/warehouse/reconciliation/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The material reconciliation switches (0.15.3300) */
+        get: operations["getMatReconSettings"];
+        put: operations["setMatReconSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/reconciliation/sites/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The computed material reconciliation of one site (0.15.3300) */
+        get: operations["getMatReconSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/warehouse/reconciliation/sites/{site_id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Keep a typed count over a computed figure, with a reason (0.15.3300) */
+        get?: never;
+        put?: never;
+        post: operations["logMatReconOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        MatReconSettingsInput: {
+            computed: boolean;
+            per_site_boq: boolean;
+            reason: string;
+        };
+        /** @description 0.15.3300. Setting `warehouse.reconciliation` (migration 3300). */
+        MatReconSettings: {
+            computed: boolean;
+            per_site_boq: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        MatReconRow: {
+            /** Format: uuid */
+            item_id: string;
+            code: string;
+            name_en: string;
+            unit: string;
+            supplied: number;
+            issued: number;
+            returned: number;
+            installed: number;
+            remaining: number;
+            contract_qty: number | null;
+            /** @enum {string|null} */
+            contract_scope: "site" | "package" | null;
+        };
+        MatReconSite: {
+            computed: boolean;
+            per_site_boq: boolean;
+            items: components["schemas"]["MatReconRow"][];
+        };
+        MatReconOverrideInput: {
+            /** Format: uuid */
+            item_id: string;
+            reason: string;
+        };
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
         ApiTokenSetting: {
             enabled: boolean;
@@ -18031,7 +18146,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "material_reconciliation" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "contract_boq" | "warranty_dlp";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -23868,7 +23983,7 @@ export interface components {
             required_missing?: number | null;
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "contract_boq" | "warranty_dlp";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "material_reconciliation" | "contract_boq" | "warranty_dlp";
         RegisterField: {
             code: string;
             label_en: string;
@@ -25257,6 +25372,20 @@ export interface components {
             panorama_min_ratio: number;
             panorama_min_width_px: number;
             drone_makes: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: Record<string, never> | null;
+            version: number;
+            can_edit: boolean;
+        };
+        ContractBaselineSettingsInput: {
+            /** @description When true, a task's holders come from the one boq_wins expansion (checked equal first); off keeps the old one. */
+            boq_wins: boolean;
+            reason: string;
+        };
+        /** @description 0.15.3270. Setting `warehouse.contract_baseline` (migration 3270). */
+        ContractBaselineSettings: {
+            boq_wins: boolean;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: Record<string, never> | null;
@@ -27465,6 +27594,8 @@ export interface components {
             };
             /** @description True when nothing points to the item, so it can be deleted for real (0160). */
             readonly deletable?: boolean;
+            /** @description 0.15.3270. Where `contract_qty` comes from: `boq` (total of the item's approved Contract Quantities lines, when `warehouse.contract_baseline` is on and the caller may view them), `item` (typed on the item) or null. */
+            readonly contract_qty_source?: "boq" | "item" | null;
             version: number;
         };
         WarehouseItemInput: components["schemas"]["WarehouseItemFields"] & components["schemas"]["WithReason"] & {
@@ -31279,6 +31410,117 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getMatReconSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatReconSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMatReconSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatReconSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatReconSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMatReconSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatReconSite"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    logMatReconOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatReconOverrideInput"];
+            };
+        };
+        responses: {
+            /** @description Logged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        logged: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getMyNotificationPrefs: {
         parameters: {
             query?: never;
@@ -45756,6 +45998,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaGeoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getContractBaselineSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractBaselineSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setContractBaselineSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractBaselineSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractBaselineSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];

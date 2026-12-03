@@ -583,6 +583,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  // Contract 0.15.3300: the computed material reconciliation (migration 3300).
+  ['get', '/warehouse/reconciliation/settings'],
+  ['put', '/warehouse/reconciliation/settings'],
+  ['get', '/warehouse/reconciliation/sites/:site_id'],
+  ['post', '/warehouse/reconciliation/sites/:site_id/override'],
+  // Contract 0.15.3270: the contract baseline switch (apps/api: workflow; migration 3270).
+  ['get', '/warehouse/contract-baseline/settings'],
+  ['put', '/warehouse/contract-baseline/settings'],
   ['get', '/media/geo/settings'],
   ['put', '/media/geo/settings'],
   ['get', '/media/geo/status'],
