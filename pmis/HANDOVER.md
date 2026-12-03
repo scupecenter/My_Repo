@@ -298,3 +298,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (U-20 rest, migration 4813, contract 0.15.4813): `holders_of(kind, refs[])` and `GET /holders/{kind}?refs=`, the holder answer for up to 200 things, same rules as `holder_of`. Read only, no key. Callers switch in their own changes.
 - 2026-12-03 (U-20 callers step 1, migration 4817, contract 0.15.4817): `holder_notice_target(kind, ref)`, the recipient of a reminder or escalation now (holder if available, else cover). Read only. Writers switch in their own changes.
+- 2026-12-03 (U-20 callers step 2, migration 4822, contract 0.15.4822): approval reminder also reaches the cover of an unavailable claimant (`notif_cover_reminders`, tick patched in place; `holder_cover_of`). Existing notices unchanged, no key.

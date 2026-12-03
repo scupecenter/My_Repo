@@ -117,3 +117,41 @@ describe('holder_notice_target (4817)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('notif_cover_reminders (4822)', () => {
+  const waiting = async (claimant: string): Promise<string> => {
+    const reg = (await db.query(`SELECT register_key FROM register_definitions WHERE register_key = 'permits_hse'`)).rows[0] as { register_key: string };
+    const site = await makeSite(db, REGION, { prefix: 'U20N' });
+    const r = await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, current_level, level_opened_at, ball_in_court_user_id)
+       VALUES (gen_random_uuid(), 1, $1, $2, $3, 'in_review', false, '{}'::jsonb, 2, now() - interval '10 days', $4) RETURNING id`,
+      [reg.register_key, site.id, REGION, claimant]);
+    return `/registers/permits_hse/records/${(r.rows[0] as { id: string }).id}`;
+  };
+  const got = async (user: string, link: string) => (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND link = $2 AND title = 'Approval reminder'`, [user, link])).rows[0].n as number;
+
+  it('holder_cover_of gives the same cover as holder_of', async () => {
+    await db.query('BEGIN');
+    const cover2 = (await makeAdmin(db)).id;
+    await db.query(`INSERT INTO absences (user_id, kind, from_date, to_date, recorded_by) VALUES ($1, 'annual', cal_today() - 1, cal_today() + 1, $1)`, [holderId]);
+    await db.query(`INSERT INTO delegations (from_user_id, target_kind, target_user_id, is_full, all_regions, valid_from) VALUES ($1, 'user', $2, true, true, now() - interval '1 hour')`, [holderId, cover2]);
+    const c = (await db.query(`SELECT * FROM holder_cover_of($1, cal_today())`, [holderId])).rows[0] as Record<string, unknown>;
+    expect(c).toMatchObject({ available: false, why: 'absent', cover_id: cover2 });
+    await db.query('ROLLBACK');
+  });
+
+  it('an absent claimant: the cover gets one reminder, once; an available claimant: no cover reminder', async () => {
+    await db.query('BEGIN');
+    const cover2 = (await makeAdmin(db)).id;
+    const link = await waiting(holderId);
+    expect((await db.query(`SELECT notif_cover_reminders(now(), 48) AS n`)).rows[0].n).toBeGreaterThanOrEqual(0);
+    expect(await got(cover2, link)).toBe(0);
+    await db.query(`INSERT INTO absences (user_id, kind, from_date, to_date, recorded_by) VALUES ($1, 'annual', cal_today() - 1, cal_today() + 1, $1)`, [holderId]);
+    await db.query(`INSERT INTO delegations (from_user_id, target_kind, target_user_id, is_full, all_regions, valid_from) VALUES ($1, 'user', $2, true, true, now() - interval '1 hour')`, [holderId, cover2]);
+    await db.query(`SELECT notif_cover_reminders(now(), 48)`);
+    expect(await got(cover2, link)).toBe(1);
+    await db.query(`SELECT notif_cover_reminders(now(), 48)`);
+    expect(await got(cover2, link)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
