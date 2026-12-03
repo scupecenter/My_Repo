@@ -1,5 +1,3 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
@@ -118,7 +116,6 @@ import { useSettingsStars } from '@/lib/settingsStars';
 import { Star, PanelLeft } from 'lucide-react';
 import { usePinList } from '@/api/pins';
 import { setPinKey } from '@/lib/pinKeys';
-import { Star } from 'lucide-react';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -285,18 +282,6 @@ function StarSection({ id }: { id: string }) {
         <PanelLeft size={12} aria-hidden className={`me-1 inline ${pinned ? 'text-accentText' : ''}`} />{t(pinned ? 'settings.unpin_nav' : 'settings.pin_nav')}
       </button>
     </div>
-  );
-}
-
-/** Star or unstar the open section: starred sections are listed on the start page. Personal, kept on the server. */
-function StarSection({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const [stars, toggle] = useSettingsStars();
-  const on = stars.includes(id);
-  return (
-    <button type="button" className="btn mb-3 px-2 py-1 text-xs" aria-pressed={on} data-testid="settings-star" onClick={() => toggle(id)}>
-      <Star size={12} aria-hidden className={`me-1 inline ${on ? 'fill-current' : ''}`} />{t(on ? 'settings.unstar' : 'settings.star')}
-    </button>
   );
 }
 
