@@ -12,7 +12,7 @@ export class WeatherController {
 
   @Get("settings/weather")
   async getConfig(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getConfig(auth);
+    const r = await this.svc.getConfig();
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
