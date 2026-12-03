@@ -12,7 +12,7 @@ export class SchedulesController {
 
   @Get('settings/schedules')
   async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.get();
+    const r = await this.svc.get(auth);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }

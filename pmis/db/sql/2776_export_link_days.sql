@@ -1,10 +1,10 @@
--- 2776_export_link_days (contract 0.15.2776, SET-DEEP-12A): the export download link lifetime (7 days) joins the setting files.limits as export_link_days (1 to 90, default 7).
+-- 2776_export_link_days (contract 0.15.2776, settings review item 6): the files and exports limits (files.limits, migration 2771) gain `export_link_days`, how many days a finished zip export stays available.
 -- Mirror: db/sql/2776_export_link_days.sql (kept identical).
 --
--- Why: the 7 days sat inside doc_job_update. An admin could not shorten it (a data-protection wish) or lengthen it. The default is the old number, so nothing changes until a value is saved.
--- Reuse: the setting files.limits and its two doors (file_limits_json and admin_save_file_limits, replaced here with the fifth key). The storage purge already deletes exports past expires_at, so a shorter value is honoured by it.
--- A change applies to exports that finish after the save; an export already done keeps its expires_at.
--- No table, no permission key, no role, no new grant: the functions keep owner pmis_definer and EXECUTE to pmis_app (CREATE OR REPLACE keeps them; the block below re-states them).
+-- Why: the 7 days sat in doc_job_update (migration 037). The default stays 7, so nothing changes until an admin saves another number (1 to 90). The register import row cap and the media export size already have
+-- their own settings (Security > Limits `register_import.max_rows`, and `media_export_max_items` in this card), so they are not repeated.
+-- No table, no new setting key (the existing files.limits), no permission key, no role. Three functions are replaced whole (CREATE OR REPLACE keeps owner and grants of doc_job_update):
+--   file_limits_json() and admin_save_file_limits() with the fifth number; doc_job_update() reads it instead of the literal 7 (all else unchanged).
 
 CREATE OR REPLACE FUNCTION file_limits_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -25,7 +25,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('files.limits', '{}'::jsonb, 'Settings review item 5 and SET-DEEP-12A: company file size, media export size, online presence minutes, the finance control row cap and the export link lifetime in days. Defaults are the former code values.', now())
+  VALUES ('files.limits', '{}'::jsonb, 'Settings review item 5: company file size, media export size, online presence minutes and the finance control row cap. Defaults are the former code values.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'files.limits' FOR UPDATE;
   cur := public.file_limits_json();
@@ -60,7 +60,6 @@ BEGIN
 END
 $$;
 
--- SET-DEEP-12A: the zip export download link lives export_link_days days (default 7, the number that sat in the function). Only the expiry expression changes; the rest is the body from 037_documents.
 CREATE OR REPLACE FUNCTION doc_job_update(p_job uuid, p_status text, p_progress numeric, p_files integer, p_size bigint, p_key text, p_error text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -69,7 +68,7 @@ BEGIN
   UPDATE public.document_export_jobs SET status = p_status, progress = coalesce(p_progress, progress), file_count = coalesce(p_files, file_count),
     size_bytes = coalesce(p_size, size_bytes), storage_key = coalesce(p_key, storage_key), error = p_error,
     finished_at = CASE WHEN p_status IN ('done', 'failed') THEN now() ELSE finished_at END,
-    expires_at = CASE WHEN p_status = 'done' THEN now() + make_interval(days => (public.file_limits_json() ->> 'export_link_days')::int) ELSE expires_at END
+    expires_at = CASE WHEN p_status = 'done' THEN now() + make_interval(days => coalesce((public.file_limits_json() ->> 'export_link_days')::int, 7)) ELSE expires_at END
   WHERE id = p_job AND requested_by = public.app_actor();
   IF NOT FOUND THEN RAISE EXCEPTION 'job not found' USING ERRCODE = 'insufficient_privilege'; END IF;
 END $$;

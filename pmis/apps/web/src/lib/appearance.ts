@@ -5,6 +5,7 @@
  * so a reload does not flash. Independent of the UI design (brand) and of the light/dark theme.
  */
 import { currentMotion } from './motion';
+import { setFormatPrefs } from './format';
 
 export const APPEARANCE_OPTIONS = {
   density: ['comfortable', 'standard', 'compact'],
@@ -19,6 +20,9 @@ export const APPEARANCE_OPTIONS = {
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
+  date_style: ['medium', 'numeric', 'iso'], // 2774: how dates read (2 Dec 2026, 02/12/2026, 2026-12-02); medium = as before
+  digits: ['auto', 'latin', 'arabic'], // 2774: auto keeps the digits each screen always used
+  week_start: ['default', 'sat', 'sun', 'mon'], // 2774: default keeps the first day each screen always used
 } as const;
 
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;
@@ -26,7 +30,7 @@ export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTI
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', date_style: 'medium', digits: 'auto', week_start: 'default',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
@@ -62,6 +66,7 @@ export function applyAppearance(prefs: Appearance | null | undefined): void {
 
 /** Paints the attributes without touching the cache (the live preview uses this). */
 export function paint(prefs: Appearance): void {
+  setFormatPrefs(prefs);   // 2774: dates, digits and the first day of the week follow the same set
   const el = document.documentElement;
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];

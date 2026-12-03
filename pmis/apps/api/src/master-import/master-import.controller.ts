@@ -110,16 +110,6 @@ export class TemplateMappingController {
     return this.mapping.saveAlias(auth, body);
   }
 
-  @Get('import-header-aliases')
-  headerAliases(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
-    return this.mapping.headerAliases(auth, q);
-  }
-
-  @Put('import-header-aliases')
-  saveHeaderAlias(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.mapping.saveHeaderAlias(auth, body);
-  }
-
   @Get('import-intake')
   intakeQueue(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.mapping.intakeQueue(auth, q);

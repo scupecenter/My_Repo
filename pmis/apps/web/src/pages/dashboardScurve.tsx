@@ -8,6 +8,7 @@ import { useCurveSource, useForecastMethod, useForecastWindow, useProgressCurve,
 import { RAG_CLASS, ragTone } from "@/lib/progressRag";
 import { forecastFull, scurveSeries, VELOCITY_WINDOW, weeklyVelocity, type ForecastMethod } from "@/lib/scurve";
 import { Card, pct, signed } from "./dashboardBits";
+import { numLocale } from '@/lib/format';
 
 const FONT = "Cairo, system-ui, sans-serif";
 
@@ -50,7 +51,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
   const dates = useMemo(() => (showForecast ? [...series.map((x) => x.date), forecast] : series.map((x) => x.date)), [series, showForecast, forecast]);
   const lastSnap = (snaps?.items ?? []).filter((s) => s.scope !== "region").sort((a, b) => (a.taken_on < b.taken_on ? 1 : -1))[0];
   const fmtDate = (iso: string | null) =>
-    iso === null ? na() : new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(new Date(`${iso}T00:00:00Z`));
+    iso === null ? na() : new Intl.DateTimeFormat(numLocale(i18n.language), { dateStyle: "medium" }).format(new Date(`${iso}T00:00:00Z`));
 
   const build = useMemo(
     () => (p: Palette, rtl: boolean) => ({

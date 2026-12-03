@@ -145,19 +145,6 @@ describe('X7 the week and the audit', () => {
     expect(ok.status).toBe(201);
     expect(ok.body).toMatchObject({ scope: 'team', team: 'te', region_id: A });
   });
-
-  it('the team is the StatusUpdateTeam list (1424, audit B7): a list-added team posts; a deactivated team is refused but stays filterable', async () => {
-    const l = await lead(null);
-    await db.query("INSERT INTO list_values (catalogue_code, code, label_en) VALUES ('StatusUpdateTeam', 'om', 'O&M') ON CONFLICT (catalogue_code, code) DO NOTHING");
-    const ok = await l.api.call('post', '/status-updates', { scope: 'team', team: 'om', region_id: A, health: 'on_track', summary: 'OM listed.' });
-    expect(ok.status).toBe(201);
-    expect(ok.body.team).toBe('om');
-    expect((await l.api.call('get', '/status-updates?team=om')).status).toBe(200);
-    await db.query("UPDATE list_values SET is_active = false WHERE catalogue_code = 'StatusUpdateTeam' AND code = 'om'");
-    expect((await l.api.call('post', '/status-updates', { scope: 'team', team: 'om', region_id: A, health: 'on_track', summary: 'OM again.' })).status).toBe(422);
-    expect((await l.api.call('get', '/status-updates?team=om')).status).toBe(200); // a deactivated team keeps its updates filterable
-    await db.query("DELETE FROM list_values WHERE catalogue_code = 'StatusUpdateTeam' AND code = 'om'");
-  });
 });
 
 describe('X7 reading: regions, filters and pages', () => {

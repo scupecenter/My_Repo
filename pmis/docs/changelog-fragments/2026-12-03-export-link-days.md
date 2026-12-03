@@ -1,1 +1,4 @@
-- Settings > Data > Files and exports limits: new field "Export download link lifetime (days)" (1 to 90, default 7). It applies to exports that finish after the save. Migration 2776, contract 0.15.2776 (SET-DEEP-12A).
+## 2026-12-03 (feature): مدة بقاء رابط التصدير
+
+**إضافة**
+- في الإعدادات > الملفات والتصدير: حقل جديد «مدة بقاء رابط التصدير بالأيام» (من 1 إلى 90، الافتراضي 7). يبقى ملف التصدير المضغوط الجاهز هذه المدة قبل حذفه. القيمة الافتراضية كما كانت، فلا يتغير شيء حتى يحفظ المدير رقماً آخر.

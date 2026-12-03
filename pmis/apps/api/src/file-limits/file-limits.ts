@@ -1,5 +1,5 @@
 /**
- * Files and exports limits (migration 2771, setting files.limits): five numbers that used to sit in the code (the fifth, export_link_days, since migration 2776). `fileLimit(key)` is synchronous and reads a process cache that
+ * Files and exports limits (migration 2771, setting files.limits): four numbers that used to sit in the code. `fileLimit(key)` is synchronous and reads a process cache that
  * FileLimitsService refreshes from the database (on start, every 30 seconds, and right after a save). Until the first refresh, and when the database cannot be read, the default
  * applies, which is the number the code used before. The same defaults and ranges are in file_limits_json() and admin_save_file_limits() in SQL; a test compares them.
  */

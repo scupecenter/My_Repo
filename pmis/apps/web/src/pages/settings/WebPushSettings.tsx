@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useAdminWebPush } from '@/api/push';
 import { QueryFallback } from '@/components/States';
+import { fmtDateTime } from '@/lib/time';
 
 /**
  * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin, read only. Says plainly whether Web Push is on. It is on only when the server
@@ -19,7 +20,7 @@ export function WebPushSettings() {
         <div className="card p-3" data-testid="wps-browsers"><dt className="text-sm text-mute">{t('wps.browsers')}</dt><dd className="text-xl font-bold">{d.subscriptions}</dd></div>
         <div className="card p-3" data-testid="wps-people"><dt className="text-sm text-mute">{t('wps.people')}</dt><dd className="text-xl font-bold">{d.users}</dd></div>
       </dl>
-      <p className="text-sm text-mute">{d.last_pushed_at ? t('wps.last', { at: new Date(d.last_pushed_at).toLocaleString(i18n.language) }) : t('wps.never')}</p>
+      <p className="text-sm text-mute">{d.last_pushed_at ? t('wps.last', { at: fmtDateTime(d.last_pushed_at, i18n.language) }) : t('wps.never')}</p>
     </div>
   );
 }

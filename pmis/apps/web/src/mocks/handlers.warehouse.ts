@@ -166,13 +166,6 @@ export const warehouseHandlers = [
     return page(W().stock.filter((s) => has(q, s.item_code, s.item_name)));
   }),
   // Contract 0.12.1 (P7): the TE dispatch (D6) and the owner data still missing (Q107).
-  http.get(`${B}/warehouse/materials-flow`, () => HttpResponse.json({
-    orders_included: true, installed_included: true, items: 2, flagged: 1, truncated: false,
-    rows: [
-      { item_id: 'i-1', item_code: 'CBL-01', name: 'Fiber cable 24F', name_ar: null, unit: 'm', boq: 1000, ordered: 1000, received: 1200, issued: 1100, returned: 50, installed: 900, on_hand_site: 1050, flags: ['received_over_boq', 'not_installed'] },
-      { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, flags: [] },
-    ],
-  })),
   http.get(`${B}/warehouse/dispatch-status`, ({ request }) => {
     const g = guard(); if (g) return g;
     const st = new URL(request.url).searchParams.get('need_status');

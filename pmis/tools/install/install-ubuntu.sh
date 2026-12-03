@@ -452,18 +452,9 @@ else
   echo "Role pmis_app created."
 fi
 
-DB_EXISTED=1
 if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 ]]; then
   sudo -u postgres createdb -p "$DB_PORT" "$DB_NAME"
   echo "Database $DB_NAME created."
-  DB_EXISTED=0
-fi
-
-# P7: before anything in an existing database changes, keep a copy for rollback.sh. No copy, no update (GSDN_SKIP_PRE_UPDATE_BACKUP=1 skips it on purpose).
-if (( DB_EXISTED )) && [[ ${GSDN_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
-  say "Saving the database before the update"
-  PRE_UPDATE_DUMP=$(bash "$SCRIPT_DIR/pre-update-backup.sh" "$DB_NAME" "$DB_PORT") || die "The pre-update database copy failed. Nothing was changed. Fix the cause (disk space?) or set GSDN_SKIP_PRE_UPDATE_BACKUP=1."
-  echo "   Saved: $PRE_UPDATE_DUMP (go back with: sudo bash pmis/tools/install/rollback.sh --with-db)"
 fi
 
 say "Applying migrations"
@@ -492,9 +483,6 @@ for d in "$MIGRATIONS_DIR"/[0-9]*/; do
   APPLIED_NAMES+=("$n")
 done
 (( APPLIED )) || echo "   Nothing new."
-# The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
-LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
-printf 'ALTER DATABASE "%s" SET gsdn.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su -d "$DB_NAME" < "$PMIS_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
@@ -726,7 +714,6 @@ for i in $(seq 1 30); do
 done
 [[ ${code:-} == 401 || ${code:-} == 200 ]] || { journalctl -u gsdn-pmis-api -n 30 --no-pager; die "The API did not start (see the log above)."; }
 echo "API is up on 127.0.0.1:$API_PORT."
-bash "$SCRIPT_DIR/health-gate.sh" "$API_PORT" || { journalctl -u gsdn-pmis-api -n 30 --no-pager; die "The health check of the API failed (see above). The installation is not complete."; }
 
 if (( NEED_ADMIN )); then
   say "Creating the first System Admin"
@@ -772,8 +759,6 @@ else
   if grep -rlE 'setupWorker|mockServiceWorker' dist >/dev/null 2>&1; then die "The web build contains the mock worker. It was not installed."; fi
 fi
 install -d "$WEB_ROOT"
-# previous web app kept next to the new one for rollback.sh
-rm -rf "$WEB_ROOT.old"; cp -a "$WEB_ROOT" "$WEB_ROOT.old"
 rm -rf "${WEB_ROOT:?}"/*
 cp -a dist/. "$WEB_ROOT/"
 cd - >/dev/null

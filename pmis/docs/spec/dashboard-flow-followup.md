@@ -29,12 +29,3 @@ Metric definitions:
 
 ## Verification
 Boundary tests at 20%, unknown/zero counts, reduced motion, RTL direction, node clicks and unchanged defaults. Later metric tests cover date bounds, week boundaries, sample sizes and excluded date pairs. Inspect desktop and phone renders before closing the visual batch.
-
-## B implementation details
-- ISO-style Monday to Sunday weeks, ending at the dashboard reference date; the last week is marked partial if its Sunday is later than that date.
-- Throughput is distinct On-Air sites; a separate optional toggle uses approved task completions from the same fact set. Never sum the two units.
-- Durations show the median, mean, included sample count and excluded pair count. Zero is valid only for a real same-day date pair.
-- Stage cycle time uses the earliest actual start in the stage, not only the subset of tasks listed by a view. The stage and site set still follow the selected view.
-- Settings: show metrics tab, weekly window 2 to 26 (default 12), offer the task-completions series. Pipeline remains the initially selected view. Motion still uses Appearance.
-- SQL routines and adapters are prepared in migration 1379. Application-account execution is limited to dash_flow, flow_settings_json and admin_save_flow_settings. Existing dashboard/Settings guards stay in place.
-- The isolated SQL fixture harness tests calculations only. Full PostgreSQL migration replay and real-role integration remain required in CI.

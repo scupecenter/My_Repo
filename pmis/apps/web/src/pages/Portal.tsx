@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout } from '@/api/hooks';
 import type { CountedPage, Me, Region, SiteListItem } from '@/api/types';
+import { numLocale } from '@/lib/format';
 
 /** The one assignment of a guest account (migration 0872): the role GUEST at level view with an end date. Staff never hold it (database guards), so its presence marks a guest. */
 export function guestAssignment(me: Me | undefined) {
@@ -26,7 +27,7 @@ export function Portal({ me }: { me: Me }) {
   const regionIds = a && a.region_ids !== 'all' ? a.region_ids : [];
   const moduleKeys = a && a.module_keys !== 'all' ? a.module_keys : [];
   const until = a?.valid_to ? new Date(a.valid_to) : null;
-  const dateFmt = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-LY' : 'en-GB', { dateStyle: 'long' });
+  const dateFmt = new Intl.DateTimeFormat(numLocale(i18n.language === 'ar' ? 'ar-LY' : 'en-GB'), { dateStyle: 'long' });
   const regions = useQuery({ queryKey: ['regions'], queryFn: () => api.get<{ items: Region[] }>('/regions') });
   const sites = useQuery({
     queryKey: ['portal-sites', ...regionIds],

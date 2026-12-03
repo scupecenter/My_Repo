@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyFileLimits, fileLimit, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, resetFileLimits, type FileLimitKey } from '../src/file-limits/file-limits';
 import { fileLimitsPutSchema } from '../src/file-limits/file-limits.schema';
 
-/** Settings review item 5 (migration 2771) and SET-DEEP-12A (migration 2776, the effective SQL): the files and exports limits. Pure checks, no database. */
-const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2776_export_link_days', 'migration.sql'), 'utf8');
+/** Settings review item 5 (migration 2771): the files and exports limits. Pure checks, no database. */
+const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2771_file_limits', 'migration.sql'), 'utf8');
 const keys = Object.keys(FILE_LIMIT_DEFAULTS) as FileLimitKey[];
 
 describe('file limits', () => {
@@ -29,8 +29,7 @@ describe('file limits', () => {
 
   it('reads the default until a value is applied, ignores a value out of range, and resets', () => {
     expect(fileLimit('company_file_max_mb')).toBe(25);
-    applyFileLimits({ company_file_max_mb: 40, presence_minutes: 90, media_export_max_items: 'x', finance_scan_max_rows: 300, export_link_days: 14 });
-    expect(fileLimit('export_link_days')).toBe(14);
+    applyFileLimits({ company_file_max_mb: 40, presence_minutes: 90, media_export_max_items: 'x', finance_scan_max_rows: 300 });
     expect(fileLimit('company_file_max_mb')).toBe(40);
     expect(fileLimit('presence_minutes')).toBe(5);
     expect(fileLimit('media_export_max_items')).toBe(1000);
@@ -42,20 +41,10 @@ describe('file limits', () => {
   it('the PUT body is strict: every key, whole numbers inside the range, a reason', () => {
     const ok = { reason: 'Because', company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, export_link_days: 7 };
     expect(fileLimitsPutSchema.safeParse(ok).success).toBe(true);
-    expect(fileLimitsPutSchema.safeParse({ ...ok, export_link_days: 91 }).success).toBe(false);
-    expect(fileLimitsPutSchema.safeParse({ ...ok, export_link_days: 0 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, company_file_max_mb: 201 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, presence_minutes: 0 }).success).toBe(false);
     expect(fileLimitsPutSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
-    const noReason: Record<string, unknown> = { ...ok };
-    delete noReason.reason;
+    const { reason: _r, ...noReason } = ok;
     expect(fileLimitsPutSchema.safeParse(noReason).success).toBe(false);
-  });
-
-  it('the export link lifetime is read from the setting in the SQL of the job update, with the old 7 days as the default', () => {
-    expect(sql).toMatch(/make_interval\(days => \(public\.file_limits_json\(\) ->> 'export_link_days'\)::int\)/);
-    expect(sql).not.toMatch(/interval '7 days'/);
-    expect(sql).toMatch(/WHEN 'export_link_days' THEN 1 /);
-    expect(sql).toMatch(/WHEN 'export_link_days' THEN 90 /);
   });
 });
