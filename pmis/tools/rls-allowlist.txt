@@ -78,3 +78,4 @@ register_table_links # table-link picker config; REVOKE ALL from PUBLIC, granted
 alert_rule_runs # automation run log; owned by definer, REVOKE ALL from PUBLIC, no pmis_app grant, read and written only by definer functions (0614_automation_centre)
 company_score_custom # one row of custom factors; REVOKE ALL from pmis_app, read and written only by definer functions (1180_company_score_custom)
 api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and reset owner only, writes blocked outside the admin path by the api_tokens_guarded trigger (0890_api_tokens)
+outbound_channels # messenger channel config with the encrypted key; pmis_app has no INSERT/UPDATE/DELETE and SELECT only on the columns other than secret_enc (db/sql/app_grants.sql), written only by definer functions, definer and reset owner hold the table grants (4038_notification_channels)
