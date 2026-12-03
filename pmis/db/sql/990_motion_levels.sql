@@ -1,4 +1,4 @@
--- 0990: the appearance dimensions gain `motion_level`, `motion_speed` and `depth` (MO-6, Motion levels and look; approved by the master list rows MO-6).
+-- 0990: the appearance dimensions gain `motion_level`, `motion_speed` and `depth` (MO-6, Motion levels and look; proposed; decision rests with the project owner).
 -- Mirror of this file: apps/api/prisma/migrations/0990_motion_levels/migration.sql (kept byte-identical).
 --
 -- WHY. The personal appearance framework (users.ui_prefs, organization defaults, the admin personal-choice lock, the audited
