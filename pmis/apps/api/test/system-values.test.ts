@@ -24,6 +24,25 @@ describe('system values, calc group (migration 2787)', () => {
   });
 });
 
+describe('system values, logs group (migration 2788)', () => {
+  it('mirror is identical, the catalogue keeps the earlier rows and adds the two logs keys, and a bare wildcard fails the patterns', () => {
+    const f = readFileSync(join(root, 'db', 'sql', '2788_system_values_logs.sql'), 'utf8');
+    expect(readFileSync(join(__dirname, '..', 'prisma', 'migrations', '2788_system_values_logs', 'migration.sql'), 'utf8')).toBe(f);
+    const cat = JSON.parse(/SELECT '(\[[\s\S]*?\])'::jsonb/.exec(f)![1]!) as { group: string; key: string; pattern?: string; default: string[] }[];
+    expect(cat).toHaveLength(11);
+    const logs = cat.filter((c) => c.group === 'logs');
+    expect(logs.map((c) => c.key).sort()).toEqual(['logs.field_changes.ignore_actions', 'logs.field_changes.ignore_keys']);
+    for (const c of logs) {
+      const re = new RegExp(c.pattern!);
+      for (const d of c.default) expect(re.test(d), d).toBe(true);
+      expect(re.test('%')).toBe(false);
+      expect(re.test('*')).toBe(false);
+      expect(re.test('%%')).toBe(false);
+    }
+    expect(f).not.toMatch(/CREATE TABLE/i);
+  });
+});
+
 describe('system values', () => {
   it('the migration and its mirror are identical', () => {
     expect(mig).toBe(mirror);

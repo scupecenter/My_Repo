@@ -130,6 +130,8 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'calc', key: 'calc.milestone_ge_gate', kind: 'text_list', pattern: '^MS([1-9]|[1-9][0-9])$', min_items: 0, max_items: 40, default: [] },
   { group: 'calc', key: 'calc.milestone_manual', kind: 'text_list', pattern: '^MS([1-9]|[1-9][0-9])$', min_items: 0, max_items: 40, default: ['MS4'] },
   { group: 'calc', key: 'calc.gate_lock_exempt_tasks', kind: 'text_list', pattern: '^[A-Z][A-Z0-9]{0,9}[*]?$', min_items: 0, max_items: 40, default: ['C1', 'C2', 'C3', 'C4', 'D1', 'B14', 'B15', 'D18', 'E2', 'E3'] },
+  { group: 'logs', key: 'logs.field_changes.ignore_actions', kind: 'text_list', pattern: '^[%]?[a-z0-9_.]{2,58}[%]?$', min_items: 0, max_items: 100, default: ['%.read', '%download%', '%export%', '%integrity%', 'local_sign_in%', '%_locked'] },
+  { group: 'logs', key: 'logs.field_changes.ignore_keys', kind: 'text_list', pattern: '^[*]?[a-z0-9_.]{2,58}[*]?$', min_items: 0, max_items: 100, default: ['version', 'version_no', 'updated_at', 'created_at', 'changed_at', 'etag', 'hash', 'prev_hash', '*_hash', 'via', 'batch_id', 'batch_row_id', 'level_round', 'path_frozen'] },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {

@@ -9,13 +9,13 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 
 /** The groups of the screen, in order. Each group is a card; the keys, kinds and limits come from the server catalogue. */
-export const SYSTEM_VALUE_GROUPS = ["timing", "calc"] as const;
+export const SYSTEM_VALUE_GROUPS = ["timing", "calc", "logs"] as const;
 
 const slug = (key: string) => key.replace(/[^a-z0-9]+/gi, "_");
 
 /** A list value is edited as comma separated whole numbers. */
 const parseList = (s: string): number[] => s.split(/[,\s،]+/).filter((x) => x !== "").map(Number);
-const parseCodes = (s: string): string[] => s.split(/[,\s،]+/).filter((x) => x !== "").map((x) => x.toUpperCase());
+const parseCodes = (s: string, upper: boolean): string[] => s.split(/[,\s،]+/).filter((x) => x !== "").map((x) => (upper ? x.toUpperCase() : x.toLowerCase()));
 const intOk = (n: unknown, it: SystemValueItem) => typeof n === "number" && Number.isInteger(n) && n >= (it.min ?? -Infinity) && n <= (it.max ?? Infinity);
 
 export function itemInvalid(it: SystemValueItem, v: SystemValueData): boolean {
@@ -63,7 +63,7 @@ function Group({ group }: { group: string }) {
               ) : it.kind === "text_list" ? (
                 <input dir="ltr" className="input mt-1 w-72" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={text[it.key] ?? (Array.isArray(cur) ? cur.join(", ") : "")}
-                  onChange={(e) => { setText({ ...text, [it.key]: e.target.value }); setDraft({ ...draft, [it.key]: parseCodes(e.target.value) }); }} />
+                  onChange={(e) => { setText({ ...text, [it.key]: e.target.value }); setDraft({ ...draft, [it.key]: parseCodes(e.target.value, !(it.pattern ?? "").includes("a-z")) }); }} />
               ) : it.kind === "int_list" ? (
                 <input dir="ltr" className="input mt-1 w-56" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={text[it.key] ?? (Array.isArray(cur) ? cur.join(", ") : "")}
