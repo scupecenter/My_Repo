@@ -1,3 +1,4 @@
+import { ResponsiveTable } from './ResponsiveTable';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScoreTrend } from '@/components/ScoreHistory';
@@ -28,7 +29,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {s.adjustment && <span className="text-sm text-mute">{s.adjustment.reason}</span>}
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}
       </div>
-      <table className="w-full text-sm">
+      <ResponsiveTable className="w-full text-sm">
         <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.value')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th></tr></thead>
         <tbody>
           {FACTORS.map((f) => {
@@ -49,7 +50,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
             </tr>
           ))}
         </tbody>
-      </table>
+      </ResponsiveTable>
       <ul className="space-y-1 text-xs text-mute" data-testid="score-flow">
         <li>{t('companyScore.flow_tasks', { late: fl.late_tasks, total: fl.tasks, days: fl.late_days })}</li>
         <li>{t('companyScore.flow_sites', { good: fl.started_in_time, total: fl.sites })}</li>

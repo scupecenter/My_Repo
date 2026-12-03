@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { Eye, EyeOff, Pencil, Plus, Power } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -54,7 +55,7 @@ export function CustomRegisters() {
       {q.isLoading ? <p className="text-sm text-mute">{t('common.loading')}</p> : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="custreg-empty">{t('custreg.empty')}</p>
       ) : (
-        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="custreg-table">
+        <ResponsiveTable className="w-full text-sm" data-testid="custreg-table">
           <thead>
             <tr className="text-start text-mute">
               <th className="p-1 text-start">{t('custreg.col_name')}</th><th className="p-1 text-start">{t('custreg.col_key')}</th><th className="p-1 text-start">{t('custreg.col_status')}</th>
@@ -80,7 +81,7 @@ export function CustomRegisters() {
               </tr>
             ))}
           </tbody>
-        </table></div>
+        </ResponsiveTable>
       )}
 
       <FormDialog open={dlg?.k === 'create'} onClose={close} title={t('custreg.new')} testid="custreg-dialog-create" busy={create.isPending} error={err} disabled={nameEn.trim().length < 2}

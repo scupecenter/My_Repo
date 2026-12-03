@@ -6,13 +6,13 @@ const src = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf
 const FILES = ['AlertRules', 'AutomationCentre', 'CustomRegisters', 'DashboardSettings', 'ExportSchedules', 'GecolHlcCounts', 'Imports', 'KanbanWip', 'MatrixCoverage', 'OutboundSettings', 'RecycleBin', 'SequenceSettings', 'StructureByTemplate', 'WorkflowStructure'];
 
 describe('Settings screens on a narrow screen', () => {
-  it.each(FILES)('%s wraps every table in a sideways scroll box', (f) => {
+  it.each(FILES)('%s uses ResponsiveTable for every table', (f) => {
     const s = src(`${f}.tsx`);
-    const tables = s.split('<table').length - 1;
-    expect(tables).toBeGreaterThan(0);
-    expect(s.split('<div className="overflow-x-auto"><table').length - 1).toBe(tables);
+    expect(s).not.toContain('<table');
+    expect(s).toContain('<ResponsiveTable');
   });
-  it('the sticky Save bar sits above the mobile tab bar below md', () => {
-    expect(src('SettingsShell.tsx')).toMatch(/sticky bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\][^"]*md:bottom-0/);
+  it('the sticky Save bar sits above the mobile tab bar only when it is on', () => {
+    expect(src('SettingsShell.tsx')).toContain('settings-bar-sticky');
+    expect(readFileSync(new URL('../../styles/index.css', import.meta.url), 'utf8')).toContain(':root[data-tabbar] .settings-bar-sticky');
   });
 });

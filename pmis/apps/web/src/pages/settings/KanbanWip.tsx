@@ -1,3 +1,4 @@
+import { ResponsiveTable } from '@/components/ResponsiveTable';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useSettingsPageBar } from './SettingsShell';
@@ -40,7 +41,7 @@ function KanbanWipForm({ cur }: { cur: NonNullable<ReturnType<typeof useKanbanWi
     <section className="card space-y-3 p-4" data-testid="page-kanban-wip">
       <h2 className="font-bold">{t('board.wip_title')}</h2>
       <p className="text-sm text-mute">{t('board.wip_note')}</p>
-      <div className="overflow-x-auto"><table className="text-sm">
+      <ResponsiveTable className="text-sm">
         <thead><tr><th className="pe-4 text-start">{t('board.wip_column')}</th><th className="text-start">{t('board.wip_limit_label')}</th></tr></thead>
         <tbody>
           {cur.columns.map((c) => (
@@ -54,7 +55,7 @@ function KanbanWipForm({ cur }: { cur: NonNullable<ReturnType<typeof useKanbanWi
             </tr>
           ))}
         </tbody>
-      </table></div>
+      </ResponsiveTable>
       {invalid && <p role="alert" className="text-sm text-lateInk" data-testid="wip-error">{t('board.wip_range', { min: MIN, max: MAX })}</p>}
       <p className="text-xs text-mute" data-testid="wip-updated">
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
