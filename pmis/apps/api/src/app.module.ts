@@ -339,10 +339,6 @@ import { EntityLocksService } from './entity-locks/entity-locks.service';
 
 import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
-import { EntityKindsController } from './relations/entity-kinds.controller';
-import { EntityKindsService } from './relations/entity-kinds.service';
-import { LinkTypesController } from './relations/link-types.controller';
-import { LinkTypesService } from './relations/link-types.service';
 import { RollupsController } from './relations/rollups.controller';
 import { RollupsService } from './relations/rollups.service';
 
