@@ -37,7 +37,6 @@ const applyStatus = (party: string, item: string, status: OnboardingState, note:
   if (i < 0) onb.push(row); else onb[i] = row;
   return true;
 };
-export const resetCompanies = () => { types = TYPES0.map((t) => ({ ...t })); typesVersion = 7; contacts = []; docs = []; };
 const isAdmin = () => viewer()?.key === 'pm';
 const now = () => new Date().toISOString();
 const status = (exp: string | null, lead: number) => {
