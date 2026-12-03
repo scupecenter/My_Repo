@@ -287,6 +287,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
+2026-11-29 (0.15.921, migration 1671, FR-1): `entity_kinds` is the one catalogue of the kinds that links, watches, labels and the related panel point at (`entity_ref(kind, id)` resolves one record as the caller). `watches.entity_type` and `user_label_links.kind` reference it. Settings > Registers > Entity kinds edits names, active flag and order.
 
 **Search over scanned files (N-090).** The exact and the typo-tolerant document-content match both read `document_texts` rows with status `done` or `ocr`. The OCR itself is the `documents.ocr` job (setting off by default); search only reads its text, region and module rules unchanged.
 
@@ -335,5 +336,3 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Save warnings (1626, L7).** While an order (Procurement or Dismantle) is typed, the form shows the conflicts it would meet later (`GET /registers/{key}/save-warnings`, `register_save_warnings()`): team not allowed for the scope, no active contract for the scope on the order date, an expired permit on the site. They reuse the rules of the save and the gates, are read only and never block. Spec: `docs/specs/l7-save-warnings.md`.
 
-2026-11-29 (0.15.921, migration 1671, FR-1): `entity_kinds` is the one catalogue of the kinds that links, watches, labels and the related panel point at (`entity_ref(kind, id)` resolves one record as the caller). `watches.entity_type` and `user_label_links.kind` reference it. Settings > Registers > Entity kinds edits names, active flag and order.
-2026-11-29 (0.15.922, migration 1672, FR-2): `record_links` mirrors every Register links field (register_record to register_record, type `register_field`, source `register_links`) into one store, kept in step by triggers on `register_records` and `register_links`; `GET /record-links?kind&id` reads both directions. Other link sources (foreign keys, ids in JSON, per-feature tables) join as `link_types` rows in later changes.
