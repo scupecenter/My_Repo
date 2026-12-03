@@ -22,4 +22,10 @@ describe('region ids are not hard-coded', () => {
     expect(sql).not.toMatch(/'region_id'\)::numeric NOT BETWEEN 1 AND 7/);
     expect(read('../prisma/migrations/4182_capacity_region_ids/migration.sql')).toBe(sql);
   });
+  it('the dashboard share link region is checked against the regions table and the mirror is identical', () => {
+    const sql = read('../../../db/sql/4183_share_link_region_ids.sql');
+    expect(sql).toContain('FROM public.regions r WHERE r.id');
+    expect(sql).not.toContain('[1-7]');
+    expect(read('../prisma/migrations/4183_share_link_region_ids/migration.sql')).toBe(sql);
+  });
 });
