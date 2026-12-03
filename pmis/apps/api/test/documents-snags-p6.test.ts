@@ -9,6 +9,10 @@ import { Api, adminApi, sleep, startApp } from './helpers';
 import { G, post, recPath, regCell } from './reg-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
 
+/** A counter, not a random draw: two calls in one file can never get the same suffix. */
+let seqNo = 0;
+const nextSeq = (): string => String(++seqNo).padStart(4, '0');
+
 /**
  * Work package P6 of the owner answers of 2026-11-04 (migration 0056, contract 0.12.4): Q195, Q199 (storage, see also storage-protection.test.ts), Q226
  * (see documents-registers-snags.test.ts), Q227 one requirement per purpose, Q228 slots on global records, Q229 new versions and documents, Q230 the
@@ -273,7 +277,7 @@ describe('Q232: the EXIF tolerance setting and pending evidence', () => {
 // --------------------------------------------------------------------------------------------------------------------------------- Q234
 describe('Q234 / Q103: the Quality snag record and the QC snag are one work item', () => {
   const newRec = async (who: Actor, siteId: string, data: Record<string, unknown>) => {
-    const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: 'snag', data: { record_code: `SN-${U}-${randomBytes(2).toString('hex')}`, description: 'Grout missing at base', severity: 'Major', ...data } });
+    const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: 'snag', data: { record_code: `SN-${U}-${nextSeq()}`, description: 'Grout missing at base', severity: 'Major', ...data } });
     expect(r.status).toBe(201);
     return r.body as { id: string; entity_id: string; version: number };
   };
@@ -498,7 +502,7 @@ describe('Q260: the Quality register Severity list mirrors the snag severities',
 
     // a record typed with a name or in lower case is stored as the code; an unknown text is refused
     const { e, site } = await team();
-    const mk = (severity: string) => e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'snag', data: { record_code: `SV-${U}-${randomBytes(2).toString('hex')}`, description: 'Loose cover', severity, stage: 'CW QC' } });
+    const mk = (severity: string) => e.api.call('post', recPath('quality'), { site_id: site.id, record_type: 'snag', data: { record_code: `SV-${U}-${nextSeq()}`, description: 'Loose cover', severity, stage: 'CW QC' } });
     const typed = await mk('critical');
     expect(typed.status).toBe(201);
     expect(typed.body.data.severity).toBe('CRITICAL');
@@ -572,7 +576,7 @@ describe('Q265: accepting pending evidence needs step-up, rejecting does not', (
 
 describe('Q267: a System Admin cancels an approved Quality snag record entered by mistake', () => {
   const newRec = async (who: Actor, siteId: string, data: Record<string, unknown> = {}) => {
-    const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: 'snag', data: { record_code: `CX-${U}-${randomBytes(2).toString('hex')}`, description: 'Entered by mistake', severity: 'MAJOR', stage: 'CW QC', ...data } });
+    const r = await who.api.call('post', recPath('quality'), { site_id: siteId, record_type: 'snag', data: { record_code: `CX-${U}-${nextSeq()}`, description: 'Entered by mistake', severity: 'MAJOR', stage: 'CW QC', ...data } });
     expect(r.status).toBe(201);
     return r.body as { id: string; entity_id: string; version: number };
   };

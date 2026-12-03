@@ -5,6 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeUser, startApp, superDb } from './helpers';
 import { actor, addAssignment, makeSite, makeTask, Site } from './wf-helpers';
 
+/** A counter, not a random draw: two calls in one file can never get the same suffix. */
+let seqNo = 0;
+const nextSeq = (): string => String(++seqNo).padStart(4, '0');
+
 /** Site Master grid rows (0.15.21, F15, migration 0104): visibility, filters, sort, paging, the Master values and a 1000-site performance bound. */
 const PREFIX = `S360${randomBytes(3).toString('hex').toUpperCase()}`;
 let app: NestExpressApplication;
@@ -173,7 +177,7 @@ describe('GET /site-master/{menu}/rows: the page and its values', () => {
 
 describe('performance: one page of 1000 sites stays under 2 seconds', () => {
   it('reads the first page and a sorted page on a synthetic 1000-site register', async () => {
-    const PERF = `PERF${randomBytes(2).toString('hex').toUpperCase()}`;
+    const PERF = `PERF${nextSeq()}`;
     await db.query(`INSERT INTO sites (site_code, name, region_id, workflow_version_id, project_phase, delivery_batch, delivery_scenario, overall_status, current_milestone, updated_at)
       SELECT $1 || lpad(g::text, 4, '0'), 'Synthetic site ' || g, 1 + (g % 7), (SELECT id FROM workflow_definitions WHERE version = 1),
              'Phase ' || (g % 3), 'Batch ' || (g % 5), 'new_build', 'in_progress', 'Site Release', now()
@@ -203,7 +207,7 @@ describe('performance: one page of 1000 sites stays under 2 seconds', () => {
 describe('GET /site-master/{menu}/rows: the calc columns of the procurement and GECOL registers (0107)', () => {
   it('reads the contractor of the first active CW order (AJ, AK) and the GECOL status (BW), and filters by contractor', async () => {
     const s = await site(1);
-    const name = `${PREFIX}-CON-${randomBytes(2).toString('hex')}`;
+    const name = `${PREFIX}-CON-${nextSeq()}`;
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name])).rows[0].id as string;
     const team = (await db.query(`INSERT INTO external_teams (party_id, name) VALUES ($1, $2) RETURNING id`, [party, `${name} team`])).rows[0].id as string;
     const other = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [`${name}-X`])).rows[0].id as string;
@@ -247,7 +251,7 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
 
   it('hides the procurement and GECOL values, and the contractor filter, from a user without their module view', async () => {
     const s = await site(1);
-    const name = `${PREFIX}-HID-${randomBytes(2).toString('hex')}`;
+    const name = `${PREFIX}-HID-${nextSeq()}`;
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name])).rows[0].id as string;
     await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id) VALUES ($1, 1, 'CW', 'issued', $2)`, [s.id, party]);
     const a = await actor(app, db, { regions: [1], grants: [['sites', 'view']] });
