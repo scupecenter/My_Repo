@@ -31,3 +31,7 @@ export const Who = ({ a }: { a?: PersonLike | null }) =>
 export const valueText = (v: unknown): string => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 export const stamp = (iso?: string | null) => (iso ? new Date(iso).toISOString().replace('T', ' ').slice(0, 19) : '—');
+
+/** The name shown for a changed field. A link added or removed (audit action record_link_*, field `link`, LH-17) has no field definition, so it gets a fixed label. */
+export const changeLabel = (c: { action?: string; field: string; field_label_en: string; field_label_ar: string }, ar: boolean, link: string): string =>
+  c.field === 'link' && (c.action ?? '').startsWith('record_link_') ? link : (ar ? c.field_label_ar : c.field_label_en) || c.field;

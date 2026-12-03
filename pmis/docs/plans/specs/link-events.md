@@ -1,0 +1,13 @@
+# Link events in History (LH-17, R3-32)
+
+Problem: making or removing a link between two records showed in the History of the record that holds the link field (as a field change) but not in the History of the record on the other end, and a link made by any other source would show nowhere.
+
+Design (migration 1084, additive, no permission change):
+- `record_links_sync()` is now a diff: it deletes only the links no longer wanted and inserts only new ones (`record_links_wanted()` is the select it used before). An unchanged link is never touched, so no false event.
+- `record_link_audit()` (AFTER INSERT / DELETE on `record_links`) writes `record_link_added` / `record_link_removed` through `log_audit_write` for BOTH ends: entity type = the kind of that end, entity id = its id, field `link`, value `"<other record label> (<link type>, outgoing|incoming)"`. The existing audit trigger turns it into a field change, so the History tabs (Activity list and field diff) show it with who, when, and the old and new value. Same reader rule as every field change: only people who may read the Audit Log.
+- Skipped without a signed-in actor and while seeding (migrations, backfill, data reset).
+- Web: History shows the field as "Link" (EN) / "رابط" (AR); nothing else changes.
+
+Rollout: applies to every link in `record_links`, so every link source (today the register link fields; each new source is a `link_types` row and gets events with no code) and every kind of record whose History reads field changes (register records, tasks, sites, companies, snags, documents, warehouse items). Not applicable: the "who changed it" of the field on the record that holds the link field is still logged by the normal register audit (two lines for that end, one for the field and one for the link; accepted, they say different things).
+Privacy: the other end is described by its label only when the writer could read it (`entity_ref` as the caller); otherwise by its kind.
+Visibility: each end's audit row carries the module key of ITS OWN kind, derived by `audit_log_fill` (register records: the module of the register, resolved through the current version row; other kinds: the map in `logs.audit.entity_modules`). The scoped History and Audit Log readers filter on that key and region as before, so an event is visible only to a reader who has the right on the module of the record whose History shows it. A kind with no module in the map stays visible to full readers only (safe default). No grant, policy or reader change. The routing keys `register` and `entity_id` are added to `logs.field_changes.ignore_keys` so they never show as field changes.
