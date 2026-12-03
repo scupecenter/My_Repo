@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P10, migration 1074): one Compare with period for all dashboard cards. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_compare_all). Display only.
@@ -39,8 +40,8 @@ export function DashCompareAllSettings() {
       <FieldErr errs={errs} path="/sections/dash_compare_all/all_cards" />
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="dca-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="dca-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          <Button type="button" className="btn-accent" data-testid="dca-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
+          <Button type="button" data-testid="dca-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="dca-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (

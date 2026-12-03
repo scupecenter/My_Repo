@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P12, migration 1071): the one number format of the dashboard (thousands separator, digit style). Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_number_format). Display only.
@@ -39,8 +40,8 @@ export function DashNumberFormatSettings() {
       <FieldErr errs={errs} path="/sections/dash_number_format/grouping" />
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="dnf-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="dnf-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          <Button type="button" className="btn-accent" data-testid="dnf-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</Button>
+          <Button type="button" data-testid="dnf-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</Button>
         </div>
       ) : <p className="text-sm text-mute" data-testid="dnf-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
