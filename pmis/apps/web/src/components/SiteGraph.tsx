@@ -16,7 +16,7 @@ export function SiteGraph({ siteId }: { siteId: string }) {
     <section aria-label={t('graph.title')} data-testid="site-graph" className="my-3 space-y-2 text-sm">
       <button type="button" className="btn" data-testid="site-graph-open" aria-expanded={open} onClick={() => setOpen(!open)}>{t('graph.title')}</button>
       {open && q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
-      {open && q.isError && <p className="text-mute">{t('graph.error')}</p>}
+      {open && q.isError && <p role="alert" className="text-mute">{t('graph.error')}</p>}
       {open && d && d.companies.length === 0 && d.orders.length === 0 && <p className="text-mute" data-testid="site-graph-empty">{t('graph.empty')}</p>}
       {open && d && d.companies.length > 0 && (
         <div data-testid="site-graph-companies"><div className="text-mute">{t('graph.companies')}</div>

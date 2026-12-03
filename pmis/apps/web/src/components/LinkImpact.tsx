@@ -21,7 +21,7 @@ export function LinkImpact({ registerKey, entityId }: { registerKey: string; ent
         <button type="button" className="btn" data-testid="impact-to" onClick={() => setDir('to')}>{t('impact.to')}</button>
       </div>
       {dir && q.isLoading && <p className="text-mute">{t('common.loading')}</p>}
-      {dir && q.isError && <p className="text-mute">{t('impact.error')}</p>}
+      {dir && q.isError && <p role="alert" className="text-mute">{t('impact.error')}</p>}
       {d && (
         <div data-testid="impact-result">
           {d.nodes.length === 0 ? <p className="text-mute" data-testid="impact-empty">{t('impact.empty')}</p> : (
