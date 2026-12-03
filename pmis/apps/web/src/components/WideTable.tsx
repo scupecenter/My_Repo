@@ -176,7 +176,7 @@ export function WideTable<R extends WideTableRow>({
                                 );
                               }
                               if (kind === 'boolean') {
-                                return <input {...common} type="checkbox" className="h-4 w-4" checked={editing.draft === 'true'} onChange={(e) => setEditing({ ...editing, draft: e.target.checked ? 'true' : 'false', error: null })} onKeyDown={keys} />;
+                                return <PlainInput type="yes_no" code={common['data-testid']} value={editing.draft === 'true' ? 'true' : ''} onChange={(nv) => setEditing({ ...editing, draft: nv === 'true' ? 'true' : 'false', error: null })} disabled={editing.pending} extra={{ autoFocus: true, 'aria-label': c.header, 'aria-invalid': editing.error ? true : undefined, testid: common['data-testid'], 'data-input': kind, className: 'h-4 w-4', onKeyDown: keys }} />;
                               }
                               return kind === 'date'
                                 ? <DateInput {...common} picker={false} className="input h-7 w-36 px-1 py-0 text-xs" value={editing.draft} onChange={(e) => setEditing({ ...editing, draft: e.target.value, error: null })} onKeyDown={keys} />
