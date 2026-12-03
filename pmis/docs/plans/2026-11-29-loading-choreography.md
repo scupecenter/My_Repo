@@ -4,3 +4,5 @@ Content-shaped skeletons (`LoadingSkeleton shape` rows, table, cards, form; Stan
 
 Applies: Shell (every screen), States.tsx skeleton, StandardTable, and 140 buttons across 68 files that already disabled themselves while pending. Remaining: skeleton shapes in screens that still render their own loading text (follow-up batches with the table conversion); stagger for cards (with MO-5).
 Not applied: the Field PWA shell and large virtualised lists (no cost on them).
+
+Follow-up (this stack): the 34 screens and panels that rendered a bare loading paragraph (35 places) now render `LoadingSkeleton` (form shape in Settings pages, rows elsewhere). Kept as text on purpose: the loading text that is a dialog title (`RegisterDrawer`, `TaskDrawer`, read by screen readers as the title) and the inline value in the site map card. A source scan test (`lib/loadingNoBareText.test.ts`) keeps a bare loading paragraph from coming back.

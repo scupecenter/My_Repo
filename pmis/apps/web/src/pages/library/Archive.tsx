@@ -20,6 +20,7 @@ import { Tip } from '@/components/Tip';
 import { StateChip } from '@/components/TableKit';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
 import type { ColDef } from '@/lib/tablePrefs';
+import { LoadingSkeleton } from '@/components/States';
 
 /** The colour of a lifecycle status (green is kept for "approved", the completed state). */
 export const STATUS_TONE: Record<LibraryDocStatus, string> = {
@@ -94,7 +95,7 @@ function FilePreview({ row, onClose }: { row: LibraryArchiveRow; onClose: () => 
           <Dialog.Description className="sr-only">{t('lib.preview_file')}</Dialog.Description>
           {!ok ? <p className="text-sm text-mute">{t('lib.no_preview')}</p> : err ? <p className="text-sm text-lateInk">{err}</p> : url
             ? (row.mime_type === 'application/pdf' ? <iframe title={row.file_name ?? ''} sandbox="" src={url} className="h-[75vh] w-full rounded border border-line" /> : <img src={url} alt={row.file_name ?? ''} className="mx-auto max-h-[75vh]" />)
-            : <p className="text-sm text-mute">{t('common.loading')}</p>}
+            : <LoadingSkeleton shape="rows" rows={3} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
