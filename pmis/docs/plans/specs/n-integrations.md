@@ -18,8 +18,9 @@ Status: DRAFT SPEC, no code. Requested via Main (N list, 2026-11-29). Status che
 
 ## N-094 Connectors: Slack and Teams, SMS, calendars, map link
 - Map link: done in this PR (a `geo:` link on the site identity panel).
-- Slack and Teams: an incoming webhook URL per channel stored in the vault, used by the existing outbound webhook mechanism (#496); the text is the in-app notice only. Question: which channels and which notice kinds.
-- SMS and calendars: as N-063 and N-087.
+- Slack and Teams: built in this PR as the destination kind `chat` of the outbound engine (contract 0.15.2773, migration 2773). Safest default, as released by the owner: the URL of the incoming webhook is stored encrypted (the URL is the secret; same key and authenticated data as a webhook secret) and the list shows only the host. Hosts accepted: hooks.slack.com, *.webhook.office.com, *.logic.azure.com, *.environment.api.powerplatform.com. Notice kinds: `approval_due` and `sla_escalation` only (the database refuses any other kind on a chat destination, and no other destination kind may list them). The message is `{text: <in-app notice title>}`: no link, id or body. Same switch, export lock, queue, retries, delivery log and audit as #496. No table, permission key, role or grant change.
+- Still open for the owner: other notice kinds, per-channel routing, a link in the message.
+- SMS and calendars: not built; as N-063 and N-087.
 
 ## Not decided by this spec (needs the owner)
 Providers, costs, which notice kinds leave the app, the sync write-back rule, the email-in register and approver.
