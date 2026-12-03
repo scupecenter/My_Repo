@@ -32,8 +32,8 @@ function GeoChips({ it }: { it: MediaItem }) {
   const g = it.geo;
   return (
     <>
-      {it.media_kind === 'panorama' && <span className="chip bg-accentSoft text-accentText" data-testid="media-kind" data-media-kind="panorama"><RotateCw size={11} aria-hidden /> {t('media.kind_panorama')}</span>}
-      {it.media_kind === 'drone' && <span className="chip bg-accentSoft text-accentText" data-testid="media-kind" data-media-kind="drone"><Plane size={11} aria-hidden /> {t('media.kind_drone')}</span>}
+      {it.media_kind === 'panorama' && <StatusChip tone="accent" data-testid="media-kind" data-media-kind="panorama"><RotateCw size={11} aria-hidden /> {t('media.kind_panorama')}</StatusChip>}
+      {it.media_kind === 'drone' && <StatusChip tone="accent" data-testid="media-kind" data-media-kind="drone"><Plane size={11} aria-hidden /> {t('media.kind_drone')}</StatusChip>}
       {g?.far && g.distance_m != null && <StatusChip tone="late" data-testid="media-far" title={t('media.far_from_site', { distance: fmtDistance(g.distance_m) })}><TriangleAlert size={11} aria-hidden /> {fmtDistance(g.distance_m)}</StatusChip>}
     </>
   );
