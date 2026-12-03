@@ -1265,6 +1265,8 @@
     "tab_active": "المستخدمون",
     "tab_invitations": "الدعوات",
     "count": "{{count}} مستخدم",
+    "count_of": "عرض {{count}} من {{total}} مستخدماً",
+    "load_more": "عرض المزيد",
     "tab_more": "المزيد",
     "tab_deleted": "المحذوفون",
     "deactivate": "تعطيل",

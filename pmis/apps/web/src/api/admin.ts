@@ -10,6 +10,13 @@ const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.
 
 export const useUsers = (f: { q: string; status: string; role_id: string; filter?: string }) =>
   useQuery({ queryKey: key('users', f), queryFn: () => api.get<Page<User>>('/users', { query: { ...f, limit: 200 } }) });
+/** The Users screen: 200 people per page and a cursor, so a list longer than one page is never cut off silently. */
+export const useUsersPaged = (f: { q: string; status: string; role_id: string; filter?: string }) =>
+  useInfiniteQuery({
+    queryKey: key('users', 'paged', f), initialPageParam: '',
+    queryFn: ({ pageParam }) => api.get<Page<User>>('/users', { query: { ...f, limit: 200, cursor: pageParam || undefined } }),
+    getNextPageParam: (last) => last.page.next_cursor ?? undefined,
+  });
 export const useUser = (id: string) => useQuery({ queryKey: key('user', id), queryFn: () => api.get<UserDetail>(`/users/${id}`) });
 export interface EffectiveAccess { user_id: string; effective: { grants: { module_key: string; action: string; region_ids: 'all' | number[] }[]; nav: string[] }; assignments: Assignment[] }
 /** N-040: the final result of role + profile + regions + modules for one person (read-only). */
