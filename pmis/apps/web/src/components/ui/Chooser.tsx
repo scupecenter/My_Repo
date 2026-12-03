@@ -63,12 +63,13 @@ export function Chooser(p: ChooserProps) {
   const needle = q.trim().toLowerCase();
   const typedEnough = !remote || needle.length >= minQuery;
   const rows = useMemo(() => {
+    void rv; // recents live in storage: a pick bumps rv so they are read again
     if (!typedEnough) return [] as (ChooserOption & { section?: string })[];
     let list = remote || !needle ? options : options.filter((o) => `${o.label} ${o.search ?? ''} ${o.hint ?? ''}`.toLowerCase().includes(needle));
     const rec = !needle ? readRecents(p.recentsKey).map((id) => list.find((o) => o.id === id)).filter((o): o is ChooserOption => !!o) : [];
     if (rec.length) list = [...rec.map((o) => ({ ...o, group: t('ui.recent') })), ...list.filter((o) => !rec.some((r) => r.id === o.id))];
     return list.map((o) => ({ ...o, section: o.group }));
-  }, [options, needle, remote, typedEnough, p.recentsKey, t]);
+  }, [options, needle, remote, typedEnough, p.recentsKey, rv, t]);
   const canCreate = !!p.onCreate && needle.length > 0 && !options.some((o) => o.label.toLowerCase() === needle);
   const sig = `${open}|${selected.map((s) => s.id).join(',')}|${rows.map((o) => o.id).join(',')}`;
   const active = nav && nav.k === sig ? nav.i : Math.max(0, rows.findIndex((o) => chosen.has(o.id)));
