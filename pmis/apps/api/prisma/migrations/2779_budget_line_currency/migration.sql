@@ -62,10 +62,10 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/budgets/lines/' || i || '/ref', 'invalid', 'An existing site or contractor.')));
     END IF;
     rf := lower(rf);
-    IF (sc || ':' || rf) = ANY (seen) THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/budgets/lines/' || i || '/ref', 'duplicate', 'One line per site or contractor.')));
+    IF (sc || ':' || rf || ':' || coalesce(nullif(btrim(ln ->> 'currency'), ''), '')) = ANY (seen) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/budgets/lines/' || i || '/ref', 'duplicate', 'One line per site or contractor and currency.')));
     END IF;
-    seen := seen || (sc || ':' || rf);
+    seen := seen || (sc || ':' || rf || ':' || coalesce(nullif(btrim(ln ->> 'currency'), ''), ''));
     IF jsonb_typeof(ln -> 'planned') IS DISTINCT FROM 'number' OR (ln ->> 'planned')::numeric < 0 OR (ln ->> 'planned')::numeric > 1000000000000 THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/budgets/lines/' || i || '/planned', 'out_of_range', 'A number from 0 to 1e12.')));
     END IF;
