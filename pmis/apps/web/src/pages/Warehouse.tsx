@@ -485,15 +485,14 @@ function StockLots() {
     <section className="card mt-3 p-3" data-testid="wh-lots">
       <h2 className="mb-1 font-semibold" title={t('whlots.stock_hint')}>{t('whlots.stock_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('whlots.stock_note')}</p>
-      <div className="overflow-x-auto"><table className="w-full text-sm">
-        <thead><tr className="text-start text-mute"><th className="text-start">{t('wh.code')}</th><th className="text-start">{t('whlots.lot')}</th><th className="text-start">{t('whlots.expiry')}</th><th className="text-end">{t('wh.on_hand')}</th><th className="text-end">{t('wh.reserved')}</th><th className="text-end">{t('wh.available')}</th></tr></thead>
-        <tbody>{d.items.map((l) => (
-          <tr key={`${l.item_id}|${l.lot_no}|${l.expiry_date ?? ''}`} data-testid={`wh-lot-${l.item_code}-${l.lot_no}`}>
-            <td><b className="mono">{l.item_code}</b> {l.item_name}</td><td className="mono">{l.lot_no}</td>
-            <td className="mono" data-testid={`wh-lot-${l.item_code}-${l.lot_no}-expiry`}>{l.expiry_date ?? t('whlots.no_expiry')}{l.expiry_date && l.expiry_date < today && <span className="chip ms-2 bg-lateBg text-lateInk">{t('whlots.expired')}</span>}{l.expiry_date && l.expiry_date >= today && l.expiry_date <= soon && <span className="chip ms-2 bg-waitBg text-waitInk">{t('whlots.soon')}</span>}</td>
-            <td className="text-end">{l.on_hand.toLocaleString(i18n.language)}</td><td className="text-end">{l.reserved.toLocaleString(i18n.language)}</td><td className="text-end">{l.available.toLocaleString(i18n.language)}</td>
-          </tr>))}</tbody>
-      </table></div>
+      <StandardTable<(typeof d.items)[number]> screen="warehouse-lots" testid="wh-lots-table" rows={d.items} rowId={(l) => `${l.item_id}|${l.lot_no}|${l.expiry_date ?? ''}`} rowTestId={(l) => `wh-lot-${l.item_code}-${l.lot_no}`} exportName="warehouse-lots" noun="items" cols={[
+        { id: 'code', label: t('wh.code'), w: 220, cell: (l) => <><b className="mono">{l.item_code}</b> {l.item_name}</>, text: (l) => `${l.item_code} ${l.item_name}` },
+        { id: 'lot', label: t('whlots.lot'), w: 130, cell: (l) => <span className="mono">{l.lot_no}</span>, text: (l) => l.lot_no },
+        { id: 'expiry', label: t('whlots.expiry'), w: 200, multi: true, cell: (l) => <span className="mono" data-testid={`wh-lot-${l.item_code}-${l.lot_no}-expiry`}>{l.expiry_date ?? t('whlots.no_expiry')}{l.expiry_date && l.expiry_date < today && <span className="chip ms-2 bg-lateBg text-lateInk">{t('whlots.expired')}</span>}{l.expiry_date && l.expiry_date >= today && l.expiry_date <= soon && <span className="chip ms-2 bg-waitBg text-waitInk">{t('whlots.soon')}</span>}</span>, text: (l) => l.expiry_date ?? t('whlots.no_expiry') },
+        { id: 'on_hand', label: t('wh.on_hand'), w: 110, cell: (l) => <span className="block text-end">{l.on_hand.toLocaleString(i18n.language)}</span>, text: (l) => l.on_hand.toLocaleString(i18n.language) },
+        { id: 'reserved', label: t('wh.reserved'), w: 110, cell: (l) => <span className="block text-end">{l.reserved.toLocaleString(i18n.language)}</span>, text: (l) => l.reserved.toLocaleString(i18n.language) },
+        { id: 'available', label: t('wh.available'), w: 110, cell: (l) => <span className="block text-end">{l.available.toLocaleString(i18n.language)}</span>, text: (l) => l.available.toLocaleString(i18n.language) },
+      ]} />
     </section>
   );
 }
@@ -599,30 +598,22 @@ function GateLog() {
   const [vehicle, setVehicle] = useState('');
   const [driver, setDriver] = useState('');
   const siteDocs = (posted.data?.items ?? []).filter((m) => !!m.site_id);
+  const rows = list.data?.items ?? [];
   return (
     <div className="space-y-3" data-testid="wh-gate">
       <div className="flex items-center gap-2">
         <p className="text-sm text-mute">{t('wh.gate_note')}</p>
         <button type="button" className="btn btn-accent ms-auto" data-testid="wh-gate-add" onClick={() => setOpen(true)}><Plus size={14} />{t('wh.gate_add')}</button>
       </div>
-      {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
-        <table className="w-full text-sm" data-testid="wh-gate-table">
-          <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>
-          <tbody>
-            {(list.data?.items ?? []).map((g) => (
-              <tr key={g.id} className="border-b border-line" data-testid={`wh-gate-${g.id}`}>
-                <td className="py-1">{new Date(g.passed_at).toLocaleString()}</td>
-                <td className="mono">{g.doc_no ?? '—'}</td>
-                <td>{g.site_code ?? '—'}</td>
-                <td><span className={`chip ${g.direction === 'in' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'}`}>{t(`wh.gate_${g.direction}`)}</span></td>
-                <td>{g.vehicle ?? '—'}</td>
-                <td>{g.driver ?? '—'}</td>
-              </tr>
-            ))}
-            {(list.data?.items ?? []).length === 0 && <tr><td colSpan={6} className="py-3 text-center text-mute" data-testid="wh-gate-empty">{t('wh.gate_empty')}</td></tr>}
-          </tbody>
-        </table>
-      )}
+      <StandardTable<(typeof rows)[number]> screen="warehouse-gate" testid="wh-gate-table" rows={rows} rowId={(g) => g.id} rowTestId={(g) => `wh-gate-${g.id}`}
+        loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.gate_empty')} exportName="warehouse-gate-log" noun="entries" cols={[
+        { id: 'when', label: t('wh.gate_when'), w: 180, cell: (g) => new Date(g.passed_at).toLocaleString(), text: (g) => new Date(g.passed_at).toLocaleString() },
+        { id: 'doc', label: t('wh.doc_no'), w: 130, cell: (g) => <span className="mono">{g.doc_no ?? '—'}</span>, text: (g) => g.doc_no ?? '—' },
+        { id: 'site', label: t('wh.site'), w: 110, cell: (g) => g.site_code ?? '—', text: (g) => g.site_code ?? '—' },
+        { id: 'dir', label: t('wh.gate_direction'), w: 110, cell: (g) => <span className={`chip ${g.direction === 'in' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'}`}>{t(`wh.gate_${g.direction}`)}</span>, text: (g) => t(`wh.gate_${g.direction}`) },
+        { id: 'vehicle', label: t('wh.gate_vehicle'), w: 120, cell: (g) => g.vehicle ?? '—', text: (g) => g.vehicle ?? '—' },
+        { id: 'driver', label: t('wh.gate_driver'), w: 120, cell: (g) => g.driver ?? '—', text: (g) => g.driver ?? '—' },
+      ]} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
           onSubmit={() => add.mutate({ movement_id: mv, direction: dir, ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}), ...(driver.trim() ? { driver: driver.trim() } : {}) }, { onSuccess: () => { setOpen(false); setMv(''); setVehicle(''); setDriver(''); } })}>
@@ -661,21 +652,13 @@ function Demand() {
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
         <>
           <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
-          <table className="w-full text-sm" data-testid="wh-demand-table">
-            <thead><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
-            <tbody>
-              {q.data!.items.map((g) => (
-                <tr key={`${g.need_unit}|${g.need_group}`} className="border-b border-line" data-testid={`wh-demand-${g.need_group}`}>
-                  <td className="py-1">{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</td>
-                  <td>{g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group}</td>
-                  <td className="text-end font-semibold">{g.needed}</td>
-                  <td className={`text-end ${g.short > 0 ? 'font-semibold text-lateInk' : ''}`}>{g.short}</td>
-                  <td className="text-end">{g.sites}</td>
-                </tr>
-              ))}
-              {q.data!.items.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-mute" data-testid="wh-demand-empty">{t('wh.demand_empty')}</td></tr>}
-            </tbody>
-          </table>
+          <StandardTable<(typeof q.data.items)[number]> screen="warehouse-demand" testid="wh-demand-table" rows={q.data!.items} rowId={(g) => `${g.need_unit}|${g.need_group}`} rowTestId={(g) => `wh-demand-${g.need_group}`} empty={t('wh.demand_empty')} exportName="warehouse-demand" noun="items" cols={[
+            { id: 'unit', label: t('wh.demand_unit'), w: 140, multi: true, cell: (g) => <>{g.need_unit}{g.pending && <span className="chip ms-1 bg-waitBg text-waitInk" data-testid={`wh-demand-pending-${g.need_group}`}>{t('wh.demand_pending')}</span>}</>, text: (g) => g.need_unit },
+            { id: 'item', label: t('wh.demand_item'), w: 240, cell: (g) => g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group, text: (g) => g.item ? `${g.item.item_code} - ${g.item.item_name}` : g.need_group },
+            { id: 'needed', label: t('wh.demand_needed'), w: 110, cell: (g) => <span className="block text-end font-semibold">{g.needed}</span>, text: (g) => String(g.needed) },
+            { id: 'short', label: t('wh.demand_short'), w: 110, cell: (g) => <span className={`block text-end ${g.short > 0 ? 'font-semibold text-lateInk' : ''}`}>{g.short}</span>, text: (g) => String(g.short) },
+            { id: 'sites', label: t('wh.demand_sites_col'), w: 100, cell: (g) => <span className="block text-end">{g.sites}</span>, text: (g) => String(g.sites) },
+          ]} />
         </>
       )}
     </div>
