@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 
 type Ops = DashboardOps | undefined;
 type Scorecard = NonNullable<NonNullable<Ops>["contractor_scorecard"]>;
@@ -107,36 +108,15 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
           </div>
           {s.worst && s.worst.length > 0 && (
             <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
-            <table className="w-full text-sm" data-testid="dash-scorecard-worst">
-              <thead className="text-mute">
-                <tr>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_party")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_type")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_level")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_delay")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_snags")}</th>
-                  <th className="p-1 text-start">{t("dash.ops.scorecard_col_quality")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.worst.map((w) => (
-                  <tr key={w.party_id} className="border-t border-line">
-                    <td className="p-1" data-testid={`dash-scorecard-worst-${w.name}`}>
-                      {w.name}
-                    </td>
-                    <td className="p-1">{w.type}</td>
-                    <td className="p-1">
-                      <span className={`chip ${TONE[w.level]}`} data-level={w.level}>
-                        {t(`dash.ops.scorecard_level_${w.level}`)}
-                      </span>
-                    </td>
-                    <td className="p-1 tnum">{w.delay_days}</td>
-                    <td className="p-1 tnum">{w.snags_overdue}</td>
-                    <td className="p-1 tnum">{w.quality_failed}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <StandardTable screen="dash-scorecard-worst" testid="dash-scorecard-worst" cols={([
+              { id: 'party', label: t("dash.ops.scorecard_col_party"), w: 200, cell: (w) => <span data-testid={`dash-scorecard-worst-${w.name}`}>{w.name}</span>, text: (w) => w.name },
+              { id: 'type', label: t("dash.ops.scorecard_col_type"), w: 110, cell: (w) => <>{w.type}</>, text: (w) => w.type },
+              { id: 'level', label: t("dash.ops.scorecard_col_level"), w: 100, cell: (w) => <span className={`chip ${TONE[w.level]}`} data-level={w.level}>{t(`dash.ops.scorecard_level_${w.level}`)}</span>, text: (w) => t(`dash.ops.scorecard_level_${w.level}`) },
+              { id: 'delay', label: t("dash.ops.scorecard_col_delay"), w: 100, cell: (w) => <span className="tnum">{w.delay_days}</span>, text: (w) => String(w.delay_days) },
+              { id: 'snags', label: t("dash.ops.scorecard_col_snags"), w: 90, cell: (w) => <span className="tnum">{w.snags_overdue}</span>, text: (w) => String(w.snags_overdue) },
+              { id: 'quality', label: t("dash.ops.scorecard_col_quality"), w: 110, cell: (w) => <span className="tnum">{w.quality_failed}</span>, text: (w) => String(w.quality_failed) },
+            ] as StdCol<NonNullable<typeof s>['worst'][number]>[])} rows={s.worst} rowId={(w) => w.party_id}
+              empty={t("dash.ops.scorecard_empty")} exportName="dash-scorecard-worst" noun="records" />
             </div>
           )}
         </div>

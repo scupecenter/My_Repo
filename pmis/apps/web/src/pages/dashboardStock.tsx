@@ -5,6 +5,7 @@ import { useDashboardWarehouseStock } from "@/api/dashboard";
 import { useRegions } from "@/api/sites";
 import { ApiError } from "@/api/client";
 import { tripoliToday } from "@/lib/today";
+import { StandardTable, type StdCol } from "@/components/StandardTable";
 import { Card, num } from "./dashboardBits";
 
 const PERIODS = [7, 30, 90] as const;
@@ -25,6 +26,7 @@ export function WarehouseStockCard() {
   const q = useDashboardWarehouseStock(from, to);
   const regions = useRegions();
   if (q.error instanceof ApiError && q.error.status === 403) return null;
+  const groups = (q.data?.groups ?? []).map((g, i) => ({ ...g, i }));
   const regionName = (id: number) => {
     const r = regions.data?.find((x) => x.id === id);
     return (ar && r?.name_ar ? r.name_ar : r?.name_en) ?? `#${id}`;
@@ -57,42 +59,23 @@ export function WarehouseStockCard() {
             ))}
           </div>
           <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
-            <table className="w-full text-sm" data-testid="dash-stock-table">
-              <thead>
-                <tr className="text-xs text-mute">
-                  <th className="py-1 pe-2 text-start font-medium">{t("dash.stock.col_group")}</th>
-                  {(["received", "issued", "returned", "on_hand", "available"] as const).map((k) => (
-                    <th key={k} className="px-2 text-end font-medium" title={t(`dash.stock.hint_${k}`)}>{t(`dash.stock.col_${k}`)}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {q.data.groups.map((g, i) => (
-                  <Fragment key={g.group}>
-                    <tr className="cursor-pointer border-t border-line" data-testid={`dash-stock-row-${i}`} onClick={() => setOpen(open === g.group ? null : g.group)}>
-                      <td className="py-1 pe-2">
-                        {g.group}
-                        {g.mixed_units && <span className="ms-1 text-xs text-mute" title={t("dash.stock.mixed_hint")} data-testid={`dash-stock-mixed-${i}`}>({t("dash.stock.mixed")})</span>}
-                      </td>
-                      <td className="px-2 text-end tnum">{num(g.received)}</td>
-                      <td className="px-2 text-end tnum">{num(g.issued)}</td>
-                      <td className="px-2 text-end tnum">{num(g.returned)}</td>
-                      <td className="px-2 text-end tnum">{num(g.on_hand)}</td>
-                      <td className="px-2 text-end tnum">{num(g.available)}</td>
-                    </tr>
-                    {open === g.group && (
-                      <tr data-testid={`dash-stock-regions-${i}`}>
-                        <td colSpan={6} className="pb-2 ps-4 text-xs text-mute">
-                          {g.by_region.length === 0
-                            ? t("dash.stock.no_regions")
-                            : g.by_region.map((r) => `${regionName(r.region_id)}: ${t("dash.stock.col_issued")} ${num(r.issued)}, ${t("dash.stock.col_returned")} ${num(r.returned)}`).join(" · ")}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
+            <StandardTable screen="dash-stock" testid="dash-stock-table" cols={([
+              { id: 'group', label: t("dash.stock.col_group"), w: 220, cell: (g) => <>{g.group}{g.mixed_units && <span className="ms-1 text-xs text-mute" title={t("dash.stock.mixed_hint")} data-testid={`dash-stock-mixed-${g.i}`}>({t("dash.stock.mixed")})</span>}</>, text: (g) => g.group },
+              { id: 'received', label: t("dash.stock.col_received"), w: 100, cell: (g) => <span className="block text-end tnum">{num(g.received)}</span>, text: (g) => String(g.received) },
+              { id: 'issued', label: t("dash.stock.col_issued"), w: 100, cell: (g) => <span className="block text-end tnum">{num(g.issued)}</span>, text: (g) => String(g.issued) },
+              { id: 'returned', label: t("dash.stock.col_returned"), w: 100, cell: (g) => <span className="block text-end tnum">{num(g.returned)}</span>, text: (g) => String(g.returned) },
+              { id: 'on_hand', label: t("dash.stock.col_on_hand"), w: 100, cell: (g) => <span className="block text-end tnum">{num(g.on_hand)}</span>, text: (g) => String(g.on_hand) },
+              { id: 'available', label: t("dash.stock.col_available"), w: 100, cell: (g) => <span className="block text-end tnum">{num(g.available)}</span>, text: (g) => String(g.available) },
+            ] as StdCol<(typeof groups)[number]>[])} rows={groups} rowId={(g) => g.group} rowTestId={(g) => `dash-stock-row-${g.i}`}
+              onOpen={(g) => setOpen(open === g.group ? null : g.group)} activeId={open}
+              rowExpand={(g) => open === g.group ? (
+                <div data-testid={`dash-stock-regions-${g.i}`} className="border-b border-line bg-card px-2 pb-2 ps-4 text-xs text-mute">
+                  {g.by_region.length === 0
+                    ? t("dash.stock.no_regions")
+                    : g.by_region.map((r) => `${regionName(r.region_id)}: ${t("dash.stock.col_issued")} ${num(r.issued)}, ${t("dash.stock.col_returned")} ${num(r.returned)}`).join(" · ")}
+                </div>
+              ) : null}
+              empty={t("dash.stock.empty")} exportName="dash-stock" noun="records" />
           </div>
           <p className="mt-2 text-xs text-mute" data-testid="dash-stock-basis">{t("dash.stock.basis", { from: q.data.from, to: q.data.to })}</p>
         </>
