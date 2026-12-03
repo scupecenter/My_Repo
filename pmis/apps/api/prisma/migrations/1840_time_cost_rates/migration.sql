@@ -1,5 +1,5 @@
--- 1057_time_cost_rates (contract 0.15.1062): hourly rates per role, and the labor cost of time entries per site as TOTALS only.
--- Mirror: apps/api/prisma/migrations/1057_time_cost_rates/migration.sql (kept byte-identical). Needs 0830 (time tracking).
+-- 1840_time_cost_rates (contract 0.15.1062): hourly rates per role, and the labor cost of time entries per site as TOTALS only.
+-- Mirror: apps/api/prisma/migrations/1840_time_cost_rates/migration.sql (kept byte-identical). Needs 1452 (ENG-12 time tracking: time_entries).
 --
 -- Additive:
 --   1. Setting finance.rates = {"rates": [{"role": "<roles.code>", "hourly": n, "active": true|false}]}, read by finance_rates_json() (System Admin or a delegate
@@ -7,14 +7,14 @@
 --      exists, hourly 0 to 1e6. A row is switched off with active = false, never deleted by the system. The currency is the one of finance.budgets.
 --   2. time_cost_by_site(sites, from, to): hours x rate per site, totals only. No row carries a person, a task, a date or a note. A person is priced by the role of
 --      their primary role assignment held now (else the first active assignment by role code); hours of a person without an active rate are returned as
---      unpriced_hours, never guessed. The caller needs the Invoices view (its regions bound the sites). Only finished entries count (minutes is set, is_active).
+--      unpriced_hours, never guessed. The caller needs the Invoices view (its regions bound the sites). Entries of time_entries (1452) count, minutes 1..1440.
 --   3. The one policy change: time_entries is under FORCE row level security and its policy lets a person read only their own rows. The totals function runs as
 --      pmis_definer, so a second SELECT policy admits that role only (current_user). Every other reader (the app role, a person, an admin) still sees only the own rows,
---      and the existing functions of 0830 still filter by the actor themselves. Nothing else about time data is readable by anyone else.
+--      and the existing functions of 1452 still filter by the actor themselves. Nothing else about time data is readable by anyone else.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('finance.rates', '{"rates": []}'::json, 'Hourly rate per role, to price time entries (1057). Changed in Settings, Finance hub.', now())
+VALUES ('finance.rates', '{"rates": []}'::json, 'Hourly rate per role, to price time entries (1840). Changed in Settings, Finance hub.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION finance_rates_json() RETURNS jsonb
@@ -66,7 +66,7 @@ BEGIN
   END LOOP;
   clean := jsonb_build_object('rates', clean_rates);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('finance.rates', clean, 'Hourly rate per role (1057).', now())
+  VALUES ('finance.rates', clean, 'Hourly rate per role (1840).', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'finance.rates' FOR UPDATE;
   cur := public.finance_rates_json();
@@ -121,9 +121,9 @@ BEGIN
     SELECT t.site_id, te.minutes / 60.0 AS hours, rt.hourly
     FROM public.time_entries te
     JOIN public.task_instances t ON t.id = te.task_id
-    LEFT JOIN prole p ON p.user_id = te.user_id
+    LEFT JOIN prole p ON p.user_id = te.person_id
     LEFT JOIN rates rt ON rt.role_code = p.role_code
-    WHERE te.is_active AND te.minutes IS NOT NULL AND te.work_date BETWEEN p_from AND p_to
+    WHERE te.task_id IS NOT NULL AND te.day BETWEEN p_from AND p_to
       AND t.site_id = ANY (p_sites) AND (regs IS NULL OR t.region_id = ANY (regs)))
   SELECT coalesce(jsonb_agg(jsonb_build_object('site_id', g.site_id, 'hours', round(g.h, 2), 'cost', round(g.c, 2), 'unpriced_hours', round(g.u, 2)) ORDER BY g.site_id), '[]'::jsonb)
     INTO res

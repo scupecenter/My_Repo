@@ -23,7 +23,6 @@ The system models the standard telecom site-delivery pipeline:
 
 ## Key Features
 
-- **Time tracking**: a timer on a task and a weekly timesheet of your own time, off until a System Admin turns it on in Settings > Workflow (EN/AR). Plan `pmis/docs/plans/2026-11-29-time-tracking.md`.
 - **Workflow engine** with a three-level approval chain on every task, SLA calendars, deadline gates, and escalation.
 - **Regional, row-level security**: every query is filtered by the user's regions and role directly in the database.
 - **Document management**: typed, versioned documents with per-type rules (formats, sizes, photo evidence requirements), immutable file history, withdraw-not-delete semantics, and encrypted, virus-scanned file storage.

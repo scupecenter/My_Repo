@@ -147,7 +147,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/finance-hub/budget'],
   ['get', '/settings/finance-budgets'],
   ['put', '/settings/finance-budgets'],
-  // Migration 1057: hourly rate per role
+  // Migration 1840: hourly rate per role
   ['get', '/settings/finance-rates'],
   ['put', '/settings/finance-rates'],
   // Migration 0592: custom registers (apps/api: custom-registers)
@@ -658,6 +658,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
   ['get', '/tasks/:task_id/checklist'],
+  // Contract 0.15.1452: time tracking (ENG-12)
+  ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/tasks/:task_id/checklist/:item_id'],
@@ -902,14 +904,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/tasks.ics'],
   ['get', '/settings/comment-threads'],
   ['put', '/settings/comment-threads'],
-  ['get', '/settings/time-tracking'],
-  ['put', '/settings/time-tracking'],
-  ['get', '/time-entries'],
-  ['post', '/time-entries'],
-  ['post', '/time-entries/start'],
-  ['post', '/time-entries/stop'],
-  ['patch', '/time-entries/:id'],
-  ['post', '/time-entries/:id/void'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).
   ['get', '/exports/parts'],
   ['post', '/exports/master'],

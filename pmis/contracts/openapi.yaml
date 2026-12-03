@@ -57,16 +57,15 @@ info:
     - 0.15.1066 (2026-11-30): FINAL-H1, the finance of each order. Additive, no migration. `GET /finance-hub/orders` (budget, committed, invoiced and net advances per Procurement order, remaining and flags; derived, read only, null without the Procurement register). Shown inside the Finance controls card of the Finance hub, where each row opens a new invoice or advance for the order with the order and the open amount filled (screen only, no endpoint change).
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1062 (2026-11-29): G-4, cost baseline vs committed vs invoiced vs forecast (migration 1062, mirror `db/sql/1062_finance_cost_view.sql`). Additive: `GET /finance-hub/summary` gains `cost` (derived from the contract_boq and invoices registers, no new table); the `finance_hub` section of ui.features gains the widget `cost` and `cost_budget` (budget per package).
-    - 0.15.1062 (2026-11-29): hourly rate per role (`GET`/`PUT /settings/finance-rates`, setting finance.rates, System Admin or settings delegate, reason, If-Match, audited) and the labor cost of time entries per site as totals only (`labor_hours`, `labor_cost`, `labor_unpriced_hours`, `labor_included` of the budget report; migration 1057, mirror `db/sql/1057_time_cost_rates.sql`). One policy added on time_entries for the owner role of the totals function. Additive.
+    - 0.15.1062 (2026-11-29): hourly rate per role (`GET`/`PUT /settings/finance-rates`, setting finance.rates, System Admin or settings delegate, reason, If-Match, audited) and the labor cost of time entries per site as totals only (`labor_hours`, `labor_cost`, `labor_unpriced_hours`, `labor_included` of the budget report; migration 1840, mirror `db/sql/1840_time_cost_rates.sql`). One policy added on time_entries for the owner role of the totals function. Additive.
     - 0.15.1061 (2026-11-29): a budget line can carry a category from the editable list BudgetCategory (migration 1056, mirror `db/sql/1056_budget_category.sql`); the budget report shows it per line and totals `by_category`. Additive.
     - 0.15.1060 (2026-11-29): tools and equipment items have a purchase cost, currency and date, and an invoice can name the item it paid for (`invoices.equipment_id`, a declared register link; migration 1055, mirror `db/sql/1055_equipment_cost.sql`). The budget report lists `equipment` with purchase cost, linked invoices and total. Additive.
     - 0.15.1059 (2026-11-29): the Procurement register has the order value (po_value, po_currency; migration 1054, mirror `db/sql/1054_po_value.sql`) and the budget report shows the committed cost per site and per contractor or supplier (`committed`, `committed_other_currency`, `committed_included`). Additive.
     - 0.15.1058 (2026-11-29): the contract record of the Contractors register has a typed value (migration 1053, mirror `db/sql/1053_contract_value.sql`). Additive. Register fields `contract_value` (number) and `contract_currency` (list `Currency`, editable in Settings, Lists), the same two columns on `external_party_contracts` copied on approval; `GET /finance-hub/budget` party lines gain `contract_value` and `contract_other_currency`. No permission change.
-    - 0.15.1057 (2026-11-29): the progress behind the earned value of a site budget line now comes from the Project Status weight tree (`dash_project_status` grouped by site) instead of the share of approved tasks. Same fields on `GET /finance-hub/budget`; no migration, no new setting, no permission change.
+    - 0.15.1840 (2026-11-29): the progress behind the earned value of a site budget line now comes from the Project Status weight tree (`dash_project_status` grouped by site) instead of the share of approved tasks. Same fields on `GET /finance-hub/budget`; no migration, no new setting, no permission change.
     - 0.15.1056 (2026-11-29): the actual cost of a site budget line is invoices plus (disbursed minus returned advances). Additive fields `invoiced` and `advances` on the report lines and `advances_included` on the report (`GET /finance-hub/budget`); no migration, no new setting, no permission change (advances count only for a caller who reads the Advances register).
     - 0.15.1055 (2026-11-29): the CPI card of the dashboard (migration 1052, mirror `db/sql/1052_dash_ops_cpi.sql`). Additive. One card code, `ops_cpi`, joins the card catalogue of Settings, Screens, Dashboard; the data is the existing `GET /finance-hub/budget`. No route, schema or permission change.
     - 0.15.1054 (2026-11-29): the SPI and CPI labels are editable (migration 1051, mirror `db/sql/1051_dash_index_texts.sql`). Additive. `GET /settings/dashboard/index-texts` (`getIndexTexts`, `dashboard.view`) and `PUT /settings/dashboard/index-texts` (`setIndexTexts`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_index_texts_update`): the new setting `dashboard.index_texts` holds the two band edges (default 0.95 and 1.05) and the label and one-line explanation wording for SPI and CPI in English and Arabic. An empty text means the built-in wording. 422 `invalid`, `invalid_order`, `unknown_key`. No new table.
-    - 0.15.830 (2026-11-29): time tracking (N-056, migration 0830, mirror `db/sql/830_time_tracking.sql`). `GET`/`PUT /settings/time-tracking` (off by default; System Admin, reason, step-up, If-Match, audited `time_tracking_update`), and the caller's own entries: `GET /time-entries?from&to`, `POST /time-entries` (manual), `POST /time-entries/start`, `POST /time-entries/stop`, `PATCH /time-entries/{id}`, `POST /time-entries/{id}/void`. Additive; nobody reads another person's time; entries are hidden, never deleted.
     - 0.15.594 (2026-11-28): Earned Value on the budget lines (no migration, no new endpoint). `GET /finance-hub/budget` lines gain `progress_pct`, `ev`, `cpi`, `eac`, `vac` (site lines: progress = approved share of the milestone-counting tasks of the site, EV = planned x progress, CPI = EV / actual, EAC = planned / CPI, VAC = planned - EAC; null where a figure cannot be computed, and always null on a contractor line). Read only.
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
 
@@ -501,6 +500,8 @@ security:
   - cookieAuth: []
     csrfHeader: []
 tags:
+  - name: time
+    description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
   - name: messages
     description: "Threads between an employee and their direct manager; a System Admin may write to anyone (ADR 0013)."
   - name: announcements
@@ -10487,7 +10488,7 @@ paths:
       tags: [settings]
       operationId: getFinanceRates
       summary: Hourly rate per role (0.15.1062)
-      description: 0.15.1062 (migration 1057). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+      description: 0.15.1062 (migration 1840). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
       responses:
         '200':
           description: The rates.
@@ -10503,7 +10504,7 @@ paths:
       operationId: setFinanceRates
       summary: Save the hourly rates (reason, If-Match, audited)
       description: |
-        0.15.1062 (migration 1057). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
+        0.15.1062 (migration 1840). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
       x-db-path: admin_set_finance_rates
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -16743,6 +16744,63 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /time/week:
+    get:
+      tags: [time]
+      operationId: getTimeWeek
+      summary: My timesheet week (0.15.1452, ENG-12)
+      description: 0.15.1452. The signed-in person's entries for the week that starts on `start` (YYYY-MM-DD), the tasks they can log on, and the week state (`open`, `submitted`, `approved`, `returned`). 404 while Settings > Screens > Time tracking is off.
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: The week., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/entries:
+    put:
+      tags: [time]
+      operationId: putTimeEntry
+      summary: Set the minutes of one task and day (0.15.1452, ENG-12)
+      description: 0.15.1452. `minutes` 0 removes the entry. 422 over the daily maximum or without a required note; 409 `week_locked` once the week is submitted or approved.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [task_id, day, minutes], properties: {task_id: {type: string, format: uuid}, day: {type: string, format: date}, minutes: {type: integer, minimum: 0, maximum: 1440}, note: {type: string, maxLength: 200}, billable: {type: boolean}}}}}}
+      responses:
+        '200': {description: The entry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/week/submit:
+    post:
+      tags: [time]
+      operationId: submitTimeWeek
+      summary: Submit the week (0.15.1452, ENG-12)
+      description: 0.15.1452. Locks the week for the person; 422 `empty_week` with no entries. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [week_start], properties: {week_start: {type: string, format: date}}}}}}
+      responses:
+        '200': {description: The week., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/week/decide:
+    post:
+      tags: [time]
+      operationId: decideTimeWeek
+      summary: Approve or return a submitted week (0.15.1452, ENG-12)
+      description: 0.15.1452. Needs approvals.approve in every region the entries touch. A return needs a note. Not for your own week. Writes an audit row.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [person_id, week_start, approve], properties: {person_id: {type: string, format: uuid}, week_start: {type: string, format: date}, approve: {type: boolean}, note: {type: string, maxLength: 500}}}}}}
+      responses:
+        '200': {description: Decided., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /time/team:
+    get:
+      tags: [time]
+      operationId: getTimeTeam
+      summary: Submitted weeks of other people you may see (0.15.1452, ENG-12)
+      description: 0.15.1452. Rows follow row level security (the grant `time.view` in the region of the entries empty without it).
+      responses:
+        '200': {description: The weeks., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/start-checklist:
     get:
       tags: [settings]
@@ -24064,185 +24122,6 @@ paths:
         '204': {description: Open again.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-  /settings/time-tracking:
-    get:
-      tags: [time-tracking]
-      operationId: getTimeTrackingSettings
-      summary: The time tracking settings (0.15.830)
-      description: Every signed-in user reads them. `can_edit` is true for a System Admin only. Time tracking is off until an admin turns it on.
-      x-db-path: time_tracking_state
-      responses:
-        '200':
-          description: The settings.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TimeTrackingSettings'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [time-tracking]
-      operationId: setTimeTrackingSettings
-      summary: Change the time tracking settings (System Admin, reason, step-up, If-Match, audited) (0.15.830)
-      description: System Admin only (403 `action_forbidden` otherwise). 422 for a value out of range. Saving what is already in force is 409 `invalid_transition`. Audited `time_tracking_update`.
-      x-step-up: true
-      x-db-path: admin_set_time_tracking
-      parameters:
-        - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TimeTrackingSettingsInput'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TimeTrackingSettings'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /time-entries:
-    get:
-      tags: [time-tracking]
-      operationId: listTimeEntries
-      summary: The caller's own time entries in a period, plus a running timer (0.15.830)
-      description: At most 100 days (422 otherwise), 1000 entries. Only the caller's own entries are ever returned.
-      x-db-path: time_list
-      parameters:
-        - {name: from, in: query, required: true, schema: {type: string, format: date}}
-        - {name: to, in: query, required: true, schema: {type: string, format: date}}
-      responses:
-        '200':
-          description: Entries, newest first.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items: {type: array, items: {$ref: '#/components/schemas/TimeEntry'}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-    post:
-      tags: [time-tracking]
-      operationId: addTimeEntry
-      summary: Add time by hand (0.15.830)
-      description: 404 when the task is not visible to the caller. 409 `invalid_transition` while time tracking is off. 422 for a date outside the edit window or a day above the daily maximum.
-      x-db-path: time_add
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TimeEntryInput'}
-      responses:
-        '201':
-          description: The entry.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TimeEntry'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /time-entries/start:
-    post:
-      tags: [time-tracking]
-      operationId: startTimeEntry
-      summary: Start the timer on a task (0.15.830)
-      description: One timer per person (409 `invalid_transition` when one is running). A person presses the button; nothing starts it.
-      x-db-path: time_start
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/TimeEntryStartInput'}
-      responses:
-        '201':
-          description: The running entry.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TimeEntry'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /time-entries/stop:
-    post:
-      tags: [time-tracking]
-      operationId: stopTimeEntry
-      summary: Stop the running timer (0.15.830)
-      description: The minutes are rounded up (at least 1) and never above the daily maximum. 404 when no timer is running.
-      x-db-path: time_stop
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                note: {type: string, maxLength: 200}
-      responses:
-        '200':
-          description: The finished entry.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TimeEntry'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /time-entries/{id}:
-    patch:
-      tags: [time-tracking]
-      operationId: updateTimeEntry
-      summary: Change the minutes or note of the caller's own entry (0.15.830)
-      x-db-path: time_update
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [minutes]
-              additionalProperties: false
-              properties:
-                minutes: {type: integer, minimum: 1, maximum: 1440}
-                note: {type: string, maxLength: 200}
-      responses:
-        '200':
-          description: The entry.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TimeEntry'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /time-entries/{id}/void:
-    post:
-      tags: [time-tracking]
-      operationId: voidTimeEntry
-      summary: Hide the caller's own entry (never deleted) (0.15.830)
-      x-db-path: time_void
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200':
-          description: The hidden entry.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TimeEntry'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
   /plan-freezes:
     get:
       tags: [reports]
@@ -25684,58 +25563,6 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
-    TimeEntry:
-      type: object
-      description: '0.15.830. One time entry of the caller.'
-      required: [id, task_id, work_date, started_at, ended_at, minutes, note, source, running]
-      properties:
-        id: {type: string, format: uuid}
-        task_id: {type: string, format: uuid}
-        work_date: {type: string, format: date}
-        started_at: {type: [string, 'null'], format: date-time}
-        ended_at: {type: [string, 'null'], format: date-time}
-        minutes: {type: [integer, 'null'], description: Null while the timer runs.}
-        note: {type: string, maxLength: 200}
-        source: {type: string, enum: [timer, manual]}
-        running: {type: boolean}
-    TimeEntryInput:
-      type: object
-      required: [task_id, work_date, minutes]
-      additionalProperties: false
-      properties:
-        task_id: {type: string, format: uuid}
-        work_date: {type: string, format: date}
-        minutes: {type: integer, minimum: 1, maximum: 1440}
-        note: {type: string, maxLength: 200}
-    TimeEntryStartInput:
-      type: object
-      required: [task_id, work_date]
-      additionalProperties: false
-      properties:
-        task_id: {type: string, format: uuid}
-        work_date: {type: string, format: date}
-        note: {type: string, maxLength: 200}
-    TimeTrackingSettings:
-      type: object
-      description: '0.15.830. The setting `time.tracking` (migration 0830).'
-      required: [enabled, edit_days, max_day_minutes, version, can_edit]
-      properties:
-        enabled: {type: boolean}
-        edit_days: {type: integer, minimum: 1, maximum: 90}
-        max_day_minutes: {type: integer, minimum: 60, maximum: 1440}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
-        version: {type: integer, description: The ETag value.}
-        can_edit: {type: boolean, description: A System Admin only.}
-    TimeTrackingSettingsInput:
-      allOf:
-        - $ref: '#/components/schemas/WithReason'
-        - type: object
-          required: [enabled, edit_days, max_day_minutes]
-          properties:
-            enabled: {type: boolean}
-            edit_days: {type: integer, minimum: 1, maximum: 90}
-            max_day_minutes: {type: integer, minimum: 60, maximum: 1440}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
@@ -31141,7 +30968,7 @@ components:
         contract_other_currency: { type: integer, description: '0.15.1058. Party lines only: the number of active contracts with a value in another currency (not converted, not in contract_value).' }
         invoiced: { type: number, description: '0.15.1056. The invoices part of the actual cost (current invoices that are not Cancelled).' }
         advances: { type: number, description: '0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register.' }
-        progress_pct: { type: [number, 'null'], description: '0.15.594, source changed in 0.15.1057. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights.' }
+        progress_pct: { type: [number, 'null'], description: '0.15.594, source changed in 0.15.1840. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights.' }
         ev: { type: [number, 'null'], description: '0.15.594. Earned value = planned x progress. null when progress is null.' }
         cpi: { type: [number, 'null'], description: '0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown.' }
         eac: { type: [number, 'null'], description: '0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero.' }
@@ -33321,12 +33148,6 @@ components:
         home_region: {type: [string, 'null']}
         driver_user_id: {type: [string, 'null'], format: uuid}
         driver_name: {type: [string, 'null']}
-    FieldTripBlockers:
-      type: object
-      description: '1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked.'
-      properties:
-        procurement: {type: boolean}
-        access: {type: boolean}
     FieldTripKindStatus:
       type: object
       properties:
@@ -33337,7 +33158,6 @@ components:
     FieldTripStatus:
       type: object
       properties:
-        blockers: {$ref: '#/components/schemas/FieldTripBlockers'}
         vehicle: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
         advance: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
         letter: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
@@ -33379,6 +33199,12 @@ components:
         label: {type: string}
         state: {type: string}
         amount: {type: [number, 'null'], description: 'The advance balance; null for bookings and for a caller who may not see amounts.'}
+    FieldTripBlockers:
+      type: object
+      description: '1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked.'
+      properties:
+        procurement: {type: boolean}
+        access: {type: boolean}
     AssignmentReadiness:
       type: object
       required: [entity_id, readiness, approved, vehicle, advance, open_advances_after_close, bookings, advances]

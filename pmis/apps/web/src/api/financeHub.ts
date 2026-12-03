@@ -52,7 +52,7 @@ export const useSetFinanceBudgets = () => {
   });
 };
 
-/** 1057: the hourly rate per role (Settings, Finance hub). */
+/** 1840: the hourly rate per role (Settings, Finance hub). */
 export const useFinanceRates = () => useQuery({ queryKey: ['financeRates'], retry: false, queryFn: () => api.get<FinanceRatesSetting>('/settings/finance-rates') });
 export const useSetFinanceRates = () => {
   const qc = useQueryClient();

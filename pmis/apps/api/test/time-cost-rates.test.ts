@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, makeTask, newRole } from './wf-helpers';
 
-/** Migration 1057: the rates setting, the totals function, and the one policy on time_entries. */
+/** Migration 1840: the rates setting, the totals function, and the one policy on time_entries. */
 let db: PgClient;
 let adminId: string;
 let userId: string;
@@ -16,7 +16,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('hourly rates and labor totals (1057)', () => {
+describe('hourly rates and labor totals (1840)', () => {
   it('has the setting, the three functions and the definer-only policy', async () => {
     const s = await db.query("SELECT 1 FROM settings WHERE key = 'finance.rates'");
     expect(s.rowCount).toBe(1);
@@ -68,7 +68,7 @@ describe('hourly rates and labor totals (1057)', () => {
       task = await makeTask(db, s, 'A1', 'entry');
       for (const [u, m] of [[a, 90], [b, 30], [adminId, 60]] as [string, number][]) {
         await db.query(
-          `INSERT INTO time_entries (user_id, task_id, work_date, minutes, source) VALUES ($1, $2, current_date, $3, 'manual')`,
+          `INSERT INTO time_entries (person_id, task_id, region_id, day, minutes) VALUES ($1, $2, 5, current_date, $3)`,
           [u, task, m],
         );
       }
@@ -84,9 +84,9 @@ describe('hourly rates and labor totals (1057)', () => {
         await appDb.query('BEGIN');
         try {
           await beginAs(appDb, who);
-          const r = await appDb.query('SELECT user_id FROM time_entries WHERE task_id = $1', [task]);
+          const r = await appDb.query('SELECT person_id FROM time_entries WHERE task_id = $1', [task]);
           expect(r.rowCount).toBe(n);
-          expect(r.rows.every((x) => x.user_id === who)).toBe(true);
+          expect(r.rows.every((x) => x.person_id === who)).toBe(true);
         } finally {
           await appDb.query('ROLLBACK');
         }

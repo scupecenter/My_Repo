@@ -408,7 +408,7 @@ describe('hybrid mode list', () => {
       'GET /warehouse/gate-log', 'POST /warehouse/gate-log', 'GET /warehouse/demand', 'GET /warehouse/movements', 'POST /warehouse/movements',
       'GET /warehouse/movements/:id', 'POST /warehouse/movements/:id/cancel', 'GET /as-built/items', 'POST /as-built/items',
       'GET /as-built/items/:id', 'PATCH /as-built/items/:id', 'POST /tasks/:id/overrides', 'POST /overrides/:override_id/revert', 'GET /me/tasks',
-      'GET /me/day', 'GET /me/tasks.ics', 'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /settings/time-tracking', 'PUT /settings/time-tracking', 'GET /time-entries', 'POST /time-entries', 'POST /time-entries/start', 'POST /time-entries/stop', 'PATCH /time-entries/:id', 'POST /time-entries/:id/void', 'GET /exports/parts',
+      'GET /me/day', 'GET /me/tasks.ics', 'GET /settings/comment-threads', 'PUT /settings/comment-threads', 'GET /time/week', 'PUT /time/entries', 'POST /time/week/submit', 'POST /time/week/decide', 'GET /time/team', 'GET /exports/parts',
       'POST /exports/master', 'GET /exports/master', 'GET /exports/master/:id/download', 'GET /exports/schedules', 'PUT /exports/schedules',
       'DELETE /exports/schedules/:id', 'GET /exports/unattended', 'PUT /exports/unattended', 'GET /settings/dlp', 'POST /settings/dlp/versions',
       'GET /settings/table-display', 'PUT /settings/table-display', 'GET /settings/ui-features', 'PUT /settings/ui-features',

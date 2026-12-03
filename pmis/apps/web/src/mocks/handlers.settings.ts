@@ -25,6 +25,8 @@ const C = () => db().cfg;
 /** W8 (0.15.64): the defaults of the Display menu, the seed look until an admin saves them. */
 const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true }, version: 0 } as TableDisplaySetting);
 /** 0.15.102: the interface features, the seed until an admin saves them. */
+/** One saved ui.features section (for the handlers of other screens that read a setting). */
+export const getUiFeaturesSection = (name: string): unknown => (UF().sections as unknown as Record<string, unknown>)[name];
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
@@ -656,91 +658,7 @@ const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
 const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
   revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
 
-/** 0.15.830: time tracking, in memory. Off by default; the entries are the signed-in person's own. */
-const timeCfg: { enabled: boolean; edit_days: number; max_day_minutes: number; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
-  { enabled: false, edit_days: 14, max_day_minutes: 960, version: 1, updated_at: null, updated_by: null };
-type TimeRow = { id: string; task_id: string; work_date: string; started_at: string | null; ended_at: string | null; minutes: number | null; note: string; source: 'timer' | 'manual'; running: boolean; hidden: boolean };
-const timeRows: TimeRow[] = [];
-const timeView = (r: TimeRow) => { const x: Partial<TimeRow> = { ...r }; delete x.hidden; return x; };
-const timeCfgView = () => ({ ...timeCfg, can_edit: isAdmin() });
-const dayIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
-const timeRunning = () => timeRows.find((r) => r.running && !r.hidden);
-const dayUsed = (d: string, except?: string) => timeRows.filter((r) => !r.hidden && r.work_date === d && r.id !== except).reduce((a, r) => a + (r.minutes ?? 0), 0);
-const timeGate = () => (timeCfg.enabled ? null : problem(409, 'invalid_transition', 'Time tracking is off.'));
-const newTimeId = () => `00000000-0000-4000-8000-${String(timeRows.length + 1).padStart(12, '0')}`;
 export const settingsHandlers = [
-  http.get(`${B}/settings/time-tracking`, () => { const g = guard(); if (g) return g; const j = timeCfgView(); return HttpResponse.json(j, tag(j.version)); }),
-  http.put(`${B}/settings/time-tracking`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = await body<{ enabled?: unknown; edit_days?: unknown; max_day_minutes?: unknown; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'edit_days', 'max_day_minutes', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
-    if (!Number.isInteger(b.edit_days) || (b.edit_days as number) < 1 || (b.edit_days as number) > 90) errs.push({ path: '/edit_days', code: 'out_of_range' });
-    if (!Number.isInteger(b.max_day_minutes) || (b.max_day_minutes as number) < 60 || (b.max_day_minutes as number) > 1440) errs.push({ path: '/max_day_minutes', code: 'out_of_range' });
-    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
-    if (errs.length) return fields(...errs);
-    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
-    const p = ver(request, timeCfg.version); if (p) return p;
-    if (!stepUpValid()) return stepUp();
-    if (timeCfg.enabled === b.enabled && timeCfg.edit_days === b.edit_days && timeCfg.max_day_minutes === b.max_day_minutes) return problem(409, 'invalid_transition', 'These are already the time tracking settings in force.');
-    const v = viewer()!;
-    Object.assign(timeCfg, { enabled: b.enabled as boolean, edit_days: b.edit_days as number, max_day_minutes: b.max_day_minutes as number, version: timeCfg.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
-    const j = timeCfgView();
-    return HttpResponse.json(j, tag(j.version));
-  }),
-  http.get(`${B}/time-entries`, ({ request }) => {
-    const g = guard(); if (g) return g;
-    const u = new URL(request.url); const from = u.searchParams.get('from') ?? '', to = u.searchParams.get('to') ?? '';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) return fields({ path: '/from', code: 'invalid' });
-    return HttpResponse.json({ items: timeRows.filter((r) => !r.hidden && (r.running || (r.work_date >= from && r.work_date <= to))).map(timeView).reverse() });
-  }),
-  http.post(`${B}/time-entries/start`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const b = await body<{ task_id?: string; work_date?: string; note?: string }>(request);
-    const off = timeGate(); if (off) return off;
-    if (!b.task_id || !b.work_date) return fields({ path: '/task_id', code: 'required' });
-    if (timeRunning()) return problem(409, 'invalid_transition', 'A timer is already running. Stop it first.');
-    const r: TimeRow = { id: newTimeId(), task_id: b.task_id, work_date: b.work_date, started_at: new Date().toISOString(), ended_at: null, minutes: null, note: (b.note ?? '').trim(), source: 'timer', running: true, hidden: false };
-    timeRows.push(r);
-    return HttpResponse.json(timeView(r), { status: 201 });
-  }),
-  http.post(`${B}/time-entries/stop`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const b = await body<{ note?: string }>(request);
-    const r = timeRunning(); if (!r) return problem(404, 'not_found', 'No timer is running.');
-    const mins = Math.min(timeCfg.max_day_minutes, Math.max(1, Math.ceil((Date.now() - new Date(r.started_at as string).getTime()) / 60000)));
-    Object.assign(r, { ended_at: new Date().toISOString(), minutes: mins, running: false, note: (b.note ?? '').trim() || r.note });
-    return HttpResponse.json(timeView(r));
-  }),
-  http.post(`${B}/time-entries`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    const b = await body<{ task_id?: string; work_date?: string; minutes?: unknown; note?: string }>(request);
-    const off = timeGate(); if (off) return off;
-    if (!b.task_id || !b.work_date || !Number.isInteger(b.minutes) || (b.minutes as number) < 1 || (b.minutes as number) > 1440) return fields({ path: '/minutes', code: 'out_of_range' });
-    if (b.work_date > dayIso()) return fields({ path: '/work_date', code: 'future' });
-    if (dayUsed(b.work_date) + (b.minutes as number) > timeCfg.max_day_minutes) return fields({ path: '/minutes', code: 'day_full' });
-    const r: TimeRow = { id: newTimeId(), task_id: b.task_id, work_date: b.work_date, started_at: null, ended_at: null, minutes: b.minutes as number, note: (b.note ?? '').trim(), source: 'manual', running: false, hidden: false };
-    timeRows.push(r);
-    return HttpResponse.json(timeView(r), { status: 201 });
-  }),
-  http.patch(`${B}/time-entries/:id`, async ({ request, params }) => {
-    const g = guard(); if (g) return g;
-    const b = await body<{ minutes?: unknown; note?: string }>(request);
-    const r = timeRows.find((x) => x.id === params.id && !x.hidden); if (!r) return problem(404, 'not_found', 'The entry does not exist.');
-    if (r.running) return problem(409, 'invalid_transition', 'Stop the timer first.');
-    if (!Number.isInteger(b.minutes) || (b.minutes as number) < 1 || (b.minutes as number) > 1440) return fields({ path: '/minutes', code: 'out_of_range' });
-    if (dayUsed(r.work_date, r.id) + (b.minutes as number) > timeCfg.max_day_minutes) return fields({ path: '/minutes', code: 'day_full' });
-    Object.assign(r, { minutes: b.minutes as number, note: (b.note ?? '').trim() });
-    return HttpResponse.json(timeView(r));
-  }),
-  http.post(`${B}/time-entries/:id/void`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    const r = timeRows.find((x) => x.id === params.id && !x.hidden); if (!r) return problem(404, 'not_found', 'The entry does not exist.');
-    if (r.running) return problem(409, 'invalid_transition', 'Stop the timer first.');
-    r.hidden = true;
-    return HttpResponse.json(timeView(r));
-  }),
-// N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
   http.get(`${B}/settings/comment-threads`, () => { const g = guard(); if (g) return g; const j = { ...threadCfg, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/comment-threads`, async ({ request }) => {
@@ -2287,6 +2205,12 @@ export const settingsHandlers = [
           if (!['card_keys', 'still'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
           else if (typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
         }
+      } else if (name === 'time_tracking') {
+        for (const k of Object.keys(o)) if (!['enabled', 'allow_timer', 'billable_flag', 'require_note', 'max_hours_per_day', 'week_start', 'lock_days'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of ['enabled', 'allow_timer', 'billable_flag', 'require_note'] as const) if (o[k] !== undefined && typeof o[k] !== 'boolean') errs.push({ path: `${path}/${k}`, code: 'invalid' });
+        if (o.max_hours_per_day !== undefined && (!Number.isInteger(o.max_hours_per_day) || (o.max_hours_per_day as number) < 1 || (o.max_hours_per_day as number) > 24)) errs.push({ path: `${path}/max_hours_per_day`, code: 'out_of_range' });
+        if (o.lock_days !== undefined && (!Number.isInteger(o.lock_days) || (o.lock_days as number) < 0 || (o.lock_days as number) > 30)) errs.push({ path: `${path}/lock_days`, code: 'out_of_range' });
+        if (o.week_start !== undefined) oneOf(o, path, 'week_start', ['sat', 'sun', 'mon']);
       } else if (name === 'calendar_feed') {
         for (const k of Object.keys(o)) {
           if (!['dlp_end', 'tool_calibration', 'meeting', 'field_trip', 'vehicle_due', 'pm_due'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });

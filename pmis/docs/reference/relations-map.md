@@ -140,8 +140,6 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **Card swipe.** No table and no link. A swipe triggers the same action the card's own control triggers, so rights are unchanged.
 **On-Air celebration.** No table and no link. It listens to the site status the page already loads.
 **Availability chip (people).** No new table and no new link. The chip reads the existing `absences` list (`absences.user_id` to `users`) through the existing route, so it shows only what the caller may already see.
-**Time entries (0830).** `time_entries` holds the caller's own time on a task (user, task, date, minutes, note). It links `users` (owner) and `task_instances` (the task). Rows are the caller's own (RLS); removing hides a row. It creates no link between registers.
-
 
 **Profile grid helpers (N-043).** No new table and no new link. The editor changes only the ticked boxes before the same save; the used-by count reads `roles.default_profile_id` from the existing `GET /roles`.
 **Role list meaning (N-041).** No new table and no new link. The column reads `roles.description_en` and `roles.description_ar` from the existing `GET /roles` list; the people count is the existing `active_assignment_count`.
@@ -296,7 +294,7 @@ Access requests: `access_requests` rows are written and read only by three datab
 
 **Budget category (DB-F6).** Migration 1056: list `BudgetCategory` (Settings > Lists); `finance.budgets` lines take an optional `category` (validated against the list in `admin_set_finance_budgets`). Budget report: `category` per line and `by_category`. Same rules as the budgets setting.
 
-**Labor cost (DB-F7).** Migration 1057: setting `finance.rates` (role code -> hourly, active; Settings > Finance hub) and `time_cost_by_site()` = hours of `time_entries` (0830) x rate of the primary role, per site, totals only, bounded by the Invoices view regions. Budget report `labor_*`. Not added to actual cost. One extra SELECT policy on `time_entries` for the definer role only.
+**Labor cost (DB-F7).** Migration 1840: setting `finance.rates` (role code -> hourly, active; Settings > Finance hub) and `time_cost_by_site()` = hours of `time_entries` (1452, ENG-12) x rate of the primary role, per site, totals only, bounded by the Invoices view regions. Budget report `labor_*`. Not added to actual cost. One extra SELECT policy on `time_entries` for the definer role only.
 
 **Finance per order (FINAL-H1).** Contract 0.15.1066, no migration. `GET /finance-hub/orders` joins Procurement orders (`po_value`) with the Contract Quantities lines, invoices (`procurement_record_id`, not Cancelled) and approved advances (`procurement_record_id`, net of returns). Each column follows the region rule of its own register; the Finance controls card shows it. Read only.
 

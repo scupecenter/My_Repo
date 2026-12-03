@@ -54,7 +54,7 @@ export class FinanceBudgetService {
     return this.dto(await this.json());
   }
 
-  /** 1057: the hourly rate per role (System Admin or a delegate of settings view; the database refuses anyone else). */
+  /** 1840: the hourly rate per role (System Admin or a delegate of settings view; the database refuses anyone else). */
   async getRates() {
     await this.access.requireAdmin('settings', 'view');
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> & { version: number } }[]>(Prisma.sql`SELECT finance_rates_json() AS j`);
@@ -223,8 +223,8 @@ export class FinanceBudgetService {
           invoiced: Math.round(Number(x.inv) * 100) / 100, invoices: Number(x.cnt), total: Math.round(((pc ?? 0) + Number(x.inv)) * 100) / 100 });
       }
     }
-    // Labor cost (1057): hours x the hourly rate of the person's role, per site, TOTALS only (time_cost_by_site returns no person, task, date or note).
-    // Shown beside the actual cost, not added to it. Needs the Invoices view (this report) and the time tracking table; before 0830 there is none.
+    // Labor cost (1840): hours x the hourly rate of the person's role, per site, TOTALS only (time_cost_by_site returns no person, task, date or note).
+    // Shown beside the actual cost, not added to it. Needs the Invoices view (this report) and the time tracking table; before 1452 there is none.
     const labor = new Map<string, { hours: number; cost: number; unpriced: number }>();
     let laborIncluded = false;
     if (sites.length) {
