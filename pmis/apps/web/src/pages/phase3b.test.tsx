@@ -441,8 +441,10 @@ describe('SLA rule sets', () => {
     await reasonAndSave(u, 'sla-create-dialog', 'Tighten A2');
     expect(await screen.findByTestId('sla-editor-status')).toHaveTextContent('Draft');
     // The start event is a picker of the workflow's task, milestone and gate codes.
-    const start = (await screen.findByTestId('sla-start-A2')) as HTMLSelectElement;
-    await waitFor(() => expect(within(start).getAllByRole('group').map((g) => g.getAttribute('label'))).toEqual(['Tasks', 'Milestones', 'Gates']));
+    await u.click(await screen.findByTestId('sla-start-A2'));
+    const startList = await screen.findByRole('listbox');
+    await waitFor(() => expect(within(startList).getAllByRole('presentation').map((g) => g.textContent)).toEqual(['Tasks', 'Milestones', 'Gates']));
+    await u.keyboard('{Escape}');
     await setNum(u, 'sla-min-D14', '9');
     expect(screen.getByTestId('sla-err-D14')).toHaveTextContent('minimum must not exceed');
     expect(screen.getByTestId('sla-save')).toBeDisabled();
