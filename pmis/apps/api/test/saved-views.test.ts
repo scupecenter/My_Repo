@@ -100,12 +100,12 @@ describe('shared views (Q117)', () => {
     const ben = await actor(app, db, { grants: SITES_VIEW });
     expect((await lead.api.call('get', '/saved-views?screen_key=sites')).body.can_share).toBe('limited');
     expect((await create(lead, { screen_key: 'sites', name: nm('All'), audience: { everyone: true } })).status).toBe(403);
-    const out = await create(lead, { screen_key: 'sites', name: nm('Zawia'), filters: { region_id: '4' }, audience: { user_ids: [ben.user.id] } });
+    const out = await create(lead, { screen_key: 'sites', name: nm('Region 4'), filters: { region_id: '4' }, audience: { user_ids: [ben.user.id] } });
     expect(out.status).toBe(422);
     expect(out.body.errors[0]).toMatchObject({ path: '/filters/region_id', code: 'out_of_scope' });
-    expect((await create(lead, { screen_key: 'sites', name: nm('Tripoli'), filters: { region_id: '1' }, audience: { user_ids: [ben.user.id] } })).status).toBe(201);
+    expect((await create(lead, { screen_key: 'sites', name: nm('Region 1'), filters: { region_id: '1' }, audience: { user_ids: [ben.user.id] } })).status).toBe(201);
     // a private view may hold any filter: the reader's own rights filter the rows
-    expect((await create(lead, { screen_key: 'sites', name: nm('Zawia private'), filters: { region_id: '4' } })).status).toBe(201);
+    expect((await create(lead, { screen_key: 'sites', name: nm('Region 4 private'), filters: { region_id: '4' } })).status).toBe(201);
   });
 
   it('versions, If-Match, audit; views.manage edits with a reason; deactivate and restore; never deleted', async () => {
@@ -221,7 +221,7 @@ describe('drafts (Q115)', () => {
   it('saves, reads and discards my own draft; a stale base version is 412; nobody else reads it', async () => {
     const ann = await actor(app, db, { grants: SITES_VIEW, regions: [1] });
     const ben = await actor(app, db, { grants: SITES_VIEW, regions: [1] });
-    const zawia = await actor(app, db, { grants: SITES_VIEW, regions: [4] });
+    const region4 = await actor(app, db, { grants: SITES_VIEW, regions: [4] });
     const site = await makeSite(db, 1, { prefix: `DR${TAG}` });
     const task = await makeTask(db, site, 'A1', 'entry');
     const key = `task.${task}`;
@@ -239,7 +239,7 @@ describe('drafts (Q115)', () => {
     expect(t.rows[0].actual_date).toBeNull();
 
     expect((await ben.api.call('get', `/me/drafts/${key}`)).status).toBe(404);
-    expect((await zawia.api.call('put', `/me/drafts/${key}`, { payload: { a: 1 } })).status).toBe(404); // cannot read the task
+    expect((await region4.api.call('put', `/me/drafts/${key}`, { payload: { a: 1 } })).status).toBe(404); // cannot read the task
     expect((await ann.api.call('put', '/me/drafts/record.issues.new', { payload: { a: 1 } })).status).toBe(403); // no create on issues
     expect((await ann.api.call('put', '/me/drafts/form.profile', { payload: { a: 1 } })).status).toBe(200);
     expect((await ann.api.call('put', '/me/drafts/bad key', { payload: {} })).status).toBe(422);

@@ -55,7 +55,7 @@ function ReferencePanel({ onBind }: { onBind: (path: string) => void }) {
       <div className="mt-3 space-y-1 text-sm">
         <p><b>{t('ft.ref_blocks')}</b></p>
         <p className="mono text-xs" dir="ltr">{'{{path}}'} · {'{{#if path}}..{{else}}..{{/if}}'} · {'{{#each list}}..{{this}}..{{/each}}'}</p>
-        <p className="text-mute">{t('ft.ref_region')} <span className="mono" dir="ltr">{'{{#if site.region_is.Tripoli}}'}</span></p>
+        <p className="text-mute">{t('ft.ref_region')} <span className="mono" dir="ltr">{'{{#if site.region_is.Region 1}}'}</span></p>
         <p className="text-mute">{t('ft.ref_raw')} <span className="mono" dir="ltr">{RAW_PATHS.map((x) => `{{{${x}}}}`).join(' ')}</span></p>
       </div>
     </details>

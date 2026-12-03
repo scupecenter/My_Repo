@@ -5,7 +5,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { api, API_BASE } from '@/api/client';
 import { DelayPeriodsPanel } from '@/components/DelayPeriods';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { planPct } from '@/mocks/handlers.dashboard';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
@@ -94,7 +94,7 @@ describe('Dashboard P2 (owner answers of 2026-11-04)', () => {
 
   it('Q175: a regional view shows the manual values on a separate central line, outside its figure', async () => {
     await signIn('pm');
-    await api.post('/project-status/manual-items/8.1/values', { body: { value_pct: 40, effective_date: tripoliToday(), reason: 'training started', source: 'training log' } });
+    await api.post('/project-status/manual-items/8.1/values', { body: { value_pct: 40, effective_date: region1Today(), reason: 'training started', source: 'training log' } });
     page('/dashboard?region_id=1');
     await screen.findByTestId('dash-progress-value');
     expect(await screen.findByTestId('dash-central-line')).toHaveTextContent('1 of 14 have a value');
@@ -149,7 +149,7 @@ describe('Manual items P2 (Q176 to Q178)', () => {
   it('Q176, Q178: the source is required, a closed month is not offered without the correction right, and corrections are flagged', async () => {
     await signIn('pm');
     const u = userEvent.setup();
-    const first = `${tripoliToday().slice(0, 7)}-01`;
+    const first = `${region1Today().slice(0, 7)}-01`;
     const real = await (await fetch(`${API_BASE}/project-status/manual-items`, { credentials: 'include' })).json();
     server.use(http.get(`${API_BASE}/project-status/manual-items`, () => HttpResponse.json({ ...real, can_correct_history: false })));
     page('/dashboard/manual-items');

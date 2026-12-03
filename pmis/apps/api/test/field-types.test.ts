@@ -325,7 +325,7 @@ describe('Q12 and Q111: Meetings with structured fields', () => {
     expect(m.fields.find((x: { code: string }) => x.code === 'attendee_users')).toMatchObject({ type: 'multi_user' });
     const t = await meetingsTeam();
     const base = { meeting_date: '2026-01-12', title: `P5X ${U}` };
-    const vendors = 'A&T Global (TE vendor); GECOL power team; HLC fiber lead; landlord of the Zawia site';
+    const vendors = 'A&T Global (TE vendor); GECOL power team; HLC fiber lead; landlord of the Region 4 site';
     const res = await t.entry.api.call('post', recPath('meetings'), { data: { ...base, attendee_users: [t.entry.user.employeeId], external_attendees: `  ${vendors}  ` } });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect(res.body.data).toMatchObject({ attendee_users: [t.entry.user.id], external_attendees: vendors });

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useDashboardWarehouseStock } from "@/api/dashboard";
 import { useRegions } from "@/api/sites";
 import { ApiError } from "@/api/client";
-import { tripoliToday } from "@/lib/today";
+import { region1Today } from "@/lib/today";
 import { Card, num } from "./dashboardBits";
 
 const PERIODS = [7, 30, 90] as const;
@@ -20,7 +20,7 @@ export function WarehouseStockCard() {
   const ar = i18n.language === "ar";
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   const [open, setOpen] = useState<string | null>(null);
-  const to = tripoliToday();
+  const to = region1Today();
   const from = addDays(to, -(days - 1));
   const q = useDashboardWarehouseStock(from, to);
   const regions = useRegions();

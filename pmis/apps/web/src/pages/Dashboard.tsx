@@ -55,7 +55,7 @@ import { DashboardAlertsStrip } from "./DashboardAlertsStrip";
 import { EmptyState } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { streamName } from "@/lib/streams";
-import { tripoliToday } from "@/lib/today";
+import { region1Today } from "@/lib/today";
 import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
@@ -601,7 +601,7 @@ export function Dashboard() {
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
   const { prefs: dashPrefs } = useDashPrefs();
-  const today = tripoliToday();
+  const today = region1Today();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
   // 0163: the role limits the tabs (Settings > Roles); a tab outside them is not shown and cannot be reached by the URL either

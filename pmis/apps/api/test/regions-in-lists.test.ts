@@ -36,7 +36,7 @@ describe('the list Regions', () => {
   it('mirrors the seven regions and keeps their ids', async () => {
     const r = await db.query(`SELECT r.id, r.code, v.label_en FROM regions r JOIN list_values v ON v.catalogue_code = 'Regions' AND lower(v.code) = lower(r.code) WHERE r.id <= 7 ORDER BY r.id`);
     expect(r.rows.map((x) => x.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(r.rows[0]).toMatchObject({ code: 'TRIPOLI', label_en: 'Tripoli' });
+    expect(r.rows[0]).toMatchObject({ code: 'TRIPOLI', label_en: 'Region 1' });
     const c = await db.query(`SELECT critical FROM list_catalogues WHERE code = 'Regions'`);
     expect(c.rows[0].critical).toBe(true);
   });

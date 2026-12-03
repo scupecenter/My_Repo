@@ -11,8 +11,8 @@ import { siteMeta } from './sites';
 
 const B = API_BASE;
 const NOW = '2026-11-24T08:00:00.000Z';
-const REGION_EN = ['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha'];
-const REGION_AR = ['طرابلس', 'الوسطى', 'الغربية', 'الزاوية', 'بنغازي', 'الجبل الغربي', 'سبها'];
+const REGION_EN = ['Region 1', 'Middle', 'WM', 'Region 4', 'Region 5', 'GM', 'Region 7'];
+const REGION_AR = ['منطقة 1', 'الوسطى', 'الغربية', 'منطقة 4', 'منطقة 5', 'الجبل الغربي', 'منطقة 7'];
 const DOCS = [
   { code: 'A1', id: 'd0c00000-0000-4000-8000-000000000001', en: 'A1 SAR (site acquisition report)', ar: 'A1 تقرير الاستحواذ على الموقع', task: 'A1', task_en: 'Site survey and SAR', task_ar: 'مسح الموقع وتقرير الاستحواذ', group: 'DESIGN_ACQ' },
   { code: 'A2', id: 'd0c00000-0000-4000-8000-000000000002', en: 'A2 TSSR', ar: 'A2 تقرير مسح الموقع الفني', task: 'A2', task_en: 'TSSR', task_ar: 'تقرير المسح الفني', group: 'DESIGN_ACQ' },

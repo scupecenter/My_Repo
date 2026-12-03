@@ -18,7 +18,7 @@ let db: PgClient;
 let admin: Actor;
 let flow: DocFlow;
 let TPL: string;
-const R = 7; // Sebha: the documents suites of the other files use other regions
+const R = 7; // Region 7: the documents suites of the other files use other regions
 const CODE = `W5-SSR-${Date.now() % 100000}`;
 /** Markup that a regex deny-list lets through (review of 2026-11-24): each must be refused by the allow-list. */
 const BYPASS = [

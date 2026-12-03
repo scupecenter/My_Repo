@@ -95,7 +95,7 @@ describe('Site Master wide table', () => {
 
   describe('editing', () => {
     const rowsWithTargets = () => server.use(http.get(`${API_BASE}/site-master/:menu/rows`, ({ request }) => {
-      const values = { '4': 'Name', '5': 'Tripoli', '78': '2026-03-10', '33': 'outsourced' };
+      const values = { '4': 'Name', '5': 'Region 1', '78': '2026-03-10', '33': 'outsourced' };
       return HttpResponse.json({ total: 2, filtered: 2, offset: 0, limit: 50, rows: [
         { site_id: 'a0000000-0000-4000-8000-000000000001', site_code: 'S360-001', row_no: 1, values, cells: { '78': { task_id: 'task-1', version: 3, editable: true, field: 'actual_date' }, '33': { task_id: 'task-1', version: 3, editable: false } } },
         { site_id: 'a0000000-0000-4000-8000-000000000002', site_code: 'S360-002', row_no: 2, values, cells: { '78': { task_id: 'task-2', version: 7, editable: true, field: 'actual_date' } } },

@@ -12,7 +12,7 @@ import { Actor, actor } from './wf-helpers';
  * Migration 0074 (technical decision of 2026-11-05): a New sites batch with more rows than imports.async_rows (50) is sent or approved in the background,
  * in chunks of 25 rows, each chunk its own transaction under a newly signed context of the same person. The request answers 202 with the status
  * `processing` and the progress; a second send or decision is refused (409 batch_processing); the resume job finishes a run left behind.
- * Region 5 (Benghazi) is the working region: no other suite sets cells of the Matrix row `site_creation` there. Every Site ID is new (a random prefix).
+ * Region 5 (Region 5) is the working region: no other suite sets cells of the Matrix row `site_creation` there. Every Site ID is new (a random prefix).
  * The runs are driven by hand here (autoStart off): the request is the "first process", resumeAll / step are the background.
  */
 let app: NestExpressApplication;
@@ -61,7 +61,7 @@ const etag = (res: { headers: Record<string, unknown> }): string => String(res.h
 async function bigBatch(who: Actor, count: number): Promise<{ id: string; tag: string; codes: string[] }> {
   const codes = Array.from({ length: count }, () => code());
   const file = await fillTemplate((await downloadTemplate(who.api, 'TPL-NEW-SITES')).buffer, codes.map((c, i) => ({
-    'Site ID': c, Region: 'Benghazi', 'Site Name (EN)': `Async ${TAG} ${i + 1}`, 'Delivery Scenario': i % 5 === 0 ? 'Hot Swap' : i % 7 === 0 ? 'Expansion' : 'New Build', Latitude: 27.04, Longitude: 14.43,
+    'Site ID': c, Region: 'Region 5', 'Site Name (EN)': `Async ${TAG} ${i + 1}`, 'Delivery Scenario': i % 5 === 0 ? 'Hot Swap' : i % 7 === 0 ? 'Expansion' : 'New Build', Latitude: 27.04, Longitude: 14.43,
   })));
   const up = await uploadFile(who.api, file);
   expect(up.status).toBe(202);

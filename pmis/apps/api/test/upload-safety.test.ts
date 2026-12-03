@@ -73,7 +73,7 @@ describe('dashboard CSV cells (formula injection)', () => {
     expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");
     expect(csvCell('-2+3')).toBe("'-2+3");
     expect(csvCell(-5)).toBe('-5');
-    expect(csvCell('Tripoli')).toBe('Tripoli');
+    expect(csvCell('Region 1')).toBe('Region 1');
     expect(csvCell(null)).toBe('');
   });
 });

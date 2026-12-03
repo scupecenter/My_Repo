@@ -14,7 +14,7 @@ import { listItem, siteMeta, siteTasks, SITE_COUNT } from './sites';
 const B = API_BASE;
 const STAGE_EN = ['Site Release', 'PRE-CW Completion', 'CW Completion', 'Site RFI', 'TE Completion', 'On-Air', 'TE PAC', 'KPI Acceptance', 'HOTO', 'Final Closure'];
 const STAGE_AR = ['إطلاق الموقع', 'إنجاز ما قبل الأعمال المدنية', 'إنجاز الأعمال المدنية', 'جاهزية الموقع', 'إنجاز التركيبات', 'البث', 'الاستلام المبدئي TE', 'قبول مؤشرات الأداء', 'التسليم والتسلّم', 'الإغلاق النهائي'];
-const REGIONS: [string, string][] = [['Tripoli', 'طرابلس'], ['Middle', 'الوسطى'], ['WM', 'الجبل الغربي'], ['Zawia', 'الزاوية'], ['Benghazi', 'بنغازي'], ['GM', 'الجبل الأخضر'], ['Sebha', 'سبها']];
+const REGIONS: [string, string][] = [['Region 1', 'منطقة 1'], ['Middle', 'الوسطى'], ['WM', 'الجبل الغربي'], ['Region 4', 'منطقة 4'], ['Region 5', 'منطقة 5'], ['GM', 'الجبل الأخضر'], ['Region 7', 'منطقة 7']];
 const PARTY = { id: '80000000-0000-4000-8000-000000000001', name: 'A&T Global' };
 
 /** The WIP limits of the mock (kept in memory: a warning only). */

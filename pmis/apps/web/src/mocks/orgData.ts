@@ -41,8 +41,8 @@ export function initOrg() {
 
   const threads: MockThreadRow[] = [
     {
-      id: '97000000-0000-4000-8000-000000000001', subject: 'Site visit schedule for Tripoli', a: uid('1103'), b: uid('1102'), started_by: uid('1103'),
-      original: m('1', '1103', 'Hello Demo User 02,\nI plan the Tripoli site visits for next week.\nCan you confirm the order?', '2026-10-26T08:00:00Z'),
+      id: '97000000-0000-4000-8000-000000000001', subject: 'Site visit schedule for Region 1', a: uid('1103'), b: uid('1102'), started_by: uid('1103'),
+      original: m('1', '1103', 'Hello Demo User 02,\nI plan the Region 1 site visits for next week.\nCan you confirm the order?', '2026-10-26T08:00:00Z'),
       replies: [m('2', '1102', 'Start with WM105, then GM117.', '2026-10-26T09:30:00Z'), m('3', '1103', 'Understood, thank you.', '2026-10-27T07:45:00Z')],
       read: { [uid('1103')]: '2026-10-27T07:45:00Z', [uid('1102')]: '2026-10-26T09:30:00Z' },
     },

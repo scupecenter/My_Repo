@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { guard, problem } from './handlers';
 import { customWidgetItems } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
@@ -37,7 +37,7 @@ const canUse = (): boolean => !!viewer()?.nav.includes('dashboard');
 const canEdit = (): boolean => viewer()?.key === 'pm';
 /** L1 proposes delay periods too (Q182): in the mock the site engineer account as well as `pm`. */
 const canPropose = (): boolean => canEdit() || viewer()?.key === 'engineer';
-const firstOfMonth = (): string => `${tripoliToday().slice(0, 7)}-01`;
+const firstOfMonth = (): string => `${region1Today().slice(0, 7)}-01`;
 
 const bad = (q: URLSearchParams) => {
   const ref = q.get('ref_date');
@@ -84,7 +84,7 @@ export function planPct(points: ManualPlanPoint[], on: string): number {
 const planOf = (code: string): Plan | undefined => S().plans.filter((x) => x.item_code === code).sort((a, b) => b.version - a.version)[0];
 
 function manualList() {
-  const today = tripoliToday();
+  const today = region1Today();
   const me = viewer();
   const items: ManualItem[] = CENTRAL_ITEMS.map((c) => {
     const cur = manualInForce(c.code, today);
@@ -221,13 +221,13 @@ export const dashboardHandlers = [
   http.get(`${B}/dashboard/on-air-board`, () => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
-    const today = tripoliToday();
+    const today = region1Today();
     const row = (rank: number, id: number, code: string, en: string, ar: string, sites: number, total: number, tm: number, lm: number, st: number, best: number) => ({
       rank, region_id: id, code, name_en: en, name_ar: ar, sites, on_air_total: total, on_air_pct: Math.round((total / sites) * 1000) / 10, this_month: tm, last_month: lm, streak_months: st, best_streak_months: best,
     });
     return HttpResponse.json({
       available: true, as_of: today, month: today.slice(0, 7),
-      items: [row(1, 1, 'Tripoli', 'Tripoli', 'طرابلس', 40, 18, 4, 3, 5, 5), row(2, 4, 'Benghazi', 'Benghazi', 'بنغازي', 30, 11, 2, 2, 3, 4), row(2, 2, 'Middle', 'Middle', 'الوسط', 25, 7, 2, 2, 3, 3), row(4, 7, 'Sebha', 'Sebha', 'سبها', 12, 1, 0, 1, 0, 1)],
+      items: [row(1, 1, 'Region 1', 'Region 1', 'منطقة 1', 40, 18, 4, 3, 5, 5), row(2, 4, 'Region 5', 'Region 5', 'منطقة 5', 30, 11, 2, 2, 3, 4), row(2, 2, 'Middle', 'Middle', 'الوسط', 25, 7, 2, 2, 3, 3), row(4, 7, 'Region 7', 'Region 7', 'منطقة 7', 12, 1, 0, 1, 0, 1)],
     });
   }),
   // 0.15.869: weekly issues opened against closed, a fixed demo series ending in the current ISO week
@@ -236,7 +236,7 @@ export const dashboardHandlers = [
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const weeks = Number(new URL(request.url).searchParams.get('weeks') ?? 12);
     if (!Number.isInteger(weeks) || weeks < 4 || weeks > 52) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/weeks', code: 'too_small' }] });
-    const today = new Date(`${tripoliToday()}T00:00:00Z`);
+    const today = new Date(`${region1Today()}T00:00:00Z`);
     const monday = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000);
     let open = 14;
     const items = Array.from({ length: weeks }, (_, i) => {
@@ -246,14 +246,14 @@ export const dashboardHandlers = [
       open = Math.max(0, open + opened - closed);
       return { week_start: ws.toISOString().slice(0, 10), week_end: we.toISOString().slice(0, 10), opened, closed, open_end: open };
     });
-    return HttpResponse.json({ available: true, weeks, as_of: tripoliToday(), items });
+    return HttpResponse.json({ available: true, weeks, as_of: region1Today(), items });
   }),
   // 0.15.593: warehouse stock per item group, a fixed demo set (flows scale with the period)
   http.get(`${B}/dashboard/warehouse-stock`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const u = new URL(request.url);
-    const to = u.searchParams.get('to') ?? tripoliToday(), from = u.searchParams.get('from') ?? to;
+    const to = u.searchParams.get('to') ?? region1Today(), from = u.searchParams.get('from') ?? to;
     if (from > to) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/from', code: 'invalid_range' }] });
     const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
     const k = days / 30;
@@ -541,7 +541,7 @@ export const dashboardHandlers = [
     const b = (await request.json()) as { value_pct?: number; effective_date?: string; reason?: string; source?: string };
     if (!item || item.weight <= 0) return fields('/item_code', 'not_central_item');
     if (typeof b.value_pct !== 'number' || b.value_pct < 0 || b.value_pct > 100) return fields('/value_pct', 'invalid');
-    if (!b.effective_date || b.effective_date > tripoliToday()) return fields('/effective_date', 'in_future');
+    if (!b.effective_date || b.effective_date > region1Today()) return fields('/effective_date', 'in_future');
     if (!b.reason || b.reason.trim().length < 3) return fields('/reason', 'required');
     if (!b.source || b.source.trim().length < 2) return fields('/source', 'required');
     const corr = b.effective_date < firstOfMonth();

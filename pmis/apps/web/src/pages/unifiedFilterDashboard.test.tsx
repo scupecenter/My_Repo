@@ -41,7 +41,7 @@ describe('Dashboard unified filter', () => {
     await waitFor(() => expect(seen.some((x) => x.path.endsWith('/dashboard') && decodeFilter(x.filter)?.items.length === 1)).toBe(true));
     await waitFor(() => expect(seen.some((x) => x.path.endsWith('/dashboard/extras'))).toBe(true));
     expect(decodeFilter(seen.find((x) => x.path.endsWith('/dashboard'))!.filter)).toEqual({ op: 'and', items: [{ field: 'region_id', operator: 'in', value: ['5'] }] });
-    expect(screen.getByTestId('filter-chip-0')).toHaveTextContent('Region: Benghazi');
+    expect(screen.getByTestId('filter-chip-0')).toHaveTextContent('Region: Region 5');
     // the reset button clears the tree too
     await u.click(screen.getByTestId('dash-reset'));
     await waitFor(() => expect(screen.queryByTestId('filter-chips')).toBeNull());

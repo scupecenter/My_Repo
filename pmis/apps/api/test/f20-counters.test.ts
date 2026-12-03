@@ -10,9 +10,9 @@ import { actor, plainAdmin, type Actor } from "./wf-helpers";
  * F20 counters (contract 0.15.29, migration 0113): the sources of the seven counters that had none before, the sites per Site Master view, and the
  * stale-task idle limit of the dashboard settings. The data is synthetic and written as the superuser into its own database (TEST_DATABASE_URL_F20K),
  * with the triggers off, so the expected figures are the ones computed by hand below:
- *   Tripoli (region 1): site A (active, On-Air this month, TE PAC done, As-Built submitted), site C (cancelled, never counted)
- *   Benghazi (region 5): site B (active, On-Air this month, TE PAC done, no As-Built)
- *   On-Air target of the month: 4 sites (set in the settings row), so the admin figure is 2 of 4 = 50.0 and Tripoli is 1 of 4 = 25.0.
+ *   Region 1 (region 1): site A (active, On-Air this month, TE PAC done, As-Built submitted), site C (cancelled, never counted)
+ *   Region 5 (region 5): site B (active, On-Air this month, TE PAC done, no As-Built)
+ *   On-Air target of the month: 4 sites (set in the settings row), so the admin figure is 2 of 4 = 50.0 and Region 1 is 1 of 4 = 25.0.
  */
 
 type J = Record<string, any>;
@@ -20,7 +20,7 @@ type J = Record<string, any>;
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
-let tripoli: Actor;
+let region1: Actor;
 let denied: Actor;
 let p85Expected: number;
 
@@ -213,7 +213,7 @@ beforeAll(async () => {
   db = await superDbF20K();
   await seed(db);
   admin = await plainAdmin(app, db, true);
-  tripoli = await actor(app, db, {
+  region1 = await actor(app, db, {
     regions: [1],
     grants: [
       ["dashboard", "view"],
@@ -271,13 +271,13 @@ describe("F20 counters: the seven former gaps and the Site Master counts (contra
     for (const m of menus) expect(Number.isInteger(m.sites)).toBe(true);
   });
 
-  it("applies the B3 region scope: a Tripoli reader sees only the Tripoli figures", async () => {
-    const res = await tripoli.api.call("get", "/dashboard/extras");
+  it("applies the B3 region scope: a Region 1 reader sees only the Region 1 figures", async () => {
+    const res = await region1.api.call("get", "/dashboard/extras");
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const body = res.body as J;
     expect(kpi(body, "vehicle_ready").value).toBe(100); // P1 only
     expect(kpi(body, "advances_open_after_close").value).toBe(1);
-    expect(kpi(body, "dismantle_pending").value).toBe(1); // A TE; Benghazi and the cancelled site are left out
+    expect(kpi(body, "dismantle_pending").value).toBe(1); // A TE; Region 5 and the cancelled site are left out
     expect(kpi(body, "as_built_submitted").value).toBe(100); // A only
     expect(kpi(body, "stale_tasks").value).toBe(100); // A only
     expect(kpi(body, "on_air_vs_target").value).toBe(25); // 1 of 4

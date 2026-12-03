@@ -8,7 +8,7 @@ import { Actor, actor, makeSite, plainAdmin, setCell, taskDef, type Site } from 
 
 /**
  * F2 (contract 0.15.30, migration 0116): who holds the ball and since when, in working days; the SLA overrun with its traffic colour; the stale flag;
- * the list filters (Approvals, My Work) and the B3 scope. Region 7 (Sebha), synthetic sites. Each test uses its own work calendar (never the default
+ * the list filters (Approvals, My Work) and the B3 scope. Region 7 (Region 7), synthetic sites. Each test uses its own work calendar (never the default
  * one, so the suites that run beside it keep their holidays):
  *   - WK: weekend Friday and Saturday plus one holiday inside the window (the durations across a weekend and a holiday);
  *   - FLAT: no weekend and no holiday (every day is a working day), so a boundary is a plain day count.
@@ -59,7 +59,7 @@ async function rule(taskCode: string, cal: string, min: number, max: number): Pr
   return r.rows[0].id as string;
 }
 
-/** A noon in Tripoli `ago` calendar days before today. */
+/** A noon in Region 1 `ago` calendar days before today. */
 const noonAgo = (ago: number) => `((cal_today() - ${ago})::timestamp + interval '12 hours') AT TIME ZONE 'Africa/Tripoli'`;
 
 async function task(s: Site, code: string, state: string, o: { rule?: string | null; startAgo?: number; openedAgo?: number | null; elapsed?: number; level?: number } = {}): Promise<string> {
@@ -281,7 +281,7 @@ describe('filters and scope', () => {
     expect((await mine(e, '')).map((t) => t.id).sort()).toEqual([late, now].sort());
     expect((await mine(e, '?stale=false')).map((t) => t.id)).toEqual([now]);
     expect((await mine(e, '?sla_colour=red')).map((t) => t.id)).toEqual([late]);
-    // the approver: the task at L2 is to do now; the region-1 holder sees nothing of Sebha (B3)
+    // the approver: the task at L2 is to do now; the region-1 holder sees nothing of Region 7 (B3)
     expect((await mine(ap, '?bucket=do_now')).map((t) => t.id)).toEqual([waiting]);
     for (const b of ['', '?bucket=late', '?bucket=do_now', '?bucket=waiting']) expect(await mine(elsewhere, b), b).toEqual([]);
     expect((await e.api.call('get', '/me/tasks?bucket=soon')).status).toBe(422);

@@ -6,7 +6,7 @@ import { downloadActivityXlsx, useActivityReport, type ActivityReport as Report 
 import { stamp, Who } from '@/components/logs/bits';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 
 export const csvCell = (v: unknown) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` : s; };
 /** CSV built in the browser from what is on screen. A leading = + - @ is neutralised so a spreadsheet never runs it as a formula. */
@@ -20,7 +20,7 @@ export function reportCsv(r: Report): string {
 export function ActivityReport() {
   const gate = useDownloadGate();
   const { t } = useTranslation();
-  const [month, setMonth] = useState(tripoliToday().slice(0, 7));
+  const [month, setMonth] = useState(region1Today().slice(0, 7));
   const r = useActivityReport(month);
   const download = () => {
     if (!r.data) return;

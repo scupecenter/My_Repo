@@ -6,7 +6,7 @@ import { sysQuery, EMPTY_SYS_FILTER } from '@/api/logs';
 import { Shell } from '@/components/Shell';
 import { ACCOUNTS } from '@/mocks/db';
 import { renderApp, signIn } from '@/test/utils';
-import { entryText, systemLogCsv, SystemLog, tripoliStamp } from './SystemLog';
+import { entryText, systemLogCsv, SystemLog, region1Stamp } from './SystemLog';
 
 /** The System Log screen (owner request 2026-11-09, contract 0.15.2, migration 0082). */
 const rows = () => screen.getAllByTestId(/^syslog-table-row-/);
@@ -53,13 +53,13 @@ describe('System Log: the side menu entry', () => {
 });
 
 describe('System Log: the page', () => {
-  it('lists the rows newest first with time (Tripoli), level, source, message, user with employee ID and request ID', async () => {
+  it('lists the rows newest first with time (Region 1), level, source, message, user with employee ID and request ID', async () => {
     await signIn('pm');
     renderApp(<SystemLog />);
     await waitFor(() => expect(rows().length).toBe(6));
     const first = rows()[0]!;
     expect(first).toHaveAttribute('data-testid', 'syslog-table-row-81');
-    expect(first).toHaveTextContent('2026-11-09 10:12:44'); // 08:12:44Z on the Tripoli clock (UTC+2)
+    expect(first).toHaveTextContent('2026-11-09 10:12:44'); // 08:12:44Z on the Region 1 clock (UTC+2)
     expect(within(first).getByTestId('syslog-level-81')).toHaveTextContent('Warning');
     expect(first).toHaveTextContent('template-check');
     expect(first).toHaveTextContent('template upload rejected: not_xlsx');
@@ -148,12 +148,12 @@ describe('System Log: the page', () => {
 });
 
 describe('System Log: helpers', () => {
-  it('sends Tripoli calendar days: from the start of the day, to the start of the next day (exclusive)', () => {
+  it('sends Region 1 calendar days: from the start of the day, to the start of the next day (exclusive)', () => {
     expect(sysQuery({ ...EMPTY_SYS_FILTER, from: '2026-11-09', to: '2026-11-09', source: ' mail ', q: ' x ' }))
       .toEqual({ level: '', source: 'mail', q: 'x', from: '2026-11-09T00:00:00+02:00', to: '2026-11-10T00:00:00+02:00' });
     expect(sysQuery({ ...EMPTY_SYS_FILTER, to: '2026-12-31' }).to).toBe('2027-01-01T00:00:00+02:00');
     expect(sysQuery({ ...EMPTY_SYS_FILTER, from: 'nope' }).from).toBe('');
-    expect(tripoliStamp('2026-11-09T23:30:00Z')).toBe('2026-11-10 01:30:00');
+    expect(region1Stamp('2026-11-09T23:30:00Z')).toBe('2026-11-10 01:30:00');
   });
 
   it('the CSV neutralises spreadsheet formulas and keeps the context as JSON', () => {

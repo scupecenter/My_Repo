@@ -43,16 +43,16 @@ describe('saved views on the list screens', () => {
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
     await u.keyboard('{Escape}');
     await u.click(screen.getByTestId('views-save'));
-    await u.type(screen.getByTestId('views-name'), 'Tripoli lean');
+    await u.type(screen.getByTestId('views-name'), 'Region 1 lean');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(options()).toContain('Tripoli lean'));
+    await waitFor(() => expect(options()).toContain('Region 1 lean'));
 
     await u.click(await screen.findByTestId('filter-clear-all'));
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('cols-reset'));
     expect(await screen.findByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
     await u.keyboard('{Escape}');
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Tripoli lean' }));
+    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Region 1 lean' }));
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
   });

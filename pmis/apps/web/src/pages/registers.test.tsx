@@ -29,7 +29,7 @@ describe('Register list', () => {
     renderApp(<Routed />, at('procurement'));
     const row = await screen.findByTestId(`reg-row-${recId(1)}`);
     expect(within(row).getByText('TR101')).toBeInTheDocument();
-    await waitFor(() => expect(within(row).getByText('Tripoli')).toBeInTheDocument());
+    await waitFor(() => expect(within(row).getByText('Region 1')).toBeInTheDocument());
     expect(screen.getByTestId(`reg-state-${recId(1)}`)).toHaveTextContent('Approved');
     expect(screen.getByTestId(`reg-state-${recId(2)}`)).toHaveTextContent('In review');
     expect(screen.getByTestId('register-tools')).toBeInTheDocument();

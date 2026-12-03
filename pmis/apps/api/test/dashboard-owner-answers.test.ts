@@ -21,10 +21,10 @@ let fx: Fix;
 let admin: Actor;
 let pm: Actor;            // holds the seeded role PM on an all-regions assignment
 let psEditor: Actor;      // holds dashboard.project_status edit for all regions
-let psEditorTripoli: Actor; // the same grant for Tripoli only: not enough for a project-wide value
-let tripoli: Actor;       // views the dashboard in Tripoli
-let reviewer: Actor;      // L2 holder of B8 in Tripoli
-let delayDelegate: Actor; // holds dashboard.delay edit in Tripoli
+let psEditorTripoli: Actor; // the same grant for Region 1 only: not enough for a project-wide value
+let region1: Actor;       // views the dashboard in Region 1
+let reviewer: Actor;      // L2 holder of B8 in Region 1
+let delayDelegate: Actor; // holds dashboard.delay edit in Region 1
 let exporter: Actor;
 let t1b8: string;
 let b1b8: string;
@@ -60,7 +60,7 @@ beforeAll(async () => {
   await addAssignment(db, pm.user.id, { roleId: pmRole, level: 'view', regions: null, grants: view });
   psEditor = await actor(app, db, { regions: null, grants: [...view, ['dashboard.project_status', 'edit'], ['dashboard.historical_correction', 'edit']] });
   psEditorTripoli = await actor(app, db, { regions: [1], grants: [...view, ['dashboard.project_status', 'edit']] });
-  tripoli = await actor(app, db, { regions: [1], grants: [...view, ['issues', 'view']] });
+  region1 = await actor(app, db, { regions: [1], grants: [...view, ['issues', 'view']] });
   reviewer = await actor(app, db, { regions: [1], level: 'approve', grants: [...view, ['sites', 'approve'], ['approvals', 'view'], ['approvals', 'approve']] });
   delayDelegate = await actor(app, db, { regions: [1], grants: [...view, ['dashboard.delay', 'edit']] });
   exporter = await actor(app, db, { regions: null, grants: [...view, ['dashboard', 'export'], ['issues', 'view']] });
@@ -85,14 +85,14 @@ describe('Q118: manual percentage of the central Project Status items', () => {
     expect(r.body.without_value).toBe(14);
     expect(r.body.items.every((i: J) => i.current === null && i.history.length === 0)).toBe(true);
     expect((await get(admin)).headline.project_status.progress_pct).toBeCloseTo(40.217, 2);
-    expect((await get(tripoli)).meta.central_items_hidden).toBe(14);
+    expect((await get(region1)).meta.central_items_hidden).toBe(14);
   });
 
   it('only the Project Manager, a System Admin or an all-regions holder of dashboard.project_status edit may enter a value', async () => {
     const body = { value_pct: 10, effective_date: await ago(db, 40), reason: 'probe' };
-    expect((await addValue(tripoli, '1.3', body)).status).toBe(403);
+    expect((await addValue(region1, '1.3', body)).status).toBe(403);
     expect((await addValue(psEditorTripoli, '1.3', body)).status).toBe(403);
-    expect((await tripoli.api.call('get', MANUAL)).body.can_edit).toBe(false);
+    expect((await region1.api.call('get', MANUAL)).body.can_edit).toBe(false);
     expect((await psEditor.api.call('get', MANUAL)).body.can_edit).toBe(true);
     expect((await admin.api.call('get', MANUAL)).body.can_edit).toBe(true);
     expect((await q(db, 'SELECT 1 FROM ps_manual_values'))).toHaveLength(0);
@@ -137,8 +137,8 @@ describe('Q118: manual percentage of the central Project Status items', () => {
   });
 
   it('since 0059 (Q175) a regional figure leaves the manual values out again and shows them on a separate central line', async () => {
-    const d = await get(tripoli);
-    // 0039 Tripoli: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87 = 45.695 (8.2 at Tripoli = 2 of 5 sites), unchanged by the manual values
+    const d = await get(region1);
+    // 0039 Region 1: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87 = 45.695 (8.2 at Region 1 = 2 of 5 sites), unchanged by the manual values
     expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
     expect(d.meta.central_items_hidden).toBe(14);
     expect(item(d, '1.3')).toMatchObject({ measured: false, reason: 'central_hidden' });
@@ -171,7 +171,7 @@ describe('Q118: manual percentage of the central Project Status items', () => {
   });
 
   it('keeps the whole history per item with a version, who and why, and audits every entry', async () => {
-    const r = await tripoli.api.call('get', MANUAL);
+    const r = await region1.api.call('get', MANUAL);
     const t = r.body.items.find((i: J) => i.item_code === '8.1');
     expect(t.current).toMatchObject({ value_pct: 70, version: 3 });
     expect(t.history.map((h: J) => [h.version, h.value_pct, h.in_force])).toEqual([[3, 70, true], [2, 50, false], [1, 20, false]]);
@@ -243,9 +243,9 @@ describe('Q122: delay attribution periods', () => {
 
   it('the reviewer (L2 holder) proposes a period; another viewer may not; the panel says who may', async () => {
     expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'] });
-    expect((await periods(tripoli, t1b8)).body).toMatchObject({ can_edit: false, can_propose: false });
+    expect((await periods(region1, t1b8)).body).toMatchObject({ can_edit: false, can_propose: false });
     const body = { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'gecol', reason: 'no power from GECOL' };
-    expect((await addPeriod(tripoli, t1b8, body)).status).toBe(403);
+    expect((await addPeriod(region1, t1b8, body)).status).toBe(403);
     const r = await addPeriod(reviewer, t1b8, body);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(r.body).toMatchObject({ party: 'gecol', from_date: body.from_date, to_date: body.to_date, voided: false, status: 'proposed', created_by: { id: reviewer.user.id } });
@@ -282,7 +282,7 @@ describe('Q122: delay attribution periods', () => {
     expect(r2.status).toBe(422);
     expect(r2.body.errors[0]).toMatchObject({ path: '/to_date', code: 'before_from' });
     expect((await addPeriod(reviewer, t1b8, { from_date: await ago(db, 5), to_date: await ago(db, 3), party: 'aat_se', reason: 'never a party' })).status).toBe(422);
-    expect((await addPeriod(reviewer, b1b8, { from_date: await ago(db, 5), to_date: await ago(db, 3), party: 'hlc', reason: 'Benghazi task' })).status).toBe(404);
+    expect((await addPeriod(reviewer, b1b8, { from_date: await ago(db, 5), to_date: await ago(db, 3), party: 'hlc', reason: 'Region 5 task' })).status).toBe(404);
     expect((await periods(reviewer, b1b8)).status).toBe(404);
   });
 
@@ -301,7 +301,7 @@ describe('Q122: delay attribution periods', () => {
     dl = (await get(admin)).delay;
     expect(dl.items.some((i: J) => i.period_party === 'contractor')).toBe(false);
     expect(dl.periods_count).toBe(1);
-    const list = (await periods(tripoli, t1b8)).body.items;
+    const list = (await periods(region1, t1b8)).body.items;
     expect(list.map((p: J) => [p.party, p.voided])).toEqual([['gecol', false], ['contractor', true]]);
     // the same days may be proposed again once the first period is voided
     expect((await addPeriod(admin, t1b8, { from_date: await ago(db, 6), to_date: await ago(db, 6), party: 'client', reason: 'client closed the site' })).status).toBe(201);
@@ -465,6 +465,6 @@ describe('Q127: Excel export', () => {
     expect(body.charCodeAt(0)).toBe(0xfeff);
     expect(body).toContain(`"'=HYPERLINK(""http://x.test"",""y"")"`);
     expect((await exporter.api.call('get', `${DASH}/export?format=pdf`)).status).toBe(422);
-    expect((await tripoli.api.call('get', `${DASH}/export`)).status).toBe(403);
+    expect((await region1.api.call('get', `${DASH}/export`)).status).toBe(403);
   });
 });

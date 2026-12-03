@@ -1822,7 +1822,7 @@
     "duplicate_task_code": "This task appears twice.",
     "duplicate_override": "Two overrides for the same scenario and region.",
     "weights_must_total_100": "Weights must total 100%.",
-    "effective_date_in_past": "The date is in the past (Tripoli time).",
+    "effective_date_in_past": "The date is in the past (Region 1 time).",
     "effective_date_not_after_current": "The date must be after the version already in force.",
     "no_changes": "Nothing changed compared with the version in force.",
     "unknown_specialization": "Not one of the listed specializations.",
@@ -2095,7 +2095,7 @@
     "save_first": "Save your changes first.",
     "save_title": "Save the changed rules",
     "effective_date": "Effective date",
-    "tz_note": "Today or later, Tripoli time (Africa/Tripoli).",
+    "tz_note": "Today or later, Region 1 time (Africa/Tripoli).",
     "apply": "Apply to open tasks",
     "apply_warning": "Closed tasks never change. If this is off, every open task keeps the SLA version it opened with and only tasks opened from the effective date use the new one.",
     "published": "{{count}} open tasks switched.",
@@ -6406,7 +6406,7 @@
     "site_hint": "A name another file uses for a site and the site it means. The name is compared without case, accents, Arabic letter forms or punctuation. A name is never a right.",
     "contractor_hint": "A name another file uses for a contractor and the contractor it means. The name is compared without case, accents, Arabic letter forms or punctuation.",
     "user_hint": "A name another file uses for a person and the person it means (by email or employee ID). A name is never a right.",
-    "region_hint": "A value of another file and the region it means (\"Tripoli Area\" is Tripoli). An unknown value is an import exception.",
+    "region_hint": "A value of another file and the region it means (\"Region 1 Area\" is Region 1). An unknown value is an import exception.",
     "acol_value": "Value",
     "acol_target": "Means",
     "acol_status": "Status",
@@ -6804,7 +6804,7 @@
   },
   "snapshotSchedule": {
     "title": "Weekly snapshot day",
-    "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
+    "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Region 1 dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
     "weekday": "Day of the week"
   },
   "tabActivities": {
@@ -7342,18 +7342,18 @@
       "cancelled": "Cancelled"
     },
     "city": {
-      "tripoli": "Tripoli",
-      "misrata": "Misrata",
-      "zawia": "Zawia",
-      "benghazi": "Benghazi",
-      "sebha": "Sebha",
+      "region1": "Region 1",
+      "point2": "Point 2",
+      "region4": "Region 4",
+      "region5": "Region 5",
+      "region7": "Region 7",
       "sirte": "Sirte",
       "tobruk": "Tobruk",
       "ghat": "Ghat",
       "kufra": "Kufra",
-      "bayda": "Al Bayda",
-      "gharyan": "Gharyan",
-      "ghadames": "Ghadames"
+      "point3": "Point 3",
+      "point5": "Point 5",
+      "point6": "Point 6"
     }
   },
   "structp": {
@@ -7480,7 +7480,7 @@
   },
   "syslog": {
     "subtitle": "Errors and warnings of the server, the importer, template checks and mail. Separate from the Audit Log; kept 12 months.",
-    "c_at": "Time (Tripoli)",
+    "c_at": "Time (Region 1)",
     "c_level": "Level",
     "c_source": "Source",
     "c_message": "Message",

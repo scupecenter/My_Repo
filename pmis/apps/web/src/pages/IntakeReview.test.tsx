@@ -10,7 +10,7 @@ describe('data intake review queue (mock API)', () => {
     const u = userEvent.setup();
     renderApp(<IntakeReview />);
     const table = await screen.findByTestId('intake-table');
-    expect(table).toHaveTextContent('Tripoli Central');
+    expect(table).toHaveTextContent('Region 1 Central');
     const rows = await screen.findAllByTestId(/^intake-row-/);
     expect(rows.map((r) => r.getAttribute('data-preselected'))).toEqual(['true', 'false']);
     const accept = screen.getByTestId('intake-accept-pre');

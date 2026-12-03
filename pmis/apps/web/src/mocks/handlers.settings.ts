@@ -5,7 +5,7 @@ import { isSafeTileTemplate } from '@/lib/tileMap';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
 import { accountKeyOf, capacityPlan, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
@@ -137,7 +137,7 @@ const wCanon = (w: WeightSet) => w.activities.map((a) => ({ c: a.code, w: a.weig
 /** Effective date rules shared by the previews and the publishes: required, not in the past (Africa/Tripoli), after the latest published version. */
 function dateErrs(d: string | undefined, kind: 'sla' | 'weights', code?: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d ?? '')) return [{ path: '/effective_date', code: 'required' }];
-  if (d! < tripoliToday()) return [{ path: '/effective_date', code: 'effective_date_in_past' }];
+  if (d! < region1Today()) return [{ path: '/effective_date', code: 'effective_date_in_past' }];
   const last = (kind === 'sla' ? C().slaSets : C().weightSets.filter((w) => w.code === code)).filter((s) => s.status === 'published').map((s) => s.effective_from!).sort().pop();
   return last && d! <= last ? [{ path: '/effective_date', code: 'effective_date_not_after_current' }] : [];
 }
@@ -650,7 +650,7 @@ const MATRIX_COVERAGE = {
 type MockPm = { id: string; name_en: string; name_ar?: string | null; register_key: string; site_id?: string | null; record_type?: string | null; data: Record<string, unknown>; every: number; unit: 'week' | 'month'; next_due: string; active?: boolean; last_generated_at?: string; last_record_id?: string };
 let pmState = { version: 0, schedules: [] as MockPm[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
 const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', site_scoped: false }], units: ['week', 'month'] };
-const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOGUE });
+const pmView = () => ({ ...pmState, today: region1Today(), catalogue: PM_CATALOGUE });
 
 const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
 const dupRowsView = () => ({ default: DR.default, registers: DR.registers, updated_at: DR.updated_at, updated_by: null, version: DR.version, can_edit: viewer()?.key === 'admin' || !!viewer()?.nav.includes('settings') });
@@ -794,7 +794,7 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const x = pmState.schedules.find((o) => o.id === params.id);
     if (!x) return problem(404, 'not_found', 'Schedule not found');
-    const today = tripoliToday();
+    const today = region1Today();
     if (x.active === false || x.next_due > today) return problem(409, 'invalid_transition', 'This schedule is not due.');
     let d = new Date(`${x.next_due}T00:00:00Z`);
     while (d.toISOString().slice(0, 10) <= today) { if (x.unit === 'week') d = new Date(d.getTime() + 7 * x.every * 86400000); else d.setUTCMonth(d.getUTCMonth() + x.every); }
@@ -1247,7 +1247,7 @@ export const settingsHandlers = [
       const n = value.trim().toLowerCase();
       const exact = n === 'trp-001';
       return { value, normalised: n, decision: exact ? 'match' as const : 'none' as const,
-        candidates: exact ? [{ target_id: '00000000-0000-4000-8000-000000000001', code: 'TRP-001', label: 'Tripoli Central', score: 100, reason: 'code' as const }] : [] };
+        candidates: exact ? [{ target_id: '00000000-0000-4000-8000-000000000001', code: 'TRP-001', label: 'Region 1 Central', score: 100, reason: 'code' as const }] : [] };
     });
     return HttpResponse.json({ thresholds: { auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap }, results });
   }),
@@ -1330,7 +1330,7 @@ export const settingsHandlers = [
   http.get(`${B}/capacity/plan`, ({ request }) => {
     const g = guard(); if (g) return g;
     const c = capacityPlan(), only = new URL(request.url).searchParams.get('region_id');
-    const monday = new Date(`${tripoliToday()}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const monday = new Date(`${region1Today()}T00:00:00Z`); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
     const weeks = Array.from({ length: c.horizon_weeks }, (_, i) => { const d = new Date(monday); d.setUTCDate(d.getUTCDate() + 7 * i); return d.toISOString().slice(0, 10); });
     const cell = (cap: number, dem: number) => {
       if (cap === 0 && dem === 0) return { capacity_days: 0, demand_days: 0, load_pct: null, status: 'none' as const };
@@ -2082,7 +2082,7 @@ export const settingsHandlers = [
     // A regional delegate may re-point open tasks only in their own regions; the mock treats any delegate as regional.
     if (b.apply_to_open_tasks && C().actingDelegate) return problem(403, 'action_forbidden', 'A regional delegate can apply a rule only to open tasks in their regions');
     const apply = b.apply_to_open_tasks === true, n = apply ? slaPreview(x, b.effective_date!).changed_due_date_count : 0;
-    const today = tripoliToday(), prev = C().slaSets.find((s) => s.is_active)!;
+    const today = region1Today(), prev = C().slaSets.find((s) => s.is_active)!;
     prev.effective_to = b.effective_date!;
     if (b.effective_date! <= today) { prev.is_active = false; x.is_active = true; }
     Object.assign(x, { status: 'published', effective_from: b.effective_date!, reason: b.reason!.trim(), published_by: me(), published_at: new Date().toISOString(), apply_to_open_tasks: apply, affected_open_tasks: n, _rev: x._rev + 1 }); save();
@@ -2104,7 +2104,7 @@ export const settingsHandlers = [
     const base = b.base_set_id ? C().weightSets.find((w) => w.id === b.base_set_id) : C().weightSets.find((w) => w.code === b.code && w.is_active);
     if (!base) return problem(404, 'not_found', 'No set to copy');
     if (base.code !== b.code) return fields({ path: '/base_set_id', code: 'invalid' });
-    const d: WeightRec = { ...structuredClone(base), id: crypto.randomUUID(), version: Math.max(...C().weightSets.filter((w) => w.code === b.code).map((w) => w.version)) + 1, status: 'draft', is_active: false, effective_from: tripoliToday(), effective_to: null, reason: b.reason!.trim(), changed_by: me(), created_at: new Date().toISOString(), published_at: null, _rev: 1 };
+    const d: WeightRec = { ...structuredClone(base), id: crypto.randomUUID(), version: Math.max(...C().weightSets.filter((w) => w.code === b.code).map((w) => w.version)) + 1, status: 'draft', is_active: false, effective_from: region1Today(), effective_to: null, reason: b.reason!.trim(), changed_by: me(), created_at: new Date().toISOString(), published_at: null, _rev: 1 };
     C().weightSets.push(d); save();
     return HttpResponse.json(wOut(d), { status: 201, ...tag(d._rev) });
   }),
@@ -2150,7 +2150,7 @@ export const settingsHandlers = [
       ...dateErrs(b.effective_date, 'weights', x.code), ...weightErrors(x).map(({ path, code, message }) => ({ path, code, message }))] as { path: string; code: string; message?: string }[];
     if (!errs.length && prev && JSON.stringify(wCanon(prev)) === JSON.stringify(wCanon(x))) errs.push({ path: '/', code: 'no_changes' });
     if (errs.length) return fields(...errs);
-    const today = tripoliToday();
+    const today = region1Today();
     if (prev) { prev.effective_to = b.effective_date!; if (b.effective_date! <= today) prev.is_active = false; }
     Object.assign(x, { status: 'published', is_active: b.effective_date! <= today, effective_from: b.effective_date!, reason: b.reason!.trim(), changed_by: me(), published_at: new Date().toISOString(), _rev: x._rev + 1 }); save();
     return HttpResponse.json({ weight_set: wOut(x), previous_set_id: prev?.id ?? null, recalculation_job_id: x.code === 'project_status' ? `job-${crypto.randomUUID().slice(0, 8)}` : null });

@@ -16,7 +16,7 @@ import { REGISTER_DEFS, TEMPLATE_OF_REGISTER } from './registersData';
 import { detail, gridOf, hasValidCoords, listItem, scopedTasks, siteIndex, SITE_COUNT, siteMeta, STREAMS, TODAY, VIEWS } from './sites';
 
 const B = API_BASE;
-const REGIONS = [['Tripoli', 'طرابلس'], ['Middle', 'الوسطى'], ['WM', 'الجبل الغربي'], ['Zawia', 'الزاوية'], ['Benghazi', 'بنغازي'], ['GM', 'الجبل الأخضر'], ['Sebha', 'سبها']];
+const REGIONS = [['Region 1', 'منطقة 1'], ['Middle', 'الوسطى'], ['WM', 'الجبل الغربي'], ['Region 4', 'منطقة 4'], ['Region 5', 'منطقة 5'], ['GM', 'الجبل الأخضر'], ['Region 7', 'منطقة 7']];
 const TEMPLATES = [['TPL-SITE', 'Site tasks (dates and statuses)', 'مهام الموقع (التواريخ والحالات)']];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const validDate = (s: unknown) => s === null || (typeof s === 'string' && ISO.test(s) && !Number.isNaN(Date.parse(s)));

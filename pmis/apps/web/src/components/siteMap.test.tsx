@@ -128,7 +128,7 @@ describe('SiteMap', () => {
     fireEvent.click(await screen.findByTestId('map-opt-region-5'));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('map_region=5'));
     expect(screen.getByTestId('map-count')).toHaveTextContent('2 drawn of 2 sites');
-    expect(screen.getByTestId('map-filter-region')).toHaveAccessibleName(/Region: Benghazi/);
+    expect(screen.getByTestId('map-filter-region')).toHaveAccessibleName(/Region: Region 5/);
     fireEvent.click(screen.getByTestId('map-late'));
     await waitFor(() => expect(screen.getByTestId('map-count')).toHaveTextContent('1 drawn of 1 sites'));
     expect(screen.getByTestId('where')).toHaveTextContent('map_late=1');

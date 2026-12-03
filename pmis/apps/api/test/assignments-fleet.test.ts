@@ -91,7 +91,7 @@ const children = async (t: Team, rt: string, asg: Record<string, any>): Promise<
 
 async function newVehicle(c: Ctx, over: Record<string, unknown> = {}): Promise<Record<string, any>> {
   const v = await mk(c.car, 'vehicle', {
-    plate_no: `P-${uniq()}`, vehicle_type: 'Van', home_region: 'Tripoli', permit_expiry: '2030-01-01', insurance_expiry: '2030-01-01', vehicle_status: 'available', ...over,
+    plate_no: `P-${uniq()}`, vehicle_type: 'Van', home_region: 'Region 1', permit_expiry: '2030-01-01', insurance_expiry: '2030-01-01', vehicle_status: 'available', ...over,
   }, false);
   return approveFlex(c.car, v.id, v.version);
 }
@@ -511,7 +511,7 @@ describe('voiding a vehicle (migration 0119, audit C X4): its future reservation
     const veh = await newVehicle(c);
     const a1 = await assignment(c, { advance_required: false, advance_not_required_reason: 'none' });
     const booked = await reserve(c, (await children(c.car, 'booking', a1))[0]!, veh);
-    const draft = await mk(c.car, 'vehicle', { plate_no: `V-${uniq()}`, vehicle_type: 'Van', home_region: 'Tripoli', permit_expiry: '2030-01-01', insurance_expiry: '2030-01-01', vehicle_status: 'available' }, false);
+    const draft = await mk(c.car, 'vehicle', { plate_no: `V-${uniq()}`, vehicle_type: 'Van', home_region: 'Region 1', permit_expiry: '2030-01-01', insurance_expiry: '2030-01-01', vehicle_status: 'available' }, false);
     const past = await reservation(draft.entity_id, booked.id, 12, 10);
     const running = await reservation(draft.entity_id, booked.id, 1, -1);
     const future = await reservation(draft.entity_id, booked.id, -5, -7);

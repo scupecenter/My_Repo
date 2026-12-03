@@ -29,7 +29,7 @@ for (const d of dirs) {
 }
 if (!done.has('grants')) {
   await db.query(readFileSync(join(REPO_PMIS,'db','sql','app_grants.sql'),'utf8'));
-  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),(5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
+  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Region 1'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Region 4'),(5,'BENGHAZI','Region 5'),(6,'GM','GM'),(7,'SEBHA','Region 7') ON CONFLICT (id) DO NOTHING`);
   await db.query('UPDATE document_types SET is_active = false WHERE lib_managed');
   await db.query("SELECT app_ctx_key_install('5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7')");
   const hash = await argon2.hash('Bootstrap-Admin-Pass-2026', { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });

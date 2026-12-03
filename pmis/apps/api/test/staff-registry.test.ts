@@ -60,7 +60,7 @@ async function freeRow(db: PgClient, over: Partial<Record<'status' | 'name_en', 
     const email = `staff.${id}.${randomInt(0, 1e6)}@example.com`;
     const r = await db.query(
       `INSERT INTO staff_registry (employee_id, name_en, name_ar, email, phone, position, team, region, status)
-       VALUES ($1, $2, 'موظف تجريبي', $3, $4, 'Site Engineer (CW)', 'cw', 'Tripoli', $5) ON CONFLICT DO NOTHING RETURNING employee_id`,
+       VALUES ($1, $2, 'موظف تجريبي', $3, $4, 'Site Engineer (CW)', 'cw', 'Region 1', $5) ON CONFLICT DO NOTHING RETURNING employee_id`,
       [id, over.name_en ?? `Test Staff ${id}`, email, phone, over.status ?? 'active'],
     ).catch(() => ({ rowCount: 0 }));
     if (r.rowCount === 1) return { id, email, phone };
@@ -109,7 +109,7 @@ describe('GET /staff-registry/{employee_id}: the hover card', () => {
     expect(r.status).toBe(200);
     expect(etag(r)).toBe('"1"');
     expect(r.body).toEqual({
-      employee_id: row.id, name_en: `Test Staff ${row.id}`, name_ar: 'موظف تجريبي', position: 'Site Engineer (CW)', team: 'cw', region: 'Tripoli',
+      employee_id: row.id, name_en: `Test Staff ${row.id}`, name_ar: 'موظف تجريبي', position: 'Site Engineer (CW)', team: 'cw', region: 'Region 1',
       status: 'active', email: row.email, phone: row.phone, hidden_fields: [], version: 1,
     });
     expect((await new Api(app).raw('get', `/staff-registry/${row.id}`)).status).toBe(401);
@@ -129,7 +129,7 @@ describe('GET /staff-registry/{employee_id}: the hover card', () => {
     expect(draftRows()).toHaveLength(25);
     const seeded = await db.query(`SELECT count(*)::int AS n FROM staff_registry WHERE employee_id < '2000' AND email LIKE '%@example.com'`);
     expect(seeded.rows[0].n).toBe(25);
-    expect((await card(plain, '1104')).body).toMatchObject({ name_en: 'Demo User 04', status: 'inactive', team: 'none', region: 'Benghazi' });
+    expect((await card(plain, '1104')).body).toMatchObject({ name_en: 'Demo User 04', status: 'inactive', team: 'none', region: 'Region 5' });
     expect((await card(plain, '1203')).body).toMatchObject({ team: 'cw', name_ar: 'مستخدم تجريبي 05' });
   });
 });
@@ -249,19 +249,19 @@ describe('PATCH /staff-registry/{employee_id}', () => {
   it('edits a row with a reason, the step-up and If-Match; audited with before and after; never in the System Log', async () => {
     const row = await freeRow(db);
     const newPhone = `+218 92 ${String(randomInt(0, 1000)).padStart(3, '0')} ${String(randomInt(0, 10000)).padStart(4, '0')}`;
-    const r = await patch(allDelegate, row.id, { name_en: 'Renamed Staff', phone: newPhone, team: 'both', region: 'Sebha', notes: 'moved', reason: REASON }, '"1"');
+    const r = await patch(allDelegate, row.id, { name_en: 'Renamed Staff', phone: newPhone, team: 'both', region: 'Region 7', notes: 'moved', reason: REASON }, '"1"');
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ name_en: 'Renamed Staff', phone: newPhone, team: 'both', region: 'Sebha', notes: 'moved', version: 2, updated_by: { id: allDelegate.user.id } });
+    expect(r.body).toMatchObject({ name_en: 'Renamed Staff', phone: newPhone, team: 'both', region: 'Region 7', notes: 'moved', version: 2, updated_by: { id: allDelegate.user.id } });
     const a = await db.query(`SELECT before, after, reason, actor_id::text AS actor_id FROM audit_log WHERE action = 'staff_registry.updated' AND entity_id = $1`, [row.id]);
     expect(a.rows).toHaveLength(1);
     expect(a.rows[0]).toMatchObject({ reason: REASON, actor_id: allDelegate.user.id });
-    expect(a.rows[0].before).toMatchObject({ phone: row.phone, name_en: `Test Staff ${row.id}`, region: 'Tripoli' });
-    expect(a.rows[0].after).toMatchObject({ phone: newPhone, name_en: 'Renamed Staff', region: 'Sebha' });
+    expect(a.rows[0].before).toMatchObject({ phone: row.phone, name_en: `Test Staff ${row.id}`, region: 'Region 1' });
+    expect(a.rows[0].after).toMatchObject({ phone: newPhone, name_en: 'Renamed Staff', region: 'Region 7' });
     const sys = await db.query(`SELECT count(*)::int AS n FROM system_log WHERE message LIKE $1 OR context::text LIKE $1 OR message LIKE $2 OR context::text LIKE $2`,
       [`%${newPhone}%`, `%${row.email}%`]);
     expect(sys.rows[0].n).toBe(0);
     // nothing changes: same version, no audit row
-    const same = await patch(admin, row.id, { region: 'Sebha', reason: REASON }, '"2"');
+    const same = await patch(admin, row.id, { region: 'Region 7', reason: REASON }, '"2"');
     expect(same.status).toBe(200);
     expect(same.body.version).toBe(2);
   });
@@ -286,7 +286,7 @@ describe('PATCH /staff-registry/{employee_id}', () => {
       [{ phone: '+218912345678', reason: REASON }, '/phone'],
       [{ email: 'not-an-email', reason: REASON }, '/email'],
       [{ team: 'CW', reason: REASON }, '/team'],
-      [{ region: 'Misrata', reason: REASON }, '/region'],
+      [{ region: 'Point 2', reason: REASON }, '/region'],
       [{ hidden_fields: ['position'], reason: REASON }, '/hidden_fields/0'],
       [{ name_ar: 'x', reason: REASON }, '/name_ar'],
     ];

@@ -34,11 +34,11 @@ describe('POST /delegations', () => {
     const { api } = await adminApi(app, db);
     const { user: to, api: toApi } = await person();
     const res = await api.call('post', '/delegations', {
-      to_user_id: to.id, scope: 'partial', rights: ['users.edit', 'groups.edit'], region_codes: [1, 3], valid_from: ago(), valid_to: inDays(30), reason: 'Covers the Tripoli desk',
+      to_user_id: to.id, scope: 'partial', rights: ['users.edit', 'groups.edit'], region_codes: [1, 3], valid_from: ago(), valid_to: inDays(30), reason: 'Covers the Region 1 desk',
     });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
-      target_kind: 'user', scope: 'partial', region_codes: [1, 3], module_codes: [], allow_redelegate: false, state: 'active', reason: 'Covers the Tripoli desk', revoked_at: null,
+      target_kind: 'user', scope: 'partial', region_codes: [1, 3], module_codes: [], allow_redelegate: false, state: 'active', reason: 'Covers the Region 1 desk', revoked_at: null,
       to_user: { id: to.id }, target: { kind: 'user', id: to.id, label: to.name },
     });
     expect(res.body.rights.sort()).toEqual(['groups.edit', 'users.edit']);
@@ -257,7 +257,7 @@ describe('delegated rights in use, and the last System Admin', () => {
     const role = await makeRole(db, { profile });
     const delegateUser = await makeUser(db, { assigned: true });
     await grantProfile(db, delegateUser.id, [['sites', 'view']]);
-    const d = await api.call('post', '/delegations', { to_user_id: delegateUser.id, scope: 'partial', rights: ['assignments.edit'], region_codes: [1], valid_from: ago(), reason: 'Tripoli desk' });
+    const d = await api.call('post', '/delegations', { to_user_id: delegateUser.id, scope: 'partial', rights: ['assignments.edit'], region_codes: [1], valid_from: ago(), reason: 'Region 1 desk' });
     expect(d.status).toBe(201);
     const dApi = await loggedIn(app, delegateUser);
     await dApi.stepUp(delegateUser.password);

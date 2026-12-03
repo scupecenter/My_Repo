@@ -4,7 +4,7 @@
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { Comment, Notification, StatusUpdate, UserRef } from '@/api/types';
-import { tripoliToday } from '@/lib/today';
+import { region1Today } from '@/lib/today';
 import { weekStartOf } from '@/lib/x';
 import { ballFor, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
 import { find, guard, page, problem } from './handlers';
@@ -59,7 +59,7 @@ const STATE_LEVEL: Record<string, 'entry' | 'review' | 'approve' | null> = { ope
 
 /** A history the screen can show: L1 for three days, then the current level (still open), or both closed for an approved task. */
 function visitsOf(t: MockTask) {
-  const now = Date.parse(`${tripoliToday()}T08:00:00Z`);
+  const now = Date.parse(`${region1Today()}T08:00:00Z`);
   const lvl = STATE_LEVEL[t.state] ?? null;
   const holder = (emp: string) => staffRef(STAFF.find((s) => s.employee_id === emp) ?? STAFF[0]!);
   const seg = (state: 'entry' | 'review' | 'approve', from: number, to: number | null, by?: string) => {
@@ -209,7 +209,7 @@ export const xHandlers = [
     const f = planFreezes.find((x) => x.id === params.id);
     if (!f) return problem(404, 'not_found', 'Not found');
     return HttpResponse.json({
-      freeze: { id: f.id, label: f.label, note: f.note, frozen_at: f.frozen_at }, as_of: tripoliToday(),
+      freeze: { id: f.id, label: f.label, note: f.note, frozen_at: f.frozen_at }, as_of: region1Today(),
       totals: { rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 },
       stages: [{ code: 'MS1', name_en: 'Site acquired', name_ar: null, rows: 6, done: 6, done_late: 1, open_overdue: 0, avg_days: 2, worst_days: 9 }, { code: 'MS2', name_en: 'Design approved', name_ar: null, rows: 6, done: 2, done_late: 2, open_overdue: 2, avg_days: 12, worst_days: 20 }],
       regions: [{ region_id: 1, rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 }],
@@ -352,7 +352,7 @@ export const xHandlers = [
     const limit = Number(q.get('limit') ?? 50), scope = q.get('scope'), region = q.get('region_id'), team = q.get('team');
     if (scope && !['region', 'team'].includes(scope)) return invalid('/scope');
     if (region && !/^[1-7]$/.test(region)) return invalid('/region_id');
-    const today = tripoliToday();
+    const today = region1Today();
     const rows = db().x.statuses
       .filter((u) => (!scope || u.scope === scope) && (!region || u.region_id === Number(region)) && (!team || u.team === team))
       .sort((a, b) => (a.week_start < b.week_start ? 1 : a.week_start > b.week_start ? -1 : a.created_at < b.created_at ? 1 : -1))
@@ -363,7 +363,7 @@ export const xHandlers = [
   // Item 12 (0.15.241): the region health board — the current-week region updates, one row per region, missing flag otherwise.
   http.get(`${B}/status-updates/region-health`, () => {
     const g = guard(); if (g) return g;
-    const week = weekStartOf(tripoliToday());
+    const week = weekStartOf(region1Today());
     const items = [1, 2, 3, 4, 5, 6, 7].map((region_id) => {
       const u = db().x.statuses
         .filter((x) => x.scope === 'region' && x.region_id === region_id && x.week_start === week)
@@ -384,7 +384,7 @@ export const xHandlers = [
     if (!['on_track', 'at_risk', 'off_track'].includes(b.health ?? '')) return invalid('/health');
     if (!b.summary?.trim() || b.summary.length > 4000) return invalid('/summary');
     if (!isLead() || (viewer()?.key === 'reviewer' && !b.region_id)) return problem(403, 'action_forbidden', 'Only a lead of this region, or a System Admin, writes its status update.');
-    const today = tripoliToday();
+    const today = region1Today();
     const week = weekStartOf(today);
     const end = new Date(`${week}T00:00:00Z`); end.setUTCDate(end.getUTCDate() + 6);
     const at = new Date().toISOString();
@@ -402,7 +402,7 @@ export const xHandlers = [
     const b = (await request.json()) as { health?: string; summary?: string };
     if (!Object.keys(b).length || Object.keys(b).some((k) => !['health', 'summary'].includes(k))) return invalid('/');
     if (u.author.id !== me().id || !isLead()) return problem(403, 'action_forbidden', 'Only the author edits a status update.');
-    if (tripoliToday() > u.week_end) return problem(409, 'invalid_transition', 'The week of this update has ended.');
+    if (region1Today() > u.week_end) return problem(409, 'invalid_transition', 'The week of this update has ended.');
     if (b.health) { if (!['on_track', 'at_risk', 'off_track'].includes(b.health)) return invalid('/health'); u.health = b.health as 'on_track'; }
     if (b.summary !== undefined) { if (!b.summary.trim() || b.summary.length > 4000) return invalid('/summary'); u.summary = b.summary.trim(); }
     u.version += 1; u.updated_at = new Date().toISOString(); save();

@@ -13,12 +13,12 @@ describe('On-Air board of the regions (N-115)', () => {
     await signIn('pm');
     renderApp(<OnAirBoardCard />);
     expect(await screen.findByTestId('dash-onair-board')).toBeInTheDocument();
-    expect(screen.getByTestId('onair-rank-Tripoli')).toHaveTextContent('1');
-    expect(screen.getByTestId('onair-month-Tripoli')).toHaveTextContent('4');
-    expect(screen.getByTestId('onair-streak-Tripoli')).toHaveTextContent('5');
-    expect(screen.getByTestId('onair-rank-Benghazi')).toHaveTextContent('2');
+    expect(screen.getByTestId('onair-rank-Region 1')).toHaveTextContent('1');
+    expect(screen.getByTestId('onair-month-Region 1')).toHaveTextContent('4');
+    expect(screen.getByTestId('onair-streak-Region 1')).toHaveTextContent('5');
+    expect(screen.getByTestId('onair-rank-Region 5')).toHaveTextContent('2');
     expect(screen.getByTestId('onair-rank-Middle')).toHaveTextContent('2');
-    expect(screen.getByTestId('onair-streak-Sebha')).toHaveTextContent('No streak');
+    expect(screen.getByTestId('onair-streak-Region 7')).toHaveTextContent('No streak');
   });
 
   it('is hidden with the Settings switch off, and the switch is in Screens > Motion', async () => {

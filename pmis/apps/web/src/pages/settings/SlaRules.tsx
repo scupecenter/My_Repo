@@ -22,7 +22,7 @@ import type {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
-import { tripoliToday } from "@/lib/today";
+import { region1Today } from "@/lib/today";
 import { FieldErr } from "./Calendar";
 import { SlaBulkAdmin } from "./SlaRuleAdmin";
 import { QueryFallback } from "@/components/States";
@@ -50,7 +50,7 @@ const bad = (r: { min_working_days: number; max_working_days: number }) =>
 function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation();
   const prev = usePreviewSla(id);
-  const [date, setDate] = useState(tripoliToday());
+  const [date, setDate] = useState(region1Today());
   const run = prev.mutate;
   useEffect(() => {
     if (date) run({ effective_date: date });
@@ -71,7 +71,7 @@ function PreviewDialog({ id, onClose }: { id: string; onClose: () => void }) {
       <label className="block text-sm font-semibold">
         {t("slaSet.effective_date")}
         <DateInput
-          min={tripoliToday()}
+          min={region1Today()}
           className="input mt-1 font-normal"
           data-testid="sla-preview-date"
           value={date}
@@ -137,7 +137,7 @@ function PublishDialog({
   const { t } = useTranslation();
   const toast = useToast();
   const pub = usePublishSla(id);
-  const [date, setDate] = useState(tripoliToday());
+  const [date, setDate] = useState(region1Today());
   const [apply, setApply] = useState(false);
   const errs = fieldErrors(pub.error);
   const others = Object.entries(errs).filter(([p]) => p !== "/effective_date");
@@ -168,7 +168,7 @@ function PublishDialog({
       <label className="block text-sm font-semibold">
         {t("slaSet.effective_date")}
         <DateInput
-          min={tripoliToday()}
+          min={region1Today()}
           className="input mt-1 font-normal"
           data-testid="sla-publish-date"
           value={date}

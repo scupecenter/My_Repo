@@ -37,10 +37,10 @@ export const LIBYA_RING: [number, number][] = [
 
 /** Main cities, drawn as static labels (synthetic placement from public knowledge of the cities; no site data). */
 export const CITIES: { key: string; lon: number; lat: number }[] = [
-  { key: 'tripoli', lon: 13.19, lat: 32.89 }, { key: 'misrata', lon: 15.09, lat: 32.38 }, { key: 'zawia', lon: 12.73, lat: 32.76 },
-  { key: 'benghazi', lon: 20.07, lat: 32.12 }, { key: 'sebha', lon: 14.43, lat: 27.04 }, { key: 'sirte', lon: 16.59, lat: 31.21 },
+  { key: 'region1', lon: 13.19, lat: 32.89 }, { key: 'point2', lon: 15.09, lat: 32.38 }, { key: 'region4', lon: 12.73, lat: 32.76 },
+  { key: 'region5', lon: 20.07, lat: 32.12 }, { key: 'region7', lon: 14.43, lat: 27.04 }, { key: 'sirte', lon: 16.59, lat: 31.21 },
   { key: 'tobruk', lon: 23.96, lat: 32.08 }, { key: 'ghat', lon: 10.17, lat: 24.96 }, { key: 'kufra', lon: 23.31, lat: 24.18 },
-  { key: 'bayda', lon: 21.75, lat: 32.76 }, { key: 'gharyan', lon: 13.02, lat: 32.17 }, { key: 'ghadames', lon: 9.5, lat: 30.13 },
+  { key: 'point3', lon: 21.75, lat: 32.76 }, { key: 'point5', lon: 13.02, lat: 32.17 }, { key: 'point6', lon: 9.5, lat: 30.13 },
 ];
 
 /** Valid coordinates on the map (OV-12): exclusive bounds, the same rule as the API (`has_coordinates`). */

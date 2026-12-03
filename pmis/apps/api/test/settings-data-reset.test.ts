@@ -306,7 +306,7 @@ describe('the scope of a request (0.15.71)', () => {
       return r;
     };
     const whole = await count('parts=procurement');
-    const tripoli = await count('parts=procurement&regions=1');
+    const region1 = await count('parts=procurement&regions=1');
     const nowhere = await count('parts=procurement&from=2100-01-01&to=2100-12-31');
     const unknownRegion = await admin1.api.call('get', '/settings/data-reset/plan?parts=procurement&regions=999');
     expect(unknownRegion.status).toBe(422);
@@ -314,11 +314,11 @@ describe('the scope of a request (0.15.71)', () => {
     const rows = (r: { body: { plan?: unknown; tables?: { table: string; delete: number }[] } }, t: string) =>
       (r.body.tables ?? []).find((x) => x.table === t)?.delete ?? 0;
     expect(rows(whole, 'procurement_records')).toBe(1);
-    expect(rows(tripoli, 'procurement_records')).toBe(1);
+    expect(rows(region1, 'procurement_records')).toBe(1);
     expect(rows(nowhere, 'procurement_records')).toBe(0);
     expect(rows(nowhere, 'register_records')).toBe(0);
-    expect(tripoli.body.scope.narrow).toMatchObject({ regions: [1] });
-    expect(tripoli.body.scope.hash).not.toBe(whole.body.scope.hash);
+    expect(region1.body.scope.narrow).toMatchObject({ regions: [1] });
+    expect(region1.body.scope.hash).not.toBe(whole.body.scope.hash);
     expect((await count('parts=procurement&from=2000-01-01&to=2100-01-01')).body.tables.find((x: { table: string }) => x.table === 'procurement_records').delete).toBe(1);
     const sitesNarrow = await admin1.api.call('get', '/settings/data-reset/plan?parts=sites&regions=1');
     expect(sitesNarrow.status).toBeGreaterThanOrEqual(400);
@@ -331,7 +331,7 @@ describe('the scope of a request (0.15.71)', () => {
     const r = await post(admin1, '/requests', { reason: 'Narrow scope synthetic test', confirm_text: phrase, parts: ['procurement'], narrow: { regions: [1] } });
     expect(r.status).toBe(201);
     expect(r.body.scope.narrow).toMatchObject({ regions: [1] });
-    expect(r.body.scope_hash).toBe(tripoli.body.scope.hash);
+    expect(r.body.scope_hash).toBe(region1.body.scope.hash);
     await expect(db.query(`UPDATE data_reset_requests SET scope = jsonb_set(scope, '{narrow}', '{"regions":[2]}') WHERE id = $1`, [r.body.id])).rejects.toThrow();
     const c = await post(admin1, `/requests/${r.body.id}/cancel`, { reason: 'Narrow scope test only' }, etag(r));
     expect(c.status).toBe(200);

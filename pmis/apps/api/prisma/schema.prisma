@@ -297,7 +297,7 @@ enum ExternalPartyType {
 
 model Region {
   id         Int     @id // integer ids 1..99 (the seven seeded ones are fixed) so RLS can compare integers; N-109 manages them in Lists
-  code       String  @unique // Tripoli, Middle, WM, Zawia, Benghazi, GM, Sebha, and any region added in Lists
+  code       String  @unique // Region 1, Middle, WM, Region 4, Region 5, GM, Region 7, and any region added in Lists
   name_en    String
   name_ar    String?
   is_active  Boolean @default(true) // hidden regions leave the pick lists (refused while in use)
@@ -1569,7 +1569,7 @@ model TemplateTaskField {
   @@map("template_task_fields")
 }
 
-// Q10 (0060): a value of another file that means a region ("Tripoli Area"). Written only by imp_alias_save.
+// Q10 (0060): a value of another file that means a region ("Region 1 Area"). Written only by imp_alias_save.
 model RegionAlias {
   alias      String   @id
   label      String

@@ -49,9 +49,9 @@ function menu(key: string, name_en: string, name_ar: string) {
 
 /** Three synthetic sites in the shape of GET /site-master/{menu}/rows: the values are keyed by the menu's column order. */
 const SITES = [
-  { id: 'a0000000-0000-4000-8000-000000000001', code: 'S360-001', name: 'Synthetic site one', region: 'Tripoli', milestone: 'Site Release', status: 'in_progress', phase: 'Phase 1', model: 'outsourced', batch: 'B1' },
+  { id: 'a0000000-0000-4000-8000-000000000001', code: 'S360-001', name: 'Synthetic site one', region: 'Region 1', milestone: 'Site Release', status: 'in_progress', phase: 'Phase 1', model: 'outsourced', batch: 'B1' },
   { id: 'a0000000-0000-4000-8000-000000000002', code: 'S360-002', name: 'Synthetic site two', region: 'Middle', milestone: 'CW Completion', status: 'on_hold', phase: 'Phase 2', model: 'internal', batch: 'B3' },
-  { id: 'a0000000-0000-4000-8000-000000000003', code: 'S360-003', name: '', region: 'Zawia', milestone: null, status: 'completed', phase: 'Phase 2', model: 'outsourced', batch: 'B4' },
+  { id: 'a0000000-0000-4000-8000-000000000003', code: 'S360-003', name: '', region: 'Region 4', milestone: null, status: 'completed', phase: 'Phase 2', model: 'outsourced', batch: 'B4' },
 ];
 
 /**

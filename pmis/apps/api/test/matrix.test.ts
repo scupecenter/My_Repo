@@ -295,7 +295,7 @@ describe('GET /matrix', () => {
     const u = await person();
     const m0 = await getMatrix(api);
     const res = await patchMatrix(api, etag(m0), {
-      reason: 'Benghazi has its own entry holder',
+      reason: 'Region 5 has its own entry holder',
       cells: [{ stage_code: 'issues', level: 1, region_id: 5, rule: 'any_one', assignees: holders(u.id) }],
     });
     expect(res.status).toBe(200);
@@ -309,9 +309,9 @@ describe('GET /matrix', () => {
     expect(rowOf(withRegion, 'issues').cells.findIndex((c) => c.level === 1 && c.region_id === null)).toBeLessThan(rowOf(withRegion, 'issues').cells.findIndex((c) => c.region_id === 5));
     const other = (await getMatrix(api, '?region_id=1')).body as MatrixBody;
     expect(rowOf(other, 'issues').cells.some((c) => c.region_id === 5)).toBe(false);
-    // the row of Benghazi's holder is hidden from someone who sees Tripoli only
-    const tripoli = await actor(app, db, { grants: [['admin.matrix', 'view']], regions: [1] });
-    const seen = (await getMatrix(tripoli.api, '?region_id=5')).body as MatrixBody;
+    // the row of Region 5's holder is hidden from someone who sees Region 1 only
+    const region1 = await actor(app, db, { grants: [['admin.matrix', 'view']], regions: [1] });
+    const seen = (await getMatrix(region1.api, '?region_id=5')).body as MatrixBody;
     expect(rowOf(seen, 'issues').cells.some((c) => c.region_id === 5)).toBe(false);
     expect(rowOf(seen, 'issues').region_ids_with_cells).not.toContain(5);
   });
@@ -502,7 +502,7 @@ describe('PATCH /matrix', () => {
     const bad = await patchMatrix(api, etag(m0), { reason: 'Bad region', cells: [{ stage_code: 'readiness_handover', level: 1, region_id: 77, rule: 'any_one', assignees: holders(u.id) }] });
     expect(bad.status).toBe(422);
     expect(bad.body.errors[0].code).toBe('unknown_region');
-    const ok = await patchMatrix(api, etag(m0), { reason: 'Zawia has its own entry', cells: [{ stage_code: 'readiness_handover', level: 1, region_id: 4, rule: 'any_one', assignees: holders(u.id) }] });
+    const ok = await patchMatrix(api, etag(m0), { reason: 'Region 4 has its own entry', cells: [{ stage_code: 'readiness_handover', level: 1, region_id: 4, rule: 'any_one', assignees: holders(u.id) }] });
     expect(ok.status).toBe(200);
     const a = await db.query(`SELECT region_id, action, before FROM audit_log WHERE action = 'matrix_cell_create' AND after ->> 'row' = 'readiness_handover' ORDER BY id DESC LIMIT 1`);
     expect(a.rows[0]).toMatchObject({ region_id: 4, before: null });
@@ -608,13 +608,13 @@ describe('DELETE /matrix/cells/{cell_id} (Q86)', () => {
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('action_forbidden');
     }
-    const tripoli = await delegateOf([1]);
-    const other = await del(tripoli, tag, r2.id); // a Tripoli-only delegate cannot reach Middle's override
+    const region1 = await delegateOf([1]);
+    const other = await del(region1, tag, r2.id); // a Region 1-only delegate cannot reach Middle's override
     expect(other.status).toBe(403);
     expect(await db.query('SELECT 1 FROM matrix_cells WHERE id = $1', [r2.id]).then((r) => r.rowCount)).toBe(1);
     const noStep = await delegateOf([1], false);
     expect((await del(noStep, tag, r1.id)).status).toBe(401);
-    const mine = await del(tripoli, tag, r1.id);
+    const mine = await del(region1, tag, r1.id);
     expect(mine.status).toBe(200);
     const onBehalf = await db.query(`SELECT on_behalf_of FROM audit_log WHERE action = 'matrix_cell_delete' AND entity_id = $1`, [r1.id]);
     expect(onBehalf.rows[0].on_behalf_of).toBeTruthy(); // "X on behalf of System Admin"
@@ -799,7 +799,7 @@ describe('permissions of every write', () => {
     const onBehalf = await db.query(`SELECT on_behalf_of FROM audit_log WHERE action = 'matrix_cell_update' AND after ->> 'row' = 'warehouse' ORDER BY id DESC LIMIT 1`);
     expect(onBehalf.rows[0].on_behalf_of).toBeTruthy(); // "X on behalf of System Admin"
 
-    const tripoli = await delegateOf([1]);
+    const region1 = await delegateOf([1]);
     const tag2 = etag(done);
     // a cell for every region, a level count, and a cell of another region are refused
     for (const body of [
@@ -807,11 +807,11 @@ describe('permissions of every write', () => {
       { reason: 'Level count', stage_levels: [{ stage_code: 'warehouse', approval_levels: 2 }] },
       { reason: 'Other region', cells: [{ stage_code: 'warehouse', level: 1, region_id: 2, rule: 'any_one', assignees: holders(t.id) }] },
     ]) {
-      const res = await patchMatrix(tripoli, tag2, body);
+      const res = await patchMatrix(region1, tag2, body);
       expect(res.status, body.reason).toBe(403);
       expect(res.body.code).toBe('action_forbidden');
     }
-    const mine = await patchMatrix(tripoli, tag2, { reason: 'Tripoli only', cells: [{ stage_code: 'warehouse', level: 1, region_id: 1, rule: 'any_one', assignees: holders(t.id) }] });
+    const mine = await patchMatrix(region1, tag2, { reason: 'Region 1 only', cells: [{ stage_code: 'warehouse', level: 1, region_id: 1, rule: 'any_one', assignees: holders(t.id) }] });
     expect(mine.status).toBe(200);
     expect(rowOf(mine.body, 'warehouse').cells.every((c) => c.region_id === null)).toBe(true);
     expect(await db.query(`SELECT 1 FROM matrix_cells WHERE register_key = 'warehouse' AND region_id = 1`).then((r) => r.rowCount)).toBe(1);
