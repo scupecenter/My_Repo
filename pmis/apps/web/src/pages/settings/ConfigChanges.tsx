@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSettingChanges } from '@/api/logs';
 import { QueryFallback } from '@/components/States';
+import { Button } from '@/components/ui';
 import { diffConfig } from '@/lib/configDiff';
 import { fmtDateTime } from '@/lib/time';
 
@@ -49,7 +50,7 @@ export function ConfigChanges() {
           })}
         </ul>
       )}
-      {q.hasNextPage && <button type="button" className="btn" data-testid="cc-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('configChanges.more')}</button>}
+      {q.hasNextPage && <Button data-testid="cc-more" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{t('configChanges.more')}</Button>}
     </section>
   );
 }
