@@ -6,7 +6,7 @@ import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { errText, FormDialog } from './FormDialog';
 import { useToast } from './Toast';
-import { Select } from '@/components/Select';
+import { ChooserSelect } from '@/components/ui';
 
 /**
  * Work package P4c (contract 0.12.11, migration 0063). The pieces of the register screens that the owner answers of 2026-11-04 add:
@@ -82,12 +82,11 @@ export function DismantleOrderSelect({ siteId, part, value, onChange, editable, 
     <div data-testid="reg-dismantle-order">
       {editable
         ? (
-          <Select id="reg-field-procurement_order_id" data-testid="reg-field-procurement_order_id" className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)} disabled={!siteId || !part}>
-            <option value="">{!siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </Select>
+          <ChooserSelect testid="reg-field-procurement_order_id" label="" value={cur} onChange={(v) => onChange(v || null)} width="w-full"
+            inputId="reg-field-procurement_order_id" invalid={invalid} disabled={!siteId || !part}
+            placeholder={!siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders')}
+            noneLabel={!siteId || !part ? t('p4c.order_site_first') : items.length ? t('registers.choose') : t('p4c.no_orders')}
+            options={[...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid="reg-view-procurement_order_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       {chosen && <p className="text-sm text-mute" data-testid="reg-dismantle-contractor">{t('p4c.contractor_from_order', { name: chosen.external_party?.name ?? t('p4c.no_contractor') })}</p>}
@@ -110,12 +109,11 @@ export function DismantleRnSelect({ siteId, part, value, onChange, editable, inv
     <div data-testid="reg-dismantle-rn">
       {editable
         ? (
-          <Select id="reg-field-closing_rn_id" data-testid="reg-field-closing_rn_id" className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)} disabled={!siteId || !part}>
-            <option value="">{!siteId || !part ? t('p4c.order_site_first') : items.length ? t('p4c.rn_none') : t('p4c.rn_no_options')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </Select>
+          <ChooserSelect testid="reg-field-closing_rn_id" label="" value={cur} onChange={(v) => onChange(v || null)} width="w-full"
+            inputId="reg-field-closing_rn_id" invalid={invalid} disabled={!siteId || !part}
+            placeholder={!siteId || !part ? t('p4c.order_site_first') : items.length ? t('p4c.rn_none') : t('p4c.rn_no_options')}
+            noneLabel={!siteId || !part ? t('p4c.order_site_first') : items.length ? t('p4c.rn_none') : t('p4c.rn_no_options')}
+            options={[...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid="reg-view-closing_rn_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       {cur && <p className="text-sm text-mute" data-testid="reg-dismantle-rn-ref">{t('p4c.rn_ref_from_rn')}</p>}
@@ -138,12 +136,9 @@ export function WarehouseOrderSelect({ siteId, value, onChange, editable, invali
     <div data-testid="reg-warehouse-order">
       {editable
         ? (
-          <Select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur}
-            onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.receipt_no_order')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </Select>
+          <ChooserSelect testid={`reg-field-${field}`} label="" value={cur} onChange={(v) => onChange(v || null)} width="w-full"
+            inputId={`reg-field-${field}`} invalid={invalid} placeholder={t('p4c.receipt_no_order')} noneLabel={t('p4c.receipt_no_order')}
+            options={[...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid={`reg-view-${field}`}>{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.receipt_order_hint')}</p>
@@ -163,11 +158,9 @@ export function AdvanceSelect({ siteId, value, onChange, editable, invalid }: { 
     <div data-testid="reg-advance-select">
       {editable
         ? (
-          <Select id="reg-field-advance_id" data-testid="reg-field-advance_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.advance_none')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </Select>
+          <ChooserSelect testid="reg-field-advance_id" label="" value={cur} onChange={(v) => onChange(v || null)} width="w-full"
+            inputId="reg-field-advance_id" invalid={invalid} placeholder={t('p4c.advance_none')} noneLabel={t('p4c.advance_none')}
+            options={[...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid="reg-view-advance_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.advance_hint')}</p>
@@ -186,11 +179,9 @@ export function SupplierSelect({ value, onChange, editable, invalid }: { value: 
     <div data-testid="reg-supplier-select">
       {editable
         ? (
-          <Select id="reg-field-supplier_party_id" data-testid="reg-field-supplier_party_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.supplier_none')}</option>
-            {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </Select>
+          <ChooserSelect testid="reg-field-supplier_party_id" label="" value={cur} onChange={(v) => onChange(v || null)} width="w-full"
+            inputId="reg-field-supplier_party_id" invalid={invalid} placeholder={t('p4c.supplier_none')} noneLabel={t('p4c.supplier_none')}
+            options={[...items.map((i) => ({ id: i.id, label: i.name })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid="reg-view-supplier_party_id">{chosen ? chosen.name : cur ? cur.slice(0, 8) : '—'}</div>}
       <p className="text-sm text-mute">{t('p4c.supplier_hint')}</p>
@@ -237,11 +228,9 @@ export function IssueRiskSelect({ value, onChange, editable, invalid }: { value:
     <div data-testid="reg-issue-risk">
       {editable
         ? (
-          <Select id="reg-field-risk_entity_id" data-testid="reg-field-risk_entity_id" className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.issue_no_risk')}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{label(i)}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </Select>
+          <ChooserSelect testid="reg-field-risk_entity_id" label="" value={cur} onChange={(v) => onChange(v || null)} width="w-full"
+            inputId="reg-field-risk_entity_id" invalid={invalid} placeholder={t('p4c.issue_no_risk')} noneLabel={t('p4c.issue_no_risk')}
+            options={[...items.map((i) => ({ id: i.entity_id, label: label(i) })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid="reg-view-risk_entity_id">{chosen ? label(chosen) : cur ? cur.slice(0, 8) : '—'}</div>}
     </div>
@@ -320,11 +309,9 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
     <div data-testid={`reg-link-select-${field}`}>
       {editable
         ? (
-          <Select id={`reg-field-${field}`} data-testid={`reg-field-${field}`} className="input" aria-invalid={invalid || undefined} value={cur} onChange={(e) => onChange(e.target.value || null)}>
-            <option value="">{t('p4c.link_none', { target: targetLabel ?? '' })}</option>
-            {items.map((i) => <option key={i.entity_id} value={i.entity_id}>{i.label}</option>)}
-            {cur && !chosen && <option value={cur}>{cur.slice(0, 8)}</option>}
-          </Select>
+          <ChooserSelect testid={`reg-field-${field}`} label="" value={cur} onChange={(v) => onChange(v || null)} width="w-full"
+            inputId={`reg-field-${field}`} invalid={invalid} placeholder={t('p4c.link_none', { target: targetLabel ?? '' })} noneLabel={t('p4c.link_none', { target: targetLabel ?? '' })}
+            options={[...items.map((i) => ({ id: i.entity_id, label: i.label })), ...(cur && !chosen ? [{ id: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid={`reg-view-${field}`}>{chosen ? chosen.label : cur ? cur.slice(0, 8) : '—'}</div>}
       {hint !== '' && <p className="text-sm text-mute">{hint}</p>}
