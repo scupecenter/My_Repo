@@ -18684,7 +18684,7 @@ export interface components {
             rights?: components["schemas"]["DelegableRight"][];
             /** @description Regions where the delegation applies; empty = all regions. */
             region_codes?: components["schemas"]["RegionId"][];
-            /** @description Modules where the delegation applies; empty = all modules. */
+            /** @description Limits a full delegation to every action on these modules (stored as grants, no new column); empty = all modules. A partial delegation lists rights and must leave this empty (422 invalid on /module_codes). */
             module_codes?: components["schemas"]["ModuleKey"][];
             /**
              * @description The delegate may delegate further. Default false (a delegate cannot re-delegate unless the admin allows it here).
@@ -18737,7 +18737,7 @@ export interface components {
              */
             region_codes: components["schemas"]["RegionId"][];
             /**
-             * @description Modules where the delegation applies; empty = all modules.
+             * @description Limits a full delegation to every action on these modules (stored as grants, no new column); empty = all modules. A partial delegation lists rights and must leave this empty (422 invalid on /module_codes).
              * @default []
              */
             module_codes: components["schemas"]["ModuleKey"][];
