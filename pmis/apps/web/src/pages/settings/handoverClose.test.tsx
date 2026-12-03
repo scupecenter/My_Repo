@@ -7,14 +7,14 @@ const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) 
 
 describe('stock follows handover', () => {
   it('is off by default and derives nothing', async () => {
-    await signIn('admin');
+    await signIn('pm');
     const s = await api.get<{ enabled: boolean; task: string; tolerance: number }>('/settings/warehouse-handover-close');
     expect(s).toMatchObject({ enabled: false, task: 'D17', tolerance: 0 });
     expect(await api.get('/warehouse/handover-close')).toMatchObject({ enabled: false, items: [] });
   }, 30_000);
 
   it('needs a valid body, the version and a reason to save', async () => {
-    await signIn('admin');
+    await signIn('pm');
     const cur = await api.get<{ version: number }>('/settings/warehouse-handover-close');
     const ok = { enabled: false, task: 'D17', tolerance: 2 };
     expect(await errCode(api.put('/settings/warehouse-handover-close', { version: cur.version, body: { ...ok, reason: 'x' } }))).toMatch(/^422:/);

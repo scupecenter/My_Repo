@@ -10,6 +10,8 @@ import { dispatchOf } from './warehouseData';
 const B = API_BASE;
 const W = () => db().wh;
 const tag = (v: number) => ({ headers: { ETag: `"${v}"` } });
+/** G-16 (contract 0.15.3640): the setting warehouse.handover_close, off by default; the handover task D17, no tolerance. */
+let hcState = { version: 0, enabled: false, task: 'D17', tolerance: 0, updated_at: null as string | null };
 const SEQ_EDITS = new Map<string, Record<string, unknown>>();
 const LIMITS = new Map<string, { level: number; qty: number | null; n: number }>();
 // 0.15.851 (N-101): the gate log and the demand of the plan (in memory, reset with the module).
@@ -366,4 +368,21 @@ export const warehouseHandlers = [
     Object.assign(it, rest, { version: it.version + 1 });
     return HttpResponse.json(it, tag(it.version));
   }),
+  // ------------------------------------------------------------------ stock follows handover (contract 0.15.3640, G-16)
+  http.get(`${B}/settings/warehouse-handover-close`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...hcState }, tag(hcState.version)); }),
+  http.put(`${B}/settings/warehouse-handover-close`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    if (Number(request.headers.get('If-Match')!.replace(/"/g, '')) !== hcState.version) return problem(412, 'precondition_failed', 'Changed by someone else; reload');
+    const b = (await request.json()) as { enabled?: boolean; task?: string; tolerance?: number; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (typeof b.task !== 'string' || !/^[A-Z][0-9]{1,2}$/.test(b.task) || b.task.length > 41) errs.push({ path: '/task', code: 'unknown_task' });
+    if (typeof b.tolerance !== 'number' || b.tolerance < 0 || b.tolerance > 999999.999) errs.push({ path: '/tolerance', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    hcState = { ...hcState, version: hcState.version + 1, enabled: b.enabled!, task: b.task!, tolerance: b.tolerance!, updated_at: new Date().toISOString() };
+    return HttpResponse.json({ ...hcState }, tag(hcState.version));
+  }),
+  http.get(`${B}/warehouse/handover-close`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: hcState.enabled, items: [] }); }),
 ];
