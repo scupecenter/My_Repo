@@ -10,10 +10,14 @@ The pending-decisions list read eight request tables. The two biggest queues of 
 
 | kind | read | decided on |
 |---|---|---|
-| task_approval | task_instances in review/approval, regions of approvals.view and sites.view, caller is the actable holder (all_members: an open vote; otherwise eligible and the level is pinned to the caller, to nobody, or to someone no longer eligible; a System Admin also sees a level with no holder) | /approvals |
+| task_approval | task_instances in review/approval, regions of approvals.view and sites.view, caller is the actable holder (all_members: an open vote; otherwise eligible and the level is pinned to the caller, to nobody, or to someone no longer eligible; a System Admin sees every task waiting at review or approval, with or without a holder) | /approvals |
 | register_approval | current register_records in review/approval, view right and regions of the register or a global record, same actable test over reg_is_eligible and register_level_voters | /registers/:key/records/:id |
 
 The API appends these rows to the list from `pending_decisions`. Counts, kind filter and limit work as before. Entry-level rows where the caller only enters data are not decisions and are left out. The decision itself still goes through the existing doors.
 
+## Added (LNK-S5 complete)
+- Requester of a task row is the last submitter, read from `workflow_steps` (action submit), as the task inbox does.
+- A System Admin sees every task and every register record waiting at review or approval, with or without a holder (the rows are still decided through the existing doors; the admin-wide view only lists them).
+
 ## Not done
-Requester is empty for tasks (the task inbox shows the submitter from workflow steps; not copied here).
+Import batch decisions stay out (decided per row inside the import service, so a SQL list would over-show).
