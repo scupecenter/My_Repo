@@ -56,8 +56,8 @@ export function ApiTokens() {
             <span><span className="font-semibold">{t('apitokens.enable')}</span><span className="block text-xs text-mute">{t('apitokens.enable_note')}</span></span>
           </label>
           <div className="flex flex-wrap gap-3 text-sm">
-            <label>{t('apitokens.max_days')}<input type="number" min={1} max={365} className="input ms-2 w-24" data-testid="tokens-max" value={v.max} onChange={(e) => setDraft({ ...v, max: Number(e.target.value) })} /></label>
-            <label>{t('apitokens.max_per_user')}<input type="number" min={1} max={50} className="input ms-2 w-24" data-testid="tokens-per" value={v.per} onChange={(e) => setDraft({ ...v, per: Number(e.target.value) })} /></label>
+            <label>{t('apitokens.max_days')}<PlainInput type="number" code="tokens-max" value={String((v.max) ?? '')} onChange={(nv) => setDraft({ ...v, max: Number(nv) })} extra={{ min: 1, max: 365, className: "input ms-2 w-24", testid: "tokens-max" }} /></label>
+            <label>{t('apitokens.max_per_user')}<PlainInput type="number" code="tokens-per" value={String((v.per) ?? '')} onChange={(nv) => setDraft({ ...v, per: Number(nv) })} extra={{ min: 1, max: 50, className: "input ms-2 w-24", testid: "tokens-per" }} /></label>
           </div>
           <button className="btn btn-accent" data-testid="tokens-save" disabled={!dirty || !validCfg} onClick={() => setPending({ kind: 'set' })}>{t('apitokens.save')}</button>
         </div>
@@ -68,7 +68,7 @@ export function ApiTokens() {
         {!list.data.enabled && <p className="text-sm text-mute" data-testid="tokens-off">{t('apitokens.off')}</p>}
         <div className="flex flex-wrap gap-3 text-sm">
           <label>{t('apitokens.name')}<PlainInput type="text" code="tokens-name" value={name} onChange={(nv) => setName(nv)} disabled={!list.data.enabled} extra={{ className: "input ms-2 w-56", testid: "tokens-name", maxLength: 80 }} /></label>
-          <label>{t('apitokens.days')}<input type="number" min={1} max={list.data.max_days} className="input ms-2 w-24" data-testid="tokens-days" disabled={!list.data.enabled} value={d} onChange={(e) => setDays(Number(e.target.value))} /></label>
+          <label>{t('apitokens.days')}<PlainInput type="number" code="tokens-days" value={String((d) ?? '')} onChange={(nv) => setDays(Number(nv))} disabled={!list.data.enabled} extra={{ min: 1, max: list.data.max_days, className: "input ms-2 w-24", testid: "tokens-days" }} /></label>
         </div>
         <fieldset className="text-sm">
           <legend>{t('apitokens.scopes')}</legend>

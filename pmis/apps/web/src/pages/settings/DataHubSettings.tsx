@@ -45,7 +45,7 @@ export function DataHubSettings() {
           {t('dhs.badge')}
         </label>
         <label className="block text-sm font-semibold">{t('dhs.change_days')}
-          <input type="number" min={7} max={365} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="dh-change-days" value={v.change_days ?? 45} onChange={(e) => setF({ ...v, change_days: Number(e.target.value) })} />
+          <PlainInput type="number" code="dh-change-days" value={String(v.change_days ?? 45)} onChange={(nv) => setF({ ...v, change_days: Number(nv) })} disabled={!can} extra={{ min: 7, max: 365, className: "input mt-1 w-28 font-normal", testid: "dh-change-days" }} />
           <span className="mt-1 block text-xs font-normal text-mute">{t('dhs.change_days_note')}</span>
           <FieldErr errs={errs} path="/sections/data_hub/change_days" />
         </label>

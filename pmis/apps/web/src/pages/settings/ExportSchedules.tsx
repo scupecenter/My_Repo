@@ -85,7 +85,7 @@ export function ExportSchedulesScreen() {
               <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
             </select>
             {f.cadence === 'weekly' && <select className="input" value={f.weekday} onChange={(e) => setF({ ...f, weekday: Number(e.target.value) })} data-testid="es-weekday">{[0, 1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{wd(n)}</option>)}</select>}
-            {f.cadence === 'monthly' && <input className="input w-20" type="number" min={1} max={28} value={f.day_of_month} onChange={(e) => setF({ ...f, day_of_month: Number(e.target.value) })} data-testid="es-dom" />}
+            {f.cadence === 'monthly' && <PlainInput type="number" code="es-dom" value={String((f.day_of_month) ?? '')} onChange={(nv) => setF({ ...f, day_of_month: Number(nv) })} extra={{ className: "input w-20", min: 1, max: 28, testid: "es-dom" }} />}
           </label>
           <label className="flex items-center gap-2" title={t('exportSchedules.pack_hint')}>
             <PlainInput type="yes_no" code="es-pack" value={(f.spec?.pack === 'weekly') ? 'true' : ''} onChange={(nv) => setF({ ...f, spec: (nv === 'true') ? { pack: 'weekly', format: f.spec?.format ?? 'xlsx' } : {} })} extra={{ testid: "es-pack" }} />{t('exportSchedules.pack')}
@@ -101,8 +101,7 @@ export function ExportSchedulesScreen() {
             <legend className="text-mute">{t('exportSchedules.content')} ({t('exportSchedules.parts_hint')})</legend>
             <div className="flex flex-wrap gap-3">
               {(parts.data ?? []).map((p) => (
-                <label key={p.key} className="flex items-center gap-1"><input type="checkbox" checked={chosen.has(p.key)} data-testid={`es-part-${p.key}`}
-                  onChange={(e) => { const next = new Set(chosen); if (e.target.checked) next.add(p.key); else next.delete(p.key); setF({ ...f, spec: { ...f.spec, parts: [...next] } }); }} />{ar && p.label_ar ? p.label_ar : p.label_en}</label>
+                <label key={p.key} className="flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(chosen.has(p.key)) ? 'true' : ''} onChange={(nv) => { const next = new Set(chosen); if ((nv === 'true')) next.add(p.key); else next.delete(p.key); setF({ ...f, spec: { ...f.spec, parts: [...next] } }); }} extra={{ testid: `es-part-${p.key}` }} />{ar && p.label_ar ? p.label_ar : p.label_en}</label>
               ))}
             </div>
           </fieldset>}

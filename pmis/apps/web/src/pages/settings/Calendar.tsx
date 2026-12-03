@@ -104,7 +104,7 @@ function ReminderDays() {
         <FormDialog open onClose={() => setOpen(false)} testid="cal-reminder-dialog" title={t('cal.reminder_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ reminder_days: days, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
           <label className="block text-sm font-semibold">{t('cal.reminder_days')}
-            <input type="number" min={1} max={90} className="input mt-1 w-28 font-normal" data-testid="cal-reminder-input" value={days} onChange={(e) => setDays(Number(e.target.value))} />
+            <PlainInput type="number" code="cal-reminder-input" value={String((days) ?? '')} onChange={(nv) => setDays(Number(nv))} extra={{ min: 1, max: 90, className: "input mt-1 w-28 font-normal", testid: "cal-reminder-input" }} />
           </label>
         </FormDialog>
       )}

@@ -36,7 +36,7 @@ export function ContractorRules() {
       <h2 className="font-bold">{t('contractorRules.title')}</h2>
       <p className="text-sm text-mute">{t('contractorRules.note')}</p>
       <label className="block max-w-56 text-sm font-semibold">{t('contractorRules.lead_days')}
-        <input type="number" min={0} max={365} className="input mt-1 font-normal" aria-invalid={bad} data-testid="cr-lead" value={v.lead} onChange={(e) => setF({ ...v, lead: e.target.value })} />
+        <PlainInput type="number" code="cr-lead" value={String((v.lead) ?? '')} onChange={(nv) => setF({ ...v, lead: nv })} extra={{ min: 0, max: 365, className: "input mt-1 font-normal", 'aria-invalid': bad, testid: "cr-lead" }} />
         <span className="text-xs font-normal text-mute">{t('contractorRules.lead_note')}</span>{err('/safety_cert_lead_days')}</label>
       <label className="block text-sm font-semibold">{t('contractorRules.roles')}
         <PlainInput type="text" code="cr-roles" value={v.roles} onChange={(nv) => setF({ ...v, roles: nv })} extra={{ className: "input mt-1 font-normal", testid: "cr-roles" }} />{err('/recipient_roles')}</label>

@@ -136,25 +136,11 @@ export function DashboardSettings() {
           </legend>
           <label className="block text-sm">
             {t("dashSettings.sites_per_batch")}
-            <input
-              type="number"
-              min={0}
-              className="input mt-1 w-32"
-              data-testid="dsettings-sites-per-batch"
-              value={cur.targets.sites_per_batch ?? ""}
-              onChange={(e) => setTarget("sites_per_batch", e.target.value)}
-            />
+            <PlainInput type="number" code="dsettings-sites-per-batch" value={String(cur.targets.sites_per_batch ?? "")} onChange={(nv) => setTarget("sites_per_batch", nv)} extra={{ min: 0, className: "input mt-1 w-32", testid: "dsettings-sites-per-batch" }} />
           </label>
           <label className="block text-sm">
             {t("dashSettings.monthly_on_air")}
-            <input
-              type="number"
-              min={0}
-              className="input mt-1 w-32"
-              data-testid="dsettings-monthly-on-air"
-              value={cur.targets.monthly_on_air ?? ""}
-              onChange={(e) => setTarget("monthly_on_air", e.target.value)}
-            />
+            <PlainInput type="number" code="dsettings-monthly-on-air" value={String(cur.targets.monthly_on_air ?? "")} onChange={(nv) => setTarget("monthly_on_air", nv)} extra={{ min: 0, className: "input mt-1 w-32", testid: "dsettings-monthly-on-air" }} />
           </label>
         </fieldset>
       ) : (

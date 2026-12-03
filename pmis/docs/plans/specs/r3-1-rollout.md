@@ -1,34 +1,31 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 1, Settings screens A). Remaining: 250 files, 1060 raw controls.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 1, Settings screens A). Remaining: 244 files, 1000 raw controls.
 
 Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
 ## Remaining files (raw controls)
 
-### Settings screens (108 files, 547 controls)
+### Settings screens (102 files, 487 controls)
 
-- `pages/settings/AlertRules.tsx`: 25
 - `pages/settings/studio/StudioAdd.tsx`: 23
 - `pages/settings/InterfaceSettings.tsx`: 19
-- `pages/settings/DataReset.tsx`: 18
 - `pages/settings/LoginScreenSettings.tsx`: 17
 - `pages/settings/Lists.tsx`: 16
 - `pages/settings/wf/SlaWeightSection.tsx`: 14
 - `pages/settings/LoginPage.tsx`: 13
 - `pages/settings/studio/StudioAddColumn.tsx`: 12
 - `pages/settings/studio/StudioForms.tsx`: 12
+- `pages/settings/AlertRules.tsx`: 11
 - `pages/settings/SlaRules.tsx`: 11
 - `pages/settings/wf/Conditions.tsx`: 11
 - `pages/settings/GuestAccess.tsx`: 10
-- `pages/settings/DocumentLibrary.tsx`: 9
 - `pages/settings/SlaRuleAdmin.tsx`: 9
 - `pages/settings/WeightSets.tsx`: 9
 - `pages/settings/FormTemplates.tsx`: 8
 - `pages/settings/Notifications.tsx`: 8
 - `pages/settings/PmSchedulesSettings.tsx`: 8
 - `pages/settings/TaskSourceRules.tsx`: 8
-- `pages/settings/CapacitySettings.tsx`: 7
 - `pages/settings/GoalsSettings.tsx`: 7
 - `pages/settings/Imports.tsx`: 7
 - `pages/settings/MapSettings.tsx`: 7
@@ -36,7 +33,7 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/OutboundSettings.tsx`: 7
 - `pages/settings/ScopeFlags.tsx`: 7
 - `pages/settings/wf/Forms.tsx`: 7
-- `pages/settings/ExpiryRadar.tsx`: 6
+- `pages/settings/DocumentLibrary.tsx`: 6
 - `pages/settings/FinanceHubSettings.tsx`: 6
 - `pages/settings/Identity.tsx`: 6
 - `pages/settings/MediaSettings.tsx`: 6
@@ -45,16 +42,13 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/SupportAccess.tsx`: 6
 - `pages/settings/studio/StudioColumns.tsx`: 6
 - `pages/settings/studio/StudioReview.tsx`: 6
-- `pages/settings/ExportSchedules.tsx`: 5
 - `pages/settings/ItemColumns.tsx`: 5
 - `pages/settings/LinkTriggers.tsx`: 5
 - `pages/settings/MailPolicy.tsx`: 5
 - `pages/settings/NewDeviceCode.tsx`: 5
 - `pages/settings/NumberSequences.tsx`: 5
 - `pages/settings/TeamScopeMatch.tsx`: 5
-- `pages/settings/Calendar.tsx`: 4
 - `pages/settings/CustomWidgets.tsx`: 4
-- `pages/settings/DailyPlanSettings.tsx`: 4
 - `pages/settings/DeriveRules.tsx`: 4
 - `pages/settings/IssueTaskMap.tsx`: 4
 - `pages/settings/LinkFills.tsx`: 4
@@ -64,10 +58,10 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/StructurePolicyCard.tsx`: 4
 - `pages/settings/studio/StudioLists.tsx`: 4
 - `pages/settings/AccessExplanation.tsx`: 3
-- `pages/settings/ApiTokens.tsx`: 3
-- `pages/settings/ContractorPerfThresholds.tsx`: 3
-- `pages/settings/DashboardSettings.tsx`: 3
-- `pages/settings/DataQuality.tsx`: 3
+- `pages/settings/Calendar.tsx`: 3
+- `pages/settings/DailyPlanSettings.tsx`: 3
+- `pages/settings/ExpiryRadar.tsx`: 3
+- `pages/settings/ExportSchedules.tsx`: 3
 - `pages/settings/GecolOrderWarnings.tsx`: 3
 - `pages/settings/MatrixCoverage.tsx`: 3
 - `pages/settings/MediaGeoSettings.tsx`: 3
@@ -80,9 +74,10 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/WarrantyDefaultMonths.tsx`: 3
 - `pages/settings/WorkflowStructure.tsx`: 3
 - `pages/settings/AlertSettings.tsx`: 2
-- `pages/settings/CompanyScoreSettings.tsx`: 2
+- `pages/settings/CapacitySettings.tsx`: 2
+- `pages/settings/DataQuality.tsx`: 2
+- `pages/settings/DataReset.tsx`: 2
 - `pages/settings/DuplicateRows.tsx`: 2
-- `pages/settings/FieldPwaSettings.tsx`: 2
 - `pages/settings/FinanceBudgets.tsx`: 2
 - `pages/settings/FinanceReadersPanel.tsx`: 2
 - `pages/settings/HealthBands.tsx`: 2
@@ -93,11 +88,10 @@ Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), h
 - `pages/settings/TabActivities.tsx`: 2
 - `pages/settings/wf/Dialogs.tsx`: 2
 - `pages/settings/AccessReview.tsx`: 1
-- `pages/settings/ArchiveSettings.tsx`: 1
-- `pages/settings/CompanyDocumentTypes.tsx`: 1
-- `pages/settings/ContractorRules.tsx`: 1
+- `pages/settings/CompanyScoreSettings.tsx`: 1
 - `pages/settings/CurveSource.tsx`: 1
-- `pages/settings/DataHubSettings.tsx`: 1
+- `pages/settings/DashboardSettings.tsx`: 1
+- `pages/settings/FieldPwaSettings.tsx`: 1
 - `pages/settings/ForecastMethod.tsx`: 1
 - `pages/settings/ForecastWindow.tsx`: 1
 - `pages/settings/HomeScreenCard.tsx`: 1

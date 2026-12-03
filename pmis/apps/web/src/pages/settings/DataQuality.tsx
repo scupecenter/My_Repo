@@ -50,7 +50,7 @@ export function DataQualityScreen() {
             <label key={k} className="chip cursor-pointer gap-1 border border-line bg-card"><PlainInput type="yes_no" code="field" value={(v.required_site_fields.includes(k)) ? 'true' : ''} onChange={(nv) => patch({ required_site_fields: toggle(v.required_site_fields, k, (nv === 'true')) })} disabled={ro} extra={{ testid: `dq-field-${k}` }} />{t(`dq.field_${k}`)}</label>))}</div>
           <p className="mt-1 text-xs text-mute">{t('dq.fields_note')}</p>
         </fieldset>
-        <label className="block w-40 text-xs font-semibold text-mute">{t('dq.max_rows')}<input type="number" min={10} max={500} className="input mt-1 w-full" data-testid="dq-max" value={v.max_rows} disabled={ro} onChange={(e) => patch({ max_rows: Number(e.target.value) })} /></label>
+        <label className="block w-40 text-xs font-semibold text-mute">{t('dq.max_rows')}<PlainInput type="number" code="dq-max" value={String((v.max_rows) ?? '')} onChange={(nv) => patch({ max_rows: Number(nv) })} disabled={ro} extra={{ min: 10, max: 500, className: "input mt-1 w-full", testid: "dq-max" }} /></label>
         {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}
         {ro ? <p className="text-sm text-mute" data-testid="dq-readonly">{t('dq.readonly')}</p>
           : <button className="btn btn-accent" data-testid="dq-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}

@@ -85,10 +85,10 @@ export function ExpiryRadar() {
                   </select>
                 </label>
                 <label className="flex items-center gap-2 text-sm" title={t('radar.repeat_hint')}>{t('radar.repeat')}
-                  <input type="number" min={0} max={365} className="input w-20" data-testid={`radar-repeat-${id(r, i)}`} value={r.repeat_days ?? 0} onChange={(e) => setRow(i, { repeat_days: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} />
+                  <PlainInput type="number" code="field" value={String(r.repeat_days ?? 0)} onChange={(nv) => setRow(i, { repeat_days: Math.max(0, Math.min(365, Math.trunc(Number(nv) || 0))) })} extra={{ min: 0, max: 365, className: "input w-20", testid: `radar-repeat-${id(r, i)}` }} />
                 </label>
                 <label className="flex items-center gap-2 text-sm" title={t('radar.overdue_hint')}>{t('radar.overdue')}
-                  <input type="number" min={0} max={365} className="input w-20" data-testid={`radar-overdue-${id(r, i)}`} value={r.overdue_days ?? 0} onChange={(e) => setRow(i, { overdue_days: Math.max(0, Math.min(365, Math.trunc(Number(e.target.value) || 0))) })} />
+                  <PlainInput type="number" code="field" value={String(r.overdue_days ?? 0)} onChange={(nv) => setRow(i, { overdue_days: Math.max(0, Math.min(365, Math.trunc(Number(nv) || 0))) })} extra={{ min: 0, max: 365, className: "input w-20", testid: `radar-overdue-${id(r, i)}` }} />
                 </label>
                 <span className="flex-1" />
                 <Tip text={t('radar.remove_hint', { name: regName(r.register_key) })}>
@@ -109,8 +109,7 @@ export function ExpiryRadar() {
                 ))}
                 {r.lead_days.length < MAX_LEADS && (
                   <span className="inline-flex items-center gap-1">
-                    <input type="number" min={1} max={365} className="input w-20" aria-label={t('radar.lead_add_label')} data-testid={`radar-lead-input-${id(r, i)}`} value={draft[i] ?? ''}
-                      onChange={(e) => setDraft({ ...draft, [i]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLead(i); } }} />
+                    <PlainInput type="number" code="field" value={String(draft[i] ?? '')} onChange={(nv) => setDraft({ ...draft, [i]: nv })} extra={{ min: 1, max: 365, className: "input w-20", 'aria-label': t('radar.lead_add_label'), testid: `radar-lead-input-${id(r, i)}`, onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addLead(i); } } }} />
                     <Tip text={t('radar.lead_add_hint')}>
                       <button type="button" className="btn px-2" aria-label={t('radar.lead_add_hint')} data-testid={`radar-lead-add-${id(r, i)}`} onClick={() => addLead(i)}><Plus size={14} /></button>
                     </Tip>

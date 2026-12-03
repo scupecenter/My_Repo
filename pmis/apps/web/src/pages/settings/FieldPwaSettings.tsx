@@ -55,8 +55,7 @@ export function FieldPwaSettings() {
         {NUMS.map((n) => (
           <label key={n.key} className="block text-sm">
             <span className="font-semibold">{t(`fps.${n.key}`)}</span>
-            <input type="number" className="input mt-1 w-32" disabled={!can} min={n.min} max={n.max} data-testid={`fps-${n.key}`} value={v[n.key]}
-              onChange={(e) => setF({ ...v, [n.key]: Number(e.target.value) })} />
+            <PlainInput type="number" code="field" value={String((v[n.key]) ?? '')} onChange={(nv) => setF({ ...v, [n.key]: Number(nv) })} disabled={!can} extra={{ className: "input mt-1 w-32", min: n.min, max: n.max, testid: `fps-${n.key}` }} />
             <span className="ms-2 text-xs text-mute">{n.min} – {n.max}</span>
             <FieldErr errs={errs} path={`/sections/field_pwa/${n.key}`} />
           </label>

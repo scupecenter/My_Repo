@@ -45,7 +45,7 @@ export function CompanyDocumentTypes() {
                     ))}
                   </div>
                 </td>
-                <td><input type="number" min={0} max={365} className="input w-20" disabled={!can} data-testid={`cdt-lead-${x.code}`} value={x.lead_days} onChange={(e) => set(x.code, { lead_days: Number(e.target.value) })} /></td>
+                <td><PlainInput type="number" code="field" value={String((x.lead_days) ?? '')} onChange={(nv) => set(x.code, { lead_days: Number(nv) })} disabled={!can} extra={{ min: 0, max: 365, className: "input w-20", testid: `cdt-lead-${x.code}` }} /></td>
                 <td><PlainInput type="yes_no" code="field" value={(x.is_active) ? 'true' : ''} onChange={(nv) => set(x.code, { is_active: (nv === 'true') })} disabled={!can} extra={{ testid: `cdt-active-${x.code}` }} /></td>
               </tr>
             ))}

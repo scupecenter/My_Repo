@@ -46,7 +46,7 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
         <ul className="space-y-1 border-t border-line pt-2">
           {rest.map((c) => (
             <li key={c} className="flex items-center gap-2 text-sm text-mute">
-              <input type="checkbox" checked={false} aria-label={t(`dailyPlan.col.${c}`)} data-testid={`dps-toggle-${tab}-${c}`} onChange={() => set([...shown, c])} />{t(`dailyPlan.col.${c}`)}
+              <PlainInput type="yes_no" code="field" value={''} onChange={() => set([...shown, c])} extra={{ 'aria-label': t(`dailyPlan.col.${c}`), testid: `dps-toggle-${tab}-${c}` }} />{t(`dailyPlan.col.${c}`)}
             </li>
           ))}
         </ul>
