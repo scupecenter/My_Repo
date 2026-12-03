@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EMPTY_FILTER, VIAS, type LogFilter } from '@/api/logs';
@@ -55,7 +56,8 @@ export function LogFilters({ kind, f, set }: { kind: 'audit' | 'field'; f: LogFi
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="f-advanced">
           <L k="logs.f_who"><PeoplePicker id="f-who" single value={f.actor ? [f.actor] : []} onChange={(v) => up({ actor: v[0] ?? null })} /></L>
           <L k="logs.f_site"><SitePicker value={f.site} onChange={(s) => up({ site: s ? { id: s.id, code: s.code } : null })} /></L>
-          <L k="logs.f_region"><Select className="input" data-testid="f-region" value={f.region} onChange={(e) => up({ region: e.target.value })}><option value="">{t('common.all')}</option>{regions.map((r) => <option key={r.id} value={r.id}>{regionName(r)}</option>)}</Select></L>
+          <L k="logs.f_region"><ChooserSelect testid="f-region" label={t('logs.f_region')} value={f.region} onChange={(v) => up({ region: v })} placeholder={t('logs.f_region')} noneLabel={t('common.all')} width="w-full"
+            options={regions.map((r) => ({ id: String(r.id), label: regionName(r) }))} /></L>
           <L k="logs.f_entity"><Select className="input" data-testid="f-entity" value={f.entity_type} onChange={(e) => up({ entity_type: e.target.value })}><option value="">{t('common.all')}</option>{ENTITY_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}</Select></L>
           <L k="logs.f_entity_id"><input className="input mono" dir="ltr" data-testid="f-entity-id" value={f.entity_id} onChange={(e) => up({ entity_id: e.target.value })} /></L>
           {kind === 'audit' && <L k="logs.f_action"><input className="input" dir="ltr" list="log-actions" data-testid="f-action" value={f.action} onChange={(e) => up({ action: e.target.value })} /><datalist id="log-actions">{ACTIONS.map((a) => <option key={a} value={a} />)}</datalist></L>}

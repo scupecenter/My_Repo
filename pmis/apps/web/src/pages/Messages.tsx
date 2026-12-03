@@ -1,3 +1,4 @@
+import { ChooserSelect } from '@/components/ui';
 import { ArrowLeft, Send, SquarePen } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useState } from 'react';
@@ -11,7 +12,6 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime } from '@/lib/time';
-import { Select } from '@/components/Select';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -122,10 +122,8 @@ export function NewMessageDialog({ onClose }: { onClose: () => void }) {
         <div><span className="text-sm font-semibold">{t('messages.to')}</span><PeoplePicker id="new-message-picker" single value={picked} onChange={setPicked} /></div>
       ) : (
         <label className="block text-sm font-semibold">{t('messages.to')}
-          <Select className="input mt-1 font-normal" data-testid="new-message-to" value={target ?? ''} disabled={none} onChange={(e) => setTo(e.target.value)}>
-            <option value="">{t('messages.choose')}</option>
-            {options.map((o) => <option key={o.id} value={o.id} data-testid={`new-message-opt-${o.employee_id}`}>{o.display_name} ({o.employee_id}) — {t(o.rel === 'manager' ? 'messages.rel_manager' : 'messages.rel_report')}</option>)}
-          </Select>
+          <span className="mt-1 block font-normal"><ChooserSelect testid="new-message-to" label={t('messages.to')} value={target ?? ''} disabled={none} onChange={(v) => setTo(v)} placeholder={t('messages.choose')} noneLabel={t('messages.choose')} width="w-full"
+            options={options.map((o) => ({ id: o.id, label: `${o.display_name} (${o.employee_id}) — ${t(o.rel === 'manager' ? 'messages.rel_manager' : 'messages.rel_report')}` }))} /></span>
         </label>
       )}
       {none && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="new-message-none">{t('messages.no_contacts')}</p>}
