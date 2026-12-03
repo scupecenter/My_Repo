@@ -3634,7 +3634,7 @@
     "col_rows": "Rows",
     "col_expires": "Download until"
   },
-  "tpl": {
+  "tpl": {"view_label": "View", "view_cards": "Cards", "view_table": "Table", "view_compact": "Compact", 
     "tab_templates": "Templates and uploads",
     "tab_exports": "Exports",
     "title": "Templates and uploads",

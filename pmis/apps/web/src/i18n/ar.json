@@ -3650,7 +3650,7 @@
     "col_rows": "الصفوف",
     "col_expires": "التنزيل حتى"
   },
-  "tpl": {
+  "tpl": {"view_label": "العرض", "view_cards": "بطاقات", "view_table": "جدول", "view_compact": "مدمج", 
     "tab_templates": "القوالب والرفع",
     "tab_exports": "التصديرات",
     "title": "القوالب والرفع",

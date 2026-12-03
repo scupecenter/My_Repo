@@ -8,6 +8,7 @@ import { isAdmin } from '@/lib/perm';
 import { downloadTemplate, useBatches, useTemplates } from '@/api/registers';
 import { batchPath, type ImportBatch, type Template } from '@/api/types';
 import { PageHeader } from '@/components/PageHeader';
+import { TemplateQuickBar } from '@/components/TemplateQuickBar';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { WhatChangedButton } from '@/components/TemplateChanges';
 import { ExportLog } from '@/components/ExportLog';
@@ -20,6 +21,10 @@ const STREAMS = ['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE'];
 const TONE: Record<string, string> = { validated: 'bg-waitBg text-waitInk', in_approval: 'bg-openBg text-openInk', partially_approved: 'bg-openBg text-openInk', approved: 'bg-doneBg text-doneInk', rejected: 'bg-lateBg text-lateInk', discarded: 'bg-lockBg text-lockInk' };
 
 const dateOf = (iso?: string) => (iso ? iso.slice(0, 10) : '—');
+/** DAY1-38: the catalogue view (cards by default; the choice rides in the URL like the other filters of the page). */
+const VIEWS = ['cards', 'table', 'compact'] as const;
+type View = (typeof VIEWS)[number];
+const viewOf = (v: string | null): View => (VIEWS.includes(v as View) ? (v as View) : 'cards');
 /** The kind of a template: the whole Master, a Site Register stream template (Q73), or the template of a register (a file from before 0.11.5 has no `template_kind`). */
 const kindOf = (x: Template): NonNullable<Template['template_kind']> => x.template_kind ?? (x.stream ? 'stream' : x.register_key ? 'register' : 'master');
 /** 0.15.61: the list values (TPL-LISTVALUES) and the holidays (TPL-HOLIDAYS) are uploaded on their own screens (Lists, Settings > Calendar), not as an import batch. */
@@ -53,6 +58,23 @@ export function TemplatesPage() {
   const registers = all.filter((x) => kindOf(x) === 'register');
   const items: ImportBatch[] = batches.data?.items ?? [];
   const tplName = (id: string) => { const x = templates.data?.find((y) => y.template_id === id); return x ? nameOf(x) : id; };
+  const view = viewOf(sp.get('view'));
+  /** The kind chip of a template (registers carry none: the register name says enough). */
+  const kindChip = (x: Template, kind: ReturnType<typeof kindOf>) =>
+    kind === 'register' ? null : (
+      <span className="chip ms-2 bg-card2 text-mute" data-testid={`tpl-kind-${x.template_id}`}>
+        {kind === 'master' ? t('tpl.kind_master') : kind === 'sites' ? t('tpl.kind_sites') : kind === 'holidays' ? t('tpl.kind_holidays') : kind === 'list_values' ? t('tpl.kind_list_values') : kind === 'daily_plan' ? t('tpl.kind_daily_plan') : kind.startsWith('company_') ? t('tpl.kind_company') : t('tpl.kind_stream')}
+      </span>
+    );
+  /** The actions of one template, the same in every view: what changed (registers), blank, pre-filled, upload. */
+  const actionsOf = (x: Template, kind: ReturnType<typeof kindOf>) => (
+    <span className="flex flex-wrap gap-1">
+      {kind === 'register' && <WhatChangedButton templateId={x.template_id} version={x.current_version} />}
+      <button className="btn px-2 py-1 text-xs" data-testid={`tpl-download-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, false)}><FileDown size={14} />{t('registers.template_download')}</button>
+      {!ownScreen(kind) && <button className="btn px-2 py-1 text-xs" data-testid={`tpl-prefill-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, true)}><FileSpreadsheet size={14} />{t('registers.template_prefill')}</button>}
+      {!ownScreen(kind) && <button className="btn px-2 py-1 text-xs" data-testid={`tpl-upload-${x.template_id}`} onClick={() => setUploadFor(x)}><FileUp size={14} />{t('registers.template_upload')}</button>}
+    </span>
+  );
 
   return (
     <div data-testid="page-templates">
@@ -68,7 +90,50 @@ export function TemplatesPage() {
         ))}
       </div>
       {tab === 'templates' && <section aria-labelledby="tpl-cat" className="mb-6">
-        <h2 id="tpl-cat" className="mb-2 text-lg font-bold">{t('tpl.catalogue')}</h2>
+        <div className="card mb-4 p-4" data-testid="tpl-quickbar-wrap">
+          <h2 className="mb-2 text-base font-bold">{t('dhub.quick_title')}</h2>
+          <TemplateQuickBar testid="tpl-quickbar" />
+        </div>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h2 id="tpl-cat" className="text-lg font-bold">{t('tpl.catalogue')}</h2>
+          <div role="group" aria-label={t('tpl.view_label')} className="ms-auto flex gap-1" data-testid="tpl-view-switcher">
+            {VIEWS.map((v) => (
+              <button key={v} type="button" aria-pressed={view === v} data-testid={`tpl-view-${v}`}
+                className={`btn px-2 py-1 text-xs ${view === v ? 'bg-accentSoft text-accentText' : ''}`}
+                onClick={() => set('view', v === 'cards' ? '' : v)}>{t(`tpl.view_${v}`)}</button>
+            ))}
+          </div>
+        </div>
+        {view === 'cards' && (
+          <div data-testid="tpl-cards">
+            {GROUPS.map((g) => {
+              const groupItems = entries.filter((x) => groupOf(x) === g);
+              if (!groupItems.length) return null;
+              return (
+                <div key={g} className="mb-4">
+                  <h3 className="mb-2 text-xs font-bold uppercase text-mute" data-testid={`tpl-group-${g}`}>{t(`tpl.group_${g}`)}</h3>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {groupItems.map((x) => {
+                      const kind = kindOf(x);
+                      return (
+                        <div key={x.template_id} className="card p-3" data-testid={`tpl-row-${x.template_id}`} data-register={x.register_key ?? ''} data-kind={kind} data-stream={x.stream ?? ''}>
+                          <div className="mb-1 font-semibold">{nameOf(x)}{kindChip(x, kind)}</div>
+                          <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-mute">
+                            <span className="mono">{x.template_id}</span>
+                            <span className="chip bg-accentSoft text-accentText" data-testid={`tpl-version-${x.template_id}`}>v{x.current_version}</span>
+                            <span>{dateOf(x.issued_at)}</span>
+                          </div>
+                          {actionsOf(x, kind)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {view === 'table' && (
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm" data-testid="tpl-table">
             <thead className="bg-card2 text-mute"><tr>{['name', 'id', 'version', 'issued', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`tpl.col_${c}`) : ''}</th>)}</tr></thead>
@@ -82,29 +147,44 @@ export function TemplatesPage() {
                   <tr className="border-t border-line" data-testid={`tpl-row-${x.template_id}`} data-register={x.register_key ?? ''} data-kind={kind} data-stream={x.stream ?? ''}>
                     <td className="p-2 font-semibold">
                       {nameOf(x)}
-                      {kind !== 'register' && <span className="chip ms-2 bg-card2 text-mute" data-testid={`tpl-kind-${x.template_id}`}>{kind === 'master' ? t('tpl.kind_master') : kind === 'sites' ? t('tpl.kind_sites') : kind === 'holidays' ? t('tpl.kind_holidays') : kind === 'list_values' ? t('tpl.kind_list_values') : kind === 'daily_plan' ? t('tpl.kind_daily_plan') : kind.startsWith('company_') ? t('tpl.kind_company') : t('tpl.kind_stream')}</span>}
+                      {kindChip(x, kind)}
                     </td>
                     <td className="mono p-2">{x.template_id}</td>
                     <td className="p-2"><span className="chip bg-accentSoft text-accentText" data-testid={`tpl-version-${x.template_id}`}>v{x.current_version}</span></td>
                     <td className="p-2 text-mute">{dateOf(x.issued_at)}</td>
-                    <td className="p-2">
-                      <span className="flex flex-wrap gap-1">
-                        {kind === 'register' && <WhatChangedButton templateId={x.template_id} version={x.current_version} />}
-                        <button className="btn px-2 py-1 text-xs" data-testid={`tpl-download-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, false)}><FileDown size={14} />{t('registers.template_download')}</button>
-                        {!ownScreen(kind) && <button className="btn px-2 py-1 text-xs" data-testid={`tpl-prefill-${x.template_id}`} disabled={gate.templatesLocked} title={gate.note(gate.templatesLocked)} onClick={() => void down(x, true)}><FileSpreadsheet size={14} />{t('registers.template_prefill')}</button>}
-                        {!ownScreen(kind) && <button className="btn px-2 py-1 text-xs" data-testid={`tpl-upload-${x.template_id}`} onClick={() => setUploadFor(x)}><FileUp size={14} />{t('registers.template_upload')}</button>}
-                      </span>
-                    </td>
+                    <td className="p-2">{actionsOf(x, kind)}</td>
                   </tr>
                   </Fragment>
                 );
               })}
             </tbody>
           </table>
-          {templates.isLoading && <LoadingSkeleton />}
-          {templates.isSuccess && !entries.length && <EmptyState testid="tpl-empty" title={t('tpl.none')} />}
-          {templates.isError && <ErrorState onRetry={() => void templates.refetch()} />}
         </div>
+        )}
+        {view === 'compact' && (
+          <div className="card divide-y divide-line" data-testid="tpl-compact">
+            {entries.map((x, i) => {
+              const kind = kindOf(x);
+              const g = groupOf(x);
+              return (
+                <Fragment key={x.template_id}>
+                  {(i === 0 || groupOf(entries[i - 1]) !== g) && <div className="bg-card2 px-2 py-1 text-xs font-bold uppercase text-mute" data-testid={`tpl-group-${g}`}>{t(`tpl.group_${g}`)}</div>}
+                  <div className="flex flex-wrap items-center gap-2 px-2 py-1.5 text-sm" data-testid={`tpl-row-${x.template_id}`} data-register={x.register_key ?? ''} data-kind={kind} data-stream={x.stream ?? ''}>
+                    <span className="font-semibold">{nameOf(x)}</span>
+                    {kindChip(x, kind)}
+                    <span className="mono text-xs text-mute">{x.template_id}</span>
+                    <span className="chip bg-accentSoft text-accentText" data-testid={`tpl-version-${x.template_id}`}>v{x.current_version}</span>
+                    <span className="text-xs text-mute">{dateOf(x.issued_at)}</span>
+                    <span className="ms-auto">{actionsOf(x, kind)}</span>
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
+        )}
+        {templates.isLoading && <LoadingSkeleton />}
+        {templates.isSuccess && !entries.length && <EmptyState testid="tpl-empty" title={t('tpl.none')} />}
+        {templates.isError && <ErrorState onRetry={() => void templates.refetch()} />}
         <p className="mt-2 text-sm text-mute" data-testid="tpl-streams-note">{t('tpl.streams_note')}</p>
       </section>}
 
