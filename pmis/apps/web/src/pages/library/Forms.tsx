@@ -14,7 +14,7 @@ import { EmptyState, QueryFallback } from '@/components/States';
 import { SearchBox, TableCount } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { LibraryTabs } from './LibraryTabs';
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 type SiteHit = { id: string; site_code: string; name: string | null };
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => x.message).join(' ') || e.problem?.detail || e.message) : '');
@@ -105,8 +105,7 @@ export function GenerateDialog({ form, initialSite, recordId, onClose }: { form:
               <button type="button" className="btn" data-testid="lib-download" disabled={gate.generatedLocked} title={gate.note(gate.generatedLocked)} onClick={() => void downloadGenerated(done.id).catch((e) => toast(errText(e as ApiError), 'err'))}><Download size={14} />{t('lib.download')}</button>
               {/* the upload needs the task's document slot: it stays disabled until the archive row of the generated copy is read, so a file chosen at once is never dropped */}
               <label className={`btn ${row?.task_id && !uploading ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`} data-testid="lib-upload-signed" aria-disabled={!row?.task_id || uploading}><Upload size={14} />{t('lib.upload_signed')}
-                <input type="file" className="sr-only" data-testid="lib-upload-input" accept=".pdf,.png,.jpg,.jpeg" disabled={uploading || !row?.task_id}
-                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} /></label>
+                <PlainFile onFile={(f, reset) => { reset(); if (f) void upload(f); }} disabled={uploading || !row?.task_id} extra={{ className: "sr-only", testid: "lib-upload-input", accept: ".pdf,.png,.jpg,.jpeg" }} /></label>
               {row && <span className="chip bg-card2 text-mute" data-testid="lib-generated-status">{t(`lib.status.${row.status}`)}</span>}
             </>)}
           </div>

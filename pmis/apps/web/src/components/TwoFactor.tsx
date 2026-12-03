@@ -30,8 +30,7 @@ export function CodeField({ id, value, onChange, label, hint, error, autoFocus }
   return (
     <div>
       <label className="block text-sm font-semibold" htmlFor={id}>{label ?? t('twoFactor.code_label')}</label>
-      <input id={id} data-testid={id} className="input mono mt-1 tracking-widest" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={7} autoFocus={autoFocus}
-        placeholder="123 456" value={value} onChange={(e) => onChange(e.target.value.replace(/[^0-9 ]/g, ''))} aria-invalid={!!error} />
+      <PlainInput type="text" code="field" value={value} onChange={(nv) => onChange(nv.replace(/[^0-9 ]/g, ''))} extra={{ id: id, testid: id, className: "input mono mt-1 tracking-widest", dir: "ltr", inputMode: "numeric", autoComplete: "one-time-code", maxLength: 7, autoFocus: autoFocus, placeholder: "123 456", 'aria-invalid': !!error }} />
       <p className="mt-1 text-xs text-mute">{hint ?? t('twoFactor.code_hint')}</p>
       {error && <p role="alert" data-testid={`${id}-error`} className="mt-1 text-sm text-lateInk">{error}</p>}
     </div>

@@ -13,7 +13,7 @@ import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
 import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
 import { useToast } from './Toast';
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 const STATE_TONE: Record<string, string> = { open: 'bg-lateBg text-lateInk', fix_submitted: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', closed: 'bg-doneBg text-doneInk', cancelled: 'bg-lockBg text-lockInk' };
 const MB = 1024 * 1024;
@@ -120,7 +120,7 @@ function SnagCard({ snag, siteId }: { snag: Snag; siteId: string }) {
           )}
           <label className="btn cursor-pointer text-sm" data-testid={`snag-upload-${snag.id}`}>
             <FileUp size={14} />{t('snags.add_photo')}
-            <input type="file" className="sr-only" accept={accept} data-testid={`snag-input-${snag.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = ''; }} />
+            <PlainFile onFile={(f, reset) => { if (f) send(f); reset(); }} extra={{ className: "sr-only", accept: accept, testid: `snag-input-${snag.id}` }} />
           </label>
           <button type="button" className="btn text-sm" onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
           <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true"

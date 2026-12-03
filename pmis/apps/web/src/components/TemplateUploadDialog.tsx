@@ -13,7 +13,7 @@ import { UploadResult } from './UploadResult';
 import { TemplateVersionNotice } from './TemplateChanges';
 import { Tip } from './Tip';
 import { pct } from './BatchProgress';
-import { PlainInput } from '@/components/fieldTypeLibrary';
+import { PlainInput, PlainFile } from '@/components/fieldTypeLibrary';
 
 /** P4: the four stages of an upload, shown above the dialog body (file, check, review, in the flow). */
 function UploadSteps({ step }: { step: 1 | 2 | 3 }) {
@@ -117,7 +117,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                     ? <><span className="font-semibold" data-testid="template-upload-file-name">{file.name}</span><span className="text-xs text-mute">{t('tpl.up_size', { kb: Math.max(1, Math.round(file.size / 1024)) })} · {t('tpl.up_replace')}</span></>
                     : <><span className="font-semibold">{t('tpl.up_drop')}</span><span className="text-xs text-mute">{t('tpl.up_or_browse')}</span></>}
                 </label>
-                <input ref={input} id="tpl-file" type="file" accept=".xlsx" data-testid="template-upload-file" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+                <PlainFile onFile={(f) => pick((f ?? undefined))} inputRef={input} extra={{ id: "tpl-file", accept: ".xlsx", testid: "template-upload-file", className: "sr-only" }} />
               </div>
               {error && (
                 <div role="alert" data-testid="template-upload-error" data-reason={error.reason ?? ''} className="rounded-md bg-lateBg p-3 text-sm text-lateInk">
