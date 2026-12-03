@@ -20981,9 +20981,7 @@ export interface components {
         };
         MessageContacts: {
             manager: components["schemas"]["UserRef"] | null;
-            reports: [
-                components["schemas"]["UserRef"]
-            ];
+            reports: components["schemas"]["UserRef"][];
             can_message_anyone: boolean;
             /** @description 0.15.2100: open messaging is on (D1) - pick any registered user with `GET /users/picker`. */
             open: boolean;
@@ -21092,8 +21090,8 @@ export interface components {
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
-            version?: number;
-            can_edit?: boolean;
+            version: number;
+            can_edit: boolean;
         };
         /** @description 0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
         ChannelFeatures: {
