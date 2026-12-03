@@ -33,6 +33,8 @@ function BudgetCard() {
           <thead><tr className="text-start text-xs text-mute">
             <th className="p-1 text-start">{t('fhub.budget_for')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
             <th className="p-1 text-end">{t('fhub.budget_paid')}</th><th className="p-1 text-end">{t('fhub.budget_variance')}</th><th className="p-1 text-end">{t('fhub.budget_used')}</th>
+            <th className="p-1 text-end" title={t('fhub.ev_hint')}>{t('fhub.ev_progress')}</th><th className="p-1 text-end" title={t('fhub.ev_hint')}>{t('fhub.ev_ev')}</th>
+            <th className="p-1 text-end" title={t('fhub.pv_hint')}>{t('fhub.ev_pv')}</th><th className="p-1 text-end" title={t('fhub.cpi_hint')}>{t('fhub.ev_cpi')}</th><th className="p-1 text-end" title={t('fhub.spi_hint')}>{t('fhub.ev_spi')}</th><th className="p-1 text-end" title={t('fhub.eac_hint')}>{t('fhub.ev_eac')}</th>
           </tr></thead>
           <tbody>
             {r.lines.map((l) => (
@@ -43,11 +45,61 @@ function BudgetCard() {
                 <td className="p-1 text-end tnum">{fmtAmount(l.paid, i18n.language)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-var-${l.scope}-${l.ref}`}>{fmtAmount(l.variance, i18n.language)}</td>
                 <td className={`p-1 text-end tnum ${l.over ? 'font-bold text-lateInk' : ''}`}>{l.used_pct == null ? '—' : `${l.used_pct}%`}</td>
+                <td className="p-1 text-end tnum">{l.progress_pct == null ? '—' : `${l.progress_pct}%`}</td>
+                <td className="p-1 text-end tnum">{l.ev == null ? '—' : fmtAmount(l.ev, i18n.language)}</td>
+                <td className="p-1 text-end tnum">{l.pv == null ? '—' : fmtAmount(l.pv, i18n.language)}</td>
+                <td className={`p-1 text-end tnum ${l.cpi != null && l.cpi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-cpi-${l.scope}-${l.ref}`}>{l.cpi == null ? '—' : l.cpi.toFixed(2)}</td>
+                <td className={`p-1 text-end tnum ${l.spi != null && l.spi < 1 ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-spi-${l.scope}-${l.ref}`}>{l.spi == null ? '—' : l.spi.toFixed(2)}</td>
+                <td className={`p-1 text-end tnum ${l.eac != null && l.eac > l.planned ? 'font-bold text-lateInk' : ''}`} data-testid={`fh-budget-eac-${l.scope}-${l.ref}`}>{l.eac == null ? '—' : fmtAmount(l.eac, i18n.language)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {r.regions && r.regions.length > 0 && (
+        <div className="overflow-x-auto" data-testid="fh-ev-regions">
+          <h3 className="mt-2 text-sm font-semibold">{t('fhub.ev_regions')}</h3>
+          <table className="w-full text-sm">
+            <thead><tr className="text-xs text-mute">
+              <th className="p-1 text-start">{t('fhub.ev_region')}</th><th className="p-1 text-end">{t('fhub.budget_planned')}</th><th className="p-1 text-end">{t('fhub.budget_actual')}</th>
+              <th className="p-1 text-end">{t('fhub.ev_pv')}</th><th className="p-1 text-end">{t('fhub.ev_ev')}</th><th className="p-1 text-end">{t('fhub.ev_cpi')}</th><th className="p-1 text-end">{t('fhub.ev_spi')}</th>
+            </tr></thead>
+            <tbody>
+              {r.regions.map((g) => (
+                <tr key={g.region_id} className="border-t border-line" data-testid={`fh-ev-region-${g.region_id}`}>
+                  <td className="p-1">{(i18n.language === 'ar' && g.name_ar) || g.name_en}{g.lines_without_progress > 0 && <span className="ms-1 text-xs text-mute" title={t('fhub.ev_region_gap')}>({t('fhub.ev_region_gap_n', { n: g.lines_without_progress })})</span>}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(g.planned, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(g.actual, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(g.pv, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(g.ev, i18n.language)}</td>
+                  <td className={`p-1 text-end tnum ${g.cpi != null && g.cpi < 1 ? 'font-bold text-lateInk' : ''}`}>{g.cpi == null ? '—' : g.cpi.toFixed(2)}</td>
+                  <td className={`p-1 text-end tnum ${g.spi != null && g.spi < 1 ? 'font-bold text-lateInk' : ''}`}>{g.spi == null ? '—' : g.spi.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {r.trend && r.trend.some((p) => p.pv > 0 || p.ev > 0 || p.ac > 0) && (
+        <div className="overflow-x-auto" data-testid="fh-ev-trend">
+          <h3 className="mt-2 text-sm font-semibold">{t('fhub.ev_trend')}</h3>
+          <table className="w-full text-sm">
+            <thead><tr className="text-xs text-mute">
+              <th className="p-1 text-start">{t('fhub.ev_month')}</th><th className="p-1 text-end">{t('fhub.ev_pv')}</th><th className="p-1 text-end">{t('fhub.ev_ev')}</th><th className="p-1 text-end">{t('fhub.ev_ac')}</th>
+            </tr></thead>
+            <tbody>
+              {r.trend.map((p) => (
+                <tr key={p.month} className="border-t border-line" data-testid={`fh-ev-trend-${p.month}`}>
+                  <td className="p-1 mono">{p.month}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(p.pv, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(p.ev, i18n.language)}</td>
+                  <td className="p-1 text-end tnum">{fmtAmount(p.ac, i18n.language)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <p className="text-xs text-mute">{t('fhub.budget_note', { currency: cur })}</p>
     </section>
   );

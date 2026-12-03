@@ -22258,6 +22258,30 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
+            progress_pct: number | null;
+            /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
+            ev: number | null;
+            /** @description 0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
+            cpi: number | null;
+            /** @description 0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero. */
+            eac: number | null;
+            /** @description 0.15.594. Variance at completion = planned minus EAC. */
+            vac: number | null;
+            /** @description 0.15.1369. Planned value = planned x the share of the schedule window passed today (a straight line from the earliest start to the latest finish of the milestone-counting tasks of the line). null without a usable window. */
+            pv: number | null;
+            /** @description 0.15.1369. Schedule performance index = earned value / planned value; null when either is missing or planned value is 0. */
+            spi: number | null;
+            /**
+             * Format: date
+             * @description 0.15.1369. Start of the window PV uses (earliest task start, else actual start).
+             */
+            start: string | null;
+            /**
+             * Format: date
+             * @description 0.15.1369. End of the window PV uses (latest task planned date, else due date).
+             */
+            finish: string | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -22278,10 +22302,36 @@ export interface components {
             actual: number;
             paid: number;
         };
+        /** @description 0.15.1369. Roll-up of the site lines of one region. The sums cover only the lines whose progress is known; lines_without_progress counts the others. */
+        FinanceBudgetRegion: {
+            region_id: number;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            planned: number;
+            actual: number;
+            pv: number;
+            ev: number;
+            cpi: number | null;
+            spi: number | null;
+            lines: number;
+            lines_without_progress: number;
+        };
+        /** @description 0.15.1369. The site lines together at the end of a month (the last point is today): planned value, earned value and the cumulative actual cost. */
+        FinanceBudgetTrendPoint: {
+            month: string;
+            pv: number;
+            ev: number;
+            ac: number;
+        };
         FinanceBudgetReport: {
             available: boolean;
             currency: string;
             lines: components["schemas"]["FinanceBudgetReportLine"][];
+            /** @description 0.15.1369. Absent while the caller reads no invoices. */
+            regions?: components["schemas"]["FinanceBudgetRegion"][];
+            /** @description 0.15.1369. 12 points, oldest first. Absent while the caller reads no invoices. */
+            trend?: components["schemas"]["FinanceBudgetTrendPoint"][];
             totals: {
                 site: components["schemas"]["FinanceBudgetTotals"];
                 party: components["schemas"]["FinanceBudgetTotals"];

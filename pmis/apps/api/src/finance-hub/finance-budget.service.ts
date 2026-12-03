@@ -5,6 +5,7 @@ import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { dayOf, monthPoints, progressAt, round2, scheduleShare, summarize, window, type EvTask } from './earned-value';
 
 const line = z.object({
   scope: z.enum(['site', 'party']),
@@ -97,6 +98,20 @@ export class FinanceBudgetService {
     const partyNames = parties.length
       ? await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text, name FROM external_parties WHERE id = ANY(${parties}::uuid[])`)
       : [];
+    // Earned Value (0.15.594; planned value, SPI, contractor lines, regions and trend 0.15.1369): the milestone-counting tasks of the budget sites and contractors.
+    // Progress = approved share (the rule of the site map); the schedule window of PV is the earliest task start to the latest task finish.
+    const today = dayOf(new Date());
+    const taskRows = sites.length || parties.length
+      ? await this.db.tx.$queryRaw<{ site_id: string; party_id: string | null; state: string; start: string | null; finish: string | null; approved: string | null }[]>(Prisma.sql`
+          SELECT t.site_id::text AS site_id, t.external_party_id::text AS party_id, t.state::text AS state,
+                 coalesce(t.planned_start, t.actual_start)::text AS start, coalesce(t.planned_date, t.due_date)::text AS finish, t.approved_date::text AS approved
+          FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id
+          WHERE td.counts_toward_milestone AND NOT t.is_na AND t.state NOT IN ('na', 'skipped')
+            AND (t.site_id = ANY(${sites}::uuid[]) OR t.external_party_id = ANY(${parties}::uuid[]))`)
+      : [];
+    const tasksOf = (scope: 'site' | 'party', ref: string): EvTask[] => taskRows
+      .filter((t) => (scope === 'site' ? t.site_id : t.party_id ?? '') === ref.toLowerCase())
+      .map((t) => ({ state: t.state, start: t.start, finish: t.finish, approved: t.approved }));
     const lines = cfg.budgets.lines.map((l) => {
       const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
       const label = l.scope === 'site'
@@ -104,7 +119,10 @@ export class FinanceBudgetService {
         : (partyNames.find((x) => x.id === l.ref.toLowerCase())?.name ?? l.ref);
       const actual = Math.round(a.actual * 100) / 100;
       const paid = Math.round(a.paid * 100) / 100;
+      const evs = summarize(l.planned, actual, tasksOf(l.scope, l.ref), today);
       return {
+        progress_pct: evs.progress_pct, ev: evs.ev, cpi: evs.cpi, eac: evs.eac, vac: evs.vac,
+        pv: evs.pv, spi: evs.spi, start: evs.start, finish: evs.finish,
         scope: l.scope, ref: l.ref, label, note: l.note ?? null,
         planned: l.planned, actual, paid, open: Math.round((actual - paid) * 100) / 100,
         variance: Math.round((l.planned - actual) * 100) / 100,
@@ -114,8 +132,53 @@ export class FinanceBudgetService {
       };
     });
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
+    // Roll-up by region (from the site lines; lines whose progress is unknown stay out of the EV sums and are counted).
+    const siteInfo = sites.length
+      ? await this.db.tx.$queryRaw<{ id: string; region_id: number; code: string; name_en: string; name_ar: string | null }[]>(Prisma.sql`
+          SELECT s.id::text AS id, s.region_id, r.code, r.name_en, r.name_ar FROM sites s JOIN regions r ON r.id = s.region_id WHERE s.id = ANY(${sites}::uuid[])`)
+      : [];
+    const regionMap = new Map<number, { region_id: number; code: string; name_en: string; name_ar: string | null; planned: number; actual: number; pv: number; ev: number; lines: number; lines_without_progress: number }>();
+    for (const l of lines) {
+      if (l.scope !== 'site') continue;
+      const si = siteInfo.find((x) => x.id === l.ref.toLowerCase());
+      if (!si) continue;
+      const r = regionMap.get(si.region_id) ?? { region_id: si.region_id, code: si.code, name_en: si.name_en, name_ar: si.name_ar, planned: 0, actual: 0, pv: 0, ev: 0, lines: 0, lines_without_progress: 0 };
+      r.lines++;
+      if (l.ev == null) r.lines_without_progress++;
+      else { r.planned += l.planned; r.actual += l.actual; r.ev += l.ev; r.pv += l.pv ?? 0; }
+      regionMap.set(si.region_id, r);
+    }
+    const regions = [...regionMap.values()].sort((a, b) => a.region_id - b.region_id).map((r) => ({
+      ...r, planned: round2(r.planned), actual: round2(r.actual), pv: round2(r.pv), ev: round2(r.ev),
+      cpi: r.actual > 0 ? round2(r.ev / r.actual) : null, spi: r.pv > 0 ? round2(r.ev / r.pv) : null,
+    }));
+    // Trend: the site lines together, 12 month ends up to today: planned value, earned value and the cumulative actual cost (invoices without a valid date count in the last point).
+    const monthly = sites.length
+      ? await this.db.tx.$queryRaw<{ site_id: string; ym: string | null; amount: unknown }[]>(Prisma.sql`
+          SELECT r.site_id::text AS site_id,
+                 CASE WHEN r.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN substr(r.data ->> 'invoice_date', 1, 7) END AS ym,
+                 coalesce(sum(${AMOUNT}), 0) AS amount
+          FROM public.register_records r
+          WHERE r.register_key = 'invoices' AND ${vis} AND r.site_id = ANY(${sites}::uuid[]) AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+            AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
+          GROUP BY 1, 2`)
+      : [];
+    const points = monthPoints(today, 12);
+    const siteLines = lines.filter((l) => l.scope === 'site');
+    const trend = points.map((pt, i) => {
+      let pv = 0; let ev = 0;
+      for (const l of siteLines) {
+        const tk = tasksOf('site', l.ref);
+        const p = progressAt(tk, pt.asOf, today);
+        const sh = scheduleShare(window(tk), pt.asOf);
+        if (p != null) ev += l.planned * p;
+        if (sh != null) pv += l.planned * sh;
+      }
+      const ac = monthly.filter((m) => (m.ym == null ? i === points.length - 1 : m.ym <= pt.month)).reduce((t, m) => t + Number(m.amount), 0);
+      return { month: pt.month, pv: round2(pv), ev: round2(ev), ac: round2(ac) };
+    });
     return {
-      available: true, currency, lines,
+      available: true, currency, lines, regions, trend,
       totals: {
         site: { planned: sum('site', 'planned'), actual: sum('site', 'actual'), paid: sum('site', 'paid') },
         party: { planned: sum('party', 'planned'), actual: sum('party', 'actual'), paid: sum('party', 'paid') },
