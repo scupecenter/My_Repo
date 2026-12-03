@@ -1,4 +1,4 @@
--- Migration 2773: the download lifetime of a finished export is an Ops limit (export.download_days, days, default 7,
+-- Migration 2801: the download lifetime of a finished export is an Ops limit (export.download_days, days, default 7,
 -- the number the system used before, min 1 max 30) instead of a hard-coded 7 days in doc_job_update. Settings > Security >
 -- Limits shows and edits it with the others (reason, step-up, audit). No table, column, permission key or role.
 

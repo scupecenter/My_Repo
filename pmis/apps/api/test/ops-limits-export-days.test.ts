@@ -5,7 +5,7 @@ import { OPS_LIMIT_DEFAULTS, resetLimits } from '../src/ops/ops-limits';
 import { startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 
-/** Migration 2773: export.download_days (days, default 7, 1 to 30) in PUT /settings/ops-limits. Refused values, the edges, and the put-back. Stacked on ops-limits.test.ts. */
+/** Migration 2801: export.download_days (days, default 7, 1 to 30) in PUT /settings/ops-limits. Refused values, the edges, and the put-back. Stacked on ops-limits.test.ts. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -30,7 +30,7 @@ const put = async (value: unknown, reason = REASON) => {
 };
 const stored = async () => (await db.query(`SELECT value FROM settings WHERE key = 'ops.limits'`)).rows[0]?.value as Record<string, unknown> | undefined;
 
-describe('export.download_days (2773)', () => {
+describe('export.download_days (2801)', () => {
   it('is in the catalogue with default 7, from 1 to 30 days, and matches the code default', async () => {
     await db.query(`UPDATE settings SET value = '{}'::jsonb, updated_at = now() WHERE key = 'ops.limits'`);
     expect(OPS_LIMIT_DEFAULTS['export.download_days']).toBe(7);
