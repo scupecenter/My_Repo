@@ -22923,6 +22923,11 @@ export interface components {
             card_csv?: boolean;
         };
         /** @description 0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval. */
+        /** @description 0.15.4900: the registers open for offline entry in Field mode (Settings > Screens > Field mode). */
+        UiFieldRegisters: {
+            /** @description Register keys (up to 20); empty means none. */
+            keys?: string[];
+        };
         UiFieldPwa: {
             enabled: boolean;
             cache_hours: number;
@@ -22975,6 +22980,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa: components["schemas"]["UiFieldPwa"];
+            field_registers: components["schemas"]["UiFieldRegisters"];
             map: components["schemas"]["UiMap"];
             finance_hub: components["schemas"]["UiFinanceHub"];
             panel: components["schemas"]["UiPanel"];
@@ -22999,6 +23005,7 @@ export interface components {
             calendar_feed?: components["schemas"]["UiCalendarFeed"];
             derived_dates?: components["schemas"]["UiDerivedDates"];
             field_pwa?: components["schemas"]["UiFieldPwa"];
+            field_registers?: components["schemas"]["UiFieldRegisters"];
             map?: components["schemas"]["UiMap"];
             finance_hub?: components["schemas"]["UiFinanceHub"];
             panel?: components["schemas"]["UiPanel"];
