@@ -3,10 +3,12 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
+import { useSitePicker } from '@/api/sites';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { useCommentThreadSettings } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
-import { insertMention, mentionQuery, mentionTokens, splitMentions } from '@/lib/x';
+import { insertMention, insertSiteRef, mentionQuery, mentionTokens, siteQuery, splitMentions } from '@/lib/x';
 import { DictateButton } from './DictateButton';
 
 /** The text of a comment with each `@1234` token shown as a chip. */
@@ -37,6 +39,11 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
   const today = new Date().toISOString().slice(0, 10);
   const found = usePicker(q ?? '');
   const options = q !== null && q.length >= 2 ? (found.data ?? []).filter((u) => !!u.employee_id).slice(0, 6) : [];
+  // LNK-2: with the setting on, `#` and two letters offer sites; picking one writes `#site:<code>`, which the server resolves (a site the writer cannot read is dropped there)
+  const refsOn = useUiFeatures().comment_refs.enabled;
+  const sq = refsOn ? siteQuery(text) : null;
+  const foundSites = useSitePicker(sq ?? '', sq !== null);
+  const siteOptions = sq !== null && sq.length >= 2 ? (foundSites.data ?? []).slice(0, 6) : [];
   const choose = (u: UserPickerItem) => { setText((x) => insertMention(x, u.employee_id ?? '')); setPicked((p) => (p.some((x) => x.id === u.id) ? p : [...p, u])); };
   const send = () => {
     const ids = picked.filter((u) => mentionTokens(text).includes(u.employee_id ?? '')).map((u) => u.id);
@@ -70,7 +77,18 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
           ))}
         </ul>
       )}
-      <p className="mt-1 text-xs text-mute">{t('mention.hint')}</p>
+      {siteOptions.length > 0 && (
+        <ul role="listbox" aria-label={t('mention.sites')} data-testid="site-ref-list" className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto p-1">
+          {siteOptions.map((st) => (
+            <li key={st.id}>
+              <button type="button" role="option" aria-selected={false} data-testid={`site-ref-opt-${st.site_code}`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover" onClick={() => setText((x) => insertSiteRef(x, st.site_code))}>
+                <span>{st.name}</span><span className="mono text-xs text-mute">#site:{st.site_code}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-1 text-xs text-mute">{t('mention.hint')}{refsOn ? ` ${t('mention.ref_hint')}` : ''}</p>
     </div>
   );
 }

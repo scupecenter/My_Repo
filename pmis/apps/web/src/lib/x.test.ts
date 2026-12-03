@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Me } from '@/api/types';
-import { canReassign, fmtDuration, insertMention, mentionQuery, mentionTokens, notificationTarget, snoozeDate, splitMentions, weekStartOf } from './x';
+import { canReassign, fmtDuration, insertMention, insertSiteRef, mentionQuery, mentionTokens, notificationTarget, siteQuery, snoozeDate, splitMentions, weekStartOf } from './x';
 
 const ID = '3f2a9c1e-5b7d-4e8a-9c1b-2d3e4f5a6b7c';
 const U = { d: 'd', h: 'h', min: 'min', lt: '< 1 min' };
@@ -92,5 +92,19 @@ describe('canReassign (X5, X7)', () => {
     expect(canReassign(me(false, []))).toBe(false);
     expect(canReassign(undefined)).toBe(false);
     expect(canReassign(null)).toBe(false);
+  });
+});
+
+describe('LNK-2: naming a site in a comment', () => {
+  it('finds the unfinished #query, with or without the site: prefix, and nothing inside a word', () => {
+    expect(siteQuery('see #sit')).toBe('sit');
+    expect(siteQuery('#')).toBe('');
+    expect(siteQuery('see #site:TR-0')).toBe('TR-0');
+    expect(siteQuery('issue#12')).toBeNull();
+    expect(siteQuery('done #site:TR-001 ok')).toBeNull();
+  });
+  it('writes the token the server resolves', () => {
+    expect(insertSiteRef('look at #tr', 'TR-001')).toBe('look at #site:TR-001 ');
+    expect(insertSiteRef('#site:TR-0', 'TR-001')).toBe('#site:TR-001 ');
   });
 });
