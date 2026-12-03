@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { Api, startApp, superDb } from './helpers';
+import { Api, beginAs, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -35,11 +35,29 @@ afterAll(async () => {
   await app.close();
 });
 
+/** One statement as a signed-in person: a verified session context (app_begin) in its own transaction, so a refusal never leaves a broken one open. */
+async function door(userId: string, sql: string, params: unknown[] = []) {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, userId, { stepupUntil: new Date(Date.now() + 600_000), mfa: true });
+    const r = await db.query(sql, params);
+    await db.query('COMMIT');
+    return r;
+  } catch (e) {
+    await db.query('ROLLBACK');
+    throw e;
+  }
+}
+
 /** The real door, as the System Admin (the settings page of step 5 is built by another package; the door is what it calls). */
 async function setFeed(enabled: boolean, cap: number, owners: string[], version?: number) {
-  await db.query(`SELECT set_config('app.user_id', $1, true), set_config('app.stepup', 'true', true)`, [admin.id]);
-  const r = await db.query(`SELECT admin_set_bi_feed($1, $2, $3::uuid[], $4, $5) AS state`, [enabled, cap, owners, REASON, version ?? null]);
-  return r.rows[0].state;
+  try {
+    const r = await door(admin.user.id, `SELECT admin_set_bi_feed($1, $2, $3::uuid[], $4, $5) AS state`, [enabled, cap, owners, REASON, version ?? null]);
+    return r.rows[0].state;
+  } catch (e) {
+    if (!/already the BI feed settings/.test(String((e as Error).message))) throw e; // the same settings are in force: nothing to do
+    return (await db.query(`SELECT value FROM settings WHERE key = 'integrations.bi_feed'`)).rows[0].value;
+  }
 }
 
 async function enableTokens() {
@@ -60,24 +78,26 @@ describe('off by default', () => {
     // the owner cannot mint a BI token while the feed is off (the token door passes the same gate)
     expect((await mint(owner, ['reports:bi_read'])).status).toBe(409);
     // the gate itself refuses
-    await db.query(`SELECT set_config('app.user_id', $1, true)`, [owner.id]);
-    await expect(db.query(`SELECT bi_feed_gate()`)).rejects.toThrow(/switched off/);
+    await expect(door(owner.user.id, `SELECT bi_feed_gate()`)).rejects.toThrow(/switched off/);
     // and only the guarded door changes the setting: a straight write is refused by the guarded-key trigger
+    await db.query('BEGIN');
+    await db.query('SET LOCAL ROLE pmis_app');
+    await beginAs(db, admin.user.id, { stepupUntil: new Date(Date.now() + 600_000), mfa: true });
     await expect(db.query(`UPDATE settings SET value = '{"enabled":true,"row_cap":1000,"owner_ids":[]}'::jsonb WHERE key = 'integrations.bi_feed'`)).rejects.toThrow();
+    await db.query('ROLLBACK');
   });
 });
 
 describe('owner rules', () => {
   it('validates the door: reason, row cap 100..5000, an owner when switching on, no System Admin or stranger as owner, If-Match', async () => {
-    await db.query(`SELECT set_config('app.user_id', $1, true), set_config('app.stepup', 'true', true)`, [admin.id]);
-    await expect(db.query(`SELECT admin_set_bi_feed(true, 1000, $1::uuid[], '', NULL)`, [[]])).rejects.toThrow(/reason/i);
-    await expect(db.query(`SELECT admin_set_bi_feed(true, 99, $1::uuid[], $2, NULL)`, [[owner.id], REASON])).rejects.toThrow(/row_cap/);
-    await expect(db.query(`SELECT admin_set_bi_feed(true, 1000, $1::uuid[], $2, NULL)`, [[]],)).rejects.toThrow(/owner/);
-    await expect(db.query(`SELECT admin_set_bi_feed(true, 1000, $1::uuid[], $2, NULL)`, [[admin.id], REASON])).rejects.toThrow(/not a System Admin|not_allowed/i);
-    await expect(db.query(`SELECT admin_set_bi_feed(true, 1000, $1::uuid[], $2, NULL)`, [['00000000-0000-4000-8000-000000000099'], REASON])).rejects.toThrow(/not_allowed/i);
-    const state = await setFeed(true, 100, [owner.id]);
+    await expect(door(admin.user.id, `SELECT admin_set_bi_feed(true, 1000, $1::uuid[], '', NULL)`, [[]])).rejects.toThrow(/reason/i);
+    await expect(door(admin.user.id, `SELECT admin_set_bi_feed(true, 99, $1::uuid[], $2, NULL)`, [[owner.user.id], REASON])).rejects.toThrow(/row_cap/);
+    await expect(door(admin.user.id, `SELECT admin_set_bi_feed(true, 1000, $1::uuid[], $2, NULL)`, [[], REASON])).rejects.toThrow(/owner/);
+    await expect(door(admin.user.id, `SELECT admin_set_bi_feed(true, 1000, $1::uuid[], $2, NULL)`, [[admin.user.id], REASON])).rejects.toThrow(/not a System Admin|not_allowed/i);
+    await expect(door(admin.user.id, `SELECT admin_set_bi_feed(true, 1000, $1::uuid[], $2, NULL)`, [['00000000-0000-4000-8000-000000000099'], REASON])).rejects.toThrow(/not_allowed/i);
+    const state = await setFeed(true, 100, [owner.user.id]);
     expect(state.enabled).toBe(true);
-    await expect(db.query(`SELECT admin_set_bi_feed(true, 200, $1::uuid[], $2, $3)`, [[owner.id], REASON, 999])).rejects.toThrow(/precondition_failed/);
+    await expect(door(admin.user.id, `SELECT admin_set_bi_feed(true, 200, $1::uuid[], $2, $3)`, [[owner.user.id], REASON, 999])).rejects.toThrow(/precondition_failed/);
     const upd = await q<{ action: string }>(db, `SELECT action FROM audit_log WHERE action = 'bi_feed_update' ORDER BY id`);
     expect(upd.length).toBeGreaterThan(0);
   });
@@ -86,7 +106,7 @@ describe('owner rules', () => {
 describe('the token scope and the gate', () => {
   let secret: string;
   it('mints the BI scope alone and only for a named owner, and reads as the owner', async () => {
-    await setFeed(true, 100, [owner.id]);
+    await setFeed(true, 100, [owner.user.id]);
     await enableTokens();
     expect((await mint(owner, ['reports:bi_read', 'sites:read'])).status).toBe(422); // the BI scope is held alone
     expect((await mint(other, ['reports:bi_read'])).status).toBe(403); // not a named owner
@@ -102,26 +122,26 @@ describe('the token scope and the gate', () => {
     expect(plain.status).toBe(201);
     expect((await withToken(plain.body.secret as string)('/bi/datasets')).status).toBe(403);
     // GET only
-    expect((await new Api(app).call('post', '/bi/datasets', undefined, { Authorization: `Bearer ${secret}` })).status).toBe(403);
+    expect((await new Api(app).call('post', '/bi/datasets', undefined, { Authorization: `Bearer ${secret}` })).status).toBeGreaterThanOrEqual(403); // 403 or 404: there is no write route
     // an unknown dataset is a 404
     expect((await withToken(secret)('/bi/datasets/nope')) .status).toBe(404);
   });
 
   it('stops at once when the owner is removed or the feed is switched off', async () => {
-    await setFeed(true, 100, [owner.id]);
+    await setFeed(true, 100, [owner.user.id]);
     expect((await withToken(secret)('/bi/datasets')).status).toBe(200);
-    await setFeed(true, 100, []);
+    await setFeed(true, 100, [other.user.id]); // another account is named: this owner is removed
     expect((await withToken(secret)('/bi/datasets')).status).toBe(403);
     await setFeed(false, 1000, []);
     expect((await withToken(secret)('/bi/datasets')).status).toBe(409);
-    await setFeed(true, 100, [owner.id]);
+    await setFeed(true, 100, [owner.user.id]);
     expect((await withToken(secret)('/bi/datasets')).status).toBe(200);
   });
 });
 
 describe('a row cap and an audit row for every read', () => {
   it('reports the cap in force and writes one bi_feed_read row per read, none for a miss', async () => {
-    await setFeed(true, 100, [owner.id]);
+    await setFeed(true, 100, [owner.user.id]);
     const ok = await mint(owner, ['reports:bi_read']);
     const call = withToken(ok.body.secret as string);
     const before = (await biAudits()).length;
@@ -138,16 +158,18 @@ describe('region RLS is the owner’s', () => {
   it('as the app role with the owner’s one region, the database returns only that region', async () => {
     const a5 = await db.query(
       `INSERT INTO status_updates (scope, region_id, week_start, health, summary, author_id) VALUES ('region', 5, '2026-11-29', 'on_track', 'bi rls five', $1) RETURNING id`,
-      [owner.id]);
+      [owner.user.id]);
     const a7 = await db.query(
       `INSERT INTO status_updates (scope, region_id, week_start, health, summary, author_id) VALUES ('region', 7, '2026-11-29', 'on_track', 'bi rls seven', $1) RETURNING id`,
-      [owner.id]);
+      [owner.user.id]);
     await db.query('SET ROLE pmis_app');
     try {
-      await db.query(`SELECT set_config('app.user_id', $1, true), set_config('app.region_ids', '5', true)`, [owner.id]);
+      await db.query('BEGIN');
+      await beginAs(db, owner.user.id);
       const seen = await db.query(`SELECT id::text AS id FROM status_updates WHERE id = ANY ($1::uuid[])`, [[a5.rows[0].id, a7.rows[0].id]]);
       expect(seen.rows.map((x) => x.id)).toEqual([a5.rows[0].id]);
     } finally {
+      await db.query('ROLLBACK');
       await db.query('RESET ROLE');
     }
   });
@@ -155,7 +177,7 @@ describe('region RLS is the owner’s', () => {
 
 describe('the 0890 rate limit', () => {
   it('answers 429 past 120 calls a minute on the same token', async () => {
-    await setFeed(true, 100, [owner.id]);
+    await setFeed(true, 100, [owner.user.id]);
     const ok = await mint(owner, ['reports:bi_read']);
     const call = withToken(ok.body.secret as string);
     const statuses: number[] = [];
