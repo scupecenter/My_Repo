@@ -1,4 +1,5 @@
 import { CardToolsHost } from "@/components/CardTools";
+import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
 import { Sparkline } from "./dashboardSpark";
@@ -75,6 +76,7 @@ import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
+import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
@@ -1587,6 +1589,12 @@ export function Dashboard() {
                   <PinnedViewsCard />
                 </>
               ),
+              pinned_cards: (
+                <>
+                  {/* pin proposal item 6: the caller's pinned dashboard cards, ordered and unpinned here */}
+                  <PinnedCardsCard />
+                </>
+              ),
               ops_scurve: (
                 <>
                   {/* owner approval 2026-11-26, item 2: planned vs actual of the saved weekly snapshots, weekly velocity and the 100% forecast */}
@@ -1853,6 +1861,7 @@ export function Dashboard() {
                         </div>
                       </div>
                     </section>
+                    <OnAirBoardCard />
                     {mileKpi("MS4", "rfi")}
                     {d.headline.on_air ? (
                       <Kpi
@@ -2930,6 +2939,13 @@ export function Dashboard() {
               region_health: <RegionHealthCard d={d} />,
             },
             gridOn,
+            (code) =>
+              code === "pinned_cards" ? null : (
+                <CardPinToggle
+                  code={code}
+                  label={((i18n.language === "ar" && dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_ar) || dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_en) ?? code}
+                />
+              )
           )}
         </>
       )}
@@ -3017,16 +3033,27 @@ function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
   grid = true,
+  pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
+  // Keep-both checklist: #1037 spanPlan/grid sizing AND main's pin toggle (pinFor) on both render paths.
   // One grid (DB-A + DB-R): the DB-A per-device switch sizes the follow-up cards half (spanPlan, the person-chosen halves join the
   // pairing), DB-R adds the cards the layout sets half and the section headings. Without halves or headings the blocks render
   // exactly as before; a hidden card leaves no gap, and a full-width card or a heading spans both columns.
   const plan = spanPlan(codes, half, grid);
   if (!codes.some((c) => plan[c] === "half" || sections[c]))
-    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+    return codes.map((code) =>
+      pinFor ? (
+        <div key={code} className="relative">
+          {pinFor(code)}
+          {blocks[code]}
+        </div>
+      ) : (
+        <Fragment key={code}>{blocks[code]}</Fragment>
+      ),
+    );
   return [
     <div key="dash-grid" className="grid items-stretch gap-4 lg:grid-cols-2 print:block print:space-y-4" data-testid="dash-half-grid">
       {codes.map((code) => (
@@ -3038,10 +3065,11 @@ function orderBlocks(
           )}
           <div
             data-card={code}
-            className={`min-w-0 empty:hidden [&>.card]:h-full [&>section]:h-full ${plan[code] === "full" ? "lg:col-span-2" : ""}`}
+            className={`relative min-w-0 empty:hidden [&>.card]:h-full [&>section]:h-full ${plan[code] === "full" ? "lg:col-span-2" : ""}`}
             data-testid={`dash-cell-${code}`}
             data-width={plan[code] === "half" ? "half" : "full"}
           >
+            {pinFor?.(code)}
             {blocks[code]}
           </div>
         </Fragment>
