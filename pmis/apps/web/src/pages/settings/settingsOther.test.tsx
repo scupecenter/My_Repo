@@ -8,10 +8,10 @@ import { SettingsRoutes } from './Settings';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
 
-/** Settings editable-values audit (migration 3990): Settings > Data > Other settings. Ten cards, one audited door each. */
+/** Settings editable-values audit (migration 3990): Settings > Data > Other settings. Six cards, one audited door each. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/other' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const cards = ['digest', 'gate_tasks', 'milestones', 'factors', 'roles', 'drafts', 'forms', 'master_status', 'trip', 'om'];
+const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om'];
 
 describe('settings other (editable-values audit)', () => {
   it('shows the ten cards with their seeded values and a save on each', async () => {
@@ -20,26 +20,25 @@ describe('settings other (editable-values audit)', () => {
     expect(await screen.findByTestId('page-settings-other')).toBeInTheDocument();
     for (const c of cards) expect(screen.getByTestId(`other-card-${c}`)).toBeInTheDocument();
     expect(screen.getByTestId('other-digest-days')).toHaveValue('3');
-    expect(screen.getByTestId('other-drafts-days')).toHaveValue('30');
-    expect(screen.getByTestId('other-gate_tasks-items')).toHaveValue('C1\nC2\nC3\nC4');
+    expect(screen.getByTestId('other-roles-items')).toHaveValue('PM');
     expect(screen.getByTestId('other-forms-DN')).toHaveValue('3');
     expect(screen.getByTestId('other-ms-open')).toHaveValue('Active');
-    expect(screen.getByTestId('other-save-drafts')).toBeInTheDocument();
+    expect(screen.getByTestId('other-save-forms-DN')).toBeInTheDocument();
   }, 30_000);
 
-  it('saves the draft retention with a reason and the list card; the reason is mandatory', async () => {
+  it('saves a form blank-row count with a reason and the list card; the reason is mandatory', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();
-    const days = await screen.findByTestId('other-drafts-days');
-    await u.clear(days);
-    await u.type(days, '45');
-    await u.click(screen.getByTestId('other-save-drafts'));
+    const rows = await screen.findByTestId('other-forms-DN');
+    await u.clear(rows);
+    await u.type(rows, '5');
+    await u.click(screen.getByTestId('other-save-forms-DN'));
     await u.click(screen.getByTestId('other-dialog-submit'));
-    expect((await api.get<{ drafts_retention_days: number }>('/settings/gap-settings')).drafts_retention_days).toBe(30);
-    await u.type(screen.getByTestId('other-dialog-reason'), 'Longer projects');
+    expect((await api.get<{ form_blank_rows: { DN: number } }>('/settings/gap-settings')).form_blank_rows.DN).toBe(3);
+    await u.type(screen.getByTestId('other-dialog-reason'), 'Longer DN forms');
     await u.click(screen.getByTestId('other-dialog-submit'));
-    await waitFor(async () => expect((await api.get<{ drafts_retention_days: number }>('/settings/gap-settings')).drafts_retention_days).toBe(45));
+    await waitFor(async () => expect((await api.get<{ form_blank_rows: { DN: number } }>('/settings/gap-settings')).form_blank_rows.DN).toBe(5));
     // a list card: one entry per line
     const items = screen.getByTestId('other-roles-items');
     await u.clear(items);
@@ -63,8 +62,8 @@ describe('settings other (editable-values audit)', () => {
 
   it('refuses a closed body, a bad range and a non-administrator', async () => {
     await signIn('pm');
-    expect(await errCode(api.put('/settings/gap-settings/drafts-retention', { body: { days: 30, reason: 'try', extra: 1 } }))).toBe('422:validation_failed');
-    expect(await errCode(api.put('/settings/gap-settings/drafts-retention', { body: { days: 0, reason: 'try' } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/gap-settings/form-blank-rows', { body: { form: 'DN', rows: 3, reason: 'try', extra: 1 } }))).toBe('422:validation_failed');
+    expect(await errCode(api.put('/settings/gap-settings/form-blank-rows', { body: { form: 'DN', rows: 21, reason: 'try' } }))).toBe('422:validation_failed');
     expect(await errCode(api.put('/settings/gap-settings/form-blank-rows', { body: { form: 'XX', rows: 3, reason: 'try' } }))).toBe('422:validation_failed');
     await signIn('engineer');
     expect(await errCode(api.get('/settings/gap-settings'))).toBe('403:action_forbidden');

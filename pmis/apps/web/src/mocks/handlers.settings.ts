@@ -593,14 +593,10 @@ const fcView = () => ({ ...fcState });
 type WdmRow = { contractor: string | null; scope: string | null; months: number };
 let wdmState = { version: 0, rows: [] as WdmRow[], updated_at: null as string | null, updated_by: null as null };
 
-// Other settings (migration 3990): the ten non-security seeded settings at their seed values; the PUTs above mutate this.
+// Other settings (migration 3990): the six seeded settings this screen owns, at their seed values; the PUTs above mutate this.
 interface GapState {
   approval_digest: { enabled: boolean; stale_days: number; registers: Record<string, unknown>; version: number };
-  gate_lock_exempt_tasks: string[];
-  milestone_ge_gate: string[];
-  health_approved_factors: string[];
   manual_items_roles: string[];
-  drafts_retention_days: number;
   form_blank_rows: { DN: number; RN: number; PAC: number };
   master_order_status_derived: { open: string; completed: string; completion_field: string | null };
   trip_settings: { red_after_days: number; escalate_en: string; escalate_ar: string; version: number };
@@ -608,11 +604,7 @@ interface GapState {
 }
 const gapSeed = (): GapState => ({
   approval_digest: { enabled: true, stale_days: 3, registers: {}, version: 0 },
-  gate_lock_exempt_tasks: ['C1', 'C2', 'C3', 'C4'],
-  milestone_ge_gate: ['MS3', 'MS5', 'MS6', 'MS7', 'MS8', 'MS9', 'MS10'],
-  health_approved_factors: ['D', 'I'],
   manual_items_roles: ['PM'],
-  drafts_retention_days: 30,
   form_blank_rows: { DN: 3, RN: 3, PAC: 3 },
   master_order_status_derived: { open: 'Active', completed: 'Completed', completion_field: null },
   trip_settings: { red_after_days: 0, escalate_en: 'Field trip {kind} at {site}: still missing, {holder} holds it, {days} day(s) late.', escalate_ar: 'طلب {kind} في {site}', version: 0 },
@@ -1080,7 +1072,7 @@ export const settingsHandlers = [
     mem.over.set(key, enabled); mem.version += 1;
     return HttpResponse.json({ key, source: 'ui_feature', area: 'ui', enabled, updated_at: new Date().toISOString(), editable: true, version: mem.version }, tag(mem.version));
   }),
-  // ------------------------------------------------------------------ other settings (settings editable-values audit, migration 3990): the ten non-security seeded settings, same check order as the API
+  // ------------------------------------------------------------------ other settings (settings editable-values audit, migration 3990): the six seeded settings this screen owns, same check order as the API
   http.get(`${B}/settings/gap-settings`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json(gapState(), tag(gapState().approval_digest.version + gapState().trip_settings.version));
@@ -1101,8 +1093,7 @@ export const settingsHandlers = [
     st.approval_digest = { ...st.approval_digest, enabled: b.enabled as boolean, stale_days: b.stale_days as number, version: st.approval_digest.version + 1 };
     return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
   }),
-  ...(['gate-lock-exempt-tasks', 'milestone-ge-gate', 'health-approved-factors', 'manual-items-roles'] as const).map((slug) =>
-    http.put(`${B}/settings/gap-settings/${slug}`, async ({ request }) => {
+  http.put(`${B}/settings/gap-settings/manual-items-roles`, async ({ request }) => {
       const g = needAdmin(); if (g) return g;
       const b = await body<{ items?: unknown; reason?: string } & Record<string, unknown>>(request);
       const errs = [
@@ -1112,23 +1103,9 @@ export const settingsHandlers = [
       ];
       if (errs.length) return fields(...errs);
       const st = gapState();
-      const field = { 'gate-lock-exempt-tasks': 'gate_lock_exempt_tasks', 'milestone-ge-gate': 'milestone_ge_gate', 'health-approved-factors': 'health_approved_factors', 'manual-items-roles': 'manual_items_roles' }[slug];
-      (st as unknown as Record<string, unknown>)[field] = b.items;
+      st.manual_items_roles = b.items as string[];
       return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
-    })),
-  http.put(`${B}/settings/gap-settings/drafts-retention`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = await body<{ days?: unknown; reason?: string } & Record<string, unknown>>(request);
-    const errs = [
-      ...(Number.isInteger(b.days) && (b.days as number) >= 1 && (b.days as number) <= 365 ? [] : [{ path: '/days', code: 'out_of_range' }]),
-      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
-      ...Object.keys(b).filter((k) => !['days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
-    ];
-    if (errs.length) return fields(...errs);
-    const st = gapState();
-    st.drafts_retention_days = b.days as number;
-    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
-  }),
+    }),
   http.put(`${B}/settings/gap-settings/form-blank-rows`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ form?: unknown; rows?: unknown; reason?: string } & Record<string, unknown>>(request);

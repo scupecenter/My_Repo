@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Settings editable-values audit (migration 3990): GET /settings/gap-settings and the ten PUTs. Every write goes through the audited door
+ * Settings editable-values audit (migration 3990): GET /settings/gap-settings and the six PUTs of this screen. Every write goes through the audited door
  * (admin.settings edit for all regions, a reason, closed body, audit row settings_gap_update); the two versioned cards also take If-Match.
  * Runs only where a database is available (CI).
  */
@@ -29,11 +29,10 @@ describe("settings gap editors (migration 3990)", () => {
     const r = await admin.api.call("get", "/settings/gap-settings");
     expect(r.status).toBe(200);
     expect(r.body.approval_digest).toMatchObject({ enabled: true, stale_days: 3 });
-    expect(r.body.drafts_retention_days).toBe(30);
     expect(r.body.form_blank_rows).toMatchObject({ DN: 3, RN: 3, PAC: 3 });
     expect(r.body.master_order_status_derived).toMatchObject({ open: "Active", completed: "Completed", completion_field: null });
     expect(r.body.om_team_assigned).toBe(false);
-    expect(Array.isArray(r.body.gate_lock_exempt_tasks)).toBe(true);
+    expect(Array.isArray(r.body.manual_items_roles)).toBe(true);
   });
 
   it("edits go through the doors: audit row, version bump on the two versioned cards, registers map kept", async () => {
@@ -49,11 +48,11 @@ describe("settings gap editors (migration 3990)", () => {
     expect(okDigest.body.approval_digest).toMatchObject({ enabled: false, stale_days: 7, version: before.approval_digest.version + 1 });
     expect((await getValue("approvals.digest")).registers).toEqual(before.approval_digest.registers);
     // a scalar door with an audit row
-    const okDays = await admin.api.call("put", "/settings/gap-settings/drafts-retention", { days: 60, reason: "keep drafts longer" });
-    expect(okDays.status).toBe(200);
-    expect(await getValue("drafts.retention_days")).toBe(60);
-    const audit = await db.query(`SELECT action, entity_id, reason FROM audit_log WHERE action = 'settings_gap_update' AND entity_id = 'drafts.retention_days' ORDER BY id DESC LIMIT 1`);
-    expect(audit.rows[0]?.reason).toBe("keep drafts longer");
+    const okOm = await admin.api.call("put", "/settings/gap-settings/om-team-assigned", { assigned: true, reason: "the O&M team is assigned" });
+    expect(okOm.status).toBe(200);
+    expect(await getValue("views.om_team_assigned")).toBe(true);
+    const audit = await db.query(`SELECT action, entity_id, reason FROM audit_log WHERE action = 'settings_gap_update' AND entity_id = 'views.om_team_assigned' ORDER BY id DESC LIMIT 1`);
+    expect(audit.rows[0]?.reason).toBe("the O&M team is assigned");
     // list door
     const okList = await admin.api.call("put", "/settings/gap-settings/manual-items-roles", { items: ["PM", "QA"], reason: "QA enters the manual percentage too" });
     expect(okList.status).toBe(200);
@@ -70,8 +69,8 @@ describe("settings gap editors (migration 3990)", () => {
 
   it("refuses a closed body, a bad range, a short reason and a guarded direct write", async () => {
     const admin = await plainAdmin(app, db);
-    expect((await admin.api.call("put", "/settings/gap-settings/drafts-retention", { days: 30, reason: "try", extra: 1 })).status).toBe(422);
-    expect((await admin.api.call("put", "/settings/gap-settings/drafts-retention", { days: 0, reason: "too small" })).status).toBe(422);
+    expect((await admin.api.call("put", "/settings/gap-settings/form-blank-rows", { form: "DN", rows: 3, reason: "try", extra: 1 })).status).toBe(422);
+    expect((await admin.api.call("put", "/settings/gap-settings/form-blank-rows", { form: "DN", rows: 21, reason: "too many" })).status).toBe(422);
     expect((await admin.api.call("put", "/settings/gap-settings/om-team-assigned", { assigned: true, reason: "no" })).status).toBe(422);
     await expect(db.query(`UPDATE settings SET value = 'true'::jsonb WHERE key = 'views.om_team_assigned'`)).rejects.toThrow();
   });

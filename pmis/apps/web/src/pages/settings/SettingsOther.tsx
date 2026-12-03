@@ -11,8 +11,9 @@ import { isAdmin } from '@/lib/perm';
 type Pending = { slug: string; body: Record<string, unknown>; version?: number; title: string } | null;
 
 /**
- * Settings > Data > Other settings (settings editable-values audit, migration 3990). The ten non-security seeded settings that had no
- * editor before, one card each. Every save needs a reason and goes through the audited door of the card; the approval digest and the
+ * Settings > Data > Other settings (settings editable-values audit, migration 3990). The six non-security seeded settings this screen
+ * owns, one card each. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors
+ * are edited by the System values screen (migrations 2785-2792), not duplicated here. Every save needs a reason and goes through the audited door of the card; the approval digest and the
  * field trip card also send If-Match. The security-classified keys of the audit stay code-only. System administrators only.
  * Each card is keyed by its saved value, so a successful save remounts it with the fresh value.
  */
@@ -45,11 +46,7 @@ export function SettingsOther() {
         <p className="text-sm text-mute">{t('settingsOther.note')}</p>
       </div>
       <DigestCard key={`digest-${d.approval_digest.version}`} d={d} card={card} saveBtn={saveBtn} t={t} />
-      <ListCard key={`gate_tasks-${d.gate_lock_exempt_tasks.join('|')}`} id="gate_tasks" value={d.gate_lock_exempt_tasks} slug="gate-lock-exempt-tasks" card={card} saveBtn={saveBtn} t={t} />
-      <ListCard key={`milestones-${d.milestone_ge_gate.join('|')}`} id="milestones" value={d.milestone_ge_gate} slug="milestone-ge-gate" card={card} saveBtn={saveBtn} t={t} />
-      <ListCard key={`factors-${d.health_approved_factors.join('|')}`} id="factors" value={d.health_approved_factors} slug="health-approved-factors" card={card} saveBtn={saveBtn} t={t} />
       <ListCard key={`roles-${d.manual_items_roles.join('|')}`} id="roles" value={d.manual_items_roles} slug="manual-items-roles" card={card} saveBtn={saveBtn} t={t} />
-      <DaysCard key={`drafts-${d.drafts_retention_days}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <FormsCard key={`forms-${d.form_blank_rows.DN}-${d.form_blank_rows.RN}-${d.form_blank_rows.PAC}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <MasterStatusCard key={`ms-${JSON.stringify(d.master_order_status_derived)}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <TripCard key={`trip-${d.trip_settings.version}`} d={d} card={card} saveBtn={saveBtn} t={t} />
@@ -91,18 +88,6 @@ function ListCard({ id, value, slug, card, saveBtn, t }: { id: string; value: st
     <>
       <label className="block text-sm">{t('settingsOther.items')}<textarea className="input mt-1 w-full font-mono" dir="ltr" rows={4} data-testid={`other-${id}-items`} value={text} onChange={(e) => setText(e.target.value)} /></label>
       {saveBtn(id, { slug, body: { items } })}
-    </>
-  ));
-}
-
-function DaysCard({ d, card, saveBtn, t }: CardProps) {
-  const [days, setDays] = useState(String(d.drafts_retention_days));
-  const n = Number(days);
-  const ok = Number.isInteger(n) && n >= 1 && n <= 365;
-  return card('drafts', (
-    <>
-      <label className="block text-sm">{t('settingsOther.days')}<input className="input mt-1 w-28" data-testid="other-drafts-days" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} /></label>
-      {saveBtn('drafts', { slug: 'drafts-retention', body: { days: n } }, !ok)}
     </>
   ));
 }

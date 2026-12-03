@@ -16496,9 +16496,9 @@ paths:
       operationId: getGapSettings
       summary: The other settings of the editable-values audit (read)
       description: |
-        Settings editable-values audit (migration 3990). The ten non-security seeded settings that had no editor before: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
-        `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate`, `dashboard.health_approved_factors`, `dashboard.manual_items.roles`, `drafts.retention_days`, `forms.blank_rows.DN/RN/PAC`,
-        `imports.master_order_status_derived`, `trip.settings` and `views.om_team_assigned`. System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
+        Settings editable-values audit (migration 3990). The six non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
+        `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings` and `views.om_team_assigned`.
+        `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792). System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
       responses:
         '200':
           description: The values.
@@ -16542,57 +16542,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/gap-settings/gate-lock-exempt-tasks:
-    put:
-      tags: [settings]
-      operationId: setGapGateLockExemptTasks
-      summary: Edit the task codes a closed gate does not lock
-      description: |
-        Edits `calc.gate_lock_exempt_tasks` through the audited door `admin_set_gate_lock_exempt_tasks` (`admin.settings` edit for all regions, a reason). `items` is a list of task codes; a code that ends in `*` is a prefix. Audit row `settings_gap_update`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/GapStringListBody'}
-      responses:
-        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/gap-settings/milestone-ge-gate:
-    put:
-      tags: [settings]
-      operationId: setGapMilestoneGeGate
-      summary: Edit the milestones that stay uncalculated before their gate
-      description: |
-        Edits `calc.milestone_ge_gate` through the audited door `admin_set_milestone_ge_gate` (`admin.settings` edit for all regions, a reason). `items` is a list of milestone codes. Audit row `settings_gap_update`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/GapStringListBody'}
-      responses:
-        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/gap-settings/health-approved-factors:
-    put:
-      tags: [settings]
-      operationId: setGapHealthApprovedFactors
-      summary: Edit the approved health index factors
-      description: |
-        Edits `dashboard.health_approved_factors` through the audited door `admin_set_health_approved_factors` (`admin.settings` edit for all regions, a reason). `items` is a list of factor codes; the other factors show a draft label. Audit row `settings_gap_update`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/GapStringListBody'}
-      responses:
-        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/gap-settings/manual-items-roles:
     put:
       tags: [settings]
@@ -16605,23 +16554,6 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/GapStringListBody'}
-      responses:
-        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/gap-settings/drafts-retention:
-    put:
-      tags: [settings]
-      operationId: setGapDraftsRetention
-      summary: Edit how long a saved draft is kept
-      description: |
-        Edits `drafts.retention_days` through the audited door `admin_set_drafts_retention` (`admin.settings` edit for all regions, a reason). `days` is 1 to 365. Audit row `settings_gap_update`.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/GapDaysBody'}
       responses:
         '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -36421,7 +36353,7 @@ components:
         off: {type: integer, minimum: 0}
     GapSettings:
       type: object
-      required: [approval_digest, gate_lock_exempt_tasks, milestone_ge_gate, health_approved_factors, manual_items_roles, drafts_retention_days, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned]
+      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned]
       properties:
         approval_digest:
           type: object
@@ -36431,11 +36363,7 @@ components:
             stale_days: {type: integer, minimum: 1, maximum: 90}
             registers: {type: object, additionalProperties: true}
             version: {type: integer, minimum: 0}
-        gate_lock_exempt_tasks: {type: array, items: {type: string}}
-        milestone_ge_gate: {type: array, items: {type: string}}
-        health_approved_factors: {type: array, items: {type: string}}
         manual_items_roles: {type: array, items: {type: string}}
-        drafts_retention_days: {type: integer, minimum: 1, maximum: 365}
         form_blank_rows:
           type: object
           required: [DN, RN, PAC]
@@ -36465,13 +36393,6 @@ components:
       additionalProperties: false
       properties:
         items: {type: array, items: {type: string, minLength: 1}}
-        reason: {type: string, minLength: 3}
-    GapDaysBody:
-      type: object
-      required: [days, reason]
-      additionalProperties: false
-      properties:
-        days: {type: integer, minimum: 1, maximum: 365}
         reason: {type: string, minLength: 3}
     ForecastWindow:
       description: '0.15.431. The setting dashboard.forecast_window_weeks (default 4).'

@@ -7,11 +7,7 @@ import { DbService } from '../db/db.service';
 
 export interface GapSettingsValues {
   approval_digest: { enabled: boolean; stale_days: number; registers: Record<string, unknown>; version: number };
-  gate_lock_exempt_tasks: string[];
-  milestone_ge_gate: string[];
-  health_approved_factors: string[];
   manual_items_roles: string[];
-  drafts_retention_days: number;
   form_blank_rows: { DN: number; RN: number; PAC: number };
   master_order_status_derived: { open: string; completed: string; completion_field: string | null };
   trip_settings: { red_after_days: number; escalate_en: string; escalate_ar: string; version: number };
@@ -19,8 +15,9 @@ export interface GapSettingsValues {
 }
 
 /**
- * Settings > Data > Other settings (settings editable-values audit, migration 3990). Reads and edits the ten non-security seeded settings
- * that had no writer before (forms.blank_rows.DN/RN/PAC are three keys behind one card). Read needs `admin.settings` view, edit needs
+ * Settings > Data > Other settings (settings editable-values audit, migration 3990). Reads and edits the six non-security seeded settings
+ * this screen owns (forms.blank_rows.DN/RN/PAC are three keys behind one card). drafts.retention_days, calc.gate_lock_exempt_tasks,
+ * calc.milestone_ge_gate and dashboard.health_approved_factors are edited by the System values screen, not duplicated here. Read needs `admin.settings` view, edit needs
  * `admin.settings` edit for all regions plus a reason; every write goes through the audited door of migration 3990 (closed body, audit row
  * `settings_gap_update`). The security-classified keys of the audit (invitations.expiry_hours and the log/sign-in/MFA keys) stay code-only.
  */
@@ -32,8 +29,7 @@ export class SettingsGapService {
     await this.access.requireAdmin('admin.settings', 'view');
     const rows = await this.db.tx.$queryRaw<{ key: string; value: unknown }[]>(Prisma.sql`
       SELECT key, value FROM settings
-       WHERE key IN ('approvals.digest', 'calc.gate_lock_exempt_tasks', 'calc.milestone_ge_gate', 'dashboard.health_approved_factors',
-                     'dashboard.manual_items.roles', 'drafts.retention_days', 'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
+       WHERE key IN ('approvals.digest', 'dashboard.manual_items.roles', 'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                      'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned')`);
     const m = new Map(rows.map((r) => [r.key, r.value]));
     const digest = (m.get('approvals.digest') ?? {}) as Record<string, unknown>;
@@ -47,11 +43,7 @@ export class SettingsGapService {
         registers: (digest.registers ?? {}) as Record<string, unknown>,
         version: num(digest.version, 0),
       },
-      gate_lock_exempt_tasks: arr(m.get('calc.gate_lock_exempt_tasks')),
-      milestone_ge_gate: arr(m.get('calc.milestone_ge_gate')),
-      health_approved_factors: arr(m.get('dashboard.health_approved_factors')),
       manual_items_roles: arr(m.get('dashboard.manual_items.roles')),
-      drafts_retention_days: num(m.get('drafts.retention_days'), 30),
       form_blank_rows: { DN: num(m.get('forms.blank_rows.DN'), 3), RN: num(m.get('forms.blank_rows.RN'), 3), PAC: num(m.get('forms.blank_rows.PAC'), 3) },
       master_order_status_derived: {
         open: String((m.get('imports.master_order_status_derived') as Record<string, unknown> | undefined)?.open ?? 'Active'),
@@ -97,7 +89,7 @@ export class SettingsGapService {
     return this.get();
   }
 
-  async setStringList(door: 'gate_lock_exempt_tasks' | 'milestone_ge_gate' | 'health_approved_factors' | 'manual_items_roles', raw: unknown): Promise<GapSettingsValues> {
+  async setStringList(door: 'manual_items_roles', raw: unknown): Promise<GapSettingsValues> {
     await this.access.requireAdmin('admin.settings', 'edit');
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
     const body = raw as Record<string, unknown>;
@@ -105,24 +97,8 @@ export class SettingsGapService {
     const reason = this.reasonOf(body);
     const items = this.strArray(body.items);
     if (items === null) throw problems.validation([{ path: '/items', code: 'invalid', message: 'A list of non-empty texts.' }]);
-    const fn = {
-      gate_lock_exempt_tasks: 'admin_set_gate_lock_exempt_tasks',
-      milestone_ge_gate: 'admin_set_milestone_ge_gate',
-      health_approved_factors: 'admin_set_health_approved_factors',
-      manual_items_roles: 'admin_set_manual_items_roles',
-    }[door];
+    const fn = { manual_items_roles: 'admin_set_manual_items_roles' }[door];
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ${Prisma.raw(fn)}(${JSON.stringify(items)}::jsonb, ${reason}::text)`);
-    return this.get();
-  }
-
-  async setDraftsRetention(raw: unknown): Promise<GapSettingsValues> {
-    await this.access.requireAdmin('admin.settings', 'edit');
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
-    const body = raw as Record<string, unknown>;
-    this.noExtra(body, ['days', 'reason']);
-    const reason = this.reasonOf(body);
-    if (typeof body.days !== 'number') throw problems.validation([{ path: '/days', code: 'invalid', message: 'A number of days.' }]);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_drafts_retention(${body.days}::int, ${reason}::text)`);
     return this.get();
   }
 

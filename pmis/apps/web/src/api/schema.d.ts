@@ -10665,9 +10665,9 @@ export interface paths {
         };
         /**
          * The other settings of the editable-values audit (read)
-         * @description Settings editable-values audit (migration 3990). The ten non-security seeded settings that had no editor before: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
-         *     `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate`, `dashboard.health_approved_factors`, `dashboard.manual_items.roles`, `drafts.retention_days`, `forms.blank_rows.DN/RN/PAC`,
-         *     `imports.master_order_status_derived`, `trip.settings` and `views.om_team_assigned`. System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
+         * @description Settings editable-values audit (migration 3990). The six non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
+         *     `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings` and `views.om_team_assigned`.
+         *     `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792). System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
          */
         get: operations["getGapSettings"];
         put?: never;
@@ -10699,66 +10699,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/gap-settings/gate-lock-exempt-tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Edit the task codes a closed gate does not lock
-         * @description Edits `calc.gate_lock_exempt_tasks` through the audited door `admin_set_gate_lock_exempt_tasks` (`admin.settings` edit for all regions, a reason). `items` is a list of task codes; a code that ends in `*` is a prefix. Audit row `settings_gap_update`.
-         */
-        put: operations["setGapGateLockExemptTasks"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/gap-settings/milestone-ge-gate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Edit the milestones that stay uncalculated before their gate
-         * @description Edits `calc.milestone_ge_gate` through the audited door `admin_set_milestone_ge_gate` (`admin.settings` edit for all regions, a reason). `items` is a list of milestone codes. Audit row `settings_gap_update`.
-         */
-        put: operations["setGapMilestoneGeGate"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/gap-settings/health-approved-factors": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Edit the approved health index factors
-         * @description Edits `dashboard.health_approved_factors` through the audited door `admin_set_health_approved_factors` (`admin.settings` edit for all regions, a reason). `items` is a list of factor codes; the other factors show a draft label. Audit row `settings_gap_update`.
-         */
-        put: operations["setGapHealthApprovedFactors"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/gap-settings/manual-items-roles": {
         parameters: {
             query?: never;
@@ -10772,26 +10712,6 @@ export interface paths {
          * @description Edits `dashboard.manual_items.roles` through the audited door `admin_set_manual_items_roles` (`admin.settings` edit for all regions, a reason). `items` is a list of role codes. Audit row `settings_gap_update`.
          */
         put: operations["setGapManualItemsRoles"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/gap-settings/drafts-retention": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Edit how long a saved draft is kept
-         * @description Edits `drafts.retention_days` through the audited door `admin_set_drafts_retention` (`admin.settings` edit for all regions, a reason). `days` is 1 to 365. Audit row `settings_gap_update`.
-         */
-        put: operations["setGapDraftsRetention"];
         post?: never;
         delete?: never;
         options?: never;
@@ -27251,11 +27171,7 @@ export interface components {
                 };
                 version: number;
             };
-            gate_lock_exempt_tasks: string[];
-            milestone_ge_gate: string[];
-            health_approved_factors: string[];
             manual_items_roles: string[];
-            drafts_retention_days: number;
             form_blank_rows: {
                 DN: number;
                 RN: number;
@@ -27276,10 +27192,6 @@ export interface components {
         };
         GapStringListBody: {
             items: string[];
-            reason: string;
-        };
-        GapDaysBody: {
-            days: number;
             reason: string;
         };
         /** @description 0.15.431. The setting dashboard.forecast_window_weeks (default 4). */
@@ -50439,87 +50351,6 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
-    setGapGateLockExemptTasks: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GapStringListBody"];
-            };
-        };
-        responses: {
-            /** @description All the gap settings after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GapSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setGapMilestoneGeGate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GapStringListBody"];
-            };
-        };
-        responses: {
-            /** @description All the gap settings after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GapSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setGapHealthApprovedFactors: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GapStringListBody"];
-            };
-        };
-        responses: {
-            /** @description All the gap settings after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GapSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     setGapManualItemsRoles: {
         parameters: {
             query?: never;
@@ -50530,33 +50361,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GapStringListBody"];
-            };
-        };
-        responses: {
-            /** @description All the gap settings after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GapSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setGapDraftsRetention: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GapDaysBody"];
             };
         };
         responses: {

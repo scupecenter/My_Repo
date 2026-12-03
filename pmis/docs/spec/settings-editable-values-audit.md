@@ -6,22 +6,20 @@ The question: every editable value has a Settings UI. The method: list every see
 
 Every `admin_set_*` and `admin_save_*` door has an API route and a web screen. All 22 `ui.features` sections have a panel (InterfaceSettings covers avatars, new_badge, inbox, panel, unsaved_guard, derived_dates, field_first, my_day, calendar_feed, polling, records, charts; data_hub, finance_hub, the six dash_* sections, field_pwa and map have their own screens). integrations.outbound_enabled, ops.limits, ui.training_mode, notifications.escalation, notifications.personal, system_log_days, calc.timezone, dashboard.pipeline_variant, load.historical_waiver and master_export.schedules all have editors.
 
-## Gaps closed by migration 3990 (non-security)
-
-Seeded setting with no writer door, no API write and no web editor before this work:
+## Gaps closed by migration 3990 (non-security, this screen)
 
 | key | shape | seed |
 | --- | --- | --- |
 | approvals.digest | {enabled, stale_days, registers, version} | on, 3 days |
-| calc.gate_lock_exempt_tasks | task codes, * = prefix | C1..C4 |
-| calc.milestone_ge_gate | milestone codes | MS3, MS5..MS10 |
-| dashboard.health_approved_factors | factor codes | D, I |
 | dashboard.manual_items.roles | role codes | PM |
-| drafts.retention_days | 1..365 | 30 |
 | forms.blank_rows.DN / RN / PAC | 0..20 | 3 |
 | imports.master_order_status_derived | {open, completed, completion_field} | Active / Completed / null |
 | trip.settings | {version, red_after_days, escalate_en, escalate_ar} | 0 days |
 | views.om_team_assigned | boolean | false |
+
+## Gaps closed by the System values screen (migrations 2785-2792, not duplicated here)
+
+drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate, dashboard.health_approved_factors were in this build at first and were cut when the System values stack landed editors for them (one editor per key). The same stack also edits calc.baseline_include_d1, calc.rfi_not_before_gate, calc.milestone_manual, dashboard.snapshot_catchup_days, mail.retry_minutes, warehouse.central_name, dashboard.ops_due_soon_days, dashboard.ops_stale_days and logs.field_changes.ignore_actions.
 
 ## Held back: security-classified (code-only on purpose)
 
@@ -29,7 +27,7 @@ failed_sign_ins, logs.field_changes.ignore_keys, logs.retention, require_mfa, se
 
 ## Held back: judgment call
 
-`invitations.expiry_hours` (72, 1..720) is security-adjacent: it decides how long an invite link lives. Classified with the security keys and NOT built; if the owner wants it editable it is one more door of the same shape.
+`invitations.expiry_hours` (72, 1..720) is security-adjacent: it decides how long an invite link lives. Classified with the security keys and NOT built here; the System values stack exposes it, and the classification question is queued for the owner. `logs.field_changes.ignore_keys` is security-classified for the same reason; the System values stack exposes it too. Both rulings are pending.
 
 ## "Owner decision / owner approved" notes inside seed comments
 
