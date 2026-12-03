@@ -5141,6 +5141,8 @@
     "integrity_start_job": "Start the check as a job",
     "integrity_open_runs": "Open Integrity checks",
     "export": "Export",
+    "export_archive": "Export archive",
+    "export_archive_hint": "Download the archived part of the audit log (System Admin only).",
     "exported": "Export downloaded.",
     "d_diff": "Before and after",
     "d_field": "Field",

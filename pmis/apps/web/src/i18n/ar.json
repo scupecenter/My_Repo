@@ -5173,6 +5173,8 @@
     "integrity_start_job": "ابدأ الفحص كمهمة",
     "integrity_open_runs": "فتح فحوص السلامة",
     "export": "تصدير",
+    "export_archive": "تصدير الأرشيف",
+    "export_archive_hint": "تنزيل الجزء المؤرشف من سجل التدقيق (مسؤول النظام فقط).",
     "exported": "تم تنزيل الملف.",
     "d_diff": "قبل وبعد",
     "d_field": "الحقل",
