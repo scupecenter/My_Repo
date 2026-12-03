@@ -22278,6 +22278,16 @@ export interface components {
             updated_by?: components["schemas"]["UserRef"] | null;
         };
         FinanceBudgetReportLine: {
+            /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
+            progress_pct: number | null;
+            /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
+            ev: number | null;
+            /** @description 0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown. */
+            cpi: number | null;
+            /** @description 0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero. */
+            eac: number | null;
+            /** @description 0.15.594. Variance at completion = planned minus EAC. */
+            vac: number | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
