@@ -5,7 +5,7 @@ import { startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Settings editable-values audit (migration 3990): GET /settings/gap-settings and the six PUTs of this screen. Every write goes through the audited door
+ * Settings editable-values audit (migration 3990): GET /settings/gap-settings and the eight PUTs of this screen. Every write goes through the audited door
  * (admin.settings edit for all regions, a reason, closed body, audit row settings_gap_update); the two versioned cards also take If-Match.
  * Runs only where a database is available (CI).
  */
@@ -24,7 +24,7 @@ const getValue = async (key: string) =>
   (await db.query(`SELECT value FROM settings WHERE key = $1`, [key])).rows[0]?.value;
 
 describe("settings gap editors (migration 3990)", () => {
-  it("GET returns the ten cards with their seeded values; a non-admin is refused", async () => {
+  it("GET returns the eight cards with their seeded values; a non-admin is refused", async () => {
     const admin = await plainAdmin(app, db);
     const r = await admin.api.call("get", "/settings/gap-settings");
     expect(r.status).toBe(200);
@@ -32,6 +32,8 @@ describe("settings gap editors (migration 3990)", () => {
     expect(r.body.form_blank_rows).toMatchObject({ DN: 3, RN: 3, PAC: 3 });
     expect(r.body.master_order_status_derived).toMatchObject({ open: "Active", completed: "Completed", completion_field: null });
     expect(r.body.om_team_assigned).toBe(false);
+    expect(r.body.calc_timezone).toBe("Africa/Tripoli");
+    expect(r.body.exclude_overrides).toBe(true);
     expect(Array.isArray(r.body.manual_items_roles)).toBe(true);
   });
 
@@ -53,6 +55,14 @@ describe("settings gap editors (migration 3990)", () => {
     expect(await getValue("views.om_team_assigned")).toBe(true);
     const audit = await db.query(`SELECT action, entity_id, reason FROM audit_log WHERE action = 'settings_gap_update' AND entity_id = 'views.om_team_assigned' ORDER BY id DESC LIMIT 1`);
     expect(audit.rows[0]?.reason).toBe("the O&M team is assigned");
+    // time zone and override exclusion
+    const okTz = await admin.api.call("put", "/settings/gap-settings/calc-timezone", { timezone: "Europe/Rome", reason: "HQ moved" });
+    expect(okTz.status).toBe(200);
+    expect(await getValue("calc.timezone")).toBe("Europe/Rome");
+    expect((await admin.api.call("put", "/settings/gap-settings/calc-timezone", { timezone: "", reason: "empty zone" })).status).toBe(422);
+    const okEx = await admin.api.call("put", "/settings/gap-settings/exclude-overrides", { exclude: false, reason: "show override tasks" });
+    expect(okEx.status).toBe(200);
+    expect(await getValue("dashboard.exclude_overrides")).toBe(false);
     // list door
     const okList = await admin.api.call("put", "/settings/gap-settings/manual-items-roles", { items: ["PM", "QA"], reason: "QA enters the manual percentage too" });
     expect(okList.status).toBe(200);

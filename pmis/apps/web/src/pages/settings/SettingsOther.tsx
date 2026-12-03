@@ -11,7 +11,7 @@ import { isAdmin } from '@/lib/perm';
 type Pending = { slug: string; body: Record<string, unknown>; version?: number; title: string } | null;
 
 /**
- * Settings > Data > Other settings (settings editable-values audit, migration 3990). The six non-security seeded settings this screen
+ * Settings > Data > Other settings (settings editable-values audit, migration 3990). The eight non-security seeded settings this screen
  * owns, one card each. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors
  * are edited by the System values screen (migrations 2785-2792), not duplicated here. Every save needs a reason and goes through the audited door of the card; the approval digest and the
  * field trip card also send If-Match. The security-classified keys of the audit stay code-only. System administrators only.
@@ -51,6 +51,8 @@ export function SettingsOther() {
       <MasterStatusCard key={`ms-${JSON.stringify(d.master_order_status_derived)}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <TripCard key={`trip-${d.trip_settings.version}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       <OmCard key={`om-${d.om_team_assigned}`} d={d} card={card} saveBtn={saveBtn} t={t} />
+      <TzCard key={`tz-${d.calc_timezone}`} d={d} card={card} saveBtn={saveBtn} t={t} />
+      <ExclCard key={`excl-${d.exclude_overrides}`} d={d} card={card} saveBtn={saveBtn} t={t} />
       {pending && (
         <FormDialog open onClose={() => setPending(null)} testid="other-dialog" busy={put.isPending} error={put.isError ? errText(put.error, t) : null}
           title={t('settingsOther.save_title', { name: pending.title })}
@@ -147,6 +149,26 @@ function OmCard({ d, card, saveBtn, t }: CardProps) {
     <>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="other-om-assigned" checked={assigned} onChange={(e) => setAssigned(e.target.checked)} />{t('settingsOther.assigned')}</label>
       {saveBtn('om', { slug: 'om-team-assigned', body: { assigned } })}
+    </>
+  ));
+}
+
+function TzCard({ d, card, saveBtn, t }: CardProps) {
+  const [tz, setTz] = useState(d.calc_timezone);
+  return card('tz', (
+    <>
+      <label className="block text-sm">{t('settingsOther.timezone')}<input className="input mt-1 w-56 font-mono" dir="ltr" data-testid="other-tz-value" value={tz} onChange={(e) => setTz(e.target.value)} /></label>
+      {saveBtn('tz', { slug: 'calc-timezone', body: { timezone: tz.trim() } }, tz.trim() === '')}
+    </>
+  ));
+}
+
+function ExclCard({ d, card, saveBtn, t }: CardProps) {
+  const [exclude, setExclude] = useState(d.exclude_overrides);
+  return card('excl', (
+    <>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="other-excl-value" checked={exclude} onChange={(e) => setExclude(e.target.checked)} />{t('settingsOther.excluded')}</label>
+      {saveBtn('excl', { slug: 'exclude-overrides', body: { exclude } })}
     </>
   ));
 }

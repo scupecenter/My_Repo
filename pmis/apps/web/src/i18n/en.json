@@ -11589,7 +11589,13 @@
     "trip_title": "Field trip settings",
     "trip_hint": "When a waiting field trip request turns red on the plan, and the escalation message text. The markers {kind}, {site}, {holder} and {days} are filled in.",
     "om_title": "O&M team assigned",
-    "om_hint": "On: the CW FAC and TE FAC rows show in the O&M view. Off: each shows in its own stream view."
+    "om_hint": "On: the CW FAC and TE FAC rows show in the O&M view. Off: each shows in its own stream view.",
+    "timezone": "IANA time zone name, for example Africa/Tripoli",
+    "excluded": "Leave out tasks closed by an admin override",
+    "tz_title": "Business time zone",
+    "tz_hint": "The time zone that decides what \"today\" is for SLA ages and effective dates. An unknown zone name is refused.",
+    "excl_title": "Admin-override tasks on the dashboard",
+    "excl_hint": "On: Project Status and the health factors leave out tasks closed by an admin override, and the dashboard says how many were left out."
   },
   "training": {
     "label": "Training mode",

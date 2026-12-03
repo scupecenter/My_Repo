@@ -16496,8 +16496,8 @@ paths:
       operationId: getGapSettings
       summary: The other settings of the editable-values audit (read)
       description: |
-        Settings editable-values audit (migration 3990). The six non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
-        `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings` and `views.om_team_assigned`.
+        Settings editable-values audit (migration 3990). The eight non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
+        `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings`, `views.om_team_assigned`, `calc.timezone` and `dashboard.exclude_overrides`.
         `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792). System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
       responses:
         '200':
@@ -16639,6 +16639,52 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/gap-settings/calc-timezone:
+    put:
+      tags: [settings]
+      operationId: setGapCalcTimezone
+      summary: Edit the business time zone
+      description: |
+        Edits `calc.timezone` through the audited door `admin_set_calc_timezone` (`admin.settings` edit for all regions, a reason). An IANA time zone name such as Africa/Tripoli; "today" for SLA ages and effective dates moves with it. Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [timezone, reason]
+              additionalProperties: false
+              properties:
+                timezone: {type: string, minLength: 1, maxLength: 64}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/gap-settings/exclude-overrides:
+    put:
+      tags: [settings]
+      operationId: setGapExcludeOverrides
+      summary: Edit whether the dashboard leaves out admin-override tasks
+      description: |
+        Edits `dashboard.exclude_overrides` through the audited door `admin_set_exclude_overrides` (`admin.settings` edit for all regions, a reason). On: Project Status and the health factors leave out tasks closed by an admin override (the dashboard flags how many). Audit row `settings_gap_update`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [exclude, reason]
+              additionalProperties: false
+              properties:
+                exclude: {type: boolean}
+                reason: {type: string, minLength: 3}
+      responses:
+        '200': {description: All the gap settings after the change., content: {application/json: {schema: {$ref: '#/components/schemas/GapSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/gap-settings/om-team-assigned:
     put:
       tags: [settings]
@@ -36353,7 +36399,7 @@ components:
         off: {type: integer, minimum: 0}
     GapSettings:
       type: object
-      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned]
+      required: [approval_digest, manual_items_roles, form_blank_rows, master_order_status_derived, trip_settings, om_team_assigned, calc_timezone, exclude_overrides]
       properties:
         approval_digest:
           type: object
@@ -36387,6 +36433,8 @@ components:
             escalate_ar: {type: string}
             version: {type: integer, minimum: 0}
         om_team_assigned: {type: boolean}
+        calc_timezone: {type: string}
+        exclude_overrides: {type: boolean}
     GapStringListBody:
       type: object
       required: [items, reason]

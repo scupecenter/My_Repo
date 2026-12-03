@@ -1,6 +1,9 @@
 -- 3990_settings_gap_editors (settings editable-values audit): every seeded setting value has an editor. This migration adds the audited
---   doors for the six non-security keys this screen owns (forms.blank_rows.DN/RN/PAC are three keys written by one door): approvals.digest,
---   imports.master_order_status_derived, trip.settings, views.om_team_assigned, dashboard.manual_items.roles and the form blank rows.
+--   doors for the eight non-security keys this screen owns (forms.blank_rows.DN/RN/PAC are three keys written by one door): approvals.digest,
+--   imports.master_order_status_derived, trip.settings, views.om_team_assigned, dashboard.manual_items.roles, the form blank rows,
+--   calc.timezone and dashboard.exclude_overrides. The census also found logs.audit.entity_modules,
+--   logs.audit.full_reader_roles and logs.audit.team_lead_roles unedited; they are security-adjacent (audit visibility) and stay code-only
+--   unless the owner says otherwise. calc.ptw_hse_check_keys is not a gap: migration 017 (owner answer Q78) deleted it and no code reads it.
 --   drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors are edited by the
 --   System values screen (migrations 2785-2792), not duplicated here. Every door needs `admin.settings` edit for all regions plus a
 --   reason, validates a closed body, writes with audit and (for the two versioned objects) an If-Match version.
@@ -130,19 +133,55 @@ BEGIN
   RETURN jsonb_build_object('assigned', p_assigned);
 END $$;
 
+-- 7. calc.timezone: the IANA time zone of "today" for SLA ages and effective dates (cal_today).
+CREATE OR REPLACE FUNCTION admin_set_calc_timezone(p_tz text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before_ jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_tz IS NULL OR btrim(p_tz) = '' OR length(p_tz) > 64 OR btrim(p_tz) !~ '^[A-Za-z_]+(/[A-Za-z_+-]+)+$|^UTC$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/timezone', 'invalid', 'An IANA time zone name such as Africa/Tripoli.')));
+  END IF;
+  before_ := public.calc_setting('calc.timezone', '"Africa/Tripoli"'::jsonb);
+  UPDATE public.settings SET value = to_jsonb(btrim(p_tz)), updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'calc.timezone';
+  PERFORM public.log_audit_write('settings_gap_update', 'setting', 'calc.timezone', jsonb_build_object('value', before_), jsonb_build_object('value', to_jsonb(btrim(p_tz))), btrim(p_reason));
+  RETURN jsonb_build_object('timezone', btrim(p_tz));
+END $$;
+
+-- 8. dashboard.exclude_overrides: whether Project Status and the health factors leave out tasks closed by an admin override.
+CREATE OR REPLACE FUNCTION admin_set_exclude_overrides(p_exclude boolean, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before_ jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_exclude IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/exclude', 'required', 'true or false.')));
+  END IF;
+  before_ := public.calc_setting('dashboard.exclude_overrides', 'true'::jsonb);
+  UPDATE public.settings SET value = to_jsonb(p_exclude), updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'dashboard.exclude_overrides';
+  PERFORM public.log_audit_write('settings_gap_update', 'setting', 'dashboard.exclude_overrides', jsonb_build_object('value', before_), jsonb_build_object('value', to_jsonb(p_exclude)), btrim(p_reason));
+  RETURN jsonb_build_object('exclude', p_exclude);
+END $$;
+
 -- The keys change only through their audited doors (the guard passes only on the definer path, like ui.features).
 CREATE TRIGGER b_settings_gapkeys_insert BEFORE INSERT ON settings FOR EACH ROW
-  WHEN (NEW.key IN ('approvals.digest', 'dashboard.manual_items.roles', 'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
+  WHEN (NEW.key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
+                    'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                     'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned'))
   EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_gapkeys_update BEFORE UPDATE ON settings FOR EACH ROW
-  WHEN (OLD.key IN ('approvals.digest', 'dashboard.manual_items.roles', 'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
+  WHEN (OLD.key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
+                    'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                     'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned')
-     OR NEW.key IN ('approvals.digest', 'dashboard.manual_items.roles', 'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
+     OR NEW.key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
+                    'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                     'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned'))
   EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_gapkeys_delete BEFORE DELETE ON settings FOR EACH ROW
-  WHEN (OLD.key IN ('approvals.digest', 'dashboard.manual_items.roles', 'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
+  WHEN (OLD.key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
+                    'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                     'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned'))
   EXECUTE FUNCTION settings_guarded_keys();
 
@@ -156,7 +195,9 @@ BEGIN
     'admin_set_form_blank_rows(text, integer, text)',
     'admin_set_master_order_status(text, text, text, text)',
     'admin_set_trip_settings(integer, text, text, text, integer)',
-    'admin_set_om_team_assigned(boolean, text)'] LOOP
+    'admin_set_om_team_assigned(boolean, text)',
+    'admin_set_calc_timezone(text, text)',
+    'admin_set_exclude_overrides(boolean, text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -168,7 +209,9 @@ BEGIN
         'admin_set_form_blank_rows(text, integer, text)',
       'admin_set_master_order_status(text, text, text, text)',
       'admin_set_trip_settings(integer, text, text, text, integer)',
-      'admin_set_om_team_assigned(boolean, text)'] LOOP
+      'admin_set_om_team_assigned(boolean, text)',
+    'admin_set_calc_timezone(text, text)',
+    'admin_set_exclude_overrides(boolean, text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
@@ -176,5 +219,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_gap_editors_applied', 'workflow', NULL,
-        jsonb_build_object('settings_gap_editors', 'audited doors and guarded keys for the six non-security seeded settings this screen owns'),
+        jsonb_build_object('settings_gap_editors', 'audited doors and guarded keys for the eight non-security seeded settings this screen owns'),
         'Settings editable-values audit: close the non-security gaps (migration 3990).');

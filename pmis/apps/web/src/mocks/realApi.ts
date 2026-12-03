@@ -835,6 +835,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/gap-settings/master-order-status'],
   ['put', '/settings/gap-settings/trip-settings'],
   ['put', '/settings/gap-settings/om-team-assigned'],
+  ['put', '/settings/gap-settings/calc-timezone'],
+  ['put', '/settings/gap-settings/exclude-overrides'],
   ['get', '/settings/warranty-default-months'],
   ['put', '/settings/warranty-default-months'],
   ['get', '/warranty-dlp/default-months'],

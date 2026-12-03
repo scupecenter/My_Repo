@@ -8,6 +8,8 @@ import { DbService } from '../db/db.service';
 export interface GapSettingsValues {
   approval_digest: { enabled: boolean; stale_days: number; registers: Record<string, unknown>; version: number };
   manual_items_roles: string[];
+  calc_timezone: string;
+  exclude_overrides: boolean;
   form_blank_rows: { DN: number; RN: number; PAC: number };
   master_order_status_derived: { open: string; completed: string; completion_field: string | null };
   trip_settings: { red_after_days: number; escalate_en: string; escalate_ar: string; version: number };
@@ -16,8 +18,9 @@ export interface GapSettingsValues {
 
 /**
  * Settings > Data > Other settings (settings editable-values audit, migration 3990). Reads and edits the six non-security seeded settings
- * this screen owns (forms.blank_rows.DN/RN/PAC are three keys behind one card). drafts.retention_days, calc.gate_lock_exempt_tasks,
- * calc.milestone_ge_gate and dashboard.health_approved_factors are edited by the System values screen, not duplicated here. Read needs `admin.settings` view, edit needs
+ * this screen owns (forms.blank_rows.DN/RN/PAC are three keys behind one card), plus calc.timezone and
+ * dashboard.exclude_overrides. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors
+ * are edited by the System values screen, not duplicated here. Read needs `admin.settings` view, edit needs
  * `admin.settings` edit for all regions plus a reason; every write goes through the audited door of migration 3990 (closed body, audit row
  * `settings_gap_update`). The security-classified keys of the audit (invitations.expiry_hours and the log/sign-in/MFA keys) stay code-only.
  */
@@ -29,7 +32,8 @@ export class SettingsGapService {
     await this.access.requireAdmin('admin.settings', 'view');
     const rows = await this.db.tx.$queryRaw<{ key: string; value: unknown }[]>(Prisma.sql`
       SELECT key, value FROM settings
-       WHERE key IN ('approvals.digest', 'dashboard.manual_items.roles', 'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
+       WHERE key IN ('approvals.digest', 'calc.timezone', 'dashboard.exclude_overrides', 'dashboard.manual_items.roles',
+                     'forms.blank_rows.DN', 'forms.blank_rows.RN', 'forms.blank_rows.PAC',
                      'imports.master_order_status_derived', 'trip.settings', 'views.om_team_assigned')`);
     const m = new Map(rows.map((r) => [r.key, r.value]));
     const digest = (m.get('approvals.digest') ?? {}) as Record<string, unknown>;
@@ -44,6 +48,8 @@ export class SettingsGapService {
         version: num(digest.version, 0),
       },
       manual_items_roles: arr(m.get('dashboard.manual_items.roles')),
+      calc_timezone: String(m.get('calc.timezone') ?? 'Africa/Tripoli'),
+      exclude_overrides: m.get('dashboard.exclude_overrides') !== false,
       form_blank_rows: { DN: num(m.get('forms.blank_rows.DN'), 3), RN: num(m.get('forms.blank_rows.RN'), 3), PAC: num(m.get('forms.blank_rows.PAC'), 3) },
       master_order_status_derived: {
         open: String((m.get('imports.master_order_status_derived') as Record<string, unknown> | undefined)?.open ?? 'Active'),
@@ -139,6 +145,28 @@ export class SettingsGapService {
       throw problems.validation([{ path: '/red_after_days', code: 'invalid', message: 'red_after_days is a number; the message is a text in English and in Arabic.' }]);
     }
     await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_trip_settings(${body.red_after_days}::int, ${body.escalate_en}::text, ${body.escalate_ar}::text, ${reason}::text, ${version}::int)`);
+    return this.get();
+  }
+
+  async setCalcTimezone(raw: unknown): Promise<GapSettingsValues> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const body = raw as Record<string, unknown>;
+    this.noExtra(body, ['timezone', 'reason']);
+    const reason = this.reasonOf(body);
+    if (typeof body.timezone !== 'string' || body.timezone.trim() === '') throw problems.validation([{ path: '/timezone', code: 'invalid', message: 'An IANA time zone name such as Africa/Tripoli.' }]);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_calc_timezone(${body.timezone}::text, ${reason}::text)`);
+    return this.get();
+  }
+
+  async setExcludeOverrides(raw: unknown): Promise<GapSettingsValues> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
+    const body = raw as Record<string, unknown>;
+    this.noExtra(body, ['exclude', 'reason']);
+    const reason = this.reasonOf(body);
+    if (typeof body.exclude !== 'boolean') throw problems.validation([{ path: '/exclude', code: 'invalid', message: 'true or false.' }]);
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_set_exclude_overrides(${body.exclude}::boolean, ${reason}::text)`);
     return this.get();
   }
 

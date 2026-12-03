@@ -16,6 +16,8 @@ Every `admin_set_*` and `admin_save_*` door has an API route and a web screen. A
 | imports.master_order_status_derived | {open, completed, completion_field} | Active / Completed / null |
 | trip.settings | {version, red_after_days, escalate_en, escalate_ar} | 0 days |
 | views.om_team_assigned | boolean | false |
+| calc.timezone | IANA zone name | Africa/Tripoli |
+| dashboard.exclude_overrides | boolean | true |
 
 ## Gaps closed by the System values screen (migrations 2785-2792, not duplicated here)
 
@@ -24,6 +26,14 @@ drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate, dash
 ## Held back: security-classified (code-only on purpose)
 
 failed_sign_ins, logs.field_changes.ignore_keys, logs.retention, require_mfa, security_alerts, sla.dlp_days.cw, two_factor.enrol_code_hours, system_log_days.
+
+## Not a gap
+
+`calc.ptw_hse_check_keys` is deleted by migration 017 (owner answer Q78, PTW HSE checks are information only) and no code reads it. `dashboard.snapshot_every_days` is unused since 0046 (documented in SnapshotSchedule.tsx).
+
+## Held back: audit visibility (security-adjacent, owner ruling queued)
+
+`logs.audit.entity_modules`, `logs.audit.full_reader_roles` and `logs.audit.team_lead_roles` decide who sees which audit rows. Unedited and NOT built here.
 
 ## Held back: judgment call
 

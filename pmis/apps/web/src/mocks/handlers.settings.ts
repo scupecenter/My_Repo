@@ -601,6 +601,8 @@ interface GapState {
   master_order_status_derived: { open: string; completed: string; completion_field: string | null };
   trip_settings: { red_after_days: number; escalate_en: string; escalate_ar: string; version: number };
   om_team_assigned: boolean;
+  calc_timezone: string;
+  exclude_overrides: boolean;
 }
 const gapSeed = (): GapState => ({
   approval_digest: { enabled: true, stale_days: 3, registers: {}, version: 0 },
@@ -609,6 +611,8 @@ const gapSeed = (): GapState => ({
   master_order_status_derived: { open: 'Active', completed: 'Completed', completion_field: null },
   trip_settings: { red_after_days: 0, escalate_en: 'Field trip {kind} at {site}: still missing, {holder} holds it, {days} day(s) late.', escalate_ar: 'طلب {kind} في {site}', version: 0 },
   om_team_assigned: false,
+  calc_timezone: 'Africa/Tripoli',
+  exclude_overrides: true,
 });
 let gapStateValue = gapSeed();
 const gapState = () => gapStateValue;
@@ -1163,6 +1167,33 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     const st = gapState();
     st.om_team_assigned = b.assigned as boolean;
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+  }),
+  http.put(`${B}/settings/gap-settings/calc-timezone`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ timezone?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const valid = typeof b.timezone === 'string' && b.timezone.trim() !== '' && (() => { try { new Intl.DateTimeFormat('en', { timeZone: (b.timezone as string).trim() }); return true; } catch { return false; } })();
+    const errs = [
+      ...(valid ? [] : [{ path: '/timezone', code: 'invalid' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['timezone', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const st = gapState();
+    st.calc_timezone = (b.timezone as string).trim();
+    return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
+  }),
+  http.put(`${B}/settings/gap-settings/exclude-overrides`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ exclude?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs = [
+      ...(typeof b.exclude === 'boolean' ? [] : [{ path: '/exclude', code: 'invalid' }]),
+      ...((b.reason ?? '').trim().length >= 3 ? [] : [{ path: '/reason', code: 'required' }]),
+      ...Object.keys(b).filter((k) => !['exclude', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_key' })),
+    ];
+    if (errs.length) return fields(...errs);
+    const st = gapState();
+    st.exclude_overrides = b.exclude as boolean;
     return HttpResponse.json(st, tag(st.approval_digest.version + st.trip_settings.version));
   }),
   // ------------------------------------------------------------------ health index bands (contract 0.15.435, settings review gap 8)

@@ -8,13 +8,13 @@ import { SettingsRoutes } from './Settings';
 import en from '@/i18n/en.json';
 import ar from '@/i18n/ar.json';
 
-/** Settings editable-values audit (migration 3990): Settings > Data > Other settings. Six cards, one audited door each. */
+/** Settings editable-values audit (migration 3990): Settings > Data > Other settings. Eight cards, one audited door each. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/other' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
-const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om'];
+const cards = ['digest', 'roles', 'forms', 'master_status', 'trip', 'om', 'tz', 'excl'];
 
 describe('settings other (editable-values audit)', () => {
-  it('shows the ten cards with their seeded values and a save on each', async () => {
+  it('shows the eight cards with their seeded values and a save on each', async () => {
     await signIn('pm');
     open();
     expect(await screen.findByTestId('page-settings-other')).toBeInTheDocument();
@@ -24,6 +24,33 @@ describe('settings other (editable-values audit)', () => {
     expect(screen.getByTestId('other-forms-DN')).toHaveValue('3');
     expect(screen.getByTestId('other-ms-open')).toHaveValue('Active');
     expect(screen.getByTestId('other-save-forms-DN')).toBeInTheDocument();
+    expect(screen.getByTestId('other-tz-value')).toHaveValue('Africa/Tripoli');
+    expect(screen.getByTestId('other-excl-value')).toBeChecked();
+  }, 30_000);
+
+  it('saves the time zone and the override switch; an unknown zone is refused', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const tz = await screen.findByTestId('other-tz-value');
+    await u.clear(tz);
+    await u.type(tz, 'Mars/Olympus');
+    await u.click(screen.getByTestId('other-save-tz'));
+    await u.type(screen.getByTestId('other-dialog-reason'), 'Try a bad zone');
+    await u.click(screen.getByTestId('other-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('other-dialog')).toBeInTheDocument());
+    expect((await api.get<{ calc_timezone: string }>('/settings/gap-settings')).calc_timezone).toBe('Africa/Tripoli');
+  }, 30_000);
+
+  it('turns the override exclusion off with a reason', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('other-excl-value'));
+    await u.click(screen.getByTestId('other-save-excl'));
+    await u.type(screen.getByTestId('other-dialog-reason'), 'Show override tasks');
+    await u.click(screen.getByTestId('other-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ exclude_overrides: boolean }>('/settings/gap-settings')).exclude_overrides).toBe(false));
   }, 30_000);
 
   it('saves a form blank-row count with a reason and the list card; the reason is mandatory', async () => {

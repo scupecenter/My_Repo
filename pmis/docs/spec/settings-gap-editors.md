@@ -1,6 +1,6 @@
 # Settings > Data > Other settings (migration 3990)
 
-Closes the non-security gaps of `docs/spec/settings-editable-values-audit.md` that this screen owns: the six seeded settings listed there get one screen (Settings > Data > Other settings, adminOnly section `other` of the data tab) and one audited door each. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors are edited by the System values screen (migrations 2785-2792) and are not duplicated here.
+Closes the non-security gaps of `docs/spec/settings-editable-values-audit.md` that this screen owns: the eight seeded settings listed there (the six first audited plus calc.timezone and dashboard.exclude_overrides from the follow-up census) get one screen (Settings > Data > Other settings, adminOnly section `other` of the data tab) and one audited door each. drafts.retention_days, calc.gate_lock_exempt_tasks, calc.milestone_ge_gate and dashboard.health_approved_factors are edited by the System values screen (migrations 2785-2792) and are not duplicated here.
 
 ## Database (migration 3990, mirror db/sql/3990_settings_gap_editors.sql)
 
@@ -17,8 +17,8 @@ The eight keys join the guarded set (`settings_guarded_keys` triggers on INSERT/
 
 ## API (contract tag `settings`)
 
-`GET /settings/gap-settings` (admin.settings view): all six values in one answer; ETag is a content hash. One PUT per card (admin.settings edit for all regions, a reason of 3 characters or more, closed bodies): `approval-digest` and `trip-settings` take If-Match (428 missing, 412 stale), `manual-items-roles` takes `{items, reason}`, `form-blank-rows` takes `{form, rows, reason}`, `master-order-status` takes `{open, completed, completion_field, reason}`, `om-team-assigned` takes `{assigned, reason}`. Each PUT answers the full GET body.
+`GET /settings/gap-settings` (admin.settings view): all eight values in one answer; ETag is a content hash. One PUT per card (admin.settings edit for all regions, a reason of 3 characters or more, closed bodies): `approval-digest` and `trip-settings` take If-Match (428 missing, 412 stale), `manual-items-roles` takes `{items, reason}`, `form-blank-rows` takes `{form, rows, reason}`, `master-order-status` takes `{open, completed, completion_field, reason}`, `om-team-assigned` takes `{assigned, reason}`, `calc-timezone` takes `{timezone, reason}` (an IANA zone name, 422 when unknown), `exclude-overrides` takes `{exclude, reason}`. Each PUT answers the full GET body.
 
 ## Web
 
-`pages/settings/SettingsOther.tsx`: one card per setting with its current value (six cards); a person with admin.settings edit gets a Save per card that asks for the reason (FormDialog) and PUTs. Read-only without the edit grant. i18n en/ar under `settingsOther.*`; WHERE_USED entry `data/other`; hybrid pass-through lines in `mocks/realApi.ts` (and the missing `put /settings/feature-flags/:key` line, a repair of the flags follow-up). Tests `settingsOther.test.tsx` (5) and `apps/api/test/settings-gap.test.ts` (CI).
+`pages/settings/SettingsOther.tsx`: one card per setting with its current value (eight cards); a person with admin.settings edit gets a Save per card that asks for the reason (FormDialog) and PUTs. Read-only without the edit grant. i18n en/ar under `settingsOther.*`; WHERE_USED entry `data/other`; hybrid pass-through lines in `mocks/realApi.ts` (and the missing `put /settings/feature-flags/:key` line, a repair of the flags follow-up). Tests `settingsOther.test.tsx` (5) and `apps/api/test/settings-gap.test.ts` (CI).

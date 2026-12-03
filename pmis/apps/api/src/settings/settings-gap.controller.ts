@@ -45,6 +45,16 @@ export class SettingsGapController {
     return this.svc.setTripSettings(ifMatch, body);
   }
 
+  @Put('gap-settings/calc-timezone')
+  async calcTimezone(@Body() body: unknown) {
+    return this.svc.setCalcTimezone(body);
+  }
+
+  @Put('gap-settings/exclude-overrides')
+  async excludeOverrides(@Body() body: unknown) {
+    return this.svc.setExcludeOverrides(body);
+  }
+
   @Put('gap-settings/om-team-assigned')
   async omTeamAssigned(@Body() body: unknown) {
     return this.svc.setOmTeamAssigned(body);

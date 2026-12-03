@@ -10665,8 +10665,8 @@ export interface paths {
         };
         /**
          * The other settings of the editable-values audit (read)
-         * @description Settings editable-values audit (migration 3990). The six non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
-         *     `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings` and `views.om_team_assigned`.
+         * @description Settings editable-values audit (migration 3990). The eight non-security seeded settings this screen owns: `approvals.digest` (enabled and stale_days; the registers map is returned read only),
+         *     `dashboard.manual_items.roles`, `forms.blank_rows.DN/RN/PAC`, `imports.master_order_status_derived`, `trip.settings`, `views.om_team_assigned`, `calc.timezone` and `dashboard.exclude_overrides`.
          *     `drafts.retention_days`, `calc.gate_lock_exempt_tasks`, `calc.milestone_ge_gate` and `dashboard.health_approved_factors` are edited by the System values screen (migrations 2785-2792). System Admin, or a delegation of `admin.settings` view (403 otherwise). The ETag is a content hash of the whole answer.
          */
         get: operations["getGapSettings"];
@@ -10774,6 +10774,46 @@ export interface paths {
          *     `red_after_days` is 0 to 365; the escalation message is a text in English and in Arabic. Audit row `settings_gap_update`.
          */
         put: operations["setGapTripSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/calc-timezone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit the business time zone
+         * @description Edits `calc.timezone` through the audited door `admin_set_calc_timezone` (`admin.settings` edit for all regions, a reason). An IANA time zone name such as Africa/Tripoli; "today" for SLA ages and effective dates moves with it. Audit row `settings_gap_update`.
+         */
+        put: operations["setGapCalcTimezone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/gap-settings/exclude-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit whether the dashboard leaves out admin-override tasks
+         * @description Edits `dashboard.exclude_overrides` through the audited door `admin_set_exclude_overrides` (`admin.settings` edit for all regions, a reason). On: Project Status and the health factors leave out tasks closed by an admin override (the dashboard flags how many). Audit row `settings_gap_update`.
+         */
+        put: operations["setGapExcludeOverrides"];
         post?: never;
         delete?: never;
         options?: never;
@@ -27189,6 +27229,8 @@ export interface components {
                 version: number;
             };
             om_team_assigned: boolean;
+            calc_timezone: string;
+            exclude_overrides: boolean;
         };
         GapStringListBody: {
             items: string[];
@@ -50477,6 +50519,66 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setGapCalcTimezone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    timezone: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGapExcludeOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    exclude: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description All the gap settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     setGapOmTeamAssigned: {
