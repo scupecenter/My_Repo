@@ -372,4 +372,25 @@ describe('Settings, data reset, categories (owner request 2026-11-28)', () => {
     await u.click(within(dlg).getByTestId('dr-result-close'));
     await waitFor(() => expect(screen.queryByTestId('dr-result-dialog')).not.toBeInTheDocument());
   });
+  it('test data (0.15.4037): a batch is marked with a reason, shows the badge, and the test-only filter reaches the active filter line', async () => {
+    await signIn('pm'); await stepUpDone();
+    const u = userEvent.setup();
+    page();
+    await u.click(await screen.findByTestId('dr-scope-custom'));
+    await u.click(screen.getByTestId('dr-part-procurement'));
+    await screen.findByTestId('dr-narrow');
+    await u.click(screen.getByTestId('dr-narrow-test-data'));
+    expect(await screen.findByTestId('dr-narrow-test-none')).toBeInTheDocument();   // no batch is marked yet
+    expect(screen.getByTestId('dr-narrow-active')).toBeInTheDocument();
+    const bid = 'b0000000-0000-4000-8000-000000000001';
+    await u.click(await screen.findByTestId(`dr-batch-test-${bid}`));
+    await u.type(await screen.findByTestId('dr-batch-test-dialog-reason'), 'Demo upload');
+    await u.click(screen.getByTestId('dr-batch-test-dialog-submit'));
+    expect(await screen.findByTestId(`dr-batch-test-badge-${bid}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('dr-narrow-test-none')).not.toBeInTheDocument();
+  });
+
+  it('the test data strings exist in English and Arabic', () => {
+    for (const k of Object.keys(en.dr).filter((x) => x.startsWith('test_'))) expect((ar.dr as Record<string, string>)[k]).toBeTruthy();
+  });
 });

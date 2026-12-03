@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
 import {
   archiveMode, archiveOf, archiveReady, downloadDataResetArchive, useMakeDataResetArchive, type ArchiveMode,
-  closureOf, narrowBody, narrowEmpty, requiresBackup, RUNNING, useDataResetNarrowOptions, useApproveDataReset, useCancelDataReset, useDataReset, useDataResetPlan, useDataResetRequest, useRequestDataReset, useRetryDataResetFiles,
+  closureOf, narrowBody, narrowEmpty, requiresBackup, RUNNING, useDataResetNarrowOptions, useMarkBatchTest, useApproveDataReset, useCancelDataReset, useDataReset, useDataResetPlan, useDataResetRequest, useRequestDataReset, useRetryDataResetFiles,
   useRunDataReset, useSetDataResetSettings, type DataResetNarrow, type DataResetPart, type DataResetPlanTable, type DataResetRequest,
 } from '@/api/dataReset';
 import { ResetResultDialog } from '@/components/ResetResultDialog';
@@ -540,6 +540,10 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
   const lang = i18n.language;
   const opt = useDataResetNarrowOptions(part);
   const regions = opt.data?.regions ?? [], batches = opt.data?.batches ?? [];
+  const mark = useMarkBatchTest();
+  const [markDlg, setMarkDlg] = useState<null | { id: string; file: string; to: boolean }>(null);
+  const [markErr, setMarkErr] = useState<string | null>(null);
+  const marked = batches.filter((b) => b.is_test).length;
   const toggle = <K extends 'regions' | 'batches'>(key: K, v: NonNullable<DataResetNarrow[K]>[number]) => {
     const cur = ((narrow[key] ?? []) as (typeof v)[]);
     const next = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
@@ -568,7 +572,10 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
               <label key={b.id} className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" data-testid={`dr-narrow-batch-${b.id}`} checked={(narrow.batches ?? []).includes(b.id)} onChange={() => toggle('batches', b.id)} />
                 <span className="min-w-0"><span className="mono break-all text-xs" dir="ltr">{b.file_name}</span>
-                  <span className="block text-xs text-mute">{t('dr.narrow_batch_meta', { rows: b.rows_total, when: dayText(b.created_at.slice(0, 10), lang) })}</span></span>
+                  <span className="block text-xs text-mute">{t('dr.narrow_batch_meta', { rows: b.rows_total, when: dayText(b.created_at.slice(0, 10), lang) })}
+                    {b.is_test && <span className="ms-1 rounded bg-lateBg px-1 font-semibold text-lateInk" data-testid={`dr-batch-test-badge-${b.id}`}>{t('dr.test_badge')}</span>}</span></span>
+                <button type="button" className="btn btn-ghost px-1 text-xs" data-testid={`dr-batch-test-${b.id}`} onClick={(e) => { e.preventDefault(); setMarkDlg({ id: b.id, file: b.file_name, to: !b.is_test }); setMarkErr(null); }}>
+                  {t(b.is_test ? 'dr.test_unmark' : 'dr.test_mark')}</button>
               </label>
             ))}
           </div>
@@ -583,6 +590,19 @@ function NarrowPicker({ part, narrow, setNarrow, disabled }: { part: string | nu
           </label>
         </div>
       </div>
+      <div className="space-y-1 rounded-md bg-card2 p-2" data-testid="dr-narrow-test">
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" data-testid="dr-narrow-test-data" checked={!!narrow.test_data} onChange={(e) => setNarrow({ ...narrow, test_data: e.target.checked || undefined })} />
+          <span><span className="font-semibold">{t('dr.test_only')}</span><span className="block text-mute">{t('dr.test_only_hint')}</span></span>
+        </label>
+        {narrow.test_data && marked === 0 && <p role="status" className="text-xs text-lateInk" data-testid="dr-narrow-test-none">{t('dr.test_none')}</p>}
+      </div>
+      {markDlg && (
+        <FormDialog open onClose={() => setMarkDlg(null)} testid="dr-batch-test-dialog" title={t(markDlg.to ? 'dr.test_mark_title' : 'dr.test_unmark_title', { file: markDlg.file })} busy={mark.isPending} error={markErr}
+          onSubmit={(reason) => mark.mutate({ id: markDlg.id, is_test: markDlg.to, reason }, { onSuccess: () => setMarkDlg(null), onError: (e) => setMarkErr(errText(e, t)) })}>
+          <p className="text-sm">{t(markDlg.to ? 'dr.test_mark_note' : 'dr.test_unmark_note')}</p>
+        </FormDialog>
+      )}
       {!narrowEmpty(narrow) && (
         <div className="flex items-center justify-between gap-2 rounded-md border border-line p-2 text-sm" data-testid="dr-narrow-active">
           <span>{t('dr.narrow_active')}</span>
@@ -604,6 +624,7 @@ function NarrowView({ narrow }: { narrow: DataResetNarrow }) {
   const bits: string[] = [];
   if (narrow.regions?.length) bits.push(`${t('dr.narrow_regions')}: ${narrow.regions.map(rname).join(', ')}`);
   if (narrow.batches?.length) bits.push(`${t('dr.narrow_batches')}: ${narrow.batches.map(bname).join(', ')}`);
+  if (narrow.test_data) bits.push(t('dr.test_only'));
   if (narrow.from || narrow.to) bits.push(`${t('dr.narrow_period')}: ${dayText(narrow.from, lang) || '…'} – ${dayText(narrow.to, lang) || '…'}`);
   return (
     <p className="rounded-md border border-lateInk/40 bg-lateBg p-2 font-semibold text-lateInk" data-testid="dr-request-narrow">

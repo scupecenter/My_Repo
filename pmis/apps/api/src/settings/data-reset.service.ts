@@ -24,6 +24,7 @@ const partCode = z.string().regex(/^[a-z_]{2,40}$/);
 const narrowSchema = z.object({
   regions: z.array(z.number().int().positive()).max(50).optional(), batches: z.array(z.string().uuid()).max(50).optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  test_data: z.boolean().optional(),
 }).strict();
 const requestBody = z.object({
   reason: z.string().max(2000), confirm_text: confirm, parts: z.array(partCode).max(64).optional(),
@@ -34,7 +35,10 @@ const idList = (n: number) => z.string().regex(/^[0-9a-f-]{1,36}(,[0-9a-f-]{1,36
 const narrowQuery = z.object({
   regions: z.string().regex(/^\d{1,6}(,\d{1,6}){0,49}$/).optional(), batches: idList(50).optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  test_data: z.enum(['true', 'false']).optional(),
 }).passthrough();
+/** Contract 0.15.4037 (migration 4037): mark or unmark an import batch as test or demo data. */
+const testMarkBody = z.object({ is_test: z.boolean(), reason: z.string().min(3).max(2000) }).strict();
 const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
 const approveBody = z.object({ reason: z.string().max(2000), scope_hash: z.string().regex(/^[0-9a-f]{64}$/).optional() }).strict();
 const partsQuery = z.string().regex(/^[a-z_]{2,40}(,[a-z_]{2,40}){0,63}$/).optional();
@@ -123,8 +127,17 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     if (nq.batches) narrow.batches = nq.batches;
     if (nq.from) narrow.from = nq.from;
     if (nq.to) narrow.to = nq.to;
+    if (nq.test_data === 'true') narrow.test_data = true;
     const n = Object.keys(narrow).length > 0 ? JSON.stringify(narrow) : null;
     return this.one(Prisma.sql`SELECT data_reset_dry_run(${parts}::text[], ${n}::jsonb) AS r`);
+  }
+
+  /** Contract 0.15.4037 (migration 4037): marks or unmarks an import batch as test or demo data (System Admin, step-up, reason, audit); a narrowing can then take only test data. */
+  async markBatchTest(auth: AuthContext, rawId: string, rawBody: unknown): Promise<Json> {
+    const id = parse(uuidSchema, rawId);
+    const b = parse(testMarkBody, rawBody);
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_import_batch_set_test(${id}::uuid, ${b.is_test}::boolean, ${b.reason}::text) AS r`);
   }
 
   /** What the picker offers for narrowing (regions, recent import batches of the part); System Admin only (the database decides). */
