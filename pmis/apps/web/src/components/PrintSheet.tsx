@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useDownloadGate } from '@/lib/downloadGate';
+import { Button } from '@/components/ui';
 
 /**
  * The one A4 print layout for every report (Report Center, item 1). On screen it shows the content as is. On paper it shows the product name, the report title, the
@@ -33,8 +34,8 @@ export function PrintButton({ testId = 'print-button' }: { testId?: string }) {
   const { t } = useTranslation();
   const gate = useDownloadGate();
   return (
-    <button type="button" className="btn print:hidden" data-testid={testId} disabled={gate.exportLocked} title={gate.exportLocked ? gate.note(true) : t('print.hint')} onClick={() => window.print()}>
+    <Button className="print:hidden" data-testid={testId} disabled={gate.exportLocked} title={gate.exportLocked ? gate.note(true) : t('print.hint')} onClick={() => window.print()}>
       <Printer size={16} />{t('print.button')}
-    </button>
+    </Button>
   );
 }

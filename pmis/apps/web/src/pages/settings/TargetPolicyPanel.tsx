@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useDashboardTargetPolicy, useSetDashboardTargetPolicy } from "@/api/settings";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Button } from '@/components/ui';
 
 /**
  * Dashboard settings (contract 0.15.367, migration 0524): the targets are derived from the scope and nobody types them. The typed numbers below are an
@@ -24,9 +25,9 @@ export function TargetPolicyPanel() {
         {t(cur.manual_override ? "dashSettings.tp_on" : "dashSettings.tp_off")}
       </p>
       {cur.can_edit ? (
-        <button className="btn" data-testid="dsettings-policy-toggle" onClick={() => setOpen(true)}>
+        <Button data-testid="dsettings-policy-toggle" onClick={() => setOpen(true)}>
           {t(cur.manual_override ? "dashSettings.tp_turn_off" : "dashSettings.tp_turn_on")}
-        </button>
+        </Button>
       ) : (
         <p className="text-sm text-mute" data-testid="dsettings-policy-readonly">{t("dashSettings.tp_readonly")}</p>
       )}

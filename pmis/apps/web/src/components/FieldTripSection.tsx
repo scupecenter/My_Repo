@@ -9,6 +9,7 @@ import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { TripLetterSheet } from './TripLetterSheet';
+import { Button } from '@/components/ui';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -104,13 +105,11 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
           </div>
           <input className="input" data-testid="trip-note" aria-label={t('trip.note')} placeholder={t('trip.note')} value={note} onChange={(e) => setNote(e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn" data-testid="trip-send" disabled={req.isPending || !why || engineers.length === 0 || !from || !to || (!vehicle && !advance && !letter)} onClick={send}>
+            <Button data-testid="trip-send" disabled={req.isPending || !why || engineers.length === 0 || !from || !to || (!vehicle && !advance && !letter)} onClick={send}>
               {t('trip.send')}
-            </button>
+            </Button>
             {letter && (
-              <button
-                type="button"
-                className="btn btn-ghost"
+              <Button priority="ghost"
                 data-testid="trip-letter-print"
                 disabled={!why || engineers.length === 0 || !from || !to}
                 onClick={() => {
@@ -119,9 +118,9 @@ export function FieldTripSection({ siteId, taskId, taskCode, engineer, fromDate,
                   window.addEventListener('afterprint', done);
                   window.print();
                 }}
-              >
+             >
                 {t('trip.print_letter')}
-              </button>
+              </Button>
             )}
           </div>
           {letter && why && engineers.length > 0 && from && to && <TripLetterSheet siteId={siteId} engineers={engineers} from={from} to={to} reason={why} />}

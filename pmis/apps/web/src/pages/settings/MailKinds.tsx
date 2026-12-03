@@ -40,8 +40,8 @@ export function MailKinds() {
         <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="mail-kinds-unknown"><AlertTriangle size={16} />{t('mailKinds.unknown', { kinds: cur.unknown_kinds.join(', ') })}</div>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" data-testid="mail-kinds-recommended" onClick={() => setDraft([...new Set([...sel, ...recommended])])}><MailCheck size={14} />{t('mailKinds.select_recommended')}</button>
-        <button type="button" className="btn btn-ghost" data-testid="mail-kinds-none" onClick={() => setDraft([])}>{t('mailKinds.select_none')}</button>
+        <Button data-testid="mail-kinds-recommended" onClick={() => setDraft([...new Set([...sel, ...recommended])])}><MailCheck size={14} />{t('mailKinds.select_recommended')}</Button>
+        <Button priority="ghost" data-testid="mail-kinds-none" onClick={() => setDraft([])}>{t('mailKinds.select_none')}</Button>
       </div>
       <ul className="grid gap-1 sm:grid-cols-2" data-testid="mail-kinds-list">
         {cur.catalogue.map((c) => (

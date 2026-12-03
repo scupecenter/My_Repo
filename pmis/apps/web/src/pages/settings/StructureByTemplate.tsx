@@ -52,7 +52,7 @@ export function StructureByTemplate() {
         {pending.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 rounded border border-line p-2 text-sm" data-testid="struct-pending-bar">
             <span className="font-bold text-warn">{t('struct.pending_n', { n: pending.length })}</span>
-            {pending.slice(0, 5).map((p) => <button key={p.id} type="button" className="btn btn-ghost" data-testid={`struct-pending-${p.id}`} onClick={() => setOpenId(p.id)}>{p.register_key}</button>)}
+            {pending.slice(0, 5).map((p) => <Button key={p.id} priority="ghost" data-testid={`struct-pending-${p.id}`} onClick={() => setOpenId(p.id)}>{p.register_key}</Button>)}
           </div>
         )}
         <input ref={input} type="file" accept=".xlsx" className="hidden" data-testid="struct-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ''; }} />
@@ -70,8 +70,8 @@ export function StructureByTemplate() {
                   <td>{mine > 0 ? <span className="text-warn">{t('struct.pending_n', { n: mine })}</span> : <span className="text-mute">{t('struct.none_pending')}</span>}</td>
                   <td className="text-end">
                     <span className="inline-flex gap-1">
-                      <Tip text={t('struct.download')}><button type="button" className="btn btn-ghost p-1" aria-label={t('struct.download')} data-testid={`struct-dl-${x.template_id}`} onClick={() => { void downloadTemplate(x.template_id).catch((e) => toast(errText(e, t))); }}><Dl {...ICON_PROPS} /></button></Tip>
-                      <Tip text={t('struct.upload')}><button type="button" className="btn btn-ghost p-1" aria-label={t('struct.upload')} data-testid={`struct-up-${x.template_id}`} onClick={() => input.current?.click()}><Up {...ICON_PROPS} /></button></Tip>
+                      <Tip text={t('struct.download')}><Button className="p-1" priority="ghost" aria-label={t('struct.download')} data-testid={`struct-dl-${x.template_id}`} onClick={() => { void downloadTemplate(x.template_id).catch((e) => toast(errText(e, t))); }}><Dl {...ICON_PROPS} /></Button></Tip>
+                      <Tip text={t('struct.upload')}><Button className="p-1" priority="ghost" aria-label={t('struct.upload')} data-testid={`struct-up-${x.template_id}`} onClick={() => input.current?.click()}><Up {...ICON_PROPS} /></Button></Tip>
                       <Tip text={t('struct.view')}><Link to={`/admin/settings/registers/columns?register=${x.register_key ?? ''}`} className="btn btn-ghost p-1" aria-label={t('struct.view')} data-testid={`struct-view-${x.template_id}`}><Cols {...ICON_PROPS} /></Link></Tip>
                     </span>
                   </td>
@@ -115,7 +115,7 @@ export function StructureReviewPanel({ items, openId, setOpenId }: { items: Stru
                   <td><bdi>{(p.submitted_by as { display_name?: string } | null)?.display_name ?? '-'}</bdi></td>
                   <td><bdi>{when(p.submitted_at)}</bdi></td>
                   <td>{Object.entries(p.summary).map(([k, n]) => `${t(`struct.chg_${k}`)} ${n}`).join(', ')}</td>
-                  <td className="text-end"><button type="button" className="btn btn-ghost" data-testid={`struct-open-${p.id}`} onClick={() => setOpenId(p.id)}>{t('struct.review')}</button></td>
+                  <td className="text-end"><Button priority="ghost" data-testid={`struct-open-${p.id}`} onClick={() => setOpenId(p.id)}>{t('struct.review')}</Button></td>
                 </tr>
               ))}
             </tbody>
@@ -143,7 +143,7 @@ function Review({ p, onClose }: { p: StructureProposal; onClose: () => void }) {
     <section className="card space-y-3 p-4" data-testid="struct-review" aria-label={t('struct.review_title', { reg: p.register_key })}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 flex-1 font-bold">{t('struct.review_title', { reg: p.register_key })} <span className={STATUS_CLS[p.status] ?? ''}>{t(`struct.status_${p.status}`)}</span></h3>
-        <button type="button" className="btn btn-ghost" data-testid="struct-close" onClick={onClose}>{t('common.close')}</button>
+        <Button priority="ghost" data-testid="struct-close" onClick={onClose}>{t('common.close')}</Button>
       </div>
       <p className="text-sm"><bdi>{(p.submitted_by as { display_name?: string } | null)?.display_name ?? '-'}</bdi> · <bdi>{fmtDateTime(p.submitted_at, i18n.language)}</bdi> · <bdi>{p.reason}</bdi></p>
       {p.needs_two_people && <p className="rounded bg-waitBg p-2 text-sm text-waitInk" data-testid="struct-two">{t('struct.two_people')}</p>}
@@ -164,9 +164,9 @@ function Review({ p, onClose }: { p: StructureProposal; onClose: () => void }) {
       <div className="flex flex-wrap gap-2">
         {pending && <Button priority="accent" data-testid="struct-approve" disabled={p.blocked_count > 0 || decide.isPending} title={p.blocked_count > 0 ? t('struct.approve_blocked') : undefined}
           onClick={() => decide.mutate({ id: p.id, action: 'approve' }, { onSuccess: () => toast(t('struct.applied')) })}>{t('struct.approve')}</Button>}
-        {pending && <button type="button" className="btn" data-testid="struct-reject" onClick={() => setDlg('reject')}>{t('struct.reject')}</button>}
-        <button type="button" className="btn" data-testid="struct-diff" onClick={() => { void downloadStructureDifferences(p.id).catch((e) => toast(errText(e, t))); }}>{t('struct.differences')}</button>
-        {p.status === 'applied' && <button type="button" className="btn" data-testid="struct-revert" onClick={() => setDlg('revert')}>{t('struct.revert')}</button>}
+        {pending && <Button data-testid="struct-reject" onClick={() => setDlg('reject')}>{t('struct.reject')}</Button>}
+        <Button data-testid="struct-diff" onClick={() => { void downloadStructureDifferences(p.id).catch((e) => toast(errText(e, t))); }}>{t('struct.differences')}</Button>
+        {p.status === 'applied' && <Button data-testid="struct-revert" onClick={() => setDlg('revert')}>{t('struct.revert')}</Button>}
       </div>
       <FormDialog open={dlg === 'reject'} onClose={() => setDlg(null)} testid="struct-reject-dialog" title={t('struct.reject')} submitLabel={t('struct.reject')} busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
         onSubmit={(note) => decide.mutate({ id: p.id, action: 'reject', note }, { onSuccess: () => setDlg(null) })} />

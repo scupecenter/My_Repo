@@ -106,6 +106,7 @@ import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
+import { Button } from '@/components/ui';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -208,9 +209,9 @@ function Layout() {
       <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
         <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
         {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
-        <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
+        <Button className="ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
-        </button>
+        </Button>
       </nav>
       <Outlet />
     </div>

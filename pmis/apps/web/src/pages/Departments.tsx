@@ -73,8 +73,8 @@ export function Departments() {
                 <td className="p-2"><span className={`chip ${d.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`} data-testid={`dept-status-${d.code}`}>{t(d.is_active ? 'dept.active' : 'dept.inactive')}</span></td>
                 <td className="p-2 text-end">{canEdit && (
                   <span className="inline-flex gap-1">
-                    <button className="btn" data-testid={`dept-edit-${d.code}`} onClick={() => setAct({ kind: 'edit', dept: d })}><Pencil size={14} />{t('common.edit')}</button>
-                    <button className="btn" data-testid={`dept-toggle-${d.code}`} onClick={() => setAct({ kind: 'toggle', dept: d })}><Power size={14} />{t(d.is_active ? 'dept.deactivate' : 'dept.activate')}</button>
+                    <Button data-testid={`dept-edit-${d.code}`} onClick={() => setAct({ kind: 'edit', dept: d })}><Pencil size={14} />{t('common.edit')}</Button>
+                    <Button data-testid={`dept-toggle-${d.code}`} onClick={() => setAct({ kind: 'toggle', dept: d })}><Power size={14} />{t(d.is_active ? 'dept.deactivate' : 'dept.activate')}</Button>
                   </span>
                 )}</td>
               </tr>

@@ -133,6 +133,7 @@ import {
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
+import { Button } from '@/components/ui';
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
@@ -888,9 +889,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           <span className="flex items-center gap-2">
             {activeFilters > 0 && <span className="chip bg-accentSoft text-accentText" data-testid="toolbar-active-filters">{t("states.filters")} {activeFilters}</span>}
             <TableCount testid="register-count" noun={noun} total={screenTotal} filtered={total} active={activeFilters > 0} selected={picked.size} onClear={clearAll} />
-            <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-history-toggle" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+            <Button className="px-2 py-1 text-xs" data-testid="register-history-toggle" aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
               <RotateCcw size={14} />{t("registers.history_title")}{history.length > 0 && <span className="chip bg-card text-ink">{history.length}</span>}
-            </button>
+            </Button>
           </span>
         }
         layout={
@@ -1118,7 +1119,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   {h.used ? (
                     <span className="chip bg-doneBg text-doneInk" data-testid={`register-history-used-${h.id}`}>{t("registers.history_undone")}</span>
                   ) : (
-                    <button type="button" className="btn px-2 py-1 text-xs" data-testid={`register-history-revert-${h.id}`} onClick={h.run}>{t("common.undo")}</button>
+                    <Button className="px-2 py-1 text-xs" data-testid={`register-history-revert-${h.id}`} onClick={h.run}>{t("common.undo")}</Button>
                   )}
                 </li>
               ))}
@@ -1203,7 +1204,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           {layout === "wide" && (
             <div className="mb-2 space-y-2">
               {!batch.on ? (
-                <button type="button" className="btn" data-testid="batch-start" onClick={() => batch.setOn(true)}>{t("batchedit.start")}</button>
+                <Button data-testid="batch-start" onClick={() => batch.setOn(true)}>{t("batchedit.start")}</Button>
               ) : (
                 <BatchEditBar
                   draft={batch.draft}
@@ -1428,80 +1429,53 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             total={total}
             onClear={() => setPicked(new Set())}
           >
-            <button
-              type="button"
-              className="btn"
-              data-testid="register-bulk-lock"
+            <Button data-testid="register-bulk-lock"
               onClick={() => setBulk("lock")}
-            >
+           >
               <Lock size={16} />
               {t("registers.lock_selected")}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              data-testid="register-bulk-unlock"
+            </Button>
+            <Button data-testid="register-bulk-unlock"
               onClick={() => setBulk("unlock")}
-            >
+           >
               <Unlock size={16} />
               {t("registers.unlock_selected")}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              data-testid="register-bulk-void"
+            </Button>
+            <Button data-testid="register-bulk-void"
               onClick={() => setBulk("void")}
-            >
+           >
               {t("registers.void_selected")}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              data-testid="register-bulk-set"
+            </Button>
+            <Button data-testid="register-bulk-set"
               onClick={() => setBulkSet(true)}
-            >
+           >
               {t("registers.bulk_set")}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              data-testid="register-bulk-export"
+            </Button>
+            <Button data-testid="register-bulk-export"
               onClick={exportPicked}
-            >
+           >
               {t("registers.bulk_export")}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              data-testid="register-bulk-find-replace"
+            </Button>
+            <Button data-testid="register-bulk-find-replace"
               onClick={() => setFrOpen(true)}
-            >
+           >
               {t("findReplace.button")}
-            </button>
+            </Button>
             {picked.size === 1 && (
-              <button
-                type="button"
-                className="btn"
-                data-testid="register-bulk-duplicate"
+              <Button data-testid="register-bulk-duplicate"
                 onClick={() => startCopy([...picked][0])}
-              >
+             >
                 {t("registers.duplicate")}
-              </button>
+              </Button>
             )}
             {picked.size === 1 && (
-              <button
-                type="button"
-                className="btn"
-                data-testid="register-bulk-open"
+              <Button data-testid="register-bulk-open"
                 onClick={() => setRecord([...picked][0])}
-              >
+             >
                 {t("table.open_selected")}
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="btn"
-              data-testid="register-bulk-copy"
+            <Button data-testid="register-bulk-copy"
               onClick={() => {
                 void navigator.clipboard?.writeText(
                   real
@@ -1511,9 +1485,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 );
                 toast(t("table.copied", { count: picked.size }));
               }}
-            >
+           >
               {t("table.copy_codes")}
-            </button>
+            </Button>
           </BulkBar>
           <BulkSetFieldDialog
             key={bulkSet ? "open" : "closed"}
@@ -1553,15 +1527,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       )}
       <ShownFooter shown={real.length} filtered={total} />
       {list.hasNextPage && (
-        <button
-          className="btn mt-3"
+        <Button className="mt-3"
           data-testid="register-more"
           disabled={list.isFetchingNextPage}
           onClick={() => void list.fetchNextPage()}
-        >
+       >
           <Download size={16} />
           {t("registers.more")}
-        </button>
+        </Button>
       )}
       <RegisterDrawer
         def={def}

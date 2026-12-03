@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEntityLocks, useSetEntityColumnLock, useSetEntityLock, type EntityColumnKind, type EntityLockKind } from '@/api/entityLocks';
 import { FormDialog, errText } from './FormDialog';
+import { Button } from '@/components/ui';
 
 /** Lock or unlock one target (an item, a movement, a plan or a row). Reason and step-up as the register locks; the database decides the right. */
 export function EntityLockButton({ kind, id, testid }: { kind: EntityLockKind; id: string; testid: string }) {
@@ -15,7 +16,7 @@ export function EntityLockButton({ kind, id, testid }: { kind: EntityLockKind; i
   return (
     <>
       {locked && <span className="chip ms-2 bg-lockBg text-lockInk" data-testid={`${testid}-badge`}>{t('entity_locks.locked_badge')}</span>}
-      <button className="btn" data-testid={testid} onClick={() => { setErr(null); setOpen(true); }}>{locked ? <Unlock size={14} /> : <Lock size={14} />}{' '}{t(locked ? 'entity_locks.unlock' : 'entity_locks.lock')}</button>
+      <Button data-testid={testid} onClick={() => { setErr(null); setOpen(true); }}>{locked ? <Unlock size={14} /> : <Lock size={14} />}{' '}{t(locked ? 'entity_locks.unlock' : 'entity_locks.lock')}</Button>
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid={`${testid}-dialog`} busy={set.isPending} error={err} title={t(locked ? 'entity_locks.unlock_title' : 'entity_locks.lock_title')}
           onSubmit={(reason) => set.mutate({ id, locked: !locked, reason }, { onSuccess: () => setOpen(false), onError: (e) => setErr(errText(e, t)) })}>
@@ -44,13 +45,13 @@ export function EntityColumnLocks({ kind, options, testid }: { kind: EntityColum
           <option value="">{t('entity_locks.column_select')}</option>
           {options.filter((o) => !open.some((c) => c.field === o.code)).map((o) => <option key={o.code} value={o.code}>{o.label}</option>)}
         </select>
-        <button className="btn" data-testid={`${testid}-lock`} disabled={!pick} onClick={() => { setErr(null); setDlg({ field: pick, locked: true }); }}><Lock size={14} /> {t('entity_locks.lock_column')}</button>
+        <Button data-testid={`${testid}-lock`} disabled={!pick} onClick={() => { setErr(null); setDlg({ field: pick, locked: true }); }}><Lock size={14} /> {t('entity_locks.lock_column')}</Button>
       </div>
       <ul className="mt-2 space-y-1 text-sm">
         {open.map((c) => (
           <li key={c.id} data-testid={`${testid}-open-${c.field}`} className="flex items-center gap-2">
             <span className="chip bg-lockBg text-lockInk">{label(c.field)}</span><span className="text-mute">{c.reason}</span>
-            <button className="btn ms-auto" onClick={() => { setErr(null); setDlg({ field: c.field, locked: false }); }}><Unlock size={14} /> {t('entity_locks.unlock')}</button>
+            <Button className="ms-auto" onClick={() => { setErr(null); setDlg({ field: c.field, locked: false }); }}><Unlock size={14} /> {t('entity_locks.unlock')}</Button>
           </li>
         ))}
         {!open.length && <li className="text-mute">{t('entity_locks.none')}</li>}

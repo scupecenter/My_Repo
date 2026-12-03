@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { SITE_MASTER_MOVABLE_MENUS, useSetSiteMasterColumnSections, useSiteMasterSections } from '@/api/siteMaster';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { Button } from '@/components/ui';
 
 /**
  * Settings > Workflow > Columns (W3, 2026-11-24; before: the SiteMaster tab). Contract 0.15.21, F15: the admin chooses the Site Master menus of each Master column.
@@ -71,9 +72,9 @@ export function SiteMasterColumns() {
                   </td>
                   <td className="p-2 text-end">
                     {fixed ? null : (
-                      <button type="button" className="btn btn-ghost" data-testid={`siteMasterCols-edit-${c.letter}`} onClick={() => open(c)}>
+                      <Button priority="ghost" data-testid={`siteMasterCols-edit-${c.letter}`} onClick={() => open(c)}>
                         {t('siteMasterCols.edit')}
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>

@@ -11,6 +11,7 @@ import { HolderChip } from '@/components/HolderChip';
 import { NoGrantsBadge } from '@/components/NoGrantsBadge';
 import { useToast } from '@/components/Toast';
 import { L1_CELL, L2_CELL, levelCode, usedLevels } from '@/lib/matrixLevels';
+import { Button } from '@/components/ui';
 
 type Row = MatrixT['stages'][number];
 /** Two fixed levels (owner decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
@@ -30,7 +31,7 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
   ].filter((o) => !taken.has(o.ref_id));
   return (
     <Popover.Root>
-      <Popover.Trigger asChild><button type="button" className="btn px-2 py-0.5 text-xs" aria-label={t('matrix.add')} data-testid="matrix-add"><Plus size={12} /></button></Popover.Trigger>
+      <Popover.Trigger asChild><Button className="px-2 py-0.5 text-xs" aria-label={t('matrix.add')} data-testid="matrix-add"><Plus size={12} /></Button></Popover.Trigger>
       <Popover.Portal>
         <Popover.Content sideOffset={6} className="card z-50 w-72 p-2" data-testid="matrix-picker">
           <input autoFocus className="input mb-2" data-testid="matrix-picker-q" placeholder={t('matrix.search')} aria-label={t('matrix.search')} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -41,8 +42,8 @@ function AddHolder({ onAdd, onAddBoth, taken, otherLevel }: { onAdd: (a: MatrixA
                   <span className="chip bg-card2">{t(`holder.${o.kind}`)}</span>{o.label}{o.employee_id && <span className="mono text-xs text-mute">{o.employee_id}</span>}
                 </button>
                 {/* the explicit option of CLAUDE.md: grant L1 and L2 together to one holder (a submission is then the final approval, B5) */}
-                <button type="button" className="btn px-1.5 py-0.5 text-xs" title={t('matrix.grant_both_hint')} aria-label={t('matrix.grant_both_for', { name: o.label })}
-                  data-testid={`matrix-both-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAddBoth(o)}>{t('matrix.grant_both', { other: otherLevel })}</button>
+                <Button className="px-1.5 py-0.5 text-xs" title={t('matrix.grant_both_hint')} aria-label={t('matrix.grant_both_for', { name: o.label })}
+                  data-testid={`matrix-both-${o.kind}-${o.employee_id ?? o.ref_id}`} onClick={() => onAddBoth(o)}>{t('matrix.grant_both', { other: otherLevel })}</Button>
               </li>
             ))}
             {!opts.length && <li className="p-2 text-mute">{t('matrix.no_options')}</li>}
@@ -118,7 +119,7 @@ function Overrides() {
               <span className="chip bg-card2">{t(`matrix.${levelCode(cell.level) === 'L1' ? 'l1_short' : 'l2_short'}`)}</span>
               <span className="chip bg-card2">{cell.region_id ? t('matrix.override_region', { name: regionName(cell.region_id) }) : t('matrix.override_task', { code: cell.task_code })}</span>
               <span className="flex flex-wrap gap-1">{cell.assignees.map((a) => <HolderChip key={a.ref_id} a={a} />)}</span>
-              <button type="button" className="btn ms-auto px-2 py-0.5 text-xs" data-testid={`matrix-override-delete-${cell.id}`} onClick={() => { setTarget({ cell, row }); setWhy(''); }}>{t('matrix.override_delete')}</button>
+              <Button className="ms-auto px-2 py-0.5 text-xs" data-testid={`matrix-override-delete-${cell.id}`} onClick={() => { setTarget({ cell, row }); setWhy(''); }}>{t('matrix.override_delete')}</Button>
             </li>
           ))}
         </ul>
@@ -214,8 +215,8 @@ export function MatrixPage() {
       <div className="mb-3 flex flex-wrap items-end gap-3">
         <div className="flex-1"><h2 className="text-lg font-bold">{t('matrix.title')}</h2><p className="text-mute">{t('matrix.subtitle')}</p></div>
         <span className="text-sm text-mute" data-testid="matrix-dirty">{t('matrix.changes', { count: dirty })}</span>
-        <button className="btn" disabled={!dirty} data-testid="matrix-discard" onClick={() => { setCells({}); setRefused([]); setError(''); }}>{t('matrix.discard')}</button>
-        <button className="btn btn-primary" disabled={!dirty || publish.isPending} data-testid="matrix-publish" onClick={() => setAsking(true)}>{t('matrix.publish')}</button>
+        <Button disabled={!dirty} data-testid="matrix-discard" onClick={() => { setCells({}); setRefused([]); setError(''); }}>{t('matrix.discard')}</Button>
+        <Button priority="primary" disabled={!dirty || publish.isPending} data-testid="matrix-publish" onClick={() => setAsking(true)}>{t('matrix.publish')}</Button>
       </div>
       <NoGrantsBadge modules={coverage.data?.modules_without_grants} />
       {error && <p role="alert" data-testid="matrix-error" className="mb-3 rounded-md bg-lateBg p-3 text-lateInk">{t('matrixMore.refused')} {error}</p>}

@@ -109,6 +109,7 @@ import {
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { NoAccess } from "./dashboardNoAccess";
+import { Button } from '@/components/ui';
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -1038,13 +1039,11 @@ export function Dashboard() {
               : t("dash.error")
           }
           action={
-            <button
-              className="btn"
-              data-testid="dash-retry"
+            <Button data-testid="dash-retry"
               onClick={() => void dash.refetch()}
-            >
+           >
               {t("errors.retry")}
-            </button>
+            </Button>
           }
         />
       </div>
@@ -1313,30 +1312,23 @@ export function Dashboard() {
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
         <DashViewMenu />
-        <button
-          type="button"
-          className="btn"
-          data-testid="dash-bar-sticky"
+        <Button data-testid="dash-bar-sticky"
           aria-pressed={barSticky}
           title={t("dash.compare.sticky_hint")}
           onClick={() => { const n = !barSticky; setBarSticky(n); savePref("dash.filtersSticky", n); }}
-        >
+       >
           {t(barSticky ? "dash.compare.sticky_on" : "dash.compare.sticky_off")}
-        </button>
-        <button
-          className="btn"
-          data-testid="dash-today"
+        </Button>
+        <Button data-testid="dash-today"
           disabled={!q.ref_date}
           onClick={() => setParam({ ref_date: "" })}
-        >
+       >
           {t("dash.today")}
-        </button>
+        </Button>
         <span className="ms-auto flex flex-wrap items-center gap-2">
           {defFilter.enabled && userId && <DefaultFilterBar user={userId} sp={sp} banner={defFilter.banner} onClear={() => setParam({ region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "" })} />}
           {activeFilters > 0 && (
-            <button
-              className="btn"
-              data-testid="dash-reset"
+            <Button data-testid="dash-reset"
               onClick={() =>
                 setParam({
                   ref_date: "",
@@ -1350,25 +1342,22 @@ export function Dashboard() {
                   cmp: "",
                 })
               }
-            >
+           >
               <RotateCcw size={16} />
               {t("dash.reset")}
-            </button>
+            </Button>
           )}
           {/* P2: the six output buttons live in one menu; the controls and their test ids are unchanged, only closed (hidden, not removed) */}
           <span className="relative print:hidden" data-testid="dash-share-wrap">
-            <button
-              type="button"
-              className="btn"
-              data-testid="dash-share"
+            <Button data-testid="dash-share"
               aria-haspopup="true"
               aria-expanded={shareOpen}
               onClick={() => setShareOpen((o) => !o)}
-            >
+           >
               <Share2 size={16} />
               {t("dash.share_menu")}
               <ChevronDown size={14} aria-hidden />
-            </button>
+            </Button>
             <div
               role="group"
               aria-label={t("dash.share_menu")}
@@ -1424,25 +1413,23 @@ export function Dashboard() {
                       ))}
                     </select>
                   </label>
-                  <button
-                    className="btn justify-start print:hidden"
+                  <Button className="justify-start print:hidden"
                     data-testid="dash-print"
                     disabled={gate.exportLocked}
                     title={gate.note(gate.exportLocked)}
                     onClick={() => window.print()}
-                  >
+                 >
                     <Printer size={16} />
                     {t("dash.print")}
-                  </button>
-                  <button
-                    className="btn btn-primary justify-start"
+                  </Button>
+                  <Button className="justify-start" priority="primary"
                     data-testid="dash-export"
                     disabled={exporting || !d}
                     onClick={doExport}
-                  >
+                 >
                     <Download size={16} />
                     {t("dash.export")}
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
@@ -1518,10 +1505,10 @@ export function Dashboard() {
         <EmptyState
           title={emptyCfg.empty_actions && activeFilters > 0 ? t("dash.empty_filtered") : t("dash.empty_no_sites")}
           action={emptyCfg.empty_actions && activeFilters > 0 ? (
-            <button className="btn" data-testid="dash-empty-clear" onClick={() => setParam({ ref_date: "", region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "", cmp: "" })}>
+            <Button data-testid="dash-empty-clear" onClick={() => setParam({ ref_date: "", region_id: "", cluster_code: "", scenario: "", project_phase: "", adv: "", stream: "", view: "", cmp: "" })}>
               <RotateCcw size={16} />
               {t("dash.reset")}
-            </button>
+            </Button>
           ) : undefined}
         />
       )}

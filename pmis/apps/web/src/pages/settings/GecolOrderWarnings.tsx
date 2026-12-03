@@ -39,8 +39,8 @@ export function GecolOrderWarnings() {
             {chain.map((code, j) => (
               <li key={`${code}-${j}`} className="chip bg-card2" data-testid={`gow-step-${i}-${j}`}>
                 {j > 0 && <span aria-hidden className="text-mute">≤ </span>}{label(code)}
-                <button type="button" className="btn btn-ghost p-0.5" aria-label={t('scopeMatch.remove', { name: label(code) })} data-testid={`gow-remove-${i}-${j}`}
-                  onClick={() => setChain(i, chain.filter((_, k) => k !== j))}><X size={12} /></button>
+                <Button className="p-0.5" priority="ghost" aria-label={t('scopeMatch.remove', { name: label(code) })} data-testid={`gow-remove-${i}-${j}`}
+                  onClick={() => setChain(i, chain.filter((_, k) => k !== j))}><X size={12} /></Button>
               </li>
             ))}
             <li>
@@ -51,10 +51,10 @@ export function GecolOrderWarnings() {
             </li>
           </ol>
           {errs[`/chains/${i}`] && <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[`/chains/${i}`]}`)}</p>}
-          <button type="button" className="btn btn-ghost mt-1 text-sm" data-testid={`gow-remove-chain-${i}`} onClick={() => setDraft({ ...cur, chains: cur.chains.filter((_, k) => k !== i) })}>{t('gecolOrder.remove_chain')}</button>
+          <Button className="mt-1 text-sm" priority="ghost" data-testid={`gow-remove-chain-${i}`} onClick={() => setDraft({ ...cur, chains: cur.chains.filter((_, k) => k !== i) })}>{t('gecolOrder.remove_chain')}</Button>
         </fieldset>
       ))}
-      <button type="button" className="btn" data-testid="gow-add-chain" disabled={cur.chains.length >= 10} onClick={() => setDraft({ ...cur, chains: [...cur.chains, []] })}><Plus size={14} />{t('gecolOrder.add_chain')}</button>
+      <Button data-testid="gow-add-chain" disabled={cur.chains.length>= 10} onClick={() => setDraft({ ...cur, chains: [...cur.chains, []] })}><Plus size={14} />{t('gecolOrder.add_chain')}</Button>
       <label className="block text-sm font-semibold">{t('gecolOrder.billing_after')}
         <select className="input mt-1 font-normal" data-testid="gow-billing" value={cur.billing_after ?? ''} onChange={(e) => setDraft({ ...cur, billing_after: e.target.value || null })}>
           <option value="">{t('gecolOrder.billing_none')}</option>

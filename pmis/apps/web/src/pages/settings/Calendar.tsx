@@ -99,7 +99,7 @@ function ReminderDays() {
     <section className="card space-y-2 p-4" data-testid="cal-reminder-days">
       <h2 className="font-bold">{t('cal.reminder_title')}</h2>
       <p className="text-sm text-mute">{t('cal.reminder_note', { count: q.data.reminder_days })}</p>
-      {can && <button className="btn" data-testid="cal-reminder-edit" onClick={() => { setDays(q.data.reminder_days); setOpen(true); }}>{t('cal.reminder_edit')}</button>}
+      {can && <Button data-testid="cal-reminder-edit" onClick={() => { setDays(q.data.reminder_days); setOpen(true); }}>{t('cal.reminder_edit')}</Button>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cal-reminder-dialog" title={t('cal.reminder_title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ reminder_days: days, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
@@ -175,7 +175,7 @@ export function Calendar() {
           <select className="input w-auto" aria-label={t('cal.year')} data-testid="cal-year" value={year} onChange={(e) => setYear(Number(e.target.value))}>{[2026, 2027, 2028].map((y) => <option key={y}>{y}</option>)}</select>
           <input ref={file} type="file" accept=".xlsx" className="sr-only" data-testid="cal-import-file" aria-label={t('cal.import')}
             onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); imp.reset(); e.target.value = ''; }} />
-          <button className="btn" data-testid="cal-import" onClick={() => file.current?.click()}><Upload size={14} />{t('cal.import')}</button>
+          <Button data-testid="cal-import" onClick={() => file.current?.click()}><Upload size={14} />{t('cal.import')}</Button>
           <Button priority="accent" data-testid="cal-add" onClick={() => setDlg({ kind: 'edit', h: null })}><Plus size={14} />{t('cal.add')}</Button>
         </div>
         {dlg?.kind === 'edit' && !dlg.h && <div className="mb-3">{dlgPanel}</div>}
@@ -194,9 +194,9 @@ export function Calendar() {
                 <td className="p-2"><InlineCell kind="select" value={h.kind} display={t(`cal.kind_${h.kind}`)} options={['national', 'religious'].map((k) => ({ value: k, label: t(`cal.kind_${k}`) }))} label={t('cal.kind')} testid={`holiday-cell-kind-${h.date}`} onCommit={(v) => saveHoliday(h, { kind: v })} /></td>
                 <td className="p-2">{h.tentative ? <span className="chip bg-waitBg text-waitInk" data-testid={`holiday-tentative-${h.date}`}>{t('cal.tentative')}</span> : <span className="chip bg-doneBg text-doneInk">{t('cal.confirmed')}</span>}</td>
                 <td className="p-2 text-end"><span className="inline-flex gap-1">
-                  {h.tentative && <button className="btn" data-testid={`holiday-confirm-${h.date}`} onClick={() => { setConfirmDate(''); setDlg({ kind: 'confirm', h }); }}><CalendarCheck size={14} />{t('cal.confirm')}</button>}
-                  <button className="btn" aria-label={t('common.edit')} data-testid={`holiday-edit-${h.date}`} onClick={() => setDlg({ kind: 'edit', h })}><Pencil size={14} /></button>
-                  <button className="btn" aria-label={t('common.remove')} data-testid={`holiday-delete-${h.date}`} onClick={() => setDlg({ kind: 'delete', h })}><Trash2 size={14} /></button></span></td>
+                  {h.tentative && <Button data-testid={`holiday-confirm-${h.date}`} onClick={() => { setConfirmDate(''); setDlg({ kind: 'confirm', h }); }}><CalendarCheck size={14} />{t('cal.confirm')}</Button>}
+                  <Button aria-label={t('common.edit')} data-testid={`holiday-edit-${h.date}`} onClick={() => setDlg({ kind: 'edit', h })}><Pencil size={14} /></Button>
+                  <Button aria-label={t('common.remove')} data-testid={`holiday-delete-${h.date}`} onClick={() => setDlg({ kind: 'delete', h })}><Trash2 size={14} /></Button></span></td>
               </tr>
               {dlg && dlg.kind !== 'weekend' && dlg.h?.id === h.id && <tr data-testid={`holiday-inline-${h.date}`}><td colSpan={5} className="p-2">{dlgPanel}</td></tr>}
               </Fragment>

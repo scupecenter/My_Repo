@@ -5,6 +5,7 @@ import { type UserInvitation, useInvitationAction, useInvitations } from '@/api/
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Button } from '@/components/ui';
 
 const TONE: Record<string, string> = { pending: 'bg-waitBg text-waitInk', accepted: 'bg-doneBg text-doneInk', revoked: 'bg-lockBg text-lockInk', expired: 'bg-lateBg text-lateInk' };
 
@@ -53,8 +54,8 @@ export function InvitationsTab() {
                 <td className="mono p-2 text-xs">{fmtDateTime(i.expires_at, i18n.language)}</td>
                 <td className="p-2">{i.invited_by.name}</td>
                 <td className="p-2 text-end"><span className="inline-flex gap-1">
-                  {(i.status === 'pending' || i.status === 'expired') && <button className="btn" data-testid={`invitation-resend-${i.email}`} onClick={() => setAct({ kind: 'resend', inv: i })}><Send size={14} />{t('invite.resend')}</button>}
-                  {i.status === 'pending' && <button className="btn" data-testid={`invitation-revoke-${i.email}`} onClick={() => setAct({ kind: 'revoke', inv: i })}><X size={14} />{t('invite.revoke')}</button>}
+                  {(i.status === 'pending' || i.status === 'expired') && <Button data-testid={`invitation-resend-${i.email}`} onClick={() => setAct({ kind: 'resend', inv: i })}><Send size={14} />{t('invite.resend')}</Button>}
+                  {i.status === 'pending' && <Button data-testid={`invitation-revoke-${i.email}`} onClick={() => setAct({ kind: 'revoke', inv: i })}><X size={14} />{t('invite.revoke')}</Button>}
                 </span></td>
               </tr>
             ))}

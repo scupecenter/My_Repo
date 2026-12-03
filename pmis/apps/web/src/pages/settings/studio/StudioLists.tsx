@@ -148,7 +148,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
     </th>
   );
   const pen = (k: 'task' | 'milestone' | 'gate', code: string) => (
-    <button type="button" className="btn min-h-9 min-w-9 px-2" aria-label={t('studioLists.open_form', { code })} title={t('studioLists.open_form', { code })} data-testid={`studio-pen-${code}`} onClick={() => onOpen(k, code)}><Pencil size={14} aria-hidden /></button>
+    <Button className="min-h-9 min-w-9 px-2" aria-label={t('studioLists.open_form', { code })} title={t('studioLists.open_form', { code })} data-testid={`studio-pen-${code}`} onClick={() => onOpen(k, code)}><Pencil size={14} aria-hidden /></Button>
   );
   const tabs: ListKind[] = ['tasks', 'milestones', 'gates'];
   const total = { tasks: c.placements.filter((p) => p.is_active !== false).length, milestones: c.milestones.filter((m) => m.is_active !== false).length, gates: c.gates.filter((g) => g.is_active !== false).length };
@@ -188,7 +188,7 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
           {wrong && <span role="alert" className="text-lateInk" data-testid="studio-unsaved-bad">{t('studioLists.bad_row', { code: wrong })}</span>}
           {failed && <span role="alert" className="text-lateInk" data-testid="studio-unsaved-failed">{failed}</span>}
           <span className="ms-auto flex gap-2">
-            <button type="button" className="btn min-h-9" data-testid="studio-unsaved-discard" disabled={batch.isPending} onClick={() => { setPend(EMPTY); setFailed(null); }}><RotateCcw size={14} aria-hidden />{t('studioLists.discard')}</button>
+            <Button className="min-h-9" data-testid="studio-unsaved-discard" disabled={batch.isPending} onClick={() => { setPend(EMPTY); setFailed(null); }}><RotateCcw size={14} aria-hidden />{t('studioLists.discard')}</Button>
             <Button className="min-h-9" priority="accent" data-testid="studio-unsaved-save" disabled={dis || batch.isPending || !!wrong} onClick={saveAll}><Save size={14} aria-hidden />{t('studioLists.save_all')}</Button>
           </span>
         </div>
@@ -208,8 +208,8 @@ export function StudioLists({ c, kind, onKind, onOpen, onPending, version, query
                   <tr key={p.task_code} data-testid={`studio-trow-${p.task_code}`} className={`border-b border-line ${p.is_active === false ? 'opacity-60' : ''} ${c.edited.has(p.task_code) ? 'bg-waitBg/30' : ''}`}>
                     <td className="px-1 py-1">
                       <span className="flex items-center gap-1">
-                        <button type="button" className="btn min-h-9 min-w-9 px-1" aria-label={t('studioLists.up', { code: p.task_code })} data-testid={`studio-up-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i <= 0} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, -1)}><ArrowUp size={14} aria-hidden /></button>
-                        <button type="button" className="btn min-h-9 min-w-9 px-1" aria-label={t('studioLists.down', { code: p.task_code })} data-testid={`studio-down-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i < 0 || i >= list.length - 1} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, 1)}><ArrowDown size={14} aria-hidden /></button>
+                        <Button className="min-h-9 min-w-9 px-1" aria-label={t('studioLists.up', { code: p.task_code })} data-testid={`studio-up-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i <= 0} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, -1)}><ArrowUp size={14} aria-hidden /></Button>
+                        <Button className="min-h-9 min-w-9 px-1" aria-label={t('studioLists.down', { code: p.task_code })} data-testid={`studio-down-${p.task_code}`} disabled={!c.can.struct || c.can.busy || !byOrder || i < 0 || i>= list.length - 1} title={!c.can.struct ? why ?? undefined : undefined} onClick={() => move(p, 1)}><ArrowDown size={14} aria-hidden /></Button>
                       </span>
                     </td>
                     <td className="mono px-2 py-1 text-xs" dir="ltr">{p.task_code}</td>

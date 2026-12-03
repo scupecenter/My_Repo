@@ -8,6 +8,7 @@ import { registerErrorMessage } from '@/lib/registerErrors';
 import { BatchProgress } from './BatchProgress';
 import { useToast } from './Toast';
 import { UploadResult } from './UploadResult';
+import { Button } from '@/components/ui';
 
 /**
  * 0.15.3: the batch page of a big upload staged in the background. While the file is checked it shows the real progress (rows checked of the file's rows,
@@ -40,7 +41,7 @@ export function UploadStaging({ batch: b, routeId }: { batch: UploadedBatch; rou
           <BatchProgress batch={b} />
           <div className="flex flex-wrap items-center gap-3 rounded-md bg-card2 p-3 text-sm">
             <span className="flex-1">{t('upload.hint')}</span>
-            <button className="btn" data-testid="upload-stop" disabled={decide.isPending} onClick={stop}><CircleStop size={16} />{t('upload.stop')}</button>
+            <Button data-testid="upload-stop" disabled={decide.isPending} onClick={stop}><CircleStop size={16} />{t('upload.stop')}</Button>
           </div>
         </>
       )}

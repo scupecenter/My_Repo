@@ -2,6 +2,7 @@ import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 /**
  * A 360 degree (equirectangular) image you can turn: drag, arrow keys, the wheel or the buttons to look around and zoom. It draws with WebGL and no library.
@@ -105,9 +106,9 @@ export function PanoramaView({ src, label }: { src: string; label: string }) {
           const a = m[e.key]; if (a) { e.preventDefault(); bump(...a); }
         }} />
       <div className="absolute bottom-2 end-2 flex gap-1">
-        <Tip text={t('pano.zoom_in')}><button type="button" className="btn px-2 py-1" aria-label={t('pano.zoom_in')} data-testid="pano-zoom-in" onClick={() => bump(0, 0, -0.2)}><ZoomIn size={14} aria-hidden /></button></Tip>
-        <Tip text={t('pano.zoom_out')}><button type="button" className="btn px-2 py-1" aria-label={t('pano.zoom_out')} data-testid="pano-zoom-out" onClick={() => bump(0, 0, 0.2)}><ZoomOut size={14} aria-hidden /></button></Tip>
-        <Tip text={t('pano.reset')}><button type="button" className="btn px-2 py-1" aria-label={t('pano.reset')} data-testid="pano-reset" onClick={() => { view.current = { yaw: 0, pitch: 0, fov: 1.5 }; draw.current(); }}><Maximize2 size={14} aria-hidden /></button></Tip>
+        <Tip text={t('pano.zoom_in')}><Button className="px-2 py-1" aria-label={t('pano.zoom_in')} data-testid="pano-zoom-in" onClick={() => bump(0, 0, -0.2)}><ZoomIn size={14} aria-hidden /></Button></Tip>
+        <Tip text={t('pano.zoom_out')}><Button className="px-2 py-1" aria-label={t('pano.zoom_out')} data-testid="pano-zoom-out" onClick={() => bump(0, 0, 0.2)}><ZoomOut size={14} aria-hidden /></Button></Tip>
+        <Tip text={t('pano.reset')}><Button className="px-2 py-1" aria-label={t('pano.reset')} data-testid="pano-reset" onClick={() => { view.current = { yaw: 0, pitch: 0, fov: 1.5 }; draw.current(); }}><Maximize2 size={14} aria-hidden /></Button></Tip>
       </div>
       <p className="pointer-events-none absolute start-2 top-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white">{t('pano.hint')}</p>
     </div>

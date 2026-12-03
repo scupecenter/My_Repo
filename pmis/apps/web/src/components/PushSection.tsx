@@ -55,7 +55,7 @@ export function PushSection() {
           <div className="flex items-center gap-3">
             <span className="text-sm" data-testid="push-state">{on ? t('push.on') : t('push.off')}</span>
             {on
-              ? <button type="button" className="btn" data-testid="push-disable" onClick={() => void turnOff()}>{t('push.disable')}</button>
+              ? <Button data-testid="push-disable" onClick={() => void turnOff()}>{t('push.disable')}</Button>
               : <Button priority="accent" data-testid="push-enable" onClick={() => void turnOn()}>{t('push.enable')}</Button>}
           </div>)}
       {err && <p role="alert" className="text-sm text-danger" data-testid="push-error">{err}</p>}

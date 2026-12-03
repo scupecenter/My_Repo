@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { setSwipe, swipeOn } from "@/lib/swipe";
 import { celebrateOn, onAirBoardOn, setCelebrate, setOnAirBoard } from "@/lib/celebrate";
 import { applyMotion, currentMotion, type MotionPref } from "@/lib/motion";
-import { Switch } from '@/components/ui';
+import { Button, Switch } from '@/components/ui';
 
 const CHOICES: MotionPref[] = ["auto", "reduced"];
 
@@ -58,9 +58,9 @@ export function MotionSettings() {
         >
           {t("motion.preview")}
         </div>
-        <button className="btn" data-testid="motion-replay" onClick={() => setReplay((n) => n + 1)}>
+        <Button data-testid="motion-replay" onClick={() => setReplay((n) => n + 1)}>
           {t("motion.replay")}
-        </button>
+        </Button>
       </div>
       <p className="text-sm">
         <Link className="text-accent hover:underline" to="/admin/settings/screens/tables" data-testid="motion-link-display">

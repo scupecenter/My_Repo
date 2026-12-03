@@ -49,8 +49,8 @@ export function CustomFactorsSettings() {
                 <td className="p-2">{f.weight}</td>
                 <td className="p-2">{!ro && (
                   <span className="flex gap-1">
-                    <button className="btn" data-testid={`cfactor-edit-${f.code}`} onClick={() => setEdit({ i, f, types: f.party_types.join(', ') })}>{t('common.edit')}</button>
-                    <button className="btn" data-testid={`cfactor-toggle-${f.code}`} onClick={() => setList(cur.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))}>{f.enabled ? t('companyScore.custom_switch_off') : t('companyScore.custom_switch_on')}</button>
+                    <Button data-testid={`cfactor-edit-${f.code}`} onClick={() => setEdit({ i, f, types: f.party_types.join(', ') })}>{t('common.edit')}</Button>
+                    <Button data-testid={`cfactor-toggle-${f.code}`} onClick={() => setList(cur.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))}>{f.enabled ? t('companyScore.custom_switch_off') : t('companyScore.custom_switch_on')}</Button>
                   </span>)}</td>
               </tr>
             ))}
@@ -60,7 +60,7 @@ export function CustomFactorsSettings() {
       <p className={over ? 'text-sm text-lateInk' : 'text-sm text-mute'} role={over ? 'alert' : undefined} data-testid="cfactor-sum">{t('companyScore.custom_sum', { n: total })}</p>
       {!ro && (
         <div className="flex gap-2">
-          <button className="btn" data-testid="cfactor-add" disabled={cur.length >= 20} onClick={() => setEdit({ i: null, f: blank(q.data.measures[0]!), types: '' })}>{t('companyScore.custom_add')}</button>
+          <Button data-testid="cfactor-add" disabled={cur.length>= 20} onClick={() => setEdit({ i: null, f: blank(q.data.measures[0]!), types: '' })}>{t('companyScore.custom_add')}</Button>
           <Button priority="accent" data-testid="cfactor-save" disabled={!list || over} onClick={() => setOpen(true)}>{t('common.save')}</Button>
         </div>
       )}

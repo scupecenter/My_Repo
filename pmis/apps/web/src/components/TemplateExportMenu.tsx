@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ExportPartKey } from '@/api/types';
 import { useViewExport } from './ExportDialog';
+import { Button } from '@/components/ui';
 
 type Item = { id: string; label: string; icon: ReactNode; testid: string; disabled?: boolean; onSelect: () => void };
 
@@ -29,7 +30,7 @@ export function TemplateExportMenu({ testid, exportTestid, source, filters, colu
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" className="btn" data-testid={testid} aria-haspopup="menu"><FileSpreadsheet size={16} />{t('tplmenu.title')}<ChevronDown size={14} /></button>
+        <Button data-testid={testid} aria-haspopup="menu"><FileSpreadsheet size={16} />{t('tplmenu.title')}<ChevronDown size={14} /></Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} role="menu" className="card z-50 min-w-56 p-1 shadow-lg" data-testid={`${testid}-panel`}>

@@ -80,12 +80,12 @@ export function MailDelivery() {
                 <td className="p-2"><span className={`chip ${ROW_TONE[m.status] ?? 'bg-card2'}`} data-testid={`mail-status-${m.id}`}>{t(`mail.s_${m.status}`)}</span></td>
                 <td className="mono p-2 text-xs">{m.attempts}</td>
                 <td className="p-2 text-xs text-lateInk" dir="ltr">{m.last_error ?? ''}</td>
-                <td className="p-2 text-end">{m.status === 'dead' && <button className="btn" data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</button>}</td>
+                <td className="p-2 text-end">{m.status === 'dead' && <Button data-testid={`mail-retry-${m.id}`} onClick={() => setTarget(m)}><RotateCcw size={14} />{t('mail.retry')}</Button>}</td>
               </tr>))}
           </tbody>
         </table>{!box.items.length && <EmptyState title={t('logs.empty')} testid="mail-empty" />}</div>
       )}
-      {box.hasNextPage && <div className="text-center"><button className="btn" data-testid="mail-more" onClick={() => void box.fetchNextPage()}>{t('logs.load_more')}</button></div>}
+      {box.hasNextPage && <div className="text-center"><Button data-testid="mail-more" onClick={() => void box.fetchNextPage()}>{t('logs.load_more')}</Button></div>}
       {target && (
         <FormDialog open onClose={() => setTarget(null)} testid="mail-retry-dialog" title={t('mail.retry')} busy={retry.isPending} error={retry.isError ? errText(retry.error, t) : null}
           submitLabel={t('mail.retry')} onSubmit={(reason) => retry.mutate({ id: target.id, reason }, { onSuccess: () => { toast(t('mail.retried')); setTarget(null); } })}>

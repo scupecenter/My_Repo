@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { ChoiceList } from './ChoiceList';
 import { type FilterCondition, type FilterField, type FilterOperator, type FilterSubGroup, type FilterTree, type FilterValue } from '@/api/views';
 import { DateInput } from '@/components/DateInput';
+import { Button } from '@/components/ui';
 
 /**
  * F3 (contract 0.15.31): the AND/OR filter builder of a list screen. Groups are combined with AND or OR, two levels at most (the root group
@@ -181,7 +182,7 @@ function ConditionRow({ c, fields, onChange, onRemove, id, screen }: { c: Filter
         </select>
       )}
       {f && <ValueEditor c={c} f={f} id={id} screen={screen} onChange={(value) => onChange({ ...c, value })} />}
-      <button type="button" className="btn px-2" aria-label={t('filterBuilder.remove_condition')} title={t('filterBuilder.remove_condition')} data-testid={`${id}-remove`} onClick={onRemove}><Trash2 size={14} aria-hidden /></button>
+      <Button className="px-2" aria-label={t('filterBuilder.remove_condition')} title={t('filterBuilder.remove_condition')} data-testid={`${id}-remove`} onClick={onRemove}><Trash2 size={14} aria-hidden /></Button>
     </li>
   );
 }
@@ -209,7 +210,7 @@ export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: Fil
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-semibold">{t('filterBuilder.group')}</span>
               <OpToggle id={`filter-group-${i}`} value={it.op} onChange={(op) => setItem(i, { ...it, op })} />
-              <button type="button" className="btn ms-auto px-2" aria-label={t('filterBuilder.remove_group')} title={t('filterBuilder.remove_group')} data-testid={`filter-group-${i}-remove`} onClick={() => dropItem(i)}><Trash2 size={14} aria-hidden /></button>
+              <Button className="ms-auto px-2" aria-label={t('filterBuilder.remove_group')} title={t('filterBuilder.remove_group')} data-testid={`filter-group-${i}-remove`} onClick={() => dropItem(i)}><Trash2 size={14} aria-hidden /></Button>
             </div>
             <ol className="space-y-2">
               {it.items.map((c, j) => (
@@ -218,18 +219,18 @@ export function FilterTreeEditor({ tree, fields, onChange, screen }: { tree: Fil
                   onRemove={() => { const items = it.items.filter((_, k) => k !== j); if (items.length) setItem(i, { ...it, items }); else dropItem(i); }} />
               ))}
             </ol>
-            <button type="button" className="btn text-xs" data-testid={`filter-group-${i}-add`} disabled={!first || it.items.length >= LIMITS.items || fullConds}
-              onClick={() => first && setItem(i, { ...it, items: [...it.items, newCondition(first)] })}><Plus size={12} aria-hidden /> {t('filterBuilder.add_condition')}</button>
+            <Button className="text-xs" data-testid={`filter-group-${i}-add`} disabled={!first || it.items.length>= LIMITS.items || fullConds}
+              onClick={() => first && setItem(i, { ...it, items: [...it.items, newCondition(first)] })}><Plus size={12} aria-hidden /> {t('filterBuilder.add_condition')}</Button>
           </li>
         ) : (
           <ConditionRow key={i} id={`filter-cond-${i}`} c={it} fields={fields} screen={screen} onChange={(nc) => setItem(i, nc)} onRemove={() => dropItem(i)} />
         ))}
       </ol>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" data-testid="filter-add-condition" disabled={!first || fullRoot || fullConds}
-          onClick={() => first && onChange({ ...tree, items: [...tree.items, newCondition(first)] })}><Plus size={14} aria-hidden /> {t('filterBuilder.add_condition')}</button>
-        <button type="button" className="btn" data-testid="filter-add-group" disabled={!first || fullRoot || fullConds || groups >= LIMITS.groups}
-          onClick={() => first && onChange({ ...tree, items: [...tree.items, { op: tree.op === 'and' ? 'or' : 'and', items: [newCondition(first)] }] })}><Plus size={14} aria-hidden /> {t('filterBuilder.add_group')}</button>
+        <Button data-testid="filter-add-condition" disabled={!first || fullRoot || fullConds}
+          onClick={() => first && onChange({ ...tree, items: [...tree.items, newCondition(first)] })}><Plus size={14} aria-hidden /> {t('filterBuilder.add_condition')}</Button>
+        <Button data-testid="filter-add-group" disabled={!first || fullRoot || fullConds || groups>= LIMITS.groups}
+          onClick={() => first && onChange({ ...tree, items: [...tree.items, { op: tree.op === 'and' ? 'or' : 'and', items: [newCondition(first)] }] })}><Plus size={14} aria-hidden /> {t('filterBuilder.add_group')}</Button>
       </div>
       {(fullRoot || fullConds || groups >= LIMITS.groups) && <p className="text-xs text-mute" data-testid="filter-limit">{t('filterBuilder.limit', { items: LIMITS.items, groups: LIMITS.groups, conditions: LIMITS.conditions })}</p>}
     </div>

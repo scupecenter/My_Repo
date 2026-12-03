@@ -2,6 +2,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { ChevronDown, FilePlus2, Plus, Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui';
 
 /**
  * The New button of a register page, split in two: the main part starts a blank record (as before); the arrow offers the second way in, importing rows
@@ -12,10 +13,10 @@ export function SplitNewButton({ onNew, onImport, canImport, testid = 'register-
   const [open, setOpen] = useState(false);
   return (
     <div className="inline-flex" data-testid={`${testid}-split`}>
-      <button type="button" className="btn btn-primary rounded-e-none" data-testid={testid} onClick={onNew}><Plus size={16} />{t('registers.new')}</button>
+      <Button className="rounded-e-none" priority="primary" data-testid={testid} onClick={onNew}><Plus size={16} />{t('registers.new')}</Button>
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger asChild>
-          <button type="button" className="btn btn-primary rounded-s-none border-s border-accentInk/30 px-2" data-testid={`${testid}-more`} aria-label={t('registers.new_more')}><ChevronDown size={16} aria-hidden /></button>
+          <Button className="rounded-s-none border-s border-accentInk/30 px-2" priority="primary" data-testid={`${testid}-more`} aria-label={t('registers.new_more')}><ChevronDown size={16} aria-hidden /></Button>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content align="end" sideOffset={4} className="card z-50 w-64 space-y-1 p-1" data-testid={`${testid}-menu`}>

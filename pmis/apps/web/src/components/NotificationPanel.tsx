@@ -14,6 +14,7 @@ import { anchorFromPoint, anchorFromKey, ANCHOR_CLASS, type InboxAnchor } from '
 import { useUiFeatures } from '@/api/uiFeatures';
 import { inTab, isPriority } from '@/lib/inboxPriority';
 import { notificationTarget } from '@/lib/x';
+import { Button } from '@/components/ui';
 
 /** Item 8: the bell opens the small popover (as before) or a panel that slides in from the inline-end edge (ui.features panel). The panel mirrors in RTL. */
 type PanelTab = 'all' | 'unread' | 'priority';
@@ -97,10 +98,10 @@ export function NotificationBell({ count }: { count: number }) {
     : all;
   const rows = shown.slice(0, side ? 30 : 8);
   const trigger = (
-    <button ref={bellRef} className="btn relative" data-testid="topbar-bell" aria-label={count > 0 ? `${t('top.notifications')}: ${count}` : t('top.notifications')} aria-haspopup="dialog" aria-expanded={pmode !== 'overlay' ? open : undefined} onClick={side ? () => setOpen(pmode === 'overlay' ? true : !open) : undefined}>
+    <Button ref={bellRef} className="relative" data-testid="topbar-bell" aria-label={count> 0 ? `${t('top.notifications')}: ${count}` : t('top.notifications')} aria-haspopup="dialog" aria-expanded={pmode !== 'overlay' ? open : undefined} onClick={side ? () => setOpen(pmode === 'overlay' ? true : !open) : undefined}>
       <Bell size={16} />
       {count > 0 && <span data-testid="bell-count" className="absolute -top-2 -end-2 grid h-5 min-w-5 place-items-center rounded-full bg-late px-1 text-xs text-lateOn">{count}</span>}
-    </button>
+    </Button>
   );
   const list = (
     <>
@@ -120,7 +121,7 @@ export function NotificationBell({ count }: { count: number }) {
         <Popover.Trigger asChild>{trigger}</Popover.Trigger>
         <Popover.Portal>
           <Popover.Content align="end" sideOffset={6} data-testid="bell-panel" className="card z-50 w-80 p-2">
-            <button className="btn mb-2 w-full" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
+            <Button className="mb-2 w-full" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</Button>
             {list}
             <Link to="/inbox" data-testid="bell-open-inbox" onClick={() => setOpen(false)} className="mt-1 block rounded-md p-2 text-center text-sm font-semibold text-link hover:bg-hover">{t('top.open_inbox')}</Link>
           </Popover.Content>
@@ -140,14 +141,14 @@ export function NotificationBell({ count }: { count: number }) {
             className={`card fixed z-50 flex max-w-full flex-col gap-2 p-3 shadow-xl ${WIDTH[ui.panel.width] ?? WIDTH.medium} ${isDocked ? 'inset-y-0 end-0 rounded-none' : `max-h-[70vh] ${ANCHOR_CLASS[anchor]}`}`}>
             <div className="flex items-center gap-2">
               {!isDocked && (
-                <button type="button" className="btn cursor-grab touch-none px-1" data-testid="bell-drag" aria-label={t('panel.move')} title={t('panel.move_hint')}
-                  onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripUp} onKeyDown={onGripKey}><GripVertical size={14} /></button>
+                <Button className="cursor-grab touch-none px-1" data-testid="bell-drag" aria-label={t('panel.move')} title={t('panel.move_hint')}
+                  onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripUp} onKeyDown={onGripKey}><GripVertical size={14} /></Button>
               )}
               <h2 className="flex-1 font-bold">{t('top.notifications')}</h2>
-              <button className="btn" data-testid="bell-read-all" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
-              <button className="btn" data-testid="bell-pin" aria-pressed={isDocked} aria-label={t(isDocked ? 'panel.unpin' : 'panel.pin')} title={t(isDocked ? 'panel.unpin' : 'panel.pin')}
-                onClick={() => persist({ inbox_panel: isDocked ? 'floating' : 'docked' })}>{isDocked ? <PinOff size={14} /> : <Pin size={14} />}</button>
-              <button className="btn" data-testid="bell-close" aria-label={t('common.close')} title={t('common.close')} onClick={closeFloating}><X size={14} /></button>
+              <Button data-testid="bell-read-all" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</Button>
+              <Button data-testid="bell-pin" aria-pressed={isDocked} aria-label={t(isDocked ? 'panel.unpin' : 'panel.pin')} title={t(isDocked ? 'panel.unpin' : 'panel.pin')}
+                onClick={() => persist({ inbox_panel: isDocked ? 'floating' : 'docked' })}>{isDocked ? <PinOff size={14} /> : <Pin size={14} />}</Button>
+              <Button data-testid="bell-close" aria-label={t('common.close')} title={t('common.close')} onClick={closeFloating}><X size={14} /></Button>
             </div>
             {ui.panel.show_tabs && (
               <div role="tablist" className="flex gap-1" data-testid="bell-tabs">
@@ -173,9 +174,9 @@ export function NotificationBell({ count }: { count: number }) {
           className={`motion-slide-in card fixed inset-y-0 end-0 z-50 flex max-w-full flex-col gap-2 rounded-none p-3 ${WIDTH[ui.panel.width] ?? WIDTH.medium}`}>
           <div className="flex items-center gap-2">
             <Dialog.Title className="flex-1 font-bold">{t('top.notifications')}</Dialog.Title>
-            <button className="btn" data-testid="bell-read-all" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</button>
-            <button className="btn" data-testid="bell-float" aria-label={t('panel.float')} title={t('panel.float')} disabled={!prof.data || saveProfile.isPending} onClick={() => persist({ inbox_panel: 'floating' })}><PictureInPicture2 size={14} /></button>
-            <Dialog.Close asChild><button className="btn" data-testid="bell-close" aria-label={t('common.close')}><X size={14} /></button></Dialog.Close>
+            <Button data-testid="bell-read-all" onClick={() => void readAll()}><Check size={14} />{t('top.mark_all_read')}</Button>
+            <Button data-testid="bell-float" aria-label={t('panel.float')} title={t('panel.float')} disabled={!prof.data || saveProfile.isPending} onClick={() => persist({ inbox_panel: 'floating' })}><PictureInPicture2 size={14} /></Button>
+            <Dialog.Close asChild><Button data-testid="bell-close" aria-label={t('common.close')}><X size={14} /></Button></Dialog.Close>
           </div>
           {ui.panel.show_tabs && (
             <div role="tablist" className="flex gap-1" data-testid="bell-tabs">

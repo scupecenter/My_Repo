@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMapSettings } from '@/api/mapSettings';
 import { ROUTE_LINK_MAX, moveStop, nearestOrder, routeKm, routeLink, type Stop } from '@/lib/routePlan';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 /** N-081: the stops picked on the map (from a site card or the list), in the order of the visit, with the distance and a map link (Settings > Screens > Map). Nothing is saved. */
 export function RoutePlanner({ stops, onChange, regionName }: { stops: Stop[]; onChange: (s: Stop[]) => void; regionName: (id: number) => string }) {
@@ -20,12 +21,12 @@ export function RoutePlanner({ stops, onChange, regionName }: { stops: Stop[]; o
         <h3 className="font-semibold"><Route size={14} className="me-1 inline" aria-hidden />{t('route.title')}</h3>
         <span className="text-mute" data-testid="route-summary">{t('route.summary', { n: stops.length, km: dist.toFixed(1) })}</span>
         <span className="ms-auto flex flex-wrap gap-1">
-          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-nearest" disabled={stops.length < 3} title={t('route.nearest_hint')} onClick={() => onChange(nearestOrder(stops))}>{t('route.nearest')}</button>
+          <Button className="px-2 py-0.5 text-xs" data-testid="route-nearest" disabled={stops.length < 3} title={t('route.nearest_hint')} onClick={() => onChange(nearestOrder(stops))}>{t('route.nearest')}</Button>
           {link
             ? <a className="btn btn-primary px-2 py-0.5 text-xs" data-testid="route-open" href={link} target="_blank" rel="noopener noreferrer" title={t('route.open_hint')}><ExternalLink size={12} />{t('route.open')}</a>
-            : <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-open" disabled title={t('route.need_two')}><ExternalLink size={12} />{t('route.open')}</button>}
-          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-copy" disabled={!link} onClick={() => { if (link) void navigator.clipboard?.writeText(link).then(() => toast(t('route.copied'))); }}><Copy size={12} />{t('route.copy')}</button>
-          <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="route-clear" onClick={() => onChange([])}>{t('route.clear')}</button>
+            : <Button className="px-2 py-0.5 text-xs" data-testid="route-open" disabled title={t('route.need_two')}><ExternalLink size={12} />{t('route.open')}</Button>}
+          <Button className="px-2 py-0.5 text-xs" data-testid="route-copy" disabled={!link} onClick={() => { if (link) void navigator.clipboard?.writeText(link).then(() => toast(t('route.copied'))); }}><Copy size={12} />{t('route.copy')}</Button>
+          <Button className="px-2 py-0.5 text-xs" data-testid="route-clear" onClick={() => onChange([])}>{t('route.clear')}</Button>
         </span>
       </div>
       <ol className="space-y-0.5" data-testid="route-stops">
@@ -34,9 +35,9 @@ export function RoutePlanner({ stops, onChange, regionName }: { stops: Stop[]; o
             <span className="tnum w-5 text-mute">{i + 1}</span>
             <span className="mono font-semibold">{s.site_code}</span>
             <span className="min-w-0 flex-1 truncate">{(ar && s.name_ar) || s.name} <span className="text-mute">· {regionName(s.region_id)}</span></span>
-            <button type="button" className="btn px-1 py-0.5" aria-label={t('route.up')} disabled={i === 0} data-testid={`route-up-${s.site_code}`} onClick={() => onChange(moveStop(stops, i, -1))}><ArrowUp size={12} /></button>
-            <button type="button" className="btn px-1 py-0.5" aria-label={t('route.down')} disabled={i === stops.length - 1} data-testid={`route-down-${s.site_code}`} onClick={() => onChange(moveStop(stops, i, 1))}><ArrowDown size={12} /></button>
-            <button type="button" className="btn px-1 py-0.5" aria-label={t('route.remove')} data-testid={`route-remove-${s.site_code}`} onClick={() => onChange(stops.filter((x) => x.id !== s.id))}><X size={12} /></button>
+            <Button className="px-1 py-0.5" aria-label={t('route.up')} disabled={i === 0} data-testid={`route-up-${s.site_code}`} onClick={() => onChange(moveStop(stops, i, -1))}><ArrowUp size={12} /></Button>
+            <Button className="px-1 py-0.5" aria-label={t('route.down')} disabled={i === stops.length - 1} data-testid={`route-down-${s.site_code}`} onClick={() => onChange(moveStop(stops, i, 1))}><ArrowDown size={12} /></Button>
+            <Button className="px-1 py-0.5" aria-label={t('route.remove')} data-testid={`route-remove-${s.site_code}`} onClick={() => onChange(stops.filter((x) => x.id !== s.id))}><X size={12} /></Button>
           </li>
         ))}
       </ol>

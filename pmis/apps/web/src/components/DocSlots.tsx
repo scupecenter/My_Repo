@@ -14,6 +14,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { Button } from '@/components/ui';
 
 const SLOT_TONE: Record<string, string> = { approved: 'bg-doneBg text-doneInk', uploaded: 'bg-openBg text-openInk', in_review: 'bg-waitBg text-waitInk', rejected: 'bg-lateBg text-lateInk', missing: 'bg-lockBg text-lockInk', not_required: 'bg-lockBg text-lockInk' };
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'heic', 'webp']);
@@ -61,7 +62,7 @@ function GenerateButton({ slot, generate }: { slot: DocumentSlot; generate: Gene
   if (!form) return null;
   return (
     <>
-      <button type="button" className="btn mt-2 text-sm" data-testid={`slot-generate-${slot.id}`} onClick={() => setOpen(true)}><FilePlus2 size={14} />{t('docs.generate')}</button>
+      <Button className="mt-2 text-sm" data-testid={`slot-generate-${slot.id}`} onClick={() => setOpen(true)}><FilePlus2 size={14} />{t('docs.generate')}</Button>
       {open && <GenerateDialog form={form} initialSite={{ id: generate.siteId, site_code: generate.siteCode, name: null }} recordId={generate.recordId} onClose={() => setOpen(false)} />}
     </>
   );
@@ -81,9 +82,9 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
     <p className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-xs" data-testid={`slot-generated-${slot.id}`}>
       <span className="chip bg-waitBg text-waitInk">{t('docs.generated_copy')}</span>
       {row.doc_number && <span className="mono">{row.doc_number}</span>}
-      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
-      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(() => undefined)}>{t('lib.print')}</button>
-      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`slot-generated-dl-${slot.id}`} onClick={() => void downloadGenerated(id).catch(() => undefined)}><Download size={12} className="me-1 inline" />{t('lib.download')}</button>
+      <Button className="px-1 py-0.5 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</Button>
+      <Button className="px-1 py-0.5 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(() => undefined)}>{t('lib.print')}</Button>
+      <Button className="px-1 py-0.5 text-xs" data-testid={`slot-generated-dl-${slot.id}`} onClick={() => void downloadGenerated(id).catch(() => undefined)}><Download size={12} className="me-1 inline" />{t('lib.download')}</Button>
     </p>
   );
 }
@@ -118,7 +119,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const fileLine = (f: (typeof slot.files)[number], old: boolean) => (
     <li key={f.id} className={`flex flex-wrap items-center gap-2 ${old ? 'opacity-75' : ''}`} data-testid={`file-${f.id}`}>
       <button type="button" className="mono truncate text-link hover:underline" data-testid={`file-dl-${f.id}`} title={f.download_name} onClick={() => void downloadDocument(f.id)}><Download size={12} className="me-1 inline" />{f.original_name}</button>
-      <button type="button" className="btn px-1 py-0.5 text-xs" data-testid={`file-open-${f.id}`} title={t('docs.open_hint')} onClick={() => void openDocument(f.id, f.mime_type).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
+      <Button className="px-1 py-0.5 text-xs" data-testid={`file-open-${f.id}`} title={t('docs.open_hint')} onClick={() => void openDocument(f.id, f.mime_type).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</Button>
       {canUpload && !old && onReplace && (
         <label className="btn cursor-pointer px-1 py-0.5 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
           <RefreshCw size={12} className="me-1 inline" />{t('docs.replace')}
@@ -132,7 +133,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
       {f.stamped && <span className="chip bg-doneBg text-doneInk" data-testid={`file-stamped-${f.id}`}>{t('docs.stamped')}</span>}
       {f.unknown_capture_date && <span className="chip bg-waitBg text-waitInk" data-testid={`file-unknown-date-${f.id}`}>{t('docs.unknown_capture')}</span>}
       {f.capture_date && <span className="text-xs" data-testid={`file-capture-${f.id}`}>{t('docs.captured', { date: f.capture_date.slice(0, 10) })}</span>}
-      {canUpload && !old && <button type="button" className="btn ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></button>}
+      {canUpload && !old && <Button className="ms-auto px-1 py-0.5 text-xs" aria-label={t('docs.withdraw')} data-testid={`file-withdraw-${f.id}`} disabled={busy} onClick={() => onWithdraw(f.id)}><Trash2 size={12} /></Button>}
     </li>
   );
   return (
@@ -181,14 +182,14 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
           </label>
           {camera(slot) && (
             <>
-              <button type="button" className="btn text-sm" data-testid={`slot-camera-btn-${slot.id}`} onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</button>
+              <Button className="text-sm" data-testid={`slot-camera-btn-${slot.id}`} onClick={() => camRef.current?.click()}><Camera size={14} />{t('docs.camera')}</Button>
               <input ref={camRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid={`slot-camera-${slot.id}`}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) give(f); e.target.value = ''; }} />
             </>
           )}
           {annotateOk && (
             <>
-              <button type="button" className="btn text-sm" data-testid={`slot-annotate-open-${slot.id}`} title={t('capture.annotate_title')} onClick={() => annRef.current?.click()}><Pencil size={14} />{t('capture.annotate')}</button>
+              <Button className="text-sm" data-testid={`slot-annotate-open-${slot.id}`} title={t('capture.annotate_title')} onClick={() => annRef.current?.click()}><Pencil size={14} />{t('capture.annotate')}</Button>
               <input ref={annRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" data-testid={`slot-annotate-input-${slot.id}`}
                 onChange={(e) => { const f = e.target.files?.[0]; if (f && f.type.startsWith('image/')) setAnnotate(f); e.target.value = ''; }} />
             </>
@@ -205,12 +206,12 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
           <summary className="cursor-pointer text-mute">{t('docs.more')}</summary>
           <div className="mt-1 flex gap-2">
             <input className="input py-1 text-sm" aria-label={t('docs.candidate_label')} placeholder={t('docs.candidate_label')} data-testid={`slot-candidate-input-${slot.id}`} value={label} maxLength={100} onChange={(e) => setLabel(e.target.value)} />
-            <button type="button" className="btn text-sm" data-testid={`slot-add-candidate-${slot.id}`} disabled={!label.trim() || busy} onClick={() => { onAddCandidate(label.trim()); setLabel(''); }}><Plus size={12} />{t('docs.add_candidate')}</button>
+            <Button className="text-sm" data-testid={`slot-add-candidate-${slot.id}`} disabled={!label.trim() || busy} onClick={() => { onAddCandidate(label.trim()); setLabel(''); }}><Plus size={12} />{t('docs.add_candidate')}</Button>
           </div>
         </details>
       )}
       {slot.status === 'not_required' && (
-        <button type="button" className="btn mt-2 text-sm" data-testid={`slot-declare-${slot.id}`} disabled={busy} onClick={onDeclare}><Plus size={14} />{t('docs.declare')}</button>
+        <Button className="mt-2 text-sm" data-testid={`slot-declare-${slot.id}`} disabled={busy} onClick={onDeclare}><Plus size={14} />{t('docs.declare')}</Button>
       )}
     </li>
   );

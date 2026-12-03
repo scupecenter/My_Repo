@@ -41,7 +41,7 @@ function StandInPrompt({ waiting }: { waiting: number }) {
     <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-line bg-card2 p-3 text-sm" data-testid="standin-prompt">
       <span className="me-auto">{t('approvals.standin_text', { count: waiting })}</span>
       <Button priority="accent" data-testid="standin-open" to="/admin/delegation?grant=1">{t('approvals.standin_open')}</Button>
-      <button className="btn" data-testid="standin-dismiss" onClick={() => { try { localStorage.setItem(standInKey(), '1'); } catch { /* no storage */ } setGone(true); }}>{t('approvals.standin_dismiss')}</button>
+      <Button data-testid="standin-dismiss" onClick={() => { try { localStorage.setItem(standInKey(), '1'); } catch { /* no storage */ } setGone(true); }}>{t('approvals.standin_dismiss')}</Button>
     </div>
   );
 }
@@ -131,13 +131,13 @@ export function Approvals() {
           {picked.length > 0 && (
             <div className="flex items-center gap-2 border-b border-line bg-accentSoft p-3" data-testid="bulk-bar">
               <span className="flex-1 text-sm font-semibold">{t('approvals.selected', { count: picked.length })}</span>
-              {kindOfPicked === 'review' && <button className="btn" data-testid="bulk-pass" onClick={() => runBulk('pass')}>{t('approvals.bulk_pass', { count: picked.length })}</button>}
-              {kindOfPicked === 'approve' && <button className="btn btn-primary" data-testid="bulk-approve" onClick={() => runBulk('approve')}>{t('approvals.bulk_approve', { count: picked.length })}</button>}
+              {kindOfPicked === 'review' && <Button data-testid="bulk-pass" onClick={() => runBulk('pass')}>{t('approvals.bulk_pass', { count: picked.length })}</Button>}
+              {kindOfPicked === 'approve' && <Button priority="primary" data-testid="bulk-approve" onClick={() => runBulk('approve')}>{t('approvals.bulk_approve', { count: picked.length })}</Button>}
             </div>
           )}
           {report.length > 0 && (
             <div className="border-b border-line bg-waitBg p-3 text-sm text-waitInk" data-testid="bulk-report">
-              <div className="flex items-center"><b className="flex-1">{t('approvals.bulk_issues')}</b><button className="btn px-2 py-0.5 text-xs" onClick={() => setReport([])}>{t('common.close')}</button></div>
+              <div className="flex items-center"><b className="flex-1">{t('approvals.bulk_issues')}</b><Button className="px-2 py-0.5 text-xs" onClick={() => setReport([])}>{t('common.close')}</Button></div>
               <ul>{report.map((r) => <li key={r.ref} data-testid={`bulk-issue-${r.code}`}><b className="mono">{r.site}</b> · {t(r.kind === 'failed' ? 'approvals.bulk_failed' : 'approvals.bulk_skipped')}: {r.message}</li>)}</ul>
             </div>
           )}
@@ -193,8 +193,8 @@ function Detail({ item, onAct, onReject, busy }: { item: ApprovalItem; onAct: (i
         <ul data-testid="approval-docs">{item.documents_summary?.map((s) => <li key={s.slot_id} className="mono py-1">{s.name} <span className="chip bg-waitBg text-waitInk">{s.status}</span> <span className="text-mute">×{s.file_count}</span></li>)}</ul>
       </div>
       <div className="flex gap-2 p-4">
-        <button className="btn btn-danger ms-auto" data-testid="approval-reject" onClick={onReject} disabled={busy}><Undo2 size={16} />{t('approvals.reject')}</button>
-        <button className="btn btn-primary" data-testid={op === 'approve' ? 'approval-approve' : 'approval-pass'} onClick={() => onAct(item, op)} disabled={busy}><Check size={16} />{t(op === 'approve' ? 'approvals.approve' : 'approvals.pass')}</button>
+        <Button className="ms-auto" priority="danger" data-testid="approval-reject" onClick={onReject} disabled={busy}><Undo2 size={16} />{t('approvals.reject')}</Button>
+        <Button priority="primary" data-testid={op === 'approve' ? 'approval-approve' : 'approval-pass'} onClick={() => onAct(item, op)} disabled={busy}><Check size={16} />{t(op === 'approve' ? 'approvals.approve' : 'approvals.pass')}</Button>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { ScanLine, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tip } from './Tip';
+import { Button } from '@/components/ui';
 
 /** The browser's own barcode reader (Chrome, Edge and Android browsers). No library, no upload: the camera frames are read on the device and never stored. */
 type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
@@ -46,14 +47,14 @@ export function ScanButton({ onScan, testId = 'scan', label }: { onScan: (value:
   return (
     <>
       <Tip text={t('scan.hint')}>
-        <button type="button" className="btn" aria-label={name} data-testid={testId} onClick={() => { setMsg(ctor() ? null : t('scan.unsupported')); setOpen(true); }}><ScanLine size={16} aria-hidden />{name}</button>
+        <Button aria-label={name} data-testid={testId} onClick={() => { setMsg(ctor() ? null : t('scan.unsupported')); setOpen(true); }}><ScanLine size={16} aria-hidden />{name}</Button>
       </Tip>
       {open && (
         <div role="dialog" aria-modal="true" aria-label={name} data-testid={`${testId}-dialog`} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
           <div className="card w-full max-w-md space-y-2 p-3">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold">{name}</h3>
-              <Tip text={t('scan.close')}><button type="button" className="btn" aria-label={t('scan.close')} data-testid={`${testId}-close`} onClick={() => setOpen(false)}><X size={16} aria-hidden /></button></Tip>
+              <Tip text={t('scan.close')}><Button aria-label={t('scan.close')} data-testid={`${testId}-close`} onClick={() => setOpen(false)}><X size={16} aria-hidden /></Button></Tip>
             </div>
             {msg ? <p role="alert" className="text-sm text-lateInk" data-testid={`${testId}-msg`}>{msg}</p> : <video ref={video} muted playsInline className="w-full rounded" data-testid={`${testId}-video`} />}
             <p className="text-xs text-mute">{t('scan.keyboard')}</p>

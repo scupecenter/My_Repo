@@ -6,6 +6,7 @@ import { Code, Flow, ltr, Name } from '../wf/rtl';
 import { Badge } from './StudioReview';
 import type { Ctx, Writes } from './studioCtx';
 import { undoPlan, type Change, type Struct, type UndoOp } from './studioModel';
+import { Button } from '@/components/ui';
 
 type Cb = { onSuccess: () => void; onError: (e: unknown) => void };
 
@@ -43,7 +44,7 @@ export function StudioPending({ c, parent, parentSw, draftSw, changes, onClose }
     <aside aria-label={t('studioPanel.title', { count: shown.length })} data-testid="studio-pending-panel" className="card fixed inset-y-0 end-0 z-[60] flex w-[min(440px,100vw)] flex-col rounded-none border-y-0 border-e-0 shadow-lg">
       <header className="flex items-center justify-between gap-2 border-b border-line p-4">
         <h2 className="text-base font-bold" data-testid="studio-pending-title">{t('studioPanel.title', { count: shown.length })}</h2>
-        <button ref={closeRef} type="button" className="btn min-h-11 min-w-11 px-0" aria-label={t('studioPanel.close')} data-testid="studio-pending-close" onClick={onClose}><X size={16} aria-hidden /></button>
+        <Button ref={closeRef} className="min-h-11 min-w-11 px-0" aria-label={t('studioPanel.close')} data-testid="studio-pending-close" onClick={onClose}><X size={16} aria-hidden /></Button>
       </header>
       <p className="px-4 pt-3 text-xs text-mute">{t('studioPanel.sub', { parent: c.v.parent_version ?? '-' })}</p>
       <ul className="flex-1 divide-y divide-line overflow-y-auto p-4" data-testid="studio-pending-list">
@@ -59,12 +60,12 @@ export function StudioPending({ c, parent, parentSw, draftSw, changes, onClose }
               {x.from !== undefined && x.to !== undefined ? <p className="text-mute" data-testid={`studio-pending-detail-${x.id}`}><Flow from={x.from} to={x.to} ltr={!!x.ltr} /></p>
                 : x.detail ? <p className="text-mute"><Name>{x.detail}</Name></p> : null}
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className="btn min-h-11" data-testid={`studio-undo-${x.id}`} disabled={!!why || c.can.busy} aria-describedby={why ? `studio-undo-why-${x.id}` : undefined} title={why ?? undefined}
+                <Button className="min-h-11" data-testid={`studio-undo-${x.id}`} disabled={!!why || c.can.busy} aria-describedby={why ? `studio-undo-why-${x.id}` : undefined} title={why ?? undefined}
                   onClick={() => plan?.ok && c.askReason({
                     title: t('studioPanel.undo_title', { what: t(`studio.change_${x.key}`), code: x.code === '*' ? '' : ltr(x.code) }).trim(),
                     hint: t(`studioPanel.undo_hint_${plan.hint}`, { parent: c.v.parent_version ?? '-' }),
                     run: (reason, cb) => { mark(x.id, true); runUndo(c.W, plan.op, reason, { onSuccess: () => { cb.onSuccess(); }, onError: (e) => { mark(x.id, false); cb.onError(e); } }); },
-                  })}><Undo2 size={14} aria-hidden />{t('studioPanel.undo')}</button>
+                  })}><Undo2 size={14} aria-hidden />{t('studioPanel.undo')}</Button>
                 {why && <span id={`studio-undo-why-${x.id}`} className="text-xs text-mute" data-testid={`studio-undo-why-${x.id}`}>{why}</span>}
               </div>
             </li>

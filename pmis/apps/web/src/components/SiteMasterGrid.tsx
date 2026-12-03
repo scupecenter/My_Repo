@@ -6,6 +6,7 @@ import { DateInput } from "@/components/DateInput";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
+import { Button } from '@/components/ui';
 
 export interface SiteMasterGridRow {
   id: string;
@@ -906,16 +907,14 @@ export function SiteMasterGrid({
                     }),
                   })}
                   {rangeEdit && rect.r1 > rect.r0 ? (
-                    <button
-                      type="button"
-                      className="btn ms-3 px-2 py-0 text-xs"
+                    <Button className="ms-3 px-2 py-0 text-xs"
                       data-testid={`${testid}-fill-down`}
                       title={t("siteMaster.fill_down_tip")}
                       aria-label={t("siteMaster.fill_down")}
                       onClick={fillDown}
-                    >
+                   >
                       {t("siteMaster.fill_down")}
-                    </button>
+                    </Button>
                   ) : null}
                   {rangeNote ? (
                     <span className="ms-3 text-mute" role="status" data-testid={`${testid}-range-note`}>
