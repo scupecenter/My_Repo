@@ -77,8 +77,8 @@ const trip = (c: Ctx, over: Record<string, unknown> = {}) =>
   c.admin.api.call('post', '/field-trips', {
     site_id: c.site.id,
     engineer_user_ids: [c.engineer.user.id],
-    from_date: '2026-12-01',
-    to_date: '2026-12-03',
+    from_date: '2027-12-01',
+    to_date: '2027-12-03',
     vehicle: true,
     advance: true,
     letter: true,
