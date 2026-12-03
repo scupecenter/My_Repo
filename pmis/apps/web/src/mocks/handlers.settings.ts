@@ -545,7 +545,7 @@ const dashView = () => ({
   catalogue: { ...DASH_CATALOGUE, cards: [...cwState.items.map((w) => ({ code: w.code, label_en: w.name_en, label_ar: w.name_ar || w.name_en })), ...DASH_CATALOGUE.cards] },
 });
 /** The weekday of the weekly dashboard snapshot (contract 0.15.430): the setting dashboard.snapshot_weekday, default 4 (Thursday), version 0 until the first save. */
-  { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, block_self: true, block_duplicate: true, block_loop: false, sort_order: 10, version: 1, link_count: 12 },
+let linkTypes: { code: string; name_en: string; name_ar: string | null; from_kind: string; to_kind: string; source: string; is_active: boolean; block_self?: boolean; block_duplicate?: boolean; block_loop?: boolean; warn_task_source?: boolean; sort_order: number; version: number; link_count: number }[] = [
   { code: 'register_field', name_en: 'Register link field', name_ar: 'حقل ربط سجل', from_kind: 'register_record', to_kind: 'register_record', source: 'register_field', is_active: true, block_self: true, block_duplicate: true, block_loop: false, warn_task_source: true, sort_order: 10, version: 1, link_count: 12 },
 ];
 let entityKinds: { kind: string; name_en: string; name_ar: string | null; module_key: string; has_related: boolean; is_active: boolean; sort_order: number; version: number; href_template: string }[] = [
