@@ -25989,7 +25989,7 @@ export interface components {
             /** @enum {string} */
             group: "sessions" | "rows" | "exports" | "media" | "rates" | "registers";
             /** @enum {string} */
-            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute";
+            unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "registers";
             default: number;
             min: number;
             max: number;
