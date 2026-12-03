@@ -60,6 +60,10 @@ backup are not set up in this mode (run their scripts afterwards).
       ADMIN_EMAIL=admin@example.org ADMIN_PASSWORD='a long password' bash pmis/tools/install/install-ubuntu.sh --unattended
 
 `check-install.sh [https-port]` checks the result: services running, API and web app answer through nginx, every migration applied.
+## Health gate
+After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
+migrations (the level the installer recorded in the database setting `gsdn.migration_level` against the newest migration folder shipped) or the document storage is
+not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
 ## Database backup (pgBackRest, optional, Q196)
 
