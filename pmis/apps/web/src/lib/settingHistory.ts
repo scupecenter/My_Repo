@@ -17,6 +17,7 @@ export const SECTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   'data/reset': ['data_reset.settings'],
   'data/export': ['export.unattended'],
   'data/training': ['ui.training_mode'],
+  'sla/calendar': ['calendar.official_confirmed', 'calendar.tentative_reminder_days'],
   'alerts/policy': ['notifications.policy'],
   'alerts/mail': ['mail.policy', 'mail.notification_kinds', 'mail.retention_days'],
   'alerts/outbound': ['integrations.outbound_enabled'],

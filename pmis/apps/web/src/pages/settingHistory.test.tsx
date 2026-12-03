@@ -43,6 +43,18 @@ describe('Setting history', () => {
     await api.put('/settings/training-mode', { version: (await api.get<{ version: number }>('/settings/training-mode')).version, body: { on: false, text_en: '', text_ar: '', reason: 'Reset after test' } });
   });
 
+  it('the working calendar section shows its audit (SET-PROP-10)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    renderSettings('/admin/settings/sla/calendar');
+    await u.click(await screen.findByTestId('sh-open'));
+    await screen.findByTestId('sh-panel');
+    await u.click(await screen.findByTestId('sh-key-calendar.official_confirmed'));
+    expect((await screen.findAllByTestId('sh-row')).length).toBeGreaterThan(0);
+    await u.click(screen.getByTestId('sh-key-calendar.tentative_reminder_days'));
+    expect((await screen.findAllByTestId('sh-row')).length).toBeGreaterThan(0);
+  });
+
   it('exports the change log as CSV (SET-DEEP-28)', async () => {
     await signIn('pm');
     const u = userEvent.setup();

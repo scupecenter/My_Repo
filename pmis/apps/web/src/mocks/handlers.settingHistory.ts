@@ -15,6 +15,10 @@ type State = { cfg: Cfg; rows: SettingHistoryItem[]; seq: number };
 const states = new WeakMap<Db, State>();
 const ref = (name: string, emp: string): Ref => ({ id: uid(emp), display_name: name, employee_id: emp });
 const seed = (): SettingHistoryItem[] => [
+  { id: 5, at: '2026-11-25T09:00:00Z', action: 'calendar_official_confirmed', setting: 'calendar.official_confirmed', reason: 'Calendar 2026 confirmed for planning', actor: ref('Mock Admin', '1001'),
+    before: { confirmed: false }, after: { confirmed: true }, changes: [{ field: 'confirmed', before: false, after: true }] },
+  { id: 4, at: '2026-11-22T09:00:00Z', action: 'cal_reminder_days_set', setting: 'calendar.tentative_reminder_days', reason: 'Remind earlier before tentative holidays', actor: ref('Mock Admin', '1001'),
+    before: { days: 14 }, after: { days: 21 }, changes: [{ field: 'days', before: 14, after: 21 }] },
   { id: 3, at: '2026-11-20T09:00:00Z', action: 'training_mode_update', setting: 'ui.training_mode', reason: 'Training week for the new site engineers', actor: ref('Mock Admin', '1001'),
     before: { on: true, text_en: 'Practice data', text_ar: 'بيانات تجريبية' }, after: { on: false, text_en: '', text_ar: '' },
     changes: [{ field: 'on', before: true, after: false }, { field: 'text_ar', before: 'بيانات تجريبية', after: '' }, { field: 'text_en', before: 'Practice data', after: '' }] },
