@@ -23,6 +23,7 @@ import { DateInput } from '@/components/DateInput';
 import { MeasureRuleEditor } from "./MeasureRuleEditor";
 import { ruleErrors } from "@/lib/measureRule";
 import { diffWeightSets } from "@/lib/weightDiff";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const CODES: WeightSetCode[] = [
   "project_status",
@@ -384,22 +385,9 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                 <span className="mono w-10 text-xs text-mute">{a.code}</span>
                 {draft ? (
                   <>
-                    <input
-                      className="input min-w-40 flex-1"
-                      aria-label={t("wtSet.name_en")}
-                      data-testid={`weights-name-${a.code}`}
-                      value={a.name_en}
-                      onChange={(e) => setAct(ai, { name_en: e.target.value })}
-                    />
+                    <PlainInput type="text" code="field" value={a.name_en} onChange={(nv) => setAct(ai, { name_en: nv })} extra={{ className: "input min-w-40 flex-1", 'aria-label': t("wtSet.name_en"), testid: `weights-name-${a.code}` }} />
                     <span className="min-w-40 flex-1">
-                      <input
-                        className="input w-full"
-                        dir="rtl"
-                        aria-label={t("wtSet.name_ar")}
-                        data-testid={`weights-name-ar-${a.code}`}
-                        value={a.name_ar ?? ""}
-                        onChange={(e) => setAct(ai, { name_ar: e.target.value })}
-                      />
+                      <PlainInput type="text" code="field" value={a.name_ar ?? ""} onChange={(nv) => setAct(ai, { name_ar: nv })} extra={{ className: "input w-full", dir: "rtl", 'aria-label': t("wtSet.name_ar"), testid: `weights-name-ar-${a.code}` }} />
                       <MissingArabicHint en={a.name_en} ar={a.name_ar} testid={`weights-name-ar-warn-${a.code}`} />
                     </span>
                     <input
@@ -436,38 +424,12 @@ function Editor({ id, pin }: { id: string; pin: () => void }) {
                     >
                       {draft ? (
                         <>
-                          <input
-                            className="input min-w-32 flex-1"
-                            aria-label={t("wtSet.name_en")}
-                            data-testid={`weights-item-name-${it.code}`}
-                            value={it.name_en}
-                            onChange={(e) =>
-                              setItem(ai, ii, { name_en: e.target.value })
-                            }
-                          />
+                          <PlainInput type="text" code="field" value={it.name_en} onChange={(nv) => setItem(ai, ii, { name_en: nv })} extra={{ className: "input min-w-32 flex-1", 'aria-label': t("wtSet.name_en"), testid: `weights-item-name-${it.code}` }} />
                           <span className="min-w-32 flex-1">
-                            <input
-                              className="input w-full"
-                              dir="rtl"
-                              aria-label={t("wtSet.name_ar")}
-                              data-testid={`weights-item-name-ar-${it.code}`}
-                              value={it.name_ar ?? ""}
-                              onChange={(e) =>
-                                setItem(ai, ii, { name_ar: e.target.value })
-                              }
-                            />
+                            <PlainInput type="text" code="field" value={it.name_ar ?? ""} onChange={(nv) => setItem(ai, ii, { name_ar: nv })} extra={{ className: "input w-full", dir: "rtl", 'aria-label': t("wtSet.name_ar"), testid: `weights-item-name-ar-${it.code}` }} />
                             <MissingArabicHint en={it.name_en} ar={it.name_ar} testid={`weights-item-name-ar-warn-${it.code}`} />
                           </span>
-                          <input
-                            className="input w-24"
-                            aria-label={t("wtSet.unit")}
-                            placeholder={t("wtSet.unit")}
-                            data-testid={`weights-item-unit-${it.code}`}
-                            value={it.unit ?? ""}
-                            onChange={(e) =>
-                              setItem(ai, ii, { unit: e.target.value })
-                            }
-                          />
+                          <PlainInput type="text" code="field" value={it.unit ?? ""} onChange={(nv) => setItem(ai, ii, { unit: nv })} extra={{ className: "input w-24", 'aria-label': t("wtSet.unit"), placeholder: t("wtSet.unit"), testid: `weights-item-unit-${it.code}` }} />
                           <MeasureRuleEditor
                             code={it.code}
                             value={it.measure_rule}

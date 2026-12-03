@@ -19,6 +19,7 @@ import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
@@ -197,7 +198,7 @@ function RegisterColumnsOf() {
 
         <div className="overflow-x-auto">
           <div className="mb-2 flex flex-wrap items-end gap-2 text-sm" data-testid="regcols-inline-bar">
-            <label className="flex-1">{t('regcols.inline_reason')}<input className="input w-full" data-testid="regcols-inline-reason" value={inReason} onChange={(e) => setInReason(e.target.value)} /></label>
+            <label className="flex-1">{t('regcols.inline_reason')}<PlainInput type="text" code="regcols-inline-reason" value={inReason} onChange={(nv) => setInReason(nv)} extra={{ className: "input w-full", testid: "regcols-inline-reason" }} /></label>
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
           <table className="w-full text-sm" data-testid="regcols-table">
@@ -297,8 +298,8 @@ function RegisterColumnsOf() {
 
       <FormDialog inline open={dlg?.k === 'section'} onClose={close} testid="section-dialog" title={dlg?.k === 'section' && dlg.s ? t('regcols.rename_section', { name: dlg.s.name_en }) : t('regcols.add_section')} error={err} busy={saveSec.isPending} disabled={!sec.en.trim()}
         onSubmit={(reason) => dlg?.k === 'section' && void run(() => saveSec.mutateAsync({ id: dlg.s?.id, version: dlg.s?.version, name_en: sec.en.trim(), name_ar: sec.ar.trim() || null, reason }), t('regcols.saved'))}>
-        <input className="input" data-testid="section-name-en" aria-label={t('regcols.label_en')} placeholder={t('regcols.label_en')} value={sec.en} onChange={(e) => setSec({ ...sec, en: e.target.value })} />
-        <input className="input" dir="rtl" data-testid="section-name-ar" aria-label={t('regcols.label_ar')} placeholder={t('regcols.label_ar')} value={sec.ar} onChange={(e) => setSec({ ...sec, ar: e.target.value })} />
+        <PlainInput type="text" code="section-name-en" value={sec.en} onChange={(nv) => setSec({ ...sec, en: nv })} extra={{ className: "input", testid: "section-name-en", 'aria-label': t('regcols.label_en'), placeholder: t('regcols.label_en') }} />
+        <PlainInput type="text" code="section-name-ar" value={sec.ar} onChange={(nv) => setSec({ ...sec, ar: nv })} extra={{ className: "input", dir: "rtl", testid: "section-name-ar", 'aria-label': t('regcols.label_ar'), placeholder: t('regcols.label_ar') }} />
       </FormDialog>
 
       <FormDialog inline open={dlg?.k === 'section-del'} onClose={close} testid="section-delete" title={dlg?.k === 'section-del' ? t('regcols.delete_section', { name: dlg.s.name_en }) : ''} error={err} busy={delSec.isPending}
@@ -306,8 +307,8 @@ function RegisterColumnsOf() {
 
       <FormDialog inline open={dlg?.k === 'rename'} onClose={close} testid="register-rename" title={t('regcols.rename_register')} error={err} busy={ren.isPending} disabled={!name.en.trim()}
         onSubmit={(reason) => void run(() => ren.mutateAsync({ version: scr.data?.register.version, name_en: name.en.trim(), name_ar: name.ar.trim() || null, reason }), t('regcols.saved'))}>
-        <input className="input" data-testid="register-name-en" aria-label={t('regcols.label_en')} value={name.en} onChange={(e) => setName({ ...name, en: e.target.value })} />
-        <input className="input" dir="rtl" data-testid="register-name-ar" aria-label={t('regcols.label_ar')} value={name.ar} onChange={(e) => setName({ ...name, ar: e.target.value })} />
+        <PlainInput type="text" code="register-name-en" value={name.en} onChange={(nv) => setName({ ...name, en: nv })} extra={{ className: "input", testid: "register-name-en", 'aria-label': t('regcols.label_en') }} />
+        <PlainInput type="text" code="register-name-ar" value={name.ar} onChange={(nv) => setName({ ...name, ar: nv })} extra={{ className: "input", dir: "rtl", testid: "register-name-ar", 'aria-label': t('regcols.label_ar') }} />
       </FormDialog>
     </section>
   );

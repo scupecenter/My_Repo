@@ -11,6 +11,7 @@ import {
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -206,11 +207,11 @@ export function OutboundSettings() {
             </label>
             <label className="block text-sm">
               {t("outbound.label")}
-              <input className="input mt-1 w-full" data-testid="outbound-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+              <PlainInput type="text" code="outbound-label" value={label} onChange={(nv) => setLabel(nv)} extra={{ className: "input mt-1 w-full", testid: "outbound-label", maxLength: 120 }} />
             </label>
             <label className="block text-sm">
               {kind === "webhook" ? t("outbound.url") : t("outbound.address")}
-              <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-target" value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} />
+              <PlainInput type="text" code="outbound-target" value={target} onChange={(nv) => setTarget(nv)} extra={{ className: "input mt-1 w-full", dir: "ltr", testid: "outbound-target", maxLength: 500 }} />
             </label>
             {kind === "webhook" && (
               <label className="block text-sm">
@@ -245,7 +246,7 @@ export function OutboundSettings() {
               </div>
             )}
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid="outbound-active" checked={active} onChange={(e) => setActive(e.target.checked)} />
+              <PlainInput type="yes_no" code="outbound-active" value={(active) ? 'true' : ''} onChange={(nv) => setActive((nv === 'true'))} extra={{ testid: "outbound-active" }} />
               {t("outbound.active")}
             </label>
           </div>

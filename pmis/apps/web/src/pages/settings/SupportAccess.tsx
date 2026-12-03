@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const RIGHTS = [['templates.edit', 'templates'], ['fields.edit', 'fields'], ['documents.edit', 'documents'], ['warehouse.items.edit', 'warehouse']] as const;
 type Pending = { kind: 'set' } | { kind: 'grant' } | { kind: 'revoke'; id: string } | { kind: 'revoke_all' };
@@ -51,7 +52,7 @@ export function SupportAccess() {
 
       <div className="space-y-2">
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" data-testid="support-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
+          <PlainInput type="yes_no" code="support-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setDraft({ ...v, enabled: (nv === 'true') })} extra={{ className: "mt-1", testid: "support-enabled" }} />
           <span><span className="font-semibold">{t('supportaccess.enable')}</span><span className="block text-xs text-mute">{t('supportaccess.enable_note')}</span></span>
         </label>
         <div className="flex flex-wrap gap-3 text-sm">
@@ -70,15 +71,14 @@ export function SupportAccess() {
             {who
               ? <span className="chip" data-testid="support-who">{who.name} <button type="button" className="ms-1" aria-label={t('common.cancel')} onClick={() => { setWho(null); setSearch(''); }}>×</button></span>
               : <>
-                  <input className="input w-64" data-testid="support-search" placeholder={t('supportaccess.who_ph')} value={search} onChange={(e) => setSearch(e.target.value)} disabled={!cur.enabled} />
+                  <PlainInput type="text" code="support-search" value={search} onChange={(nv) => setSearch(nv)} disabled={!cur.enabled} extra={{ className: "input w-64", testid: "support-search", placeholder: t('supportaccess.who_ph') }} />
                   <ul className="mt-1 max-w-sm">{(picker.data ?? []).map((u) => <li key={u.id}><button type="button" className="btn" data-testid={`support-pick-${u.id}`} onClick={() => setWho({ id: u.id, name: u.display_name })}>{u.display_name}</button></li>)}</ul>
                 </>}
           </div>
           <fieldset>
             <legend>{t('supportaccess.rights')}</legend>
             {RIGHTS.filter(([r]) => cur.modules.length > 0 && r).map(([r, k]) => (
-              <label key={r} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`support-right-${k}`} disabled={!cur.enabled} checked={rights.includes(r)}
-                onChange={(e) => setRights(e.target.checked ? [...rights, r] : rights.filter((x) => x !== r))} />{t(`supportaccess.right_${k}`)}</label>
+              <label key={r} className="me-3 inline-flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(rights.includes(r)) ? 'true' : ''} onChange={(nv) => setRights((nv === 'true') ? [...rights, r] : rights.filter((x) => x !== r))} disabled={!cur.enabled} extra={{ testid: `support-right-${k}` }} />{t(`supportaccess.right_${k}`)}</label>
             ))}
           </fieldset>
           <label>{t('supportaccess.hours')}<input type="number" min={1} max={cur.max_hours} className="input ms-2 w-24" data-testid="support-hours" disabled={!cur.enabled} value={h} onChange={(e) => setHours(Number(e.target.value))} /></label>

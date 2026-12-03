@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useRegisterRules, useSetRegisterRules, type RegisterRules, type RuleSpec } from '@/api/registerRules';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Change = { r: RegisterRules; spec: RuleSpec; value: boolean | string };
 
@@ -46,7 +47,7 @@ export function RegisterRulesPanel() {
             ) : (
               <div key={s.key} className="flex flex-wrap items-center gap-2 text-sm">
                 <span>{label}</span>
-                <input className="input w-28" data-testid={`regrule-${r.register_key}-${s.key}`} aria-label={label} value={text[`${r.register_key}.${s.key}`] ?? String(cur ?? '')} onChange={(e) => setText({ ...text, [`${r.register_key}.${s.key}`]: e.target.value })} />
+                <PlainInput type="text" code="field" value={text[`${r.register_key}.${s.key}`] ?? String(cur ?? '')} onChange={(nv) => setText({ ...text, [`${r.register_key}.${s.key}`]: nv })} extra={{ className: "input w-28", testid: `regrule-${r.register_key}-${s.key}`, 'aria-label': label }} />
                 <button type="button" className="btn" data-testid={`regrule-save-${r.register_key}-${s.key}`} disabled={!(text[`${r.register_key}.${s.key}`] ?? '').trim() || text[`${r.register_key}.${s.key}`] === String(cur ?? '')}
                   onClick={() => setChg({ r, spec: s, value: (text[`${r.register_key}.${s.key}`] ?? '').trim() })}>{t('common.save')}</button>
               </div>

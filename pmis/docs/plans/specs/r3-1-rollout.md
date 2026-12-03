@@ -1,15 +1,12 @@
 # R3-1 rollout: where the shared field library is not yet used (decRC-1)
 
-Derived list, counted on the head of `feat/r3-1-messages-forms` (2026-12-03): every `.tsx` file outside tests, mocks and the library itself that still draws a raw `<input>`, `<select>` or `<textarea>`. The families already converted (E1 register field types and EntityForm, family 5 messages / daily plan / notification preferences / profile, family 6 column dialog and saved views) are not in the list unless they keep controls on purpose.
+Derived list: every `.tsx` file outside tests, mocks and the library that still draws a raw `<input>`, `<select>` or `<textarea>`, counted on the head of this branch (family 3, Settings screens C). Remaining: 254 files, 1126 raw controls.
 
-Totals: 262 files, 1190 raw controls.
+Kept on purpose (not a gap): auth fields (password, email, phone, two-factor), hidden file pickers, controls with extra attributes the library does not carry (min/max/step, refs, role=switch), and selects (owned by DS-4, Package B / Unified Layout). Each conversion PR lists what it left.
 
-## Kept on purpose (not a gap)
-Auth fields (password, email, phone, two-factor), hidden file pickers, and controls whose per-option test ids or custom value mapping the library cannot carry. Each conversion PR lists its own exclusions.
+## Remaining files (raw controls)
 
-## Remaining families (files, raw controls)
-
-### Settings screens (120 files, 677 controls)
+### Settings screens (112 files, 613 controls)
 
 - `pages/settings/AlertRules.tsx`: 43
 - `pages/settings/DocumentLibrary.tsx`: 25
@@ -24,19 +21,15 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/studio/StudioAddColumn.tsx`: 12
 - `pages/settings/studio/StudioForms.tsx`: 12
 - `pages/settings/ExportSchedules.tsx`: 11
-- `pages/settings/SlaRules.tsx`: 11
 - `pages/settings/wf/Conditions.tsx`: 11
 - `pages/settings/GuestAccess.tsx`: 10
 - `pages/settings/Calendar.tsx`: 9
-- `pages/settings/SlaRuleAdmin.tsx`: 9
-- `pages/settings/WeightSets.tsx`: 9
+- `pages/settings/SlaRules.tsx`: 9
 - `pages/settings/CompanyDocumentTypes.tsx`: 8
 - `pages/settings/DailyPlanSettings.tsx`: 8
 - `pages/settings/ExpiryRadar.tsx`: 8
 - `pages/settings/FormTemplates.tsx`: 8
 - `pages/settings/Notifications.tsx`: 8
-- `pages/settings/PmSchedulesSettings.tsx`: 8
-- `pages/settings/TaskSourceRules.tsx`: 8
 - `pages/settings/ApiTokens.tsx`: 7
 - `pages/settings/CompanyOnboardingItems.tsx`: 7
 - `pages/settings/DashboardSettings.tsx`: 7
@@ -45,8 +38,6 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/Imports.tsx`: 7
 - `pages/settings/MapSettings.tsx`: 7
 - `pages/settings/MeasureRuleEditor.tsx`: 7
-- `pages/settings/OutboundSettings.tsx`: 7
-- `pages/settings/ScopeFlags.tsx`: 7
 - `pages/settings/wf/Forms.tsx`: 7
 - `pages/settings/CustomRegisters.tsx`: 6
 - `pages/settings/CustomWidgets.tsx`: 6
@@ -54,9 +45,7 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/FinanceHubSettings.tsx`: 6
 - `pages/settings/Identity.tsx`: 6
 - `pages/settings/MediaSettings.tsx`: 6
-- `pages/settings/RegisterColumns.tsx`: 6
-- `pages/settings/StaffVisibility.tsx`: 6
-- `pages/settings/SupportAccess.tsx`: 6
+- `pages/settings/SlaRuleAdmin.tsx`: 6
 - `pages/settings/studio/StudioColumns.tsx`: 6
 - `pages/settings/studio/StudioReview.tsx`: 6
 - `pages/settings/ContractorRules.tsx`: 5
@@ -65,15 +54,17 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/MailPolicy.tsx`: 5
 - `pages/settings/NewDeviceCode.tsx`: 5
 - `pages/settings/NumberSequences.tsx`: 5
-- `pages/settings/TeamScopeMatch.tsx`: 5
+- `pages/settings/TaskSourceRules.tsx`: 5
 - `pages/settings/DisplaySettings.tsx`: 4
 - `pages/settings/FieldPwaSettings.tsx`: 4
 - `pages/settings/IssueTaskMap.tsx`: 4
 - `pages/settings/LinkFills.tsx`: 4
 - `pages/settings/MatrixSimulate.tsx`: 4
+- `pages/settings/OutboundSettings.tsx`: 4
+- `pages/settings/PmSchedulesSettings.tsx`: 4
 - `pages/settings/RegisterLinksPanel.tsx`: 4
-- `pages/settings/Rules.tsx`: 4
-- `pages/settings/StructurePolicyCard.tsx`: 4
+- `pages/settings/StaffVisibility.tsx`: 4
+- `pages/settings/WeightSets.tsx`: 4
 - `pages/settings/studio/StudioLists.tsx`: 4
 - `pages/settings/AccessExplanation.tsx`: 3
 - `pages/settings/AlertSettings.tsx`: 3
@@ -87,12 +78,9 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/MediaGeoSettings.tsx`: 3
 - `pages/settings/MotionSettings.tsx`: 3
 - `pages/settings/OpenRecordSettings.tsx`: 3
-- `pages/settings/ProgressRag.tsx`: 3
-- `pages/settings/RecycleBin.tsx`: 3
-- `pages/settings/SiteMerge.tsx`: 3
-- `pages/settings/TrainingMode.tsx`: 3
+- `pages/settings/Rules.tsx`: 3
+- `pages/settings/SupportAccess.tsx`: 3
 - `pages/settings/WarrantyDefaultMonths.tsx`: 3
-- `pages/settings/WorkflowStructure.tsx`: 3
 - `pages/settings/CommentThreadsSettings.tsx`: 2
 - `pages/settings/DashCompareAllSettings.tsx`: 2
 - `pages/settings/DashDefaultFilterSettings.tsx`: 2
@@ -104,11 +92,9 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/FinanceBudgets.tsx`: 2
 - `pages/settings/FinanceReadersPanel.tsx`: 2
 - `pages/settings/HealthBands.tsx`: 2
-- `pages/settings/RegisterRulesPanel.tsx`: 2
-- `pages/settings/Retention.tsx`: 2
-- `pages/settings/SecurityLocks.tsx`: 2
-- `pages/settings/SlaTasksPanel.tsx`: 2
-- `pages/settings/TabActivities.tsx`: 2
+- `pages/settings/ProgressRag.tsx`: 2
+- `pages/settings/RecycleBin.tsx`: 2
+- `pages/settings/StructurePolicyCard.tsx`: 2
 - `pages/settings/wf/Dialogs.tsx`: 2
 - `pages/settings/AccessReview.tsx`: 1
 - `pages/settings/ConfigChanges.tsx`: 1
@@ -120,14 +106,17 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `pages/settings/MailKinds.tsx`: 1
 - `pages/settings/OpsLimits.tsx`: 1
 - `pages/settings/PartyTypeMap.tsx`: 1
-- `pages/settings/Passkeys.tsx`: 1
+- `pages/settings/RegisterColumns.tsx`: 1
+- `pages/settings/RegisterRulesPanel.tsx`: 1
 - `pages/settings/RegisterStatePanel.tsx`: 1
-- `pages/settings/SecurityPages.tsx`: 1
 - `pages/settings/SettingsSearch.tsx`: 1
 - `pages/settings/SiteMasterColumns.tsx`: 1
+- `pages/settings/SiteMerge.tsx`: 1
+- `pages/settings/SlaTasksPanel.tsx`: 1
 - `pages/settings/SnapshotSchedule.tsx`: 1
 - `pages/settings/StructureByTemplate.tsx`: 1
 - `pages/settings/ViewLog.tsx`: 1
+- `pages/settings/WorkflowStructure.tsx`: 1
 - `pages/settings/studio/OldVersions.tsx`: 1
 - `pages/settings/studio/Studio.tsx`: 1
 - `pages/settings/studio/StudioClosing.tsx`: 1
@@ -279,6 +268,3 @@ Auth fields (password, email, phone, two-factor), hidden file pickers, and contr
 - `components/TripDots.tsx`: 1
 - `components/WorkflowLocks.tsx`: 1
 - `lib/unsavedGuard.tsx`: 1
-
-## How to read it
-Each later R3-1 family PR takes a group of these files, converts them to the library with payload, validation, limits and test ids unchanged, and removes them from this list in the same PR. The list is the rollout checklist: the rollout is complete when it is empty apart from the kept-on-purpose controls.

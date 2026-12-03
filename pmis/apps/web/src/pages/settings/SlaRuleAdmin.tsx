@@ -6,6 +6,7 @@ import { useWorkflowVersions } from "@/api/workflowEditor";
 import type { WorkflowVersion } from "@/api/types";
 import { errText } from "@/components/FormDialog";
 import { InlineCell } from "@/components/InlineCell";
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** F14: bulk SLA admin, a section of the Settings > SLA rules tab (owner rule: no setting twice). Lists the SLA rules of the current rule set, filters them, and bulk-edits the selected tasks.
  *  Writes go to the DRAFT workflow version through the editor door (one PUT per task, each with the version ETag in If-Match). */
@@ -190,12 +191,7 @@ export function SlaBulkAdmin() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
           {t("sla_admin.filter_task")}
-          <input
-            className="input"
-            data-testid="sla-admin-text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+          <PlainInput type="text" code="sla-admin-text" value={text} onChange={(nv) => setText(nv)} extra={{ className: "input", testid: "sla-admin-text" }} />
         </label>
         <label className="text-sm">
           {t("sla_admin.col_unit")}
@@ -233,7 +229,7 @@ export function SlaBulkAdmin() {
       <div className="flex flex-wrap items-end gap-2 text-sm" data-testid="sla-inline-bar">
         <label className="flex-1">
           {t("sla_admin.inline_reason")}
-          <input className="input w-full" data-testid="sla-inline-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <PlainInput type="text" code="sla-inline-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input w-full", testid: "sla-inline-reason" }} />
         </label>
         <p className="text-xs text-mute">{t(draft ? "sla_admin.inline_hint" : "sla_admin.no_draft")}</p>
       </div>
@@ -350,12 +346,7 @@ export function SlaBulkAdmin() {
           </label>
           <label className="flex-1">
             {t("sla_admin.reason")}
-            <input
-              className="input w-full"
-              data-testid="sla-bulk-reason"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
+            <PlainInput type="text" code="sla-bulk-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input w-full", testid: "sla-bulk-reason" }} />
           </label>
           <button
             type="button"
