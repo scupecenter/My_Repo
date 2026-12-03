@@ -144,6 +144,22 @@ BEGIN
   UPDATE public.time_entries SET minutes = coalesce(minutes, 0) + mins, running = false, updated_at = now() WHERE id = r.id;
 END $$;
 
+-- Read-only totals for the capacity (0666) and cost (0672) reports: hours per person, task and region in a day range. The rows the caller may not read
+-- (own rows; other people need the time.view grant in the region) stay invisible, same rule as the row-level policies.
+CREATE OR REPLACE FUNCTION public.time_totals(p_from date, p_to date)
+RETURNS TABLE (person_id uuid, task_id uuid, region_id integer, minutes integer, billable_minutes integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (public.time_cfg() ->> 'enabled')::boolean THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN QUERY
+    SELECT e.person_id, e.task_id, e.region_id, sum(e.minutes)::int AS minutes, coalesce(sum(e.minutes) FILTER (WHERE e.billable), 0)::int AS billable_minutes
+    FROM public.time_entries e
+    WHERE NOT e.running AND e.minutes IS NOT NULL AND e.day >= p_from AND e.day <= p_to
+      AND (e.person_id = public.app_actor() OR public.time_team_can_read(e.region_id))
+    GROUP BY e.person_id, e.task_id, e.region_id;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.time_week_submit(p_week_start date) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE c jsonb := public.time_cfg(); me uuid := public.app_actor(); st text; n int;
@@ -233,13 +249,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.time_entries, public.timesheet_we
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['time_team_can_read(integer)', 'time_cfg()', 'time_entry_set(uuid, date, integer, text, boolean)', 'time_timer_start(uuid, text)', 'time_timer_stop()', 'time_week_submit(date)', 'time_week_decide(uuid, date, boolean, text)', 'ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
+  FOREACH f IN ARRAY ARRAY['time_team_can_read(integer)', 'time_cfg()', 'time_entry_set(uuid, date, integer, text, boolean)', 'time_timer_start(uuid, text)', 'time_timer_stop()', 'time_totals(date, date)', 'time_week_submit(date)', 'time_week_decide(uuid, date, boolean, text)', 'ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.time_entry_set(uuid, date, integer, text, boolean), public.time_timer_start(uuid, text), public.time_timer_stop(), public.time_week_submit(date), public.time_week_decide(uuid, date, boolean, text), public.time_cfg() TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.time_entry_set(uuid, date, integer, text, boolean), public.time_timer_start(uuid, text), public.time_timer_stop(), public.time_totals(date, date), public.time_week_submit(date), public.time_week_decide(uuid, date, boolean, text), public.time_cfg() TO pmis_app;
     -- time_team_can_read is called by the read policies, which run as the caller, so the app role needs EXECUTE (it only tells the caller about the caller's own grant).
     GRANT EXECUTE ON FUNCTION public.time_team_can_read(integer) TO pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.time_entries, public.timesheet_weeks FROM pmis_app;

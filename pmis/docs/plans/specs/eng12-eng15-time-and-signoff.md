@@ -37,3 +37,6 @@ Migration numbers: scan again above 1443 before writing any.
 
 ## Build status (ENG-12)
 Built in migration 1452: tables time_entries (with the running-timer columns started_at/running) and timesheet_weeks with region RLS; the definer doors time_entry_set, time_timer_start, time_timer_stop, time_week_submit, time_week_decide; the ui.features section time_tracking (default off); the grant time.view; the API (week, entries, timer start/stop, submit, decide, team); the Timesheet page and Settings > Screens > Time tracking; contract 0.15.1452. ENG-15 is not built.
+
+### Hook for the capacity and cost reports
+`public.time_totals(p_from date, p_to date)` (1452, STABLE, EXECUTE to the app role) returns minutes and billable minutes per person, task and region in a day range - the feed the capacity plan (0666) and the budget/cost tracking (0672) read for actual hours. It returns only the rows the caller may already read (own rows; other people need time.view in the region), so the reports inherit the normal visibility rules. No new table; running timers are excluded until stopped.
