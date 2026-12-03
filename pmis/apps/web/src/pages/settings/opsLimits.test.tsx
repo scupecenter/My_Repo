@@ -19,7 +19,7 @@ describe('Settings, Limits', () => {
     expect(screen.getByTestId('oplimits-session_absolute_hours')).toHaveValue('12');
     expect(screen.getByTestId('oplimits-stepup_seconds')).toHaveValue('300');
     expect(screen.getByTestId('oplimits-export_max_rows')).toHaveValue('100000');
-    // 0.15.4013: the per-minute caps (0913) and the custom-register cap (0592) render; the catalogue always returned them
+    // 0.15.4017: the per-minute caps (0913) and the custom-register cap (0592) render; the catalogue always returned them
     expect(screen.getByTestId('oplimits-group-rates')).toBeInTheDocument();
     expect(screen.getByTestId('oplimits-rate_export_per_minute')).toHaveValue('10');
     expect(screen.getByTestId('oplimits-rate_search_per_minute')).toHaveValue('60');

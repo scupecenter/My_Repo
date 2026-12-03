@@ -1,4 +1,4 @@
-# Plan: the per-minute caps render on the Limits screen (contract 0.15.4013, no migration)
+# Plan: the per-minute caps render on the Limits screen (contract 0.15.4017, no migration)
 
 1. Web: the fixed group list of the Limits page gains `rates`; en/ar labels (`group_rates`).
 2. Contract: `OpsLimitItem` key and group enums catch up with the catalogue of 0563, 0571, 0592 and 0913 (`rate.*`, `registers.custom_max`, groups `rates` and `registers`); schema.d.ts the same.
