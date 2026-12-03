@@ -14,7 +14,7 @@ export function edgesInvalid(lower: number, upper: number): boolean {
 }
 
 /**
- * Settings, Dashboard, SPI and CPI wording (contract 0.15.1054): the two band edges and the label and explanation texts of both indexes, English and Arabic.
+ * Settings, Dashboard, SPI and CPI wording (contract 0.15.1051): the two band edges and the label and explanation texts of both indexes, English and Arabic.
  * An empty text means the built-in wording. The setting is `dashboard.index_texts`; own save, reason and audit row.
  */
 export function IndexTexts() {

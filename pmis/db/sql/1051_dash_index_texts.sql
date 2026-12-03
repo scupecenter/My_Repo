@@ -1,4 +1,4 @@
--- 1051_dash_index_texts (contract 0.15.1054): the wording and band edges of the SPI and CPI labels are editable in Settings > Dashboard.
+-- 1051_dash_index_texts (contract 0.15.1051): the wording and band edges of the SPI and CPI labels are editable in Settings > Dashboard.
 -- Mirror: apps/api/prisma/migrations/1051_dash_index_texts/migration.sql (kept byte-identical).
 --
 -- One new setting, dashboard.index_texts: {"lower":0.95,"upper":1.05,"texts_en":{},"texts_ar":{},"version":0}. An empty text means the built-in wording.

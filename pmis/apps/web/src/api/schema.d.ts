@@ -10268,13 +10268,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Band edges and wording of the SPI and CPI labels (0.15.1054)
-         * @description 0.15.1054. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         * Band edges and wording of the SPI and CPI labels (0.15.1051)
+         * @description 0.15.1051. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
          */
         get: operations["getIndexTexts"];
         /**
          * Save the band edges and wording of the SPI and CPI labels (reason, If-Match, audited)
-         * @description 0.15.1054. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
+         * @description 0.15.1051. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
          */
         put: operations["setIndexTexts"];
         post?: never;
@@ -25951,7 +25951,7 @@ export interface components {
         IndexTextMap: {
             [key: string]: string;
         };
-        /** @description 0.15.1054. The setting dashboard.index_texts. */
+        /** @description 0.15.1051. The setting dashboard.index_texts. */
         IndexTexts: components["schemas"]["IndexTextsInput"] & {
             version: number;
             /** Format: date-time */

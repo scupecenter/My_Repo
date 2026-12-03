@@ -185,7 +185,7 @@ export function useSetForecastWindow() {
   });
 }
 
-/** 0.15.1054: the band edges and wording of the SPI and CPI labels. Kept in the setting dashboard.index_texts. */
+/** 0.15.1051: the band edges and wording of the SPI and CPI labels. Kept in the setting dashboard.index_texts. */
 export type IndexTextsSetting = S["IndexTexts"];
 
 export const useIndexTexts = () =>
