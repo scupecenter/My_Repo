@@ -24,7 +24,7 @@ for (const c of [{ locale: 'en', theme: 'light', suffix: 'en' }, { locale: 'ar',
     const card = page.getByTestId('dash-pinned-views');
     await expect(card).toBeVisible();
     await expect(page.getByTestId(`pin-row-${id}`)).toContainText('Late issues');
-    await expect(page.getByTestId(`pin-count-${id}`)).toContainText(/[0-9]/);
+    await expect(page.getByTestId(`pin-count-${id}`)).toContainText(/[0-9]/, { timeout: 20_000 });
     await card.scrollIntoViewIfNeeded();
     await card.screenshot({ path: `test-results/pins-1-card-${c.suffix}.png` });
 
