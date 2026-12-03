@@ -1,6 +1,6 @@
 # [DRAFT-SPEC] Item 4 notification policy (3 PRs)
 
-Source: Ahmed via main (WhatsApp go-ahead 01:24 EET Nov 27 2026: implement the full proposal, settings for everything, professional execution; standing order 7:06 PM: all remaining work as PRs). Approved design relayed by main. Includes Item 7 (event x channel matrix with scheduled do-not-disturb).
+Source: the owner via main (WhatsApp go-ahead 01:24 EET Nov 27 2026: implement the full proposal, settings for everything, professional execution; standing order 7:06 PM: all remaining work as PRs). Approved design relayed by main. Includes Item 7 (event x channel matrix with scheduled do-not-disturb).
 
 ## Agreed requirements
 - One SQL function notify_emit(...). Decision order: master switch, catalogue, recipient eligibility, admin matrix, user prefs/DND/snooze, dedupe, rate cap, write the row, enqueue email/push.
