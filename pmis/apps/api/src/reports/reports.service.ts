@@ -208,7 +208,7 @@ export class ReportsService {
     const rows: Item[] = [];
     let truncated = false;
     let cursor: string | null = null;
-    const q: Record<string, unknown> = { limit: PAGE };
+    const q: Record<string, unknown> = { limit: String(PAGE) };
     if (p.region_id !== undefined) q.region_id = String(p.region_id);
     for (;;) {
       const page: { items: unknown[]; page: { next_cursor: string | null } } = await this.registers.listRecords(auth, def.register, { ...q, ...(cursor ? { cursor } : {}) });
