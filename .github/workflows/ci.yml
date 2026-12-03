@@ -242,6 +242,7 @@ jobs:
         working-directory: pmis
         run: |
           bash tools/release/test-release-notes.sh
+          bash tools/release/test-release-notes-edge.sh
           bash tools/release/release-notes.sh --check
 
       - name: File backup copies the integrity anchors (fake restic)
