@@ -48,7 +48,6 @@ const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'cont
 const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
 const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'acceptance_tests'];
-const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp'];
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
 
 const getMatrix = (api: Api, qs = '') => api.call('get', `/matrix${qs}`);
