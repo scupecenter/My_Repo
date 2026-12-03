@@ -1,0 +1,60 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type ApiError } from './client';
+
+/** Contract 0.15.2150: M4 Attendance (clock-in and clock-out with GPS at the site). The database decides every rule. */
+export interface AttendanceEntry {
+  id: string; user_id: string; display_name?: string; site_id: string; site_code: string | null; task_id: string | null; shift_code: string | null; local_date: string;
+  in_at: string; out_at: string | null; raw_in_at: string; raw_out_at: string | null;
+  in_distance_m: number; in_radius_m: number; in_on_site: boolean; in_accuracy_m: number;
+  out_distance_m: number | null; out_on_site: boolean | null; out_accuracy_m: number | null;
+  approval: 'none' | 'pending' | 'approved' | 'rejected'; adjusted: boolean; open: boolean; minutes?: number | null; late_min?: number;
+}
+export interface AttendanceToday { enabled: boolean; open: AttendanceEntry | null; recent: AttendanceEntry[] }
+export interface AttendanceSite { site_id: string; site_code: string; latitude: number | null; longitude: number | null; has_coords: boolean; radius_m: number; open_tasks: number; can_clock: boolean; reason?: 'no_plan' | 'outside_dates' | null; plan_start?: string | null; plan_end?: string | null }
+export interface AttendanceShift { code: string; start: string; end: string; grace_min?: number; name_en?: string | null; name_ar?: string | null }
+export interface AttendanceConfig {
+  version: number; enabled: boolean; radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site'; off_site_approval: boolean;
+  accuracy_floor_m: number; shifts: AttendanceShift[]; shift_assign: Record<string, string>; holiday_clock_in: 'allow' | 'flag';
+}
+export type AttendanceConfigInput = Partial<Omit<AttendanceConfig, 'version'>>;
+export interface AttendanceDaily {
+  date: string; is_workday: boolean; holiday: string | null; holiday_ar?: string | null; holiday_kind?: string | null; weekend?: boolean; rows: AttendanceEntry[];
+  not_punched?: { user_id: string; display_name: string; shift_code: string }[] | null;
+}
+export interface AttendanceHolidays { year: number; items: { date: string; name: string; name_ar?: string | null; kind?: string | null; tentative: boolean }[] }
+export interface AttendancePosition { site_id?: string; latitude: number; longitude: number; accuracy_m: number }
+
+export const useAttendanceToday = () => useQuery({ queryKey: ['attendance', 'today'], queryFn: () => api.get<AttendanceToday>('/me/attendance') });
+export const useAttendanceSites = (enabled: boolean) => useQuery({ queryKey: ['attendance', 'sites'], enabled, queryFn: () => api.get<{ items: AttendanceSite[] }>('/me/attendance/sites') });
+export const useAttendanceConfig = () => useQuery({ queryKey: ['attendance', 'config'], queryFn: () => api.get<AttendanceConfig>('/admin/attendance/config') });
+export type AttendanceReason = 'pending_decision' | 'out_of_range' | 'missing_clock_out' | 'late' | 'on_absence' | 'on_holiday';
+export interface AttendanceExceptionItem extends AttendanceEntry { reasons: AttendanceReason[] }
+export const useAttendanceExceptions = (from: string, to: string) => useQuery({ queryKey: ['attendance', 'exceptions', from, to], queryFn: () => api.get<{ from: string; to: string; items: AttendanceExceptionItem[] }>('/admin/attendance/exceptions', { query: { from, to } }) });
+export const useAttendanceDaily = (date: string) => useQuery({ queryKey: ['attendance', 'daily', date], queryFn: () => api.get<AttendanceDaily>('/admin/attendance/daily', { query: { date } }) });
+export const useAttendanceHolidays = (year: number) => useQuery({ queryKey: ['attendance', 'holidays', year], queryFn: () => api.get<AttendanceHolidays>('/admin/attendance/holidays', { query: { year: String(year) } }) });
+
+const useInvalidate = () => { const qc = useQueryClient(); return () => { void qc.invalidateQueries({ queryKey: ['attendance'] }); }; };
+export const useClockIn = () => { const inv = useInvalidate(); return useMutation<AttendanceEntry, ApiError, AttendancePosition>({ mutationFn: (body) => api.post('/me/attendance/clock-in', { body }), onSettled: inv }); };
+export const useClockOut = () => { const inv = useInvalidate(); return useMutation<AttendanceEntry, ApiError, AttendancePosition>({ mutationFn: (body) => api.post('/me/attendance/clock-out', { body }), onSettled: inv }); };
+export const useSaveAttendanceConfig = () => {
+  const inv = useInvalidate();
+  return useMutation<AttendanceConfig, ApiError, { version: number; body: AttendanceConfigInput & { reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/admin/attendance/config', { version, body }),
+    onSettled: inv,
+  });
+};
+export const useDecideAttendance = () => {
+  const inv = useInvalidate();
+  return useMutation<AttendanceEntry, ApiError, { id: string; approve: boolean; note: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/admin/attendance/entries/${id}/decide`, { body }),
+    onSettled: inv,
+  });
+};
+export const useAdjustAttendance = () => {
+  const inv = useInvalidate();
+  return useMutation<AttendanceEntry, ApiError, { id: string; in_at?: string; out_at?: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/admin/attendance/entries/${id}/adjust`, { body }),
+    onSettled: inv,
+  });
+};
+export const attendanceCsvUrl = (apiBase: string, month: string) => `${apiBase}/admin/attendance/payroll.csv?month=${encodeURIComponent(month)}`;

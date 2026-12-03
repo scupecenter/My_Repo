@@ -86,6 +86,7 @@ import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
 import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
 import { HubCardsCard } from "./dashboardHubCards";
+import { AttendanceCard } from "./dashboardAttendance";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
@@ -1650,6 +1651,7 @@ export function Dashboard() {
                 </>
               ),
               hub_cards: <HubCardsCard ops={ops.data} />,
+              attendance: <AttendanceCard />,
 
               kpi_disciplines: (
                 <>
