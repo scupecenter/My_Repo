@@ -60,6 +60,7 @@ import { tripoliToday } from "@/lib/today";
 import { cellClass, effectiveLayout, orderedVisible, type TabLayout } from "./dashboardLayout";
 import { DashboardWidgets } from "./dashboardWidgets";
 import { useMyDashboardLayouts } from "@/api/dashboardWidgets";
+import {
   Bar,
   Card,
   Kpi,
@@ -95,6 +96,7 @@ import { GoalsPanel } from "@/components/GoalsPanel";
 import { SavedViews } from "@/components/SavedViews";
 import { UnifiedFilter } from "@/components/UnifiedFilter";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
+import {
   DASH_TABS,
   readRemembered,
   resolveTab,
@@ -3100,15 +3102,14 @@ function orderBlocks(
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
   const w = (code: string) => (wrap ? wrap(code, blocks[code]) : blocks[code]);
   if (!codes.some((c) => half.has(c) || sections[c]))
-    return codes.map((code) => <Fragment key={code}>{w(code)}</Fragment>);
     return codes.map((code) =>
       pinFor ? (
         <div key={code} className="relative">
           {pinFor(code)}
-          {blocks[code]}
+          {w(code)}
         </div>
       ) : (
-        <Fragment key={code}>{blocks[code]}</Fragment>
+        <Fragment key={code}>{w(code)}</Fragment>
       ),
     );
   return [
@@ -3120,11 +3121,9 @@ function orderBlocks(
               {sections[code]}
             </h2>
           )}
-          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
-            {w(code)}
           <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
             {pinFor?.(code)}
-            {blocks[code]}
+            {w(code)}
           </div>
         </Fragment>
       ))}
