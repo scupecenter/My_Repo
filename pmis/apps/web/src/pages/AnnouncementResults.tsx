@@ -7,7 +7,9 @@ import { errText } from '@/components/FormDialog';
 import { PersonTag } from '@/components/PersonTag';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
+type Resp = NonNullable<ReturnType<typeof useAnnouncementResponses>['data']>['pages'][number]['items'][number];
 const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
 
 export function AnnouncementResults() {
@@ -30,6 +32,15 @@ export function AnnouncementResults() {
     ...(aud.groups ?? []).map((g) => ({ key: `g${g.id}`, label: `${t('annNew.groups')}: ${g.name}` })),
     ...(aud.roles ?? []).map((r) => ({ key: `r${r.id}`, label: `${t('annNew.roles')}: ${(ar && r.name_ar) || r.name_en}` })),
     ...(aud.departments ?? []).map((x) => ({ key: `d${x.id}`, label: `${t('annNew.departments')}: ${(ar && x.name_ar) || x.name_en}` })),
+  ];
+  const key = (r: Resp) => r.user.employee_id ?? r.user.id;
+  const dept = (r: Resp) => (r.department ? (ar && r.department.name_ar) || r.department.name_en : '');
+  const cols: StdCol<Resp>[] = [
+    { id: 'person', label: t('ann.col_person'), w: 220, pinned: true, cell: (r) => <PersonTag name={r.user.display_name} employeeId={r.user.employee_id} />, text: (r) => r.user.display_name },
+    { id: 'department', label: t('ann.col_department'), w: 160, cell: (r) => <span className="text-mute">{dept(r) || '—'}</span>, text: dept },
+    { id: 'decision', label: t('ann.decision'), w: 120, cell: (r) => <span className={`chip ${TONE[r.decision]}`} data-testid={`ann-resp-decision-${key(r)}`}>{t(`ann.dec_${r.decision}`)}</span>, text: (r) => t(`ann.dec_${r.decision}`) },
+    { id: 'note', label: t('ann.note'), w: 260, multi: true, cell: (r) => <span className="whitespace-pre-wrap break-words" dir="auto" data-testid={`ann-resp-note-${key(r)}`}>{r.note ?? ''}</span>, text: (r) => r.note ?? '' },
+    { id: 'answered', label: t('ann.answered_at'), w: 160, cell: (r) => <span className="text-mute">{fmtDateTime(r.responded_at, i18n.language)}</span>, text: (r) => fmtDateTime(r.responded_at, i18n.language) },
   ];
   const stat = (k: 'recipients' | 'agree' | 'disagree' | 'pending', n: number) => (
     <div className="card p-3 text-center" data-testid={`ann-stat-${k}`}><div className="text-2xl font-bold">{n}</div><div className="text-sm text-mute">{t(`ann.${k}`)}</div></div>
@@ -56,25 +67,8 @@ export function AnnouncementResults() {
         <span className="flex-1" />
         <button className="btn" data-testid="ann-export" disabled={busy} onClick={() => { setBusy(true); exportAnnouncement(id).then((n) => toast(t('ann.exported', { name: n })), (e) => toast(errText(e, t), 'err')).finally(() => setBusy(false)); }}><Download size={16} />{t('ann.export')}</button>
       </div>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line bg-card2 text-mute"><tr>
-            <th className="p-2 text-start">{t('ann.col_person')}</th><th className="p-2 text-start">{t('ann.col_department')}</th><th className="p-2 text-start">{t('ann.decision')}</th><th className="p-2 text-start">{t('ann.note')}</th><th className="p-2 text-start">{t('ann.answered_at')}</th>
-          </tr></thead>
-          <tbody data-testid="ann-responses">
-            {items.map((r) => (
-              <tr key={r.user.id} className="border-b border-line" data-testid={`ann-resp-${r.user.employee_id ?? r.user.id}`}>
-                <td className="p-2"><PersonTag name={r.user.display_name} employeeId={r.user.employee_id} /></td>
-                <td className="p-2 text-mute">{r.department ? (ar && r.department.name_ar) || r.department.name_en : '—'}</td>
-                <td className="p-2"><span className={`chip ${TONE[r.decision]}`} data-testid={`ann-resp-decision-${r.user.employee_id ?? r.user.id}`}>{t(`ann.dec_${r.decision}`)}</span></td>
-                <td className="p-2" dir="auto"><span className="whitespace-pre-wrap break-words" data-testid={`ann-resp-note-${r.user.employee_id ?? r.user.id}`}>{r.note ?? ''}</span></td>
-                <td className="p-2 text-mute">{fmtDateTime(r.responded_at, i18n.language)}</td>
-              </tr>
-            ))}
-            {rows.isSuccess && !items.length && <tr><td colSpan={5} className="p-6 text-center text-mute" data-testid="ann-resp-empty">{t('ann.no_rows')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<Resp> screen="announcement-responses" testid="ann-resp" cols={cols} rows={items} rowId={(r) => r.user.id} rowTestId={(r) => `ann-resp-${r.user.employee_id ?? r.user.id}`}
+        loading={rows.isLoading} error={rows.isError} onRetry={() => void rows.refetch()} empty={t('ann.no_rows')} exportName="announcement-responses" noun="items" />
       {rows.hasNextPage && <button className="btn" data-testid="ann-more" disabled={rows.isFetchingNextPage} onClick={() => void rows.fetchNextPage()}>{t('ann.more')}</button>}
     </div>
   );

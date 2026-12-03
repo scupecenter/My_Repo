@@ -235,7 +235,7 @@ describe('announcements (sender)', () => {
     await u.click(send);
     await waitFor(() => expect(screen.queryByTestId('ann-new')).toBeNull());
     const row = await screen.findByText('Fire drill');
-    const tr = row.closest('tr')!;
+    const tr = row.closest('[role=row]')!;
     expect(within(tr).getByTestId(/ann-count-.*-recipients/)).toHaveTextContent('8'); // active people of Civil Works: 1210 and 1211 are pending assignment
     expect(within(tr).getByTestId(/ann-count-.*-pending/)).toHaveTextContent('8');
   });
