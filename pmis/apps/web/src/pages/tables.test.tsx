@@ -120,6 +120,22 @@ async function firstCode() {
 }
 
 describe('Task drawer: next/previous with the unsaved guard, and the grid', () => {
+  it('R3-7 step 3: a saved date can be undone once, then the button is gone', async () => {
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    renderApp(<SiteAt />, { route: `/sites/${SITE}` });
+    await u.click(await screen.findByTestId(`grid-open-${A1}`));
+    await screen.findByTestId('task-drawer-body');
+    const before = (screen.getByTestId('drawer-plan-date') as HTMLInputElement).value;
+    expect(screen.queryByTestId('drawer-undo-plan')).toBeNull();
+    fireEvent.change(screen.getByTestId('drawer-plan-date'), { target: { value: '2031-01-02' } });
+    await u.click(screen.getByTestId('drawer-save'));
+    await waitFor(() => expect(screen.getByTestId('drawer-plan-date')).toHaveValue('2031-01-02'));
+    await u.click(await screen.findByTestId('drawer-undo-plan'));
+    await waitFor(() => expect(screen.getByTestId('drawer-plan-date')).toHaveValue(before));
+    await waitFor(() => expect(screen.queryByTestId('drawer-undo-plan')).toBeNull());
+  });
+
   it('walks through the grid list and asks before leaving unsaved input', async () => {
     await signIn('reviewer');
     const u = userEvent.setup();

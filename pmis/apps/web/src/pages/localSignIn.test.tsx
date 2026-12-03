@@ -253,7 +253,7 @@ describe('hybrid mode list', () => {
       'GET /delegations', 'POST /delegations', 'POST /delegations/:id/revoke',
       // contract 0.4.1: Site Register, tasks, approvals
       'GET /sites', 'GET /sites/:id', 'GET /sites/:id/tasks', 'GET /sites/:id/weekly-status-draft',
-      'GET /tasks/:id', 'PATCH /tasks/:id', 'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject',
+      'GET /tasks/:id', 'PATCH /tasks/:id', 'GET /tasks/:id/field-changes', 'POST /tasks/:id/fields/:code/undo', 'POST /tasks/:id/start', 'POST /tasks/:id/submit', 'POST /tasks/:id/review', 'POST /tasks/:id/approve', 'POST /tasks/:id/reject',
       'POST /tasks/:id/claim', 'POST /tasks/:id/release', 'GET /tasks/:id/history', 'GET /tasks/:id/comments', 'POST /tasks/:id/comments',
       'GET /approvals', 'POST /approvals/bulk',
       // contract 0.4.6: the Responsibility Matrix
