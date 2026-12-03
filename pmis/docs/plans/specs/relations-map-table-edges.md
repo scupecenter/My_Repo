@@ -1,6 +1,6 @@
 # Relations map: table links and entity links as edges (gap 9 of the 2026-12-02 review)
 
-Approved by Ahmed 2026-12-02 (Q1). Read only. Migration 3731 (mirror `db/sql/3731_site_relations_table_edges.sql`), contract bullet 0.15.3731 (no change to the `version:` line).
+Read only. Migration 3731 (mirror `db/sql/3731_site_relations_table_edges.sql`), contract bullet 0.15.3731 (no change to the `version:` line).
 
 - Problem: the L8 map of a site drew `register_links` only, so a field typed through `register_table_links` (cluster, company contact, site document, task, gate) or through the `warehouse_item` field type was a value the map could not show or count as broken.
 - What: `site_relations_map(site)` is replaced (every existing edge keeps its fields and gains `kind: 'register'`). A new function `site_relations_table_edges(site)` returns the extra edges: `kind` `table` or `item`, `to` the source key, `to_name_en` / `to_name_ar`, and `rows`, `resolved`, `broken` counted like a register link. A broken value is one the source does not hold, an inactive row, or a row the caller cannot see. Edges with no row at the site are left out.
