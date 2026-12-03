@@ -9,6 +9,7 @@ import {
 } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { PartyPicker } from '@/components/PartyPicker';
 import { IntakeReview } from '@/pages/IntakeReview';
 import { registerErrorMessage } from '@/lib/registerErrors';
 
@@ -175,6 +176,12 @@ function AliasesTab({ kind }: { kind: Exclude<Tab, 'fields' | 'review'> }) {
         <form className="card grid gap-2 p-3 sm:grid-cols-2" data-testid={`tmap-alias-form-${kind}`} onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="text-sm">{t('tmap.acol_value')}<input className="input mt-1 w-full" data-testid="alias-value" value={v.alias} onChange={(e) => setV({ ...v, alias: e.target.value })} /></label>
           <label className="text-sm">{t(`tmap.target_${kind}`)}<input className="input mt-1 w-full" data-testid="alias-target" value={v.target} onChange={(e) => setV({ ...v, target: e.target.value })} /></label>
+          {kind === 'contractor' && (
+            <div className="sm:col-span-2">
+              {/* U-21: the target of a company alias is picked from the parties picker (the name is the target). A person alias keeps the typed email: the picker never returns an email (0.15.4033). */}
+              <PartyPicker id="alias-party-contractor" kinds="company" onPick={(p) => setV({ ...v, target: p.display_name })} />
+            </div>
+          )}
           {kind === 'role' && !v.target && (
             <label className="text-sm">{t('tmap.acol_status')}
               <select className="input mt-1 w-full" data-testid="alias-status" value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}>

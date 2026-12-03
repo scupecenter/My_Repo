@@ -13,7 +13,7 @@ Source: unification proposal U-21 (unification-opportunities-2026-12-02). The ta
 3. Visibility: the three tables and `hidden_fields` are not duplicates, they are the layers of one documented rule (141): for viewer V and field F of employee E, a registry administrator sees all; otherwise F is hidden when E hides it for himself (`hidden_fields`), or V matches a deny entry (`staff_registry_visibility_entries`), else shown when the default (`..._fields.default_visible`) is on or V matches an allow entry. `..._state` is the singleton version (ETag) of the settings. The rule already lives in one function family (`people_staff_sees`, `people_staff_visibility_json`). Folding `hidden_fields` into the entries would change who sees a phone or email, so it is not done: no change.
 
 ## Remaining U-21 work (nothing held)
-- Web: use the picker where a form asks for "a person or a company" and in the alias screens (later step, after #2050 is merged and its contract is on main).
+- Web (built, this branch): a shared `PartyPicker` control over `GET /parties/picker`, adopted in the alias screens (Settings > Template mapping): the target of a company alias is picked from the picker (the name is the target). A person alias keeps the typed email: the picker never returns an email (0.15.4033, the privacy rule above), so no control can fill it. No other form asks for "a person or a company" today: the RMA supplier already picks a party (WH-11, `supplier_party_id`); announcement targets and daily-plan assignees are people only.
 - Nothing to build for the specialization merge or the visibility rule (see 2 and 3).
 
 ## Not changed by this PR
