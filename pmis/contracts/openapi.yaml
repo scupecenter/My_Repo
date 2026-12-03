@@ -8,6 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4813 (2026-12-03): U-20 rest, the holder answer for a list (migration 4813, mirror `db/sql/4813_holders_batch.sql`). Additive, read only. `GET /holders/{kind}?refs=` (`getHolders`), up to 200 ids, the same answer as `getHolder` for each; unknown or invisible ids are left out. No new table or key.
     - 0.15.4386 (2026-12-03): U-20, one "who holds it now, and who acts for them" answer (migration 4386, mirror `db/sql/4386_holder_of.sql`). Additive. `GET /holders/{kind}/{ref}` (`getHolder`) for a task, a register record or a daily plan: the holder, whether they are available today (absence or inactive account), and the person of their oldest effective delegation as cover. Read only. No new table or key.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
@@ -17195,6 +17196,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /holders/{kind}:
+    get:
+      tags: [workflow]
+      operationId: getHolders
+      summary: Who holds each of up to 200 things (0.15.4813)
+      description: |
+        0.15.4813. The answer of `getHolder` for a list, in one call. Unknown or invisible ids are left out of `items`; the caller's region rules apply per id. 400 when `refs` is empty, longer than 200 or not ids.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [task, register_record, daily_plan]}}
+      - {name: refs, in: query, required: true, description: Comma separated ids (1 to 200)., schema: {type: string}}
+      responses:
+        '200':
+          description: The holders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Holder'}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /holders/{kind}/{ref}:
     get:
       tags: [workflow]
