@@ -14,6 +14,7 @@ import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
 import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
+import { useOrderLines, useWarehouseOrders } from '@/api/p4c';
 import { useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useValuation, useSetValuation, useReceive, useSerial, useWhDemand, useWhItems, type QuarantineExitBody } from '@/api/warehouse';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
@@ -442,11 +443,34 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
   const save = useReceive();
   const [type, setType] = useState<'pl' | 'open'>('pl');
   const [docNo, setDocNo] = useState('');
+  const [orderId, setOrderId] = useState('');
   const [lines, setLines] = useState<RLine[]>([{ ...NEW_LINE }]);
   const [err, setErr] = useState<string | null>(null);
+  const orders = useWarehouseOrders(null, true);
+  const orderLines = useOrderLines(orderId || null, !!orderId);
+  // RULE-59: a line whose item is on the named order starts with the order's unit cost (editable).
+  const patchLine = (i: number, p: Partial<RLine>) => setLines((ls) => ls.map((x, j) => {
+    if (j !== i) return x;
+    const n = { ...x, ...p };
+    if (p.item_id && orderLines.data) {
+      const ol = orderLines.data.find((o) => o.item_id === p.item_id);
+      if (ol && ol.unit_cost != null && n.unit_cost === '') n.unit_cost = String(ol.unit_cost);
+    }
+    return n;
+  }));
+  // Lines arriving after the user picked the items still prefill an untouched cost (adjust during render, once per load).
+  const [prefilled, setPrefilled] = useState<typeof orderLines.data>(undefined);
+  if (orderLines.data && orderLines.data !== prefilled) {
+    setPrefilled(orderLines.data);
+    setLines((ls) => ls.map((l) => {
+      if (l.unit_cost !== '') return l;
+      const ol = orderLines.data.find((o) => o.item_id === l.item_id);
+      return ol && ol.unit_cost != null ? { ...l, unit_cost: String(ol.unit_cost) } : l;
+    }));
+  }
   const ok = lines.every((l) => l.item_id && Number(l.qty) > 0 && (l.unit_cost === '' || Number(l.unit_cost) >= 0));
   const submit = () => save.mutate({
-    record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}),
+    record_type: type, ...(docNo.trim() ? { doc_no: docNo.trim() } : {}), ...(orderId ? { procurement_order_id: orderId } : {}),
     lines: lines.map((l) => {
       const sers = l.serials.split('\n').map((x) => x.trim()).filter(Boolean);
       return { item_id: l.item_id, qty: Number(l.qty), ...(costOn && l.unit_cost !== '' ? { unit_cost: Number(l.unit_cost) } : {}), ...(sers.length ? { serials: sers } : {}) };
@@ -464,7 +488,12 @@ function ReceiveDialog({ items, costOn, onClose }: { items: StockLevel[]; costOn
         <label className="block text-sm font-semibold">{t('wh.doc_no')}
           <input className="input mt-1 font-normal" data-testid="wh-rc-docno" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
       </div>
-      {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} onChange={(p) => setLines(lines.map((x, j) => (j === i ? { ...x, ...p } : x)))} />)}
+      <label className="block text-sm font-semibold">{t('wh.rc_order')}
+        <select className="input mt-1 font-normal" data-testid="wh-rc-order" value={orderId} onChange={(e) => setOrderId(e.target.value)}>
+          <option value="">{t('wh.rc_order_none')}</option>
+          {(orders.data ?? []).map((o) => <option key={o.entity_id} value={o.entity_id}>{o.po_wo_no ?? o.pr_no ?? o.entity_id}{o.external_party ? ` — ${o.external_party.name}` : ''}</option>)}
+        </select></label>
+      {lines.map((l, i) => <ReceiptLineFields key={i} idx={i} line={l} items={items} costOn={costOn} onChange={(p) => patchLine(i, p)} />)}
       <button type="button" className="btn" data-testid="wh-rc-add" onClick={() => setLines([...lines, { ...NEW_LINE }])}><Plus size={14} />{t('wh.rc_add_line')}</button>
     </FormDialog>
   );

@@ -703,6 +703,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/issues/risk-options'],
   ['get', '/registers/risks/:entity_id/issues'],
   ['get', '/registers/procurement/:entity_id/receipts'],
+  ['get', '/registers/procurement/:entity_id/lines'],
+  ['put', '/registers/procurement/:entity_id/lines'],
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
   ['get', '/registers/contractor-companies'],

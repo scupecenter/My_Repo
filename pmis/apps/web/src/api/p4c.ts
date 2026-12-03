@@ -164,3 +164,21 @@ export const useRegisterSaveWarnings = (key: string, siteId: string | null | und
     queryFn: () => api.get<{ warnings: SaveWarning[] }>(`/registers/${key}/save-warnings`, { query: { ...(siteId ? { site_id: siteId } : {}), data: json } }).then((r) => r.warnings),
   });
 };
+
+export type OrderLine = S['OrderLine'];
+
+/** GET /registers/procurement/{id}/lines: the lines (qty, unit cost) of an approved order (1630). */
+export const useOrderLines = (entityId: string | null | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ['order-lines', entityId], enabled: enabled && !!entityId,
+    queryFn: () => api.get<{ items: OrderLine[] }>(`/registers/procurement/${entityId}/lines`).then((r) => r.items),
+  });
+
+/** PUT /registers/procurement/{id}/lines: replace the line set (Procurement edit, reason, audited). */
+export function useSaveOrderLines() {
+  const qc = useQueryClient();
+  return useMutation<OrderLine[], ApiError, { entityId: string; lines: { item_id: string; qty: number; unit_cost?: number | null }[]; reason: string }>({
+    mutationFn: ({ entityId, lines, reason }) => api.put<{ items: OrderLine[] }>(`/registers/procurement/${entityId}/lines`, { body: { lines, reason } }).then((r) => r.items),
+    onSuccess: (r, v) => qc.setQueryData(['order-lines', v.entityId], r),
+  });
+}
