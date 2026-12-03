@@ -1042,6 +1042,24 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
+  // M5 (migration 2200; apps/api: mailbox): the per-employee company mailbox and its shared inboxes.
+  ['get', '/mailbox/module'],
+  ['put', '/mailbox/module'],
+  ['get', '/mailbox/account'],
+  ['put', '/mailbox/account'],
+  ['delete', '/mailbox/account'],
+  ['post', '/mailbox/sync'],
+  ['get', '/mailbox/messages'],
+  ['get', '/mailbox/messages/:id'],
+  ['post', '/mailbox/messages/:id/read'],
+  ['post', '/mailbox/send'],
+  ['get', '/mailbox/sync-log'],
+  ['get', '/mailbox/shared'],
+  ['put', '/mailbox/shared'],
+  ['get', '/mailbox/shared/:id/items'],
+  ['post', '/mailbox/shared/:id/items'],
+  ['post', '/mailbox/shared/items/:id/claim'],
+  ['post', '/mailbox/shared/items/:id/done'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
