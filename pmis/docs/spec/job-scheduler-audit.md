@@ -30,6 +30,8 @@ Nothing in this file changes behaviour. It lists every place the API schedules w
 ## Not schedulers (left alone)
 One-off `setTimeout` after a commit in `master-export`, `media-export`, `zip`, `data-reset-archive` and `logs.service` (25 to 50 ms hand-offs), the poll loop in `idempotency.service`, and socket timeouts in `mail/smtp.ts` and `documents/clamav.ts`.
 
+Two cache refreshes that read settings and run no work: `file-limits/file-limits.service.ts` (the `files.limits` values) and `schedules/schedules.service.ts` (the job-hours setting that re-arms the nightly chains). Both use a `setInterval` of their own, write nothing and send nothing. They are not jobs: no `job_runs` row, no registry switch, no lock. Left on their own timers on purpose, so the run screen shows only real work.
+
 ## What the audit shows
 1. Four timer patterns: hourly `setInterval`, daily `setTimeout` chains, fixed-interval `setInterval` from 30 s to 6 h, and one-off start-up timeouts.
 2. The admin registry covers 9 steps of one service. The other 13 timers cannot be switched or listed from Settings.
