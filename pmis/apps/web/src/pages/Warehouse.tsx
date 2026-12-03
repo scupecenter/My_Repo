@@ -1,5 +1,5 @@
 import { Lock, Pencil, Plus } from 'lucide-react';
-import { QueryFallback } from '@/components/States';
+import { QueryError, QueryFallback } from '@/components/States';
 import { EntityRelatedButton } from '@/components/EntityRelated';
 import { ScanButton } from '@/components/ScanButton';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
@@ -464,7 +464,8 @@ function Gaps() {
   const regs = useRegions().data ?? [];
   const admin = isAdmin(useMe(true).data);
   if (q.isLoading) return <QueryFallback queries={[q]} />;
-  if (q.isError || !q.data) return <p role="alert" className="text-lateInk">{t('errors.generic')}</p>;
+  if (q.isError) return <QueryError error={q.error} onRetry={() => void q.refetch()} />;
+  if (!q.data) return null;
   const g = q.data;
   const rn = (id: number) => { const r = regs.find((x) => x.id === id); return (i18n.language === 'ar' && r?.name_ar) || r?.name_en || String(id); };
   return (
