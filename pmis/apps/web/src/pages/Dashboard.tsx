@@ -75,6 +75,7 @@ import { WarehouseStockCard } from "./dashboardStock";
 import { OpsPhaseCard } from "./dashboardPhase";
 import { pareto, paretoOption, PARETO_MARKER, trendOption } from "./dashboardPareto";
 import { PinnedViewsCard } from "./dashboardPins";
+import { CardPinToggle, PinnedCardsCard } from "./dashboardCardPins";
 import { OpsScurveCard } from "./dashboardScurve";
 import { OpsPermitsCard } from "./dashboardPermits";
 import { OpsReadinessCard } from "./dashboardReadiness";
@@ -1599,6 +1600,12 @@ export function Dashboard() {
                   <PinnedViewsCard />
                 </>
               ),
+              pinned_cards: (
+                <>
+                  {/* pin proposal item 6: the caller's pinned dashboard cards, ordered and unpinned here */}
+                  <PinnedCardsCard />
+                </>
+              ),
               ops_scurve: (
                 <>
                   {/* owner approval 2026-11-26, item 2: planned vs actual of the saved weekly snapshots, weekly velocity and the 100% forecast */}
@@ -2942,6 +2949,13 @@ export function Dashboard() {
 
               region_health: <RegionHealthCard d={d} />,
             },
+            (code) =>
+              code === "pinned_cards" ? null : (
+                <CardPinToggle
+                  code={code}
+                  label={((i18n.language === "ar" && dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_ar) || dashSettings.data?.catalogue.cards.find((c) => c.code === code)?.label_en) ?? code}
+                />
+              )
           )}
         </>
       )}
@@ -3028,13 +3042,23 @@ function RegionHealthCard({ d }: { d: Dash }) {
 function orderBlocks(
   layout: TabLayout | undefined,
   blocks: Record<string, ReactNode>,
+  pinFor?: (code: string) => ReactNode,
 ): ReactNode[] {
   const codes = orderedVisible(layout, Object.keys(blocks));
   const half = new Set(layout?.half ?? []);
   const sections = layout?.sections ?? {};
   // DB-R: without half-width cards or section headings the blocks render exactly as before; with them, two columns, a full-width card or a heading spans both
   if (!codes.some((c) => half.has(c) || sections[c]))
-    return codes.map((code) => <Fragment key={code}>{blocks[code]}</Fragment>);
+    return codes.map((code) =>
+      pinFor ? (
+        <div key={code} className="relative">
+          {pinFor(code)}
+          {blocks[code]}
+        </div>
+      ) : (
+        <Fragment key={code}>{blocks[code]}</Fragment>
+      ),
+    );
   return [
     <div key="half-grid" className="grid gap-4 md:grid-cols-2" data-testid="dash-half-grid">
       {codes.map((code) => (
@@ -3044,7 +3068,8 @@ function orderBlocks(
               {sections[code]}
             </h2>
           )}
-          <div className={cellClass(half.has(code))} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+          <div className={`${cellClass(half.has(code))} relative`} data-testid={`dash-cell-${code}`} data-width={half.has(code) ? "half" : "full"}>
+            {pinFor?.(code)}
             {blocks[code]}
           </div>
         </Fragment>
