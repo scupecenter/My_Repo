@@ -215,3 +215,14 @@ export const useIssuesTrend = (weeks = 12, enabled = true) =>
     enabled,
     queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: { weeks } }),
   });
+
+// ---------------------------------------------------------------- 0.15.896: the On-Air board of the regions (N-115), read only
+export type OnAirBoard = S['OnAirBoard'];
+/** The caller's sites regions apply on the server. */
+export const useOnAirBoard = (enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-on-air-board'],
+    staleTime: 60_000,
+    enabled,
+    queryFn: () => api.get<OnAirBoard>('/dashboard/on-air-board'),
+  });
