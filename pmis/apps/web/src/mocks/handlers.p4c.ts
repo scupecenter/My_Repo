@@ -96,6 +96,10 @@ export const p4cHandlers = [
     if (key === 'financial_advances') items.push({ field: 'advance_id', target_register: 'financial_advances', target_record_type: 'advance', same_site: true, enforce: false });
     return HttpResponse.json({ items });
   }),
+  http.get(`${B}/registers/:key/link-suggest/:field`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [] });
+  }),
   http.get(`${B}/registers/:key/link-derive/:field`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ fills: [] });
@@ -103,10 +107,6 @@ export const p4cHandlers = [
   http.get(`${B}/registers/:key/save-warnings`, () => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({ warnings: [] });
-  }),
-  http.get(`${B}/registers/:key/link-suggest/:field`, () => {
-    const g = guard(); if (g) return g;
-    return HttpResponse.json({ items: [] });
   }),
   http.get(`${B}/registers/:key/link-options/:field`, ({ request, params }) => {
     const g = guard(); if (g) return g;

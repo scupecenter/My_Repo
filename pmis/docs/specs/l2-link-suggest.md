@@ -1,6 +1,7 @@
 # L2: suggested links on save
 
 Read only. Migration 1774 (mirror `db/sql/1774_link_suggest.sql`), contract 0.15.1774.
+Read only. Migration 1625 (mirror `db/sql/1625_link_suggest.sql`), contract 0.15.1625.
 
 - What: `register_link_suggest(register, field, site, hint)` and `GET /registers/{key}/link-suggest/{field}`. The record form shows up to 3 proposals while the link is empty; one click fills the field.
 - Mechanism reused: `register_link_options` (candidates, rights, state, type, same-site rule) and the exact-text-first matching order of the duplicate rules; `RecordLinkSelect` (the one generic picker).
