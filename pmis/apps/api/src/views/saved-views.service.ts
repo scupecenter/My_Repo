@@ -35,6 +35,7 @@ const columnsSchema = z.object({
     wrap: z.boolean().optional(),
     zebra: z.boolean().optional(),
     groupbar: z.boolean().optional(),
+    rangeedit: z.boolean().optional(),
   }).strict().optional(),
   // 0.15.590: the person's conditional formatting rules of the view (display only)
   rules: z.array(z.object({

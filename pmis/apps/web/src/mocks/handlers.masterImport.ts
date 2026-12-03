@@ -3,7 +3,7 @@
 // without the Master sheet is refused with `not_a_master`, a file with the hidden _tpl sheet with `is_pmis_template`, and an apply needs a reason and a step-up.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ImportAlias, MasterImportDiff, MasterImportRun, TemplateMappingChange, TemplateTaskField } from '@/api/masterImport';
+import type { ImportAlias, IntakeRow, MasterImportDiff, MasterImportRun, TemplateMappingChange, TemplateTaskField } from '@/api/masterImport';
 import { db, stepUpValid, viewer } from './db';
 import { guard, page, problem, stepUp } from './handlers';
 import { uid } from './ids';
@@ -14,7 +14,7 @@ const applyLater = new Map<string, { reads: number; run: Partial<MasterImportRun
 
 const B = API_BASE;
 
-interface State { runs: MasterImportRun[]; diffs: Record<string, MasterImportDiff[]>; fields: TemplateTaskField[]; aliases: { region: ImportAlias[]; role: ImportAlias[] } }
+interface State { intake: IntakeRow[]; runs: MasterImportRun[]; diffs: Record<string, MasterImportDiff[]>; fields: TemplateTaskField[]; aliases: Record<'region' | 'role' | 'site' | 'contractor' | 'user', ImportAlias[]> }
 const states = new WeakMap<object, State>();
 const now = () => new Date().toISOString();
 
@@ -25,7 +25,7 @@ const seedFields = (): TemplateTaskField[] => [
   { id: 'f-b10-as', task_code: 'B10', field_key: 'actual_start', label: 'Actual Start', field_type: 'date', master_col: 'BL', master_header: 'CW Installation Status / Actual Start Date', read_only: false, is_active: true, scenarios: null, projection: 'earliest' },
   { id: 'f-b7-sub', task_code: 'B7', field_key: 'submitted_date', label: 'CW DN Submitted', field_type: 'date', master_col: 'AT', master_header: 'CW DN / Submitted Date', read_only: true, is_active: true, scenarios: null, projection: null },
 ];
-const alias = (kind: 'region' | 'role', label: string, target: string | null, target_name: string | null, status: 'mapped' | 'ambiguous' | 'unmapped', note: string | null = null): ImportAlias =>
+const alias = (kind: 'region' | 'role' | 'site' | 'contractor' | 'user', label: string, target: string | null, target_name: string | null, status: 'mapped' | 'ambiguous' | 'unmapped', note: string | null = null): ImportAlias =>
   ({ kind, alias: label.toLowerCase(), label, target, target_name, status, is_active: true, note, updated_at: '2026-11-04T08:00:00Z' });
 
 /** 0.14.6: one chunk of the background sends of an applied run (25 rows). */
@@ -53,6 +53,12 @@ function st(): State {
       master_col: null, header: null, field: null, master_value: null, pmis_value: null, kind: 'diff', reason: 'value_differs', applicable: false, resolution: 'open',
       resolution_note: null, resolved_by: null, resolved_at: null, ...o });
     s = {
+      intake: [
+        { id: uid('intake-1'), batch: 'seed', kind: 'site', value: 'Tripoli Central', source: null, decision: 'match', top_score: 95, preselected: true, status: 'pending', target_id: null, decided_at: null, decision_note: null,
+          candidates: [{ target_id: uid('site-1'), code: 'TR-0001', label: 'Tripoli Central', score: 95, reason: 'name' }], created_at: '2026-11-04T08:00:00Z' },
+        { id: uid('intake-2'), batch: 'seed', kind: 'site', value: 'Tripoli Cntrl 2', source: 'plan.xlsx', decision: 'review', top_score: 72, preselected: false, status: 'pending', target_id: null, decided_at: null, decision_note: null,
+          candidates: [{ target_id: uid('site-2'), code: 'TR-0002', label: 'Tripoli Central 2', score: 72, reason: 'similar' }], created_at: '2026-11-04T08:01:00Z' },
+      ],
       runs: [run],
       diffs: { [run.id]: [
         d('diff-1', { master_col: 'AO', header: 'CW Survey & Analysis Report / Actual Date', field: 'B4:actual_date', master_value: '2026-02-03', pmis_value: null, applicable: true }),
@@ -64,6 +70,9 @@ function st(): State {
       aliases: {
         region: [alias('region', 'Tripoli Area', '1', 'Tripoli', 'mapped'), alias('region', 'Benghazi Area', '5', 'Benghazi', 'mapped')],
         role: [alias('role', 'Team Lead (CW)', null, null, 'unmapped', 'proposal: CW Team Lead (awaiting owner approval, Q8)'), alias('role', 'Site Engineer', null, null, 'ambiguous', 'CW or TE is not known (Q8)')],
+        site: [alias('site', 'tripoli central', 'TRP-001', 'Tripoli Central', 'mapped')],
+        contractor: [],
+        user: [],
       },
     };
     states.set(key, s);
@@ -267,13 +276,14 @@ export const masterImportHandlers = [
 
   http.get(`${B}/import-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
-    const kind = new URL(request.url).searchParams.get('kind') === 'role' ? 'role' : 'region';
+    const k = new URL(request.url).searchParams.get('kind') ?? 'region';
+    const kind = (['role', 'site', 'contractor', 'user'].includes(k) ? k : 'region') as keyof State['aliases'];
     return HttpResponse.json({ items: st().aliases[kind], can_edit: isAdmin() });
   }),
   http.put(`${B}/import-aliases`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
-    const b = await request.json() as { kind: 'region' | 'role'; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; reason: string };
+    const b = await request.json() as { kind: keyof State['aliases']; alias: string; label?: string; target?: string | null; status?: 'ambiguous' | 'unmapped'; reason: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason is required.' }] });
     const list = st().aliases[b.kind];
     const key = b.alias.trim().toLowerCase();
@@ -283,4 +293,44 @@ export const masterImportHandlers = [
     if (i >= 0) list[i] = a; else list.push(a);
     return HttpResponse.json(a);
   }),
+
+  http.get(`${B}/import-intake`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
+    const status = new URL(request.url).searchParams.get('status') ?? 'pending';
+    const all = st().intake;
+    const counts: Record<string, number> = {};
+    for (const r of all) counts[r.status] = (counts[r.status] ?? 0) + 1;
+    return HttpResponse.json({ items: all.filter((r) => r.status === status), counts, thresholds: { auto: 90, review: 60, gap: 10 } });
+  }),
+  http.post(`${B}/import-intake/stage`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
+    const b = await request.json() as { kind: IntakeRow['kind']; values: (string | { value: string })[]; batch?: string };
+    let staged = 0, waiting = 0;
+    for (const x of b.values) {
+      const value = (typeof x === 'string' ? x : x.value).trim();
+      if (st().intake.some((r) => r.status === 'pending' && r.kind === b.kind && r.value.toLowerCase() === value.toLowerCase())) { waiting++; continue; }
+      st().intake.push({ id: uid(`intake-${value}`), batch: b.batch ?? 'batch', kind: b.kind, value, source: null, decision: 'none', top_score: null, candidates: [], preselected: false, status: 'pending',
+        target_id: null, decided_at: null, decision_note: null, created_at: now() });
+      staged++;
+    }
+    return HttpResponse.json({ batch: b.batch ?? 'batch', staged, already_known: 0, already_waiting: waiting, skipped: 0 });
+  }),
+  http.post(`${B}/import-intake/decide`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
+    const b = await request.json() as { action: 'accept' | 'reject'; ids?: string[]; reason: string };
+    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required', message: 'A reason is required.' }] });
+    let accepted = 0, rejected = 0;
+    const failed: { id: string; value: string; reason: 'no_candidate' }[] = [];
+    for (const r of st().intake) {
+      if (r.status !== 'pending' || (b.ids ? !b.ids.includes(r.id) : !r.preselected)) continue;
+      if (b.action === 'reject') { r.status = 'rejected'; rejected++; continue; }
+      if (!r.candidates.length) { failed.push({ id: r.id, value: r.value, reason: 'no_candidate' }); continue; }
+      r.status = 'accepted'; r.target_id = r.candidates[0]!.target_id; accepted++;
+    }
+    return HttpResponse.json({ accepted, rejected, conflicts: 0, failed });
+  }),
 ];
+
