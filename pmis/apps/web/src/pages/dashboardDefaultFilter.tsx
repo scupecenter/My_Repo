@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Filter, X } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
+import { Button } from '@/components/ui';
 
 /** DB-P9 (migration 1073): a default filter per user. It is kept in this browser under the user's id (like the personal card layout), never on the server, and never changes what the user may see. */
 export const FILTER_KEYS = ["region_id", "cluster_code", "scenario", "project_phase", "stream", "view", "adv"] as const;
@@ -59,10 +60,10 @@ export function DefaultFilterBar({ user, sp, banner, onClear }: { user: string; 
         </span>
       )}
       {has && !active && (
-        <button type="button" className="btn" data-testid="dash-default-save" title={t("ddf.save_hint")} onClick={() => { saveDefaultFilter(user, cur); rerender(); }}>{t("ddf.save")}</button>
+        <Button type="button" data-testid="dash-default-save" title={t("ddf.save_hint")} onClick={() => { saveDefaultFilter(user, cur); rerender(); }}>{t("ddf.save")}</Button>
       )}
       {saved && (
-        <button type="button" className="btn" data-testid="dash-default-remove" title={t("ddf.remove_hint")} onClick={() => { saveDefaultFilter(user, null); rerender(); }}>{t("ddf.remove")}</button>
+        <Button type="button" data-testid="dash-default-remove" title={t("ddf.remove_hint")} onClick={() => { saveDefaultFilter(user, null); rerender(); }}>{t("ddf.remove")}</Button>
       )}
     </span>
   );
