@@ -6797,7 +6797,11 @@
   "forecastWindow": {
     "title": "Forecast window",
     "note": "How many of the last real weeks the progress curve forecast averages the weekly gain over (2 to 12, default 4). A longer window smooths the forecast, a shorter one follows the recent pace. The forecast is drawn from the saved snapshots when the card opens, so nothing stored is recomputed. Own save, reason and audit row.",
-    "weeks": "Weeks averaged"
+    "weeks": "Weeks averaged",
+    "impact_now": "Now ({{weeks}} weeks): the curve reaches 100% on {{date}}.",
+    "impact_after": "With {{weeks}} weeks: {{date}}.",
+    "impact_diff": "Difference: {{diff}} days.",
+    "impact_none": "no forecast yet"
   },
   "oldVersions": {
     "archived_title": "Deleted versions (archived)",

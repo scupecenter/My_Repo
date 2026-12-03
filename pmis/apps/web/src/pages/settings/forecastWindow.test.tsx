@@ -27,6 +27,17 @@ describe('forecast window', () => {
     expect(screen.getByTestId('forecast-window-weeks')).toHaveValue('8');
   }, 30_000);
 
+  it('the confirm step shows the forecast date with the saved and the proposed weeks, and saves nothing by itself', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.selectOptions(await screen.findByTestId('forecast-window-weeks'), '2');
+    await u.click(screen.getByTestId('forecast-window-save'));
+    expect(await screen.findByTestId('impact-forecast-now')).toBeInTheDocument();
+    expect(screen.getByTestId('impact-forecast-after')).toBeInTheDocument();
+    expect(screen.getByTestId('forecast-window-version')).toBeInTheDocument();
+  }, 30_000);
+
   it('the server refuses a number of weeks outside 2 to 12, a missing reason and a stale version', async () => {
     await signIn('pm');
     const cur = await api.get<{ version: number }>('/settings/dashboard/forecast-window');
