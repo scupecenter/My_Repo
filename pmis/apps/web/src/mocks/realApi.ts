@@ -497,6 +497,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/reminder-days'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  ['get', '/settings/mfa-admins'],
+  ['put', '/settings/mfa-admins'],
   // Contract 0.15.1113: reports to company contacts
   ['get', '/settings/report-contacts'],
   ['put', '/settings/report-contacts'],
