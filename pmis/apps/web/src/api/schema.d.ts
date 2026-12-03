@@ -22858,6 +22858,7 @@ export interface components {
             snag?: boolean;
             issue?: boolean;
             risk?: boolean;
+        };
         /** @description 0.15.1444: ENG-8: which more kinds of dated lines the personal calendar feed carries (Settings > Interface). All off by default. Own rows only. */
         UiCalendarFeed: {
             dlp_end?: boolean;
