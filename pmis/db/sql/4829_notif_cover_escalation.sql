@@ -1,7 +1,6 @@
 -- 4829_notif_cover_escalation (contract 0.15.4829, U-20 callers, step 3): the escalation also reaches the cover of an unavailable owner, first. Mirror: apps/api/prisma/migrations/4829_notif_cover_escalation/migration.sql (kept identical).
 --
--- Today (1008) an unread notice escalates up the owner's manager line (or to a role). When the owner is on leave or inactive, the person they delegated to is not told. Decision (Ahmed
--- via main, 16:01): escalate to BOTH, the cover first and the manager line as now; nobody is dropped. The store is the existing delegations row (the oldest effective user delegation, as
+-- Today (1008) an unread notice escalates up the owner's manager line (or to a role). When the owner is on leave or inactive, the person they delegated to is not told. Design: escalate to BOTH, the cover first and the manager line as now; nobody is dropped. The store is the existing delegations row (the oldest effective user delegation, as
 -- holder_cover_of gives): no new table, no new permission key, no role, no widening.
 --   notif_cover_escalation(now): for each step of the setting 'notifications.escalation' (same kinds and hours as the tick, first step only), one escalation_notice to the cover of the
 --     owner of an unread notice that is older than the step hours, when the owner is unavailable and the cover is in the notice's region scope (wf_user_in_scope). Once per notice and person.
