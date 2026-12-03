@@ -57151,6 +57151,7 @@ export interface operations {
                             site_id: string;
                             site_code: string;
                             name_en: string;
+                            name_ar: string | null;
                             /** Format: date */
                             date: string;
                             late: boolean;

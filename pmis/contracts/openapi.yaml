@@ -22529,12 +22529,13 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [task_id, site_id, site_code, name_en, date, late, holder]
+                      required: [task_id, site_id, site_code, name_en, name_ar, date, late, holder]
                       properties:
                         task_id: {type: string, format: uuid}
                         site_id: {type: string, format: uuid}
                         site_code: {type: string}
                         name_en: {type: string}
+                        name_ar: {type: string, nullable: true}
                         date: {type: string, format: date}
                         late: {type: boolean}
                         holder:

@@ -472,9 +472,9 @@ export class InsightsService {
       conds.push(Prisma.sql`t.planned_date ${Prisma.raw(op)} ${d}::date`);
     }
     const rows = await this.db.tx.$queryRaw<
-      { task_id: string; site_id: string; site_code: string; name_en: string; date: string; holder: string | null; late: boolean }[]
+      { task_id: string; site_id: string; site_code: string; name_en: string; name_ar: string | null; date: string; holder: string | null; late: boolean }[]
     >(Prisma.sql`
-      SELECT t.id::text AS task_id, t.site_id::text AS site_id, s.site_code, td.name_en, to_char(t.planned_date, 'YYYY-MM-DD') AS date,
+      SELECT t.id::text AS task_id, t.site_id::text AS site_id, s.site_code, td.name_en, td.name_ar, to_char(t.planned_date, 'YYYY-MM-DD') AS date,
              t.ball_in_court_user_id::text AS holder,
              coalesce(sla_colour(CASE WHEN t.sla_start_date IS NULL OR r.id IS NULL THEN NULL ELSE cal_workdays_between(t.sla_start_date, cal_today(), r.calendar_id) END,
                                  r.min_working_days, r.max_working_days) = 'red', false) AS late
@@ -492,6 +492,7 @@ export class InsightsService {
         site_id: r.site_id,
         site_code: r.site_code,
         name_en: r.name_en,
+        name_ar: r.name_ar,
         date: r.date,
         late: r.late,
         holder: r.holder ? (refs.get(r.holder) ?? { id: r.holder, display_name: "Unknown", employee_id: null }) : null,

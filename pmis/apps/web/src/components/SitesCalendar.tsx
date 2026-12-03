@@ -11,7 +11,7 @@ import { ErrorState, LoadingSkeleton } from './States';
  * grid; a date changes only through its task). The field is chosen in the Layout panel (`calf` in the URL, kept with the saved views); the first date column is the default.
  */
 export function SitesCalendar({ query }: { query: Record<string, string | undefined> }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [sp] = useSearchParams();
   const sections = useSiteMasterSections();
@@ -34,9 +34,9 @@ export function SitesCalendar({ query }: { query: Record<string, string | undefi
     const people = [...new Set((tq.data ?? []).map((x) => x.holder?.id ?? ''))];
     return (tq.data ?? []).map((x) => ({
       id: x.site_id, date: x.date, late: x.late, tone: people.indexOf(x.holder?.id ?? ''),
-      label: `${x.site_code} ${x.name_en} (${x.holder?.display_name ?? t('teamCal.unclaimed')})`,
+      label: `${x.site_code} ${(i18n.language === 'ar' && x.name_ar) || x.name_en} (${x.holder?.display_name ?? t('teamCal.unclaimed')})`,
     }));
-  }, [tq.data, t]);
+  }, [tq.data, t, i18n.language]);
 
   if (sections.isError || q.isError) return <ErrorState onRetry={() => { void sections.refetch(); void q.refetch(); }} testid="calendar-error" />;
   if (sections.isLoading || q.isLoading) return <LoadingSkeleton testid="calendar-loading" />;
@@ -46,7 +46,7 @@ export function SitesCalendar({ query }: { query: Record<string, string | undefi
       <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" data-testid="sites-calendar-team" checked={team} onChange={(e) => setTeam(e.target.checked)} />{t('teamCal.toggle')}</label>
       {team && tq.isError && <p role="alert" className="mb-2 text-sm" data-testid="sites-calendar-team-error">{t('errors.generic')}</p>}
       {team && <p className="mb-2 text-xs text-mute">{t('teamCal.hint')}</p>}
-      <CalendarGrid testid="sites-calendar" items={team ? teamItems : items} onOpen={(id) => navigate(`/sites/${id}`)} />
+      <CalendarGrid testid="sites-calendar" items={team ? [...teamItems, ...items] : items} onOpen={(id) => navigate(`/sites/${id}`)} />
     </div>
   );
 }
