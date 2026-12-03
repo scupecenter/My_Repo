@@ -72,10 +72,6 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
                          WHERE rr.entity_id = p_id AND rr.is_current AND rr.register_key = p_register LIMIT 1)
   END
 $$;
-GRANT EXECUTE ON FUNCTION custom_link_json(text, text, uuid) TO pmis_definer;
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT EXECUTE ON FUNCTION custom_link_json(text, text, uuid) TO pmis_app; END IF;
-END $$;
 
 -- find a link target by what a person or an import file writes: a Site ID (site), "SITE-ID:TASK-CODE" (task), or the record number in validation.number_field (record).
 -- A uuid is accepted as it is. NULL when nothing, or more than one item, matches. SECURITY INVOKER: only what the caller may read is found.
@@ -101,7 +97,17 @@ BEGIN
   END IF;
   RETURN NULL;
 END $$;
-GRANT EXECUTE ON FUNCTION custom_link_resolve(text, text, text, text) TO pmis_definer;
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN GRANT EXECUTE ON FUNCTION custom_link_resolve(text, text, text, text) TO pmis_app; END IF;
+-- owners and grants, the house pattern: the definer role owns, PUBLIC is shut out, the app role executes.
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['custom_link_json(text, text, uuid)', 'custom_link_resolve(text, text, text, text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    FOREACH f IN ARRAY ARRAY['custom_link_json(text, text, uuid)', 'custom_link_resolve(text, text, text, text)'] LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END LOOP;
+  END IF;
 END $$;
