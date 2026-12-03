@@ -2373,6 +2373,7 @@
     "tab_profiles": "Permission profiles"
   },
   "messages": {
+    "load_more": "Show more conversations",
     "new": "New message",
     "unread": "Unread",
     "unread_only": "Unread only",

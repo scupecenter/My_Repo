@@ -1,5 +1,5 @@
 // Messages, announcements, departments and the direct manager (contract 0.4.0, ADR 0013).
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
 import { usePollMs } from './uiFeatures';
 import type {
@@ -19,9 +19,10 @@ export const useMessageContacts = (enabled = true) => useQuery({ queryKey: ['mes
 
 export const useMessageThreads = (unread: boolean) => {
   const poll = usePollMs().menu;
-  return useQuery({
-    queryKey: ['threads', { unread }], refetchInterval: poll, refetchIntervalInBackground: false,
-    queryFn: () => api.get<ThreadList>('/messages/threads', { query: { unread: unread || undefined, limit: 100 } }),
+  return useInfiniteQuery({
+    queryKey: ['threads', { unread }], refetchInterval: poll, refetchIntervalInBackground: false, initialPageParam: '',
+    queryFn: ({ pageParam }) => api.get<ThreadList>('/messages/threads', { query: { unread: unread || undefined, limit: 100, cursor: pageParam || undefined } }),
+    getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 };
 
@@ -70,9 +71,10 @@ export function useMarkRead() {
     mutationFn: (id) => api.post<void>(`/messages/threads/${id}/read`),
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: ['threads'] });
-      const snaps = qc.getQueriesData<ThreadList>({ queryKey: ['threads'] });
-      const wasUnread = snaps.some(([, d]) => d?.items.some((x) => x.id === id && x.unread));
-      snaps.forEach(([k, d]) => d && qc.setQueryData<ThreadList>(k, { ...d, items: d.items.map((x) => (x.id === id ? { ...x, unread: false } : x)), unread_total: Math.max(0, d.unread_total - (d.items.some((x) => x.id === id && x.unread) ? 1 : 0)) }));
+      const snaps = qc.getQueriesData<InfiniteData<ThreadList>>({ queryKey: ['threads'] });
+      const has = (d: InfiniteData<ThreadList> | undefined) => !!d?.pages.some((pg) => pg.items.some((x) => x.id === id && x.unread));
+      const wasUnread = snaps.some(([, d]) => has(d));
+      snaps.forEach(([k, d]) => d && qc.setQueryData<InfiniteData<ThreadList>>(k, { ...d, pages: d.pages.map((pg, i) => ({ ...pg, items: pg.items.map((x) => (x.id === id ? { ...x, unread: false } : x)), unread_total: i === 0 ? Math.max(0, pg.unread_total - (has(d) ? 1 : 0)) : pg.unread_total })) }));
       const badge = qc.getQueryData<number>(['messages-unread']);
       if (wasUnread && badge !== undefined) qc.setQueryData(['messages-unread'], Math.max(0, badge - 1));
       return { rollback: () => { snaps.forEach(([k, d]) => qc.setQueryData(k, d)); qc.setQueryData(['messages-unread'], badge); } };
