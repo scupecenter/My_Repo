@@ -9,6 +9,7 @@ import { Tip } from '@/components/Tip';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useSettingsPageBar } from './SettingsShell';
 
 const GROUPS = ['sessions', 'rows', 'exports', 'media', 'registers'] as const;
 const id = (key: string): string => key.replace(/\./g, '_');
@@ -19,13 +20,18 @@ const id = (key: string): string => key.replace(/\./g, '_');
  * not stored, so "back to default" is just typing the default (or the button beside the field).
  */
 export function OpsLimits() {
+  const q = useOpsLimits();
+  if (!q.data) return <QueryFallback queries={[q]} testid="oplimits-loading" />;
+  return <OpsLimitsForm data={q.data} />;
+}
+
+function OpsLimitsForm({ data }: { data: NonNullable<ReturnType<typeof useOpsLimits>['data']> }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useOpsLimits(), set = useSetOpsLimits();
+  const set = useSetOpsLimits();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false);
-  if (!q.data) return <QueryFallback queries={[q]} testid="oplimits-loading" />;
-  const cur = q.data;
+  const cur = data;
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const text = (i: OpsLimitItem): string => draft[i.key] ?? String(i.value);
@@ -38,6 +44,8 @@ export function OpsLimits() {
   const values = (): Record<string, number> => Object.fromEntries(cur.items.filter((i) => num(i) !== i.default).map((i) => [i.key, num(i)!]));
   const changed = Object.keys(values()).length;
   const unit = (i: OpsLimitItem): string => t(`oplimits.unit_${i.unit}`);
+  // SL-2: Save and Discard sit in the Settings shell's sticky bar; outside the shell the page keeps its own Save button. The reason dialog, step-up and audit are unchanged.
+  const inShell = useSettingsPageBar({ enabled: !ro, dirty: dirty && !ro, saving: set.isPending, saveDisabled: invalid, saveTestId: 'oplimits-save', onSave: () => setOpen(true), onDiscard: () => setDraft({}) });
   return (
     <section className="card space-y-5 p-4" data-testid="page-ops-limits">
       {/* Decision 11: edited limits that were not saved are asked about before the user leaves (Save asks for the reason) */}
@@ -83,7 +91,7 @@ export function OpsLimits() {
         ? <p className="text-sm text-mute" data-testid="oplimits-readonly">{t('oplimits.readonly')}</p>
         : (
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-accent" data-testid="oplimits-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            {inShell ? null : <button className="btn btn-accent" data-testid="oplimits-save" disabled={!dirty || invalid} onClick={() => setOpen(true)}>{t('common.save')}</button>}
             <button className="btn" data-testid="oplimits-reset-all" onClick={() => setDraft(Object.fromEntries(cur.items.map((i) => [i.key, String(i.default)])))}>{t('oplimits.reset_all')}</button>
           </div>
         )}
