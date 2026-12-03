@@ -1,6 +1,7 @@
 # Small display features (items 16, 14, 3, 4, 1, 7)
 
 Status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (Ahmed's voice).
+Status: in build, one draft PR per feature, stacked in the order below. Owner approval: relayed by main on 2026-11-27 and 2026-11-28 (the owner's voice).
 Customer text: `docs/customer/display-extras.md`. Contract: no path change except item 7 (0.15.597).
 
 ## Shared mechanism
