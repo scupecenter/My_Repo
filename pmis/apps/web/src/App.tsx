@@ -86,6 +86,8 @@ const MailDelivery = lazy(() => import('@/pages/logs/MailDelivery').then((m) => 
 const IntegrityRuns = lazy(() => import('@/pages/logs/IntegrityRuns').then((m) => ({ default: m.IntegrityRuns })));
 const SystemLog = lazy(() => import('@/pages/logs/SystemLog').then((m) => ({ default: m.SystemLog })));
 const SettingsRoutes = lazy(() => import('@/pages/settings/Settings').then((m) => ({ default: m.SettingsRoutes })));
+const CompanyPage = lazy(() => import('@/pages/CompanyPage').then((m) => ({ default: m.CompanyPage })));
+const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) => ({ default: m.ReportBuilderPage })));
 
 /** `/settings/...` is not a route of its own: Settings live under /admin/settings (review item 11), so the short address opens the same page instead of the placeholder. */
 export function SettingsAlias() {
