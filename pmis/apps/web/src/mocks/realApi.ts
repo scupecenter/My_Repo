@@ -289,6 +289,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/link-triggers'],
   ['put', '/settings/link-triggers/:id'],
   ['post', '/settings/link-triggers/:id/preview'],
+  // Contract 0.15.4099 (4099): LNK-S4 opt-in rules.
+  ['get', '/settings/task-block-links'],
+  ['post', '/settings/task-block-links'],
+  ['put', '/settings/task-block-links/:id'],
   ['get', '/me/link-proposals'],
   ['post', '/link-proposals/:id/apply'],
   ['post', '/link-proposals/:id/dismiss'],

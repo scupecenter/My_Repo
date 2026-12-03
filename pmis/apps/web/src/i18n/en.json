@@ -1739,6 +1739,7 @@
     "section_alerts_expiry": "Expiry radar",
     "section_alerts_automation": "Automation centre",
     "section_alerts_rules": "Alert rules",
+    "section_alerts_block_rules": "Task block rules",
     "section_alerts_triggers": "Link triggers",
     "section_documents_media": "Media",
     "section_security_limits": "Limits",
@@ -3950,6 +3951,7 @@
     "kind_open_snags": "Open snags",
     "kind_condition_not_met": "Condition",
     "kind_admin_lock": "Admin lock",
+    "kind_linked_register_pending": "Pending records (rule)",
     "kind_other": "Other"
   },
   "workload": {
@@ -10618,6 +10620,18 @@
     "rule": "rule",
     "nobody": "Nobody holds this level.",
     "fallback": "Who could act through the admin path:"
+  },
+  "taskBlockLinks": {
+    "title": "Task block rules",
+    "intro": "Opt-in. Per register and task code: when the register has records of the site still in entry or approval, the task shows them as an extra reason in what it waits for. Nothing is locked or stopped. Off by default.",
+    "empty": "No rule yet. Add one below; it starts switched off.",
+    "register": "Register",
+    "task_code": "Task code",
+    "reason": "Reason",
+    "enabled": "On",
+    "enabled_help": "Switch the rule on or off. A reason is asked and audited.",
+    "add": "Add rule (off)",
+    "add_help": "Only registers that take part in a declared link are listed."
   },
   "linkTriggers": {
     "title": "Link triggers",

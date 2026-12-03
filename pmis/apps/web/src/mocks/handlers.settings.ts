@@ -2588,6 +2588,30 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/reports/contractors-completeness`, () => { const g = guard(); if (g) return g; return HttpResponse.json(COMPLETENESS); }),
 
+  // ------------------------------------------------------------------ task block rules (0.15.4099, migration 4099): off by default
+  http.get(`${B}/settings/task-block-links`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ rules: TASK_BLOCK_RULES, registers: ['invoices', 'procurement'] });
+  }),
+  http.post(`${B}/settings/task-block-links`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (TASK_BLOCK_RULES.some((x) => x.register_key === b.register_key && x.task_code === b.task_code)) return fields({ path: '/task_code', code: 'duplicate' });
+    const id = `00000000-0000-4000-8000-00000000d${String(TASK_BLOCK_RULES.length + 1).padStart(3, '0')}`;
+    TASK_BLOCK_RULES.push({ id, register_key: String(b.register_key), register_name_en: String(b.register_key), register_name_ar: null, task_code: String(b.task_code), task_name_en: null, enabled: b.enabled === true, rev: 1 });
+    return HttpResponse.json({ id });
+  }),
+  http.put(`${B}/settings/task-block-links/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const x = TASK_BLOCK_RULES.find((r) => r.id === String(params.id));
+    if (!x) return problem(404, 'not_found', 'Not found');
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    x.enabled = b.enabled === true; x.rev += 1;
+    return HttpResponse.json({ id: x.id });
+  }),
+
   // ------------------------------------------------------------------ link triggers (0.15.488, migration 0629): proposals only
   http.get(`${B}/settings/link-triggers`, () => {
     const g = needAdmin(); if (g) return g;
@@ -2850,6 +2874,7 @@ export const settingsHandlers = [
 
 import { SEC_LOG } from './settingsData';
 const SEC_LOG_LEN = () => SEC_LOG.length;
+const TASK_BLOCK_RULES: { id: string; register_key: string; register_name_en: string | null; register_name_ar: string | null; task_code: string; task_name_en: string | null; enabled: boolean; rev: number }[] = [];
 const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; source_field: string; target_field: string; enabled: boolean; rev: number }[] = [];
 const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = [
   { id: '00000000-0000-4000-8000-00000000b001', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a001', target_version: 1, target_code: 'PO-001', target_field: 'delivery_date', before: '2031-01-01', after: '2031-02-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },

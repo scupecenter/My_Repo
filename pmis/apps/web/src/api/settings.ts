@@ -734,6 +734,16 @@ export const useSaveLinkTrigger = () => {
   });
 };
 export const usePreviewLinkTrigger = () => useMutation<LinkTriggerPreview, ApiError, string>({ mutationFn: (id) => api.post(`/settings/link-triggers/${id}/preview`, { body: {} }) });
+export type TaskBlockRule = { id: string; register_key: string; register_name_en: string | null; register_name_ar: string | null; task_code: string; task_name_en: string | null; enabled: boolean; rev: number };
+export type TaskBlockLinksData = { rules: TaskBlockRule[]; registers: string[] };
+export const useTaskBlockLinks = () => useQuery({ queryKey: ['taskBlockLinks'], queryFn: () => api.get<TaskBlockLinksData>('/settings/task-block-links') });
+export const useSaveTaskBlockLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { id: string | null; body: { register_key?: string; task_code?: string; enabled: boolean; reason: string } }>({
+    mutationFn: ({ id, body }) => (id ? api.put(`/settings/task-block-links/${id}`, { body: { enabled: body.enabled, reason: body.reason } }) : api.post('/settings/task-block-links', { body })),
+    onSettled: () => refresh(qc, 'taskBlockLinks'),
+  });
+};
 export const useLinkProposals = (status: 'open' | 'applied' | 'dismissed' | 'all' = 'open') =>
   useQuery({ queryKey: ['linkProposals', status], queryFn: async () => (await api.get<{ items: LinkProposal[] }>('/me/link-proposals', { query: { status } })).items });
 export const useLinkProposalOps = () => {

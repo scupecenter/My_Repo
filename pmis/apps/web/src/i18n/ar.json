@@ -1739,6 +1739,7 @@
     "section_alerts_expiry": "رادار انتهاء الصلاحية",
     "section_alerts_automation": "مركز الأتمتة",
     "section_alerts_rules": "قواعد التنبيه",
+    "section_alerts_block_rules": "قواعد منع المهام",
     "section_alerts_triggers": "مشغلات الروابط",
     "section_documents_media": "الوسائط",
     "section_security_limits": "الحدود",
@@ -3966,6 +3967,7 @@
     "kind_open_snags": "ملاحظات مفتوحة",
     "kind_condition_not_met": "شرط",
     "kind_admin_lock": "قفل إداري",
+    "kind_linked_register_pending": "سجلات معلقة (قاعدة)",
     "kind_other": "آخر"
   },
   "workload": {
@@ -10710,6 +10712,18 @@
     "rule": "القاعدة",
     "nobody": "لا أحد يحمل هذا المستوى.",
     "fallback": "من يستطيع التصرف عبر مسار المسؤول:"
+  },
+  "taskBlockLinks": {
+    "title": "قواعد منع المهام",
+    "intro": "اختياري. لكل سجل ورمز مهمة: إذا كان للسجل بيانات في الموقع ما زالت قيد الإدخال أو الاعتماد، تظهر للمهمة كسبب إضافي لانتظارها. لا شيء يُقفل أو يُوقف. متوقفة افتراضياً.",
+    "empty": "لا توجد قاعدة بعد. أضف واحدة أدناه؛ تبدأ متوقفة.",
+    "register": "السجل",
+    "task_code": "رمز المهمة",
+    "reason": "السبب",
+    "enabled": "مفعلة",
+    "enabled_help": "شغّل القاعدة أو أوقفها. يُطلب سبب ويُسجّل.",
+    "add": "إضافة قاعدة (متوقفة)",
+    "add_help": "تظهر فقط السجلات المشاركة في رابط معلن."
   },
   "linkTriggers": {
     "title": "مشغلات الروابط",
