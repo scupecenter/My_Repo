@@ -192,7 +192,7 @@ export function FinanceHubPage() {
     <div className="space-y-4" data-testid="page-finance-hub">
       <PageHeader title={t('fhub.title')} subtitle={t('fhub.subtitle')} settings="finance_hub" />
       {!anyCard && <EmptyState title={t('fhub.all_hidden')} />}
-      {anyCard && summary.isError && <p role="alert" className="card p-4 text-lateInk" data-testid="fh-error">{errText(summary.error, t)} <button type="button" className="btn ms-2" data-testid="fh-error-retry" onClick={() => void summary.refetch()}>{t('states.retry')}</button>}</p>
+      {anyCard && summary.isError && <p role="alert" className="card p-4 text-lateInk" data-testid="fh-error">{errText(summary.error, t)} <button type="button" className="btn ms-2" data-testid="fh-error-retry" onClick={() => void summary.refetch()}>{t('states.retry')}</button></p>}
       {anyCard && !summary.isError && !s && (w.advances || w.invoices) && <LoadingSkeleton rows={3} />}
       <HubGrid defs={hubDefs} className="grid gap-3 md:grid-cols-2" />
 
