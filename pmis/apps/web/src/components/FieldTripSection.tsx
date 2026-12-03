@@ -8,6 +8,7 @@ import { DateInput } from './DateInput';
 import { PeoplePicker } from './PeoplePicker';
 import { useToast } from './Toast';
 import { TripLetterSheet } from './TripLetterSheet';
+import { fmtNum } from '@/lib/format';
 
 const REASONS: TripReason[] = ['installation', 'handover', 'inspection', 'warranty', 'surprise', 'theft', 'other'];
 
@@ -22,7 +23,7 @@ function OpenItems({ siteId, engineer }: { siteId: string; engineer: UserPickerI
       {open.data.map((it) => (
         <p key={`${it.kind}-${it.entity_id}`} className="text-xs" data-testid={`trip-open-${engineer.id}-${it.kind}`}>
           {t(`trip.open_${it.kind}`, { label: it.label, state: it.state })}
-          {it.amount != null && <span className="mono"> · {new Intl.NumberFormat().format(it.amount)} LYD</span>}
+          {it.amount != null && <span className="mono"> · {fmtNum(it.amount)} LYD</span>}
         </p>
       ))}
       <p className="mt-1 text-xs text-mute">
