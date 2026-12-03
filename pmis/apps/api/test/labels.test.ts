@@ -47,6 +47,14 @@ describe('personal labels', () => {
     expect((await ann.api.call('get', '/labels')).body.items.map((l: { id: string }) => l.id)).not.toContain(id);
     const row = await db.query('SELECT is_active FROM user_labels WHERE id = $1', [id]);
     expect(row.rows[0]).toEqual({ is_active: false });
+    // ENG-9a: tasks and document slots take labels too, and only the owner reads them
+    const lab2 = (await ann.api.call('post', '/labels', { name: `Docs ${TAG}`, colour: 'blue' })).body.id as string;
+    const tk = '5f0d2e0e-7d7e-4c0e-9a77-333333333333';
+    for (const kind of ['task', 'document']) {
+      expect((await ann.api.call('post', `/labels/${lab2}/assign`, { kind, ref_id: tk })).body).toMatchObject({ on: true, kind });
+      expect((await ann.api.call('get', `/labels/links?kind=${kind}`)).body.items).toEqual([{ ref_id: tk, context: null, label_ids: [lab2] }]);
+      expect((await ben.api.call('get', `/labels/links?kind=${kind}`)).body.items).toEqual([]);
+    }
     expect((await ann.api.call('get', '/labels/links?kind=bogus')).status).toBe(422);
   });
 

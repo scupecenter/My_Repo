@@ -63,5 +63,15 @@ describe('personal labels', () => {
     expect(await screen.findByTestId(`labels-company-${company}`)).toBeInTheDocument();
     expect(screen.getByTestId(`labels-item-${item}`)).toBeInTheDocument();
     await api.post(`/labels/${a.id}/archive`);
+  it('ENG-9a: a task and a document slot take a personal label', async () => {
+    await signIn('pm');
+    const a = await api.post<{ id: string }>('/labels', { body: { name: 'Gamma', colour: 'blue' } });
+    const ref = '5f0d2e0e-7d7e-4c0e-9a77-333333333333';
+    for (const kind of ['task', 'document']) {
+      await api.post(`/labels/${a.id}/assign`, { body: { kind, ref_id: ref } });
+      const links = await api.get<{ items: { ref_id: string }[] }>('/labels/links', { query: { kind } });
+      expect(links.items.map((x) => x.ref_id)).toEqual([ref]);
+    }
+    expect(await code(api.get('/labels/links', { query: { kind: 'bogus' } }))).toBe('422:validation_failed');
   });
 });
