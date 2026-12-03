@@ -2,7 +2,7 @@
 -- Additive. No table, no column, no trigger, no setting, no permission key. One STABLE function; it writes nothing.
 -- Why: these settings are validated only when they are saved. Later a field is hidden, a register is retired, a role is removed, and the setting points at nothing
 -- and does nothing, silently. The function lists each such reference with the area, what it points at and the problem. It never returns record data.
--- Families checked: register links (field, label fields), link triggers (source and target field), alert rules (module audience, register key, in-app
+-- Families checked: register links (field, label fields), link triggers (source and target field), link fills (link, source and target field), alert rules (module audience, register key, in-app
 -- register link), SLA end events (register.field), derive rules (registers, link field, source field), duplicate-row policy (register keys), staff registry
 -- visibility entries (user, role, group). Not checkable in the database: the route of an alert rule link (routes live in the web app), the notification
 -- policy and mail kinds (read from their own screens).
@@ -31,6 +31,17 @@ WITH mods AS (
   SELECT 'link_trigger', t.register_key || '.' || t.field_code || ' target ' || t.target_field, 'target_field_missing'
     FROM public.link_triggers t JOIN public.register_links l ON l.register_key = t.register_key AND l.field_code = t.field_code
     WHERE t.enabled AND NOT EXISTS (SELECT 1 FROM f WHERE f.register_key = l.target_register AND f.code = t.target_field)
+  UNION ALL
+  -- link fills (register_link_fills, 0772): the declared link must be live, the source field a field of the register that holds the link, the target field one of the linked register
+  SELECT 'link_fill', x.register_key || '.' || x.link_field || ' link', 'link_missing'
+    FROM public.register_link_fills x WHERE x.is_active AND NOT EXISTS (SELECT 1 FROM public.register_links l WHERE l.register_key = x.register_key AND l.field_code = x.link_field AND l.is_active)
+  UNION ALL
+  SELECT 'link_fill', x.register_key || '.' || x.link_field || ' source ' || x.source_field, 'source_field_missing'
+    FROM public.register_link_fills x WHERE x.is_active AND NOT EXISTS (SELECT 1 FROM f WHERE f.register_key = x.register_key AND f.code = x.source_field)
+  UNION ALL
+  SELECT 'link_fill', x.register_key || '.' || x.link_field || ' target ' || x.target_field, 'target_field_missing'
+    FROM public.register_link_fills x JOIN public.register_links l ON l.register_key = x.register_key AND l.field_code = x.link_field
+    WHERE x.is_active AND NOT EXISTS (SELECT 1 FROM f WHERE f.register_key = l.target_register AND f.code = x.target_field)
   UNION ALL
   -- alert rules (gap 37): the module audience, the register key param and an in-app register link
   SELECT 'alert_rule', r.code, 'audience_module_unknown'
