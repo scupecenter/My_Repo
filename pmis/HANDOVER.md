@@ -305,3 +305,4 @@ There is no fixed list here any more. Open work is in the open pull requests and
 
 - 2026-12-03 (ci: API and Web job timeout 60 minutes (s13n)): CI config only: timeout-minutes raised from 45 to 60 on the API and Web jobs in .github/workflows/ci.yml (the s13n row).
 - 2026-12-04 Settings states batch 13: the column-type conversion panel no longer stays silent when the impact read fails (shared QueryError with retry), and the shared change-log diff swaps its plain error line for the same QueryError with retry.
+- 2026-12-04 Settings states batch 14: the Document Library edit and publish dialogs open with the shared QueryFallback (Loading, or QueryError with retry / 403 / 501) while the document type is read, instead of nothing appearing at all when the read fails.
