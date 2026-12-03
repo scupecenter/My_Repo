@@ -367,7 +367,7 @@ export class RegistersService {
         in_list: f.in_list,
         is_custom: false,
         ...(cur?.format === 'currency' && cur.currency ? { currency: cur.currency } : {}),
-        // 2777: the code of each row comes from another column of the register
+        // 2800: the code of each row comes from another column of the register
         ...(cur?.format === 'currency' && cur.currency_field ? { currency_field: cur.currency_field } : {}),
         ...(f.section ? { section: f.section } : {}),
         ...(f.section_ar ? { section_ar: f.section_ar } : {}),

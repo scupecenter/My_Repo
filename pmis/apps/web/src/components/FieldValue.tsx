@@ -28,7 +28,7 @@ export function relDay(v: string, now: Date): number | null {
   return Math.round((d.getTime() - today.getTime()) / DAY);
 }
 
-export function FieldValue({ f, v, testid, colors = true, row }: { f: RegisterField; v: unknown; testid?: string; /** 2777: the record's data, for a currency column that takes its code from another column */ row?: Record<string, unknown> | null; /** Decision V8 (0.15.573): Display > Value colours off draws the plain text (the stored colour is untouched) */ colors?: boolean }) {
+export function FieldValue({ f, v, testid, colors = true, row }: { f: RegisterField; v: unknown; testid?: string; /** 2800: the record's data, for a currency column that takes its code from another column */ row?: Record<string, unknown> | null; /** Decision V8 (0.15.573): Display > Value colours off draws the plain text (the stored colour is untouched) */ colors?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   if (v === undefined || v === null || v === '') return <>{showValue(f, v, lang, t, undefined, { row })}</>;

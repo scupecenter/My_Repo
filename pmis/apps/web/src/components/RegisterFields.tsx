@@ -112,7 +112,7 @@ export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: {
 }
 
 /** Read-only text of a value (list label, yes/no, person name). `plain` keeps machine-readable numbers (the CSV export): a currency column stays its raw number there. */
-/** 2777: the currency of one amount. A column with `currency_field` takes the code from that column of the same row when it is a listed, active currency; else the fixed code of the column; else the base currency. */
+/** 2800: the currency of one amount. A column with `currency_field` takes the code from that column of the same row when it is a listed, active currency; else the fixed code of the column; else the base currency. */
 export function rowCurrency(f: { currency?: string | null; currency_field?: string | null }, row?: Record<string, unknown> | null): string | undefined {
   const own = f.currency ?? undefined;
   if (!f.currency_field) return own;
