@@ -16417,11 +16417,6 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @description 0.15.731. The API token setting (`security.api_tokens`, migration 0890). */
-        WarehouseBinsSetting: {
-            enabled: boolean;
-            version: number;
-            updated_at?: string | null;
-            updated_by?: string | null;
         ApiTokenSetting: {
             enabled: boolean;
             max_days: number;
@@ -16453,6 +16448,12 @@ export interface components {
             owner?: components["schemas"]["UserRef"] | null;
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
+        };
+        WarehouseBinsSetting: {
+            enabled: boolean;
+            version: number;
+            updated_at?: string | null;
+            updated_by?: string | null;
         };
         LinkFillField: {
             code: string;
