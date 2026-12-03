@@ -1,4 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
@@ -6,7 +7,9 @@ import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { SiteDetail } from '@/api/types';
 import { NavSection } from './NavSection';
-import { clearRecentRecords, recordChanged, siteSignature, togglePinRecord, useRecordMemory, type RecRef } from '@/lib/recordMemory';
+import { usePinList } from '@/api/pins';
+import { parseRecPin, recPinKey } from '@/lib/pinKeys';
+import { clearRecentRecords, recordChanged, setRecordPinned, siteSignature, useRecordMemory, type RecRef } from '@/lib/recordMemory';
 
 /**
  * Item 5: pinned and recent records in the sidebar. The dot means "changed since you last had it open". It reads the same site endpoint as the Site page,
@@ -14,7 +17,22 @@ import { clearRecentRecords, recordChanged, siteSignature, togglePinRecord, useR
  */
 export function SidebarRecords({ activePath, onNavigate, pages }: { activePath: string; onNavigate?: () => void; pages?: ReactNode[] }) {
   const { t } = useTranslation();
-  const m = useRecordMemory();
+  const mem = useRecordMemory();
+  const { pins: pinKeys, setPins, ready } = usePinList();
+  // ENG pin item 2: the pins are the profile's (they follow the person to every device); this browser keeps the name and path of what it has seen. A pin this
+  // browser has not seen yet shows from the live site read, so it never waits for the person to open it here first.
+  const known = new Map([...mem.pins, ...mem.recent].map((r) => [r.id, r] as const));
+  const pinned: RecRef[] = pinKeys.flatMap((k) => { const id = parseRecPin(k); return id ? [known.get(id) ?? { kind: 'site' as const, id, code: '', name: '', path: `/sites/${id}` }] : []; });
+  // the pins this browser had only locally move into the profile once
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!ready || moved.current) return;
+    moved.current = true;
+    const add = mem.pins.map((r) => recPinKey(r.id)).filter((k) => !pinKeys.includes(k));
+    if (add.length) setPins([...pinKeys, ...add]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+  const m = { ...mem, pins: pinned };
   const recent = m.recent.filter((r) => !m.pins.some((p) => p.id === r.id));
   const all = [...m.pins, ...recent];
   const live = useQueries({
@@ -26,7 +44,9 @@ export function SidebarRecords({ activePath, onNavigate, pages }: { activePath: 
     const d = live[i]?.data;
     return !!d && !activePath.startsWith(r.path) && recordChanged(m, r.id, siteSignature(d));
   };
-  const item = (r: RecRef, i: number, pinned: boolean) => {
+  const item = (r0: RecRef, i: number, pinned: boolean) => {
+    const d = live[i]?.data;
+    const r = pinned && !r0.code && d ? { ...r0, code: d.site_code, name: d.name } : r0;
     const dot = changed(r, i);
     return (
       <div key={`${pinned ? 'p' : 'r'}-${r.id}`} className="group flex items-center" data-testid={`rec-${pinned ? 'pin' : 'recent'}-${r.code}`}>
@@ -37,7 +57,7 @@ export function SidebarRecords({ activePath, onNavigate, pages }: { activePath: 
           {dot && <span data-testid={`rec-dot-${r.code}`} className="h-2 w-2 shrink-0 rounded-full bg-accent" role="img" aria-label={t('records.changed')} title={t('records.changed')} />}
         </Link>
         {pinned && (
-          <button type="button" data-testid={`rec-unpin-${r.code}`} aria-label={`${t('records.unpin')}: ${r.code}`} onClick={() => togglePinRecord(r, '')}
+          <button type="button" data-testid={`rec-unpin-${r.code}`} aria-label={`${t('records.unpin')}: ${r.code}`} onClick={() => { setRecordPinned(r, '', false); setPins(pinKeys.filter((k) => k !== recPinKey(r.id))); }}
             className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink"><X size={14} aria-hidden /></button>
         )}
       </div>
