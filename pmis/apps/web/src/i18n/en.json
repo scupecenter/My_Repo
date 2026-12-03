@@ -10727,8 +10727,6 @@
     "kind_data_gaps_help": "Fires weekly for every region that has at least the minimum number of active sites with missing data: a delivery scenario not set, or a task with no actual date that a later task already has. The audience is the module audience, so the reminder reaches the people who work on the sites of that region. Placeholders: {{region}}, {{count}}, {{week}}.",
     "kind_link_orphans": "Links leave records dangling",
     "kind_link_orphans_help": "Fires weekly for every declared register link that has at least the minimum rows (1 when empty) holding an id which is no current record of the target. Leave the register and field empty to check every link. Placeholders: {{register}}, {{field}}, {{target}}, {{count}}.",
-    "min_sites": "Minimum sites",
-
     "kind_sla_breach": "A party is late on its snags (SLA breach)",
     "kind_sla_breach_help": "Fires weekly for every active contractor or supplier that has at least the minimum number of snags past their target date and at least the minimum days late in all (the same rule as the contractor performance view). Leave the party type empty for all. Placeholders: {{party}}, {{type}}, {{snags}}, {{days}}. No amount is ever in the text.",
     "party_type": "Party type",
