@@ -3,7 +3,7 @@
 -- Additive only: no new table, no new function, no grant, no existing object changed. The register framework of 0019 runs the records, the two approval levels, the audit and the views.
 -- Rollout (decRC-1): Applies to: a new register (OFF: enabled = false, switched on in Settings > Registers), its template, Settings lists, Matrix row (empty, the admin names the holders),
 -- nav entry, data-reset part and declared register links (switched on in Settings > Register links). No expiry-radar entry is seeded (the radar accepts only enabled registers; once an admin enables the register, `reply_due_date` can be added in Settings > Alerts > Expiry radar). Does not apply to: any existing register or record.
--- transmittal_no is a plain text field: the per-register auto-numbering (GR-15) fills it when that lands and the admin turns it on for this register; until then it is typed.
+-- transmittal_no is an auto-number column (type of 0955, GR-15): TR-<year>-0001, restarting each year, filled by the system and never typed. An admin changes the prefix, padding, yearly restart and start in Settings > Register columns. The register stays off until an admin switches it on.
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
@@ -31,7 +31,7 @@ INSERT INTO register_definitions (register_key, name_en, name_ar, module_key, ki
 ON CONFLICT (register_key) DO NOTHING;
 
 INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
-  ('transmittals', 'transmittal_no', 'Transmittal No.', 'رقم الإحالة', 'text', false, false, false, NULL, true, 'Transmittal', 10, NULL),
+  ('transmittals', 'transmittal_no', 'Transmittal No.', 'رقم الإحالة', 'text', false, false, true, '{"format": "auto_number", "prefix": "TR-", "pad": 4, "yearly": true, "start": 1}'::jsonb, true, 'Transmittal', 10, NULL),
   ('transmittals', 'subject', 'Subject', 'الموضوع', 'text', true, false, false, NULL, true, 'Transmittal', 20, NULL),
   ('transmittals', 'direction', 'Direction', 'الاتجاه', 'list_code', true, false, false, NULL, true, 'Transmittal', 30, 'TransmittalDirection'),
   ('transmittals', 'party_kind', 'Party Kind', 'نوع الجهة', 'list_code', false, false, false, NULL, true, 'Party', 40, 'TransmittalParty'),

@@ -56,6 +56,17 @@ describe('transmittals register', () => {
     expect((await approveAll(t, rec.id, rec.version)).state).toBe('approved');
   });
 
+  it('numbers each new transmittal TR-<year>-nnnn from the start and refuses a typed number', async () => {
+    await db.query(`UPDATE register_definitions SET enabled = true WHERE register_key = 'transmittals'`);
+    const year = new Date().getFullYear();
+    const a = await createRec(t, OK);
+    const b = await createRec(t, OK);
+    expect(a.data.transmittal_no).toMatch(new RegExp(`^TR-${year}-\\d{4}$`));
+    expect(Number(b.data.transmittal_no.slice(-4))).toBe(Number(a.data.transmittal_no.slice(-4)) + 1);
+    const typed = await t.entry.api.call('post', recPath('transmittals'), { site_id: t.site.id, data: { ...OK, transmittal_no: 'X-1' } });
+    expect(typed.status).toBe(422);
+  });
+
   it('refuses a caller without the module grant', async () => {
     await db.query(`UPDATE register_definitions SET enabled = true WHERE register_key = 'transmittals'`);
     const a = await actor(app, db, { grants: G('sites', 'view'), regions: [5], modules: null });

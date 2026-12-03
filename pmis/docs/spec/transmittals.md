@@ -9,7 +9,7 @@ A telecom delivery project sends and receives documents formally (contractor, op
 - A register `transmittals` of the register framework (0019): records, the two approval levels, steps, audit, views, templates, Matrix row and data reset all come from the framework. Same recipe as GR-4 (1137).
 - Fields: `transmittal_no`, `subject`, `direction`, `party_kind`, `contractor_record_id`, `party_name`, `sent_date`, `status`, `reply_required`, `reply_due_date`, `reply_date`, `reply_ref`, `reply_summary`, links `issue_record_id`, `deliverable_record_id`, `as_built_record_id`, `remark`. Sections: Transmittal, Party, Reply, Links, Remark.
 - Statuses (list `TransmittalStatus`): Sent, Received, Approved, Rejected. Approval of the transmittal record itself uses the register's levels (FR-7 phases extend those levels for every register, so this register follows them).
-- Number: field `transmittal_no`, filled by GR-15 per-register auto-numbering when it lands (generated once, immutable, default off).
+- Number: field `transmittal_no`, an auto-number column (GR-15, migration 0955): `TR-<year>-0001`, restarting each year, generated once on creation, never typed, never changed. An admin can change the prefix, padding, yearly restart and start in Settings > Register columns. The register itself stays off until an admin switches it on.
 - Links to sites: the register is site-scoped. Links to records: declared `register_links` (enforce off). Files: via `file_sources` (FR-4) when it lands; not built here.
 - Reply tracking: dates and reference on the record, and `reply_due_date` as a date field the admin can add to the expiry radar (Settings > Alerts > Expiry radar) once the register is enabled. No radar entry is seeded: the radar accepts only enabled registers.
 
