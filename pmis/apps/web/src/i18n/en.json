@@ -6512,7 +6512,6 @@
     "none_hint": "Performance rows appear once contractors have contracts and activity.",
     "title": "Contractor performance",
     "note": "Worked out automatically from the delay days of the issues, the snags, the quality results, the Procurement orders and the contract end. Nothing is typed. The thresholds are set in Settings, Registers, Contractors.",
-    "none": "No contractor to show.",
     "contractor": "Contractor",
     "delay_days": "Delay days",
     "snags": "Snags",
