@@ -238,6 +238,10 @@ jobs:
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
 
+      - name: OCR measurement tool (fake tesseract)
+        working-directory: pmis
+        run: bash tools/ocr-measure/test-measure.sh
+
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
         run: bash infra/backup/test-files-backup.sh
