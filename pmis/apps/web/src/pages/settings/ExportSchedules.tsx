@@ -94,9 +94,9 @@ export function ExportSchedulesScreen() {
           </label>
           {f.spec?.pack === 'weekly' && (
             <label className="flex items-center gap-2" title={t('exportSchedules.pack_format_hint')}>{t('exportSchedules.pack_format')}
-              <select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
+              <Select className="input" value={f.spec.format ?? 'xlsx'} data-testid="es-pack-format" onChange={(e) => setF({ ...f, spec: { pack: 'weekly', format: e.target.value === 'pdf' ? 'pdf' : 'xlsx' } })}>
                 <option value="xlsx">Excel (xlsx)</option><option value="pdf">PDF</option>
-              </select>
+              </Select>
             </label>
           )}
           {f.spec?.pack !== 'weekly' && <fieldset>
