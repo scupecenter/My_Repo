@@ -1,6 +1,6 @@
 # U-21: Parties (staff, companies, guests)
 
-Source: unification proposal U-21 (unification-opportunities-2026-12-02). Approved by Ahmed; the table merge it names is held for the owner's yes, so this PR is the spec and plan (step 0), docs only.
+Source: unification proposal U-21 (unification-opportunities-2026-12-02). The table merge it names is held for the owner's yes, so this PR is the spec and plan (step 0), docs only.
 
 ## What exists (read on main, 2026-12-03)
 - People: `users`; `staff_registry` (employee_id key, `hidden_fields` of email and phone, and three visibility tables: `staff_registry_visibility_state`, `_fields`, `_entries`, 141); `guest_accounts` (872); `user_invitations`.
