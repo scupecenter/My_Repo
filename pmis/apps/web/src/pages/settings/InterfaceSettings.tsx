@@ -6,6 +6,7 @@ import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatu
 import { Avatar } from '@/components/Avatar';
 import { DisplayExtrasCard } from '@/components/DisplayExtrasCard';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
@@ -32,6 +33,7 @@ export function InterfaceSettings() {
   const [gadgets, setGadgets] = useNavGadgets();
   const [f, setF] = useState<UiFeatures | null>(null);
   const [open, setOpen] = useState(false);
+  const [demo, setDemo] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="ui-settings-error">{errText(q.error, t)}</p>;
@@ -136,6 +138,28 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-confirm">
+        <div>
+          <h2 className="font-bold">{t('ui.confirm_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.confirm_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-confirm-enabled" checked={v.confirm_delete.enabled} onChange={(e) => set('confirm_delete', { enabled: e.target.checked })} />{t('ui.confirm_enabled')}</label>
+        <div className="grid gap-1 sm:grid-cols-2">
+          {(['registers', 'plans', 'personal', 'field', 'lists'] as const).map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm" title={t(`ui.confirm_${k}_hint`)}><input type="checkbox" disabled={!can || !v.confirm_delete.enabled} data-testid={`ui-confirm-${k}`} checked={v.confirm_delete[k]} onChange={(e) => set('confirm_delete', { [k]: e.target.checked })} />{t(`ui.confirm_${k}`)}</label>
+          ))}
+        </div>
+        <label className="block text-sm font-semibold" title={t('ui.confirm_countdown_hint')}>{t('ui.confirm_countdown')}
+          <input type="number" min={0} max={30} disabled={!can || !v.confirm_delete.enabled} className="input mt-1 w-28 font-normal" data-testid="ui-confirm-countdown" value={v.confirm_delete.countdown_seconds}
+            onChange={(e) => set('confirm_delete', { countdown_seconds: e.target.value === '' ? 0 : Number(e.target.value) })} />
+          <span className="block text-xs font-normal text-mute">{t('rules.range', { min: 0, max: 30 })}</span>
+          <FieldErr errs={errs} path="/sections/confirm_delete/countdown_seconds" />
+        </label>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button type="button" className="btn" data-testid="ui-confirm-preview" onClick={() => setDemo(true)}>{t('ui.confirm_preview')}</button>
+        </div>
+        <FieldErr errs={errs} path="/sections/confirm_delete" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
         <div>
           <h2 className="font-bold">{t('ui.dd_title')}</h2>
@@ -228,6 +252,7 @@ export function InterfaceSettings() {
         </div>
       ) : <p className="text-sm text-mute" data-testid="ui-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
+        <ConfirmDialog open={demo} highRisk seconds={v.confirm_delete.countdown_seconds} title={t('ui.confirm_title')} confirmLabel={t('confirm.ok')} onConfirm={() => setDemo(false)} onCancel={() => setDemo(false)} testid="ui-confirm-demo">{t('ui.confirm_preview_body')}</ConfirmDialog>
         <FormDialog open onClose={() => setOpen(false)} testid="ui-dialog" title={t('ui.settings_title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
