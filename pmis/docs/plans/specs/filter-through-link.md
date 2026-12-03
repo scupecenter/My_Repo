@@ -8,7 +8,8 @@ Example: Invoices filtered by the state or contractor of the order they link to.
 ## How it is safe
 - The condition is compiled by the same compiler as every other field: the expression is built here from fixed SQL, the codes are bound parameters, values are bound parameters. No new operator.
 - The value is read from the current linked record (`is_current`, matched by entity id) with the caller's own row security, so a linked record the caller may not read gives an empty value and matches nothing.
-- A link is offered only when the caller has the view right on the target register's module.
+- A link is offered only to a System Admin who also has the view right on the target register's module. Other users do not see the `lk_` group; widening it later is one condition in the catalog query.
+- A saved view that uses an `lk_` field whose link was switched off or removed answers `unknown_field` (422) like any removed field; nothing is dropped silently.
 - Hidden or inactive fields, and fields not marked filterable, are not offered. Reads through `reg_data_for`, the same projection as list and export, so derived columns are included and read only.
 - One hop only. No link of a link.
 

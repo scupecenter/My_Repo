@@ -689,11 +689,12 @@ export class FilterCatalogService {
     // links review gap 4: one hop through a declared register link. A field of the linked record (`lk_<link field>__<target field>`) filters this
     // register's records by what the record they point at says. Read only: the value is read from the current linked record under the caller's own row
     // security, so a linked record the caller may not read gives an empty value. Only registers the caller may view, filterable active fields, and caps.
+    // Offered to a System Admin only (decision for this feature; widening it later is a change of this one condition).
     const links = await this.db.tx.$queryRaw<{ field_code: string; target_register: string; flabel_en: string | null; flabel_ar: string | null; tname_en: string; tname_ar: string | null }[]>`
       SELECT l.field_code, l.target_register, f.label_en AS flabel_en, f.label_ar AS flabel_ar, d.name_en AS tname_en, d.name_ar AS tname_ar
       FROM register_links l JOIN register_definitions d ON d.register_key = l.target_register AND d.is_active
       JOIN register_fields f ON f.register_key = l.register_key AND f.code = l.field_code AND f.is_active
-      WHERE l.register_key = ${key} AND l.is_active AND app_has_permission(app_actor(), d.module_key, 'view'::"PermissionAction")
+      WHERE l.register_key = ${key} AND l.is_active AND app_user_is_system_admin(app_actor()) AND app_has_permission(app_actor(), d.module_key, 'view'::"PermissionAction")
       ORDER BY l.sort_order, l.field_code LIMIT 5`;
     for (const l of links) {
       const tf = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; field_type: string }[]>`
