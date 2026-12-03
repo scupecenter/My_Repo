@@ -9,3 +9,7 @@ Audit finding (dashboard widgets): the L4 ops card counted open risks and issues
 - Mock dashboard settings carry both keys; EN/AR labels and notes; schema.d.ts regenerated from the contract.
 - Tests: `dashboard-ops.rules.test.ts` gains both-threshold cases (29 tests pass locally, vitest 2). DB-backed suite (`f20-dashboard-settings.test.ts`) and web suite: CI.
 - Stacked on migration 2774 (branch feat/template-blank-rows). No table, permission key or role change.
+
+# Follow-up: register board record cap as an Ops limit (migration 2776)
+
+Audit finding (register forms): `ALL_CAP = 2000` in the web Register page decided how many records the board, map, gallery, timeline, feed and matrix layouts load before the screen says the view is partial. Now `register.board_max_rows` (default 2000, 100 to 50000) in Settings > Security > Limits, read by the page from the new `GET /registers/limits` (any signed-in person, read only; the N-038 `GET /import-batches/limits` pattern). `ALL_CAP` stays as the default until the limits answer. Stacked on migration 2775.

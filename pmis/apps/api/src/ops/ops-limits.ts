@@ -31,6 +31,8 @@ export const OPS_LIMIT_DEFAULTS = {
   'export.download_days': 7,
   // 2774: the blank validated rows below the pre-filled ones of a generated register template
   'template.blank_rows': 300,
+  // 2776: the most records the board-style layouts of a register load
+  'register.board_max_rows': 2000,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
