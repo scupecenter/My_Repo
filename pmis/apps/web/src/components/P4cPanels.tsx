@@ -1,7 +1,7 @@
 import { CheckCircle2, Clock, Eye } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
+import { useIssueRisks, useRiskIssues, useDismantleOrders, useDismantleRns, useOrderReceipts, useWarehouseOrders, useAdvanceOptions, useInvoiceSuppliers, useRegisterLinkOptions, useRegisterLinkSuggest, useHlcLegacyMigration, useSetHlcPurchaseRequests, type HlcLegacyMigration } from '@/api/p4c';
 import type { RegisterRecord } from '@/api/types';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { PlainInput } from './fieldTypeLibrary';
@@ -280,8 +280,8 @@ export function HlcLegacyDialog({ open, onClose }: { open: boolean; onClose: () 
 }
 
 /** D60: the generic picker of a declared link (table register_links): any field that names a record of another register, without a hand-coded picker. */
-export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, editable, invalid, targetLabel }: {
-  registerKey: string; field: string; siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean; targetLabel?: string;
+export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, editable, invalid, targetLabel, hint: typedHint }: {
+  registerKey: string; field: string; siteId: string | null | undefined; value: unknown; onChange: (v: string | null) => void; editable: boolean; invalid?: boolean; targetLabel?: string; hint?: string;
 }) {
   const { t } = useTranslation();
   const hint = t(`p4c.link_hint_${field}`, { defaultValue: '' });
@@ -289,6 +289,9 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
   const items = q.data ?? [];
   const cur = typeof value === 'string' ? value : '';
   const chosen = items.find((i) => i.entity_id === cur);
+  // L2: while the link is empty, propose the closest records (same number, then same site); one click fills the field, nothing is saved by itself
+  const sug = useRegisterLinkSuggest(registerKey, field, siteId, typedHint ?? '', editable && cur === '' && (!!siteId || !!typedHint));
+  const suggestions = cur === '' ? (sug.data ?? []) : [];
   return (
     <div data-testid={`reg-link-select-${field}`}>
       {editable
@@ -296,6 +299,14 @@ export function RecordLinkSelect({ registerKey, field, siteId, value, onChange, 
           <PlainInput type="list" code="p4c" value={cur} onChange={(v) => onChange(v || null)} extra={{ id: `reg-field-${field}`, className: 'input', 'aria-invalid': invalid || undefined }} options={[{ value: '', label: t('p4c.link_none', { target: targetLabel ?? '' }) }, ...items.map((i) => ({ value: i.entity_id, label: i.label })), ...(cur && !chosen ? [{ value: cur, label: cur.slice(0, 8) }] : [])]} />
         )
         : <div className="font-semibold" data-testid={`reg-view-${field}`}>{chosen ? chosen.label : cur ? cur.slice(0, 8) : '—'}</div>}
+      {editable && suggestions.length > 0 && (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid={`reg-link-suggest-${field}`}>
+          <span className="text-mute">{t('p4c.link_suggested')}</span>
+          {suggestions.map((s) => (
+            <button key={s.entity_id} type="button" className="chip underline" data-testid={`reg-link-suggest-use-${s.entity_id}`} title={t(`p4c.link_suggest_${s.reason}`)} onClick={() => onChange(s.entity_id)}>{s.label}</button>
+          ))}
+        </div>
+      )}
       {hint !== '' && <p className="text-sm text-mute">{hint}</p>}
     </div>
   );

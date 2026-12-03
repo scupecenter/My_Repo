@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KeyboardEvent, ReactElement, Ref } from 'react';
+import type { ReactElement } from 'react';
 import { usePicker } from '@/api/sites';
 import type { RegisterField } from '@/api/types';
 import { DATE_MAX, DATE_MIN } from '@/lib/registerForms';
@@ -10,6 +11,7 @@ import { ScanButton } from './ScanButton';
 
 /** E1: the one field-type library. Each contract field type has one input here and one read-only text (showValue); the register drawer, the grid cell editor, bulk set and the column settings all render through it. A new type is added in this file only. */
 export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; raw?: boolean; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
+export type InputProps = { field: RegisterField; value: unknown; onChange: (v: unknown) => void; ctx?: FieldCtx; id: string; ro?: boolean; common: Record<string, unknown>; t: ReturnType<typeof useTranslation>['t']; i18n: ReturnType<typeof useTranslation>['i18n'] };
 
 export type Person = { id: string; display_name: string; employee_id?: string | null };
 
@@ -43,6 +45,8 @@ const FIELD_INPUTS: Record<string, (p: InputProps) => ReactElement> = {
   number: (p: InputProps) => {
     const { value, onChange, common, raw } = p;
     return <input type="number" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : raw ? e.target.value : Number(e.target.value))} {...common} />;
+    const { value, onChange, common } = p;
+    return <input type="number" className="input mono" value={(value as number | string) ?? ''} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} {...common} />;
   },
   yes_no: (p: InputProps) => {
     const { value, onChange, common, t } = p;
@@ -120,6 +124,14 @@ const TEXT_INPUT = (p: InputProps) => {
         <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
       </div>
     );
+    if (field.scan && !ro) {
+      return (
+        <div className="flex items-center gap-2">
+          <input className="input flex-1" dir="ltr" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />
+          <ScanButton testId={`${id}-scan`} onScan={(v) => onChange(v)} />
+        </div>
+      );
+    }
     return <input className="input" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} {...common} />;
   };
 
@@ -175,4 +187,10 @@ export function PlainFile({ onFile, extra, disabled, inputRef }: { onFile: (f: F
   const e = extra ?? {};
   return <input ref={inputRef} type="file" id={e.id} data-testid={e.testid ?? e.id} className={e.className} accept={e.accept} tabIndex={e.tabIndex} disabled={disabled} aria-label={e['aria-label']}
     onChange={(ev) => { const el = ev.target; onFile(el.files?.[0] ?? null, () => { el.value = ''; }); }} />;
+export function FieldInput({ field, value, onChange, disabled, invalid, ctx }: { field: RegisterField; value: unknown; onChange: (v: unknown) => void; disabled?: boolean; invalid?: boolean; ctx?: FieldCtx }) {
+  const { t, i18n } = useTranslation();
+  const id = `reg-field-${field.code}`;
+  const ro = disabled || field.read_only;
+  const common = { id, 'data-testid': id, disabled: ro, 'aria-invalid': invalid || undefined, 'aria-describedby': invalid ? `${id}-error` : undefined };
+  return fieldInputFor(field.type)({ field, value, onChange, ctx, id, ro, common, t, i18n });
 }
