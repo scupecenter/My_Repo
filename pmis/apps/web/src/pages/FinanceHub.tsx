@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { FINANCE_HUB_SEED, useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, useFinanceOrders, type FinanceHubSummary } from '@/api/financeHub';
 import { IndexReading } from './dashboardIndexReading';
-import { useFinanceBudget, useFinanceControls, useFinanceHubOutstanding, useFinanceHubSettings, useFinanceHubSummary, type FinanceHubSummary } from '@/api/financeHub';
 import { PageHeader } from '@/components/PageHeader';
 import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
