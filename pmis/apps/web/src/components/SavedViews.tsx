@@ -1,5 +1,4 @@
 import { Bookmark, ChevronLeft, ChevronRight, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
-import { Bookmark, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { UNDO_MS } from '@/lib/optimistic';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
