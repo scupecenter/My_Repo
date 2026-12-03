@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { LoginCfgOverride, LoginPreviewFlag, OVERLAY_COLORS } from '@/lib/loginCfg';
 import i18n from '@/i18n';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /** The screen fields of the sign-in page (migration 0828): layout, info panel, background images, overlay and the system-frozen notice. Render only. */
 export type ScreenDraft = Pick<LoginPage, 'layout' | 'panel_side' | 'panel_title_en' | 'panel_title_ar' | 'panel_text_en' | 'panel_text_ar' | 'panel_bullets_en' | 'panel_bullets_ar' | 'bg_mode' | 'bg_transition' | 'bg_interval_s' | 'overlay_color' | 'overlay_opacity' | 'frozen' | 'frozen_until' | 'frozen_contact_url'>;
@@ -64,10 +65,10 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
           <legend className="mb-1 text-sm font-semibold">{t('loginPage.panel')}</legend>
           <p className="text-xs text-mute">{t('loginPage.panel_note')}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><label className="block text-sm font-semibold" htmlFor="lp-ptitle-en">{t('loginPage.panel_title_en')}</label><input id="lp-ptitle-en" dir="ltr" maxLength={80} className="input mt-1 w-full" data-testid="lp-panel-title-en" disabled={ro} value={v.panel_title_en} onChange={(e) => patch({ panel_title_en: e.target.value })} /></div>
-            <div><label className="block text-sm font-semibold" htmlFor="lp-ptitle-ar">{t('loginPage.panel_title_ar')}</label><input id="lp-ptitle-ar" dir="rtl" maxLength={80} className="input mt-1 w-full" data-testid="lp-panel-title-ar" disabled={ro} value={v.panel_title_ar} onChange={(e) => patch({ panel_title_ar: e.target.value })} /></div>
-            <div><label className="block text-sm font-semibold" htmlFor="lp-ptext-en">{t('loginPage.panel_text_en')}</label><textarea id="lp-ptext-en" dir="ltr" rows={2} maxLength={400} className="input mt-1 w-full" data-testid="lp-panel-text-en" disabled={ro} value={v.panel_text_en} onChange={(e) => patch({ panel_text_en: e.target.value })} /></div>
-            <div><label className="block text-sm font-semibold" htmlFor="lp-ptext-ar">{t('loginPage.panel_text_ar')}</label><textarea id="lp-ptext-ar" dir="rtl" rows={2} maxLength={400} className="input mt-1 w-full" data-testid="lp-panel-text-ar" disabled={ro} value={v.panel_text_ar} onChange={(e) => patch({ panel_text_ar: e.target.value })} /></div>
+            <div><label className="block text-sm font-semibold" htmlFor="lp-ptitle-en">{t('loginPage.panel_title_en')}</label><PlainInput type="text" code="lp-panel-title-en" value={v.panel_title_en} onChange={(nv) => patch({ panel_title_en: nv })} disabled={ro} extra={{ id: "lp-ptitle-en", dir: "ltr", maxLength: 80, className: "input mt-1 w-full", testid: "lp-panel-title-en" }} /></div>
+            <div><label className="block text-sm font-semibold" htmlFor="lp-ptitle-ar">{t('loginPage.panel_title_ar')}</label><PlainInput type="text" code="lp-panel-title-ar" value={v.panel_title_ar} onChange={(nv) => patch({ panel_title_ar: nv })} disabled={ro} extra={{ id: "lp-ptitle-ar", dir: "rtl", maxLength: 80, className: "input mt-1 w-full", testid: "lp-panel-title-ar" }} /></div>
+            <div><label className="block text-sm font-semibold" htmlFor="lp-ptext-en">{t('loginPage.panel_text_en')}</label><PlainInput type="longtext" code="lp-panel-text-en" value={v.panel_text_en} onChange={(nv) => patch({ panel_text_en: nv })} disabled={ro} extra={{ id: "lp-ptext-en", dir: "ltr", rows: 2, maxLength: 400, className: "input mt-1 w-full", testid: "lp-panel-text-en" }} /></div>
+            <div><label className="block text-sm font-semibold" htmlFor="lp-ptext-ar">{t('loginPage.panel_text_ar')}</label><PlainInput type="longtext" code="lp-panel-text-ar" value={v.panel_text_ar} onChange={(nv) => patch({ panel_text_ar: nv })} disabled={ro} extra={{ id: "lp-ptext-ar", dir: "rtl", rows: 2, maxLength: 400, className: "input mt-1 w-full", testid: "lp-panel-text-ar" }} /></div>
             <div><p className="text-sm font-semibold">{t('loginPage.bullets_en')}</p>{bullets('panel_bullets_en')}</div>
             <div><p className="text-sm font-semibold">{t('loginPage.bullets_ar')}</p>{bullets('panel_bullets_ar')}</div>
           </div>
@@ -112,12 +113,12 @@ export function LoginScreenFields({ v, patch, ro, cur }: { v: ScreenDraft; patch
       <fieldset className="space-y-2" data-testid="lp-frozen">
         <legend className="mb-1 text-sm font-semibold">{t('loginPage.frozen')}</legend>
         <p className="text-xs text-mute">{t('loginPage.frozen_note')}</p>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="lp-frozen-on" disabled={ro} checked={v.frozen} onChange={(e) => patch({ frozen: e.target.checked })} />{t('loginPage.frozen_on')}</label>
+        <label className="flex items-center gap-2 text-sm"><PlainInput type="yes_no" code="lp-frozen-on" value={(v.frozen) ? 'true' : ''} onChange={(nv) => patch({ frozen: (nv === 'true') })} disabled={ro} extra={{ testid: "lp-frozen-on" }} />{t('loginPage.frozen_on')}</label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-semibold">{t('loginPage.frozen_until')}
             <input type="datetime-local" className="input mt-1 w-full" data-testid="lp-frozen-until" disabled={ro} value={toLocal(v.frozen_until)} onChange={(e) => patch({ frozen_until: e.target.value ? new Date(e.target.value).toISOString() : null })} /></label>
           <label className="block text-sm font-semibold">{t('loginPage.frozen_contact')}
-            <input dir="ltr" maxLength={300} className="input mt-1 w-full" data-testid="lp-frozen-contact" disabled={ro} placeholder="https://… / mailto:…" value={v.frozen_contact_url} onChange={(e) => patch({ frozen_contact_url: e.target.value })} /></label>
+            <PlainInput type="text" code="lp-frozen-contact" value={v.frozen_contact_url} onChange={(nv) => patch({ frozen_contact_url: nv })} disabled={ro} extra={{ dir: "ltr", maxLength: 300, className: "input mt-1 w-full", testid: "lp-frozen-contact", placeholder: "https://… / mailto:…" }} /></label>
         </div>
         <p className="text-xs text-mute">{t('loginPage.frozen_msg')}</p>
       </fieldset>

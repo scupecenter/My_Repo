@@ -9,6 +9,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Administration > Settings > Screens > Finance hub: every Finance hub setting in one place. Which cards show on the page, after how many days a
@@ -37,7 +38,7 @@ export function FinanceHubSettings() {
         <div><h2 className="font-bold">{t('fhs.widgets_title')}</h2><p className="text-sm text-mute">{t('fhs.widgets_note')}</p></div>
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
           <label key={k} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" disabled={!can} data-testid={`fh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
+            <PlainInput type="yes_no" code="field" value={(v.widgets[k]) ? 'true' : ''} onChange={(nv) => setF({ ...v, widgets: { ...v.widgets, [k]: (nv === 'true') } })} disabled={!can} extra={{ testid: `fh-widget-${k}` }} />
             {t(`fhs.widget_${k}`)}
           </label>
         ))}
@@ -61,7 +62,7 @@ export function FinanceHubSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/finance_hub/match_tolerance_pct" />
         <label className="flex items-center gap-2 text-sm" title={t('fhs.block_payment_hint')}>
-          <input type="checkbox" disabled={!can} data-testid="fh-block-payment" checked={v.block_payment === true} onChange={(e) => setF({ ...v, block_payment: e.target.checked })} />
+          <PlainInput type="yes_no" code="fh-block-payment" value={(v.block_payment === true) ? 'true' : ''} onChange={(nv) => setF({ ...v, block_payment: (nv === 'true') })} disabled={!can} extra={{ testid: "fh-block-payment" }} />
           {t('fhs.block_payment')}
         </label>
         <p className="text-xs text-mute">{t('fhs.block_payment_hint')}</p>

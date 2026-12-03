@@ -4,6 +4,7 @@ import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTr
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 /**
  * Settings, Alerts, Link triggers (admin only; contract 0.15.488, migration 0629). Per declared register link, opt-in: when the approved record that holds the
@@ -85,7 +86,7 @@ export function LinkTriggers() {
             {dstOptions.map((f) => <option key={f.code} value={f.code}>{f.code} ({f.field_type})</option>)}
           </select></label>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.reason')}</span>
-          <input className="input w-64" data-testid="lt-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+          <PlainInput type="text" code="lt-reason" value={reason} onChange={(nv) => setReason(nv)} extra={{ className: "input w-64", testid: "lt-reason" }} /></label>
         <button type="submit" className="btn btn-accent" disabled={!canAdd} data-testid="lt-add">{t('linkTriggers.add')}</button>
         <p className="w-full text-xs text-mute">{t('linkTriggers.add_help')}</p>
       </form>

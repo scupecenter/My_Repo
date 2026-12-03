@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const MIN = 10;
 const MAX = 500;
@@ -114,7 +115,7 @@ function MatchSettings() {
           <select className="input" data-testid="match-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
             {(['site', 'contractor', 'user'] as const).map((k) => <option key={k} value={k}>{t(`importsSettings.match_kind_${k}`)}</option>)}
           </select>
-          <textarea className="input min-h-20 w-72" data-testid="match-names" aria-label={t('importsSettings.match_names')} placeholder={t('importsSettings.match_names')} value={names} onChange={(e) => setNames(e.target.value)} />
+          <PlainInput type="longtext" code="match-names" value={names} onChange={(nv) => setNames(nv)} extra={{ className: "input min-h-20 w-72", testid: "match-names", 'aria-label': t('importsSettings.match_names'), placeholder: t('importsSettings.match_names') }} />
           <button className="btn" data-testid="match-run" disabled={!list.length || test.isPending} onClick={() => test.mutate({ kind, values: list })}>{t('importsSettings.match_run')}</button>
         </div>
         {test.isError && <p role="alert" className="text-sm text-lateInk" data-testid="match-test-error">{errText(test.error, t)}</p>}
@@ -204,7 +205,7 @@ export function TemplateNoticeCard() {
       <h2 className="font-bold">{t('tplNoticeSettings.title')}</h2>
       <p className="text-sm text-mute">{t('tplNoticeSettings.note')}</p>
       <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" data-testid="tplnotice-enabled" checked={enabled} disabled={!cur.can_edit} onChange={(e) => setOn(e.target.checked)} />
+        <PlainInput type="yes_no" code="tplnotice-enabled" value={(enabled) ? 'true' : ''} onChange={(nv) => setOn((nv === 'true'))} disabled={!cur.can_edit} extra={{ testid: "tplnotice-enabled" }} />
         {t('tplNoticeSettings.enabled')}
       </label>
       <div>

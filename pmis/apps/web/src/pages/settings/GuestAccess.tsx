@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 type Pending = { kind: 'set' } | { kind: 'create' } | { kind: 'extend'; id: string } | { kind: 'end'; id: string };
 
@@ -56,7 +57,7 @@ export function GuestAccess() {
 
       <div className="space-y-2">
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" data-testid="guest-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
+          <PlainInput type="yes_no" code="guest-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setDraft({ ...v, enabled: (nv === 'true') })} extra={{ className: "mt-1", testid: "guest-enabled" }} />
           <span><span className="font-semibold">{t('guestaccess.enable')}</span><span className="block text-xs text-mute">{t('guestaccess.enable_note')}</span></span>
         </label>
         <div className="flex flex-wrap gap-3 text-sm">
@@ -72,25 +73,23 @@ export function GuestAccess() {
         <p className="text-xs text-mute">{t('guestaccess.view_only')}</p>
         <div className="flex flex-wrap gap-3 text-sm">
           <label>{t('guestaccess.email')}<input type="email" className="input ms-2 w-64" data-testid="guest-email" disabled={!cur.enabled} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <label>{t('guestaccess.name')}<input className="input ms-2 w-56" data-testid="guest-name" disabled={!cur.enabled} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label>{t('guestaccess.name')}<PlainInput type="text" code="guest-name" value={name} onChange={(nv) => setName(nv)} disabled={!cur.enabled} extra={{ className: "input ms-2 w-56", testid: "guest-name" }} /></label>
         </div>
         <fieldset className="text-sm">
           <legend>{t('guestaccess.regions')}</legend>
           {(regions.data ?? []).map((r) => (
-            <label key={r.id} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`guest-region-${r.id}`} disabled={!cur.enabled} checked={regs.includes(r.id)}
-              onChange={(e) => setRegs(toggle(regs, r.id, e.target.checked))} />{ar && r.name_ar ? r.name_ar : r.name_en}</label>
+            <label key={r.id} className="me-3 inline-flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(regs.includes(r.id)) ? 'true' : ''} onChange={(nv) => setRegs(toggle(regs, r.id, (nv === 'true')))} disabled={!cur.enabled} extra={{ testid: `guest-region-${r.id}` }} />{ar && r.name_ar ? r.name_ar : r.name_en}</label>
           ))}
         </fieldset>
         <fieldset className="text-sm">
           <legend>{t('guestaccess.modules')}</legend>
           {cur.modules.map((m) => (
-            <label key={m} className="me-3 inline-flex items-center gap-1"><input type="checkbox" data-testid={`guest-module-${m}`} disabled={!cur.enabled} checked={mods.includes(m)}
-              onChange={(e) => setMods(toggle(mods, m, e.target.checked))} />{m}</label>
+            <label key={m} className="me-3 inline-flex items-center gap-1"><PlainInput type="yes_no" code="field" value={(mods.includes(m)) ? 'true' : ''} onChange={(nv) => setMods(toggle(mods, m, (nv === 'true')))} disabled={!cur.enabled} extra={{ testid: `guest-module-${m}` }} />{m}</label>
           ))}
         </fieldset>
         <div className="flex flex-wrap gap-3 text-sm">
           <label>{t('guestaccess.days')}<input type="number" min={1} max={cur.max_days} className="input ms-2 w-24" data-testid="guest-days" disabled={!cur.enabled} value={d} onChange={(e) => setDays(Number(e.target.value))} /></label>
-          <label>{t('guestaccess.note_field')}<input className="input ms-2 w-64" data-testid="guest-note" disabled={!cur.enabled} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <label>{t('guestaccess.note_field')}<PlainInput type="text" code="guest-note" value={note} onChange={(nv) => setNote(nv)} disabled={!cur.enabled} extra={{ className: "input ms-2 w-64", testid: "guest-note", maxLength: 500 }} /></label>
         </div>
         <button className="btn btn-accent" data-testid="guest-create" disabled={!canCreate} onClick={() => setPending({ kind: 'create' })}>{t('guestaccess.create_btn')}</button>
       </div>

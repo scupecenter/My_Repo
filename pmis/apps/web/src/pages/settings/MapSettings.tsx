@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { FieldErr } from './Calendar';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -42,13 +43,12 @@ export function MapSettings() {
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!can} data-testid="maps-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+          <PlainInput type="yes_no" code="maps-enabled" value={(v.enabled) ? 'true' : ''} onChange={(nv) => setF({ ...v, enabled: (nv === 'true') })} disabled={!can} extra={{ testid: "maps-enabled" }} />
           {t('maps.enabled')}
         </label>
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.tile_url')}</span>
-          <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="/tiles/{z}/{x}/{y}.png" data-testid="maps-tile-url" value={v.tile_url}
-            onChange={(e) => setF({ ...v, tile_url: e.target.value.trim() })} />
+          <PlainInput type="text" code="maps-tile-url" value={v.tile_url} onChange={(nv) => setF({ ...v, tile_url: nv.trim() })} disabled={!can} extra={{ dir: "ltr", className: "input mt-1 w-full max-w-xl", maxLength: 200, placeholder: "/tiles/{z}/{x}/{y}.png", testid: "maps-tile-url" }} />
           <span className="block text-xs text-mute">{t('maps.tile_url_note')}</span>
           {urlBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-tile-url-bad">{t('maps.tile_url_bad')}</span>}
           <FieldErr errs={errs} path="/sections/map/tile_url" />
@@ -73,13 +73,13 @@ export function MapSettings() {
         </div>
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.attribution')}</span>
-          <input type="text" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} data-testid="maps-attribution" value={v.attribution} onChange={(e) => setF({ ...v, attribution: e.target.value })} />
+          <PlainInput type="text" code="maps-attribution" value={v.attribution} onChange={(nv) => setF({ ...v, attribution: nv })} disabled={!can} extra={{ className: "input mt-1 w-full max-w-xl", maxLength: 200, testid: "maps-attribution" }} />
           <span className="block text-xs text-mute">{t('maps.attribution_note')}</span>
           <FieldErr errs={errs} path="/sections/map/attribution" />
         </label>
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.route_link')}</span>
-          <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://www.google.com/maps/dir/{points}" data-testid="maps-route-link" value={v.route_link_url ?? ''} onChange={(e) => setF({ ...v, route_link_url: e.target.value })} />
+          <PlainInput type="text" code="maps-route-link" value={v.route_link_url ?? ''} onChange={(nv) => setF({ ...v, route_link_url: nv })} disabled={!can} extra={{ dir: "ltr", className: "input mt-1 w-full max-w-xl", maxLength: 200, placeholder: "https://www.google.com/maps/dir/{points}", testid: "maps-route-link" }} />
           <span className="block text-xs text-mute">{t('maps.route_link_note')}</span>
           {routeBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-route-link-bad">{t('maps.route_link_bad')}</span>}
           <FieldErr errs={errs} path="/sections/map/route_link_url" />

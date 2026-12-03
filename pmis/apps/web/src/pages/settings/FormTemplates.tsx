@@ -10,6 +10,7 @@ import { useToast } from '@/components/Toast';
 import { SitePicker } from '@/pages/library/Forms';
 import { CHECKLIST_BINDINGS, checklistHtml, parseChecklistItems } from '@/lib/checklistHtml';
 import { CONTEXT_GROUPS, RAW_PATHS, unknownPlaceholders } from '@/pages/library/templateContext';
+import { PlainInput } from '@/components/fieldTypeLibrary';
 
 const errText = (e: ApiError | null | undefined) => (e ? (e.problem?.errors?.map((x) => `${x.path}: ${x.message}`).join(' ') || e.problem?.detail || e.message) : '');
 const TONE: Record<string, string> = { draft: 'bg-waitBg text-waitInk', approved: 'bg-doneBg text-doneInk', retired: 'bg-lockBg text-lockInk' };
@@ -103,10 +104,10 @@ function ChecklistBuilder({ onBuild }: { onBuild: (file: File, name: string) => 
       <summary className="cursor-pointer font-bold">{t('ft.cl_title')}</summary>
       <p className="mt-2 text-sm text-mute">{t('ft.cl_note')}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">{t('ft.cl_name')}<input className="input mt-1 w-full" data-testid="ft-cl-title" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" data-testid="ft-cl-rtl" checked={rtl} onChange={(e) => setRtl(e.target.checked)} />{t('ft.cl_rtl')}</label>
+        <label className="block text-sm font-semibold">{t('ft.cl_name')}<PlainInput type="text" code="ft-cl-title" value={title} onChange={(nv) => setTitle(nv)} extra={{ className: "input mt-1 w-full", testid: "ft-cl-title", maxLength: 200 }} /></label>
+        <label className="flex items-center gap-2 self-end text-sm"><PlainInput type="yes_no" code="ft-cl-rtl" value={(rtl) ? 'true' : ''} onChange={(nv) => setRtl((nv === 'true'))} extra={{ testid: "ft-cl-rtl" }} />{t('ft.cl_rtl')}</label>
         <label className="block text-sm font-semibold sm:col-span-2">{t('ft.cl_items')}
-          <textarea className="input mt-1 w-full" rows={6} data-testid="ft-cl-items" value={text} onChange={(e) => setText(e.target.value)} />
+          <PlainInput type="longtext" code="ft-cl-items" value={text} onChange={(nv) => setText(nv)} extra={{ className: "input mt-1 w-full", rows: 6, testid: "ft-cl-items" }} />
           <span className="text-xs font-normal text-mute">{t('ft.cl_count', { count: items.length })}</span></label>
         <div className="sm:col-span-2">
           <button type="button" className="btn" data-testid="ft-cl-build" disabled={!title.trim() || !items.length}
@@ -189,7 +190,7 @@ export function FormTemplates() {
         {field('name_en', t('ft.name_en'), { maxLength: 200 })}
         {field('name_ar', t('ft.name_ar'), { maxLength: 200, dir: 'rtl' })}
         {field('trigger_task_code', t('ft.trigger'), { maxLength: 40 })}
-        <label className="block text-sm font-semibold">{t('ft.pattern')}<input className="input mono mt-1 w-full" data-testid="ft-numbering_pattern" value={f.numbering_pattern} placeholder="SSR-{YYYY}-{SEQ:4}" onChange={(e) => set('numbering_pattern', e.target.value)} />
+        <label className="block text-sm font-semibold">{t('ft.pattern')}<PlainInput type="text" code="ft-numbering_pattern" value={f.numbering_pattern} onChange={(nv) => set('numbering_pattern', nv)} extra={{ className: "input mono mt-1 w-full", testid: "ft-numbering_pattern", placeholder: "SSR-{YYYY}-{SEQ:4}" }} />
           <span className="text-xs font-normal text-mute">{t('ft.pattern_hint')}</span></label>
         <label className="block text-sm font-semibold">{t('ft.reset')}
           <select className="input mt-1 w-full" data-testid="ft-reset" value={f.numbering_reset} onChange={(e) => set('numbering_reset', e.target.value)}>
@@ -197,7 +198,7 @@ export function FormTemplates() {
           </select></label>
         <label className="block text-sm font-semibold">{t('ft.file')}<input type="file" className="mt-1 block text-sm" accept=".html,.htm,text/html" data-testid="ft-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         <label className="block text-sm font-semibold sm:col-span-2">{t('ft.bindings')}
-          <textarea className="input mono mt-1 w-full" rows={3} data-testid="ft-bindings" value={f.bindings} onChange={(e) => set('bindings', e.target.value)} />
+          <PlainInput type="longtext" code="ft-bindings" value={f.bindings} onChange={(nv) => set('bindings', nv)} extra={{ className: "input mono mt-1 w-full", rows: 3, testid: "ft-bindings" }} />
           <span className="text-xs font-normal text-mute">{bind ? t('ft.bindings_hint') : t('ft.bindings_invalid')}</span></label>
         <div className="sm:col-span-2"><button type="button" className="btn btn-primary" data-testid="ft-upload" disabled={!ready || uploading} onClick={() => setUploading(true)}><Upload size={14} />{t('ft.upload')}</button></div>
       </form>
