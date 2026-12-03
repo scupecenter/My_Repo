@@ -578,12 +578,8 @@ export function Warehouse() {
   const { t } = useTranslation();
   const [sp] = useSearchParams();
   const wanted = sp.get('tab');
-<<<<<<< HEAD
-  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'reorder', 'rma', 'dispatch', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
-  const printer = usePrintAction();
-=======
   const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'gaps'] as const).find((x) => x === wanted) ?? 'items');
->>>>>>> origin/feat/e15-print-pdf
+  const printer = usePrintAction();
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
