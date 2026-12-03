@@ -67,6 +67,8 @@ const scoreOf = () => {
   };
 };
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
+/** The organisation currency (contract 0.15.2779): the setting org.currency. */
+let curState = { code: 'LYD', symbol_position: 'locale', default_code: 'LYD', version: 0, updated_at: null as string | null };
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
 const flEnv = [{ key: 'PMIS_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'PMIS_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
@@ -1896,6 +1898,21 @@ export const settingsHandlers = [
     if (!b.code || !SC_RUN.includes(b.code)) errs.push({ path: '/code', code: 'invalid' });
     if (errs.length) return fields(...errs);
     return HttpResponse.json({ job: b.code, started: true }, { status: 202 });
+  }),
+  // ------------------------------------------------------------------ organisation currency (contract 0.15.2779)
+  http.get(`${B}/settings/org-currency`, () => { const g = guard(); if (g) return g; return HttpResponse.json(curState, tag(curState.version)); }),
+  http.put(`${B}/settings/org-currency`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, curState.version); if (p) return p;
+    const b = (await request.json()) as { code?: string; symbol_position?: string; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (!/^[A-Z]{3}$/.test((b.code ?? '').toUpperCase())) errs.push({ path: '/code', code: 'invalid' });
+    if (!['locale', 'before', 'after'].includes(b.symbol_position ?? '')) errs.push({ path: '/symbol_position', code: 'invalid' });
+    if (errs.length) return fields(...errs);
+    curState = { ...curState, code: (b.code as string).toUpperCase(), symbol_position: b.symbol_position as string, version: curState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(curState, tag(curState.version));
   }),
   http.get(`${B}/settings/ops-limits`, () => { const g = guard(); if (g) return g; const j = opsView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/ops-limits`, async ({ request }) => {

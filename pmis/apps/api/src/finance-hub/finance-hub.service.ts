@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { orgCurrency } from '../org-currency/org-currency';
 
 /** The Finance hub summary (contract 0.15.361, migration 0406): one card per register, null when the caller cannot view the register's module. */
 export interface FinanceHubAdvances {
@@ -78,13 +79,13 @@ export class FinanceHubService {
    */
   async outstanding(): Promise<FinanceHubOutstanding> {
     const regs = await this.access.regions('financial_advances', 'view');
-    if (regs !== null && regs.length === 0) return { rows: null, currency: 'LYD' };
+    if (regs !== null && regs.length === 0) return { rows: null, currency: orgCurrency().code };
     const rows = await this.db.tx.$queryRaw<
       { custodian_user_id: string | null; custodian_name: string | null; site_id: string | null; site_code: string | null; site_name: string | null; site_name_ar: string | null; open_count: bigint; open_amount: string | null }[]
     >(Prisma.sql`SELECT custodian_user_id, custodian_name, site_id, site_code, site_name, site_name_ar, open_count, open_amount FROM finance_hub_outstanding()`);
     return {
       rows: rows.map((r) => ({ ...r, open_count: Number(r.open_count), open_amount: r.open_amount == null ? null : Number(r.open_amount) })),
-      currency: 'LYD',
+      currency: orgCurrency().code,
     };
   }
 
@@ -95,7 +96,7 @@ export class FinanceHubService {
     const rows = await this.db.tx.$queryRaw<{ open_count: bigint; overdue_count: bigint; open_amount: string | null }[]>(
       Prisma.sql`SELECT open_count, overdue_count, open_amount FROM finance_hub_advances(${warnDays}::int)`);
     const row = rows[0];
-    return { open_count: Number(row?.open_count ?? 0), overdue_count: Number(row?.overdue_count ?? 0), open_amount: row?.open_amount == null ? null : Number(row.open_amount), currency: 'LYD' };
+    return { open_count: Number(row?.open_count ?? 0), overdue_count: Number(row?.overdue_count ?? 0), open_amount: row?.open_amount == null ? null : Number(row.open_amount), currency: orgCurrency().code };
   }
 
   private async invoices(aging: number[]): Promise<FinanceHubInvoices | null> {

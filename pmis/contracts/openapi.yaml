@@ -8,6 +8,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (CLAUDE.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2779 (2026-12-03): settings deep review item 19, the organisation currency (migration 2779, mirror `db/sql/2779_org_currency.sql`). Additive. New setting `org.currency` {code, symbol_position}, default LYD and `locale`. Paths `GET` and `PUT /settings/org-currency`. Functions `org_currency_json` and `admin_save_org_currency`. The Finance hub answers read it instead of the literal LYD. No table, permission key or role.
     - 0.15.2771 (2026-12-02): settings review item 5, the files and exports limits (migration 2771, mirror `db/sql/2771_file_limits.sql`). Additive. The setting `files.limits` (company file size, media export size, online presence minutes, finance control rows; defaults are the former code values) with `GET`/`PUT /settings/file-limits` (`admin.settings`, reason, If-Match, audit `file_limits_update`). The answer also lists the import limits read from the server environment, read-only. No table.
     - 0.15.2772 (2026-12-02): settings review item 3, the schedules (migration 2772, mirror `db/sql/2772_job_hours.sql`). Additive. The setting `jobs.hours` (the hour 0 to 23 of the daily job, the storage purge, the malware rescan and the log integrity check; defaults 2, 3, 4, 3) and a run-now door. Paths `GET` and `PUT /settings/schedules` and `POST /settings/schedules/run-now`. Functions `job_hours_json`, `admin_save_job_hours` and `admin_audit_job_run_now`. No table, permission key or role.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
@@ -14520,6 +14521,59 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/FileLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/org-currency:
+    get:
+      tags: [settings]
+      operationId: getOrgCurrency
+      summary: The organisation currency (0.15.2779)
+      description: |
+        0.15.2779. The setting `org.currency` (an ISO 4217 code, default `LYD`, and the side of the mark: `locale` as the language writes it, `before` or `after`): the currency money is shown in. Display only, nothing is converted. Every signed-in user reads it.
+        `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The currency.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgCurrency'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setOrgCurrency
+      summary: Save the organisation currency (reason, If-Match, audited)
+      description: |
+        0.15.2779. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The code is three capitals and the position one of the three words (422 `validation_failed`, paths `/code`, `/symbol_position`).
+        One audit row `org_currency_update` with the old and new value and the reason. The server code takes the new currency within 30 seconds.
+      x-db-path: admin_save_org_currency
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [code, symbol_position]
+                additionalProperties: false
+                properties:
+                  code: {type: string, minLength: 3, maxLength: 3}
+                  symbol_position: {type: string, enum: [locale, before, after]}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgCurrency'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -34890,6 +34944,15 @@ components:
           properties:
             user_id: { type: string, format: uuid }
             minutes: { type: integer, minimum: 1, maximum: 60 }
+    OrgCurrency:
+      type: object
+      required: [code, symbol_position, default_code, version, updated_at]
+      properties:
+        code: {type: string}
+        symbol_position: {type: string, enum: [locale, before, after]}
+        default_code: {type: string}
+        version: {type: integer, minimum: 0}
+        updated_at: {type: [string, 'null'], format: date-time}
     SchedulesInput:
       type: object
       required: [daily, storage_purge, malware_rescan, integrity]
