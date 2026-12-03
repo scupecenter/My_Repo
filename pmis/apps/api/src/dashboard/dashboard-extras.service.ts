@@ -4,6 +4,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { Query } from "../common/query";
 import { DbService } from "../db/db.service";
+import { limit as opsLimit } from "../ops/ops-limits";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { SCENARIOS, dashboardParams } from "./dashboard.service";
 import { monthlyOnAirTarget } from "./dashboard-targets";
@@ -200,7 +201,8 @@ export class DashboardExtrasService {
       });
     }
     const sorted = sortRisksForTop(scored);
-    const decisions = sorted.slice(0, 10).map((x) => ({
+    // the top-N sizes are the operational limits dashboard.decisions_max / dashboard.open_risks_max (migration 4013, default 10)
+    const decisions = sorted.slice(0, opsLimit('dashboard.decisions_max')).map((x) => ({
       tag: decisionTag(x.band),
       risk_code: x.risk_code,
       statement: x.statement,
@@ -216,7 +218,7 @@ export class DashboardExtrasService {
         invalid_total: matrix.invalid_total,
         cells: matrix.cells,
         bands: matrix.bands,
-        top_open_risks: sorted.slice(0, 10),
+        top_open_risks: sorted.slice(0, opsLimit('dashboard.open_risks_max')),
       },
       decisions,
     };
