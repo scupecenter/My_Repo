@@ -5,6 +5,7 @@ import { DbService } from '../db/db.service';
 import { jobEnabled as jobEnabledFor } from './job-gate';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 
 export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
@@ -80,6 +81,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private stopped = false;
+  private offHours: (() => void) | undefined;
   /** The outcome of the last run (also when it did nothing); null until the first run ends. */
   lastRun: { at: Date; result: DailyJobResult | null; error?: string } | null = null;
   nextRun: Date | null = null;
@@ -99,6 +101,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.jobsEnabled) return;
     await this.scheduleNext();
+    this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); void this.scheduleNext(); });   // 2772: an admin changed the hour
     void this.runOnce();                                    // once at start-up; never blocks the listen
     this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
     this.policyTimer.unref();
@@ -107,6 +110,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
+    this.offHours?.();
     if (this.policyTimer) clearInterval(this.policyTimer);
     this.policyTimer = undefined;
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
@@ -416,7 +420,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async scheduleNext(): Promise<void> {
     if (this.stopped) return;
-    const at = nextRunAt(new Date(), await this.timeZone());
+    if (this.timer) clearTimeout(this.timer);
+    const at = nextRunAt(new Date(), await this.timeZone(), jobHour('daily'));
     this.nextRun = at;
     this.timer = setTimeout(() => {
       void this.runOnce().finally(() => this.scheduleNext());
